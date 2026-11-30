@@ -10,7 +10,11 @@ import { getCultivations, getCurrentSoilData, getFertilizers, getFields } from "
 import { getSession } from "~/lib/auth.server"
 import { serverConfig } from "~/lib/config.server"
 import { fdm } from "~/lib/fdm.server"
-import { getGerritPostHogTracking, getGerritSessionId } from "~/lib/gerrit.server"
+import {
+  getGerritPostHogTracking,
+  getGerritSessionId,
+  prefetchGerritFarmData,
+} from "~/lib/gerrit.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
 import PostHogClient from "~/posthog.server"
 
@@ -161,26 +165,26 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
           },
         )
 
-        // Build a compact prompt describing the farm context for the clarify agent. The field
-        // list is the same as the planner's, so the agent doesn't need to call getFarmFields.
-        const fertLines = fertilizers
-          .slice(0, 20)
-          .map((f: any) => `- ${f.p_name_nl ?? f.p_id_catalogue} (${f.p_type})`)
-          .join("\n")
-
-        const prompt = `Analyseer bedrijf "${b_id_farm}" voor kalenderjaar ${calendar} en stel eventuele verduidelijkingsvragen.
-${buildFieldsBlock(fieldsSummary)}
-BESCHIKBARE MESTSTOFFEN:
-${fertLines}
-
-Gebruik de beschikbare tools voor een volledige analyse en stel daarna 0–5 verduidelijkingsvragen.`
-
         const agentContext = {
           principalId: session.principal_id,
           b_id_farm,
           calendar,
           ...(allowedFertilizerCatalogueIds ? { allowedFertilizerCatalogueIds } : {}),
         }
+
+        // Fetch the farm data in advance, so the agent can go straight to its questions. Without
+        // it, the prompt lists the fertilizers and the agent fetches the data with its tools.
+        const prefetchedData = await prefetchGerritFarmData(agentContext, fieldsSummary)
+        if (isClosed) return
+        const fertLines = fertilizers
+          .slice(0, 20)
+          .map((f: any) => `- ${f.p_name_nl ?? f.p_id_catalogue} (${f.p_type})`)
+          .join("\n")
+
+        // The field list is the same as the planner's, so the agent doesn't need getFarmFields.
+        const prompt = `Analyseer bedrijf "${b_id_farm}" voor kalenderjaar ${calendar} en stel eventuele verduidelijkingsvragen.
+${buildFieldsBlock(fieldsSummary)}${prefetchedData || `\nBESCHIKBARE MESTSTOFFEN:\n${fertLines}\n`}
+Analyseer het bedrijf en stel daarna 0–5 verduidelijkingsvragen.`
 
         const agentStream = runStreamAgent(
           agent as any,

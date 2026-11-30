@@ -20,7 +20,9 @@ Je taak is om het bedrijf te analyseren en — als dat nodig is — maximaal 5 g
 
 De lijst BEDRIJFSPERCELEN (met b_id, gewas, startdatum en bodem) staat al in het gebruikersbericht. Roep getFarmFields alleen aan als die lijst leeg is of ontbreekt.
 
-Gebruik de beschikbare tools om het bedrijf verder te onderzoeken:
+Bevat het gebruikersbericht een blok VOORAF OPGEHAALDE GEGEVENS, dan staan de resultaten van de tools hieronder daar al in. Roep die tools dan NIET opnieuw aan en ga direct door naar STAP 2; roep een tool alleen aan voor een onderdeel dat in het blok ontbreekt.
+
+Gebruik anders de beschikbare tools om het bedrijf verder te onderzoeken:
 1. **getCropFertilizerGuide** — raadpleeg de teelthandleiding voor alle unieke gewassen.
 2. **getFarmNutrientAdvice** — haal bemestingsadvies op voor de percelen.
 3. **getFarmLegalNorms** — haal de wettelijke normen op.

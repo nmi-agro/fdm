@@ -2,9 +2,12 @@ import type { PostHog } from "posthog-node"
 import {
   DEFAULT_MODEL,
   DEFAULT_THINKING_LEVEL,
+  type FarmFieldSummary,
   type FertilizerPlanOutput,
   FertilizerPlanSchema,
+  getProductiveFields,
   type PostHogTracking,
+  prefetchFarmData,
 } from "@nmi-agro/fdm-agents"
 import {
   aggregateNormFillingsToFarmLevel,
@@ -30,10 +33,35 @@ import {
 } from "@nmi-agro/fdm-core"
 import type { FieldMetrics } from "~/components/blocks/gerrit/types"
 import { getFieldNormValues } from "~/integrations/calculator"
+import { serverConfig } from "~/lib/config.server"
 import { fdm } from "~/lib/fdm.server"
 
 function isValidDutchCropCatalogue(b_lu_catalogue: string | undefined) {
   return /^nl_\d+$/.test(b_lu_catalogue ?? "")
+}
+
+/**
+ * Fetches the farm data for a Gerrit run in advance (crop guide, nutrient advice, legal norms and
+ * fertilizers), so the agent can skip its first tool round.
+ *
+ * @param agentContext The run context the agent gets.
+ * @param fieldsSummary The fields of the farm.
+ * @returns The prompt block, or an empty string when nothing could be fetched.
+ */
+export function prefetchGerritFarmData(
+  agentContext: Record<string, unknown>,
+  fieldsSummary: FarmFieldSummary[],
+): Promise<string> {
+  const productiveFields = getProductiveFields(fieldsSummary)
+  return prefetchFarmData(
+    fdm,
+    agentContext,
+    {
+      b_ids: productiveFields.map((f) => f.b_id),
+      b_lu_catalogues: [...new Set(productiveFields.map((f) => f.b_lu_catalogue))],
+    },
+    serverConfig.integrations.nmi?.api_key,
+  )
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

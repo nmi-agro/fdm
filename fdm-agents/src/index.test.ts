@@ -267,6 +267,31 @@ describe("fdm-agents index", () => {
       expect(buildFieldsBlock([])).toBe("")
     })
 
+    it("should include the prefetched farm data after the field list", () => {
+      const prompt = buildFertilizerPlanPrompt(
+        { b_id_farm: "farm-123" },
+        {
+          isOrganic: false,
+          fillManureSpace: false,
+          reduceAmmoniaEmissions: false,
+          keepNitrogenBalanceBelowTarget: false,
+          workOnRotationLevel: false,
+          isDerogation: false,
+          includeRenure: false,
+        },
+        "2025",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        "\nVOORAF OPGEHAALDE GEGEVENS (...):\n### getFarmLegalNorms\n{}\n",
+      )
+      expect(prompt).toContain("### getFarmLegalNorms")
+      expect(prompt.indexOf("VOORAF OPGEHAALDE GEGEVENS")).toBeLessThan(
+        prompt.indexOf("TE HANDHAVEN STRATEGIEËN"),
+      )
+    })
+
     it("should filter out non-productive landscape fields", () => {
       const farmData = { b_id_farm: "farm-123" }
       const strategies = {

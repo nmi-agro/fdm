@@ -29,6 +29,7 @@ import {
   getGerritPostHogTracking,
   getGerritSessionId,
   parseGerritFinalAnswer,
+  prefetchGerritFarmData,
 } from "~/lib/gerrit.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
 import PostHogClient from "~/posthog.server"
@@ -237,6 +238,22 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
           return
         }
 
+        const agentContext = {
+          principalId: session.principal_id,
+          b_id_farm,
+          calendar,
+          strategies,
+          additionalContext: additionalContext ?? "",
+          ...(allowedFertilizerCatalogueIds ? { allowedFertilizerCatalogueIds } : {}),
+        }
+
+        sendEvent("status", {
+          message: "Bedrijfsgegevens ophalen...",
+          phase: "planning",
+        })
+        const prefetchedData = await prefetchGerritFarmData(agentContext, fieldsSummary)
+        if (isClosed) return
+
         sendEvent("status", {
           message: "Gerrit start met het berekenen van het plan...",
           phase: "planning",
@@ -251,8 +268,9 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
           undefined,
           {
             nmiApiKey: serverConfig.integrations.nmi?.api_key,
+            // null when a simulation starts, so a failed simulation leaves no plan
             onPlanSimulated: (fields) => {
-              simulatedFields = fields
+              simulatedFields = fields ?? undefined
             },
           },
         )
@@ -264,15 +282,8 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
           fieldsSummary,
           clarifications,
           allowedFertilizerCatalogueIds,
+          prefetchedData,
         )
-        const agentContext = {
-          principalId: session.principal_id,
-          b_id_farm,
-          calendar,
-          strategies,
-          additionalContext: additionalContext ?? "",
-          ...(allowedFertilizerCatalogueIds ? { allowedFertilizerCatalogueIds } : {}),
-        }
 
         const agentStream = runStreamAgent(
           agent,
@@ -316,10 +327,16 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
           closeStream()
           return
         }
-        const parsedPlan: ParsedPlan = assembleFertilizerPlan(
-          parseGerritFinalAnswer(structuredResponse, rawResult),
-          simulatedFields,
-        )
+        const finalAnswer = parseGerritFinalAnswer(structuredResponse, rawResult)
+        const parsedPlan: ParsedPlan = assembleFertilizerPlan(finalAnswer, simulatedFields)
+        if (!finalAnswer) {
+          // The plan was simulated and checked, but its explanation is missing: say so
+          console.warn(
+            "[api.gerrit.stream] Gerrit gave no valid final answer; showing the plan without explanation",
+          )
+          parsedPlan.summary =
+            "Gerrit heeft bij dit plan geen toelichting gegeven. De giften zijn wel doorgerekend en gecontroleerd."
+        }
 
         const fertilizerParameterDescription = getFertilizerParametersDescription()
         const applicationMethods = fertilizerParameterDescription.find(

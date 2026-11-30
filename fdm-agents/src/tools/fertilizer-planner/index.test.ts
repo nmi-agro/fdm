@@ -18,12 +18,16 @@ vi.mock("@nmi-agro/fdm-core", () => ({
   getCurrentSoilDataForFarm: vi.fn(),
   getField: vi.fn(),
   getFertilizers: vi.fn(),
+  getHarvests: vi.fn(),
+  getHarvestsForFarm: vi.fn(),
 }))
 
 // ---------------------------------------------------------------------------
-// Mock fdm-calculator
+// Mock fdm-calculator (the pure cut selection is the real one)
 // ---------------------------------------------------------------------------
-vi.mock("@nmi-agro/fdm-calculator", () => ({
+vi.mock("@nmi-agro/fdm-calculator", async () => ({
+  selectCutAdviceForYield: (await vi.importActual<any>("@nmi-agro/fdm-calculator/browser"))
+    .selectCutAdviceForYield,
   getNutrientAdvice: Object.assign(vi.fn(), { many: vi.fn() }),
   NUTRIENT_ADVICE_CONCURRENCY: 4,
   isNormsYear: (year: unknown) => ["2025", "2026", "2027"].includes(year as string),
@@ -64,6 +68,8 @@ import {
   getFertilizers,
   getField,
   getFields,
+  getHarvests,
+  getHarvestsForFarm,
 } from "@nmi-agro/fdm-core"
 
 // ---------------------------------------------------------------------------
@@ -217,6 +223,7 @@ function setupDefaultMocks() {
   })
   ;(getCultivations as any).mockResolvedValue([
     {
+      b_lu: "lu-1",
       b_lu_catalogue: "nl_265",
       b_lu_name: "Gras",
       b_lu_start: "2025-01-01",
@@ -224,6 +231,11 @@ function setupDefaultMocks() {
       b_lu_croprotation: "grass",
     },
   ])
+  ;(getHarvests as any).mockResolvedValue([])
+  ;(getHarvestsForFarm as any).mockImplementation(
+    async (fdm: any, principalId: any, _farm: any, timeframe: any) =>
+      new Map([["lu-1", await (getHarvests as any)(fdm, principalId, "lu-1", timeframe)]]),
+  )
   ;(getCurrentSoilData as any).mockResolvedValue([
     { parameter: "b_soiltype_agr", value: "sand" },
     { parameter: "b_gwl_class", value: "IV" },
@@ -480,6 +492,33 @@ describe("tool execute functions", () => {
       )
       expect(result.advicePerField).toHaveLength(1)
       expect(result.advicePerField[0].b_id).toBe("field-1")
+      // Without harvested or planned cuts, only the yearly advice
+      expect(result.advicePerField[0].advice).toEqual({ d_n_req: 100, d_p_req: 20 })
+      expect(getNutrientAdvice).toHaveBeenCalledWith(
+        mockFdm,
+        expect.objectContaining({ nmiApiKey: "test-key" }),
+      )
+    })
+
+    it("should add the advice of cuts with a known yield for the matching cut weight", async () => {
+      const harvest = (date: string, b_lu_yield: number | null) => ({
+        b_id_harvesting: `h-${date}`,
+        b_lu_harvest_date: new Date(date),
+        b_lu: "lu-1",
+        harvestable: {
+          b_id_harvestable: "hv",
+          harvestable_analyses: b_lu_yield === null ? [] : [{ b_lu_yield }],
+        },
+      })
+      ;(getHarvests as any).mockResolvedValue([
+        harvest("2025-06-20", 1700), // cut 2: normal grazing (G)
+        harvest("2025-05-10", 2800), // cut 1: normal mowing (M)
+      ])
+      const result = await getTool("getFarmNutrientAdvice", withNmiKey).invoke(
+        { b_ids: ["field-1"] },
+        makeConfigurable(),
+      )
+      expect(getHarvests).toHaveBeenCalledWith(mockFdm, "principal-1", "lu-1", expect.anything())
       expect(result.advicePerField[0].advice).toEqual({
         d_n_req: 100,
         d_p_req: 20,
@@ -491,6 +530,7 @@ describe("tool execute functions", () => {
             d_p_req: 12,
             d_k_req: 80,
             d_s_req: 10,
+            date: "2025-05-10",
           },
           {
             cut: 2,
@@ -499,13 +539,26 @@ describe("tool execute functions", () => {
             d_p_req: 8,
             d_k_req: 50,
             d_s_req: 6,
+            date: "2025-06-20",
           },
         ],
       })
-      expect(getNutrientAdvice).toHaveBeenCalledWith(
-        mockFdm,
-        expect.objectContaining({ nmiApiKey: "test-key" }),
+    })
+
+    it("should leave out cuts whose yield is unknown", async () => {
+      ;(getHarvests as any).mockResolvedValue([
+        {
+          b_id_harvesting: "h-1",
+          b_lu_harvest_date: new Date("2025-05-10"),
+          b_lu: "lu-1",
+          harvestable: { b_id_harvestable: "hv", harvestable_analyses: [] },
+        },
+      ])
+      const result = await getTool("getFarmNutrientAdvice", withNmiKey).invoke(
+        { b_ids: ["field-1"] },
+        makeConfigurable(),
       )
+      expect(result.advicePerField[0].advice).toEqual({ d_n_req: 100, d_p_req: 20 })
     })
 
     it("should preserve advice without cuts", async () => {
@@ -656,6 +709,19 @@ describe("tool execute functions", () => {
       expect(result.fertilizers[0].p_id_catalogue).toBe("fert-1")
     })
 
+    it("should leave out the internal ID and empty values", async () => {
+      const result = await getTool("searchFertilizers").invoke(
+        { b_id_farm: "farm-1" },
+        makeConfigurable(),
+      )
+      // mockFertilizer: p_p_rt 0, p_cu_rt null, p_om 0
+      expect(result.fertilizers[0]).not.toHaveProperty("p_id")
+      expect(result.fertilizers[0]).not.toHaveProperty("p_p_rt")
+      expect(result.fertilizers[0]).not.toHaveProperty("p_cu_rt")
+      expect(result.fertilizers[0]).not.toHaveProperty("p_om")
+      expect(result.fertilizers[0]).toMatchObject({ p_n_rt: 27, p_n_wc: 0.6, p_ef_nh3: 0.02 })
+    })
+
     it("should filter by p_type", async () => {
       ;(getFertilizers as any).mockResolvedValue([
         mockFertilizer,
@@ -774,11 +840,22 @@ describe("tool execute functions", () => {
           configurable: {
             ...makeConfigurable().configurable,
             calendar: "2026",
-            includeRenure: false,
+            strategies: { includeRenure: false },
           },
         },
       )
       expect(result.fertilizers.map((f: any) => f.p_id_catalogue)).toEqual(["fert-mineral"])
+    })
+
+    it("should not exclude Renure products without the strategy in the run context", async () => {
+      ;(getFertilizers as any).mockResolvedValue([
+        { ...mockFertilizer, p_id_catalogue: "fert-renure", p_type_rvo: "132" },
+      ])
+      const result = await getTool("searchFertilizers").invoke(
+        { b_id_farm: "farm-1" },
+        { configurable: { ...makeConfigurable().configurable, calendar: "2026" } },
+      )
+      expect(result.fertilizers).toHaveLength(1)
     })
 
     it("should NOT exclude Renure-coded products for years before 2026, even if includeRenure is false", async () => {
@@ -792,7 +869,7 @@ describe("tool execute functions", () => {
           configurable: {
             ...makeConfigurable().configurable,
             calendar: "2025",
-            includeRenure: false,
+            strategies: { includeRenure: false },
           },
         },
       )
@@ -812,7 +889,7 @@ describe("tool execute functions", () => {
           configurable: {
             ...makeConfigurable().configurable,
             calendar: "2026",
-            includeRenure: true,
+            strategies: { includeRenure: true },
           },
         },
       )
@@ -1279,7 +1356,38 @@ describe("tool execute functions", () => {
         norms: { manure: 170, nitrogen: 230, phosphate: 80 },
         nBalance: { balance: 10, target: 50, emission: { ammonia: -2, nitrate: -10 } },
       })
+      // Zero doses and empty fields are left out
+      expect(result.fieldResults[0].fieldMetrics.proposedDose).toEqual({
+        p_dose_n: 27,
+        p_dose_nw: 20,
+      })
+      expect(result.fieldResults[0].fieldMetrics).not.toHaveProperty("omBalanceError")
       expect(result.farmTotals.nBalance).toEqual({ balance: 10, target: 50 })
+    })
+
+    it("should report the nutrient shortfalls of all fields in one warning per nutrient", async () => {
+      ;(getField as any).mockImplementation((_fdm: any, _pid: any, b_id: string) =>
+        Promise.resolve({ b_id, b_id_farm: "farm-1", b_area: 10, b_bufferstrip: false }),
+      )
+      const result = await getTool("simulateFarmPlan", withNmiKey).invoke(
+        {
+          b_id_farm: "farm-1",
+          fieldGroups: [
+            {
+              b_ids: ["field-1", "field-2"],
+              applications: makeSimInput().fieldGroups[0].applications,
+            },
+          ],
+        },
+        makeConfigurable(),
+      )
+      const nitrogen = result.agronomicWarnings.filter((w: string) =>
+        w.startsWith("Agronomisch tekort (Stikstof)"),
+      )
+      // mockDosage gives 20 kg N/ha against an advice of 100 kg N/ha
+      expect(nitrogen).toEqual([
+        "Agronomisch tekort (Stikstof) op 2 percelen (gift/advies in kg N/ha): field-1 20/100, field-2 20/100. Vul aan indien er nog ruimte is binnen de wettelijke normen op bedrijfsniveau.",
+      ])
     })
 
     it("should simulate each field of a field group with the group's applications", async () => {
@@ -1310,7 +1418,9 @@ describe("tool execute functions", () => {
         makeConfigurable(),
       )
       expect(result.fieldResults.map((r: any) => r.b_id)).toEqual(["field-1", "field-2"])
+      // null when the simulation starts, then the plan when it completes
       expect(simulated).toEqual([
+        null,
         [
           { b_id: "field-1", applications },
           { b_id: "field-2", applications },
@@ -1318,7 +1428,7 @@ describe("tool execute functions", () => {
       ])
     })
 
-    it("should reject a field that appears in more than one field group", async () => {
+    it("should reject a field that appears in more than one field group and leave no plan", async () => {
       const onPlanSimulated = vi.fn()
       const group = makeSimInput().fieldGroups[0]
       await expect(
@@ -1327,7 +1437,8 @@ describe("tool execute functions", () => {
           makeConfigurable(),
         ),
       ).rejects.toThrow("Fields [field-1] appear in more than one fieldGroup")
-      expect(onPlanSimulated).not.toHaveBeenCalled()
+      // The earlier plan is discarded at the start, and no new plan is set
+      expect(onPlanSimulated.mock.calls).toEqual([[null]])
     })
 
     it("should warn when the proposed nitrogen dose falls short of the nutrient advice", async () => {

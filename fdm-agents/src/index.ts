@@ -29,6 +29,8 @@ export type {
   FertilizerPlanOutput,
 } from "./agents/gerrit/schema"
 export { assembleFertilizerPlan, FertilizerPlanSchema } from "./agents/gerrit/schema"
+export { prefetchFarmData } from "./agents/gerrit/prefetch"
+export type { PrefetchFields } from "./agents/gerrit/prefetch"
 export { DEFAULT_MODEL, DEFAULT_THINKING_LEVEL } from "./models/default"
 export type { ThinkingLevel } from "./models/default"
 export type { ProposedApplication, SimulatedFieldPlan } from "./tools/fertilizer-planner"
@@ -118,6 +120,17 @@ function sanitizeFieldValue(value: string): string {
 }
 
 /**
+ * The productive fields of a farm, as the agents see them: without buffer strips,
+ * nature/landscape elements and fragments smaller than 0.5 ha.
+ */
+export function getProductiveFields(fieldsSummary?: FarmFieldSummary[]): FarmFieldSummary[] {
+  return (fieldsSummary ?? []).filter(
+    (f) =>
+      !f.b_bufferstrip && f.b_lu_croprotation !== "nature" && (f.b_area == null || f.b_area >= 0.5),
+  )
+}
+
+/**
  * Builds the Dutch block that lists the productive fields of a farm, for the prompts of the
  * planner and the clarify agent. Buffer strips, nature/landscape elements and fragments smaller
  * than 0.5 ha are left out.
@@ -126,11 +139,8 @@ function sanitizeFieldValue(value: string): string {
  * @returns The block, or an empty string when there are no productive fields.
  */
 export function buildFieldsBlock(fieldsSummary?: FarmFieldSummary[]): string {
-  const productiveFields = fieldsSummary?.filter(
-    (f) =>
-      !f.b_bufferstrip && f.b_lu_croprotation !== "nature" && (f.b_area == null || f.b_area >= 0.5),
-  )
-  if (!productiveFields || productiveFields.length === 0) return ""
+  const productiveFields = getProductiveFields(fieldsSummary)
+  if (productiveFields.length === 0) return ""
   const excludedCount = (fieldsSummary?.length ?? 0) - productiveFields.length
   const lines = productiveFields.map(
     (f) =>
@@ -164,6 +174,8 @@ export function buildClarificationsBlock(
 /**
  * Builds the prompt string for the fertilizer planning agent.
  * Shared between the one-shot and streaming entry points.
+ * @param prefetchedData Optional farm data fetched in advance with `prefetchFarmData`, so
+ *   the agent can skip its first tool round.
  */
 export function buildFertilizerPlanPrompt(
   farmData: { b_id_farm: string; b_name_farm?: string | null },
@@ -177,11 +189,13 @@ export function buildFertilizerPlanPrompt(
     other?: string
   }>,
   selectedFertilizerIds?: string[],
+  prefetchedData?: string,
 ): string {
   const validatedStrategies = FertilizerPlanStrategiesSchema.parse(strategies)
   const safeContext = additionalContext ? sanitizeAdditionalContext(additionalContext) : "None"
   const isRenureApplicable = Number.parseInt(calendar, 10) >= 2026
-  const fieldsBlock = buildFieldsBlock(fieldsSummary)
+  // The farm data fetched in advance (see prefetchFarmData) follows the field list
+  const fieldsBlock = `${buildFieldsBlock(fieldsSummary)}${prefetchedData ?? ""}`
 
   const clarificationsBlock = buildClarificationsBlock(clarifications ?? [])
 
@@ -251,7 +265,7 @@ export async function generateFarmFertilizerPlan(
   const agent = createFertilizerPlannerAgent(fdm, geminiApiKey, undefined, undefined, {
     nmiApiKey,
     onPlanSimulated: (fields) => {
-      simulatedFields = fields
+      simulatedFields = fields ?? undefined
     },
   })
   const input = buildFertilizerPlanPrompt(

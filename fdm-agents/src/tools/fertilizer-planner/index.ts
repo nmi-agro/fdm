@@ -25,6 +25,8 @@ import {
   isNormsYear,
   type NormsYear,
   NUTRIENT_ADVICE_CONCURRENCY,
+  type NutrientAdviceCut,
+  selectCutAdviceForYield,
 } from "@nmi-agro/fdm-calculator"
 import {
   getCultivations,
@@ -34,6 +36,8 @@ import {
   getFertilizers,
   getField,
   getFields,
+  getHarvests,
+  getHarvestsForFarm,
 } from "@nmi-agro/fdm-core"
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -111,6 +115,9 @@ function createFieldReader(
     getCultivationsForFarm(fdm, principalId, farm, cultivationTimeframe),
   )
   const farmSoilData = readOnce((farm) => getCurrentSoilDataForFarm(fdm, principalId, farm))
+  const farmHarvests = readOnce((farm) =>
+    getHarvestsForFarm(fdm, principalId, farm, cultivationTimeframe),
+  )
   const isFarmField = async (b_id: string) => (await farmFields())?.has(b_id) ?? false
 
   return {
@@ -129,6 +136,13 @@ function createFieldReader(
     async getCurrentSoilData(b_id: string) {
       const byField = (await isFarmField(b_id)) ? await farmSoilData() : null
       return byField ? (byField.get(b_id) ?? []) : getCurrentSoilData(fdm, principalId, b_id)
+    },
+    /** The harvests of a cultivation of the field in the timeframe, as `getHarvests` returns them. */
+    async getHarvests(b_id: string, b_lu: string) {
+      const byCultivation = (await isFarmField(b_id)) ? await farmHarvests() : null
+      return byCultivation
+        ? (byCultivation.get(b_lu) ?? [])
+        : getHarvests(fdm, principalId, b_lu, cultivationTimeframe)
     },
   }
 }
@@ -238,8 +252,12 @@ export interface SimulatedFieldPlan {
 export interface FertilizerPlannerToolsOptions {
   /** NMI API key for the nutrient advice. */
   nmiApiKey?: string
-  /** Called with the proposed plan, one entry per field, after each completed `simulateFarmPlan` call. */
-  onPlanSimulated?: (fields: SimulatedFieldPlan[]) => void
+  /**
+   * Called with `null` when a `simulateFarmPlan` call starts, and with the proposed plan, one
+   * entry per field, when it completes. A simulation that fails therefore leaves no plan, so an
+   * earlier plan is never mistaken for the last one.
+   */
+  onPlanSimulated?: (fields: SimulatedFieldPlan[] | null) => void
 }
 
 /**
@@ -285,19 +303,92 @@ function pickNormNumbers<T>(
   return result
 }
 
+/** Leaves out the values that are `null` or `undefined`. */
+function withoutNullValues(values: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(values).filter(([, value]) => value != null))
+}
+
+/** Leaves out the values that carry no information for the agent: `null`, `undefined`, 0 and empty lists. */
+function withoutEmptyValues(values: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(values).filter(
+      ([, value]) => value != null && value !== 0 && !(Array.isArray(value) && value.length === 0),
+    ),
+  )
+}
+
 /**
- * Compacts a field result of `simulateFarmPlan` for the agent: norms and fillings as numbers and
- * only the totals of the nitrogen balance. The nutrient advice is left out, because the agent
- * already has it from `getFarmNutrientAdvice` and the shortfall check runs in code.
+ * The nutrient advice of a field as the agent sees it: the yearly requirements above 0 and, for
+ * grassland with harvested or planned cuts of known yield, the advice of those cuts. The per-cut
+ * advice depends on the cut weight (`yieldclass`), so it is only given where the yield of the
+ * cut tells which weight applies; otherwise the agent plans against the yearly advice, as for
+ * every other crop.
+ *
+ * @param advice The nutrient advice of the field.
+ * @param cutsForYield The advice of the cuts with a known yield (see `selectCutAdviceForYield`).
+ */
+function compactAdvice(
+  advice: unknown,
+  cutsForYield: ReturnType<typeof selectCutAdviceForYield> = [],
+): unknown {
+  if (!advice || typeof advice !== "object") return advice
+  const { cuts: _cuts, ...yearly } = advice as Record<string, unknown>
+  const compact = withoutEmptyValues(yearly)
+  if (cutsForYield.length > 0) {
+    compact.cuts = cutsForYield.map(({ date, ...cut }) => ({
+      ...cut,
+      date: date.toISOString().split("T")[0],
+    }))
+  }
+  return compact
+}
+
+/**
+ * The advice of the harvested or planned cuts of a grassland field whose yield is known.
+ * Returns no cuts when the harvests can't be read.
+ */
+async function getCutAdviceForYield(
+  reader: ReturnType<typeof createFieldReader>,
+  b_id: string,
+  b_lu: string,
+  cuts: NutrientAdviceCut[],
+) {
+  try {
+    const harvests = await reader.getHarvests(b_id, b_lu)
+    return selectCutAdviceForYield(
+      cuts,
+      harvests
+        .filter((harvest) => harvest.b_lu_harvest_date)
+        .map((harvest) => ({
+          date: new Date(harvest.b_lu_harvest_date as unknown as string),
+          dmYield: harvest.harvestable?.harvestable_analyses?.[0]?.b_lu_yield ?? null,
+        })),
+    )
+  } catch {
+    return []
+  }
+}
+
+/** "1 perceel" or "n percelen". */
+function fieldCount(count: number): string {
+  return count === 1 ? "1 perceel" : `${count} percelen`
+}
+
+/**
+ * Compacts a field result of `simulateFarmPlan` for the agent: norms and fillings as numbers,
+ * only the totals of the nitrogen balance, doses above 0 and no empty fields. The nutrient advice
+ * is left out, because the agent already has it from `getFarmNutrientAdvice` and the shortfall
+ * check runs in code.
  */
 function toAgentFieldResult(result: SimulationFieldResult): SimulationFieldResult {
   const metrics = result.fieldMetrics
   if (!metrics) return result
-  const { advice: _advice, normsFilling, norms, nBalance, ...rest } = metrics
+  const { advice: _advice, normsFilling, norms, nBalance, proposedDose, ...rest } = metrics
   return {
     ...result,
-    fieldMetrics: {
+    fieldMetrics: withoutNullValues({
       ...rest,
+      proposedDose: proposedDose ? withoutEmptyValues(proposedDose) : null,
       normsFilling: pickNormNumbers<{ normFilling: number }>(normsFilling, (f) => f.normFilling),
       norms: pickNormNumbers<{ normValue: number }>(norms, (n) => n.normValue),
       nBalance: nBalance
@@ -310,7 +401,7 @@ function toAgentFieldResult(result: SimulationFieldResult): SimulationFieldResul
             },
           }
         : null,
-    },
+    }),
   }
 }
 
@@ -428,59 +519,57 @@ export function createFertilizerPlannerTools(
         skipped?: string
         error?: string
       }
+      type AdviceRequest = { b_id: string; b_lu: string; input: AdviceInput }
       const prepared = await Promise.all(
-        args.b_ids.map(
-          async (b_id): Promise<AdviceResult | { b_id: string; input: AdviceInput }> => {
-            try {
-              const field = await reader.getField(b_id)
-              const cultivations = await reader.getCultivations(b_id)
-              const mainLu = getMainCultivation(cultivations, calendar)
-              const currentSoilData = await reader.getCurrentSoilData(b_id)
+        args.b_ids.map(async (b_id): Promise<AdviceResult | AdviceRequest> => {
+          try {
+            const field = await reader.getField(b_id)
+            const cultivations = await reader.getCultivations(b_id)
+            const mainLu = getMainCultivation(cultivations, calendar)
+            const currentSoilData = await reader.getCurrentSoilData(b_id)
 
-              if (!mainLu) {
-                return { b_id, advice: null }
-              }
+            if (!mainLu) {
+              return { b_id, advice: null }
+            }
 
-              if (!isValidDutchCropCatalogue(mainLu.b_lu_catalogue)) {
-                return {
-                  b_id,
-                  advice: null,
-                  skipped: `Invalid crop catalogue for NMI nutrient advice: ${mainLu.b_lu_catalogue}`,
-                }
-              }
-
-              // Skip NMI for fields with no known agricultural crop type.
-              // This covers unknown BRP codes (null croprotation) and
-              // nature/landscape fields which the NMI API does not support.
-              if (!mainLu.b_lu_croprotation || mainLu.b_lu_croprotation === "nature") {
-                return {
-                  b_id,
-                  advice: null,
-                  skipped: `Crop type not suitable for NMI nutrient advice: ${mainLu.b_lu_croprotation ?? "unknown"}`,
-                }
-              }
-
+            if (!isValidDutchCropCatalogue(mainLu.b_lu_catalogue)) {
               return {
                 b_id,
-                input: {
-                  b_lu_catalogue: mainLu.b_lu_catalogue,
-                  b_centroid: field.b_centroid ?? [0, 0],
-                  currentSoilData: currentSoilData,
-                  nmiApiKey,
-                  b_bufferstrip: field.b_bufferstrip,
-                },
+                advice: null,
+                skipped: `Invalid crop catalogue for NMI nutrient advice: ${mainLu.b_lu_catalogue}`,
               }
-            } catch (e) {
-              return { b_id, advice: null, error: errorMessage(e) }
             }
-          },
-        ),
+
+            // Skip NMI for fields with no known agricultural crop type.
+            // This covers unknown BRP codes (null croprotation) and
+            // nature/landscape fields which the NMI API does not support.
+            if (!mainLu.b_lu_croprotation || mainLu.b_lu_croprotation === "nature") {
+              return {
+                b_id,
+                advice: null,
+                skipped: `Crop type not suitable for NMI nutrient advice: ${mainLu.b_lu_croprotation ?? "unknown"}`,
+              }
+            }
+
+            return {
+              b_id,
+              b_lu: mainLu.b_lu,
+              input: {
+                b_lu_catalogue: mainLu.b_lu_catalogue,
+                b_centroid: field.b_centroid ?? [0, 0],
+                currentSoilData: currentSoilData,
+                nmiApiKey,
+                b_bufferstrip: field.b_bufferstrip,
+              },
+            }
+          } catch (e) {
+            return { b_id, advice: null, error: errorMessage(e) }
+          }
+        }),
       )
 
       // Look up the advice of all fields in the cache at once
-      const requests = prepared.filter(
-        (entry): entry is { b_id: string; input: AdviceInput } => "input" in entry,
-      )
+      const requests = prepared.filter((entry): entry is AdviceRequest => "input" in entry)
       const advices = await Promise.allSettled(
         getNutrientAdvice.many(
           fdm,
@@ -489,13 +578,20 @@ export function createFertilizerPlannerTools(
         ),
       )
       const adviceByRequest = new Map(requests.map((request, i) => [request, advices[i]]))
-      const results = prepared.map((entry): AdviceResult => {
-        if (!("input" in entry)) return entry
-        const advice = adviceByRequest.get(entry)
-        return advice?.status === "fulfilled"
-          ? { b_id: entry.b_id, advice: advice.value }
-          : { b_id: entry.b_id, advice: null, error: errorMessage(advice?.reason) }
-      })
+      const results = await Promise.all(
+        prepared.map(async (entry): Promise<AdviceResult> => {
+          if (!("input" in entry)) return entry
+          const advice = adviceByRequest.get(entry)
+          if (advice?.status !== "fulfilled") {
+            return { b_id: entry.b_id, advice: null, error: errorMessage(advice?.reason) }
+          }
+          // For grassland with harvested or planned cuts of known yield, the advice of those cuts
+          const cutsForYield = advice.value.cuts?.length
+            ? await getCutAdviceForYield(reader, entry.b_id, entry.b_lu, advice.value.cuts)
+            : []
+          return { b_id: entry.b_id, advice: compactAdvice(advice.value, cutsForYield) }
+        }),
+      )
       // Must return an object (not array) — Gemini rejects array as top-level function_response.
       return { advicePerField: results }
     },
@@ -581,8 +677,10 @@ export function createFertilizerPlannerTools(
       // Exclude Renure products (RVO mestcodes 130-134) when the user has explicitly opted out
       // of using them for this plan. Only meaningful from calendar year 2026 onwards — before
       // then, these codes are legally just regular animal manure with no separate Renure
-      // classification, so the toggle must never filter them out for earlier years.
-      const includeRenure = config?.configurable?.includeRenure as boolean | undefined
+      // classification, so the toggle must never filter them out for earlier years. The strategy
+      // comes from the run context's `strategies`, as the Gerrit callers pass it.
+      const strategies = config?.configurable?.strategies as { includeRenure?: boolean } | undefined
+      const includeRenure = strategies?.includeRenure
       const calendarForRenure =
         (config?.configurable?.calendar as string) || new Date().getFullYear().toString()
       if (includeRenure === false && Number.parseInt(calendarForRenure, 10) >= 2026) {
@@ -602,31 +700,33 @@ export function createFertilizerPlannerTools(
       }
 
       // Must return an object (not array) — Gemini rejects array as top-level function_response.
+      // Values that are null, 0 or empty are left out to keep the result small.
       return {
-        fertilizers: results.slice(0, 50).map((f) => ({
-          p_id: f.p_id,
-          p_id_catalogue: f.p_id_catalogue,
-          p_name_nl: f.p_name_nl,
-          p_type: f.p_type,
-          p_type_rvo: f.p_type_rvo,
-          p_app_method_options: f.p_app_method_options || [],
-          p_n_rt: f.p_n_rt,
-          p_n_wc: f.p_n_wc,
-          p_p_rt: f.p_p_rt,
-          p_k_rt: f.p_k_rt,
-          p_mg_rt: f.p_mg_rt,
-          p_ca_rt: f.p_ca_rt,
-          p_s_rt: f.p_s_rt,
-          p_cu_rt: f.p_cu_rt,
-          p_zn_rt: f.p_zn_rt,
-          p_b_rt: f.p_b_rt,
-          p_om: f.p_om,
-          p_eom: f.p_eom,
-          p_ef_nh3: f.p_ef_nh3,
-          p_source: f.p_source,
-          p_app_amount_unit: f.p_app_amount_unit,
-          p_density: f.p_density,
-        })),
+        fertilizers: results.slice(0, 50).map((f) =>
+          withoutEmptyValues({
+            p_id_catalogue: f.p_id_catalogue,
+            p_name_nl: f.p_name_nl,
+            p_type: f.p_type,
+            p_type_rvo: f.p_type_rvo,
+            p_app_method_options: f.p_app_method_options || [],
+            p_n_rt: f.p_n_rt,
+            p_n_wc: f.p_n_wc,
+            p_p_rt: f.p_p_rt,
+            p_k_rt: f.p_k_rt,
+            p_mg_rt: f.p_mg_rt,
+            p_ca_rt: f.p_ca_rt,
+            p_s_rt: f.p_s_rt,
+            p_cu_rt: f.p_cu_rt,
+            p_zn_rt: f.p_zn_rt,
+            p_b_rt: f.p_b_rt,
+            p_om: f.p_om,
+            p_eom: f.p_eom,
+            p_ef_nh3: f.p_ef_nh3,
+            p_source: f.p_source,
+            p_app_amount_unit: f.p_app_amount_unit,
+            p_density: f.p_density,
+          }),
+        ),
       }
     },
     {
@@ -652,6 +752,8 @@ export function createFertilizerPlannerTools(
    */
   const simulateFarmPlanTool = tool(
     async (input: any, config?: RunnableConfig) => {
+      // Discard the previous plan: only a completed simulation sets a new one
+      options.onPlanSimulated?.(null)
       const args = input as SimulationArgs
       const principalId = config?.configurable?.principalId as PrincipalId
       const b_id_farm = (config?.configurable?.b_id_farm as string) || args.b_id_farm
@@ -1293,12 +1395,14 @@ export function createFertilizerPlannerTools(
         }
       }
 
-      for (const r of validFieldResults) {
-        if (r.fieldMetrics?.omBalance && r.fieldMetrics.omBalance < 0) {
-          agronomicWarnings.push(
-            `Strategiewaarschuwing (Organische stof): Perceel ${r.b_id} heeft een negatieve organische stofbalans (${Math.round(r.fieldMetrics.omBalance)} kg EOS/ha). Overweeg compost of een andere meststof met een hoog EOS-gehalte toe te passen.`,
-          )
-        }
+      // One warning for all fields with a negative organic matter balance
+      const negativeOmFields = validFieldResults
+        .filter((r: any) => r.fieldMetrics?.omBalance && r.fieldMetrics.omBalance < 0)
+        .map((r: any) => `${r.b_id} ${Math.round(r.fieldMetrics.omBalance)}`)
+      if (negativeOmFields.length > 0) {
+        agronomicWarnings.push(
+          `Strategiewaarschuwing (Organische stof): ${fieldCount(negativeOmFields.length)} met een negatieve organische stofbalans (kg EOS/ha): ${negativeOmFields.join(", ")}. Overweeg compost of een andere meststof met een hoog EOS-gehalte toe te passen.`,
+        )
       }
 
       // NPK advice-compliance check: independent of any strategy flag, flag fields where the
@@ -1306,6 +1410,8 @@ export function createFertilizerPlannerTools(
       // so the agent doesn't stop iterating just because the legal norms are satisfied while the
       // cultivation is still underfed. p_dose_nw (workable N) is compared against d_n_req, not
       // p_dose_n (total N, reference only). Skipped when no advice is available for a field.
+      // The shortfalls are reported as one warning per nutrient.
+      const shortfallsByNutrient = new Map<string, { unit: string; fields: string[] }>()
       for (const r of validFieldResults) {
         const advice = r.fieldMetrics?.advice
         const dose = r.fieldMetrics?.proposedDose
@@ -1342,11 +1448,21 @@ export function createFertilizerPlannerTools(
             continue
           const shortfall = check.adviceValue - check.doseValue
           if (shortfall > check.adviceValue * 0.05) {
-            agronomicWarnings.push(
-              `Agronomisch tekort (${check.label}): Perceel ${r.b_id} krijgt ${Math.round(check.doseValue)} ${check.unit}, terwijl het advies ${Math.round(check.adviceValue)} ${check.unit} is (tekort: ${Math.round(shortfall)} ${check.unit}). Vul aan indien er nog ruimte is binnen de wettelijke normen op bedrijfsniveau.`,
+            const entry = shortfallsByNutrient.get(check.label) ?? {
+              unit: check.unit,
+              fields: [],
+            }
+            entry.fields.push(
+              `${r.b_id} ${Math.round(check.doseValue)}/${Math.round(check.adviceValue)}`,
             )
+            shortfallsByNutrient.set(check.label, entry)
           }
         }
+      }
+      for (const [label, { unit, fields: shortFields }] of shortfallsByNutrient) {
+        agronomicWarnings.push(
+          `Agronomisch tekort (${label}) op ${fieldCount(shortFields.length)} (gift/advies in ${unit}): ${shortFields.join(", ")}. Vul aan indien er nog ruimte is binnen de wettelijke normen op bedrijfsniveau.`,
+        )
       }
 
       options.onPlanSimulated?.(

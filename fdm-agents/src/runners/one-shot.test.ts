@@ -95,6 +95,21 @@ describe("runOneShotAgent", () => {
     expect(result.result).toBe('{"summary":"s","plan":[]}')
   })
 
+  it("should return an empty result when the final message holds only thoughts", async () => {
+    const agent = createMockAgent([
+      [
+        "updates",
+        {
+          model_request: {
+            messages: [makeAIMessage([{ type: "text", text: "Let me plan...", thought: true }])],
+          },
+        },
+      ],
+    ])
+    const result = await runOneShotAgent(agent, "Generate plan")
+    expect(result.result).toBe("")
+  })
+
   it("should return the final response on success", async () => {
     const agent = createMockAgent([
       [

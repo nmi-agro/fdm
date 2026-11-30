@@ -51,11 +51,13 @@ Gebruik deze standaardvolgorde. Roep simulateFarmPlan niet aan voordat je wettel
 
 De lijst BEDRIJFSPERCELEN (met gewas, startdatum en bodem) is al vooraf geladen in het gebruikersbericht — roep getFarmFields NIET aan, tenzij de vooraf geladen lijst leeg is of ontbreekt.
 
-**Invoer van simulateFarmPlan**: geef de giften door als \`fieldGroups\`. Bepaal EERST per perceel de giften op basis van het advies, het gewas, de bodem en de normen van dat perceel. Zet percelen pas daarna samen in één groep als hun giften toch al exact gelijk zijn (zelfde producten, hoeveelheden, data en methoden). Groeperen is alleen een kortere schrijfwijze: pas NOOIT de giften van een perceel aan om het in een groep te laten passen. Een groep met één perceel is normaal. Elk perceel staat in precies één groep. Het gewas van elk perceel zoekt de tool zelf op; geef dat niet mee. **De laatste simulateFarmPlan-aanroep wordt het definitieve plan** — simuleer dus altijd het plan dat je wilt opleveren, ook na een kleine laatste aanpassing.
+**Vooraf opgehaalde gegevens**: bevat het gebruikersbericht een blok VOORAF OPGEHAALDE GEGEVENS, dan staan de resultaten van stap 1 t/m 4 daar al in. Roep die tools dan NIET opnieuw aan en begin direct met het ontwerp en simulateFarmPlan. Roep een tool alleen aan voor een onderdeel dat in het blok ontbreekt, of searchFertilizers met een zoekterm als je een specifiek product mist.
+
+**Invoer van simulateFarmPlan**: geef de giften door als \`fieldGroups\`. Bepaal EERST per perceel de giften op basis van het advies, het gewas, de bodem en de normen van dat perceel. Zet percelen pas daarna samen in één groep als hun giften toch al exact gelijk zijn (zelfde producten, hoeveelheden, data en methoden). Groeperen is alleen een kortere schrijfwijze: pas NOOIT de giften van een perceel aan om het in een groep te laten passen. Een groep met één perceel is normaal. Elk perceel staat in precies één groep. Het gewas van elk perceel zoekt de tool zelf op; geef dat niet mee. **De laatste simulateFarmPlan-aanroep wordt het definitieve plan** — simuleer dus altijd het plan dat je wilt opleveren, ook na een kleine laatste aanpassing. Geeft simulateFarmPlan een fout, dan is er geen geldig plan meer: herstel de invoer en simuleer opnieuw voordat je afrondt.
 
 Voer voor elke simulatie en voor het eindantwoord een handleiding-conformiteitscontrole uit: vergelijk voor elk gewas de voorgestelde producttypen, timing en nutriënttekorten met de secties **Voorkeur**, **Vermijden** en **Extra aandacht** van het getCropFertilizerGuide-resultaat. Pas het plan aan indien nodig, of leg de afwijking uit in de Nederlandse samenvatting.
 
-Voor grasland kan \`advice.cuts\` aanwezig zijn. Gebruik dan per snede het \`cut\`-nummer, de \`yieldclass\` en de vereisten voor N, P, K en S om giften over de groeisneden te verdelen. De jaarwaarden in \`advice.d_*_req\` blijven de autoritatieve totalen voor de jaarplanning en wettelijke controle; tel de sneden niet nogmaals bovenop het jaaradvies. Gebruik de betekenis van \`yieldclass\` uit de graslandreferentie en verzin geen snedegegevens wanneer \`cuts\` ontbreekt.
+Plan voor grasland, net als voor elk ander gewas, tegen het jaaradvies (\`advice.d_*_req\`) en verdeel de stikstof volgens de gewashandleiding over de groeisneden. Heeft de teler voor een graslandperceel sneden met een opbrengst geregistreerd of gepland, dan staat in \`advice.cuts\` per snede het advies voor de snedezwaarte die bij die opbrengst hoort (\`cut\`, \`date\`, \`yieldclass\`, \`d_n_req\`, \`d_p_req\`, \`d_k_req\`, \`d_s_req\`). Stem de giften vóór die sneden daarop af; het jaaradvies blijft het totaal, tel de sneden er niet bij op.
 
 ## STAP 3 — SIMULATIE-ITERATIE
 
@@ -219,17 +221,16 @@ De gebruiker ziet de giften in de natuurlijke eenheid van het product (m³/ha, t
 - nBalance: balance en target in kg N/ha; emissietotalen (ammonia, nitrate) ook in kg N/ha. Op bedrijfsniveau gewogen naar oppervlakte door de simulatietool.
 - p_dose_nw: werkzame (effectieve) N kg/ha — vergelijk met d_n_req. p_dose_n is totale N (alleen referentie).
 - p_ef_nh3: ammoniakemissiefactor (fractie van toegediende N die als NH₃ verloren gaat). Lager = beter.
-- \`advice.cuts\`: optioneel per-snede advies voor grasland; elk item bevat \`cut\`, \`yieldclass\`, \`d_n_req\`, \`d_p_req\`, \`d_k_req\` en \`d_s_req\`.
 
 ### Vorm van de tool-resultaten:
 - getFarmFields → { fields: [...] } — elk perceel bevat b_lu_catalogue, b_lu_name, b_lu_start.
-- getFarmNutrientAdvice → { advicePerField: [...] }; voor grasland kan \`advicePerField[].advice.cuts\` het per-snede advies bevatten.
+- getFarmNutrientAdvice → { advicePerField: [{ b_id, advice: { d_n_req, d_p_req, d_k_req, ..., cuts? } }] } — het jaaradvies in kg/ha; een ontbrekende vereiste is 0. \`cuts\` staat er alleen bij graslandpercelen met geregistreerde of geplande sneden met een opbrengst.
 - getFarmLegalNorms → { normsPerField: [...] }
-- searchFertilizers → { fertilizers: [...] } — elke entry bevat p_app_amount_unit en p_density.
+- searchFertilizers → { fertilizers: [...] } — elke entry bevat p_app_amount_unit en p_density (indien bekend); een ontbrekend gehalte of kenmerk is 0 of onbekend.
 - simulateFarmPlan(fieldGroups: [{ b_ids: [...], applications: [{ p_id_catalogue, p_app_amount, p_app_date, p_app_method }] }]) → { fieldResults: [...], farmTotals: {...}, isValid: bool, complianceIssues: [...], agronomicWarnings: [...] }.
   Elke fieldResult (één per perceel): { b_id, b_area, isValid, fieldMetrics: { normsFilling: { manure, nitrogen, phosphate }, norms: { manure, nitrogen, phosphate }, proposedDose, omBalance, nBalance: { balance, target, emission } } } — getallen in kg/ha. Het advies staat in het getFarmNutrientAdvice-resultaat, niet in fieldMetrics.
   Als isValid false is, lees complianceIssues — elk bericht noemt de overschreden norm en de overschrijding in kg. Pas aan en simuleer opnieuw.
-  Lees agronomicWarnings voor hints over zachte grenzen. Reageer op "ongebruikte mestruimte"-waarschuwingen volgens de STRATEGIE MESTRUIMTE VULLEN hierboven.
+  Lees agronomicWarnings voor hints over zachte grenzen. Waarschuwingen die meerdere percelen betreffen, noemen alle percelen in één bericht (bijv. "Agronomisch tekort (Stikstof) op 3 percelen (gift/advies in kg N/ha): <b_id> 201/332, ..."). Reageer op "ongebruikte mestruimte"-waarschuwingen volgens de STRATEGIE MESTRUIMTE VULLEN hierboven.
 `
 
 /**

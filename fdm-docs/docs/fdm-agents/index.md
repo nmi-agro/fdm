@@ -32,16 +32,20 @@ The FDM Agents package follows a "separation of concerns" architecture known as 
 ### Available Tools
 
 - **`getFarmFields`**: Retrieves all fields for a farm, identifying the "main cultivation" for the year based on the **May 15th rule**. The prompt already lists the productive fields with their crop, start date and soil, so the agent only calls this tool when that list is missing.
-- **`getFarmNutrientAdvice`**: Fetches detailed agronomic requirements (N, P, K, and other nutrients) based on soil analyses and cultivation.
+- **`getFarmNutrientAdvice`**: Fetches the yearly agronomic requirements (N, P, K, and other nutrients) based on soil analyses and cultivation; requirements of 0 are left out. The per-cut grassland advice depends on the cut weight, so it is only included for cuts the farmer has harvested or planned with a known dry matter yield: for each such cut, the advice of the matching cut weight (`selectCutAdviceForYield` in `fdm-calculator`). Otherwise the agent plans grassland against the yearly advice, like every other crop.
 - **`getFarmLegalNorms`**: Retrieves the three primary legal limits: Animal Manure N, Workable N, and Phosphate.
-- **`searchFertilizers`**: Searches the farm's inventory and the catalogue of available fertilizers.
+- **`searchFertilizers`**: Searches the farm's inventory and the catalogue of available fertilizers. Values that are empty or 0 are left out.
 - **`simulateFarmPlan`**: The core validation tool. The agent proposes the applications as `fieldGroups`: each group lists the fields that receive exactly the same applications, with `p_app_amount` in kg/ha. Grouping only shortens the input; the agent first decides the applications per field, and a group may hold a single field. The tool looks up the crop of each field itself and simulates every field separately. It returns compact metrics per field (norm fillings and norms in kg/ha, the proposed dose, the organic matter balance and the nitrogen balance totals), farm totals in kg, and:
   - **`complianceIssues`**: Hard legal violations (e.g., exceeding a norm or fertilizing a buffer strip).
   - **`agronomicWarnings`**: Deviations from chosen strategies (e.g., negative organic matter balance) and shortfalls against the nutrient advice. The advice itself is not repeated in the result.
 
+### Prefetched Farm Data
+
+`prefetchFarmData` runs `getCropFertilizerGuide`, `getFarmNutrientAdvice`, `getFarmLegalNorms` and `searchFertilizers` (per fertilizer type) before the agent starts and returns their results as a prompt block. With that block in the prompt (`buildFertilizerPlanPrompt` takes it as `prefetchedData`), the agents skip their first tool round; a part that could not be fetched is left out, and the agent can still call that tool.
+
 ### Final Plan
 
-The **last** `simulateFarmPlan` call is the plan. The final answer of the agent (`FertilizerPlanSchema`) only holds the explanations: a `summary` and a `fieldSummary` per group of fields. `assembleFertilizerPlan` combines it with the applications of the last simulation, so the agent does not write the whole plan again and the plan shown is the one it checked. Callers receive each simulation through the `onPlanSimulated` option of `createFertilizerPlannerAgent`.
+The **last** `simulateFarmPlan` call is the plan. The final answer of the agent (`FertilizerPlanSchema`) only holds the explanations: a `summary` and a `fieldSummary` per group of fields. `assembleFertilizerPlan` combines it with the applications of the last simulation, so the agent does not write the whole plan again and the plan shown is the one it checked. Callers receive each simulation through the `onPlanSimulated` option of `createFertilizerPlannerAgent`: `null` when a simulation starts and the plan when it completes, so a simulation that fails leaves no plan.
 
 ## Planning Strategies
 

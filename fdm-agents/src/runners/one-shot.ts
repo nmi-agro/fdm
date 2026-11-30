@@ -35,7 +35,8 @@ export class AgentRecursionLimitError extends Error {
  * @langchain/google can return content as an array of content parts instead of a
  * plain string, with the model's thoughts as text parts marked `thought: true`
  * (e.g. [{type:"text",text:"...",thought:true},{type:"text",text:"..."}]).
- * This helper finds the last text part that is not a thought and returns its value.
+ * This helper finds the last text part that is not a thought and returns its value, or an empty
+ * string when there is none.
  */
 function extractTextContent(content: unknown): string {
   if (typeof content === "string") return content
@@ -46,6 +47,7 @@ function extractTextContent(content: unknown): string {
         return part.text
       if (typeof part === "string") return part
     }
+    return ""
   }
   return JSON.stringify(content)
 }
