@@ -39,7 +39,7 @@ import {
   fetchGrazingCalendarMatrix,
   type GrazingCalendarMatrix,
 } from "~/lib/grazing-calendar.server"
-import { farmTodayKey, herdArrivalDefaultKey } from "~/lib/grazing-dates"
+import { birthDefaultKey, farmTodayKey, herdArrivalDefaultKey } from "~/lib/grazing-dates"
 import { handleGrazingEvent, isGrazingIntent } from "~/lib/grazing-events.server"
 import { defaultMapDay, shiftDay } from "~/lib/grazing-map"
 import { GRAZING_SEASON_LABEL, isInGrazingSeason } from "~/lib/grazing-status"
@@ -124,6 +124,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       herds: herdCards,
       categories: filterGrazingCategories(categories),
       defaultArrivalDay: herdArrivalDefaultKey(calendar, serverNow()),
+      defaultBirthDay: birthDefaultKey(calendar, serverNow()),
       // Today in the Netherlands, the centre of the grazing window
       todayKey: matrix?.todayKey ?? farmTodayKey(serverNow()),
       // The grazing fields with their days, and the herds as the grazing dialog needs them
@@ -186,6 +187,7 @@ export default function MelkveeOverview() {
     herds,
     categories,
     defaultArrivalDay,
+    defaultBirthDay,
     grazingFields,
     grazingHerds,
     summary,
@@ -413,7 +415,13 @@ export default function MelkveeOverview() {
         herds={grazingHerds}
         canWrite={farmWritePermission}
       />
-      <AddAnimalDialog open={isAddAnimalOpen} onOpenChange={setIsAddAnimalOpen} herds={herds} />
+      <AddAnimalDialog
+        open={isAddAnimalOpen}
+        onOpenChange={setIsAddAnimalOpen}
+        herds={herds}
+        defaultArrivalDay={defaultArrivalDay}
+        defaultBirthDay={defaultBirthDay}
+      />
       <AddHerdDialog
         open={isAddHerdOpen}
         onOpenChange={setIsAddHerdOpen}

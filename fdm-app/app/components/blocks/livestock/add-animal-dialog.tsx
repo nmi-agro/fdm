@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select"
+import { useKeyedState } from "~/hooks/use-keyed-state"
 
 /** How an animal came to the farm, as the dialog offers it. */
 const ARRIVING_METHOD_OPTIONS = [
@@ -43,6 +44,8 @@ export function AddAnimalDialog({
   open,
   onOpenChange,
   herds,
+  defaultArrivalDay,
+  defaultBirthDay,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -52,28 +55,46 @@ export function AddAnimalDialog({
     l_category?: string | null
     l_specie?: string | null
   }>
+  /**
+   * The day a purchased or imported animal arrives unless the user picks another, as
+   * `YYYY-MM-DD`: the same default as for a new herd (1 January of the chosen year).
+   */
+  defaultArrivalDay: string
+  /**
+   * The birth date of an animal born on the farm unless the user picks another, as `YYYY-MM-DD`:
+   * today in the current year, 1 January of an earlier year (see `birthDefaultKey`).
+   */
+  defaultBirthDay: string
 }) {
   const fetcher = useFetcher()
   const [herdId, setHerdId] = useState(herds[0]?.l_id_herd ?? "")
   const [eartag, setEartag] = useState("")
   const [worknumber, setWorknumber] = useState("")
-  const [birthdate, setBirthdate] = useState("")
   const [sex, setSex] = useState<"female" | "male">("female")
   // How the animal came to the farm: an animal born here arrives on its birth date, any other
-  // animal on the day it arrived, and may have an unknown birth date
-  const [arrivingMethod, setArrivingMethod] = useState<ArrivingMethod>("born")
-  const [arrivalDay, setArrivalDay] = useState("")
+  // animal on the day it arrived, and may have an unknown birth date. It starts unchosen, so an
+  // animal is never recorded as born on the farm, with a birth date, without the user saying so.
+  const [arrivingMethod, setArrivingMethod] = useState<ArrivingMethod | null>(null)
+  // Only an animal born on the farm gets a default birth date; a purchased or imported animal
+  // starts without one, so no birth date is made up for it. Starts over when the origin or the
+  // chosen year changes.
+  const [birthdate, setBirthdate] = useKeyedState(`${arrivingMethod}|${defaultBirthDay}`, () =>
+    arrivingMethod === "born" ? defaultBirthDay : "",
+  )
+  // Follows the chosen year until the user picks a day
+  const [arrivalDay, setArrivalDay] = useKeyedState(defaultArrivalDay, (day) => day)
   const [showErrors, setShowErrors] = useState(false)
   const isCattle = herds.find((h) => h.l_id_herd === herdId)?.l_specie === "cattle"
   const isBorn = arrivingMethod === "born"
-  const canSubmit = herdId !== "" && (isBorn ? birthdate !== "" : arrivalDay !== "")
+  const canSubmit =
+    herdId !== "" && arrivingMethod !== null && (isBorn ? birthdate !== "" : arrivalDay !== "")
 
   const herdLabel = (h: (typeof herds)[number]) =>
     h.l_category ? `${h.l_herd_name ?? "Koppel"} (${h.l_category})` : (h.l_herd_name ?? "Koppel")
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!canSubmit) return
+    if (!canSubmit || arrivingMethod === null) return
     if (getEartagError(eartag, isCattle)) {
       setShowErrors(true)
       focusEartagInput("add")
@@ -94,8 +115,10 @@ export function AddAnimalDialog({
     onOpenChange(false)
     setEartag("")
     setWorknumber("")
+    // The next animal starts over, with the origin unchosen again
+    setArrivingMethod(null)
     setBirthdate("")
-    setArrivalDay("")
+    setArrivalDay(defaultArrivalDay)
     setShowErrors(false)
   }
 
@@ -163,7 +186,7 @@ export function AddAnimalDialog({
                   }}
                 >
                   <SelectTrigger id="add-arriving-method">
-                    <SelectValue />
+                    <SelectValue placeholder="Kies hoe het dier op het bedrijf kwam" />
                   </SelectTrigger>
                   <SelectContent>
                     {ARRIVING_METHOD_OPTIONS.map((option) => (
@@ -175,12 +198,8 @@ export function AddAnimalDialog({
                 </Select>
               </Field>
 
-              {!isBorn && (
-                <HerdArrivalField
-                  value={arrivalDay}
-                  onChange={setArrivalDay}
-                  description="De dag waarop het dier op het bedrijf kwam."
-                />
+              {arrivingMethod !== null && !isBorn && (
+                <HerdArrivalField value={arrivalDay} onChange={setArrivalDay} />
               )}
 
               <div className="grid grid-cols-2 gap-3">

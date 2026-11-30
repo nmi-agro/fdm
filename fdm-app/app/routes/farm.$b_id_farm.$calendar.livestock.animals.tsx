@@ -53,7 +53,7 @@ import { getCalendar, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
-import { herdArrivalDefaultKey } from "~/lib/grazing-dates"
+import { birthDefaultKey, herdArrivalDefaultKey } from "~/lib/grazing-dates"
 import { getHerdCards } from "~/lib/herd-cards.server"
 import { handleLivestockEvent, isLivestockIntent } from "~/lib/livestock-events.server"
 import { serverNow } from "~/lib/server-now.server"
@@ -121,6 +121,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       herds,
       categories,
       defaultArrivalDay: herdArrivalDefaultKey(calendar, serverNow()),
+      defaultBirthDay: birthDefaultKey(calendar, serverNow()),
       animals: animals.map((a) => ({
         l_id_animal: a.l_id_animal,
         l_id_eartag: a.l_id_eartag,
@@ -185,6 +186,7 @@ export default function AnimalsOverviewPage() {
     herds,
     categories,
     defaultArrivalDay,
+    defaultBirthDay,
     animals,
     farmWritePermission,
   } = useLoaderData<typeof loader>()
@@ -514,7 +516,13 @@ export default function AnimalsOverviewPage() {
         </FarmContent>
       </div>
 
-      <AddAnimalDialog open={isAddOpen} onOpenChange={setIsAddOpen} herds={herds} />
+      <AddAnimalDialog
+        open={isAddOpen}
+        onOpenChange={setIsAddOpen}
+        herds={herds}
+        defaultArrivalDay={defaultArrivalDay}
+        defaultBirthDay={defaultBirthDay}
+      />
       <AddHerdDialog
         open={isAddHerdOpen}
         onOpenChange={setIsAddHerdOpen}
