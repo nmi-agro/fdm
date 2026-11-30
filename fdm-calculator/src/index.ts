@@ -360,5 +360,6 @@ export type {
   MonthlyDistributionEntry as GrazingMonthlyDistributionEntry,
   RestPeriodDetail as GrazingRestPeriodDetail,
 } from "./grazing/index"
+export * from "./livestock-units/index"
 export type { FieldExclusionReason } from "./shared/field-exclusion"
 export { getFieldExclusionReason, LANDSCAPE_ELEMENT_BRP_CODES } from "./shared/field-exclusion"

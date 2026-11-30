@@ -27,6 +27,7 @@ import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
 import { AddAnimalDialog } from "~/components/blocks/livestock/add-animal-dialog"
 import { AddHerdDialog } from "~/components/blocks/livestock/add-herd-dialog"
+import { GveMomentToggle } from "~/components/blocks/livestock/gve-moment-toggle"
 import { HerdCard } from "~/components/blocks/livestock/herd-card"
 import { PageContainer } from "~/components/custom/page-container"
 import { BreadcrumbItem, BreadcrumbLink, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
@@ -87,7 +88,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       getFarm(fdm, session.principal_id, b_id_farm),
       getFarms(fdm, session.principal_id),
       // The herds with their number of animals and today's grazing, for the herd cards
-      getHerdCards(session.principal_id, b_id_farm, timeframe),
+      getHerdCards(
+        session.principal_id,
+        b_id_farm,
+        timeframe,
+        Number.parseInt(calendar, 10) || new Date().getFullYear(),
+      ),
       getAnimalsForFarm(fdm, session.principal_id, b_id_farm),
       getAnimalCategoriesForFarm(fdm, session.principal_id, b_id_farm),
     ])
@@ -315,15 +321,18 @@ export default function AnimalsOverviewPage() {
           <div className="space-y-8">
             {/* Herds first: how many animals each has, and the actions to manage them */}
             <section className="space-y-3" aria-labelledby="vee-koppels">
-              <div className="space-y-0.5">
-                <h2 id="vee-koppels" className="text-lg font-semibold">
-                  Koppels
-                </h2>
-                <p className="text-muted-foreground text-xs">
-                  Met − en + voer je een dier af of voeg je er een toe. Via het menu van een koppel
-                  wijzig je de naam, verplaats je alle dieren naar een andere koppel of verwijder je
-                  de koppel.
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="space-y-0.5">
+                  <h2 id="vee-koppels" className="text-lg font-semibold">
+                    Koppels
+                  </h2>
+                  <p className="text-muted-foreground text-xs">
+                    Met − en + voer je een dier af of voeg je er een toe. Via het menu van een
+                    koppel wijzig je de naam, verplaats je alle dieren naar een andere koppel of
+                    verwijder je de koppel.
+                  </p>
+                </div>
+                {herds.some((h) => h.gveToday !== null) && <GveMomentToggle />}
               </div>
               {herds.length === 0 ? (
                 <p className="text-muted-foreground rounded-xl border border-dashed p-6 text-sm">

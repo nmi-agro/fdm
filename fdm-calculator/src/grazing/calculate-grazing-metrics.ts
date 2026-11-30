@@ -6,6 +6,7 @@ import type {
   MonthlyDistributionEntry,
   RestPeriodDetail,
 } from "./types"
+import { calculateAverageLivestockUnits, getLivestockUnitPeriod } from "../livestock-units/average"
 import {
   STOCKING_DENSITY_BENCHMARKS,
   WEIDEMELK_CATEGORY_CODE,
@@ -52,7 +53,8 @@ function getDaysBetween(start: Date, end: Date): string[] {
  *   - §3.9.2 Groei overige sneden (growth days counted from the day after the cows leave a field).
  *   - §3.10 Graslandgebruik (grazing systems: omweiden moves to a new field every four days).
  * - Stichting Weidegang & ZuivelNL Weidemelk criteria (minimum 120 days x 6 hours for category RVO 100).
- * - Statutory GVE conversion factors (Tabel 4 & Tabel 6).
+ * - Livestock units (GVE) from RVO's "Omrekentabel grootvee-eenheid", by age for cattle and
+ *   averaged over the year (see {@link calculateAverageLivestockUnits}).
  *
  * Core computation rules:
  * 1. **Weidedagen (Distinct Days)**:
@@ -73,6 +75,9 @@ function getDaysBetween(start: Date, end: Date): string[] {
  *    Computes unique grassland area with started grazing (the grazed area per field, with grazing zones
  *    combined when `fields[].b_area_grazed` is given) and derives
  *    stocking density in GVE/ha with qualitative classification (extensief, gemiddeld, intensief).
+ *    The GVE is the average over the year of the animals in `assignments`: over 1 January to
+ *    31 December for a past year, up to `today` for the current year, and today only for a future
+ *    year. The platform GVE is that of the herds that grazed the platform.
  * 6. **Rustperiodes**:
  *    Calculates the rest before each use (grazing and mowing/harvests) of a parcel, counted from the
  *    most recent earlier use of the same part of the parcel (see {@link calculateRestBeforeUses}), so
@@ -93,7 +98,17 @@ function getDaysBetween(start: Date, end: Date): string[] {
  *   year: 2026,
  *   today: new Date("2026-08-01"),
  *   herds: [
- *     { l_id_herd: "h1", l_herd_name: "Melkkoeien", l_id_category: "rvo_100", l_lsu: 1.0, count: 96 }
+ *     { l_id_herd: "h1", l_herd_name: "Melkkoeien", l_id_category: "rvo_100" }
+ *   ],
+ *   // From fdm-core's getAnimalAssignmentsForFarm
+ *   assignments: [
+ *     {
+ *       l_id_herd: "h1",
+ *       l_id_category: "rvo_100",
+ *       l_birth_date: new Date("2021-03-01"),
+ *       l_assigning_start: new Date("2023-02-01"),
+ *       l_assigning_end: null,
+ *     }
  *   ],
  *   fields: [
  *     { b_id: "f1", b_name: "De Hoek", b_area: 4.2, isGrassland: true }
@@ -364,15 +379,16 @@ export function calculateGrazingMetrics(input: GrazingMetricsInput): GrazingMetr
   }
   totalGrasslandArea = Number(totalGrasslandArea.toFixed(2))
 
-  let totalGve = 0
+  // Livestock units: the average over the year, up to today for the current year
+  const livestockUnits = calculateAverageLivestockUnits({
+    method: input.livestockUnitMethod,
+    assignments: input.assignments,
+    period: getLivestockUnitPeriod(year, todayKey),
+  })
+  let totalGve = livestockUnits.total
   let platformGve = 0
-
-  for (const herd of input.herds) {
-    const factor = herd.l_lsu ?? 1.0
-    const herdGve = herd.count * factor
-    totalGve += herdGve
-
-    if (platformHerds.has(herd.l_id_herd)) {
+  for (const [l_id_herd, herdGve] of Object.entries(livestockUnits.byHerd)) {
+    if (platformHerds.has(l_id_herd)) {
       platformGve += herdGve
     }
   }

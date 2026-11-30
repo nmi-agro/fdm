@@ -1,3 +1,4 @@
+import { getLivestockUnitFactor } from "@nmi-agro/fdm-calculator/browser"
 import {
   checkPermission,
   createHerdWithAnimals,
@@ -178,8 +179,8 @@ export default function LivestockOnboarding() {
   const count = Number.parseInt(countText, 10)
   const hasCount = Number.isInteger(count) && count > 0
 
-  const activeCategoryObj = categories.find((c) => c.l_id_category === selectedCategory)
-  const lsuFactor = activeCategoryObj?.l_lsu ?? 1.0
+  // The new animals have no birth date, so they count the category's value for an unknown age
+  const lsuFactor = getLivestockUnitFactor({ l_id_category: selectedCategory }).factor
   const totalGve = hasCount
     ? (count * lsuFactor).toLocaleString("nl-NL", { maximumFractionDigits: 1 })
     : "—"

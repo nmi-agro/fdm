@@ -7,7 +7,6 @@ export interface Herd {
   l_category: schema.animalCategoriesCatalogueTypeSelect["l_category"] | null
   l_specie: schema.animalCategoriesCatalogueTypeSelect["l_specie"] | null
   l_sex_options: schema.animalCategoriesCatalogueTypeSelect["l_sex_options"] | null
-  l_lsu: schema.animalCategoriesCatalogueTypeSelect["l_lsu"] | null
   b_id_farm: schema.herdStartingTypeSelect["b_id_farm"]
   l_start: schema.herdStartingTypeSelect["l_start"]
   l_end: schema.herdEndingTypeSelect["l_end"] | null

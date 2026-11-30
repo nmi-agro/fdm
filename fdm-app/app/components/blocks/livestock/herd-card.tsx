@@ -1,6 +1,7 @@
 import { Minus, MoreHorizontal, Plus, Warehouse } from "lucide-react"
 import { useState } from "react"
 import { NavLink, useFetcher } from "react-router"
+import { useGveMoment } from "~/components/blocks/livestock/gve-moment-toggle"
 import { HerdArrivalField } from "~/components/blocks/livestock/herd-arrival-field"
 import {
   AlertDialog,
@@ -49,8 +50,11 @@ export interface HerdCardProps {
     l_herd_name: string | null
     l_id_category: string | null
     l_category: string | null
-    l_lsu: number | null
     count: number
+    /** Livestock units (GVE) of the herd, averaged over the calendar year. */
+    gve: number
+    /** Livestock units (GVE) of the herd today; `null` outside the current year. */
+    gveToday: number | null
     /** The herds all animals of this herd can move to, and the sex animals of unknown sex get. */
     moveTargets: Array<{ l_id_herd: string; l_sex_after: string | null }>
   }
@@ -172,8 +176,14 @@ export function HerdCard({
     setIsDeleteOpen(false)
   }
 
-  const lsuFactor = herd.l_lsu ?? 1.0
-  const totalGve = Number((count * lsuFactor).toFixed(1))
+  // The livestock units are the average over the calendar year, so they follow the animals'
+  // presence and age, not the count of today. In the current year the GVE toggle can show today's.
+  const gveMoment = useGveMoment()
+  const showGveToday = gveMoment === "vandaag" && herd.gveToday !== null
+  const gve = showGveToday ? (herd.gveToday ?? 0) : herd.gve
+  const gveLabel = showGveToday
+    ? "GVE vandaag"
+    : `GVE gemiddeld ${/^\d{4}$/.test(calendar) ? `in ${calendar}` : "dit jaar"}`
 
   return (
     <>
@@ -254,15 +264,10 @@ export function HerdCard({
           </div>
 
           {/* GVE stats */}
-          <div className="text-muted-foreground flex items-center justify-between text-xs">
-            <span>
-              <strong className="text-foreground font-semibold">
-                {totalGve.toLocaleString("nl-NL")}
-              </strong>{" "}
-              GVE
-            </span>
-            <span>{lsuFactor.toLocaleString("nl-NL", { minimumFractionDigits: 2 })} GVE/dier</span>
-          </div>
+          <p className="text-muted-foreground text-xs">
+            <strong className="text-foreground font-semibold">{gve.toLocaleString("nl-NL")}</strong>
+            <span key={gveLabel}> {gveLabel}</span>
+          </p>
 
           {/* Grazing Status Badge */}
           <div>

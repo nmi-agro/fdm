@@ -20,6 +20,7 @@ import { fdm } from "~/lib/fdm.server"
 import { censusDateForYear, farmDayDate, farmToday } from "~/lib/grazing-dates"
 import { herdsOfYear, type YearHerd, zoneWithinField } from "~/lib/grazing-herds"
 import { GRAZING_SEASON_FIRST_MONTH, GRAZING_SEASON_LAST_MONTH } from "~/lib/grazing-status"
+import { getAssignmentsForPeriod, livestockUnitPeriodForYear } from "~/lib/livestock-units.server"
 import { serverNow } from "~/lib/server-now.server"
 
 /**
@@ -180,7 +181,6 @@ export interface GrazingCalendarMatrix {
     l_id_herd: string
     l_herd_name: string
     l_id_category: string
-    l_lsu: number
     /** Current number of animals in the herd. */
     count: number
     colorIndex: number
@@ -191,6 +191,8 @@ export interface GrazingCalendarMatrix {
     weidemelkDays: number
     platformArea: number
     platformGvePerHa: number | null
+    /** Livestock units (GVE) of all herds, averaged over the year (up to today this year). */
+    totalGve: number
   }
 }
 
@@ -266,6 +268,7 @@ export async function fetchGrazingCalendarMatrix(
     census,
     fertilizerApplicationsByField,
     fertilizers,
+    assignments,
   ] = await Promise.all([
     getFields(fdm, principal_id, b_id_farm, timeframe),
     getCultivationsForFarm(fdm, principal_id, b_id_farm, timeframe),
@@ -277,6 +280,8 @@ export async function fetchGrazingCalendarMatrix(
     getCensusForFarm(fdm, principal_id, b_id_farm, censusDateForYear(calendarYear)),
     getFertilizerApplicationsForFarm(fdm, principal_id, b_id_farm, dutchYear),
     getFertilizers(fdm, principal_id, b_id_farm),
+    // The animals in the herds during the year, for the average livestock units
+    getAssignmentsForPeriod(principal_id, b_id_farm, livestockUnitPeriodForYear(calendarYear)),
   ])
   // Kind of each fertilizer of the farm, derived from its RVO code as on the fertilizer badge
   const fertilizerKinds = new Map(
@@ -482,6 +487,7 @@ export async function fetchGrazingCalendarMatrix(
     year: calendarYear,
     today,
     herds: herdList,
+    assignments,
     fields: grasslandFields.map((f) => ({
       b_id: f.b_id,
       b_name: f.b_name,
@@ -524,6 +530,7 @@ export async function fetchGrazingCalendarMatrix(
       weidemelkDays: metrics.weidemelk.qualifyingDays,
       platformArea: metrics.beweidingsplatform.areaHa,
       platformGvePerHa: metrics.veebezetting.platformGvePerHa,
+      totalGve: metrics.veebezetting.totalGve,
     },
   }
 }

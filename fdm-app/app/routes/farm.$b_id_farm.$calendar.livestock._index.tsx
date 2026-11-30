@@ -22,6 +22,7 @@ import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
 import { AddAnimalDialog } from "~/components/blocks/livestock/add-animal-dialog"
 import { AddHerdDialog } from "~/components/blocks/livestock/add-herd-dialog"
+import { GveMomentToggle } from "~/components/blocks/livestock/gve-moment-toggle"
 import { HerdCard } from "~/components/blocks/livestock/herd-card"
 import { StatTile } from "~/components/blocks/livestock/stat-tile"
 import { PageContainer } from "~/components/custom/page-container"
@@ -71,6 +72,7 @@ const EMPTY_SUMMARY: GrazingCalendarMatrix["summary"] = {
   weidemelkDays: 0,
   platformArea: 0,
   platformGvePerHa: null,
+  totalGve: 0,
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -85,7 +87,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const session = await getSession(request)
     const timeframe = getTimeframe(params)
 
-    const herdCardsPromise = getHerdCards(session.principal_id, b_id_farm, timeframe)
+    const herdCardsPromise = getHerdCards(session.principal_id, b_id_farm, timeframe, calendarYear)
     const [farms, herdCards, categories, matrix] = await Promise.all([
       getFarms(fdm, session.principal_id),
       herdCardsPromise,
@@ -206,7 +208,12 @@ export default function MelkveeOverview() {
   const centerDay = defaultMapDay(todayKey, calendarYear)
 
   const totalAnimals = herds.reduce((acc, h) => acc + h.count, 0)
-  const totalGve = Number(herds.reduce((acc, h) => acc + h.count * (h.l_lsu ?? 1.0), 0).toFixed(1))
+  // The average over the year, of all herds that had animals in it, and in the current year also
+  // the livestock units of today
+  const totalGve = summary.totalGve
+  const totalGveToday = herds.some((h) => h.gveToday !== null)
+    ? Number(herds.reduce((acc, h) => acc + (h.gveToday ?? 0), 0).toFixed(1))
+    : null
   const calendarHref = `/farm/${b_id_farm}/${calendar}/livestock/grazing`
   const insightsHref = `/farm/${b_id_farm}/${calendar}/livestock/grazing/insights`
 
@@ -310,7 +317,11 @@ export default function MelkveeOverview() {
                   <StatTile
                     label="Dieren"
                     value={totalAnimals.toLocaleString("nl-NL")}
-                    detail={`${totalGve.toLocaleString("nl-NL")} GVE`}
+                    detail={
+                      totalGveToday !== null
+                        ? `${totalGve.toLocaleString("nl-NL")} GVE gemiddeld, ${totalGveToday.toLocaleString("nl-NL")} vandaag`
+                        : `${totalGve.toLocaleString("nl-NL")} GVE gemiddeld`
+                    }
                   />
                   <StatTile
                     label="Weidedagen"
@@ -353,16 +364,19 @@ export default function MelkveeOverview() {
                   <h2 id="melkvee-koppels" className="text-lg font-semibold">
                     Koppels
                   </h2>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5 text-xs"
-                    nativeButton={false}
-                    render={<NavLink to={`/farm/${b_id_farm}/${calendar}/livestock/animals`} />}
-                  >
-                    <Warehouse className="h-3.5 w-3.5" />
-                    Al het vee bekijken
-                  </Button>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {totalGveToday !== null && <GveMomentToggle />}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5 text-xs"
+                      nativeButton={false}
+                      render={<NavLink to={`/farm/${b_id_farm}/${calendar}/livestock/animals`} />}
+                    >
+                      <Warehouse className="h-3.5 w-3.5" />
+                      Al het vee bekijken
+                    </Button>
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                   {herds.map((herd) => (
