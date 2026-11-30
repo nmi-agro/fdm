@@ -40,13 +40,11 @@ describe("nlRvoMethod", () => {
       factor: 0.15,
       source: "sem",
       class: "deer",
-      fallback: false,
     })
     expect(nlRvoMethod.getFactor("rvo_901", null, null)).toEqual({
       factor: 0,
       source: null,
       class: null,
-      fallback: false,
     })
     expect(factor("unknown")).toBe(0)
   })
@@ -71,12 +69,15 @@ describe("nlRvoMethod", () => {
       factor: 0.5,
       source: "rvo",
       class: null,
-      fallback: true,
     })
     expect(factor("rvo_100")).toBe(1)
     expect(factor("rvo_102")).toBe(0.6)
     expect(factor("rvo_104")).toBe(1)
+    // Veal calves: weighted over their span, so the categories that stay under 6 months count less
     expect(factor("rvo_112")).toBe(0.45)
+    expect(factor("rvo_115")).toBe(0.4)
+    expect(factor("rvo_116")).toBe(0.48)
+    expect(factor("rvo_117")).toBe(0.45)
     expect(factor("rvo_120")).toBe(1)
     expect(factor("rvo_122")).toBe(0.6)
     expect(factor("rvo_992")).toBe(0.5)

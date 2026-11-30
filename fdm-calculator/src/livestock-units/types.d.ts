@@ -8,7 +8,8 @@
  * A method to convert animals to livestock units. Each method has its own table, animal
  * categories and sources:
  *
- * - `nl-rvo`: the Dutch method of RVO, for the RVO animal categories (see {@link nlRvoMethod}).
+ * - `nl-rvo`: the Dutch method of RVO, for the RVO animal categories (see `NL_RVO_CLASSES` and
+ *   `NL_RVO_CATEGORIES`).
  *
  * Other countries or purposes (for example Eurostat statistics) can be added as a new method.
  */
@@ -35,14 +36,11 @@ export interface LivestockUnitFactor {
    * or `null` when the method has no factor for the category, in which case `factor` is 0.
    */
   source: string | null
-  /** Identifier of the class of the method's table the animal falls in, or `null`. */
-  class: string | null
   /**
-   * `true` when the factor is the category's value for an animal of unknown age, because the
-   * birth date or the day is missing; `false` when it follows from the age on the day or the
-   * category has one value for all ages.
+   * Identifier of the class of the method's table the animal falls in, or `null` when the method
+   * has no class for the category or the animal's age is unknown (the category's value applies).
    */
-  fallback: boolean
+  class: string | null
 }
 
 /**

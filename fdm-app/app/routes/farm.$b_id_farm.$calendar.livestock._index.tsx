@@ -209,11 +209,17 @@ export default function MelkveeOverview() {
 
   const totalAnimals = herds.reduce((acc, h) => acc + h.count, 0)
   // The average over the year, of all herds that had animals in it, and in the current year also
-  // the livestock units of today
-  const totalGve = summary.totalGve
+  // the livestock units of today. A future year has no average yet and counts today.
+  const formatGve = (gve: number) => gve.toLocaleString("nl-NL", { maximumFractionDigits: 1 })
   const totalGveToday = herds.some((h) => h.gveToday !== null)
-    ? Number(herds.reduce((acc, h) => acc + (h.gveToday ?? 0), 0).toFixed(1))
+    ? herds.reduce((acc, h) => acc + (h.gveToday ?? 0), 0)
     : null
+  const totalGveDetail =
+    totalGveToday !== null
+      ? `${formatGve(summary.totalGve)} GVE gemiddeld, ${formatGve(totalGveToday)} vandaag`
+      : herds.some((h) => h.gveBasis === "today")
+        ? `${formatGve(summary.totalGve)} GVE vandaag`
+        : `${formatGve(summary.totalGve)} GVE gemiddeld`
   const calendarHref = `/farm/${b_id_farm}/${calendar}/livestock/grazing`
   const insightsHref = `/farm/${b_id_farm}/${calendar}/livestock/grazing/insights`
 
@@ -317,11 +323,7 @@ export default function MelkveeOverview() {
                   <StatTile
                     label="Dieren"
                     value={totalAnimals.toLocaleString("nl-NL")}
-                    detail={
-                      totalGveToday !== null
-                        ? `${totalGve.toLocaleString("nl-NL")} GVE gemiddeld, ${totalGveToday.toLocaleString("nl-NL")} vandaag`
-                        : `${totalGve.toLocaleString("nl-NL")} GVE gemiddeld`
-                    }
+                    detail={totalGveDetail}
                   />
                   <StatTile
                     label="Weidedagen"

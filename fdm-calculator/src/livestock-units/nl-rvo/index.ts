@@ -14,7 +14,7 @@ export {
 
 function fromClass(id: NlRvoClassId): LivestockUnitFactor {
   const { factor, source } = NL_RVO_CLASSES[id]
-  return { factor, source, class: id, fallback: false }
+  return { factor, source, class: id }
 }
 
 /** The day a bovine animal turns 6 months: from then on it counts 0.6. */
@@ -47,13 +47,13 @@ export const nlRvoMethod: LivestockUnitMethodDefinition = {
   getFactor(l_id_category, birthDay, day) {
     const category = NL_RVO_CATEGORIES[l_id_category]
     if (!category) {
-      return { factor: 0, source: null, class: null, fallback: false }
+      return { factor: 0, source: null, class: null }
     }
     if (category.kind === "class") {
       return fromClass(category.class)
     }
     if (!birthDay || !day) {
-      return { factor: category.fallback, source: "rvo", class: null, fallback: true }
+      return { factor: category.fallback, source: "rvo", class: null }
     }
     if (day < sixMonthsOld(birthDay)) {
       return fromClass("cattle_under_6_months")

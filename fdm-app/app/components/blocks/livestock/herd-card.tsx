@@ -51,8 +51,10 @@ export interface HerdCardProps {
     l_id_category: string | null
     l_category: string | null
     count: number
-    /** Livestock units (GVE) of the herd, averaged over the calendar year. */
+    /** Livestock units (GVE) of the herd, averaged over the calendar year or of today. */
     gve: number
+    /** What `gve` covers: the average over the year, or today (for a future year). */
+    gveBasis: "year" | "today"
     /** Livestock units (GVE) of the herd today; `null` outside the current year. */
     gveToday: number | null
     /** The herds all animals of this herd can move to, and the sex animals of unknown sex get. */
@@ -178,12 +180,15 @@ export function HerdCard({
 
   // The livestock units are the average over the calendar year, so they follow the animals'
   // presence and age, not the count of today. In the current year the GVE toggle can show today's.
+  // A future year has no average yet, so it shows today's livestock units too.
   const gveMoment = useGveMoment()
-  const showGveToday = gveMoment === "vandaag" && herd.gveToday !== null
-  const gve = showGveToday ? (herd.gveToday ?? 0) : herd.gve
-  const gveLabel = showGveToday
-    ? "GVE vandaag"
-    : `GVE gemiddeld ${/^\d{4}$/.test(calendar) ? `in ${calendar}` : "dit jaar"}`
+  const gveToday = gveMoment === "vandaag" ? herd.gveToday : null
+  const gve = gveToday ?? herd.gve
+  const calendarYear = Number.parseInt(calendar, 10)
+  const gveLabel =
+    gveToday !== null || herd.gveBasis === "today"
+      ? "GVE vandaag"
+      : `GVE gemiddeld ${Number.isNaN(calendarYear) ? "dit jaar" : `in ${calendarYear}`}`
 
   return (
     <>
@@ -265,7 +270,9 @@ export function HerdCard({
 
           {/* GVE stats */}
           <p className="text-muted-foreground text-xs">
-            <strong className="text-foreground font-semibold">{gve.toLocaleString("nl-NL")}</strong>
+            <strong className="text-foreground font-semibold">
+              {gve.toLocaleString("nl-NL", { maximumFractionDigits: 1 })}
+            </strong>
             <span key={gveLabel}> {gveLabel}</span>
           </p>
 

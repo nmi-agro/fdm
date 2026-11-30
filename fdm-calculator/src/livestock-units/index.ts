@@ -9,11 +9,7 @@
  */
 export { calculateAverageLivestockUnits, getLivestockUnitPeriod } from "./average"
 export { getLivestockUnitFactor } from "./factor"
-export {
-  DEFAULT_LIVESTOCK_UNIT_METHOD,
-  getLivestockUnitMethod,
-  LIVESTOCK_UNIT_METHODS,
-} from "./methods"
+export { DEFAULT_LIVESTOCK_UNIT_METHOD, getLivestockUnitMethod } from "./methods"
 export {
   NL_RVO_CATEGORIES,
   NL_RVO_CLASSES,
@@ -22,7 +18,6 @@ export {
   type NlRvoClass,
   type NlRvoClassId,
   type NlRvoSourceId,
-  nlRvoMethod,
 } from "./nl-rvo"
 export type {
   AverageLivestockUnits,

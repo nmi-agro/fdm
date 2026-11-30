@@ -379,7 +379,9 @@ export function calculateGrazingMetrics(input: GrazingMetricsInput): GrazingMetr
   }
   totalGrasslandArea = Number(totalGrasslandArea.toFixed(2))
 
-  // Livestock units: the average over the year, up to today for the current year
+  // Livestock units: the average over the year, up to today for the current year. `todayKey` is the
+  // farm's calendar day, as `today` is a date-only value like the grazing dates; the livestock-unit
+  // module maps the animals' moments to calendar days in the method's time zone itself.
   const livestockUnits = calculateAverageLivestockUnits({
     method: input.livestockUnitMethod,
     assignments: input.assignments,

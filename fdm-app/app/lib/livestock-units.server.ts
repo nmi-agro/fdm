@@ -1,10 +1,9 @@
 import { getLivestockUnitPeriod, type LivestockUnitPeriod } from "@nmi-agro/fdm-calculator"
 import { type AnimalAssignmentOfFarm, getAnimalAssignmentsForFarm } from "@nmi-agro/fdm-core"
+import { addDays, subDays } from "date-fns"
 import { fdm } from "~/lib/fdm.server"
 import { farmTodayKey } from "~/lib/grazing-dates"
 import { serverNow } from "~/lib/server-now.server"
-
-const MS_PER_DAY = 86_400_000
 
 /**
  * The days a calendar year's average livestock units (GVE) count: the whole year for a past year,
@@ -33,7 +32,7 @@ export function getAssignmentsForPeriod(
   period: LivestockUnitPeriod,
 ): Promise<AnimalAssignmentOfFarm[]> {
   return getAnimalAssignmentsForFarm(fdm, principal_id, b_id_farm, {
-    start: new Date(Date.parse(`${period.start}T00:00:00.000Z`) - MS_PER_DAY),
-    end: new Date(Date.parse(`${period.end}T23:59:59.999Z`) + MS_PER_DAY),
+    start: subDays(new Date(`${period.start}T00:00:00.000Z`), 1),
+    end: addDays(new Date(`${period.end}T23:59:59.999Z`), 1),
   })
 }

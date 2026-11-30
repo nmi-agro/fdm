@@ -74,9 +74,14 @@ export interface HerdCardData {
   l_specie: string | null
   /** Number of animals in the herd now. */
   count: number
-  /** Livestock units (GVE) of the herd, averaged over the calendar year (up to today this year). */
+  /**
+   * Livestock units (GVE) of the herd, unrounded: averaged over the calendar year (up to today
+   * this year), or of today for a future year, see `gveBasis`.
+   */
   gve: number
-  /** Livestock units (GVE) of the herd today; `null` when the calendar year is not this year. */
+  /** What `gve` covers: the average over the year, or today (for a future year). */
+  gveBasis: "year" | "today"
+  /** Livestock units (GVE) of the herd today, unrounded; `null` outside the current year. */
   gveToday: number | null
   status: HerdGrazingStatus
   /** The other herds that all animals of this herd can move to together. */
@@ -114,9 +119,11 @@ export async function getHerdCards(
   const { byHerd: gveByHerd } = calculateAverageLivestockUnits({ assignments, period })
 
   const todayKey = farmTodayKey(serverNow())
+  // A future year has no elapsed days, so its period is today only
+  const gveBasis = period.start === `${year}-01-01` ? "year" : "today"
   // In the current year the cards can also show the livestock units of today
   const gveTodayByHerd =
-    todayKey.startsWith(`${year}-`) && period.end === todayKey
+    gveBasis === "year" && period.end === todayKey
       ? calculateAverageLivestockUnits({
           assignments,
           period: { start: todayKey, end: todayKey },
@@ -134,8 +141,9 @@ export async function getHerdCards(
       l_category: h.l_category ?? null,
       l_specie: h.l_specie ?? null,
       count: censusMap.get(h.l_id_herd) ?? 0,
-      gve: Number((gveByHerd[h.l_id_herd] ?? 0).toFixed(1)),
-      gveToday: gveTodayByHerd ? Number((gveTodayByHerd[h.l_id_herd] ?? 0).toFixed(1)) : null,
+      gve: gveByHerd[h.l_id_herd] ?? 0,
+      gveBasis,
+      gveToday: gveTodayByHerd ? (gveTodayByHerd[h.l_id_herd] ?? 0) : null,
       status,
       moveTargets: getHerdMoveTargets(
         h.l_id_category,
