@@ -72,12 +72,18 @@ describe("runOneShotAgent", () => {
             messages: [
               makeAIMessage([
                 {
-                  type: "thinking",
-                  thinking: "Let me plan...",
+                  type: "text",
+                  text: "Let me plan...",
+                  thought: true,
                 },
                 {
                   type: "text",
                   text: '{"summary":"s","plan":[]}',
+                },
+                {
+                  type: "text",
+                  text: "Done planning.",
+                  thought: true,
                 },
               ]),
             ],

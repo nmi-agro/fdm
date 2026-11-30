@@ -4,9 +4,10 @@ import type { AgentGraph } from "../agents/gerrit/agent"
 
 /**
  * Extracts the final text string from an AI message content value.
- * @langchain/google-genai can return content as an array of parts
- * (e.g. [{type:"thinking",...},{type:"text",text:"..."}]) instead of a plain
- * string. All text parts are concatenated in order; thinking parts are ignored.
+ * @langchain/google can return content as an array of parts instead of a
+ * plain string, with the model's thoughts as text parts marked `thought: true`
+ * (e.g. [{type:"text",text:"...",thought:true},{type:"text",text:"..."}]).
+ * All other text parts are concatenated in order; thought parts are ignored.
  */
 function extractTextContent(content: unknown): string {
   if (typeof content === "string") return content
@@ -14,7 +15,7 @@ function extractTextContent(content: unknown): string {
     const texts: string[] = []
     for (const part of content) {
       const p = part as Record<string, unknown>
-      if (p?.type === "text" && typeof p.text === "string") texts.push(p.text)
+      if (p?.type === "text" && typeof p.text === "string" && p.thought !== true) texts.push(p.text)
       else if (typeof part === "string") texts.push(part)
     }
     return texts.join("")
@@ -113,16 +114,21 @@ export async function* runStreamAgent(
       const { event: eventType, data } = event
 
       if (eventType === "on_chat_model_end") {
-        // Inside the agent graph, "thinking" (reasoning) parts are only
-        // present on the completed message, NOT on the streamed chunks.
-        // Emit one reasoning event per thinking part of each model turn.
+        // Emit one reasoning event per thought part (a text part marked
+        // `thought: true`) of each completed model turn, so every thought
+        // reaches the UI as one whole step.
         const content = data?.output?.content
         if (Array.isArray(content)) {
           for (const part of content) {
-            if (part?.type === "thinking" && typeof part.thinking === "string" && part.thinking) {
+            if (
+              part?.type === "text" &&
+              part.thought === true &&
+              typeof part.text === "string" &&
+              part.text
+            ) {
               yield {
                 event: "reasoning",
-                data: { chunk: `${part.thinking}\n\n` },
+                data: { chunk: `${part.text}\n\n` },
               }
             }
           }

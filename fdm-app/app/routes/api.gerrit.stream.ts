@@ -65,7 +65,6 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
     includeRenure: url.searchParams.get("includeRenure") === "true",
   }
   const additionalContext = url.searchParams.get("additionalContext") || ""
-  const modelName = url.searchParams.get("geminiModel") || "gemini-3.7-flash"
 
   // Parse selectedFertilizerIds (allow only safe catalogue ID chars: alphanumeric, _, -)
   const SAFE_ID = /^[A-Za-z0-9_-]+$/
@@ -232,11 +231,8 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
           phase: "planning",
         })
 
-        const agent = createFertilizerPlannerAgent(
-          fdm,
-          serverConfig.integrations.gemini?.api_key,
-          modelName,
-        )
+        // The model is chosen on the server: the agent's default model.
+        const agent = createFertilizerPlannerAgent(fdm, serverConfig.integrations.gemini?.api_key)
         const prompt = buildFertilizerPlanPrompt(
           { b_id_farm, b_name_farm: farm.b_name_farm },
           strategies,

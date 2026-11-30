@@ -32,16 +32,18 @@ export class AgentRecursionLimitError extends Error {
 
 /**
  * Extracts the text string from an AI message content value.
- * @langchain/google-genai can return content as an array of content parts
- * (e.g. [{type:"thinking",...},{type:"text",text:"..."}]) instead of a plain string.
- * This helper finds the last text part and returns its value.
+ * @langchain/google can return content as an array of content parts instead of a
+ * plain string, with the model's thoughts as text parts marked `thought: true`
+ * (e.g. [{type:"text",text:"...",thought:true},{type:"text",text:"..."}]).
+ * This helper finds the last text part that is not a thought and returns its value.
  */
 function extractTextContent(content: unknown): string {
   if (typeof content === "string") return content
   if (Array.isArray(content)) {
     for (let i = content.length - 1; i >= 0; i--) {
       const part = content[i] as Record<string, unknown>
-      if (part?.type === "text" && typeof part.text === "string") return part.text
+      if (part?.type === "text" && typeof part.text === "string" && part.thought !== true)
+        return part.text
       if (typeof part === "string") return part
     }
   }

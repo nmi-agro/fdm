@@ -31,8 +31,6 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
     })
   }
 
-  const modelName = url.searchParams.get("geminiModel") || "gemini-3.7-flash"
-
   // Parse selectedFertilizerIds (allow only safe catalogue ID chars)
   const SAFE_ID = /^[A-Za-z0-9_-]+$/
   const selectedFertilizerIdsRaw = url.searchParams.get("selectedFertilizerIds")
@@ -145,7 +143,8 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
           return
         }
 
-        const agent = createClarifyAgent(fdm, serverConfig.integrations.gemini?.api_key, modelName)
+        // The model is chosen on the server: the agent's default model.
+        const agent = createClarifyAgent(fdm, serverConfig.integrations.gemini?.api_key)
 
         // Build a compact prompt describing the farm context for the clarify agent
         const fieldLines = productiveFields
