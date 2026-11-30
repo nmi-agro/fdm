@@ -1,7 +1,10 @@
 import type { FdmType } from "@nmi-agro/fdm-core"
 import { createAgent, dynamicSystemPromptMiddleware, toolStrategy } from "langchain"
 import { createDefaultModel } from "../../models/default"
-import { createClarifyAgentTools } from "../../tools/fertilizer-planner"
+import {
+  createClarifyAgentTools,
+  type FertilizerPlannerToolsOptions,
+} from "../../tools/fertilizer-planner"
 import { ClarifyingQuestionsSchema } from "./clarify-schema"
 
 export const CLARIFY_NAME = "Gerrit Verduidelijking"
@@ -15,12 +18,13 @@ Je taak is om het bedrijf te analyseren en — als dat nodig is — maximaal 5 g
 
 ## STAP 1 — BEDRIJF VERKENNEN
 
-Gebruik de beschikbare tools om het bedrijf te onderzoeken:
-1. **getFarmFields** — haal alle percelen op om gewasopbouw en grondsoorten te begrijpen.
-2. **getCropFertilizerGuide** — raadpleeg de teelthandleiding voor alle unieke gewassen.
-3. **getFarmNutrientAdvice** — haal bemestingsadvies op voor de percelen.
-4. **getFarmLegalNorms** — haal de wettelijke normen op.
-5. **searchFertilizers** — bekijk welke meststoffen beschikbaar zijn.
+De lijst BEDRIJFSPERCELEN (met b_id, gewas, startdatum en bodem) staat al in het gebruikersbericht. Roep getFarmFields alleen aan als die lijst leeg is of ontbreekt.
+
+Gebruik de beschikbare tools om het bedrijf verder te onderzoeken:
+1. **getCropFertilizerGuide** — raadpleeg de teelthandleiding voor alle unieke gewassen.
+2. **getFarmNutrientAdvice** — haal bemestingsadvies op voor de percelen.
+3. **getFarmLegalNorms** — haal de wettelijke normen op.
+4. **searchFertilizers** — bekijk welke meststoffen beschikbaar zijn.
 
 ## STAP 2 — AMBIGUÏTEITEN IDENTIFICEREN
 
@@ -63,11 +67,23 @@ function isAgentGraph(obj: unknown): obj is { stream: Function; streamEvents: Fu
   )
 }
 
+/** Options of {@link createClarifyAgent}, passed on to its tools. */
+export type ClarifyAgentOptions = Pick<FertilizerPlannerToolsOptions, "nmiApiKey">
+
 /**
  * Creates the Gerrit clarification agent.
  * Uses all planner tools except simulateFarmPlan.
+ * @param fdm The non-serializable FDM database instance.
+ * @param apiKey Optional API key for the Gemini model.
+ * @param modelName Optional model name override.
+ * @param options The NMI API key for the nutrient advice tool.
  */
-export function createClarifyAgent(fdm: FdmType, apiKey?: string, modelName?: string) {
+export function createClarifyAgent(
+  fdm: FdmType,
+  apiKey?: string,
+  modelName?: string,
+  options: ClarifyAgentOptions = {},
+) {
   const resolvedKey = apiKey ?? process.env.GEMINI_API_KEY
   if (!resolvedKey) {
     throw new Error(
@@ -81,7 +97,7 @@ export function createClarifyAgent(fdm: FdmType, apiKey?: string, modelName?: st
     name: CLARIFY_NAME,
     description: CLARIFY_DESCRIPTION,
     model: createDefaultModel(resolvedKey, modelName),
-    tools: createClarifyAgentTools(fdm),
+    tools: createClarifyAgentTools(fdm, options),
     responseFormat: toolStrategy(ClarifyingQuestionsSchema),
     middleware: [systemPromptMiddleware],
   })

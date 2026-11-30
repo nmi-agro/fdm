@@ -218,11 +218,111 @@ function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
+/** A fertilizer application proposed for a field. */
+export interface ProposedApplication {
+  p_id_catalogue: string
+  /** Application amount in kg/ha. */
+  p_app_amount: number
+  /** Application date in YYYY-MM-DD format. */
+  p_app_date: string
+  p_app_method?: string
+}
+
+/** The proposed applications of one field in a simulated plan. */
+export interface SimulatedFieldPlan {
+  b_id: string
+  applications: ProposedApplication[]
+}
+
+/** Options of {@link createFertilizerPlannerTools}. */
+export interface FertilizerPlannerToolsOptions {
+  /** NMI API key for the nutrient advice. */
+  nmiApiKey?: string
+  /** Called with the proposed plan, one entry per field, after each completed `simulateFarmPlan` call. */
+  onPlanSimulated?: (fields: SimulatedFieldPlan[]) => void
+}
+
+/**
+ * Expands the field groups of a `simulateFarmPlan` call to one entry per field.
+ *
+ * @throws When a field appears in more than one group.
+ */
+function expandFieldGroups(groups: SimulationFieldGroup[]): SimulatedFieldPlan[] {
+  const fields: SimulatedFieldPlan[] = []
+  const seen = new Set<string>()
+  const duplicates = new Set<string>()
+  for (const group of groups) {
+    for (const b_id of group.b_ids) {
+      if (seen.has(b_id)) duplicates.add(b_id)
+      seen.add(b_id)
+      fields.push({ b_id, applications: group.applications })
+    }
+  }
+  if (duplicates.size > 0) {
+    throw new Error(
+      `Fields [${[...duplicates].join(", ")}] appear in more than one fieldGroup. Put each field in exactly one group.`,
+    )
+  }
+  return fields
+}
+
+/** The total of a balance term that is either a number or an object with a `total`. */
+function totalOf(value: unknown): number | undefined {
+  if (typeof value === "number") return value
+  return (value as { total?: number } | undefined)?.total
+}
+
+/** Picks one number per norm (manure, nitrogen, phosphate and, when present, renure). */
+function pickNormNumbers<T>(
+  values: Record<string, T | undefined> | undefined,
+  pick: (value: T) => number | undefined,
+) {
+  const result: Record<string, number | undefined> = {}
+  for (const key of ["manure", "nitrogen", "phosphate", "renure"]) {
+    const value = values?.[key]
+    if (value !== undefined) result[key] = pick(value)
+  }
+  return result
+}
+
+/**
+ * Compacts a field result of `simulateFarmPlan` for the agent: norms and fillings as numbers and
+ * only the totals of the nitrogen balance. The nutrient advice is left out, because the agent
+ * already has it from `getFarmNutrientAdvice` and the shortfall check runs in code.
+ */
+function toAgentFieldResult(result: SimulationFieldResult): SimulationFieldResult {
+  const metrics = result.fieldMetrics
+  if (!metrics) return result
+  const { advice: _advice, normsFilling, norms, nBalance, ...rest } = metrics
+  return {
+    ...result,
+    fieldMetrics: {
+      ...rest,
+      normsFilling: pickNormNumbers<{ normFilling: number }>(normsFilling, (f) => f.normFilling),
+      norms: pickNormNumbers<{ normValue: number }>(norms, (n) => n.normValue),
+      nBalance: nBalance
+        ? {
+            balance: nBalance.balance,
+            target: nBalance.target,
+            emission: {
+              ammonia: totalOf(nBalance.emission?.ammonia),
+              nitrate: totalOf(nBalance.emission?.nitrate),
+            },
+          }
+        : null,
+    },
+  }
+}
+
 /**
  * Creates tools for the fertilizer application planner.
  * @param fdm The non-serializable FDM database instance.
+ * @param options The NMI API key and a callback for each simulated plan.
  */
-export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterface[] {
+export function createFertilizerPlannerTools(
+  fdm: FdmType,
+  options: FertilizerPlannerToolsOptions = {},
+): StructuredToolInterface[] {
   /**
    * Tool for fetching the list of fields for a farm.
    */
@@ -308,10 +408,10 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
         end: new Date(`${calendar}-12-31`),
       }
 
-      // nmiApiKey is injected server-side via context state — never exposed to the LLM.
-      const nmiApiKey = config?.configurable?.nmiApiKey as string | undefined
+      // The NMI API key comes from the tool options — never from the LLM.
+      const nmiApiKey = options.nmiApiKey
       if (!nmiApiKey) {
-        throw new Error("Missing nmiApiKey in agent context")
+        throw new Error("Missing NMI API key in the tool options")
       }
       const args = input as AdviceArgs
       const reader = createFieldReader(
@@ -557,11 +657,13 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
       const b_id_farm = (config?.configurable?.b_id_farm as string) || args.b_id_farm
       const calendar =
         (config?.configurable?.calendar as string) || new Date().getFullYear().toString()
-      const nmiApiKey = config?.configurable?.nmiApiKey as string | undefined
+      const nmiApiKey = options.nmiApiKey
 
       if (!fdm || !principalId || !b_id_farm) {
         throw new Error("Database connection or Farm ID missing")
       }
+
+      const proposedFields = expandFieldGroups(args.fieldGroups ?? [])
 
       const timeframe = {
         start: new Date(`${calendar}-01-01`),
@@ -587,9 +689,26 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
         fieldMetrics: null,
       })
 
+      // The crop of each proposed field, from its main cultivation, so the agent doesn't have to
+      // send it along. A field whose cultivations can't be read is checked further below.
+      const fields: SimulationField[] = await Promise.all(
+        proposedFields.map(async (field) => {
+          const mainLu = await reader
+            .getCultivations(field.b_id)
+            .then((cultivations) => getMainCultivation(cultivations, calendar))
+            .catch(() => undefined)
+          return {
+            ...field,
+            b_lu_catalogue: mainLu?.b_lu_catalogue ?? "",
+            b_lu_name: mainLu?.b_lu_name ?? "",
+            b_lu_croprotation: mainLu?.b_lu_croprotation ?? null,
+          }
+        }),
+      )
+
       // 1. Check each proposed field and build its proposed applications
       const checked: ({ result: SimulationFieldResult } | CheckedField)[] = await Promise.all(
-        args.fields.map(async (fieldData) => {
+        fields.map(async (fieldData) => {
           try {
             const fieldInfo = await reader.getField(fieldData.b_id)
 
@@ -789,11 +908,8 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
             let adviceInput: NutrientAdviceInput | undefined
             let adviceSkipped: string | null = null
             if (nmiApiKey && isValidDutchCropCatalogue(fieldData.b_lu_catalogue)) {
-              // Fetch the cultivation's crop type to guard against
-              // unknown/non-agricultural BRP codes that NMI doesn't support.
-              const simCultivations = await reader.getCultivations(fieldData.b_id)
-              const simMainLu = getMainCultivation(simCultivations, calendar)
-              const croprotation = simMainLu?.b_lu_croprotation
+              // Guard against unknown/non-agricultural BRP codes that NMI doesn't support.
+              const croprotation = fieldData.b_lu_croprotation
 
               if (!croprotation || croprotation === "nature") {
                 adviceSkipped = `Crop type not suitable for NMI nutrient advice: ${croprotation ?? "unknown"}`
@@ -801,7 +917,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
                 try {
                   const currentSoilData = await reader.getCurrentSoilData(fieldData.b_id)
                   adviceInput = {
-                    b_lu_catalogue: simMainLu?.b_lu_catalogue ?? "",
+                    b_lu_catalogue: fieldData.b_lu_catalogue,
                     b_centroid: fieldInfo.b_centroid ?? [0, 0],
                     currentSoilData,
                     nmiApiKey,
@@ -1006,7 +1122,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
       }
 
       if (args.strategies?.isOrganic) {
-        for (const field of args.fields) {
+        for (const field of fields) {
           for (const app of field.applications) {
             const fert = fertilizers.find(
               (f: Fertilizer) => f.p_id_catalogue === app.p_id_catalogue,
@@ -1021,7 +1137,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
       }
 
       if (args.strategies?.isDerogation) {
-        for (const field of args.fields) {
+        for (const field of fields) {
           for (const app of field.applications) {
             const fert = fertilizers.find(
               (f: Fertilizer) => f.p_id_catalogue === app.p_id_catalogue,
@@ -1036,7 +1152,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
       }
 
       if (args.strategies?.includeRenure === false && Number.parseInt(calendar, 10) >= 2026) {
-        for (const field of args.fields) {
+        for (const field of fields) {
           for (const app of field.applications) {
             const fert = fertilizers.find(
               (f: Fertilizer) => f.p_id_catalogue === app.p_id_catalogue,
@@ -1064,9 +1180,11 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
       }
 
       if (args.strategies?.workOnRotationLevel) {
-        const groupedByCrop: Record<string, typeof args.fields> = {}
-        for (const field of args.fields) {
+        const groupedByCrop: Record<string, SimulationField[]> = {}
+        for (const field of fields) {
           let cropGroup = field.b_lu_catalogue
+          // A field without a known main cultivation belongs to no group
+          if (!cropGroup) continue
           // Normalize grassland codes
           if (["nl_265", "nl_266", "nl_331"].includes(cropGroup)) {
             cropGroup = "grassland"
@@ -1145,7 +1263,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
             // Emission values are negative (losses); supply is positive.
             const avgEmissionFactor = Math.abs(nh3FromFertilizers) / nFromFertilizers
             if (avgEmissionFactor > NH3_EMISSION_FACTOR_THRESHOLD) {
-              const fieldData = args.fields.find((f: SimulationField) => f.b_id === result.b_id)
+              const fieldData = fields.find((f) => f.b_id === result.b_id)
               agronomicWarnings.push(
                 `Strategiewaarschuwing (Ammoniakreductie): Perceel ${result.b_id}${fieldData ? ` (${fieldData.b_lu_name})` : ""} heeft een hoge gewogen gemiddelde NH3-emissiefactor (${Math.round(avgEmissionFactor * 100)}%, drempel: ${NH3_EMISSION_FACTOR_THRESHOLD * 100}%). Overweeg emissiearme toedieningsmethoden (bijv. injectie of inwerken) in plaats van breedwerpig strooien of spuiten.`,
               )
@@ -1231,13 +1349,22 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
         }
       }
 
+      options.onPlanSimulated?.(
+        fields.map(({ b_id, applications }) => ({
+          b_id,
+          applications: applications.map((app) => ({ ...app })),
+        })),
+      )
+
+      // The per-field balances are already in fieldResults
+      const { fields: _fieldBalances, ...farmNBalanceTotals } = farmNBalance
       return {
-        fieldResults,
+        fieldResults: fieldResults.map(toAgentFieldResult),
         // Farm-level totals in kg — legal compliance is verified here, NOT per field
         farmTotals: {
           normsFilling: farmFillingsKg,
           norms: farmNormsKg,
-          nBalance: farmNBalance,
+          nBalance: farmNBalanceTotals,
         },
         isValid: complianceIssues.length === 0,
         complianceIssues,
@@ -1247,7 +1374,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
     {
       name: "simulateFarmPlan",
       description:
-        "Simuleert een voorgesteld bemestingsplan om de conformiteit met alle 3 gebruiksruimtes, de organische stofbalans en de stikstofbalans te controleren.",
+        "Simuleert een voorgesteld bemestingsplan om de conformiteit met alle 3 gebruiksruimtes, de organische stofbalans en de stikstofbalans te controleren. Het laatst gesimuleerde plan wordt het definitieve plan.",
       schema: z.object({
         b_id_farm: z.string().optional().describe("Het ID van het bedrijf (b_id_farm)"),
         strategies: z
@@ -1262,36 +1389,28 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
           })
           .optional()
           .describe("Door de gebruiker in te stellen strategieën voor waarschuwingen"),
-        fields: z
+        fieldGroups: z
           .array(
             z.object({
-              b_id: z.string().describe("Het perceel-ID"),
-              b_lu_catalogue: z
-                .string()
-                .describe("Het gewascatalogus-ID (bijv. nl_265) voor dit perceel"),
-              b_lu_name: z.string().describe("De naam van het gewas (bijv. Wintertarwe)"),
-              b_lu_start: z.string().describe("De zaai- of startdatum van het gewas (YYYY-MM-DD)"),
+              b_ids: z
+                .array(z.string())
+                .min(1)
+                .describe(
+                  "De perceel-ID's die exact deze giften krijgen. Elk perceel staat in precies één groep; een groep met één perceel is normaal.",
+                ),
               applications: z.array(
                 z.object({
                   p_id_catalogue: z.string(),
                   p_app_amount: z.number().describe("Gifthoeveelheid in kg/ha"),
-                  p_app_amount_unit: z
-                    .string()
-                    .optional()
-                    .describe("De eenheid van de gifthoeveelheid (bijv. m3/ha, kg/ha, l/ha, t/ha)"),
-                  p_app_amount_display: z
-                    .number()
-                    .optional()
-                    .describe(
-                      "De numerieke gifthoeveelheid (de eenheid staat apart in p_app_amount_unit)",
-                    ),
                   p_app_date: z.string().describe("Toedieningsdatum in formaat YYYY-MM-DD"),
                   p_app_method: z.string().optional(),
                 }),
               ),
             }),
           )
-          .describe("Voorgestelde giften per perceel"),
+          .describe(
+            "Voorgestelde giften per perceel. Groeperen is alleen een kortere schrijfwijze: bepaal eerst per perceel de giften en zet percelen pas samen in een groep als hun giften toch al exact gelijk zijn.",
+          ),
       }),
     },
   )
@@ -1353,7 +1472,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
     {
       name: "getCropFertilizerGuide",
       description:
-        "Laad de gewasspecifieke bemestingsvoorkeuren en -beperkingen voor de gewassen op dit bedrijf. Roep dit één keer aan na getFarmFields en geef alle unieke b_lu_catalogue-waarden op die op het bedrijf voorkomen. Geeft agronomische regels (gewenste producten, gedeelde timing, te vermijden nutriënten) per gewasgroep terug.",
+        "Laad de gewasspecifieke bemestingsvoorkeuren en -beperkingen voor de gewassen op dit bedrijf. Roep dit één keer aan en geef alle unieke b_lu_catalogue-waarden op die op het bedrijf voorkomen. Geeft agronomische regels (gewenste producten, gedeelde timing, te vermijden nutriënten) per gewasgroep terug.",
       schema: z.object({
         b_lu_catalogues: z
           .array(z.string())
@@ -1378,8 +1497,11 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
  * Returns the planner tool subset safe for the clarify agent:
  * all tools except simulateFarmPlan (which is plan-execution, not investigation).
  */
-export function createClarifyAgentTools(fdm: FdmType) {
-  return createFertilizerPlannerTools(fdm).filter((t) => t.name !== "simulateFarmPlan")
+export function createClarifyAgentTools(
+  fdm: FdmType,
+  options: Pick<FertilizerPlannerToolsOptions, "nmiApiKey"> = {},
+) {
+  return createFertilizerPlannerTools(fdm, options).filter((t) => t.name !== "simulateFarmPlan")
 }
 
 interface SearchArgs {
@@ -1388,17 +1510,17 @@ interface SearchArgs {
   p_type?: "manure" | "mineral" | "compost"
 }
 
-interface SimulationField {
-  b_id: string
+/** A group of fields with identical proposed applications, as the agent sends it. */
+interface SimulationFieldGroup {
+  b_ids: string[]
+  applications: ProposedApplication[]
+}
+
+/** A proposed field with the crop of its main cultivation ("" when unknown). */
+interface SimulationField extends SimulatedFieldPlan {
   b_lu_catalogue: string
   b_lu_name: string
-  b_lu_start: string
-  applications: {
-    p_id_catalogue: string
-    p_app_amount: number
-    p_app_date: string
-    p_app_method?: string
-  }[]
+  b_lu_croprotation: string | null
 }
 
 /** A proposed field of `simulateFarmPlan` that passed the checks on the field itself. */
@@ -1438,5 +1560,5 @@ interface SimulationArgs {
     isDerogation?: boolean
     includeRenure?: boolean
   }
-  fields: SimulationField[]
+  fieldGroups: SimulationFieldGroup[]
 }

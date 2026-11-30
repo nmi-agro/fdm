@@ -333,6 +333,8 @@ function GerritApp() {
   )
 
   const eventSourceRef = useRef<EventSource | null>(null)
+  // One ID per attempt, so the clarify run and the plan run share a PostHog AI session
+  const sessionIdRef = useRef<string | null>(null)
 
   const isAIGenerating = phase === "clarifying" || phase === "generating"
 
@@ -368,6 +370,7 @@ function GerritApp() {
       const searchParams = new URLSearchParams()
       searchParams.set("b_id_farm", farm.b_id_farm)
       searchParams.set("calendar", calendar)
+      if (sessionIdRef.current) searchParams.set("sessionId", sessionIdRef.current)
       Object.entries(formData).forEach(([key, value]) => {
         if (value === undefined) return
         if (key === "selectedFertilizerIds") {
@@ -496,6 +499,7 @@ function GerritApp() {
       setClarifyingQuestions([])
       setPendingFormData(formData)
       setPhase("clarifying")
+      sessionIdRef.current = crypto.randomUUID()
 
       const searchParams = buildSearchParams(formData)
       const es = new EventSource(`/api/gerrit/clarify?${searchParams.toString()}`)

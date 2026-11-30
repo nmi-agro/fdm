@@ -190,6 +190,23 @@ describe("runStreamAgent", () => {
     }
     await collect(runStreamAgent(agent as any, "test", {}, undefined, 42))
     expect(capturedOpts.recursionLimit).toBe(42)
+    expect(capturedOpts.runName).toBe("gerrit-stream")
+  })
+
+  it("should pass the run name to streamEvents", async () => {
+    let capturedOpts: any
+    const agent = {
+      stream: () => {},
+      streamEvents: (_input: unknown, opts: unknown) => {
+        capturedOpts = opts
+        async function* gen() {}
+        return gen()
+      },
+    }
+    await collect(
+      runStreamAgent(agent as any, "test", {}, undefined, undefined, undefined, "gerrit-plan"),
+    )
+    expect(capturedOpts.runName).toBe("gerrit-plan")
   })
 
   it("should extract plain string from array content in messages", async () => {

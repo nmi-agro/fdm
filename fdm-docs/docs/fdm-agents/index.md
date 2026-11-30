@@ -31,13 +31,17 @@ The FDM Agents package follows a "separation of concerns" architecture known as 
 
 ### Available Tools
 
-- **`getFarmFields`**: Retrieves all fields for a farm, identifying the "main cultivation" for the year based on the **May 15th rule**.
+- **`getFarmFields`**: Retrieves all fields for a farm, identifying the "main cultivation" for the year based on the **May 15th rule**. The prompt already lists the productive fields with their crop, start date and soil, so the agent only calls this tool when that list is missing.
 - **`getFarmNutrientAdvice`**: Fetches detailed agronomic requirements (N, P, K, and other nutrients) based on soil analyses and cultivation.
 - **`getFarmLegalNorms`**: Retrieves the three primary legal limits: Animal Manure N, Workable N, and Phosphate.
 - **`searchFertilizers`**: Searches the farm's inventory and the catalogue of available fertilizers.
-- **`simulateFarmPlan`**: The core validation tool. It simulates a proposed plan and returns detailed metrics, including:
+- **`simulateFarmPlan`**: The core validation tool. The agent proposes the applications as `fieldGroups`: each group lists the fields that receive exactly the same applications, with `p_app_amount` in kg/ha. Grouping only shortens the input; the agent first decides the applications per field, and a group may hold a single field. The tool looks up the crop of each field itself and simulates every field separately. It returns compact metrics per field (norm fillings and norms in kg/ha, the proposed dose, the organic matter balance and the nitrogen balance totals), farm totals in kg, and:
   - **`complianceIssues`**: Hard legal violations (e.g., exceeding a norm or fertilizing a buffer strip).
-  - **`agronomicWarnings`**: Deviations from chosen strategies (e.g., negative organic matter balance).
+  - **`agronomicWarnings`**: Deviations from chosen strategies (e.g., negative organic matter balance) and shortfalls against the nutrient advice. The advice itself is not repeated in the result.
+
+### Final Plan
+
+The **last** `simulateFarmPlan` call is the plan. The final answer of the agent (`FertilizerPlanSchema`) only holds the explanations: a `summary` and a `fieldSummary` per group of fields. `assembleFertilizerPlan` combines it with the applications of the last simulation, so the agent does not write the whole plan again and the plan shown is the one it checked. Callers receive each simulation through the `onPlanSimulated` option of `createFertilizerPlannerAgent`.
 
 ## Planning Strategies
 
@@ -69,8 +73,10 @@ The agent is hardened against **Prompt Injection** using:
 
 - **Input Sanitization**: Removal of structural characters (markdown blocks, XML tags) from user-provided context.
 - **Structural Framing**: Encapsulating user input within strict boundary markers in the prompt.
-- **Secret Isolation**: API keys (NMI, Gemini) are stored in server-side memory and are never exposed to the LLM's context window.
+- **Secret Isolation**: API keys (NMI, Gemini) are stored in server-side memory and are never exposed to the LLM's context window. The NMI API key is passed to the tools through the `nmiApiKey` option of `createFertilizerPlannerAgent` and `createClarifyAgent`.
 
 ## Observability
 
 Usage patterns, including selected strategies and additional user context, are logged to **PostHog**. This allows agronomists and developers to analyze how different strategies impact the quality and compliance of generated plans.
+
+The runners send the LLM calls to PostHog AI observability with the run ID as trace ID, so a run can be found in both PostHog and LangSmith. An optional `sessionId` groups several runs, such as the clarify and the plan run of one Gerrit attempt, into one AI session, and `properties` adds properties to every event, such as the phase, the number of fields, the model and the thinking level.

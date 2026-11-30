@@ -1,6 +1,8 @@
-import { LangChainCallbackHandler } from "@posthog/ai/langchain"
 import { randomUUID } from "node:crypto"
 import type { AgentGraph } from "../agents/gerrit/agent"
+import { buildPostHogCallbacks, type PostHogTracking } from "./posthog"
+
+export type { PostHogTracking } from "./posthog"
 
 /**
  * Extracts the final text string from an AI message content value.
@@ -35,48 +37,30 @@ export interface StreamEvent {
   data?: any
 }
 
-function buildCallbacks(
-  posthog?: { client: any; distinctId: string },
-  context?: Record<string, any>,
-): LangChainCallbackHandler[] | undefined {
-  if (!posthog?.client) return undefined
-  try {
-    return [
-      new LangChainCallbackHandler({
-        client: posthog.client,
-        distinctId: posthog.distinctId,
-        properties: {
-          b_id_farm: context?.b_id_farm,
-        },
-      }),
-    ]
-  } catch (err) {
-    console.warn("Failed to build PostHog LangChain callback handler:", err)
-    return undefined
-  }
-}
-
 /**
  * Runner for streaming agent execution in fdm-agents.
  * @param agent The compiled LangGraph agent to run.
  * @param input The user input string.
  * @param context Extra context to provide via config.configurable.
- * @param posthog Optional PostHog client and distinctId for tracking.
+ * @param posthog Optional PostHog tracking: client, distinctId, and optionally a session ID and
+ *   extra event properties.
  * @param recursionLimit Maximum number of graph steps before LangGraph aborts.
  * @param timeoutMs Maximum milliseconds before the stream is aborted (default: 20 minutes).
+ * @param runName Name of the run in the traces (default: "gerrit-stream").
  * @returns An AsyncGenerator yielding structured events.
  */
 export async function* runStreamAgent(
   agent: AgentGraph,
   input: string,
   context: Record<string, any> = {},
-  posthog?: { client: any; distinctId: string },
+  posthog?: PostHogTracking,
   recursionLimit = 100,
   timeoutMs = 20 * 60 * 1000,
+  runName = "gerrit-stream",
 ): AsyncGenerator<StreamEvent, void, unknown> {
   const abortController = new AbortController()
-  const callbacks = buildCallbacks(posthog, context)
   const runId = randomUUID()
+  const callbacks = buildPostHogCallbacks(posthog, runId, context)
   // Unique thread ID per invocation so all LLM and tool runs for this request
   // are grouped under a single thread in LangSmith.
   const threadId = randomUUID()
@@ -93,7 +77,7 @@ export async function* runStreamAgent(
         configurable: context,
         recursionLimit,
         runId,
-        runName: "gerrit-stream",
+        runName,
         signal: abortController.signal,
         metadata: {
           b_id_farm: context.b_id_farm,

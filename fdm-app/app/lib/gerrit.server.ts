@@ -1,3 +1,11 @@
+import type { PostHog } from "posthog-node"
+import {
+  DEFAULT_MODEL,
+  DEFAULT_THINKING_LEVEL,
+  type FertilizerPlanOutput,
+  FertilizerPlanSchema,
+  type PostHogTracking,
+} from "@nmi-agro/fdm-agents"
 import {
   aggregateNormFillingsToFarmLevel,
   aggregateNormsToFarmLevel,
@@ -26,6 +34,53 @@ import { fdm } from "~/lib/fdm.server"
 
 function isValidDutchCropCatalogue(b_lu_catalogue: string | undefined) {
   return /^nl_\d+$/.test(b_lu_catalogue ?? "")
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Reads the Gerrit session ID from the request URL. The page creates one per attempt, so the
+ * clarify run and the plan run end up in the same PostHog AI session. Only a UUID is accepted.
+ */
+export function getGerritSessionId(url: URL): string | undefined {
+  const sessionId = url.searchParams.get("sessionId")
+  return sessionId && UUID_PATTERN.test(sessionId) ? sessionId : undefined
+}
+
+/**
+ * Builds the PostHog tracking of a Gerrit run, with properties to compare runs by phase, farm
+ * size, strategies, model and thinking level.
+ *
+ * @returns The tracking, or `undefined` when PostHog is not configured.
+ */
+export function getGerritPostHogTracking(
+  posthog: PostHog | null,
+  principalId: string,
+  sessionId: string | undefined,
+  run: {
+    phase: "clarify" | "plan"
+    calendar: string
+    fieldCount: number
+    strategies?: Record<string, boolean>
+  },
+): PostHogTracking | undefined {
+  if (!posthog) return undefined
+  const strategyProperties = Object.fromEntries(
+    Object.entries(run.strategies ?? {}).map(([key, value]) => [`strategy_${key}`, value]),
+  )
+  return {
+    client: posthog,
+    distinctId: principalId,
+    sessionId,
+    properties: {
+      gerrit_phase: run.phase,
+      calendar: run.calendar,
+      field_count: run.fieldCount,
+      gemini_model: DEFAULT_MODEL,
+      thinking_level: DEFAULT_THINKING_LEVEL,
+      ...strategyProperties,
+    },
+  }
 }
 
 /**
@@ -68,6 +123,35 @@ export function repairTruncatedJson(json: string): string | null {
   } catch {
     return null
   }
+}
+
+/**
+ * Reads the final answer of Gerrit: the structured response, or else the JSON object in the
+ * final text (repaired when it was cut off).
+ *
+ * @returns The answer, or `undefined` when neither holds a valid answer.
+ */
+export function parseGerritFinalAnswer(
+  structuredResponse: unknown,
+  rawResult: string,
+): FertilizerPlanOutput | undefined {
+  const structured = FertilizerPlanSchema.safeParse(structuredResponse)
+  if (structured.success) return structured.data
+
+  const firstBrace = rawResult.indexOf("{")
+  const lastBrace = rawResult.lastIndexOf("}")
+  if (firstBrace === -1 || lastBrace <= firstBrace) return undefined
+  const json = rawResult.slice(firstBrace, lastBrace + 1)
+  for (const candidate of [json, repairTruncatedJson(json)]) {
+    if (!candidate) continue
+    try {
+      const parsed = FertilizerPlanSchema.safeParse(JSON.parse(candidate))
+      if (parsed.success) return parsed.data
+    } catch {
+      // Not valid JSON; try the next candidate
+    }
+  }
+  return undefined
 }
 
 export async function computePlanMetrics(

@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   createClarifyAgentTools,
   createFertilizerPlannerTools,
+  type FertilizerPlannerToolsOptions,
   getMainCultivation,
   isValidDutchCropCatalogue,
 } from "./index"
@@ -121,22 +122,24 @@ function makeConfigurable(overrides: Record<string, any> = {}) {
   }
 }
 
+/** Tool options with an NMI API key, for the tools that look up nutrient advice. */
+const withNmiKey = { nmiApiKey: "test-key" }
+
+/**
+ * Builds the input of `simulateFarmPlan`. `fields` lists the applications per field; each field
+ * becomes its own field group. The crop of a field comes from its (mocked) cultivations.
+ */
 function makeSimInput(
   overrides: Partial<{
     b_id_farm: string
     strategies: any
-    fields: any[]
+    fields: { b_id: string; applications: any[] }[]
   }> = {},
 ) {
-  return {
-    b_id_farm: "farm-1",
-    strategies: {},
-    fields: [
+  const {
+    fields = [
       {
         b_id: "field-1",
-        b_lu_catalogue: "nl_123",
-        b_lu_name: "Wheat",
-        b_lu_start: "2025-03-01",
         applications: [
           {
             p_id_catalogue: "fert-1",
@@ -147,7 +150,13 @@ function makeSimInput(
         ],
       },
     ],
-    ...overrides,
+    ...rest
+  } = overrides
+  return {
+    b_id_farm: "farm-1",
+    strategies: {},
+    ...rest,
+    fieldGroups: fields.map((f) => ({ b_ids: [f.b_id], applications: f.applications })),
   }
 }
 
@@ -404,19 +413,13 @@ describe("fertilizer-planner tools", () => {
 // Tool execute function tests
 // ---------------------------------------------------------------------------
 describe("tool execute functions", () => {
-  let tools: any[]
-
-  beforeAll(() => {
-    tools = createFertilizerPlannerTools(mockFdm)
-  })
-
   beforeEach(() => {
     vi.clearAllMocks()
     setupDefaultMocks()
   })
 
-  function getTool(name: string) {
-    return tools.find((t) => t.name === name)
+  function getTool(name: string, options: FertilizerPlannerToolsOptions = {}): any {
+    return createFertilizerPlannerTools(mockFdm, options).find((t) => t.name === name)
   }
 
   // ── getFarmFields ────────────────────────────────────────────────────────
@@ -471,9 +474,9 @@ describe("tool execute functions", () => {
   // ── getFarmNutrientAdvice ────────────────────────────────────────────────
   describe("getFarmNutrientAdvice", () => {
     it("should return advice when mainLu is found", async () => {
-      const result = await getTool("getFarmNutrientAdvice").invoke(
+      const result = await getTool("getFarmNutrientAdvice", withNmiKey).invoke(
         { b_ids: ["field-1"] },
-        makeConfigurable({ nmiApiKey: "test-key" }),
+        makeConfigurable(),
       )
       expect(result.advicePerField).toHaveLength(1)
       expect(result.advicePerField[0].b_id).toBe("field-1")
@@ -511,9 +514,9 @@ describe("tool execute functions", () => {
         d_p_req: 20,
       })
 
-      const result = await getTool("getFarmNutrientAdvice").invoke(
+      const result = await getTool("getFarmNutrientAdvice", withNmiKey).invoke(
         { b_ids: ["field-1"] },
-        makeConfigurable({ nmiApiKey: "test-key" }),
+        makeConfigurable(),
       )
 
       expect(result.advicePerField[0].advice).toEqual({
@@ -524,9 +527,9 @@ describe("tool execute functions", () => {
 
     it("should throw before fetching fields when principalId is missing", async () => {
       await expect(
-        getTool("getFarmNutrientAdvice").invoke(
+        getTool("getFarmNutrientAdvice", withNmiKey).invoke(
           { b_ids: ["field-1"] },
-          { configurable: { nmiApiKey: "test-key" } },
+          { configurable: {} },
         ),
       ).rejects.toThrow("Missing principalId in agent context")
       expect(getField).not.toHaveBeenCalled()
@@ -537,10 +540,19 @@ describe("tool execute functions", () => {
     it("should throw before fetching fields when nmiApiKey is missing", async () => {
       await expect(
         getTool("getFarmNutrientAdvice").invoke({ b_ids: ["field-1"] }, makeConfigurable()),
-      ).rejects.toThrow("Missing nmiApiKey in agent context")
+      ).rejects.toThrow("Missing NMI API key in the tool options")
       expect(getField).not.toHaveBeenCalled()
       expect(getCultivations).not.toHaveBeenCalled()
       expect(getNutrientAdvice).not.toHaveBeenCalled()
+    })
+
+    it("should not read the NMI API key from the run config", async () => {
+      await expect(
+        getTool("getFarmNutrientAdvice").invoke(
+          { b_ids: ["field-1"] },
+          makeConfigurable({ nmiApiKey: "test-key" }),
+        ),
+      ).rejects.toThrow("Missing NMI API key in the tool options")
     })
 
     it("should return null advice when no mainLu active on May 15th", async () => {
@@ -551,9 +563,9 @@ describe("tool execute functions", () => {
           b_lu_end: "2025-12-31",
         },
       ])
-      const result = await getTool("getFarmNutrientAdvice").invoke(
+      const result = await getTool("getFarmNutrientAdvice", withNmiKey).invoke(
         { b_ids: ["field-1"] },
-        makeConfigurable({ nmiApiKey: "test-key" }),
+        makeConfigurable(),
       )
       expect(result.advicePerField[0].advice).toBeNull()
       expect(getNutrientAdvice).not.toHaveBeenCalled()
@@ -569,9 +581,9 @@ describe("tool execute functions", () => {
         },
       ])
 
-      const result = await getTool("getFarmNutrientAdvice").invoke(
+      const result = await getTool("getFarmNutrientAdvice", withNmiKey).invoke(
         { b_ids: ["field-1"] },
-        makeConfigurable({ nmiApiKey: "test-key" }),
+        makeConfigurable(),
       )
 
       expect(result.advicePerField[0]).toMatchObject({
@@ -907,30 +919,21 @@ describe("tool execute functions", () => {
     })
 
     it("should skip NMI advice for invalid crop catalogues during simulation", async () => {
-      const result = await getTool("simulateFarmPlan").invoke(
-        makeSimInput({
-          fields: [
-            {
-              b_id: "field-1",
-              b_lu_catalogue: "Onbekend",
-              b_lu_name: "Onbekend gewas",
-              b_lu_start: "2025-04-01",
-              applications: [
-                {
-                  p_id_catalogue: "fert-1",
-                  p_app_amount: 1000,
-                  p_app_date: "2025-04-01",
-                  p_app_method: "broadcasting",
-                },
-              ],
-            },
-          ],
-        }),
-        makeConfigurable({ nmiApiKey: "test-key" }),
+      ;(getCultivations as any).mockResolvedValue([
+        {
+          b_lu_catalogue: "Onbekend",
+          b_lu_name: "Onbekend gewas",
+          b_lu_start: "2025-04-01",
+          b_lu_end: null,
+        },
+      ])
+      const result = await getTool("simulateFarmPlan", withNmiKey).invoke(
+        makeSimInput(),
+        makeConfigurable(),
       )
 
       expect(getNutrientAdvice).not.toHaveBeenCalled()
-      expect(result.fieldResults[0].fieldMetrics.advice).toBeNull()
+      expect(result.fieldResults[0].fieldMetrics).not.toHaveProperty("advice")
       expect(result.fieldResults[0].fieldMetrics.adviceSkipped).toBe(
         "Invalid crop catalogue for NMI nutrient advice: Onbekend",
       )
@@ -1103,15 +1106,15 @@ describe("tool execute functions", () => {
           b_centroid: [5.2, 52.1],
         }),
       )
+      ;(getCultivations as any).mockResolvedValue([
+        { b_lu_catalogue: "nl_123", b_lu_name: "Wheat", b_lu_start: "2025-03-01", b_lu_end: null },
+      ])
       const result = await getTool("simulateFarmPlan").invoke(
         makeSimInput({
           strategies: { workOnRotationLevel: true },
           fields: [
             {
               b_id: "field-1",
-              b_lu_catalogue: "nl_123",
-              b_lu_name: "Wheat",
-              b_lu_start: "2025-03-01",
               applications: [
                 {
                   p_id_catalogue: "fert-1",
@@ -1123,9 +1126,6 @@ describe("tool execute functions", () => {
             },
             {
               b_id: "field-2",
-              b_lu_catalogue: "nl_123",
-              b_lu_name: "Wheat",
-              b_lu_start: "2025-03-01",
               applications: [
                 {
                   p_id_catalogue: "fert-1",
@@ -1151,15 +1151,20 @@ describe("tool execute functions", () => {
           b_centroid: [5.2, 52.1],
         }),
       )
+      ;(getCultivations as any).mockImplementation(async (_fdm: any, _pid: any, b_id: string) => [
+        {
+          b_lu_catalogue: b_id === "field-1" ? "nl_265" : "nl_266",
+          b_lu_name: "Gras",
+          b_lu_start: "2025-01-01",
+          b_lu_end: null,
+        },
+      ])
       const result = await getTool("simulateFarmPlan").invoke(
         makeSimInput({
           strategies: { workOnRotationLevel: true },
           fields: [
             {
               b_id: "field-1",
-              b_lu_catalogue: "nl_265",
-              b_lu_name: "Gras",
-              b_lu_start: "2025-01-01",
               applications: [
                 {
                   p_id_catalogue: "fert-1",
@@ -1171,9 +1176,6 @@ describe("tool execute functions", () => {
             },
             {
               b_id: "field-2",
-              b_lu_catalogue: "nl_266",
-              b_lu_name: "Gras",
-              b_lu_start: "2025-01-01",
               applications: [
                 {
                   p_id_catalogue: "fert-1",
@@ -1242,41 +1244,97 @@ describe("tool execute functions", () => {
       expect(result.agronomicWarnings.some((w: string) => w.includes("Organische stof"))).toBe(true)
     })
 
-    it("should fetch nutrient advice when nmiApiKey is provided", async () => {
-      const result = await getTool("simulateFarmPlan").invoke(
+    it("should use the nutrient advice for its checks without returning it", async () => {
+      const result = await getTool("simulateFarmPlan", withNmiKey).invoke(
         makeSimInput(),
-        makeConfigurable({ nmiApiKey: "test-nmi-key" }),
+        makeConfigurable(),
       )
-      expect(getNutrientAdvice).toHaveBeenCalled()
-      expect(result.fieldResults[0].fieldMetrics?.advice).toEqual({
-        d_n_req: 100,
-        d_p_req: 20,
-        cuts: [
-          {
-            cut: 1,
-            yieldclass: "M",
-            d_n_req: 60,
-            d_p_req: 12,
-            d_k_req: 80,
-            d_s_req: 10,
-          },
-          {
-            cut: 2,
-            yieldclass: "G",
-            d_n_req: 40,
-            d_p_req: 8,
-            d_k_req: 50,
-            d_s_req: 6,
-          },
-        ],
+      expect(getNutrientAdvice).toHaveBeenCalledWith(
+        mockFdm,
+        expect.objectContaining({ nmiApiKey: "test-key" }),
+      )
+      expect(result.fieldResults[0].fieldMetrics).not.toHaveProperty("advice")
+    })
+
+    it("should return compact field metrics and farm totals", async () => {
+      ;(calculateNitrogenBalanceField as any).mockReturnValue({
+        balance: 10,
+        target: 50,
+        supply: { total: 120, fertilizers: { total: 100 } },
+        removal: { total: -80 },
+        emission: {
+          total: -12,
+          ammonia: { total: -2, fertilizers: { total: -2 } },
+          nitrate: { total: -10 },
+        },
       })
+      ;(calculateNitrogenBalancesFieldToFarm as any).mockReturnValue({
+        balance: 10,
+        target: 50,
+        fields: [{ b_id: "field-1", balance: {} }],
+      })
+      const result = await getTool("simulateFarmPlan").invoke(makeSimInput(), makeConfigurable())
+      expect(result.fieldResults[0].fieldMetrics).toMatchObject({
+        normsFilling: { manure: 10, nitrogen: 20, phosphate: 5 },
+        norms: { manure: 170, nitrogen: 230, phosphate: 80 },
+        nBalance: { balance: 10, target: 50, emission: { ammonia: -2, nitrate: -10 } },
+      })
+      expect(result.farmTotals.nBalance).toEqual({ balance: 10, target: 50 })
+    })
+
+    it("should simulate each field of a field group with the group's applications", async () => {
+      ;(getField as any).mockImplementation((_fdm: any, _pid: any, b_id: string) =>
+        Promise.resolve({ b_id, b_id_farm: "farm-1", b_area: 10, b_bufferstrip: false }),
+      )
+      ;(collectInputForNitrogenBalance as any).mockResolvedValue({
+        fields: [{ field: { b_id: "field-1" } }, { field: { b_id: "field-2" } }],
+        fertilizerDetails: [],
+        cultivationDetails: [],
+      })
+      const simulated: any[] = []
+      const applications = [
+        {
+          p_id_catalogue: "fert-1",
+          p_app_amount: 1000,
+          p_app_date: "2025-04-01",
+          p_app_method: "broadcasting",
+        },
+      ]
+      const result = await getTool("simulateFarmPlan", {
+        onPlanSimulated: (fields) => simulated.push(fields),
+      }).invoke(
+        {
+          b_id_farm: "farm-1",
+          fieldGroups: [{ b_ids: ["field-1", "field-2"], applications }],
+        },
+        makeConfigurable(),
+      )
+      expect(result.fieldResults.map((r: any) => r.b_id)).toEqual(["field-1", "field-2"])
+      expect(simulated).toEqual([
+        [
+          { b_id: "field-1", applications },
+          { b_id: "field-2", applications },
+        ],
+      ])
+    })
+
+    it("should reject a field that appears in more than one field group", async () => {
+      const onPlanSimulated = vi.fn()
+      const group = makeSimInput().fieldGroups[0]
+      await expect(
+        getTool("simulateFarmPlan", { onPlanSimulated }).invoke(
+          { b_id_farm: "farm-1", fieldGroups: [group, group] },
+          makeConfigurable(),
+        ),
+      ).rejects.toThrow("Fields [field-1] appear in more than one fieldGroup")
+      expect(onPlanSimulated).not.toHaveBeenCalled()
     })
 
     it("should warn when the proposed nitrogen dose falls short of the nutrient advice", async () => {
       // mockDosage has p_dose_nw: 20, advice has d_n_req: 100 -> 80 kg/ha shortfall (> 5%)
-      const result = await getTool("simulateFarmPlan").invoke(
+      const result = await getTool("simulateFarmPlan", withNmiKey).invoke(
         makeSimInput(),
-        makeConfigurable({ nmiApiKey: "test-nmi-key" }),
+        makeConfigurable(),
       )
       expect(
         result.agronomicWarnings.some((w: string) => w.includes("Agronomisch tekort (Stikstof)")),
@@ -1287,9 +1345,9 @@ describe("tool execute functions", () => {
       ;(calculateDose as any).mockReturnValue({
         dose: { ...mockDosage.dose, p_dose_nw: 100, p_dose_p: 20, p_dose_k: 80 },
       })
-      const result = await getTool("simulateFarmPlan").invoke(
+      const result = await getTool("simulateFarmPlan", withNmiKey).invoke(
         makeSimInput(),
-        makeConfigurable({ nmiApiKey: "test-nmi-key" }),
+        makeConfigurable(),
       )
       expect(result.agronomicWarnings.some((w: string) => w.includes("Agronomisch tekort"))).toBe(
         false,
@@ -1353,9 +1411,6 @@ describe("tool execute functions", () => {
           fields: [
             {
               b_id: "field-foreign",
-              b_lu_catalogue: "nl_123",
-              b_lu_name: "Wheat",
-              b_lu_start: "2025-03-01",
               applications: [
                 {
                   p_id_catalogue: "fert-1",
@@ -1474,7 +1529,7 @@ describe("farm-level reads", () => {
   }
 
   beforeAll(() => {
-    tools = createFertilizerPlannerTools(mockFdm)
+    tools = createFertilizerPlannerTools(mockFdm, withNmiKey)
   })
 
   beforeEach(() => {
@@ -1582,16 +1637,13 @@ describe("farm-level reads", () => {
   it("getFarmNutrientAdvice reads the farm once and looks up all advice together", async () => {
     const input = { b_ids: ["field-1", "field-2"] }
     // Without a farm in the context, each field is read on its own
-    const perField = await getTool("getFarmNutrientAdvice").invoke(
-      input,
-      makeConfigurable({ nmiApiKey: "test-key" }),
-    )
+    const perField = await getTool("getFarmNutrientAdvice").invoke(input, makeConfigurable())
     expect(getField).toHaveBeenCalledTimes(2)
 
     vi.clearAllMocks()
     const farmLevel = await getTool("getFarmNutrientAdvice").invoke(
       input,
-      makeConfigurable({ nmiApiKey: "test-key", b_id_farm: "farm-1" }),
+      makeConfigurable({ b_id_farm: "farm-1" }),
     )
 
     expect(farmLevel).toEqual(perField)
@@ -1610,7 +1662,7 @@ describe("farm-level reads", () => {
   it("getFarmNutrientAdvice reads a field outside the farm on its own", async () => {
     const result = await getTool("getFarmNutrientAdvice").invoke(
       { b_ids: ["field-1", "field-elsewhere"] },
-      makeConfigurable({ nmiApiKey: "test-key", b_id_farm: "farm-1" }),
+      makeConfigurable({ b_id_farm: "farm-1" }),
     )
     expect(getField).toHaveBeenCalledTimes(1)
     expect(getField).toHaveBeenCalledWith(mockFdm, "principal-1", "field-elsewhere")
@@ -1629,7 +1681,7 @@ describe("farm-level reads", () => {
     })
     const result = await getTool("getFarmNutrientAdvice").invoke(
       { b_ids: ["field-1", "field-2"] },
-      makeConfigurable({ nmiApiKey: "test-key", b_id_farm: "farm-1" }),
+      makeConfigurable({ b_id_farm: "farm-1" }),
     )
     expect(result.advicePerField).toEqual([
       { b_id: "field-1", advice: { d_n_req: 100 } },
@@ -1686,9 +1738,6 @@ describe("farm-level reads", () => {
     return makeSimInput({
       fields: farmFields.map((f) => ({
         b_id: f.b_id,
-        b_lu_catalogue: cultivationsByField[f.b_id][0].b_lu_catalogue,
-        b_lu_name: cultivationsByField[f.b_id][0].b_lu_name,
-        b_lu_start: cultivationsByField[f.b_id][0].b_lu_start,
         applications: [
           {
             p_id_catalogue: "fert-1",
@@ -1703,10 +1752,7 @@ describe("farm-level reads", () => {
 
   it("simulateFarmPlan reads the farm once and gives the same result as per field", async () => {
     failFarmReads()
-    const perField = await getTool("simulateFarmPlan").invoke(
-      simulationInput(),
-      makeConfigurable({ nmiApiKey: "test-key" }),
-    )
+    const perField = await getTool("simulateFarmPlan").invoke(simulationInput(), makeConfigurable())
     expect(getField).toHaveBeenCalledTimes(2)
     expect(normFunctions.collectInputForNorms).toHaveBeenCalledTimes(2)
     expect(fillingFunctions.collectInputForFertilizerApplicationFilling).toHaveBeenCalledTimes(2)
@@ -1715,19 +1761,18 @@ describe("farm-level reads", () => {
     mockFarmReads()
     const farmLevel = await getTool("simulateFarmPlan").invoke(
       simulationInput(),
-      makeConfigurable({ nmiApiKey: "test-key" }),
+      makeConfigurable(),
     )
 
     expect(farmLevel).toEqual(perField)
-    expect(
-      farmLevel.fieldResults.map((r: any) => r.fieldMetrics.norms.phosphate.normValue),
-    ).toEqual([80, 60])
-    expect(
-      farmLevel.fieldResults.map((r: any) => r.fieldMetrics.normsFilling.phosphate.normFilling),
-    ).toEqual([40, 30])
-    expect(farmLevel.fieldResults.map((r: any) => r.fieldMetrics.advice.d_n_req)).toEqual([
-      100, 150,
+    expect(farmLevel.fieldResults.map((r: any) => r.fieldMetrics.norms.phosphate)).toEqual([80, 60])
+    expect(farmLevel.fieldResults.map((r: any) => r.fieldMetrics.normsFilling.phosphate)).toEqual([
+      40, 30,
     ])
+    // The crop of each field comes from its cultivations, not from the agent
+    expect(
+      (getNutrientAdvice as any).many.mock.calls[0][1].map((input: any) => input.b_lu_catalogue),
+    ).toEqual(["nl_265", "nl_259"])
     // Farm-level reads only
     expect(getField).not.toHaveBeenCalled()
     expect(getCultivations).not.toHaveBeenCalled()
@@ -1749,12 +1794,8 @@ describe("farm-level reads", () => {
       return { normValue: 80, normSource: "test" }
     })
     ;(getNutrientAdvice as any).mockRejectedValue(new Error("NMI API unavailable"))
-    const result = await getTool("simulateFarmPlan").invoke(
-      simulationInput(),
-      makeConfigurable({ nmiApiKey: "test-key" }),
-    )
+    const result = await getTool("simulateFarmPlan").invoke(simulationInput(), makeConfigurable())
     expect(result.fieldResults[0].isValid).toBe(true)
-    expect(result.fieldResults[0].fieldMetrics.advice).toBeNull()
     expect(result.fieldResults[0].fieldMetrics.adviceSkipped).toBe(
       "Could not fetch NMI nutrient advice for field field-1",
     )
