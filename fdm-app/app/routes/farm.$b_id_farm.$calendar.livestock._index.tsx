@@ -22,8 +22,8 @@ import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
 import { AddAnimalDialog } from "~/components/blocks/livestock/add-animal-dialog"
 import { AddHerdDialog } from "~/components/blocks/livestock/add-herd-dialog"
-import { GveMomentToggle } from "~/components/blocks/livestock/gve-moment-toggle"
 import { HerdCard } from "~/components/blocks/livestock/herd-card"
+import { LsuMomentToggle } from "~/components/blocks/livestock/lsu-moment-toggle"
 import { StatTile } from "~/components/blocks/livestock/stat-tile"
 import { PageContainer } from "~/components/custom/page-container"
 import { BreadcrumbItem, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
@@ -72,7 +72,7 @@ const EMPTY_SUMMARY: GrazingCalendarMatrix["summary"] = {
   weidemelkDays: 0,
   platformArea: 0,
   platformGvePerHa: null,
-  totalGve: 0,
+  totalLsu: 0,
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -210,16 +210,16 @@ export default function MelkveeOverview() {
   const totalAnimals = herds.reduce((acc, h) => acc + h.count, 0)
   // The average over the year, of all herds that had animals in it, and in the current year also
   // the livestock units of today. A future year has no average yet and counts today.
-  const formatGve = (gve: number) => gve.toLocaleString("nl-NL", { maximumFractionDigits: 1 })
-  const totalGveToday = herds.some((h) => h.gveToday !== null)
-    ? herds.reduce((acc, h) => acc + (h.gveToday ?? 0), 0)
+  const formatLsu = (lsu: number) => lsu.toLocaleString("nl-NL", { maximumFractionDigits: 1 })
+  const totalLsuToday = herds.some((h) => h.lsuToday !== null)
+    ? herds.reduce((acc, h) => acc + (h.lsuToday ?? 0), 0)
     : null
-  const totalGveDetail =
-    totalGveToday !== null
-      ? `${formatGve(summary.totalGve)} GVE gemiddeld, ${formatGve(totalGveToday)} vandaag`
-      : herds.some((h) => h.gveBasis === "today")
-        ? `${formatGve(summary.totalGve)} GVE vandaag`
-        : `${formatGve(summary.totalGve)} GVE gemiddeld`
+  const totalLsuDetail =
+    totalLsuToday !== null
+      ? `${formatLsu(summary.totalLsu)} GVE gemiddeld, ${formatLsu(totalLsuToday)} vandaag`
+      : herds.some((h) => h.lsuBasis === "today")
+        ? `${formatLsu(summary.totalLsu)} GVE vandaag`
+        : `${formatLsu(summary.totalLsu)} GVE gemiddeld`
   const calendarHref = `/farm/${b_id_farm}/${calendar}/livestock/grazing`
   const insightsHref = `/farm/${b_id_farm}/${calendar}/livestock/grazing/insights`
 
@@ -323,7 +323,7 @@ export default function MelkveeOverview() {
                   <StatTile
                     label="Dieren"
                     value={totalAnimals.toLocaleString("nl-NL")}
-                    detail={totalGveDetail}
+                    detail={totalLsuDetail}
                   />
                   <StatTile
                     label="Weidedagen"
@@ -367,7 +367,7 @@ export default function MelkveeOverview() {
                     Koppels
                   </h2>
                   <div className="flex flex-wrap items-center justify-end gap-2">
-                    {totalGveToday !== null && <GveMomentToggle />}
+                    {totalLsuToday !== null && <LsuMomentToggle />}
                     <Button
                       variant="outline"
                       size="sm"

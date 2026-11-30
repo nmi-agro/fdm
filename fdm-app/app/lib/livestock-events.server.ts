@@ -69,6 +69,25 @@ export function parseHerdArrival(formData: FormData): Date {
   return date
 }
 
+/** How an animal came to the farm, as the add-animal form offers it. */
+const ARRIVING_METHODS = ["born", "purchased", "imported"] as const
+type ArrivingMethod = (typeof ARRIVING_METHODS)[number]
+
+/**
+ * How an added animal came to the farm, from the submitted `l_arriving_method`.
+ *
+ * @param value - The submitted value.
+ * @returns The arriving method.
+ * @throws A 400 response for any other value.
+ */
+export function parseArrivingMethod(value: string): ArrivingMethod {
+  const method = ARRIVING_METHODS.find((m) => m === value)
+  if (!method) {
+    throw data("Kies bij 'Herkomst' hoe het dier op het bedrijf is gekomen.", { status: 400 })
+  }
+  return method
+}
+
 const LIVESTOCK_INTENTS = [
   "add_animal",
   "update_count",
@@ -100,12 +119,22 @@ export async function handleLivestockEvent(
   if (intent === "add_animal") {
     const l_id_herd = formText(formData, "l_id_herd")
     const birthDateVal = formText(formData, "l_birth_date")
+    const l_arriving_method = parseArrivingMethod(formText(formData, "l_arriving_method"))
+    // An animal born on the farm arrives on its birth date. Any other animal arrives on the
+    // submitted day and keeps an unknown birth date when none is given, so that the livestock
+    // units do not count it as a calf born on the day it was entered.
+    if (l_arriving_method === "born" && !birthDateVal) {
+      throw data("Vul de geboortedatum in van een dier dat op het bedrijf is geboren.", {
+        status: 400,
+      })
+    }
     const newId = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
       l_id_eartag: formText(formData, "l_id_eartag") || undefined,
       l_id_worknumber: formText(formData, "l_id_worknumber") || undefined,
       l_birth_date: birthDateVal ? new Date(birthDateVal) : undefined,
       l_sex: (formData.get("l_sex") as "female" | "male" | null) ?? "female",
-      l_arriving_method: "born",
+      l_arriving_method,
+      l_arriving_date: l_arriving_method === "born" ? undefined : parseHerdArrival(formData),
     })
     return dataWithSuccess({ newId }, { message: "Dier succesvol toegevoegd." })
   }

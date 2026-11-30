@@ -181,7 +181,7 @@ export default function LivestockOnboarding() {
 
   // The new animals have no birth date, so they count the category's value for an unknown age
   const lsuFactor = getLivestockUnitFactor({ l_id_category: selectedCategory }).factor
-  const totalGve = hasCount
+  const totalLsu = hasCount
     ? (count * lsuFactor).toLocaleString("nl-NL", { maximumFractionDigits: 1 })
     : "—"
 
@@ -319,7 +319,7 @@ export default function LivestockOnboarding() {
                 </div>
                 <div>
                   <dt className="text-muted-foreground text-xs">GVE</dt>
-                  <dd className="font-semibold tabular-nums">{totalGve}</dd>
+                  <dd className="font-semibold tabular-nums">{totalLsu}</dd>
                 </div>
               </dl>
               <p className="text-muted-foreground max-w-prose">

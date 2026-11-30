@@ -389,9 +389,9 @@ export function calculateGrazingMetrics(input: GrazingMetricsInput): GrazingMetr
   })
   let totalGve = livestockUnits.total
   let platformGve = 0
-  for (const [l_id_herd, herdGve] of Object.entries(livestockUnits.byHerd)) {
+  for (const [l_id_herd, herdLsu] of Object.entries(livestockUnits.byHerd)) {
     if (platformHerds.has(l_id_herd)) {
-      platformGve += herdGve
+      platformGve += herdLsu
     }
   }
   totalGve = Number(totalGve.toFixed(1))

@@ -192,7 +192,7 @@ export interface GrazingCalendarMatrix {
     platformArea: number
     platformGvePerHa: number | null
     /** Livestock units (GVE) of all herds, averaged over the year (up to today this year). */
-    totalGve: number
+    totalLsu: number
   }
 }
 
@@ -530,7 +530,7 @@ export async function fetchGrazingCalendarMatrix(
       weidemelkDays: metrics.weidemelk.qualifyingDays,
       platformArea: metrics.beweidingsplatform.areaHa,
       platformGvePerHa: metrics.veebezetting.platformGvePerHa,
-      totalGve: metrics.veebezetting.totalGve,
+      totalLsu: metrics.veebezetting.totalGve,
     },
   }
 }

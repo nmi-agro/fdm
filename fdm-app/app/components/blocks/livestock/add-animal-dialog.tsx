@@ -6,6 +6,7 @@ import {
   focusEartagInput,
   getEartagError,
 } from "~/components/blocks/livestock/animal-number-fields"
+import { HerdArrivalField } from "~/components/blocks/livestock/herd-arrival-field"
 import { DatePicker } from "~/components/custom/date-picker-v2"
 import { Button } from "~/components/ui/button"
 import {
@@ -24,6 +25,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select"
+
+/** How an animal came to the farm, as the dialog offers it. */
+const ARRIVING_METHOD_OPTIONS = [
+  { value: "born", label: "Geboren op het bedrijf" },
+  { value: "purchased", label: "Aangekocht" },
+  { value: "imported", label: "Geïmporteerd" },
+] as const
+type ArrivingMethod = (typeof ARRIVING_METHOD_OPTIONS)[number]["value"]
 
 /**
  * Dialog to add one animal to a herd. It posts `intent=add_animal` to the action of the current
@@ -50,15 +59,21 @@ export function AddAnimalDialog({
   const [worknumber, setWorknumber] = useState("")
   const [birthdate, setBirthdate] = useState("")
   const [sex, setSex] = useState<"female" | "male">("female")
+  // How the animal came to the farm: an animal born here arrives on its birth date, any other
+  // animal on the day it arrived, and may have an unknown birth date
+  const [arrivingMethod, setArrivingMethod] = useState<ArrivingMethod>("born")
+  const [arrivalDay, setArrivalDay] = useState("")
   const [showErrors, setShowErrors] = useState(false)
   const isCattle = herds.find((h) => h.l_id_herd === herdId)?.l_specie === "cattle"
+  const isBorn = arrivingMethod === "born"
+  const canSubmit = herdId !== "" && (isBorn ? birthdate !== "" : arrivalDay !== "")
 
   const herdLabel = (h: (typeof herds)[number]) =>
     h.l_category ? `${h.l_herd_name ?? "Koppel"} (${h.l_category})` : (h.l_herd_name ?? "Koppel")
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!herdId) return
+    if (!canSubmit) return
     if (getEartagError(eartag, isCattle)) {
       setShowErrors(true)
       focusEartagInput("add")
@@ -72,12 +87,15 @@ export function AddAnimalDialog({
     formData.set("l_id_worknumber", worknumber.trim())
     if (birthdate) formData.set("l_birth_date", birthdate)
     formData.set("l_sex", sex)
+    formData.set("l_arriving_method", arrivingMethod)
+    if (!isBorn) formData.set("l_arriving_date", arrivalDay)
 
     void fetcher.submit(formData, { method: "post" })
     onOpenChange(false)
     setEartag("")
     setWorknumber("")
     setBirthdate("")
+    setArrivalDay("")
     setShowErrors(false)
   }
 
@@ -135,9 +153,42 @@ export function AddAnimalDialog({
                 stacked
               />
 
+              <Field>
+                <FieldLabel htmlFor="add-arriving-method">Herkomst *</FieldLabel>
+                <Select
+                  value={arrivingMethod}
+                  items={ARRIVING_METHOD_OPTIONS}
+                  onValueChange={(v) => {
+                    if (v !== null) setArrivingMethod(v)
+                  }}
+                >
+                  <SelectTrigger id="add-arriving-method">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ARRIVING_METHOD_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+
+              {!isBorn && (
+                <HerdArrivalField
+                  value={arrivalDay}
+                  onChange={setArrivalDay}
+                  description="De dag waarop het dier op het bedrijf kwam."
+                />
+              )}
+
               <div className="grid grid-cols-2 gap-3">
                 <DatePicker
-                  label="Geboortedatum"
+                  key={isBorn ? "born" : "arrived"}
+                  label={isBorn ? "Geboortedatum *" : "Geboortedatum"}
+                  description={isBorn ? undefined : "Leeg laten als je die niet weet."}
+                  required={isBorn}
                   field={{
                     name: "add_birthdate",
                     value: birthdate,
@@ -181,7 +232,9 @@ export function AddAnimalDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Annuleren
             </Button>
-            <Button type="submit">Dier toevoegen</Button>
+            <Button type="submit" disabled={!canSubmit}>
+              Dier toevoegen
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

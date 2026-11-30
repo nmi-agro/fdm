@@ -27,8 +27,8 @@ import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
 import { AddAnimalDialog } from "~/components/blocks/livestock/add-animal-dialog"
 import { AddHerdDialog } from "~/components/blocks/livestock/add-herd-dialog"
-import { GveMomentToggle } from "~/components/blocks/livestock/gve-moment-toggle"
 import { HerdCard } from "~/components/blocks/livestock/herd-card"
+import { LsuMomentToggle } from "~/components/blocks/livestock/lsu-moment-toggle"
 import { PageContainer } from "~/components/custom/page-container"
 import { BreadcrumbItem, BreadcrumbLink, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
 import { Button } from "~/components/ui/button"
@@ -332,7 +332,7 @@ export default function AnimalsOverviewPage() {
                     verwijder je de koppel.
                   </p>
                 </div>
-                {herds.some((h) => h.gveToday !== null) && <GveMomentToggle />}
+                {herds.some((h) => h.lsuToday !== null) && <LsuMomentToggle />}
               </div>
               {herds.length === 0 ? (
                 <p className="text-muted-foreground rounded-xl border border-dashed p-6 text-sm">

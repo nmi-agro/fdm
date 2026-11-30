@@ -76,13 +76,13 @@ export interface HerdCardData {
   count: number
   /**
    * Livestock units (GVE) of the herd, unrounded: averaged over the calendar year (up to today
-   * this year), or of today for a future year, see `gveBasis`.
+   * this year), or of today for a future year, see `lsuBasis`.
    */
-  gve: number
-  /** What `gve` covers: the average over the year, or today (for a future year). */
-  gveBasis: "year" | "today"
+  lsu: number
+  /** What `lsu` covers: the average over the year, or today (for a future year). */
+  lsuBasis: "year" | "today"
   /** Livestock units (GVE) of the herd today, unrounded; `null` outside the current year. */
-  gveToday: number | null
+  lsuToday: number | null
   status: HerdGrazingStatus
   /** The other herds that all animals of this herd can move to together. */
   moveTargets: HerdMoveTarget[]
@@ -116,14 +116,14 @@ export async function getHerdCards(
     getAssignmentsForPeriod(principal_id, b_id_farm, period),
   ])
   const censusMap = new Map(census.map((c) => [c.l_id_herd, c.count]))
-  const { byHerd: gveByHerd } = calculateAverageLivestockUnits({ assignments, period })
+  const { byHerd: lsuByHerd } = calculateAverageLivestockUnits({ assignments, period })
 
   const todayKey = farmTodayKey(serverNow())
   // A future year has no elapsed days, so its period is today only
-  const gveBasis = period.start === `${year}-01-01` ? "year" : "today"
+  const lsuBasis = period.start === `${year}-01-01` ? "year" : "today"
   // In the current year the cards can also show the livestock units of today
-  const gveTodayByHerd =
-    gveBasis === "year" && period.end === todayKey
+  const lsuTodayByHerd =
+    lsuBasis === "year" && period.end === todayKey
       ? calculateAverageLivestockUnits({
           assignments,
           period: { start: todayKey, end: todayKey },
@@ -141,9 +141,9 @@ export async function getHerdCards(
       l_category: h.l_category ?? null,
       l_specie: h.l_specie ?? null,
       count: censusMap.get(h.l_id_herd) ?? 0,
-      gve: gveByHerd[h.l_id_herd] ?? 0,
-      gveBasis,
-      gveToday: gveTodayByHerd ? (gveTodayByHerd[h.l_id_herd] ?? 0) : null,
+      lsu: lsuByHerd[h.l_id_herd] ?? 0,
+      lsuBasis,
+      lsuToday: lsuTodayByHerd ? (lsuTodayByHerd[h.l_id_herd] ?? 0) : null,
       status,
       moveTargets: getHerdMoveTargets(
         h.l_id_category,
