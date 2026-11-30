@@ -80,7 +80,7 @@ describe("nlRvoMethod", () => {
     expect(factor("rvo_117")).toBe(0.45)
     expect(factor("rvo_120")).toBe(1)
     expect(factor("rvo_122")).toBe(0.6)
-    expect(factor("rvo_992")).toBe(0.5)
+    expect(factor("rvo_992")).toBe(0.55)
     // With a birth date but no day, the category value applies too
     expect(factor("rvo_101", "2024-03-15", null)).toBe(0.5)
   })

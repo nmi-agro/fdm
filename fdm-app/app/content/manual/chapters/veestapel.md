@@ -42,9 +42,9 @@ Vanaf dat moment staat **Melkvee** in het menu. Het opent het Melkvee-overzicht.
 
 Het overzicht heeft drie delen:
 
-- _Kengetallen:_ het aantal dieren en de [GVE](#gve) gemiddeld over het jaar, de weidedagen, de voortgang naar Weidemelk en het beweidingsplatform. Met **Weidegang** open je de [inzichten](/manual/beweiding#inzichten).
+- _Kengetallen:_ het aantal dieren en de [GVE](#gve) gemiddeld over het jaar (voor een jaar dat nog moet komen: van vandaag), de weidedagen, de voortgang naar Weidemelk en het beweidingsplatform. Met **Weidegang** open je de [inzichten](/manual/beweiding#inzichten).
 - _Beweiding:_ per perceel de afgelopen week en de komende week, in de kleuren van de [beweidingskalender](/manual/beweiding#kalender), met daaronder de geplande beweiding van deze week. Met **Beweidingskalender** open je de hele kalender.
-- _Koppels:_ een kaart per koppel, met het aantal dieren nu, de [GVE](#gve) gemiddeld over het jaar en of de koppel nu weidt.
+- _Koppels:_ een kaart per koppel, met het aantal dieren nu, de [GVE](#gve) gemiddeld over het jaar (voor een jaar dat nog moet komen: van vandaag) en of de koppel nu weidt.
 
 Bovenaan voeg je direct iets toe: **Beweiding toevoegen** (kies een perceel), **Dier toevoegen** of **Koppel toevoegen**.
 
@@ -104,9 +104,9 @@ Hoeveel grootvee-eenheden (GVE) een dier telt, volgt uit de [omrekentabel grootv
 
 Herten staan niet in de tabel van RVO; die waarde komt uit de Subsidieregeling extensivering melkveehouderij. Voor overige diersoorten gebruikt {{appName}} de andere klassen uit dezelfde tabel.
 
-Bij runderen telt de leeftijd van het dier op elke dag: een kalf telt 0,4 en vanaf de dag dat het 6 maanden is 0,6, en een pink telt vanaf haar tweede verjaardag 1,0. Daarvoor heeft {{appName}} de geboortedatum nodig. Zonder geboortedatum, zoals bij dieren zonder oormerk, telt een dier het gemiddelde voor zijn diercategorie. Jongvee jonger dan 1 jaar telt dan bijvoorbeeld 0,5, en vrouwelijk jongvee vanaf 1 jaar 0,6. Dat getal zie je ook achter de diercategorie als je een koppel aanmaakt.
+Bij runderen telt de leeftijd van het dier op elke dag: een kalf telt 0,4 en vanaf de dag dat het 6 maanden is 0,6, en een pink telt vanaf haar tweede verjaardag 1,0. Daarvoor heeft {{appName}} de geboortedatum nodig. Zonder geboortedatum, zoals bij dieren zonder oormerk, telt een dier een schatting voor zijn diercategorie. Die schatting staat niet in de tabel van RVO: {{appName}} weegt de leeftijdsklassen naar de tijd die een dier van die categorie er gewoonlijk in doorbrengt. Jongvee jonger dan 1 jaar telt dan bijvoorbeeld 0,5, en vrouwelijk jongvee vanaf 1 jaar 0,6. Dat getal zie je ook achter de diercategorie als je een koppel aanmaakt.
 
-De GVE is een gemiddelde over het jaar: {{appName}} telt per dag de GVE van de dieren die er die dag waren, en deelt de som door het aantal dagen. Een dier dat een half jaar op het bedrijf was, telt dus half. Voor een afgelopen jaar is dat het gemiddelde over het hele jaar, voor dit jaar het gemiddelde van 1 januari tot en met vandaag. Zo staat het bij de kengetallen en op de koppelkaarten. In het huidige jaar toont het kengetal ook de GVE van vandaag, en kies je boven de koppelkaarten tussen **Gemiddeld** en **Vandaag**. De GVE van vandaag past bij het aantal dieren dat nu in de koppel zit.
+De GVE is een gemiddelde over het jaar: {{appName}} telt per dag de GVE van de dieren die er die dag waren, en deelt de som door het aantal dagen. Een dier dat een half jaar op het bedrijf was, telt dus half. Voor een afgelopen jaar is dat het gemiddelde over het hele jaar, voor dit jaar het gemiddelde van 1 januari tot en met vandaag. Zo staat het bij de kengetallen en op de koppelkaarten. Kies je een jaar dat nog moet komen, dan zijn er nog geen dagen om te middelen: dan zie je de GVE van vandaag, met _GVE vandaag_ erachter. In het huidige jaar toont het kengetal ook de GVE van vandaag, en kies je boven de koppelkaarten tussen **Gemiddeld** en **Vandaag**. De GVE van vandaag past bij het aantal dieren dat nu in de koppel zit.
 
 De veebezetting op al het grasland, bij **Veebezetting platform** op Weidegang, is de GVE van alle koppels gedeeld door de oppervlakte grasland van het bedrijf (zonder bufferstroken).
 

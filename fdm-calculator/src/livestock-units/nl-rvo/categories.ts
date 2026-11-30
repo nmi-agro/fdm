@@ -37,7 +37,7 @@ export const NL_RVO_CATEGORIES: Readonly<Record<string, NlRvoCategory>> = {
   rvo_120: { kind: "cattle", fallback: 1 }, // grazing and suckler cows: from the 2nd birthday
   rvo_122: { kind: "cattle", fallback: 0.6 }, // ~3 months to slaughter: mostly 6 months–2 years
   rvo_991: { kind: "cattle", fallback: 1 }, // water buffalo cows: from the 2nd birthday
-  rvo_992: { kind: "cattle", fallback: 0.5 }, // water buffalo young stock under 2 years
+  rvo_992: { kind: "cattle", fallback: 0.55 }, // water buffalo 0–2 years: 6 months at 0.4, 18 at 0.6
   // Sheep and goats
   rvo_550: { kind: "class", class: "sheep_and_goats" },
   rvo_551: { kind: "class", class: "sheep_and_goats" },

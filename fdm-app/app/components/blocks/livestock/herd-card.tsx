@@ -183,7 +183,7 @@ export function HerdCard({
   // A future year has no average yet, so it shows today's livestock units too.
   const gveMoment = useGveMoment()
   const gveToday = gveMoment === "vandaag" ? herd.gveToday : null
-  const gve = gveToday ?? herd.gve
+  const gveText = (gveToday ?? herd.gve).toLocaleString("nl-NL", { maximumFractionDigits: 1 })
   const calendarYear = Number.parseInt(calendar, 10)
   const gveLabel =
     gveToday !== null || herd.gveBasis === "today"
@@ -270,8 +270,9 @@ export function HerdCard({
 
           {/* GVE stats */}
           <p className="text-muted-foreground text-xs">
-            <strong className="text-foreground font-semibold">
-              {gve.toLocaleString("nl-NL", { maximumFractionDigits: 1 })}
+            {/* Keyed on the value, so a translated number is replaced instead of left stale */}
+            <strong key={gveText} className="text-foreground font-semibold">
+              {gveText}
             </strong>
             <span key={gveLabel}> {gveLabel}</span>
           </p>
