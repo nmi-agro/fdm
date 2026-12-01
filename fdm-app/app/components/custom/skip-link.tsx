@@ -26,7 +26,7 @@ export function SkipLink() {
     <a
       href={`#${MAIN_CONTENT_ID}`}
       onClick={handleClick}
-      className="bg-background text-foreground focus-visible:ring-ring/50sr-only z-50 rounded-md border text-sm font-medium shadow-sm outline-none focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:px-4 focus:py-2 focus-visible:ring-[3px]"
+      className="bg-background text-foreground focus-visible:ring-ring/50 sr-only z-50 rounded-md border text-sm font-medium shadow-sm outline-none focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:px-4 focus:py-2 focus-visible:ring-[3px]"
     >
       Naar de inhoud
     </a>
