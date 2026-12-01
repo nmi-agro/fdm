@@ -62,6 +62,8 @@ Roles are normally granted on a top-level resource such as a farm. Shared report
 - The sharing functions take the farm lock and check `share` on the report before they read it, so a principal without access cannot tell whether a report exists. A sharing with an organization that no longer exists does not count.
 - `removeReport` refuses a report that is shared now.
 - `grantRole` refuses the `recipient` role on any resource other than a report.
+- A report submitted for a data request ([Data requests](./11-organizations.md#data-requests)) is linked to it. After the end date of access of the request, `getReport` and the lists of sharings end the sharing with reason `expired` before they check access, so the organization can no longer read it.
+- A report type that the platform operator limited to some organizations (`report_type_audiences`) is only shared with those (`isReportTypeAvailable`).
 
 The decision is recorded in `docs/adr/0001-roles-on-shared-reports.md` in the repository.
 

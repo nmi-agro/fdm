@@ -96,6 +96,29 @@ describe("Principals", () => {
       expect(principal?.isVerified).toBe(false)
     })
 
+    it("reads whether an organization is verified from its own column, not from its metadata", async () => {
+      const verified_id = createId()
+      await fdm.insert(authNSchema.organization).values({
+        id: verified_id,
+        name: "Verified organization",
+        slug: `verified-${verified_id.toLowerCase()}`,
+        createdAt: new Date(),
+        isVerified: true,
+      })
+      const unverified_id = createId()
+      await fdm.insert(authNSchema.organization).values({
+        id: unverified_id,
+        name: "Unverified organization",
+        slug: `unverified-${unverified_id.toLowerCase()}`,
+        createdAt: new Date(),
+        // Admins can edit the metadata, so it is not trusted
+        metadata: JSON.stringify({ isVerified: true }),
+      })
+
+      expect((await getPrincipal(fdm, verified_id))?.isVerified).toBe(true)
+      expect((await getPrincipal(fdm, unverified_id))?.isVerified).toBe(false)
+    })
+
     it("should return undefinedif principal_id does not exist in either user or organization table", async () => {
       const nonExistentId = createId()
       const principal = await getPrincipal(fdm, nonExistentId)

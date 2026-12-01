@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, inject, it } from "vitest"
 import type { FdmType } from "./fdm.types"
 import type { ReportToAdd } from "./report.types"
 import { grantRole } from "./authorization"
+import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { addFarm, getFarm, getFarms, removeFarm } from "./farm"
@@ -12,6 +13,7 @@ import { createId } from "./id"
 import { addReport, getReport, getReports, removeReport } from "./report"
 import {
   getSharingNotification,
+  isReportTypeAvailable,
   listReceivedReports,
   listReportSharings,
   replaceSharedReport,
@@ -495,6 +497,7 @@ describe("report sharing", () => {
           b_sharing_date: expect.any(Date),
           b_unsharing_reason: null,
           b_unsharing_date: null,
+          b_id_request: null,
         },
       ])
     })
@@ -502,6 +505,84 @@ describe("report sharing", () => {
     it("is only for members of the organization", async () => {
       const outsider_id = await createUser()
       await expect(listReceivedReports(fdm, outsider_id, b_id_organization)).rejects.toThrow(DENIED)
+    })
+  })
+
+  describe("reports submitted for a data request", () => {
+    /** A data request of the organization with one version. */
+    async function createRequest(b_request_access_end: Date | null) {
+      const b_id_request = createId()
+      await fdm.insert(schema.dataRequests).values({ b_id_request, b_id_organization })
+      await fdm.insert(schema.dataRequestVersions).values({
+        b_id_request_version: createId(),
+        b_id_request,
+        b_request_version: 1,
+        b_request_title: "Test request",
+        b_request_purpose: "Testing",
+        b_report_type: "fertilizer_plan",
+        b_request_years: [year],
+        b_request_access_end,
+        b_created_by: member_id,
+      })
+      return b_id_request
+    }
+
+    it("are linked to their data request", async () => {
+      const b_id_request = await createRequest(null)
+      const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
+
+      await shareReport(fdm, owner_id, b_id_report, b_id_organization, { b_id_request })
+
+      const received = await listReceivedReports(fdm, member_id, b_id_organization)
+      expect(received).toEqual([expect.objectContaining({ b_id_report, b_id_request })])
+    })
+
+    it("can be read until the end date of access, and then expire", async () => {
+      const open = await createRequest(new Date(Date.now() + 86_400_000))
+      const ended = await createRequest(new Date(Date.now() - 1000))
+      const readable = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
+      const expired = await addReport(fdm, owner_id, b_id_farm, reportOf(year + 1))
+      await shareReport(fdm, owner_id, readable, b_id_organization, { b_id_request: open })
+      await shareReport(fdm, owner_id, expired, b_id_organization, { b_id_request: ended })
+
+      await expect(getReport(fdm, member_id, readable)).resolves.toBeDefined()
+      await expect(getReport(fdm, member_id, expired)).rejects.toThrow(DENIED)
+      const received = await listReceivedReports(fdm, member_id, b_id_organization)
+      expect(received).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ b_id_report: readable, b_unsharing_reason: null }),
+          expect.objectContaining({ b_id_report: null, b_unsharing_reason: "expired" }),
+        ]),
+      )
+      // The farm sees the sharing ended too, and can delete the report
+      const sharings = await listReportSharings(fdm, owner_id, b_id_farm)
+      expect(sharings.map((sharing) => sharing.b_id_report)).toEqual([readable])
+      await expect(removeReport(fdm, owner_id, expired)).resolves.toBeUndefined()
+    })
+  })
+
+  describe("report types for some organizations only", () => {
+    it("can only be shared with the organizations of their audience", async () => {
+      const restricted = `restricted_${createId()}`
+      const other_organization = await createOrganization(await createUser())
+      await fdm
+        .insert(schema.reportTypeAudiences)
+        .values({ b_report_type: restricted, b_id_organization: other_organization })
+      const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year, restricted))
+
+      await expectCause(
+        shareReport(fdm, owner_id, b_id_report, b_id_organization),
+        "This report type is not available to this organization",
+      )
+      await expect(
+        shareReport(fdm, owner_id, b_id_report, other_organization),
+      ).resolves.toBeDefined()
+
+      await expect(isReportTypeAvailable(fdm, restricted, other_organization)).resolves.toBe(true)
+      await expect(isReportTypeAvailable(fdm, restricted, b_id_organization)).resolves.toBe(false)
+      await expect(isReportTypeAvailable(fdm, "fertilizer_plan", b_id_organization)).resolves.toBe(
+        true,
+      )
     })
   })
 })

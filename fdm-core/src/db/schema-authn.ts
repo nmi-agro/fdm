@@ -124,6 +124,7 @@ export const organization = fdmauthnSchema.table("organization", {
   metadata: text("metadata"),
   acceptedFarmRoles: text("accepted_farm_roles").array(),
   defaultFarmRole: text("default_farm_role"),
+  isVerified: boolean("is_verified").default(false),
 })
 
 export const member = fdmauthnSchema.table(

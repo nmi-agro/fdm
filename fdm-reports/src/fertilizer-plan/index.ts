@@ -62,7 +62,6 @@ export const fertilizerPlanReportType: ReportType<FertilizerPlanInput, Fertilize
   label: "Bemestingsplan",
   description:
     "Usage norms and their filling, nutrient advice, planned fertilizer applications and the organic matter balance of a farm for one year, per field and for the farm.",
-  audience: "everyone",
   schemaVersion: FERTILIZER_PLAN_SCHEMA_VERSION,
   outputSchema: fertilizerPlanReportSchema,
   blocks: Object.entries(fertilizerPlanBlocks).map(([id, block]) => ({

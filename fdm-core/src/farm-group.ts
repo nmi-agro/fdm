@@ -170,7 +170,7 @@ async function getLinkOfFarm(
   tx: FdmType,
   b_id_organization: string,
   b_id_farm: string,
-): Promise<"role" | "report" | null> {
+): Promise<"role" | "report" | "participation" | null> {
   const organizationRole = await tx
     .select({ role_id: authZSchema.role.role_id })
     .from(authZSchema.role)
@@ -187,7 +187,111 @@ async function getLinkOfFarm(
     return "role"
   }
   const shared = await getCurrentSharings(tx, { b_id_farm, b_id_organization })
-  return shared.length > 0 ? "report" : null
+  if (shared.length > 0) {
+    return "report"
+  }
+  return (await takesPartInDataRequest(tx, b_id_organization, b_id_farm)) ? "participation" : null
+}
+
+/**
+ * Whether a farm takes part in a data request of an organization now: it joined one and did not
+ * leave it since.
+ */
+async function takesPartInDataRequest(
+  tx: FdmType,
+  b_id_organization: string,
+  b_id_farm: string,
+): Promise<boolean> {
+  const joinings = await tx
+    .select({
+      b_id_request: schema.dataRequestJoining.b_id_request,
+      b_request_joined: schema.dataRequestJoining.b_request_joined,
+    })
+    .from(schema.dataRequestJoining)
+    .innerJoin(
+      schema.dataRequests,
+      eq(schema.dataRequestJoining.b_id_request, schema.dataRequests.b_id_request),
+    )
+    .where(
+      and(
+        eq(schema.dataRequestJoining.b_id_farm, b_id_farm),
+        eq(schema.dataRequests.b_id_organization, b_id_organization),
+      ),
+    )
+  if (joinings.length === 0) return false
+  const leavings = await tx
+    .select({
+      b_id_request: schema.dataRequestLeaving.b_id_request,
+      b_request_leaved: schema.dataRequestLeaving.b_request_leaved,
+    })
+    .from(schema.dataRequestLeaving)
+    .where(
+      and(
+        eq(schema.dataRequestLeaving.b_id_farm, b_id_farm),
+        inArray(
+          schema.dataRequestLeaving.b_id_request,
+          joinings.map((joining: { b_id_request: string }) => joining.b_id_request),
+        ),
+      ),
+    )
+  const lastJoined = new Map<string, number>()
+  for (const joining of joinings) {
+    const time = joining.b_request_joined.getTime()
+    lastJoined.set(joining.b_id_request, Math.max(lastJoined.get(joining.b_id_request) ?? 0, time))
+  }
+  for (const leaving of leavings) {
+    const joined = lastJoined.get(leaving.b_id_request)
+    if (joined !== undefined && leaving.b_request_leaved.getTime() >= joined) {
+      lastJoined.delete(leaving.b_id_request)
+    }
+  }
+  return lastJoined.size > 0
+}
+
+/**
+ * Ends the memberships of a farm in the groups of an organization when nothing links the farm to
+ * the organization any more: no role on the farm, no current report of it and no data request it
+ * takes part in. Call it after a farm stopped taking part in a data request.
+ *
+ * @param fdm The FDM instance providing the connection to the database.
+ * @param principal_id A member of the organization, or a principal that may share the farm.
+ * @param b_id_organization The organization.
+ * @param b_id_farm The farm.
+ *
+ * @alpha
+ */
+export async function leaveFarmGroupsWhenUnlinked(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_organization: string,
+  b_id_farm: string,
+): Promise<void> {
+  try {
+    await fdm.transaction(async (tx: FdmType) => {
+      await lockFarm(tx, b_id_farm)
+      const isMember = await assertOrganizationMember(tx, principal_id, b_id_organization).then(
+        () => true,
+        () => false,
+      )
+      if (!isMember) {
+        await checkPermission(
+          tx,
+          "farm",
+          "share",
+          b_id_farm,
+          principal_id,
+          "leaveFarmGroupsWhenUnlinked",
+        )
+      }
+      await leaveGroupsWhenUnlinked(tx, b_id_organization, b_id_farm)
+    })
+  } catch (err) {
+    throw handleError(err, "Exception for leaveFarmGroupsWhenUnlinked", {
+      principal_id,
+      b_id_organization,
+      b_id_farm,
+    })
+  }
 }
 
 /**

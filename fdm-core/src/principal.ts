@@ -143,7 +143,7 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
           name: authNSchema.organization.name,
           slug: authNSchema.organization.slug,
           logo: authNSchema.organization.logo,
-          metadata: authNSchema.organization.metadata,
+          isVerified: authNSchema.organization.isVerified,
           acceptedFarmRoles: authNSchema.organization.acceptedFarmRoles,
           defaultFarmRole: authNSchema.organization.defaultFarmRole,
         })
@@ -152,7 +152,6 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
         .limit(principalIdsSet.size)
 
       for (const organization of organizations) {
-        const metadata = organization.metadata ? JSON.parse(organization.metadata) : null
         const acceptedFarmRoles = toAcceptedFarmRoles(organization.acceptedFarmRoles)
 
         result.set(organization.id, {
@@ -163,7 +162,8 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
           displayUserName: organization.name,
           image: organization.logo,
           type: "organization",
-          isVerified: metadata ? metadata.isVerified : false,
+          // Set by the platform operator only, see `isVerified` in createFdmAuth
+          isVerified: organization.isVerified ?? false,
           acceptedFarmRoles,
           defaultFarmRole: toDefaultFarmRole(organization.defaultFarmRole, acceptedFarmRoles),
         })

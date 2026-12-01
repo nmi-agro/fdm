@@ -358,6 +358,13 @@
       "when": 1796128186158,
       "tag": "0050_watery_wallow",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796137793095,
+      "tag": "0051_thin_lethal_legion",
+      "breakpoints": true
     }
   ]
 }

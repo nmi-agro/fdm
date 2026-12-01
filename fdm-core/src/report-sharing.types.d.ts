@@ -39,6 +39,9 @@ export interface ReceivedReport {
   /** Version of the JSON schema of the content; `null` when the report has no JSON rendition or is no longer shared. */
   b_report_schema_version: string | null
   b_sharing_date: Date
-  b_unsharing_reason: "withdrawn" | "replaced" | null
+  /** Why the sharing ended: withdrawn, replaced, or expired after the end date of access of its data request. */
+  b_unsharing_reason: "withdrawn" | "replaced" | "expired" | null
   b_unsharing_date: Date | null
+  /** The data request the report was submitted for, or `null` when it was shared on its own. */
+  b_id_request: string | null
 }

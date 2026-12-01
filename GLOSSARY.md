@@ -135,6 +135,19 @@ _Avoid_: access to a report (_toegang_ is only used for roles)
 **Recipient**:
 An organization a report is shared with. Its members may read that report and nothing else of the farm.
 
+**Data request** (_Uitvraag_):
+An organization asks farms for a report: which report type, which years, for what purpose, until when, and optionally which farms (the target group). Only a verified organization places one. A change makes a new version that a taking-part farm accepts again.
+_Avoid_: survey, campaign
+
+**Target group** (_Doelgroep_):
+The farms a data request is meant for, by region, cultivation, animal species or KvK number. A farm that does not fit never sees the request.
+
+**Participation** (_Deelname_):
+A farm takes part in a data request: its owner accepted a version of it. Either side can end it; reports already submitted stay shared until they are withdrawn or the end date of access passes.
+
+**Submit** (_Indienen_):
+The farm owner shares a report for a data request it takes part in. A later submission of the same year replaces the earlier one (_Opnieuw indienen_).
+
 ### Calculated results
 
 **Nitrogen balance** (_Stikstofbalans_):

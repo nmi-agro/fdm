@@ -117,6 +117,7 @@ export {
   getFarmIdsOfFarmGroupInYear,
   getFarmIdsOfOrganization,
   isFarmGroupMembershipInYear,
+  leaveFarmGroupsWhenUnlinked,
   listFarmGroups,
   listFarmGroupsOfOrganizations,
   removeFarmFromGroup,
@@ -169,6 +170,7 @@ export { addReport, getReport, getReports, removeReport } from "./report"
 export type { Report, ReportToAdd, ReportWithOutput } from "./report.types"
 export {
   getSharingNotification,
+  isReportTypeAvailable,
   listReceivedReports,
   listReportSharings,
   replaceSharedReport,
@@ -249,6 +251,7 @@ export {
   MAX_INVITATIONS_PENDING_PER_TARGET,
   MAX_INVITATIONS_PER_INVITER_PER_HOUR,
 } from "./invitation"
+export { createId } from "./id"
 export {
   addMeasure,
   getMeasure,

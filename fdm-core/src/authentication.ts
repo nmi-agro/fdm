@@ -149,6 +149,14 @@ export function createFdmAuth(
                 required: false,
                 input: true,
               },
+              // Whether the platform operator verified the organization, which it needs to place
+              // data requests. Not accepted as input, so admins of the organization cannot set it.
+              isVerified: {
+                type: "boolean",
+                required: false,
+                defaultValue: false,
+                input: false,
+              },
             },
           },
         },
@@ -170,8 +178,6 @@ export function createFdmAuth(
                 metadata: {
                   description: "",
                   ...organization.metadata,
-                  // isVerified is forced to be false and cannot be overridden
-                  isVerified: false,
                 },
               },
             }

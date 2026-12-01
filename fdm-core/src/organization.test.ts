@@ -386,6 +386,26 @@ describe("accepted farm roles of an organization", () => {
     ).toEqual(["advisor", "researcher"])
   })
 
+  it("starts every new organization unverified, whatever it sends", async () => {
+    const fdmAuth = createFdmAuth(fdm, undefined, undefined, undefined, true)
+    const creator = await createUser()
+    const id = createId().toLowerCase()
+
+    const organization = await fdmAuth.api.createOrganization({
+      body: {
+        name: `Self verified ${id}`,
+        slug: `self-verified-${id}`,
+        userId: creator,
+        isVerified: true,
+        metadata: { isVerified: true },
+      } as never,
+    })
+
+    expect((await getPrincipals(fdm, [organization.id])).get(organization.id)?.isVerified).toBe(
+      false,
+    )
+  })
+
   it("keeps the farm roles a new organization chooses and rejects unknown roles", async () => {
     const fdmAuth = createFdmAuth(fdm, undefined, undefined, undefined, true)
     const creator = await createUser()

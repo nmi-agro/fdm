@@ -145,21 +145,72 @@ This schema holds the primary data related to farm operations.
 | **b_report_date**     | `timestamp with time zone` | Not Null                                                      | When the report was generated: the date of the snapshot, copied from the report. |
 | **b_shared_by**       | `text`                     | Not Null                                                      | The user who shared the report.                                                  |
 | **b_sharing_date**    | `timestamp with time zone` | Not Null                                                      | When the report was shared (default: now()).                                     |
+| **b_id_request**      | `text`                     | Foreign Key (references `data_requests.b_id_request`)         | The data request the report was submitted for, if any.                           |
 | **created**           | `timestamp with time zone` | Not Null                                                      | Timestamp when this record was created (default: now()).                         |
 | **updated**           | `timestamp with time zone` |                                                               | Timestamp when this record was last updated.                                     |
 
 #### **`reportUnsharing`**
 
-**Purpose**: Records that a sharing ended: the farm withdrew the report, or shared a newer report of the same type and year in its place.
+**Purpose**: Records that a sharing ended: the farm withdrew the report, shared a newer report of the same type and year in its place, or the end date of access of the data request it was submitted for passed.
 
-| Column                 | Type                       | Constraints                                                                  | Description                                              |
-| ---------------------- | -------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------- |
-| **b_id_sharing**       | `text`                     | Primary Key, Foreign Key (references `report_sharing.b_id_sharing`, cascade) | The sharing that ended.                                  |
-| **b_unsharing_reason** | `b_unsharing_reason` enum  | Not Null                                                                     | `withdrawn` or `replaced`.                               |
-| **b_unshared_by**      | `text`                     | Not Null                                                                     | The user who withdrew or replaced the report.            |
-| **b_unsharing_date**   | `timestamp with time zone` | Not Null                                                                     | When the sharing ended (default: now()).                 |
-| **created**            | `timestamp with time zone` | Not Null                                                                     | Timestamp when this record was created (default: now()). |
-| **updated**            | `timestamp with time zone` |                                                                              | Timestamp when this record was last updated.             |
+| Column                 | Type                       | Constraints                                                                  | Description                                                                     |
+| ---------------------- | -------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| **b_id_sharing**       | `text`                     | Primary Key, Foreign Key (references `report_sharing.b_id_sharing`, cascade) | The sharing that ended.                                                         |
+| **b_unsharing_reason** | `b_unsharing_reason` enum  | Not Null                                                                     | `withdrawn`, `replaced` or `expired`.                                           |
+| **b_unshared_by**      | `text`                     | Not Null                                                                     | The user who withdrew or replaced the report; for `expired`, the organization.  |
+| **b_unsharing_date**   | `timestamp with time zone` | Not Null                                                                     | When the sharing ended (default: now()); for `expired`, the end date of access. |
+| **created**            | `timestamp with time zone` | Not Null                                                                     | Timestamp when this record was created (default: now()).                        |
+| **updated**            | `timestamp with time zone` |                                                                              | Timestamp when this record was last updated.                                    |
+
+#### **`reportTypeAudiences`**
+
+**Purpose**: The organizations that may ask for and receive a report type that is not for everyone. A report type without rows is available to every organization. Set by the platform operator.
+
+| Column                | Type                       | Constraints           | Description                                                         |
+| --------------------- | -------------------------- | --------------------- | ------------------------------------------------------------------- |
+| **b_report_type**     | `text`                     | Not Null, Primary Key | Report type from the registry in `fdm-reports`.                     |
+| **b_id_organization** | `text`                     | Not Null, Primary Key | The organization. Plain text, without a foreign key to `fdm-authn`. |
+| **created**           | `timestamp with time zone` | Not Null              | Timestamp when this record was created (default: now()).            |
+| **updated**           | `timestamp with time zone` |                       | Timestamp when this record was last updated.                        |
+
+#### **`dataRequests`**
+
+**Purpose**: A data request ("uitvraag"): an organization asks farms for a report. What it asks is in its versions.
+
+| Column                | Type                       | Constraints | Description                                                         |
+| --------------------- | -------------------------- | ----------- | ------------------------------------------------------------------- |
+| **b_id_request**      | `text`                     | Primary Key | Unique identifier of the data request.                              |
+| **b_id_organization** | `text`                     | Not Null    | The organization. Plain text, without a foreign key to `fdm-authn`. |
+| **created**           | `timestamp with time zone` | Not Null    | Timestamp when this record was created (default: now()).            |
+| **updated**           | `timestamp with time zone` |             | Timestamp when this record was last updated.                        |
+
+#### **`dataRequestVersions`**
+
+**Purpose**: What a data request asks, as it was at one version. Versions are never changed; the latest version is the current request. The target group criteria are optional; a farm fits when it meets all criteria that are set.
+
+| Column                      | Type                           | Constraints                                                              | Description                                                                  |
+| --------------------------- | ------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| **b_id_request_version**    | `text`                         | Primary Key                                                              | Unique identifier of the version.                                            |
+| **b_id_request**            | `text`                         | Not Null, Foreign Key (references `data_requests.b_id_request`, cascade) | The data request.                                                            |
+| **b_request_version**       | `integer`                      | Not Null, unique per request                                             | Number of the version, 1 for the first.                                      |
+| **b_request_title**         | `text`                         | Not Null                                                                 | Title shown to farms.                                                        |
+| **b_request_purpose**       | `text`                         | Not Null                                                                 | What the organization uses the reports for.                                  |
+| **b_report_type**           | `text`                         | Not Null                                                                 | The requested report type.                                                   |
+| **b_request_years**         | `integer[]`                    | Not Null                                                                 | The calendar years of the requested reports.                                 |
+| **b_request_deadline**      | `timestamp with time zone`     |                                                                          | Reports submitted later are marked as late.                                  |
+| **b_request_access_end**    | `timestamp with time zone`     |                                                                          | After this moment the organization can no longer open the submitted reports. |
+| **b_request_region**        | `geometry(MultiPolygon, 4326)` |                                                                          | Region: a farm fits when one of its fields intersects it. GiST index.        |
+| **b_request_cultivations**  | `text[]`                       |                                                                          | Cultivations (`b_lu_catalogue`).                                             |
+| **b_request_croprotations** | `text[]`                       |                                                                          | Crop groups (`b_lu_croprotation`).                                           |
+| **b_request_species**       | `text[]`                       |                                                                          | Animal species (`l_specie`).                                                 |
+| **b_request_businessids**   | `text[]`                       |                                                                          | KvK numbers; only shown to owners and admins of the organization.            |
+| **b_created_by**            | `text`                         | Not Null                                                                 | The admin who made this version.                                             |
+| **created**                 | `timestamp with time zone`     | Not Null                                                                 | Timestamp when this record was created (default: now()).                     |
+| **updated**                 | `timestamp with time zone`     |                                                                          | Timestamp when this record was last updated.                                 |
+
+#### **`dataRequestJoining`** and **`dataRequestLeaving`**
+
+**Purpose**: A farm takes part in a data request by accepting one of its versions (`data_request_joining`: `b_id_request`, `b_id_farm`, `b_id_request_version`, `b_request_joined`, `b_joined_by`), and stops taking part, ended by the farm or the organization (`data_request_leaving`: `b_id_request`, `b_id_farm`, `b_request_leaved`, `b_leaved_by`). Accepting a newer version is another joining event. Both have `created` and `updated`, and the request, farm and date as primary key.
 
 #### **`farmGroups`**
 

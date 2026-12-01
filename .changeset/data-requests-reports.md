@@ -1,0 +1,5 @@
+---
+"@nmi-agro/fdm-reports": minor
+---
+
+Data requests ("uitvragen"): an organization asks farms for a report of one type for one or more years. Owners and admins of a verified organization place and change a request (`createDataRequest`, `updateDataRequest`; a change makes a new version), and members read them (`getDataRequest`, `listDataRequests`; the KvK list only for owners and admins). `checkEligibility` tells whether a farm fits the target group (region, cultivations, crop groups, animal species, KvK numbers). A farm sees the requests it takes part in and the open requests it fits (`listDataRequestsForFarm`, `getDataRequestForFarm`); others are not found. The farm owner joins (`joinDataRequest`), submits a report (`submitReport`, which replaces an earlier submission of the same year and marks one after the deadline), and either side ends the participation (`leaveDataRequest`); `listDataRequestParticipants` shows the organization who takes part and what they submitted. Breaking: the `audience` field of `ReportType` is removed; the platform operator limits a report type to some organizations in the database instead.

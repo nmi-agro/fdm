@@ -7,7 +7,7 @@ import * as schema from "./db/schema"
 import { handleError } from "./error"
 import { lockFarmOf } from "./farm-scope"
 import { createId } from "./id"
-import { getCurrentSharings } from "./report-sharing"
+import { expireSharings, getCurrentSharings } from "./report-sharing"
 
 /** The columns of a report without its input and output. */
 const reportColumns = {
@@ -84,7 +84,7 @@ export async function getReports(
  * name of its farm.
  *
  * The collected input the report was calculated from is never returned. An organization a report
- * is shared with may read it, see {@link shareReport}.
+ * is shared with may read it, see `shareReport`.
  *
  * @param fdm The FDM instance providing the connection to the database.
  * @param principal_id The principal requesting the report. Needs read access to the report.
@@ -97,6 +97,8 @@ export async function getReport(
   b_id_report: schema.reportsTypeSelect["b_id_report"],
 ): Promise<ReportWithOutput | undefined> {
   try {
+    // A report submitted for a data request whose end date of access passed is no longer shared
+    await expireSharings(fdm, { b_id_report })
     await checkPermission(fdm, "report", "read", b_id_report, principal_id, "getReport")
 
     const found = await fdm
@@ -175,6 +177,7 @@ export async function removeReport(
     await fdm.transaction(async (tx) => {
       // Sharing takes the farm lock too, so a report cannot be shared while it is removed
       await lockFarmOf(tx, { b_id_report })
+      await expireSharings(tx, { b_id_report })
       await checkPermission(tx, "report", "write", b_id_report, principal_id, "removeReport")
       if ((await getCurrentSharings(tx, { b_id_report })).length > 0) {
         throw new Error("Report is shared; withdraw it first")
