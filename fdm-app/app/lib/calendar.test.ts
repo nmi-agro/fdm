@@ -4,6 +4,7 @@ import {
   getCalendar,
   getCalendarSelection,
   getContextualDate,
+  getDefaultPickerMonth,
   getTimeframe,
   getTimeframeForYears,
   isSupportedYear,
@@ -77,6 +78,17 @@ describe("getContextualDate", () => {
     expect(getContextualDate("2025", 3, 1)).toEqual(new Date(2025, 4, 15, 12))
     expect(getContextualDate("2023", 3, 1)).toEqual(new Date(2023, 2, 1))
     expect(getContextualDate("all", 3, 1)).toEqual(new Date(2025, 4, 15, 12))
+  })
+})
+
+describe("getDefaultPickerMonth", () => {
+  it("opens on the current month in the current year", () => {
+    expect(getDefaultPickerMonth(2026, new Date(2026, 11, 1, 9))).toEqual(new Date(2026, 11, 1))
+  })
+
+  it("moves the current month into another calendar year", () => {
+    expect(getDefaultPickerMonth(2025, new Date(2026, 3, 18))).toEqual(new Date(2025, 3, 1))
+    expect(getDefaultPickerMonth(2027, new Date(2026, 0, 31))).toEqual(new Date(2027, 0, 1))
   })
 })
 
