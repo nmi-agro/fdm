@@ -28,6 +28,7 @@
     "oxfmt": "^0.80.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2008",
+    "tsrs": "7.1.0-beta.tsrs6",
     "turbo": "^2.11.13"
   },
   "packageManager": "pnpm@12.23.0"
