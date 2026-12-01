@@ -16,7 +16,7 @@
     "check-schema": "node .claude/skills/fdm-schema/scripts/check-schema-conventions.mjs",
     "check-types": "turbo run check-types",
     "prerelease": "turbo build --filter=@nmi-agro/fdm-core --filter=@nmi-agro/fdm-data --filter=@nmi-agro/fdm-calculator --filter=@nmi-agro/fdm-agents && changeset publish ",
-    "lint": "oxlint --type-aware",
+    "lint": "oxlint --type-aware --max-warnings=0",
     "lint:fix": "oxlint --type-aware --fix",
     "lint:fix-suggest": "oxlint --type-aware --fix-suggestions",
     "lint:fix-suggest-unsafe": "oxlint --type-aware --fix --fix-suggestions",
@@ -25,10 +25,10 @@
   "devDependencies": {
     "@changesets/changelog-github": "^1.0.1",
     "@changesets/cli": "^3.0.3",
-    "oxfmt": "^0.79.0",
-    "oxlint": "^1.94.0",
-    "oxlint-tsgolint": "^7.0.2007",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0",
+    "tsrs": "7.1.0-beta.tsrs6",
     "turbo": "^2.11.13"
   },
-  "packageManager": "pnpm@12.8.1"
+  "packageManager": "pnpm@12.23.0"
 }

@@ -174,13 +174,25 @@ describe("collectInputForPhosphateBalance", () => {
     vi.mocked(fdmCore.getCultivations).mockResolvedValue([
       cultivation("f1", "c1", "nl_265"),
     ] as never)
-    vi.mocked(fdmCore.getHarvests).mockResolvedValue([{ b_id_harvesting: "h1" }] as never)
+    // The farm's harvests include those of another field's cultivation, which must be left out
+    vi.mocked(fdmCore.getHarvestsForFarm).mockResolvedValue(
+      new Map([
+        ["c1", [{ b_id_harvesting: "h1" }]],
+        ["c-other-field", [{ b_id_harvesting: "h2" }]],
+      ]) as never,
+    )
     vi.mocked(fdmCore.getSoilAnalyses).mockResolvedValue([] as never)
     vi.mocked(fdmCore.getFertilizerApplications).mockResolvedValue([] as never)
     const input = await collectInputForPhosphateBalance(fdm, principal, "farm", timeframe, "f1")
     expect(fdmCore.getFields).not.toHaveBeenCalled()
     expect(input.fields).toHaveLength(1)
-    expect(input.fields[0].harvests).toHaveLength(1)
+    expect(input.fields[0].harvests).toEqual([{ b_id_harvesting: "h1" }])
+    expect(fdmCore.getHarvests).not.toHaveBeenCalled()
+    // The field and its soil analyses are read once for the current year and the history
+    expect(fdmCore.getField).toHaveBeenCalledTimes(1)
+    expect(fdmCore.getSoilAnalyses).toHaveBeenCalledTimes(1)
+    expect(input.history).toHaveLength(4)
+    expect(input.history?.[0].fields[0].field).toBe(input.fields[0].field)
   })
 
   it("should not request the NMI estimates without an API key", async () => {

@@ -1,5 +1,12 @@
 # Changelog fdm-app
 
+## 0.42.3
+
+### Patch Changes
+
+- Updated dependencies [[`95f1871`](https://github.com/nmi-agro/fdm/commit/95f1871a72bfb43b8b0d904065706207327a1f8c)]:
+  - @nmi-agro/fdm-agents@0.7.3
+
 ## 0.42.2
 
 ### Patch Changes
