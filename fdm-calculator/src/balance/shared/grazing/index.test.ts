@@ -170,22 +170,31 @@ describe("calculateGrazingTerms", () => {
     }
     const result = calculateGrazingTerms(
       input({
-        herds: [dairyHerd, sheepHerd],
+        fields: [fieldA, fieldArable, { ...fieldA, b_id: "field-no-area", b_area: 0 }],
+        herds: [
+          dairyHerd,
+          sheepHerd,
+          { ...dairyHerd, l_id_herd: "herd-inherited", l_id_category: "constructor" },
+        ],
         grazings: [
           { ...grazingA, l_id_grazing: "no-field", b_id: null },
+          { ...grazingA, l_id_grazing: "no-area", b_id: "field-no-area" },
           { ...grazingA, l_id_grazing: "no-hours", l_grazing_hours: 0 },
           { ...grazingA, l_id_grazing: "arable", b_id: "field-arable" },
           { ...grazingA, l_id_grazing: "unknown-herd", l_id_herd: "herd-x" },
           { ...grazingA, l_id_grazing: "rearing-sheep", l_id_herd: "herd-rearing-sheep" },
+          { ...grazingA, l_id_grazing: "inherited-category", l_id_herd: "herd-inherited" },
         ],
       }),
     )
     expect(result.incompleteRecords).toEqual([
       { l_id_grazing: "no-field", reason: "no_field" },
+      { l_id_grazing: "no-area", reason: "no_area" },
       { l_id_grazing: "no-hours", reason: "no_hours" },
       { l_id_grazing: "arable", reason: "no_grassland" },
       { l_id_grazing: "unknown-herd", reason: "no_herd" },
       { l_id_grazing: "rearing-sheep", reason: "no_defaults" },
+      { l_id_grazing: "inherited-category", reason: "no_defaults" },
     ])
     expect(result.fields).toEqual({})
   })

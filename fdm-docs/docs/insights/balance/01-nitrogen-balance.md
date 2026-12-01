@@ -57,6 +57,10 @@ Accurate N balance calculation relies on comprehensive input data that captures 
 - **Fertilizer Application Data (per field):** These represent direct, managed inputs of nitrogen to the field, crucial for meeting crop nutrient demands.
   - Application amount (`p_app_amount`, kg / ha).
   - Link to fertilizer type via `p_id_catalogue`.
+- **Grazing Data (per field):** Grazing animals eat grass on the field and drop urine and dung on it.
+  - The grazings on the field that overlap the time frame (`herd_grazing`): herd, start and end date, and hours on pasture per day (`l_grazing_hours`).
+  - The animal category of each herd (`l_id_category`) and the number of animals per day, from the herd assignments of the animals.
+  - The CEC of the soil (`a_cec_co`, mmol+ / kg) for the ammonia emission.
 - **Catalogue Data:** Standardized data from catalogues ensures consistency and provides default values for various crop and fertilizer characteristics, which are essential for modeling when specific field-level data is unavailable.
   - `FertilizerCatalogue` (`FertilizerDetail`):
     - Total N content (`p_n_rt`, g N / kg).
@@ -78,7 +82,7 @@ Accurate N balance calculation relies on comprehensive input data that captures 
 
 Nitrogen supply encompasses all pathways by which nitrogen becomes available to the crop and the soil system. Understanding these inputs is crucial for optimizing nutrient management and ensuring adequate nitrogen for crop growth while minimizing environmental losses.
 
-Total N supply is the sum of N from fertilizers, biological fixation, atmospheric deposition, and soil mineralization.
+Total N supply is the sum of N from fertilizers, biological fixation, atmospheric deposition, soil mineralization and the excreta of grazing animals (Section 3.4).
 
 #### 3.1.1. Fertilizers
 
@@ -278,7 +282,7 @@ _Note: Ammonia emissions from crop residues are only calculated if the `m_cropre
 
 #### 3.3.4. Ammonia from Grazing
 
-Ammonia emissions from grazing are currently not calculated in the FDM Calculator and are set to `0`.
+The ammonia emission from the urine and dung of grazing animals on the field (`emission.ammonia.grazing`) is calculated per grazing as described in Section 3.4.
 
 #### 3.3.5. Nitrous Oxide (N₂O)
 
@@ -305,7 +309,30 @@ Like the ammonia emission, the N₂O emission is subtracted in the balance, and 
 
 **CO₂-equivalent:** `CO2-eq (kg CO2-eq / ha) = |N2O-N (kg N / ha)| * 44 / 28 * 265`, with a global warming potential of 265 for N₂O (IPCC AR5), as used by NEMA. The CO₂-equivalent is reported as a positive value.
 
-N₂O from grazing and the indirect N₂O emission (formed outside the field from the ammonia volatilised and the nitrate leached from it) are not calculated. The emission factors are national averages; differences between types of mineral fertilizer, inhibitors and the timing of application are not taken into account.
+The N₂O emission from the excreta of grazing animals (`nitrous_oxide.grazing`) is described in Section 3.4; it is part of the total N₂O emission and of the CO₂-equivalent.
+
+The indirect N₂O emission (formed outside the field from the ammonia volatilised and the nitrate leached from it) is not calculated. The emission factors are national averages; differences between types of mineral fertilizer, inhibitors and the timing of application are not taken into account.
+
+### 3.4. Grazing
+
+Grazing animals eat grass on the field and drop urine and dung on it. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day and _h_ hours on pasture (at most 24):
+
+```text
+N supply (kg N)     = n * h * N excretion per hour / 1000
+N removal (kg N)    = n * h * grass intake per hour (kg DM) * N content of the grass (g N / kg DM) / 1000 * -1
+TAN (kg N)          = N supply * TAN share of the animal group
+NH3-N (kg N)        = TAN * EF_field * -1
+N2O-N (kg N)        = N supply * 0.025 (mineral soils) or 0.060 (peat, veen) * -1
+per ha              = sum / area of the whole field (also when only a zone was grazed)
+```
+
+- **Excretion and grass intake per hour on pasture:** the national excretion on pasture per animal and the hours on pasture of the national calculation of manure and minerals (CBS, _Dierlijke mest en mineralen 2025_; Van Bruggen & Gosseling, 2019), per animal group: dairy cows, young stock under and over one year, suckler cows, sheep (per ewe with lambs), horses and ponies (donkeys use the pony values). The TAN share comes from WOT-technical report 283 (table B3.4). Other animal categories (meat lambs, rearing sheep, goats, bulls, veal calves) have no values and are skipped.
+- **N content of the grass:** the most recent analysis of a harvest of the grassland on or before the start of the grazing, otherwise the catalogue value of the cultivation (`b_lu_n_harvestable`).
+- **Ammonia emission factor:** `EF_field = max(0, EF_national / 1.51 * CEC correction)`. `EF_national` is the national factor of 4.0 % of the TAN (WOT-technical report 283, table 2.6). The CEC correction is `(7.71 - 0.02793 * (CEC - 280)) / 7.71` (NEMA equation 10.8), with `a_cec_co` of the field; 1.51 is NEMA's national weighting of this correction over the soils of Dutch grassland, which is already part of `EF_national`. Without a CEC, `EF_national` is used. Above a CEC of about 556 mmol+ / kg the correction is 0 or less and the emission is 0. The factor varies only with the soil (CEC); weather and management are not included, and NEMA gives it an uncertainty of 100 %.
+- **Effective nitrogen:** with `useEffectiveNitrogen`, the supply by grazing is multiplied by 0.45, the working coefficient for manure of grazing animals produced on a farm with grazing (RVO, Tabel 9 Werkzame stikstof landbouwgrond). The nitrate leaching keeps using the total nitrogen.
+- **No double counting:** when a harvest of the grassland is recorded during a grazing, the removal of that grazing is not counted; the excreta still count.
+- **Planned grazing:** days after the current date count and are reported separately as `planned`.
+- **Skipped grazings:** grazings without a field or hours, on a field without grassland, or of an animal category without values get no terms and are listed in `grazing.incompleteRecords` of the field, with flags for missing data and a warning when the grass eaten exceeds the estimated grass on offer.
 
 ## 4. Field and Farm Level Balance
 
@@ -341,8 +368,9 @@ The final output (`NitrogenBalanceNumeric`) provides:
 - A list of balances for each field (`NitrogenBalanceFieldNumeric`), which includes:
   - Field ID.
   - Field-specific **N Surplus** (reported as `balance`, in kg N / ha). This is calculated as `N Supply - N Removal - Ammonia Emission - N2O Emission`.
-  - Supply breakdown (total, fertilizers by type, fixation, deposition, mineralization).
-  - Removal breakdown (total, harvests, residues).
-  - Emission breakdown (total, plus sub-components for ammonia, nitrate and nitrous oxide). The nitrous oxide emission (`nitrous_oxide`) is split into fertilizers (by type and per application), crop residues and organic soils, with the CO₂-equivalent (`co2eq`).
+  - Supply breakdown (total, fertilizers by type, fixation, deposition, mineralization, grazing).
+  - Removal breakdown (total, harvests, residues, grazing).
+  - Emission breakdown (total, plus sub-components for ammonia, nitrate and nitrous oxide). The ammonia emission is split into fertilizers, crop residues and grazing. The nitrous oxide emission (`nitrous_oxide`) is split into fertilizers (by type and per application), crop residues, organic soils and grazing, with the CO₂-equivalent (`co2eq`).
+  - The grazing terms have a breakdown per grazing (`grazings`, with `id`, `value` and `planned`). A field with grazing also has `grazing`, with the skipped grazings, flags for missing data, grass-check warnings and the defaults used.
 
 All values are rounded to whole numbers, except the nitrous oxide emission and its CO₂-equivalent. These have three decimals in the field results, so that the farm average is not built from rounded values, and one decimal in the farm results. The total emission is the sum of its rounded parts, with the nitrous oxide emission rounded to one decimal.

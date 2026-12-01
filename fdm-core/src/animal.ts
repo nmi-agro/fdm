@@ -17,6 +17,7 @@ import {
 import type {
   Animal,
   AnimalAssignmentHistory,
+  AnimalAssignmentPeriod,
   AnimalCategoryCatalogue,
   HerdCensus,
 } from "./animal.types"
@@ -500,6 +501,81 @@ export async function getAnimalsForFarm(
     return rows as Animal[]
   } catch (err) {
     throw handleError(err, "Exception for getAnimalsForFarm", { b_id_farm, atDate })
+  }
+}
+
+/**
+ * Retrieves the herd assignments of the animals of a farm's herds that overlap a timeframe, so the
+ * number of animals of a herd can be counted per day.
+ *
+ * An assignment runs from `l_assigning_start` up to, but not including, `l_assigning_end`. When the
+ * animal left the farm before the end of the assignment, `l_assigning_end` is the departure date,
+ * as in {@link getCensusForFarm}.
+ *
+ * @param fdm - The FDM instance.
+ * @param principal_id - Principal requesting the assignments.
+ * @param b_id_farm - Farm ID.
+ * @param timeframe - The period, with its start and end.
+ * @returns The assignments that overlap the period, ordered by herd and start.
+ */
+export async function getAnimalAssignmentsForFarm(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farm: schema.farmsTypeSelect["b_id_farm"],
+  timeframe: { start: Date; end: Date },
+): Promise<AnimalAssignmentPeriod[]> {
+  try {
+    await checkPermission(
+      fdm,
+      "farm",
+      "read",
+      b_id_farm,
+      principal_id,
+      "getAnimalAssignmentsForFarm",
+    )
+
+    const rows = await fdm
+      .select({
+        l_id_herd: schema.animalAssigning.l_id_herd,
+        l_id_animal: schema.animalAssigning.l_id_animal,
+        l_assigning_start: schema.animalAssigning.l_assigning_start,
+        l_assigning_end: schema.animalAssigning.l_assigning_end,
+        l_leaving_date: schema.animalLeaving.l_leaving_date,
+      })
+      .from(schema.animalAssigning)
+      .innerJoin(
+        schema.herdStarting,
+        eq(schema.animalAssigning.l_id_herd, schema.herdStarting.l_id_herd),
+      )
+      .leftJoin(
+        schema.animalLeaving,
+        eq(schema.animalAssigning.l_id_animal, schema.animalLeaving.l_id_animal),
+      )
+      .where(
+        and(
+          eq(schema.herdStarting.b_id_farm, b_id_farm),
+          lte(schema.animalAssigning.l_assigning_start, timeframe.end),
+          or(
+            isNull(schema.animalAssigning.l_assigning_end),
+            gt(schema.animalAssigning.l_assigning_end, timeframe.start),
+          ),
+          notDepartedBy(timeframe.start),
+        ),
+      )
+      .orderBy(asc(schema.animalAssigning.l_id_herd), asc(schema.animalAssigning.l_assigning_start))
+
+    return rows.map((row) => {
+      const end = row.l_assigning_end
+      const leaving = row.l_leaving_date
+      return {
+        l_id_herd: row.l_id_herd,
+        l_id_animal: row.l_id_animal,
+        l_assigning_start: row.l_assigning_start,
+        l_assigning_end: leaving && (!end || leaving < end) ? leaving : end,
+      }
+    })
+  } catch (err) {
+    throw handleError(err, "Exception for getAnimalAssignmentsForFarm", { b_id_farm, timeframe })
   }
 }
 

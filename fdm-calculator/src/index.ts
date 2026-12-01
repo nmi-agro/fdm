@@ -24,6 +24,8 @@ export type {
   NitrogenEmissionNitrousOxideFarmNumeric,
   NitrogenEmissionNitrousOxideNumeric,
   NitrogenEmissionNumeric,
+  NitrogenGrazingInfo,
+  NitrogenGrazingTermNumeric,
   NitrogenRemovalHarvestsNumeric,
   NitrogenRemovalNumeric,
   NitrogenRemovalResiduesNumeric,

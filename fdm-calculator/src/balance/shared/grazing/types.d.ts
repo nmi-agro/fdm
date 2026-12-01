@@ -150,9 +150,17 @@ export interface GrazingFieldTerms {
 }
 
 /**
- * Why a grazing gets no grazing terms.
+ * Why a grazing gets no grazing terms: no field (or an unknown one), a field without a positive
+ * area, no hours on pasture, a field without grassland, an unknown herd, or an animal category
+ * without defaults.
  */
-export type GrazingSkipReason = "no_field" | "no_hours" | "no_grassland" | "no_herd" | "no_defaults"
+export type GrazingSkipReason =
+  | "no_field"
+  | "no_area"
+  | "no_hours"
+  | "no_grassland"
+  | "no_herd"
+  | "no_defaults"
 
 /**
  * Data that a field or grazing result was calculated without.

@@ -9,6 +9,32 @@ import type {
   SoilAnalysis,
 } from "@nmi-agro/fdm-core"
 import type { Decimal } from "decimal.js"
+import type { FieldGrazingInput } from "../shared/grazing/input"
+import type { GrazingFlagCode, GrazingGrassCheck, GrazingSkipReason } from "../shared/grazing/types"
+
+/**
+ * A grazing term of the nitrogen balance: the total and the contribution per grazing, in kg N / ha.
+ * Supply is positive; removal and emissions are negative, like the other terms.
+ */
+export type NitrogenGrazingTerm = {
+  /** The total of all grazings on the field. */
+  total: Decimal
+  /** The part of `total` that comes from planned (future) grazing days. */
+  planned: Decimal
+  /** The contribution per grazing (`id` is the grazing) and its planned part. */
+  grazings: { id: string; value: Decimal; planned: Decimal }[]
+}
+
+/**
+ * What the grazing terms of a field were calculated without, as reported by the grazing
+ * calculation: skipped grazings, missing data, grass-check warnings and the defaults used.
+ */
+export type NitrogenGrazingInfo = {
+  incompleteRecords: { l_id_grazing: string; reason: GrazingSkipReason }[]
+  flags: { l_id_grazing: string; b_id: string; code: GrazingFlagCode }[]
+  grassCheckWarnings: GrazingGrassCheck[]
+  defaultsUsed: { years: number[]; herds: string[] }
+}
 
 /**
  * Represents the nitrogen supply derived from various fertilizer applications.
@@ -144,6 +170,11 @@ export type NitrogenSupply = {
    * The amount of nitrogen supplied through mineralization of organic matter in the soil during a cultivation
    */
   mineralisation: NitrogenSupplyMineralization
+  /**
+   * The nitrogen excreted by grazing animals on the field (urine and dung). With effective nitrogen,
+   * the working coefficient for manure of grazing animals on a farm with grazing (45 %) is applied.
+   */
+  grazing: NitrogenGrazingTerm
 }
 
 /**
@@ -193,6 +224,10 @@ export type NitrogenRemoval = {
    * The nitrogen removed specifically through crop residues.
    */
   residues: NitrogenRemovalResidues
+  /**
+   * The nitrogen removed with the grass eaten by grazing animals.
+   */
+  grazing: NitrogenGrazingTerm
 }
 
 /**
@@ -319,9 +354,9 @@ export type NitrogenEmissionAmmonia = {
    */
   residues: NitrogenEmissionAmmoniaResidues
   /**
-   * Ammonia nitrogen emissions specifically from grazing. (Currently not calculated so set to undefined)
+   * Ammonia nitrogen emissions from urine and dung of grazing animals on the field.
    */
-  grazing: undefined
+  grazing: NitrogenGrazingTerm
 }
 
 /**
@@ -416,6 +451,10 @@ export type NitrogenEmissionNitrousOxide = {
    */
   soil: NitrogenEmissionNitrousOxideSoil
   /**
+   * The N₂O emission from the N excreted by grazing animals on the field.
+   */
+  grazing: NitrogenGrazingTerm
+  /**
    * The total N₂O emission expressed as CO₂-equivalent (kg CO₂-eq / ha), positive.
    */
   co2eq: Decimal
@@ -436,6 +475,7 @@ export type NitrogenEmissionNitrousOxideFarm = {
   }
   residues: Decimal
   soil: Decimal
+  grazing: Decimal
   co2eq: Decimal
 }
 
@@ -488,6 +528,10 @@ export type NitrogenBalanceField = {
    * The target value for the nitrogen balance for the field
    */
   target: Decimal
+  /**
+   * What the grazing terms were calculated without; only for a field with grazing input.
+   */
+  grazing?: NitrogenGrazingInfo
 }
 
 /**
@@ -524,6 +568,7 @@ export type NitrogenBalance = {
       compost: Decimal
       other: Decimal
     }
+    grazing: Decimal
   }
   /**
    * The total nitrogen removal across all fields.
@@ -532,6 +577,7 @@ export type NitrogenBalance = {
     total: Decimal
     harvests: Decimal
     residues: Decimal
+    grazing: Decimal
   }
   /**
    * The total nitrogen emission across all fields.
@@ -542,6 +588,7 @@ export type NitrogenBalance = {
       total: Decimal
       fertilizers: NitrogenEmissionAmmoniaFertilizersTotal
       residues: Decimal
+      grazing: Decimal
     }
     nitrate: Decimal
     /**
@@ -602,6 +649,11 @@ export type FieldInput = {
   currentSoilData: CurrentSoilData
   fertilizerApplications: BaseFertilizerApplication[]
   depositionSupply?: NitrogenSupplyDeposition
+  /**
+   * The grazings on the field with their herds and the current date, as collected by the input
+   * collection. Leave it out for a field without grazing.
+   */
+  grazing?: FieldGrazingInput
 }
 
 /**
@@ -674,6 +726,13 @@ export type NitrogenBalanceFieldInput = {
   useEffectiveNitrogen?: boolean
 }
 
+// Numeric version of NitrogenGrazingTerm
+export type NitrogenGrazingTermNumeric = {
+  total: number
+  planned: number
+  grazings: { id: string; value: number; planned: number }[]
+}
+
 // Numeric version of NitrogenSupplyFertilizers
 export type NitrogenSupplyFertilizersNumeric = {
   total: number
@@ -713,6 +772,7 @@ export type NitrogenSupplyNumeric = {
   fixation: NitrogenSupplyFixationNumeric
   deposition: { total: number }
   mineralisation: NitrogenSupplyMineralizationNumeric
+  grazing: NitrogenGrazingTermNumeric
 }
 
 // Numeric version of NitrogenRemovalHarvests
@@ -732,6 +792,7 @@ export type NitrogenRemovalNumeric = {
   total: number
   harvests: NitrogenRemovalHarvestsNumeric
   residues: NitrogenRemovalResiduesNumeric
+  grazing: NitrogenGrazingTermNumeric
 }
 
 // Numeric version of NitrogenEmissionAmmoniaFertilizers
@@ -766,7 +827,7 @@ export type NitrogenEmissionAmmoniaNumeric = {
   total: number
   fertilizers: NitrogenEmissionAmmoniaFertilizersNumeric
   residues: NitrogenEmissionAmmoniaResiduesNumeric
-  grazing: undefined
+  grazing: NitrogenGrazingTermNumeric
 }
 
 // Numeric version of NitrogenEmissionNitrousOxide
@@ -781,6 +842,7 @@ export type NitrogenEmissionNitrousOxideNumeric = {
   }
   residues: { total: number; cultivations: { id: string; value: number }[] }
   soil: { total: number }
+  grazing: NitrogenGrazingTermNumeric
   co2eq: number
 }
 
@@ -796,6 +858,7 @@ export type NitrogenEmissionNitrousOxideFarmNumeric = {
   }
   residues: number
   soil: number
+  grazing: number
   co2eq: number
 }
 
@@ -815,6 +878,7 @@ export type NitrogenBalanceFieldNumeric = {
   removal: NitrogenRemovalNumeric
   target: number
   emission: NitrogenEmissionNumeric
+  grazing?: NitrogenGrazingInfo
 }
 
 /**
@@ -843,11 +907,13 @@ export type NitrogenBalanceNumeric = {
       compost: number
       other: number
     }
+    grazing: number
   }
   removal: {
     total: number
     harvests: number
     residues: number
+    grazing: number
   }
   emission: {
     total: number
@@ -861,6 +927,7 @@ export type NitrogenBalanceNumeric = {
         other: number
       }
       residues: number
+      grazing: number
     }
     nitrate: number
     nitrous_oxide: NitrogenEmissionNitrousOxideFarmNumeric

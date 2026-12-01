@@ -11,6 +11,7 @@ import type {
   CurrentSoilData,
 } from "@nmi-agro/fdm-core"
 import {
+  getAnimalAssignmentsForFarm,
   getCultivations,
   getCultivationsForFarm,
   getCultivationsFromCatalogue,
@@ -23,8 +24,10 @@ import {
   getFertilizersFromCatalogues,
   getField,
   getFields,
+  getGrazingForFarm,
   getHarvests,
   getHarvestsForFarm,
+  getHerdsForFarmInPeriod,
   getCurrentSoilData,
   getCurrentSoilDataForFarm,
 } from "@nmi-agro/fdm-core"
@@ -56,6 +59,9 @@ vi.mock("@nmi-agro/fdm-core", async () => {
     getEnabledFertilizerCataloguesForFarms: vi.fn(),
     getCultivationsFromCatalogues: vi.fn(),
     getFertilizersFromCatalogues: vi.fn(),
+    getGrazingForFarm: vi.fn(),
+    getHerdsForFarmInPeriod: vi.fn(),
+    getAnimalAssignmentsForFarm: vi.fn(),
   }
 })
 
@@ -85,6 +91,9 @@ const mockedGetEnabledFertilizerCataloguesForFarms = vi.mocked(
 )
 const mockedgetCultivationsFromCatalogues = vi.mocked(getCultivationsFromCatalogues)
 const mockedgetFertilizersFromCatalogues = vi.mocked(getFertilizersFromCatalogues)
+const mockedGetGrazingForFarm = vi.mocked(getGrazingForFarm)
+const mockedGetHerdsForFarmInPeriod = vi.mocked(getHerdsForFarmInPeriod)
+const mockedGetAnimalAssignmentsForFarm = vi.mocked(getAnimalAssignmentsForFarm)
 const mockedCalculateAllFieldsNitrogenSupplyByDeposition = vi.mocked(
   calculateAllFieldsNitrogenSupplyByDeposition,
 )
@@ -525,6 +534,94 @@ describe("collectInputForNitrogenBalance", () => {
     expect(mockedGetCultivationsForFarm).not.toHaveBeenCalled()
     expect(mockedGetCurrentSoilDataForFarm).not.toHaveBeenCalled()
     expect(mockedGetFertilizerApplicationsForFarm).not.toHaveBeenCalled()
+  })
+
+  it("should add the grazings of a field with their herds and animal counts", async () => {
+    const {
+      mockFieldsData,
+      mockCultivationsData,
+      mockHarvestsData,
+      mockFertilizerApplicationsData,
+      mockFertilizerDetailsData,
+      mockCultivationDetailsData,
+      mockDepositionSupplyMap,
+    } = createMockData()
+    mockedGetFields.mockResolvedValue(mockFieldsData)
+    mockedGetCultivationsForFarm.mockResolvedValue(
+      new Map(mockFieldsData.map((f) => [f.b_id, mockCultivationsData])),
+    )
+    mockedGetHarvestsForFarm.mockResolvedValue(new Map([["cult-1", mockHarvestsData]]))
+    mockedGetCurrentSoilDataForFarm.mockResolvedValue(
+      new Map(mockFieldsData.map((f) => [f.b_id, mockCurrentSoilData])),
+    )
+    mockedGetFertilizerApplicationsForFarm.mockResolvedValue(
+      new Map(mockFieldsData.map((f) => [f.b_id, mockFertilizerApplicationsData])),
+    )
+    mockedGetFertilizersFromCatalogue.mockResolvedValue(mockFertilizerDetailsData as any)
+    mockedGetCultivationsFromCatalogue.mockResolvedValue(mockCultivationDetailsData as any)
+    mockedCalculateAllFieldsNitrogenSupplyByDeposition.mockResolvedValue(mockDepositionSupplyMap)
+    mockedGetGrazingForFarm.mockResolvedValue([
+      {
+        l_id_grazing: "grazing-1",
+        l_id_herd: "herd-1",
+        b_id: "field-1",
+        l_grazing_start: new Date("2023-05-01"),
+        l_grazing_end: new Date("2023-05-10"),
+        l_grazing_hours: 8,
+        l_grazing_area_grazed: 5,
+        created: new Date("2023-05-01"),
+      },
+    ] as any)
+    mockedGetHerdsForFarmInPeriod.mockResolvedValue([
+      { l_id_herd: "herd-1", l_id_category: "rvo_100" },
+      { l_id_herd: "herd-2", l_id_category: "rvo_101" },
+    ] as any)
+    mockedGetAnimalAssignmentsForFarm.mockResolvedValue([
+      {
+        l_id_herd: "herd-1",
+        l_id_animal: "cow-1",
+        l_assigning_start: new Date("2023-01-01"),
+        l_assigning_end: null,
+      },
+      {
+        l_id_herd: "herd-2",
+        l_id_animal: "calf-1",
+        l_assigning_start: new Date("2023-01-01"),
+        l_assigning_end: null,
+      },
+    ])
+
+    const result = await collectInputForNitrogenBalance(mockFdm, principal_id, b_id_farm, timeframe)
+
+    const grazed = result.fields.find((f) => f.field.b_id === "field-1")
+    expect(grazed?.grazing?.grazings).toEqual([
+      {
+        l_id_grazing: "grazing-1",
+        l_id_herd: "herd-1",
+        b_id: "field-1",
+        l_grazing_start: new Date("2023-05-01"),
+        l_grazing_end: new Date("2023-05-10"),
+        l_grazing_hours: 8,
+        l_grazing_area_grazed: 5,
+      },
+    ])
+    // Only the herd that grazed the field, with one period per animal assignment
+    expect(grazed?.grazing?.herds).toEqual([
+      {
+        l_id_herd: "herd-1",
+        l_id_category: "rvo_100",
+        animalCounts: [{ start: new Date("2023-01-01"), end: null, count: 1 }],
+      },
+    ])
+    expect(grazed?.grazing?.today).toBeInstanceOf(Date)
+    // A field without grazing gets no grazing input
+    expect(result.fields.find((f) => f.field.b_id === "field-2")).not.toHaveProperty("grazing")
+    expect(mockedGetGrazingForFarm).toHaveBeenCalledWith(
+      mockFdm,
+      principal_id,
+      b_id_farm,
+      timeframe,
+    )
   })
 })
 

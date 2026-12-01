@@ -9,6 +9,7 @@ import {
   createHerdWithAnimals,
   getAnimal,
   getAnimalAssignmentHistory,
+  getAnimalAssignmentsForFarm,
   getAnimalsForFarm,
   getAnimalsForHerd,
   getCensusForFarm,
@@ -698,6 +699,44 @@ describe("Animal Domain", () => {
     await expect(
       updateAnimal(fdm, principal_id, departed, { l_leaving_date: null }),
     ).rejects.toMatchObject({ cause: { message: expect.stringContaining("is already used") } })
+  })
+
+  it("should list the herd assignments of a farm that overlap a timeframe", async () => {
+    const stays = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
+      l_id_worknumber: "0901",
+      l_arriving_date: new Date("2025-01-01"),
+    })
+    const leaves = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
+      l_id_worknumber: "0902",
+      l_arriving_date: new Date("2025-01-01"),
+      l_leaving_date: new Date("2025-06-01"),
+      l_leaving_method: "sold",
+    })
+    // Left before the timeframe: not listed
+    await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
+      l_id_worknumber: "0903",
+      l_arriving_date: new Date("2025-01-01"),
+      l_leaving_date: new Date("2025-02-01"),
+      l_leaving_method: "sold",
+    })
+
+    const assignments = await getAnimalAssignmentsForFarm(fdm, principal_id, b_id_farm, {
+      start: new Date("2025-05-01"),
+      end: new Date("2025-12-31"),
+    })
+    expect(assignments.map((a) => a.l_id_animal).sort()).toEqual([stays, leaves].sort())
+    expect(assignments.every((a) => a.l_id_herd === l_id_herd)).toBe(true)
+    const left = assignments.find((a) => a.l_id_animal === leaves)
+    expect(left?.l_assigning_start).toEqual(new Date("2025-01-01"))
+    expect(left?.l_assigning_end).toEqual(new Date("2025-06-01"))
+    expect(assignments.find((a) => a.l_id_animal === stays)?.l_assigning_end).toBeNull()
+
+    await expect(
+      getAnimalAssignmentsForFarm(fdm, "other_principal", b_id_farm, {
+        start: new Date("2025-05-01"),
+        end: new Date("2025-12-31"),
+      }),
+    ).rejects.toThrowError("Principal does not have permission to perform this action")
   })
 
   it("should only count herds in the census that run on the census date", async () => {

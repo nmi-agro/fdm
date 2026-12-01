@@ -153,6 +153,43 @@ export const DoseSchema = z
 // Nitrogen balance schemas
 // ---------------------------------------------------------------------------
 
+/**
+ * A grazing term of a field: the total and the contribution per grazing, in kg N/ha (as N2O-N for
+ * the N2O emission). Optional, so that results calculated before grazing was included still match.
+ */
+const nitrogenGrazingTerm = (meaning: string, sign: "positive" | "negative", unit = "kg N/ha") =>
+  z
+    .object({
+      total: z.number().describe(`${meaning}, as a ${sign} number (${unit}).`),
+      planned: z
+        .number()
+        .describe(
+          `Part of \`total\` from planned grazing days, after the current date (${unit}); 0 when all days have passed.`,
+        ),
+      grazings: z
+        .array(
+          z.object({
+            id: z.string().describe("Identifier of the grazing (`l_id_grazing`)."),
+            value: z.number().describe(`Contribution of this grazing (${unit}).`),
+            planned: z.number().describe(`Part of \`value\` from planned grazing days (${unit}).`),
+          }),
+        )
+        .describe("Contribution per grazing on the field."),
+    })
+    .optional()
+    .describe(
+      `${meaning}, calculated per grazing day from the herd's animal category and the hours on pasture. Omitted in results calculated before grazing was part of the balance.`,
+    )
+
+/** A weighted farm average of a grazing term; optional like {@link nitrogenGrazingTerm}. */
+const farmGrazingTerm = (meaning: string, sign: "positive" | "negative", unit = "kg N/ha") =>
+  z
+    .number()
+    .optional()
+    .describe(
+      `${meaning}, as a ${sign} number (${unit}). Omitted in results calculated before grazing was part of the balance.`,
+    )
+
 const NitrogenFertilizersGroupSchema = z.object({
   total: nitrogenTotal("Nitrogen supplied by fertilizers of this type"),
   applications: z
@@ -185,6 +222,10 @@ const NitrogenSupplyFieldSchema = z.object({
   mineralisation: z
     .object({ total: nitrogenTotal("Nitrogen released by mineralisation of soil organic matter") })
     .describe("Nitrogen released by mineralisation of soil organic matter."),
+  grazing: nitrogenGrazingTerm(
+    "Nitrogen excreted in urine and dung by grazing animals on the field; with `effective_nitrogen=true` multiplied by the working coefficient of 45 %",
+    "positive",
+  ),
 })
 
 const NitrogenRemovalFieldSchema = z.object({
@@ -203,6 +244,10 @@ const NitrogenRemovalFieldSchema = z.object({
         .describe("Nitrogen removed with crop residues per cultivation."),
     })
     .describe("Nitrogen removed with crop residues taken off the field."),
+  grazing: nitrogenGrazingTerm(
+    "Nitrogen removed with the fresh grass eaten by grazing animals",
+    "negative",
+  ),
 })
 
 const AmmoniaFertilizersSchema = z
@@ -222,6 +267,10 @@ const NitrogenEmissionAmmoniaSchema = z.object({
         .describe("Ammonia emission from crop residues per cultivation."),
     })
     .describe("Ammonia emission from crop residues left on the field."),
+  grazing: nitrogenGrazingTerm(
+    "Ammonia emission from urine and dung of grazing animals on the field",
+    "negative",
+  ),
 })
 
 const NitrousOxideFertilizersGroupSchema = z.object({
@@ -232,7 +281,9 @@ const NitrousOxideFertilizersGroupSchema = z.object({
 })
 
 const NitrogenEmissionNitrousOxideFieldSchema = z.object({
-  total: nitrousOxideLoss("Total direct N2O emission: fertilizers, crop residues and soil"),
+  total: nitrousOxideLoss(
+    "Total direct N2O emission: fertilizers, crop residues, soil and grazing",
+  ),
   fertilizers: z
     .object({
       total: nitrousOxideLoss("Direct N2O emission from all fertilizers"),
@@ -265,6 +316,11 @@ const NitrogenEmissionNitrousOxideFieldSchema = z.object({
       ),
     })
     .describe("Direct N2O emission from the mineralisation of organic soils."),
+  grazing: nitrogenGrazingTerm(
+    "Direct N2O emission from the nitrogen excreted by grazing animals on the field",
+    "negative",
+    "kg N/ha, as N2O-N",
+  ),
   co2eq: co2Equivalent("Total N2O emission expressed as CO2-equivalent"),
 })
 
@@ -342,6 +398,10 @@ export const NitrogenBalanceSchema = z
             other: nitrogenTotal("Weighted average nitrogen supply by other fertilizers"),
           })
           .describe("Weighted average nitrogen supply by fertilizers."),
+        grazing: farmGrazingTerm(
+          "Weighted average nitrogen excreted by grazing animals on the fields",
+          "positive",
+        ),
       })
       .describe("Weighted average nitrogen supply across all fields."),
     removal: z
@@ -349,6 +409,10 @@ export const NitrogenBalanceSchema = z
         total: nitrogenLoss("Weighted average total nitrogen removal"),
         harvests: nitrogenLoss("Weighted average nitrogen removal with harvested products"),
         residues: nitrogenLoss("Weighted average nitrogen removal with crop residues"),
+        grazing: farmGrazingTerm(
+          "Weighted average nitrogen removal with the grass eaten by grazing animals",
+          "negative",
+        ),
       })
       .describe("Weighted average nitrogen removal across all fields."),
     emission: z
@@ -361,6 +425,10 @@ export const NitrogenBalanceSchema = z
             total: nitrogenLoss("Weighted average nitrogen emission as ammonia"),
             fertilizers: AmmoniaFertilizersSchema,
             residues: nitrogenLoss("Weighted average ammonia emission from crop residues"),
+            grazing: farmGrazingTerm(
+              "Weighted average ammonia emission from urine and dung of grazing animals",
+              "negative",
+            ),
           })
           .describe("Weighted average nitrogen emission as ammonia (NH3)."),
         nitrate: nitrogenLoss("Weighted average nitrogen leaching as nitrate"),
@@ -378,6 +446,11 @@ export const NitrogenBalanceSchema = z
               .describe("Weighted average direct N2O emission from fertilizers."),
             residues: nitrousOxideLoss("Weighted average N2O emission from crop residues"),
             soil: nitrousOxideLoss("Weighted average N2O emission from organic soils"),
+            grazing: farmGrazingTerm(
+              "Weighted average N2O emission from the nitrogen excreted by grazing animals",
+              "negative",
+              "kg N/ha, as N2O-N",
+            ),
             co2eq: co2Equivalent(
               "Weighted average CO2-equivalent of the N2O emission of the fields",
             ),

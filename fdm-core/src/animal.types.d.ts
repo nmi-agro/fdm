@@ -36,6 +36,17 @@ export interface HerdCensus {
   count: number
 }
 
+/**
+ * A period in which an animal was in a herd, from `l_assigning_start` up to, but not including,
+ * `l_assigning_end`; without an end, the animal is still in the herd.
+ */
+export interface AnimalAssignmentPeriod {
+  l_id_herd: schema.animalAssigningTypeSelect["l_id_herd"]
+  l_id_animal: schema.animalAssigningTypeSelect["l_id_animal"]
+  l_assigning_start: schema.animalAssigningTypeSelect["l_assigning_start"]
+  l_assigning_end: schema.animalAssigningTypeSelect["l_assigning_end"]
+}
+
 export interface AnimalAssignmentHistory {
   l_id_herd: schema.animalAssigningTypeSelect["l_id_herd"]
   l_herd_name: schema.herdsTypeSelect["l_herd_name"]

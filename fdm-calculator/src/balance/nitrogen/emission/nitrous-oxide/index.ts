@@ -6,6 +6,7 @@ import type {
   NitrogenEmissionNitrousOxide,
   SoilAnalysisPicked,
 } from "../../types"
+import { createEmptyNitrogenGrazingTerm } from "../../grazing"
 import { convertNitrousOxideToCo2Equivalent } from "./conversion"
 import {
   calculateNitrogenEmissionViaNitrousOxideByFertilizers,
@@ -85,6 +86,8 @@ export function calculateNitrogenEmissionViaNitrousOxide(
     fertilizers: fertilizers,
     residues: residues,
     soil: soil,
+    // The grazing emission is added by the field calculation, which has the grazing input
+    grazing: createEmptyNitrogenGrazingTerm(),
     co2eq: convertNitrousOxideToCo2Equivalent(total),
   }
 }
@@ -100,6 +103,7 @@ export function createEmptyNitrousOxideEmission(): NitrogenEmissionNitrousOxide 
     fertilizers: createEmptyNitrousOxideEmissionFertilizers(),
     residues: { total: new Decimal(0), cultivations: [] },
     soil: { total: new Decimal(0) },
+    grazing: createEmptyNitrogenGrazingTerm(),
     co2eq: new Decimal(0),
   }
 }

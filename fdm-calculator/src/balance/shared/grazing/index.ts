@@ -129,7 +129,8 @@ function selectGrassContent(
  * and a moment in Dutch time both count on their Dutch calendar day, so a timeframe from 1 January
  * 00:00 to 31 December 23:59:59.999 in Amsterdam covers exactly that year.
  *
- * Grazings without a field, without hours, on a field without grassland or of an animal category
+ * Grazings without a field, on a field without an area, without hours, on a field without grassland,
+ * of an unknown herd or of an animal category
  * without defaults get no terms and are listed in `incompleteRecords`. When a harvest of the field
  * is recorded during a grazing, the removal of that grazing is skipped to avoid double counting.
  *
@@ -160,8 +161,12 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
       result.incompleteRecords.push({ l_id_grazing: grazing.l_id_grazing, reason })
 
     const field = grazing.b_id ? fieldsById.get(grazing.b_id) : undefined
-    if (!field || !(field.b_area > 0)) {
+    if (!field) {
       skip("no_field")
+      continue
+    }
+    if (!(field.b_area > 0)) {
+      skip("no_area")
       continue
     }
     if (!grazing.l_grazing_hours || grazing.l_grazing_hours <= 0) {
@@ -177,9 +182,12 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
       skip("no_herd")
       continue
     }
-    const group = herd.l_id_category
-      ? GRAZING_ANIMAL_GROUP_BY_CATEGORY[herd.l_id_category]
-      : undefined
+    // Own keys only, so that a category such as `constructor` gets no inherited value
+    const group =
+      herd.l_id_category &&
+      Object.prototype.hasOwnProperty.call(GRAZING_ANIMAL_GROUP_BY_CATEGORY, herd.l_id_category)
+        ? GRAZING_ANIMAL_GROUP_BY_CATEGORY[herd.l_id_category]
+        : undefined
     if (!group) {
       skip("no_defaults")
       continue
