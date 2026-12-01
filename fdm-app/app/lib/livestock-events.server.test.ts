@@ -114,6 +114,47 @@ describe("handleLivestockEvent", () => {
     )
   })
 
+  it("rejects a purchased animal that arrived before its birth date", async () => {
+    vi.mocked(addAnimal).mockClear()
+    await expect(
+      handleLivestockEvent(
+        form({
+          intent: "add_animal",
+          l_id_herd: "herd-1",
+          l_arriving_method: "purchased",
+          l_birth_date: "2025-03-01",
+          l_arriving_date: "2025-01-01",
+        }),
+        context,
+      ),
+    ).rejects.toMatchObject({ init: { status: 400 } })
+    expect(addAnimal).not.toHaveBeenCalled()
+  })
+
+  it("adds a purchased animal that arrived on its birth date", async () => {
+    vi.mocked(addAnimal).mockResolvedValue("animal-3")
+    await handleLivestockEvent(
+      form({
+        intent: "add_animal",
+        l_id_herd: "herd-1",
+        l_arriving_method: "purchased",
+        l_birth_date: "2025-03-01",
+        l_arriving_date: "2025-03-01",
+      }),
+      context,
+    )
+    expect(addAnimal).toHaveBeenLastCalledWith(
+      {},
+      "user-1",
+      context.b_id_farm,
+      "herd-1",
+      expect.objectContaining({
+        l_birth_date: new Date("2025-03-01"),
+        l_arriving_date: new Date("2025-03-01T00:00:00.000Z"),
+      }),
+    )
+  })
+
   it("does nothing when the count did not change", async () => {
     const result = await handleLivestockEvent(
       form({ intent: "update_count", l_id_herd: "herd-1", target_count: "5", previous_count: "5" }),

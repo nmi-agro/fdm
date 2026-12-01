@@ -128,13 +128,19 @@ export async function handleLivestockEvent(
         status: 400,
       })
     }
+    const l_arriving_date = l_arriving_method === "born" ? undefined : parseHerdArrival(formData)
+    // An animal can't arrive before it was born. Without "Aanwezig sinds" it arrives today.
+    const arrivalKey = formText(formData, "l_arriving_date") || farmTodayKey(serverNow())
+    if (l_arriving_date && birthDateVal && arrivalKey < birthDateVal) {
+      throw data("'Aanwezig sinds' kan niet voor de geboortedatum liggen.", { status: 400 })
+    }
     const newId = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
       l_id_eartag: formText(formData, "l_id_eartag") || undefined,
       l_id_worknumber: formText(formData, "l_id_worknumber") || undefined,
       l_birth_date: birthDateVal ? new Date(birthDateVal) : undefined,
       l_sex: (formData.get("l_sex") as "female" | "male" | null) ?? "female",
       l_arriving_method,
-      l_arriving_date: l_arriving_method === "born" ? undefined : parseHerdArrival(formData),
+      l_arriving_date,
     })
     return dataWithSuccess({ newId }, { message: "Dier succesvol toegevoegd." })
   }

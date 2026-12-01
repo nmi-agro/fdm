@@ -76,11 +76,17 @@ export function AddAnimalDialog({
   // animal is never recorded as born on the farm, with a birth date, without the user saying so.
   const [arrivingMethod, setArrivingMethod] = useState<ArrivingMethod | null>(null)
   // Only an animal born on the farm gets a default birth date; a purchased or imported animal
-  // starts without one, so no birth date is made up for it. Starts over when the origin or the
-  // chosen year changes.
-  const [birthdate, setBirthdate] = useKeyedState(`${arrivingMethod}|${defaultBirthDay}`, () =>
-    arrivingMethod === "born" ? defaultBirthDay : "",
+  // starts without one, so no birth date is made up for it. Starts over when the chosen year
+  // changes, and when the origin changes to or from "born" (see `chooseArrivingMethod`).
+  const [birthdate, setBirthdate] = useKeyedState(defaultBirthDay, (day) =>
+    arrivingMethod === "born" ? day : "",
   )
+  const chooseArrivingMethod = (next: ArrivingMethod) => {
+    if ((next === "born") !== (arrivingMethod === "born")) {
+      setBirthdate(next === "born" ? defaultBirthDay : "")
+    }
+    setArrivingMethod(next)
+  }
   // Follows the chosen year until the user picks a day
   const [arrivalDay, setArrivalDay] = useKeyedState(defaultArrivalDay, (day) => day)
   const [showErrors, setShowErrors] = useState(false)
@@ -182,7 +188,7 @@ export function AddAnimalDialog({
                   value={arrivingMethod}
                   items={ARRIVING_METHOD_OPTIONS}
                   onValueChange={(v) => {
-                    if (v !== null) setArrivingMethod(v)
+                    if (v !== null) chooseArrivingMethod(v)
                   }}
                 >
                   <SelectTrigger id="add-arriving-method">

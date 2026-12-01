@@ -325,7 +325,7 @@ export default function MelkveeOverview() {
                   <StatTile
                     label="Dieren"
                     value={totalAnimals.toLocaleString("nl-NL")}
-                    detail={totalLsuDetail}
+                    detail={<span key={totalLsuDetail}>{totalLsuDetail}</span>}
                   />
                   <StatTile
                     label="Weidedagen"

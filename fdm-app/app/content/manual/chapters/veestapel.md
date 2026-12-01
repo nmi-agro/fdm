@@ -42,7 +42,7 @@ Vanaf dat moment staat **Melkvee** in het menu. Het opent het Melkvee-overzicht.
 
 Het overzicht heeft drie delen:
 
-- _Kengetallen:_ het aantal dieren en de [GVE](#gve) gemiddeld over het jaar (voor een jaar dat nog moet komen: van vandaag), de weidedagen, de voortgang naar Weidemelk en het beweidingsplatform. Met **Weidegang** open je de [inzichten](/manual/beweiding#inzichten).
+- _Kengetallen:_ het aantal dieren nu, de [GVE](#gve) gemiddeld over het jaar (voor een jaar dat nog moet komen: van vandaag), de weidedagen, de voortgang naar Weidemelk en het beweidingsplatform. Met **Weidegang** open je de [inzichten](/manual/beweiding#inzichten).
 - _Beweiding:_ per perceel de afgelopen week en de komende week, in de kleuren van de [beweidingskalender](/manual/beweiding#kalender), met daaronder de geplande beweiding van deze week. Met **Beweidingskalender** open je de hele kalender.
 - _Koppels:_ een kaart per koppel, met het aantal dieren nu, de [GVE](#gve) gemiddeld over het jaar (voor een jaar dat nog moet komen: van vandaag) en of de koppel nu weidt.
 
