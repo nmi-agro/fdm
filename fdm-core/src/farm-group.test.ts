@@ -860,5 +860,17 @@ describe("Farm group functions", () => {
         expect.objectContaining({ b_id_farm, b_group_leaved: expect.any(Date) }),
       ])
     })
+
+    it("lose a planned membership when the last report is withdrawn", async () => {
+      const { farm_owner, b_id_farm, b_id_report } = await farmWithSharedReport()
+      const b_id_group = await createFarmGroup(fdm, member_id, b_id_organization, "Planned")
+      const nextYear = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1))
+      await addFarmToGroup(fdm, member_id, b_id_group, b_id_farm, nextYear)
+
+      await withdrawReport(fdm, farm_owner, b_id_report, b_id_organization)
+
+      const group = await getFarmGroup(fdm, member_id, b_id_group)
+      expect(group.memberships).toEqual([])
+    })
   })
 })

@@ -12,6 +12,7 @@ import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
 import { getFarms } from "./farm"
+import { lockFarm } from "./farm-scope"
 import { createId } from "./id"
 import { assertOrganizationMember } from "./organization"
 import { getCurrentSharings } from "./report-sharing"
@@ -216,17 +217,44 @@ export async function leaveGroupsWhenUnlinked(
     groups.map((group: { b_id_group: string }) => group.b_id_group),
   )
   for (const { b_id_group } of groups) {
-    const current = periods
-      .get(b_id_group)
-      ?.get(b_id_farm)
-      ?.find((period) => isMemberAt([period], now))
-    if (!current) continue
-    // A planned end date after today is replaced by today
-    if (current.b_group_leaved) {
-      await deleteLeaving(tx, b_id_group, b_id_farm, current.b_group_leaved)
+    for (const period of periods.get(b_id_group)?.get(b_id_farm) ?? []) {
+      if (period.b_group_joined.getTime() > now.getTime()) {
+        // A period that has not started yet is removed, as if it was never planned
+        await deleteJoining(tx, b_id_group, b_id_farm, period.b_group_joined)
+        if (period.b_group_leaved) {
+          await deleteLeaving(tx, b_id_group, b_id_farm, period.b_group_leaved)
+        }
+      } else if (isMemberAt([period], now)) {
+        // The current period ends today; a planned end date after today is replaced
+        if (period.b_group_leaved) {
+          await deleteLeaving(tx, b_id_group, b_id_farm, period.b_group_leaved)
+        }
+        await tx
+          .insert(schema.farmGroupLeaving)
+          .values({ b_id_group, b_id_farm, b_group_leaved: now })
+      }
     }
-    await tx.insert(schema.farmGroupLeaving).values({ b_id_group, b_id_farm, b_group_leaved: now })
   }
+}
+
+/**
+ * Deletes the joining event of a farm in a group on a date.
+ */
+async function deleteJoining(
+  tx: FdmType,
+  b_id_group: string,
+  b_id_farm: string,
+  b_group_joined: Date,
+): Promise<void> {
+  await tx
+    .delete(schema.farmGroupJoining)
+    .where(
+      and(
+        eq(schema.farmGroupJoining.b_id_group, b_id_group),
+        eq(schema.farmGroupJoining.b_id_farm, b_id_farm),
+        eq(schema.farmGroupJoining.b_group_joined, b_group_joined),
+      ),
+    )
 }
 
 /**
@@ -582,6 +610,8 @@ export async function addFarmToGroup(
       if (groups.length === 0) {
         throw new Error("Farm group not found")
       }
+      // Withdrawing a report takes the farm lock too, so the link cannot end while it is checked
+      await lockFarm(tx, b_id_farm)
       const link = await getLinkOfFarm(tx, groups[0].b_id_organization, b_id_farm)
       if (link === null) {
         throw new Error("Farm does not belong to the organization of the group")

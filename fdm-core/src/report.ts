@@ -5,6 +5,7 @@ import type { Report, ReportToAdd, ReportWithOutput } from "./report.types"
 import { checkPermission } from "./authorization"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
+import { lockFarmOf } from "./farm-scope"
 import { createId } from "./id"
 import { getCurrentSharings } from "./report-sharing"
 
@@ -172,6 +173,8 @@ export async function removeReport(
 ): Promise<void> {
   try {
     await fdm.transaction(async (tx) => {
+      // Sharing takes the farm lock too, so a report cannot be shared while it is removed
+      await lockFarmOf(tx, { b_id_report })
       await checkPermission(tx, "report", "write", b_id_report, principal_id, "removeReport")
       if ((await getCurrentSharings(tx, { b_id_report })).length > 0) {
         throw new Error("Report is shared; withdraw it first")

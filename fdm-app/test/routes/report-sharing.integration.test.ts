@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { auth } from "~/lib/auth.server"
 import { fdm } from "~/lib/fdm.server"
 import { loader as jsonLoader } from "~/routes/api.report.download.$b_id_report[.]json"
+import { loader as fieldsTableLoader } from "~/routes/farm.$b_id_farm.$calendar.field"
 import {
   action as farmReportsAction,
   loader as farmReportsLoader,
@@ -152,6 +153,18 @@ describe("sharing a report", () => {
       ),
     )
     expect(farmSettings.status).toBe(403)
+    const calendar = String(farmer.ids.year)
+    const fields = await runRoute(() =>
+      fieldsTableLoader(
+        loaderArgs(`/farm/${farmer.ids.farm}/${calendar}/field`, {
+          b_id_farm: farmer.ids.farm,
+          calendar,
+        }),
+      ),
+    )
+    expect(fields.status).toBe(403)
+
+    // Another report of the farm (another year): not in the inbox, and not readable directly
     const otherReport = await runRoute(() =>
       viewerLoader(
         loaderArgs(`/organization/${organization.slug}/reports/${notShared}`, {
@@ -160,7 +173,11 @@ describe("sharing a report", () => {
         }),
       ),
     )
-    expect(otherReport.status).toBe(403)
+    expect(otherReport.status).toBe(404)
+    const otherJson = await runRoute(() =>
+      jsonLoader(loaderArgs(`/api/report/download/${notShared}.json`, { b_id_report: notShared })),
+    )
+    expect(otherJson.status).toBe(403)
   })
 
   it("ends the reading when the farm owner withdraws the report", async () => {
@@ -189,7 +206,11 @@ describe("sharing a report", () => {
         }),
       ),
     )
-    expect(viewer.status).toBe(403)
+    expect(viewer.status).toBe(404)
+    const json = await runRoute(() =>
+      jsonLoader(loaderArgs(`/api/report/download/${shared}.json`, { b_id_report: shared })),
+    )
+    expect(json.status).toBe(403)
     const inbox = await runRoute(() =>
       inboxLoader(
         loaderArgs(`/organization/${organization.slug}/reports`, { slug: organization.slug }),

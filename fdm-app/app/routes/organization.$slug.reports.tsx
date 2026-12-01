@@ -1,4 +1,4 @@
-import { listFarmGroups, listReceivedReports } from "@nmi-agro/fdm-core"
+import { fdmSchema, listFarmGroups, listReceivedReports } from "@nmi-agro/fdm-core"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
 import { Braces, Download, Eye } from "lucide-react"
@@ -64,6 +64,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
     return {
       organization: { name: organization.name, slug: organization.slug },
+      reasonOptions: fdmSchema.reportUnsharingReasonOptions,
       reports: received,
       groups: groups.map((group) => ({
         b_id_group: group.b_id_group,
@@ -79,7 +80,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 const ALL = "all"
 
 export default function OrganizationReports() {
-  const { organization, reports, groups } = useLoaderData<typeof loader>()
+  const { organization, reports, groups, reasonOptions } = useLoaderData<typeof loader>()
   const [type, setType] = useState(ALL)
   const [year, setYear] = useState(ALL)
   const [group, setGroup] = useState(ALL)
@@ -182,7 +183,7 @@ export default function OrganizationReports() {
                             <Badge variant="outline">Gedeeld</Badge>
                           ) : (
                             <span className="text-muted-foreground text-sm">
-                              {getReceivedReportStatus(report)}
+                              {getReceivedReportStatus(report, reasonOptions)}
                             </span>
                           )}
                         </TableCell>

@@ -1,3 +1,4 @@
+import { fdmSchema } from "@nmi-agro/fdm-core"
 import { reportTypes } from "@nmi-agro/fdm-reports"
 import { describe, expect, it } from "vitest"
 import {
@@ -44,20 +45,16 @@ describe("report file names and titles", () => {
 
 describe("received report status", () => {
   it("says whether the report is shared, withdrawn or replaced, with the date", () => {
-    expect(getReceivedReportStatus({ b_unsharing_reason: null, b_unsharing_date: null })).toBe(
-      "Gedeeld",
-    )
+    const options = fdmSchema.reportUnsharingReasonOptions
+    const date = new Date("2026-04-02T10:00:00Z")
     expect(
-      getReceivedReportStatus({
-        b_unsharing_reason: "withdrawn",
-        b_unsharing_date: new Date("2026-04-02T10:00:00Z"),
-      }),
+      getReceivedReportStatus({ b_unsharing_reason: null, b_unsharing_date: null }, options),
+    ).toBe("Gedeeld")
+    expect(
+      getReceivedReportStatus({ b_unsharing_reason: "withdrawn", b_unsharing_date: date }, options),
     ).toBe("Ingetrokken op 2 apr. 2026")
     expect(
-      getReceivedReportStatus({
-        b_unsharing_reason: "replaced",
-        b_unsharing_date: new Date("2026-04-02T10:00:00Z"),
-      }),
+      getReceivedReportStatus({ b_unsharing_reason: "replaced", b_unsharing_date: date }, options),
     ).toBe("Vervangen op 2 apr. 2026")
   })
 })

@@ -577,6 +577,10 @@ export async function handleActionError(error: unknown) {
       "Dit rapport is gedeeld. Trek het eerst in bij alle organisaties en verwijder het daarna.",
     ],
     [
+      "A newer report of this type and year is shared with this organization",
+      "Deze organisatie heeft al een nieuwer rapport van dit soort en teeltjaar.",
+    ],
+    [
       "Report is already shared with this organization",
       "Dit rapport is al gedeeld met deze organisatie.",
     ],

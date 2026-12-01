@@ -155,16 +155,19 @@ export async function action({ params, request }: Route.ActionArgs) {
       if (organization?.type !== "organization") {
         return dataWithError(null, "Kies een organisatie uit de lijst.")
       }
-      const b_id_sharing = await shareReport(
+      const { b_id_sharing, replaced } = await shareReport(
         fdm,
         session.principal_id,
         formValues.b_id_report,
         organization.id,
       )
-      await notifyReportShared(session.principal_id, session.userName, b_id_sharing, false)
+      await notifyReportShared(session.principal_id, session.userName, b_id_sharing, replaced)
+      const organizationName = organization.displayUserName ?? organization.username
       return dataWithSuccess(
         null,
-        `Het rapport is gedeeld met ${organization.displayUserName ?? organization.username}.`,
+        replaced
+          ? `Het rapport is gedeeld met ${organizationName}, in plaats van het eerdere rapport van dit teeltjaar.`
+          : `Het rapport is gedeeld met ${organizationName}.`,
       )
     }
 

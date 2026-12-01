@@ -50,18 +50,21 @@ export function getReportDownloadName(
  * The status of a report a farm shared with an organization, as the organization sees it:
  * "Gedeeld", or "Ingetrokken op 2 apr. 2026" / "Vervangen op 2 apr. 2026" once it is no
  * longer shared.
+ *
+ * @param report - The reason and date the sharing ended, if it did.
+ * @param reasonOptions - The labels of the reasons, `reportUnsharingReasonOptions` of fdm-core.
  */
-export function getReceivedReportStatus(report: {
-  b_unsharing_reason: "withdrawn" | "replaced" | null
-  b_unsharing_date: Date | null
-}): string {
+export function getReceivedReportStatus(
+  report: { b_unsharing_reason: string | null; b_unsharing_date: Date | null },
+  reasonOptions: { value: string; label: string }[],
+): string {
   if (report.b_unsharing_reason === null || report.b_unsharing_date === null) {
     return "Gedeeld"
   }
-  const date = formatDate(report.b_unsharing_date, "PP", { locale: nl })
-  return report.b_unsharing_reason === "replaced"
-    ? `Vervangen op ${date}`
-    : `Ingetrokken op ${date}`
+  const label =
+    reasonOptions.find((option) => option.value === report.b_unsharing_reason)?.label ??
+    report.b_unsharing_reason
+  return `${label} op ${formatDate(report.b_unsharing_date, "PP", { locale: nl })}`
 }
 
 /**
