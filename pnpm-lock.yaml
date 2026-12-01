@@ -476,6 +476,9 @@ importers:
       '@nmi-agro/fdm-helpdesk':
         specifier: workspace:*
         version: link:../fdm-helpdesk
+      '@nmi-agro/fdm-import-export':
+        specifier: workspace:*
+        version: link:../fdm-import-export
       '@nmi-agro/fdm-reports':
         specifier: workspace:*
         version: link:../fdm-reports
@@ -1112,6 +1115,64 @@ importers:
       drizzle-kit:
         specifier: 'catalog:'
         version: 0.31.11
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.7(tsrs@7.1.0-beta.tsrs6)(tsx@4.23.15)(typescript@7.0.2)
+      typedoc:
+        specifier: 'catalog:'
+        version: 0.28.20(typescript@7.0.2)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+
+  fdm-import-export:
+    dependencies:
+      '@nmi-agro/fdm-core':
+        specifier: workspace:^
+        version: link:../fdm-core
+      '@nmi-agro/rvo-connector':
+        specifier: ^2.4.0
+        version: 2.4.0(geotiff@3.0.5)
+      '@turf/area':
+        specifier: ^7.4.0
+        version: 7.4.0
+      '@turf/bbox':
+        specifier: ^7.4.0
+        version: 7.4.0
+      '@turf/helpers':
+        specifier: ^7.4.0
+        version: 7.4.0
+      '@turf/intersect':
+        specifier: ^7.4.0
+        version: 7.4.0
+      '@turf/length':
+        specifier: ^7.4.0
+        version: 7.4.0
+      '@turf/union':
+        specifier: ^7.4.0
+        version: 7.4.0
+      '@types/geojson':
+        specifier: ^7946.0.16
+        version: 7946.0.16
+      proj4:
+        specifier: ^2.23.0
+        version: 2.23.0(geotiff@3.0.5)
+      shpjs:
+        specifier: ^6.2.0
+        version: 6.2.0(geotiff@3.0.5)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 5.1.2(vitest@5.1.2)
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(tsrs@7.1.0-beta.tsrs6)(tsx@4.23.15)(typescript@7.0.2)
