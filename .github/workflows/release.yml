@@ -96,7 +96,10 @@ jobs:
           # Publish to GitHub Packages
           pnpm changeset publish
 
-          # Create git tags locally
+          # Create git tags locally. Changesets creates annotated tags, which need a git identity;
+          # without one, git tag fails and changesets still reports the tags as created.
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
           pnpm changeset git-tag
 
           # Push ONLY the new tags to bypass 'main' branch protection rules
