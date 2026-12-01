@@ -243,6 +243,27 @@ describe("farm dashboard", () => {
     expect(estimatesRequests).toBe(0)
   })
 
+  it("returns the farm, its fields and the write permission of the owner", async () => {
+    signInAs(owner.user)
+    const { status, data } = await runRoute(() => loader(dashboardArgs()))
+    expect(status).toBe(200)
+    expect(data).toMatchObject({
+      b_id_farm: owner.ids.farm,
+      roles: ["owner"],
+      farmWritePermission: true,
+      farmOptions: expect.arrayContaining([
+        expect.objectContaining({ b_id_farm: owner.ids.farm }),
+      ]),
+    })
+  })
+
+  it("refuses another user's farm", async () => {
+    const stranger = await seedUserWithFarm("stranger")
+    signInAs(stranger.user)
+    const { status } = await runRoute(() => loader(dashboardArgs()))
+    expect(status).toBe(403)
+  })
+
   it("adds the suggested main cultivations of the selected fields", async () => {
     signInAs(owner.user)
     const path = `/farm/${owner.ids.farm}`
