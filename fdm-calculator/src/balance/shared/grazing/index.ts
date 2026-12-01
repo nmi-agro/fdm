@@ -145,7 +145,8 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
   const timeFrameEnd = farmDay(input.timeFrame.end)
 
   const result: GrazingTermsResult = {
-    fields: {},
+    // No prototype, so a field id such as `constructor` is an ordinary key
+    fields: Object.create(null) as GrazingTermsResult["fields"],
     incompleteRecords: [],
     flags: [],
     grassCheckWarnings: [],
@@ -221,6 +222,8 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
       const defaults = getGrazingDefaults(year)
       const factors = defaults.groups[group]
       const rates = getGrazingRatesPerHour(factors)
+      // The TAN share and volatile solids always come from the defaults of this year
+      yearsUsed.add(defaults.year)
       if (
         overrides.intake_kg_dm_h == null ||
         overrides.n_excretion_g_h == null ||
@@ -228,7 +231,6 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
         overrides.n_ration_g_kg_dm == null
       ) {
         usedDefaults = true
-        yearsUsed.add(defaults.year)
       }
 
       const animalHours = new Decimal(animals).times(hours)
@@ -291,7 +293,9 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
       term.grazings.push({ l_id_grazing: grazing.l_id_grazing, value, planned })
     }
 
-    const check = checkGrass(grazing, field, days, grassIntakeKgDm)
+    // The grass regrows on every day of the grazing, also on days without animals
+    const windowDays = (lastDay - firstDay) / MS_PER_DAY + 1
+    const check = checkGrass(grazing, field, windowDays, grassIntakeKgDm)
     if (check) result.grassCheckWarnings.push(check)
   }
 

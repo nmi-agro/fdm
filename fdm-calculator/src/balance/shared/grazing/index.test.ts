@@ -212,6 +212,18 @@ describe("calculateGrazingTerms", () => {
     }).factor.toNumber()
     expect(terms.ammoniaN.total.toNumber()).toBeCloseTo((240 * 0.02 * 0.55 * ef) / 2, 6)
     expect(result.defaultsUsed.herds).toEqual([])
+    // The TAN share still comes from the 2025 defaults
+    expect(result.defaultsUsed.years).toEqual([2025])
+  })
+
+  it("treats a field id such as constructor as an ordinary field", () => {
+    const field = { ...fieldA, b_id: "constructor" }
+    const result = calculateGrazingTerms(
+      input({ fields: [field], grazings: [{ ...grazingA, b_id: "constructor" }] }),
+    )
+    const terms = result.fields["constructor" as string]
+    expect(terms.b_id).toBe("constructor")
+    expect(terms.nSupply.total.toNumber()).toBeGreaterThan(0)
   })
 
   it("skips the removal, not the excreta, when a harvest is recorded during the grazing", () => {
@@ -287,6 +299,19 @@ describe("calculateGrazingTerms", () => {
       grassOnOfferKgDm: 918,
     })
     expect(calculateGrazingTerms(input()).grassCheckWarnings).toEqual([])
+  })
+
+  it("counts the regrowth of every day of the grazing in the grass check", () => {
+    // 300 cows on 1 May only; the grazing runs from 1 to 3 May on 1 ha
+    const herd: GrazingBalanceHerd = {
+      ...dairyHerd,
+      animalCounts: [{ start: new Date("2025-01-01"), end: new Date("2025-05-02"), count: 300 }],
+    }
+    const result = calculateGrazingTerms(
+      input({ herds: [herd], grazings: [{ ...grazingA, l_grazing_area_grazed: 1 }] }),
+    )
+    // Intake: 300 × 8 × 0,75 ≈ 1.803 kg DM; offer over 3 days: 1.700 + 45 × 3 = 1.835 kg DM
+    expect(result.grassCheckWarnings).toEqual([])
   })
 
   it("uses the whole field for the grass check when the grazed area is not positive", () => {
