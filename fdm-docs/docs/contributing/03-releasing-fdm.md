@@ -26,7 +26,7 @@ When you contribute code that changes what a package's consumers (for library pa
 7. **Open a pull request** to the `development` branch.
 8. **If you push further commits to the same PR** that change what a changeset already describes (e.g. you revise the implementation, or narrow/expand the change), **update that existing changeset file in place** so it keeps describing the final, merged result — don't leave it describing an outdated intermediate state, and don't add a new changeset just to record what changed between two commits within the same PR.
 
-Once your PR is merged into `development`, the automation will take over and publish a snapshot release.
+Once your PR is merged into `development`, the automation will take over and publish a snapshot release to GitHub Packages. Only the packages with a pending changeset get a snapshot. Its version is the next version followed by `-development-<timestamp>` (for example `0.42.0-development-20260101120000`), and it is published under the `development` dist-tag, so `latest` keeps pointing to the stable release. Install it with `pnpm add @nmi-agro/fdm-core@development`. A push without pending changesets publishes nothing.
 
 ## For Release Managers: Creating a New Release
 
