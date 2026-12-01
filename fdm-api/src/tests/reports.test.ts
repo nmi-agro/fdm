@@ -182,6 +182,18 @@ describe("reports", () => {
     expect(services.removeReportWithFile).toHaveBeenCalledWith(mockFdm, "user-1", report, storage)
   })
 
+  it("returns 409 when the report is shared with an organization", async () => {
+    const { app } = setup({
+      removeReportWithFile: vi.fn().mockRejectedValue(
+        new Error("Exception for removeReport", {
+          cause: new Error("Report is shared; withdraw it first"),
+        }),
+      ),
+    })
+    const res = await app.request("/reports/report-1", { method: "DELETE", headers })
+    expect(res.status).toBe(409)
+  })
+
   it("returns 404 for an unknown report", async () => {
     const { app } = setup({
       getReport: vi

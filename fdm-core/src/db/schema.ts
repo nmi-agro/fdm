@@ -506,6 +506,63 @@ export const reportEstablishing = fdmSchema.table(
 export type reportEstablishingTypeSelect = typeof reportEstablishing.$inferSelect
 export type reportEstablishingTypeInsert = typeof reportEstablishing.$inferInsert
 
+// Define report_sharing table: a farm shared a report with an organization.
+// The farm, report type, year and generation date are copied from the report, so the
+// organization keeps an entry ("ingetrokken", "vervangen") after the report is deleted.
+// `b_id_organization` holds the organization principal id as plain text, as in farm_groups.
+export const reportSharing = fdmSchema.table(
+  "report_sharing",
+  {
+    b_id_sharing: text().primaryKey(),
+    b_id_report: text().references(() => reports.b_id_report, { onDelete: "set null" }), // null once the report is deleted
+    b_id_farm: text()
+      .notNull()
+      .references(() => farms.b_id_farm, { onDelete: "cascade" }),
+    b_id_organization: text().notNull(),
+    b_report_type: text().notNull(), // Report type id, copied from the report
+    b_report_year: integer().notNull(), // Calendar year, copied from the report
+    b_report_date: timestamp({ withTimezone: true }).notNull(), // Date the report was generated, copied from the report
+    b_shared_by: text().notNull(), // Principal id of the user who shared the report
+    b_sharing_date: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("b_id_sharing_idx").on(table.b_id_sharing),
+    index("report_sharing_organization_idx").on(table.b_id_organization),
+    index("report_sharing_report_idx").on(table.b_id_report),
+    index("report_sharing_farm_idx").on(table.b_id_farm),
+  ],
+)
+
+export type reportSharingTypeSelect = typeof reportSharing.$inferSelect
+export type reportSharingTypeInsert = typeof reportSharing.$inferInsert
+
+export const reportUnsharingReasonOptions = [
+  { value: "withdrawn", label: "Ingetrokken" },
+  { value: "replaced", label: "Vervangen" },
+]
+export const reportUnsharingReasonEnum = fdmSchema.enum(
+  "b_unsharing_reason",
+  reportUnsharingReasonOptions.map((x) => x.value) as [string, ...string[]],
+)
+
+// Define report_unsharing table: a shared report is no longer shared, because the farm
+// withdrew it or replaced it with a newer report of the same type and year.
+export const reportUnsharing = fdmSchema.table("report_unsharing", {
+  b_id_sharing: text()
+    .primaryKey()
+    .references(() => reportSharing.b_id_sharing, { onDelete: "cascade" }),
+  b_unsharing_reason: reportUnsharingReasonEnum().notNull(),
+  b_unshared_by: text().notNull(), // Principal id of the user who withdrew or replaced the report
+  b_unsharing_date: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updated: timestamp({ withTimezone: true }),
+})
+
+export type reportUnsharingTypeSelect = typeof reportUnsharing.$inferSelect
+export type reportUnsharingTypeInsert = typeof reportUnsharing.$inferInsert
+
 // Define cultivations table
 export const cultivations = fdmSchema.table(
   "cultivations",

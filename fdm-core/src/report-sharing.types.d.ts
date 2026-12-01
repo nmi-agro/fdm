@@ -1,0 +1,44 @@
+/** A report of a farm that is shared with an organization now, as the farm sees it. */
+export interface ReportSharing {
+  b_id_sharing: string
+  b_id_report: string
+  b_id_organization: string
+  organization_name: string
+  organization_slug: string
+  b_sharing_date: Date
+}
+
+/** The details of the message to an organization that a farm shared a report with it. */
+export interface SharingNotification {
+  organization_name: string
+  organization_slug: string
+  b_name_farm: string | null
+  b_report_type: string
+  b_report_year: number
+  b_report_date: Date
+  /** E-mail addresses of the owners and admins of the organization. */
+  recipients: string[]
+}
+
+/**
+ * A report a farm shared with an organization, as the organization sees it.
+ *
+ * `b_id_report` is set while the report is shared. When the farm withdrew the report or replaced
+ * it with a newer one, `b_id_report` is `null` and `b_unsharing_reason` and `b_unsharing_date`
+ * say why and when; the content is then no longer available to the organization.
+ */
+export interface ReceivedReport {
+  b_id_sharing: string
+  b_id_report: string | null
+  b_id_farm: string
+  b_name_farm: string | null
+  b_report_type: string
+  b_report_year: number
+  /** Date the report was generated: the moment of the snapshot. */
+  b_report_date: Date
+  /** Version of the JSON schema of the content; `null` when the report has no JSON rendition or is no longer shared. */
+  b_report_schema_version: string | null
+  b_sharing_date: Date
+  b_unsharing_reason: "withdrawn" | "replaced" | null
+  b_unsharing_date: Date | null
+}

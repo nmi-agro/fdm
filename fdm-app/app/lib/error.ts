@@ -570,6 +570,35 @@ export async function handleActionError(error: unknown) {
     return dataWithWarning(null, "Kies een perceel voor de beweiding.")
   }
 
+  // Validation: rules for shared reports (checked by fdm-core)
+  const reportSharingMessages: [string, string][] = [
+    [
+      "Report is shared; withdraw it first",
+      "Dit rapport is gedeeld. Trek het eerst in bij alle organisaties en verwijder het daarna.",
+    ],
+    [
+      "Report is already shared with this organization",
+      "Dit rapport is al gedeeld met deze organisatie.",
+    ],
+    [
+      "Reports can only be shared with an organization",
+      "Een rapport kan alleen met een organisatie worden gedeeld.",
+    ],
+    [
+      "Report is not shared with this organization",
+      "Dit rapport is niet (meer) gedeeld met deze organisatie.",
+    ],
+    [
+      "No earlier report of this type and year is shared",
+      "Er is geen eerder rapport van dit soort en teeltjaar gedeeld.",
+    ],
+  ]
+  for (const [message, dutch] of reportSharingMessages) {
+    if (containsErrorMessage(error, message)) {
+      return dataWithWarning(null, dutch)
+    }
+  }
+
   // Validation: an organization only accepts the farm roles its admins chose (checked by fdm-core)
   if (containsErrorMessage(error, "Organization does not accept this farm role")) {
     console.warn("Farm role not accepted by the organization:", error)

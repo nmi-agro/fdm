@@ -474,6 +474,17 @@ describe("Authorization Functions", () => {
       await expect(grantRole(fdm, "farm", "owner", farm_id, null as any)).rejects.toThrowError()
     })
 
+    it("should only grant the recipient role on a report", async () => {
+      for (const resource of ["farm", "field", "farm_group"] as const) {
+        const error = await grantRole(fdm, resource, "recipient", farm_id, principal_id).catch(
+          (e: Error) => e,
+        )
+        expect((error?.cause as Error | undefined)?.message).toBe(
+          "The recipient role can only be granted on a report",
+        )
+      }
+    })
+
     it("should throw an error if the principal already has a non-deleted role", async () => {
       await grantRole(fdm, "farm", "owner", farm_id, principal_id)
 

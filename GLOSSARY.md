@@ -128,6 +128,13 @@ The definition of what a report contains, how its input is collected and how its
 **Block**:
 A named part of a report type's content with a plain-language description and its own schema, such as the norms or the fields of a fertilizer plan.
 
+**Share** (_Delen_):
+The farm owner gives one organization one report, as it is. The organization gets no role on the farm and sees no later changes. A share ends when the owner withdraws it (_Intrekken_) or shares a newer report of the same type and year in its place (_Opnieuw delen_); the organization keeps an entry without content.
+_Avoid_: access to a report (_toegang_ is only used for roles)
+
+**Recipient**:
+An organization a report is shared with. Its members may read that report and nothing else of the farm.
+
 ### Calculated results
 
 **Nitrogen balance** (_Stikstofbalans_):

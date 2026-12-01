@@ -6,6 +6,7 @@ import {
   ChevronRight,
   ClipboardList,
   Cog,
+  FileText,
   House,
   LayoutGrid,
   UserGroup,
@@ -76,6 +77,7 @@ export function SidebarOrganization({
       if (subPath.includes("farms")) activeTab = "farms"
       if (subPath.includes("measures")) activeTab = "measures"
       if (subPath.includes("groups")) activeTab = "groups"
+      if (subPath.startsWith("reports")) activeTab = "reports"
     }
   }
 
@@ -263,6 +265,36 @@ export function SidebarOrganization({
                 />
                 <TooltipContent side="right">
                   Selecteer een organisatie om de groepen te beheren
+                </TooltipContent>
+              </Tooltip>
+            )}
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            {organization ? (
+              <SidebarMenuButton
+                isActive={activeTab === "reports"}
+                render={
+                  <NavLink to={`/organization/${organization.slug}/reports`}>
+                    <FileText />
+                    <span>Rapporten</span>
+                  </NavLink>
+                }
+              />
+            ) : (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <SidebarMenuButton
+                      aria-disabled="true"
+                      className="cursor-not-allowed opacity-50 hover:bg-transparent"
+                    >
+                      <FileText />
+                      <span>Rapporten</span>
+                    </SidebarMenuButton>
+                  }
+                />
+                <TooltipContent side="right">
+                  Selecteer een organisatie om de gedeelde rapporten te bekijken
                 </TooltipContent>
               </Tooltip>
             )}

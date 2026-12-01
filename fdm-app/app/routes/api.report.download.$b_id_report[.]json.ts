@@ -18,7 +18,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
       return data("Not Found", { status: 404 })
     }
 
-    const filename = await getReportFileName(session.principal_id, report, "json")
+    const filename = getReportFileName(report, "json")
     return new Response(JSON.stringify(report.b_report_output, null, 2), {
       headers: {
         "Content-Type": "application/json; charset=utf-8",

@@ -25,7 +25,17 @@ related:
   - account
 ---
 
-Je hoeft een bedrijf niet alleen te beheren. Je kunt je adviseur, een collega of een hele organisatie toegang geven. De rol die je iemand geeft, bepaalt wat diegene mag.
+Je hoeft een bedrijf niet alleen te beheren. Je kunt je adviseur, een collega of een hele organisatie toegang geven. De rol die je iemand geeft, bepaalt wat diegene mag. Wil een organisatie alleen één document, zoals je bemestingsplan? Deel dan een rapport in plaats van toegang te geven.
+
+|                     | Toegang                                  | Rapporten                                 |
+| ------------------- | ---------------------------------------- | ----------------------------------------- |
+| Wat de ander krijgt | Het bedrijf zelf: meekijken of meewerken | Eén document                              |
+| Welke gegevens      | Alles van het bedrijf, alle jaren        | Alleen wat in het rapport staat           |
+| Wanneer             | Live, ook latere wijzigingen             | Zoals het was op de datum van het rapport |
+| Hoe lang            | Tot de rol wordt verwijderd              | Tot je het rapport intrekt                |
+| Wat je doet         | Toegang geven, uitnodigen                | Delen, intrekken                          |
+
+Toegang regel je hieronder; rapporten deel je bij [Rapporten](/manual/rapporten#delen). Deel je rapporten, dan staat bij **Toegang** hoeveel, met een link naar **Rapporten**.
 
 ## Rollen bij een bedrijf {#rollen}
 
@@ -47,7 +57,7 @@ Een bedrijf heeft altijd minstens één eigenaar.
 
 De ander ziet de uitnodiging op **Mijn bedrijven** en klikt op **Accepteren**. Wil je iemand later een andere rol geven of de toegang intrekken? Dat doe je in dezelfde lijst.
 
-Een organisatie kan kiezen welke rollen ze aanneemt en welke rol standaard gekozen staat (zie [Welke rollen je organisatie aanneemt](#rollen-organisatie)). Kies je zo'n organisatie, dan staat haar standaardrol al gekozen. Rollen die ze niet aanneemt, staan grijs; beweeg erover om te zien waarom. Neemt de organisatie geen enkele rol aan, dan kun je haar niet uitnodigen en staat dat onder het zoekveld.
+Een organisatie kan kiezen welke rollen ze aanneemt en welke rol standaard gekozen staat (zie [Welke rollen je organisatie aanneemt](#rollen-organisatie)). Kies je zo'n organisatie, dan staat haar standaardrol al gekozen. Rollen die ze niet aanneemt, staan grijs; beweeg erover om te zien waarom. Neemt de organisatie geen enkele rol aan, dan kun je haar niet uitnodigen en staat dat onder het zoekveld. Je kunt haar dan wel een rapport sturen via [Rapporten](/manual/rapporten#delen).
 
 ## Organisaties {#organisaties}
 
@@ -66,7 +76,7 @@ Eigenaren en beheerders kunnen leden uitnodigen, rollen aanpassen en de instelli
 Met een rol bij een bedrijf ziet je organisatie alle gegevens van dat bedrijf, en met **Adviseur** of **Eigenaar** kan ze ze ook wijzigen. Niet elke organisatie wil dat. Daarom kies je zelf welke rollen bedrijven je organisatie mogen geven.
 
 1. Kies in de zijbalk je organisatie en ga naar **Instellingen**.
-2. Zet onder **Toegang van bedrijven** de rollen aan die je organisatie aanneemt. Zet je ze allemaal uit, dan kunnen bedrijven je organisatie geen toegang meer geven.
+2. Zet onder **Toegang van bedrijven** de rollen aan die je organisatie aanneemt. Zet je ze allemaal uit, dan kunnen bedrijven je organisatie geen toegang meer geven, maar wel rapporten met haar delen.
 3. Kies bij **Standaardrol** de rol die al gekozen staat als een bedrijf je organisatie uitnodigt. Het bedrijf kan nog een andere rol kiezen die je organisatie aanneemt.
 4. Klik op **Opslaan**.
 
@@ -82,5 +92,7 @@ Kies je in de zijbalk een organisatie, dan krijg je overzichten over alle bedrij
 - **Balans**: de stikstof-, organische-stof- en fosfaatbalans over alle bedrijven, en per bedrijf de afwijking van het gemiddelde.
 - **Indicatoren**: de BLN3-bodemkwaliteit over alle bedrijven, ook op de kaart.
 - **Maatregelen**: welke bodemmaatregelen er op welke bedrijven worden genomen.
+
+Bedrijven die alleen een rapport met de organisatie delen, staan niet in deze overzichten. Hun rapporten vind je bij **Rapporten** (zie [Rapporten van je organisatie](/manual/rapporten#organisatie)).
 
 Dit is vooral handig voor adviseurs die hun klanten willen vergelijken, en voor beleidsmakers en onderzoekers die een groep bedrijven volgen.

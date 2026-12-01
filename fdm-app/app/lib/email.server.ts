@@ -1,3 +1,4 @@
+import type { SharingNotification } from "@nmi-agro/fdm-core"
 import type { User } from "better-auth"
 import { TZDate } from "@date-fns/tz"
 import { format } from "date-fns"
@@ -12,8 +13,10 @@ import { FarmInvitationRoleUpdatedEmail } from "~/components/blocks/email/farm-i
 import { HelpdeskNewMessageEmail } from "~/components/blocks/email/helpdesk-new-message"
 import { InvitationEmail } from "~/components/blocks/email/invitation"
 import { MagicLinkEmail } from "~/components/blocks/email/magic-link"
+import { ReportSharedEmail } from "~/components/blocks/email/report-shared"
 import { WelcomeEmail } from "~/components/blocks/email/welcome"
 import { AttachmentGridItem } from "~/components/blocks/helpdesk/attachment-grid"
+import { getReportTypeLabel } from "~/components/blocks/reports/util"
 import { serverConfig } from "~/lib/config.server"
 
 function hasPostmarkApiKey(): boolean {
@@ -375,6 +378,47 @@ export async function renderHelpdeskNewMessageEmail(
   }
 
   return email
+}
+
+/**
+ * Renders the e-mail to an owner or admin of an organization that a farm shared a report with it.
+ *
+ * @param targetEmail - The owner or admin of the organization.
+ * @param sharerName - The name of the user who shared the report.
+ * @param notification - The organization, farm and report, from `getSharingNotification`.
+ * @param replaced - Whether the report replaces an earlier report of the same type and year.
+ */
+export async function renderReportSharedEmail(
+  targetEmail: string,
+  sharerName: string,
+  notification: SharingNotification,
+  replaced: boolean,
+): Promise<Email> {
+  const farmName = notification.b_name_farm ?? "Onbekend bedrijf"
+  const reportName = `${getReportTypeLabel(notification.b_report_type)} teeltjaar ${notification.b_report_year}`
+  const emailHtml = await render(
+    ReportSharedEmail({
+      sharerName,
+      farmName,
+      organizationName: notification.organization_name,
+      organizationSlug: notification.organization_slug,
+      reportName,
+      snapshotDate: format(notification.b_report_date, "PP", { locale: nl }),
+      replaced,
+      appName: serverConfig.name,
+      appBaseUrl: serverConfig.url,
+      senderName: serverConfig.mail?.postmark.sender_name,
+    }),
+    { pretty: true },
+  )
+
+  return {
+    From: `"${serverConfig.mail?.postmark.sender_name}" <${serverConfig.mail?.postmark.sender_address}>`,
+    To: targetEmail,
+    Subject: `${farmName} heeft ${reportName} gedeeld met ${notification.organization_name}`,
+    HtmlBody: emailHtml,
+    Tag: replaced ? "report-replaced" : "report-shared",
+  }
 }
 
 export async function sendEmail(email: Email): Promise<void> {

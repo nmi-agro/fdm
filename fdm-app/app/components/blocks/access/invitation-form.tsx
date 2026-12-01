@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { User, Users } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useWatch } from "react-hook-form"
-import { Form, useNavigation, useSubmit } from "react-router"
+import { Form, NavLink, useNavigation, useParams, useSubmit } from "react-router"
 import { RemixFormProvider, useRemixForm } from "remix-hook-form"
 import isEmail from "validator/lib/isEmail"
 import { AutoComplete } from "~/components/custom/autocomplete"
@@ -34,6 +34,7 @@ type InvitationFormProps = {
 export const InvitationForm = ({ principals }: InvitationFormProps) => {
   const submit = useSubmit()
   const navigation = useNavigation()
+  const { b_id_farm } = useParams()
   const isSubmitting = navigation.state !== "idle"
   const wasSubmitting = useRef(false)
   const formRef = useRef<HTMLFormElement>(null)
@@ -205,7 +206,15 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
         </fieldset>
         {acceptsNoRoles ? (
           <p key="reports-only" role="status" className="text-sm">
-            Deze organisatie vraagt geen toegang tot je bedrijf, alleen rapporten.
+            <span>Deze organisatie vraagt geen toegang tot je bedrijf, alleen rapporten. </span>
+            {b_id_farm && (
+              <NavLink
+                to={`/farm/${b_id_farm}/reports`}
+                className="font-medium underline underline-offset-4"
+              >
+                Deel een rapport bij Rapporten
+              </NavLink>
+            )}
           </p>
         ) : roleOptions.length < FARM_ROLES.length ? (
           <p key="limited-roles" role="status" className="text-muted-foreground text-sm">
