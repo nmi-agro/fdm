@@ -23,6 +23,7 @@ import type {
   PhosphateFieldInput,
 } from "./types"
 import { getSoilParameterEstimates } from "../../estimates"
+import { collectGrazingInputForFarm, selectGrazingInputForField } from "../shared/grazing/input"
 import { PHOSPHATE_HISTORY_YEARS } from "./long-term"
 
 /** Maximum number of simultaneous requests to the NMI API for the soil estimates. */
@@ -250,6 +251,43 @@ async function collectHistory(
 }
 
 /**
+ * Collects the grazings of a farm (or one field) over the timeframe and its earlier years, and adds
+ * to each field of each year the grazings that overlap that year. A field without grazing keeps its
+ * input as it was.
+ */
+async function addGrazing(
+  tx: FdmType,
+  principal_id: PrincipalId,
+  b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
+  timeFrame: { start: Date; end: Date },
+  historyYears: number,
+  fields: PhosphateFieldInput[],
+  history: PhosphateBalanceHistoryYear[],
+  b_id?: fdmSchema.fieldsTypeSelect["b_id"],
+): Promise<{ fields: PhosphateFieldInput[]; history: PhosphateBalanceHistoryYear[] }> {
+  const farmGrazing = await collectGrazingInputForFarm(
+    tx,
+    principal_id,
+    b_id_farm,
+    { start: subYears(timeFrame.start, Math.max(historyYears, 0)), end: timeFrame.end },
+    b_id,
+  )
+  if (farmGrazing.grazings.length === 0) return { fields, history }
+  const withGrazing = (fieldInputs: PhosphateFieldInput[], frame: { start: Date; end: Date }) =>
+    fieldInputs.map((fieldInput) => {
+      const grazing = selectGrazingInputForField(farmGrazing, fieldInput.field.b_id, frame)
+      return grazing ? { ...fieldInput, grazing } : fieldInput
+    })
+  return {
+    fields: withGrazing(fields, timeFrame),
+    history: history.map((year) => ({
+      ...year,
+      fields: withGrazing(year.fields, year.timeFrame),
+    })),
+  }
+}
+
+/**
  * Collects the input for the phosphate balance of a farm, or of one of its fields.
  *
  * @param fdm - The FDM instance.
@@ -275,12 +313,23 @@ export async function collectInputForPhosphateBalance(
   const input = await fdm.transaction(async (tx: FdmType) => {
     // A single field and its soil analyses are the same for the current year and the history
     const single = b_id ? await readSingleField(tx, principal_id, b_id_farm, b_id) : undefined
-    const [fields, history, cultivationDetails, fertilizerDetails] = await Promise.all([
-      collectFieldInputs(tx, principal_id, b_id_farm, timeFrame, single),
-      collectHistory(tx, principal_id, b_id_farm, timeFrame, historyYears, single),
-      getCultivationsFromCatalogue(tx, principal_id, b_id_farm),
-      getFertilizersFromCatalogue(tx, principal_id, b_id_farm),
-    ])
+    const [fieldsWithoutGrazing, historyWithoutGrazing, cultivationDetails, fertilizerDetails] =
+      await Promise.all([
+        collectFieldInputs(tx, principal_id, b_id_farm, timeFrame, single),
+        collectHistory(tx, principal_id, b_id_farm, timeFrame, historyYears, single),
+        getCultivationsFromCatalogue(tx, principal_id, b_id_farm),
+        getFertilizersFromCatalogue(tx, principal_id, b_id_farm),
+      ])
+    const { fields, history } = await addGrazing(
+      tx,
+      principal_id,
+      b_id_farm,
+      timeFrame,
+      historyYears,
+      fieldsWithoutGrazing,
+      historyWithoutGrazing,
+      b_id,
+    )
     return { fields, cultivationDetails, fertilizerDetails, timeFrame, history }
   })
   // Outside the transaction: the NMI requests should not hold a database connection
@@ -331,10 +380,19 @@ export async function collectInputForPhosphateBalanceForFarms(
 
       const settled = await Promise.allSettled(
         uniqueFarmIds.map(async (b_id_farm) => {
-          const [fields, history] = await Promise.all([
+          const [fieldsWithoutGrazing, historyWithoutGrazing] = await Promise.all([
             collectFieldInputs(tx, principal_id, b_id_farm, timeFrame),
             collectHistory(tx, principal_id, b_id_farm, timeFrame, historyYears),
           ])
+          const { fields, history } = await addGrazing(
+            tx,
+            principal_id,
+            b_id_farm,
+            timeFrame,
+            historyYears,
+            fieldsWithoutGrazing,
+            historyWithoutGrazing,
+          )
           return { b_id_farm, fields, timeFrame, history }
         }),
       )

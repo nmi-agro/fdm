@@ -1,0 +1,5 @@
+---
+"@nmi-agro/fdm-calculator": minor
+---
+
+Include grazing in the phosphate and organic matter balances. The input collection adds the grazings of each field with their herds and number of animals per day; for the phosphate balance also for the earlier years of the long-term average. The phosphate balance gets the P₂O₅ excreted by grazing animals on the field (`supply.grazing`) and the P₂O₅ removed with the grass they ate (`removal.grazing`), with the farm averages in `terms`; in an earlier year where grassland gets the default removal, that default already includes the grass eaten, so only the excreta are added. The organic matter balance gets the effective organic matter of their dung (`supply.grazing`). Each term has a breakdown per grazing with the planned part, and a field with grazing reports skipped grazings and the defaults used (`grazing`). `selectGrazingInputForField` takes an optional timeframe, and the types `GrazingBalanceTerm`, `GrazingBalanceTermNumeric` and `GrazingBalanceInfo` are exported.

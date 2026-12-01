@@ -9,6 +9,7 @@ import {
   AccordionTrigger,
 } from "~/components/ui/accordion"
 import { useCalendarStore } from "~/store/calendar"
+import { GrazingTermDetails } from "./grazing-term-details"
 import { formatNumberNl, PHOSPHATE_UNIT } from "./phosphate-format"
 
 type Item = { id: string; value: number }
@@ -23,8 +24,8 @@ const LEACHING_RISK_LABELS = {
 
 /**
  * Accordion with the terms of the phosphate balance of a field: supply per fertilizer type and
- * application, mineralisation and deposition, removal per harvest and per cultivation whose crop
- * residues are removed, and the leaching (not part of the balance).
+ * application, mineralisation, deposition and grazing, removal per harvest, per cultivation whose
+ * crop residues are removed and per grazing, and the leaching (not part of the balance).
  *
  * @param balanceData - The phosphate balance of the field.
  * @param fieldInput - The input of the field (for names and dates).
@@ -43,6 +44,10 @@ export function PhosphateBalanceDetails({
   const fertilizerHref = `/farm/${b_id_farm}/${calendar}/field/${b_id}/fertilizer`
   const cultivationHref = (b_lu: string) =>
     `/farm/${b_id_farm}/${calendar}/field/${b_id}/cultivation/${b_lu}`
+  const grazingHref = `/farm/${b_id_farm}/${calendar}/field/${b_id}/grazing`
+  const grazings = fieldInput.grazing?.grazings ?? []
+  // Small values with one decimal, like the chart
+  const formatGrazingValue = (value: number) => formatNumberNl(value, Math.abs(value) < 10 ? 1 : 0)
 
   const renderApplications = (items: Item[]) => (
     <ul className="ml-6 list-outside list-disc space-y-1">
@@ -147,6 +152,15 @@ export function PhosphateBalanceDetails({
             <p className={rowClass}>
               Depositie: {formatNumberNl(deposition.total, 1)} {PHOSPHATE_UNIT}
             </p>
+            <GrazingTermDetails
+              term={balanceData.supply.grazing}
+              sectionKey="supply.grazing"
+              title="Mest bij beweiding"
+              unit={PHOSPHATE_UNIT}
+              grazings={grazings}
+              href={grazingHref}
+              formatValue={formatGrazingValue}
+            />
           </Accordion>
         </AccordionContent>
       </AccordionItem>
@@ -176,6 +190,15 @@ export function PhosphateBalanceDetails({
                 <AccordionContent>{renderResidues(residues.cultivations)}</AccordionContent>
               </AccordionItem>
             ) : null}
+            <GrazingTermDetails
+              term={balanceData.removal.grazing}
+              sectionKey="removal.grazing"
+              title="Grasopname bij beweiding"
+              unit={PHOSPHATE_UNIT}
+              grazings={grazings}
+              href={grazingHref}
+              formatValue={formatGrazingValue}
+            />
           </Accordion>
         </AccordionContent>
       </AccordionItem>

@@ -1,6 +1,7 @@
 import type { FdmType, Harvest } from "@nmi-agro/fdm-core"
 import { describe, expect, it } from "vitest"
 import type { PhosphateBalanceInput } from "./types"
+import { calculateGrazingTerms } from "../shared/grazing/index"
 import { calculatePhosphateBalanceField, calculatePhosphateBalancesFieldToFarm } from "./field"
 import { calculatePhosphateBalance } from "./index"
 import { determinePhosphateFrame } from "./target"
@@ -568,8 +569,159 @@ describe("calculatePhosphateBalanceField", () => {
     })
     expect(result.balance).toBe(0)
     expect(result.supply.total).toBe(0)
+    expect(result.supply.grazing.total).toBe(0)
+    expect(result.removal.grazing.total).toBe(0)
     expect(result.leaching.total).toBe(0)
     expect(result.projection).toBeNull()
+  })
+})
+
+describe("calculatePhosphateBalanceField with grazing", () => {
+  const grazingInput = (l_id_grazing: string, start: string, end: string) => ({
+    grazings: [
+      {
+        l_id_grazing,
+        l_id_herd: "herd1",
+        b_id: "g1",
+        l_grazing_start: new Date(start),
+        l_grazing_end: new Date(end),
+        l_grazing_hours: 8,
+        l_grazing_area_grazed: null,
+      },
+    ],
+    herds: [
+      {
+        l_id_herd: "herd1",
+        l_id_category: "rvo_100",
+        animalCounts: [{ start: new Date("2020-01-01"), end: null, count: 50 }],
+      },
+    ],
+    today: new Date("2026-01-01"),
+  })
+  const grassDetails = [
+    {
+      b_lu_catalogue: "nl_265",
+      b_lu_croprotation: "grass",
+      b_lu_yield: 11000,
+      b_lu_hi: 1,
+      b_lu_harvestable: "multiple",
+      b_lu_p_harvestable: 6,
+      b_lu_p_residue: 0,
+    },
+  ] as PhosphateBalanceInput["cultivationDetails"]
+  const grassField = (
+    year: number,
+    grazing?: ReturnType<typeof grazingInput>,
+  ): PhosphateBalanceInput["fields"][number] => ({
+    field: { b_id: "g1", b_area: 2, b_bufferstrip: false },
+    cultivations: [
+      {
+        b_lu: `grass${year}`,
+        b_lu_catalogue: "nl_265",
+        b_lu_name: "Grasland, blijvend",
+        b_lu_croprotation: "grass",
+        m_cropresidue: false,
+        b_lu_start: new Date("2020-01-01"),
+        b_lu_end: null,
+      },
+    ],
+    harvests: [],
+    soilAnalyses: [{ a_p_ox: 12, a_fe_ox: 29, a_al_ox: 36, b_soiltype_agr: "dekzand" }],
+    fertilizerApplications: [
+      { p_app_id: `a${year}`, p_id_catalogue: "manure", p_app_amount: 30000 },
+    ] as PhosphateBalanceInput["fields"][number]["fertilizerApplications"],
+    ...(grazing ? { grazing } : {}),
+  })
+  const timeFrame = { start: new Date("2025-01-01"), end: new Date("2025-12-31") }
+  // The terms of the shared grazing calculation for the grazing of 2025
+  const shared = calculateGrazingTerms({
+    fields: [{ b_id: "g1", b_area: 2, isGrassland: true, b_lu_p_harvestable: 6 }],
+    ...grazingInput("grazing2025", "2025-05-01", "2025-05-10"),
+    timeFrame,
+  }).fields.g1
+  const calculate = (
+    fieldInput: PhosphateBalanceInput["fields"][number],
+    history?: { timeFrame: { start: Date; end: Date }; fieldInput: typeof fieldInput }[],
+  ) =>
+    calculatePhosphateBalanceField({
+      fieldInput,
+      fertilizerDetails: input.fertilizerDetails,
+      cultivationDetails: grassDetails,
+      timeFrame,
+      ...(history ? { history } : {}),
+    })
+
+  it("should add the excreta to the supply and the grass eaten to the removal", () => {
+    const without = calculate(grassField(2025))
+    const result = calculate(
+      grassField(2025, grazingInput("grazing2025", "2025-05-01", "2025-05-10")),
+    )
+    const supply = shared.p2o5Supply.total.toNumber()
+    const intake = shared.grassIntake.total.toNumber()
+    expect(supply).toBeGreaterThan(0)
+    expect(result.supply.grazing.total).toBeCloseTo(supply, 2)
+    expect(result.supply.grazing.grazings.map((g) => g.id)).toEqual(["grazing2025"])
+    expect(result.supply.grazing.planned).toBe(0)
+    // Grass eaten × catalogue P content (6 g P2O5 / kg DM)
+    expect(result.removal.grazing.total).toBeCloseTo((-intake * 6) / 1000, 2)
+    expect(result.supply.total).toBeCloseTo(without.supply.total + supply, 1)
+    expect(result.removal.total).toBeCloseTo(without.removal.total - (intake * 6) / 1000, 1)
+    expect(result.balance).toBeCloseTo(without.balance + supply - (intake * 6) / 1000, 1)
+    expect(result.grazing?.incompleteRecords).toEqual([])
+    // The long-term balance of this year only includes grazing
+    expect(result.long_term.balance).toBeCloseTo(result.balance, 1)
+  })
+
+  it("should give zero grazing terms and no grazing information without grazing input", () => {
+    const result = calculate(grassField(2025))
+    expect(result.supply.grazing).toEqual({ total: 0, planned: 0, grazings: [] })
+    expect(result.removal.grazing).toEqual({ total: 0, planned: 0, grazings: [] })
+    expect(result).not.toHaveProperty("grazing")
+  })
+
+  it("should not count the grass eaten when the default removal of grassland is used in an earlier year", () => {
+    const past = (year: number, grazed: boolean) => ({
+      timeFrame: { start: new Date(`${year}-01-01`), end: new Date(`${year}-12-31`) },
+      fieldInput: grassField(
+        year,
+        grazed ? grazingInput(`grazing${year}`, `${year}-05-01`, `${year}-05-10`) : undefined,
+      ),
+    })
+    const withoutGrazing = calculate(grassField(2025), [past(2023, false)])
+    const withGrazing = calculate(grassField(2025), [past(2023, true)])
+    // 2023 has no registered harvest: its default grassland removal includes the grass eaten, so
+    // only the excreta of the grazing are added, averaged over the 2 years
+    const pastSupply = calculateGrazingTerms({
+      fields: [{ b_id: "g1", b_area: 2, isGrassland: true }],
+      ...grazingInput("grazing2023", "2023-05-01", "2023-05-10"),
+      timeFrame: { start: new Date("2023-01-01"), end: new Date("2023-12-31") },
+    }).fields.g1.p2o5Supply.total.toNumber()
+    expect(withGrazing.long_term.years).toEqual([2023, 2025])
+    expect(withGrazing.long_term.balance).toBeCloseTo(
+      withoutGrazing.long_term.balance + pastSupply / 2,
+      1,
+    )
+  })
+
+  it("should average the grazing terms of the fields per ha for the farm", async () => {
+    const result = await calculatePhosphateBalance(mockFdm, {
+      ...input,
+      cultivationDetails: [...input.cultivationDetails, ...grassDetails],
+      fields: [
+        input.fields[0],
+        grassField(2025, grazingInput("grazing2025", "2025-05-01", "2025-05-10")),
+      ],
+    })
+    // f1 (10 ha) without grazing, g1 (2 ha) with grazing
+    const grazed = result.fields[1].balance
+    expect(result.terms.supply.grazing).toBeCloseTo(
+      ((grazed?.supply.grazing.total ?? 0) * 2) / 12,
+      2,
+    )
+    expect(result.terms.removal.grazing).toBeCloseTo(
+      ((grazed?.removal.grazing.total ?? 0) * 2) / 12,
+      2,
+    )
   })
 })
 

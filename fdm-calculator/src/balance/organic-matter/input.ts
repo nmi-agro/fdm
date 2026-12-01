@@ -17,6 +17,7 @@ import {
 } from "@nmi-agro/fdm-core"
 import type { FieldInput, OrganicMatterBalanceInput } from "./types"
 import { handleInputCollectionError } from "../shared/errors"
+import { collectGrazingInputForFarm, selectGrazingInputForField } from "../shared/grazing/input"
 
 /**
  * Collects all necessary input data from an FDM instance to calculate the organic matter balance of a single farm.
@@ -79,30 +80,40 @@ async function collectInputForOrganicMatterBalanceForFarm(
           field.b_id,
           timeframe,
         )
+        const grazing = selectGrazingInputForField(
+          await collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe, field.b_id),
+          field.b_id,
+        )
         return [
           {
             field,
             cultivations,
             fertilizerApplications,
             currentSoilData,
+            ...(grazing ? { grazing } : {}),
           },
         ]
       }
 
       // Farm-level path: fetch all data per farm in parallel
-      const [cultivationsByField, soilByField, fertAppsByField] = await Promise.all([
+      const [cultivationsByField, soilByField, fertAppsByField, farmGrazing] = await Promise.all([
         getCultivationsForFarm(tx, principal_id, b_id_farm, timeframe),
         getCurrentSoilDataForFarm(tx, principal_id, b_id_farm, timeframe),
         getFertilizerApplicationsForFarm(tx, principal_id, b_id_farm, timeframe),
+        collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe),
       ])
 
       // Assemble per-field results from the Maps (pure in-memory, no queries)
-      return farmFields.map((field) => ({
-        field,
-        cultivations: cultivationsByField.get(field.b_id) ?? [],
-        fertilizerApplications: fertAppsByField.get(field.b_id) ?? [],
-        currentSoilData: soilByField.get(field.b_id) ?? [],
-      }))
+      return farmFields.map((field) => {
+        const grazing = selectGrazingInputForField(farmGrazing, field.b_id)
+        return {
+          field,
+          cultivations: cultivationsByField.get(field.b_id) ?? [],
+          fertilizerApplications: fertAppsByField.get(field.b_id) ?? [],
+          currentSoilData: soilByField.get(field.b_id) ?? [],
+          ...(grazing ? { grazing } : {}),
+        }
+      })
     })
   } catch (error) {
     throw handleOrganicMatterBalanceInputCollectionError(error, b_id_farm)

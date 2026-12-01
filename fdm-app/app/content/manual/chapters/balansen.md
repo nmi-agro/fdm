@@ -55,7 +55,7 @@ Hoe de posten en het doel worden bepaald, lees je in [Stikstofbalans](/manual/ba
 
 ## Organische-stofbalans {#organische-stofbalans}
 
-De organische-stofbalans laat zien of het organischestofgehalte van je bodem op peil blijft. De aanvoer komt uit bemesting (mest, compost), gewassen en gewasresten. Daar staat de afbraak in de bodem tegenover. Is de balans positief, dan bouw je organische stof op; is hij negatief, dan neemt het gehalte af.
+De organische-stofbalans laat zien of het organischestofgehalte van je bodem op peil blijft. De aanvoer komt uit bemesting (mest, compost), gewassen, gewasresten en de mest bij beweiding. Daar staat de afbraak in de bodem tegenover. Op de pagina van een beweid perceel zie je de mest bij beweiding per beweiding, met de periode en welk deel nog gepland is. Is de balans positief, dan bouw je organische stof op; is hij negatief, dan neemt het gehalte af.
 
 ![De organische-stofbalans van een bedrijf](screenshot:balans-organische-stof)
 
@@ -69,10 +69,12 @@ De fosfaatbalans is **Experimenteel**: de rekenregels en grenswaarden worden nog
 
 De balans zet de aanvoer af tegen de afvoer, in kg P₂O₅ per hectare:
 
-| Post    | Wat valt eronder?                                                                                |
-| ------- | ------------------------------------------------------------------------------------------------ |
-| Aanvoer | Kunstmest, dierlijke mest, compost, overige meststoffen, mineralisatie uit de bodem en depositie |
-| Afvoer  | Wat je oogst en wat je aan gewasresten afvoert                                                   |
+| Post    | Wat valt eronder?                                                                                                    |
+| ------- | -------------------------------------------------------------------------------------------------------------------- |
+| Aanvoer | Kunstmest, dierlijke mest, compost, overige meststoffen, mest bij beweiding, mineralisatie uit de bodem en depositie |
+| Afvoer  | Wat je oogst, wat je aan gewasresten afvoert en de grasopname bij beweiding                                          |
+
+Is een perceel beweid, dan staat in de grafiek een extra kleur voor **Beweiding**: bij de aanvoer de mest die de dieren tijdens het weiden op het land laten vallen, bij de afvoer het gras dat ze eten. Per beweiding zie je de periode en welk deel nog gepland is: de dagen na vandaag.
 
 Daarnaast schat {{appName}} de uitspoeling van fosfaat uit het overschot. Die telt, net als de nitraatuitspoeling bij stikstof, niet mee in de balans. De berekening van fosfaatverliezen is een eerste benadering en wordt nog verder ontwikkeld.
 

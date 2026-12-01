@@ -36,6 +36,9 @@ vi.mock("@nmi-agro/fdm-core", async () => {
     getEnabledFertilizerCataloguesForFarms: vi.fn(),
     getCultivationsFromCatalogues: vi.fn(),
     getFertilizersFromCatalogues: vi.fn(),
+    getGrazingForFarm: vi.fn(async () => []),
+    getHerdsForFarmInPeriod: vi.fn(async () => []),
+    getAnimalAssignmentsForFarm: vi.fn(async () => []),
   }
 })
 
@@ -270,6 +273,52 @@ describe("collectInputForOrganicMatterBalance", () => {
     expect(fdmCore.getField).toHaveBeenCalledWith(mockFdm, principal_id, "field1")
     expect(result.fields).toHaveLength(1)
     expect(result.fields[0].field.b_id).toBe("field1")
+  })
+
+  it("should add the grazings of a field with their herds", async () => {
+    const mockFields = [{ b_id: "field1" }, { b_id: "field2" }]
+    vi.spyOn(fdmCore, "getFields").mockResolvedValue(mockFields as any)
+    vi.spyOn(fdmCore, "getCultivationsForFarm").mockResolvedValue(new Map() as any)
+    vi.spyOn(fdmCore, "getCurrentSoilDataForFarm").mockResolvedValue(new Map() as any)
+    vi.spyOn(fdmCore, "getFertilizerApplicationsForFarm").mockResolvedValue(new Map() as any)
+    vi.spyOn(fdmCore, "getFertilizersFromCatalogue").mockResolvedValue([])
+    vi.spyOn(fdmCore, "getCultivationsFromCatalogue").mockResolvedValue([])
+    vi.mocked(fdmCore.getGrazingForFarm).mockResolvedValueOnce([
+      {
+        l_id_grazing: "g1",
+        l_id_herd: "herd1",
+        b_id: "field1",
+        l_grazing_start: new Date("2023-05-01"),
+        l_grazing_end: new Date("2023-05-10"),
+        l_grazing_hours: 8,
+        l_grazing_area_grazed: null,
+      },
+    ] as any)
+    vi.mocked(fdmCore.getHerdsForFarmInPeriod).mockResolvedValueOnce([
+      { l_id_herd: "herd1", l_id_category: "rvo_100" },
+    ] as any)
+    vi.mocked(fdmCore.getAnimalAssignmentsForFarm).mockResolvedValueOnce([
+      {
+        l_id_herd: "herd1",
+        l_id_animal: "a1",
+        l_assigning_start: new Date("2023-01-01"),
+        l_assigning_end: null,
+      },
+    ] as any)
+
+    const result = await collectInputForOrganicMatterBalance(
+      mockFdm,
+      principal_id,
+      b_id_farm,
+      timeframe,
+    )
+
+    expect(result.fields[0].grazing?.grazings.map((g) => g.l_id_grazing)).toEqual(["g1"])
+    expect(result.fields[0].grazing?.herds[0].animalCounts).toEqual([
+      { start: new Date("2023-01-01"), end: null, count: 1 },
+    ])
+    // A field without grazing keeps its input as it was
+    expect(result.fields[1]).not.toHaveProperty("grazing")
   })
 
   it("should throw an error if a specified field is not found", async () => {

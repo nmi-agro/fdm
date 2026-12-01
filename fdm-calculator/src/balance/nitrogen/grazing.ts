@@ -1,11 +1,16 @@
-import Decimal from "decimal.js"
-import type { GrazingGrassAnalysis, GrazingTerm } from "../shared/grazing/types"
+import type Decimal from "decimal.js"
+import type { GrazingGrassAnalysis } from "../shared/grazing/types"
 import type {
   CultivationDetail,
   FieldInput,
   NitrogenGrazingInfo,
   NitrogenGrazingTerm,
 } from "./types"
+import {
+  createEmptyGrazingBalanceTerm,
+  toGrazingBalanceInfo,
+  toGrazingBalanceTerm,
+} from "../shared/grazing/balance"
 import { calculateGrazingTerms } from "../shared/grazing/index"
 
 /**
@@ -23,7 +28,7 @@ export const GRAZING_N_WORKING_COEFFICIENT = 0.45
  * @returns A grazing term with total 0 and no grazings.
  */
 export function createEmptyNitrogenGrazingTerm(): NitrogenGrazingTerm {
-  return { total: new Decimal(0), planned: new Decimal(0), grazings: [] }
+  return createEmptyGrazingBalanceTerm()
 }
 
 /**
@@ -42,19 +47,6 @@ export interface NitrogenGrazing {
   nitrousOxide: NitrogenGrazingTerm
   /** Skipped grazings, missing data, grass-check warnings and defaults used. */
   info: NitrogenGrazingInfo
-}
-
-/** Converts a grazing term of the grazing calculation into a nitrogen balance term. */
-function toNitrogenTerm(term: GrazingTerm, factor: Decimal.Value): NitrogenGrazingTerm {
-  return {
-    total: term.total.times(factor),
-    planned: term.planned.times(factor),
-    grazings: term.grazings.map((item) => ({
-      id: item.l_id_grazing,
-      value: item.value.times(factor),
-      planned: item.planned.times(factor),
-    })),
-  }
 }
 
 /**
@@ -139,7 +131,7 @@ export function calculateNitrogenGrazing(
 
   const terms = result.fields[field.b_id]
   const term = (key: "nSupply" | "nRemoval" | "ammoniaN" | "nitrousOxideN", factor: number) =>
-    terms ? toNitrogenTerm(terms[key], factor) : createEmptyNitrogenGrazingTerm()
+    toGrazingBalanceTerm(terms?.[key], factor)
 
   const supplyTotalNitrogen = term("nSupply", 1)
   return {
@@ -150,12 +142,11 @@ export function calculateNitrogenGrazing(
     removal: term("nRemoval", -1),
     ammonia: term("ammoniaN", -1),
     nitrousOxide: term("nitrousOxideN", -1),
-    info: {
-      incompleteRecords: result.incompleteRecords,
-      // N balance: the missing P content of the grass is not relevant
-      flags: result.flags.filter((flag) => flag.code !== "p_content_missing"),
-      grassCheckWarnings: result.grassCheckWarnings,
-      defaultsUsed: result.defaultsUsed,
-    },
+    // N balance: the missing P content of the grass is not relevant
+    info: toGrazingBalanceInfo(
+      result,
+      ["cec_missing", "cec_above_zero_point", "n_content_missing", "removal_skipped_harvest"],
+      true,
+    ),
   }
 }

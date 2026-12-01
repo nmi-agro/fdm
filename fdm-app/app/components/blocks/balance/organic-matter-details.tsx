@@ -19,6 +19,7 @@ import {
   AccordionTrigger,
 } from "~/components/ui/accordion"
 import { formatBalanceValue } from "~/lib/format"
+import { GrazingTermDetails } from "./grazing-term-details"
 
 type OrganicMatterFieldInput = Awaited<
   ReturnType<typeof collectInputForOrganicMatterBalance>
@@ -34,7 +35,7 @@ const OrganicMatterBalanceDetails: React.FC<OrganicMatterBalanceDetailsProps> = 
   fieldInput,
 }) => {
   const calendar = useCalendarStore((state) => state.calendar)
-  const { farmId } = useParams()
+  const { b_id_farm } = useParams()
 
   const renderFertilizerApplications = (
     applications: {
@@ -63,7 +64,7 @@ const OrganicMatterBalanceDetails: React.FC<OrganicMatterBalanceDetailsProps> = 
               return (
                 <li key={app.id} className="text-muted-foreground text-sm hover:underline">
                   <NavLink
-                    to={`/farm/${farmId}/${calendar}/field/${fieldInput.field.b_id}/fertilizer`}
+                    to={`/farm/${b_id_farm}/${calendar}/field/${fieldInput.field.b_id}/fertilizer`}
                   >
                     {application.p_name_nl} op{" "}
                     {format(application.p_app_date, "PP", { locale: nl })}:{" "}
@@ -189,6 +190,15 @@ const OrganicMatterBalanceDetails: React.FC<OrganicMatterBalanceDetailsProps> = 
             {renderFertilizersSupply(supply.fertilizers, fieldInput)}
             {renderCultivationsSupply(supply.cultivations, fieldInput)}
             {renderResiduesSupply(supply.residues, fieldInput)}
+            <GrazingTermDetails
+              term={supply.grazing}
+              sectionKey="supply.grazing"
+              title="Mest bij beweiding (Totaal)"
+              unit="kg EOM / ha"
+              grazings={fieldInput.grazing?.grazings ?? []}
+              href={`/farm/${b_id_farm}/${calendar}/field/${fieldInput.field.b_id}/grazing`}
+              formatValue={formatBalanceValue}
+            />
           </Accordion>
         </AccordionContent>
       </AccordionItem>

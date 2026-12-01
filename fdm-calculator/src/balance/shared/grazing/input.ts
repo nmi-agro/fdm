@@ -113,14 +113,23 @@ export async function collectGrazingInputForFarm(
  *
  * @param farm - The grazing input of the farm.
  * @param b_id - The field.
+ * @param timeFrame - Optional: only the grazings that overlap this timeframe (for example one year
+ *   of a longer collected period).
  * @returns The grazings on the field with their herds, or `undefined` when the field has no
  *   grazing, so that the field input stays as it was.
  */
 export function selectGrazingInputForField(
   farm: FarmGrazingInput,
   b_id: string,
+  timeFrame?: { start: Date; end: Date },
 ): FieldGrazingInput | undefined {
-  const grazings = farm.grazings.filter((g) => g.b_id === b_id)
+  const grazings = farm.grazings.filter(
+    (g) =>
+      g.b_id === b_id &&
+      (!timeFrame ||
+        (g.l_grazing_start.getTime() <= timeFrame.end.getTime() &&
+          (g.l_grazing_end == null || g.l_grazing_end.getTime() >= timeFrame.start.getTime()))),
+  )
   if (grazings.length === 0) return undefined
   const herdIds = new Set(grazings.map((g) => g.l_id_herd))
   return {

@@ -10,7 +10,7 @@ import { calculatePhosphateMineralization } from "./mineralization"
 /**
  * Calculates the phosphate supply of a field (kg P2O5 / ha for the timeframe): fertilizers,
  * mineralisation of soil organic matter and atmospheric deposition. Phosphorus has no biological
- * fixation, and grazing excreta are not included.
+ * fixation. The excreta of grazing animals are added by `calculatePhosphateFieldTerms`.
  *
  * @param fieldInput - The field input (fertilizer applications, cultivations and soil analyses).
  * @param fertilizerDetailsMap - The fertilizer details by `p_id_catalogue`.

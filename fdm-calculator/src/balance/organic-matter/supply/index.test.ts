@@ -53,6 +53,24 @@ describe("calculateOrganicMatterSupply", () => {
     expect(result.fertilizers.total.toNumber()).toBe(100)
     expect(result.cultivations.total.toNumber()).toBe(200)
     expect(result.residues.total.toNumber()).toBe(50)
+    expect(result.grazing.total.toNumber()).toBe(0)
+
+    // With the supply by grazing
+    const grazing = {
+      total: new Decimal(25),
+      planned: new Decimal(5),
+      grazings: [{ id: "grazing1", value: new Decimal(25), planned: new Decimal(5) }],
+    }
+    const withGrazing = calculateOrganicMatterSupply(
+      mockCultivations,
+      mockFertilizerApplications,
+      mockCultivationDetailsMap,
+      mockFertilizerDetailsMap,
+      timeFrame,
+      grazing,
+    )
+    expect(withGrazing.total.toNumber()).toBe(375)
+    expect(withGrazing.grazing).toBe(grazing)
   })
 
   it("should handle zero supply from all sources", () => {

@@ -15,6 +15,7 @@ import { convertDecimalToNumberRecursive } from "../shared/conversion"
 import { resolveSoilParameters } from "../shared/soil"
 import { calculateOrganicMatterDegradation } from "./degradation"
 import { calculateOrganicMatterSupply } from "./supply"
+import { calculateOrganicMatterSupplyByGrazing } from "./supply/grazing"
 
 /**
  * Calculates the organic matter balance for a farm, aggregating results from all its fields.
@@ -159,6 +160,7 @@ export function calculateOrganicMatterBalanceField(
         },
         cultivations: { total: 0, cultivations: [] },
         residues: { total: 0, cultivations: [] },
+        grazing: { total: 0, planned: 0, grazings: [] },
       },
       degradation: { total: 0 },
     } as OrganicMatterBalanceFieldNumeric
@@ -180,13 +182,19 @@ export function calculateOrganicMatterBalanceField(
     true, // Enable estimation of missing values if possible
   )
 
-  // 2. Calculate the total supply of effective organic matter (EOM).
+  // 2. Calculate the total supply of effective organic matter (EOM), including the dung of grazing animals.
+  const grazing = calculateOrganicMatterSupplyByGrazing(
+    fieldInput,
+    cultivationDetailsMap,
+    timeFrame,
+  )
   const supply = calculateOrganicMatterSupply(
     cultivations,
     fertilizerApplications,
     cultivationDetailsMap,
     fertilizerDetailsMap,
     timeFrame,
+    grazing?.supply,
   )
 
   // 3. Calculate the total degradation of soil organic matter (SOM).
@@ -203,6 +211,7 @@ export function calculateOrganicMatterBalanceField(
     balance: supply.total.plus(degradation.total),
     supply: supply,
     degradation: degradation,
+    ...(grazing ? { grazing: grazing.info } : {}),
   }) as OrganicMatterBalanceFieldNumeric
 }
 

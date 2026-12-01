@@ -41,6 +41,9 @@ vi.mock("@nmi-agro/fdm-core", async () => {
     getEnabledFertilizerCataloguesForFarms: vi.fn(),
     getCultivationsFromCatalogues: vi.fn(),
     getFertilizersFromCatalogues: vi.fn(),
+    getGrazingForFarm: vi.fn(),
+    getHerdsForFarmInPeriod: vi.fn(),
+    getAnimalAssignmentsForFarm: vi.fn(),
   }
 })
 
@@ -75,6 +78,51 @@ describe("collectInputForPhosphateBalance", () => {
     )
     vi.mocked(fdmCore.getCultivationsFromCatalogue).mockResolvedValue([] as never)
     vi.mocked(fdmCore.getFertilizersFromCatalogue).mockResolvedValue([] as never)
+    vi.mocked(fdmCore.getGrazingForFarm).mockResolvedValue([] as never)
+    vi.mocked(fdmCore.getHerdsForFarmInPeriod).mockResolvedValue([] as never)
+    vi.mocked(fdmCore.getAnimalAssignmentsForFarm).mockResolvedValue([] as never)
+  })
+
+  it("should add the grazings of each year to the fields, collected once with the earlier years", async () => {
+    const grazing = (l_id_grazing: string, start: string, end: string) => ({
+      l_id_grazing,
+      l_id_herd: "herd1",
+      b_id: "f1",
+      l_grazing_start: new Date(start),
+      l_grazing_end: new Date(end),
+      l_grazing_hours: 8,
+      l_grazing_area_grazed: null,
+    })
+    vi.mocked(fdmCore.getGrazingForFarm).mockResolvedValue([
+      grazing("g2025", "2025-05-01", "2025-05-10"),
+      grazing("g2023", "2023-06-01", "2023-06-10"),
+    ] as never)
+    vi.mocked(fdmCore.getHerdsForFarmInPeriod).mockResolvedValue([
+      { l_id_herd: "herd1", l_id_category: "rvo_100" },
+    ] as never)
+    vi.mocked(fdmCore.getAnimalAssignmentsForFarm).mockResolvedValue([
+      {
+        l_id_herd: "herd1",
+        l_id_animal: "a1",
+        l_assigning_start: new Date("2020-01-01"),
+        l_assigning_end: null,
+      },
+    ] as never)
+    const input = await collectInputForPhosphateBalance(fdm, principal, "farm", timeframe)
+    // One collection over the timeframe and its 4 earlier years
+    expect(fdmCore.getGrazingForFarm).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(fdmCore.getGrazingForFarm).mock.calls[0][3]).toEqual({
+      start: new Date("2021-01-01"),
+      end: timeframe.end,
+    })
+    expect(input.fields[0].grazing?.grazings.map((g) => g.l_id_grazing)).toEqual(["g2025"])
+    expect(input.fields[0].grazing?.herds[0].animalCounts).toHaveLength(1)
+    // A field without grazing keeps its input as it was
+    expect(input.fields[1]).not.toHaveProperty("grazing")
+    const year2023 = input.history?.find((y) => y.timeFrame.start.getFullYear() === 2023)
+    expect(year2023?.fields[0].grazing?.grazings.map((g) => g.l_id_grazing)).toEqual(["g2023"])
+    const year2024 = input.history?.find((y) => y.timeFrame.start.getFullYear() === 2024)
+    expect(year2024?.fields[0]).not.toHaveProperty("grazing")
   })
 
   it("should use the farm-level queries for a whole farm and assemble the fields", async () => {

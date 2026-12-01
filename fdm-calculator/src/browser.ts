@@ -109,6 +109,8 @@ export {
   GRAZING_DEFAULTS_BY_YEAR,
 } from "./balance/shared/grazing/index"
 export type {
+  GrazingBalanceInfo,
+  GrazingBalanceTermNumeric,
   GrazingFieldTerms,
   GrazingTerm,
   GrazingTermItem,
