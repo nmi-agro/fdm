@@ -122,6 +122,7 @@ export default function FieldBcsDetailRoute() {
             type="button"
             variant="destructive"
             size="icon"
+            aria-label="BodemConditieScore verwijderen"
             disabled={fetcher.state !== "idle"}
           >
             <Trash2 className="size-4" />
