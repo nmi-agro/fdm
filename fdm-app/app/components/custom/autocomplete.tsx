@@ -20,11 +20,12 @@ import { Spinner } from "~/components/ui/spinner"
 const EMPTY_EXCLUDE_VALUES: readonly string[] = []
 
 // Expected shape of items returned by the lookup API
-type LookupItem<T extends string> = {
+export type LookupItem<T extends string> = {
   value: T
   label: string
   icon?: string // Icon identifier string (key for iconMap)
   description?: string // Optional muted second line
+  meta?: Record<string, unknown> // Optional extra data for the parent, passed back on selection
 }
 
 type IconMap = Record<string, React.ComponentType<{ className?: string }>>
@@ -35,7 +36,8 @@ type Props<
   TName extends Path<TFieldValues> = Path<TFieldValues>,
 > = {
   selectedValue: T | undefined
-  onSelectedValueChange: (value: T | undefined) => void
+  /** Called with the new value, and with the lookup item when the value was picked from the list. */
+  onSelectedValueChange: (value: T | undefined, item?: LookupItem<T>) => void
   lookupUrl: string // API endpoint for lookup
   searchParamName?: string // Query parameter name for search term (default: 'identifier')
   excludeValues?: readonly string[] // Optional array of values to filter out
@@ -149,7 +151,7 @@ export function AutoComplete<
   const handleSelectItem = (itemValue: string) => {
     const selectedItem = items.find((item) => item.value === itemValue)
     if (selectedItem) {
-      onSelectedValueChange(selectedItem.value as T)
+      onSelectedValueChange(selectedItem.value as T, selectedItem)
       setTyped({ for: selectedItem.value as T, text: selectedItem.label })
       setLastRequested(selectedItem.label) // Prevent unnecessary refetch
       if (form && name) {

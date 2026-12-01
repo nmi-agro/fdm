@@ -570,6 +570,15 @@ export async function handleActionError(error: unknown) {
     return dataWithWarning(null, "Kies een perceel voor de beweiding.")
   }
 
+  // Validation: an organization only accepts the farm roles its admins chose (checked by fdm-core)
+  if (containsErrorMessage(error, "Organization does not accept this farm role")) {
+    console.warn("Farm role not accepted by the organization:", error)
+    return dataWithWarning(
+      null,
+      "Deze organisatie neemt deze rol niet (meer) aan. Kies een andere rol.",
+    )
+  }
+
   // Validation: the same measure already runs on the field in an overlapping period
   if (isMeasureOverlapError(error)) {
     console.warn("Overlapping measure refused:", error)

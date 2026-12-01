@@ -20,7 +20,8 @@ import { handleError } from "./error"
 import { removeField } from "./field"
 import { createId } from "./id"
 import { createInvitation, listPendingInvitationsForPrincipal } from "./invitation"
-import { identifyPrincipal } from "./principal"
+import { toAcceptedFarmRoles } from "./organization"
+import { getPrincipals, identifyPrincipal } from "./principal"
 
 /**
  * Creates a new farm record and assigns the "owner" role to the specified principal.
@@ -587,88 +588,7 @@ export async function listPrincipalsForFarm(
       const allPrincipalIds = [...new Set([...activeIds, ...pendingIdsWithPrincipal])]
 
       // Bulk fetch details for all principals
-      const principalsMap = new Map<string, Principal>()
-
-      if (allPrincipalIds.length > 0) {
-        // Fetch Users
-        const users = await tx
-          .select({
-            id: authNSchema.user.id,
-            username: authNSchema.user.username,
-            displayUserName: authNSchema.user.displayUsername,
-            image: authNSchema.user.image,
-            isVerified: authNSchema.user.emailVerified,
-            firstname: authNSchema.user.firstname,
-            surname: authNSchema.user.surname,
-            email: authNSchema.user.email,
-            name: authNSchema.user.name,
-          })
-          .from(authNSchema.user)
-          .where(inArray(authNSchema.user.id, allPrincipalIds))
-
-        for (const u of users) {
-          let initials = u.email?.charAt(0) ?? "U"
-          if (u.firstname && u.surname) {
-            initials = u.firstname.charAt(0).toUpperCase()
-            const surnameParts = u.surname.split(/\s+/)
-            let firstCap = ""
-            for (const part of surnameParts) {
-              if (part.length > 0) {
-                const char = part.charAt(0)
-                if (char === char.toUpperCase() && char.match(/[a-zA-Z]/)) {
-                  firstCap = char.toUpperCase()
-                  break
-                }
-              }
-            }
-            initials += firstCap
-          } else if (u.firstname) {
-            initials = u.firstname[0]
-          } else if (u.name) {
-            initials = u.name[0]
-          }
-
-          principalsMap.set(u.id, {
-            id: u.id,
-            username: u.username ?? "unknown",
-            email: u.email,
-            initials: initials.toUpperCase(),
-            displayUserName: u.displayUserName,
-            image: u.image,
-            type: "user",
-            isVerified: u.isVerified,
-          })
-        }
-
-        // Fetch Organizations (for IDs not found in users)
-        const remainingIds = allPrincipalIds.filter((id) => !principalsMap.has(id))
-        if (remainingIds.length > 0) {
-          const orgs = await tx
-            .select({
-              id: authNSchema.organization.id,
-              name: authNSchema.organization.name,
-              slug: authNSchema.organization.slug,
-              logo: authNSchema.organization.logo,
-              metadata: authNSchema.organization.metadata,
-            })
-            .from(authNSchema.organization)
-            .where(inArray(authNSchema.organization.id, remainingIds))
-
-          for (const o of orgs) {
-            const metadata = o.metadata ? JSON.parse(o.metadata) : null
-            principalsMap.set(o.id, {
-              id: o.id,
-              username: o.slug,
-              email: null,
-              initials: o.name.charAt(0).toUpperCase(),
-              displayUserName: o.name,
-              image: o.logo,
-              type: "organization",
-              isVerified: metadata ? metadata.isVerified : false,
-            })
-          }
-        }
-      }
+      const principalsMap = await getPrincipals(tx, allPrincipalIds)
 
       // Map active principals
       const principalsDetails = principals.map((p) => {
@@ -682,6 +602,7 @@ export async function listPrincipalsForFarm(
           image: details?.image ?? null,
           type: details?.type ?? "user",
           isVerified: details?.isVerified ?? false,
+          acceptedFarmRoles: details?.acceptedFarmRoles ?? toAcceptedFarmRoles(null),
           email: details?.email ?? null,
           role: p.role,
           status: "active" as const,
@@ -702,6 +623,7 @@ export async function listPrincipalsForFarm(
               image: details?.image ?? null,
               type: details?.type ?? "user",
               isVerified: details?.isVerified ?? false,
+              acceptedFarmRoles: details?.acceptedFarmRoles ?? toAcceptedFarmRoles(null),
               email: details?.email ?? null,
               role: invitation.role,
               status: "pending" as const,
@@ -721,6 +643,7 @@ export async function listPrincipalsForFarm(
             image: null,
             type: "user" as const,
             isVerified: false,
+            acceptedFarmRoles: toAcceptedFarmRoles(null),
             role: invitation.role,
             status: "pending" as const,
             invitation_id: invitation.invitation_id,

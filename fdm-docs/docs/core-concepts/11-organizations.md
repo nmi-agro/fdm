@@ -8,7 +8,7 @@ Organizations provide a way to group and manage multiple farms and users under a
 
 The organization-related tables are part of the `fdm-authn` schema, which is based on the `better-auth` library. The main tables are:
 
-- **`organization`**: This table stores the basic information about an organization, including its `id`, `name`, `slug`, and `logo`.
+- **`organization`**: This table stores the basic information about an organization, including its `id`, `name`, `slug`, and `logo`, and the farm roles it accepts (`acceptedFarmRoles`, see [Accepted farm roles](#accepted-farm-roles)).
 - **`member`**: This table links users to organizations. Each row represents a user's membership in an organization and includes their `userId`, `organizationId`, and `role` within that organization (e.g., 'admin', 'member').
 - **`invitation`**: This table is used to manage invitations for users to join an organization.
 
@@ -33,6 +33,15 @@ This capability allows you to:
 - **Roll Up Data**: Aggregate data to the organization level for high-level reporting and strategic decision-making.
 
 This direct linkage of roles between organizations and farms via the `fdm-authz` schema provides a robust and efficient way to manage multi-farm operations.
+
+### Accepted farm roles
+
+A role on a farm also makes the organization responsible for the data it can see or change, and not every organization wants that. The admins of an organization (members with the role `owner` or `admin`) therefore choose which farm roles the organization accepts: any subset of `owner`, `advisor` and `researcher`, or none.
+
+- The setting is the `acceptedFarmRoles` column of the `organization` table, an additional field of the auth library that admins update like the name or logo. `null` means every farm role, so organizations that never changed it behave as before; an empty list means none.
+- `createInvitation`, `grantRole` and `updateRole` reject a farm role the target organization does not accept, with the message `Organization does not accept this farm role`. Because accepting an invitation calls `grantRole`, a pending invitation for a role that is no longer accepted cannot be accepted. Roles on the organization's own resources, such as its farm groups, are not checked.
+- Narrowing the setting does not change existing roles. `listFarmsWithUnacceptedRole` lists the farms on which the organization still holds a farm role it no longer accepts, for members of the organization.
+- `getPrincipals` and `lookupPrincipal` return the accepted roles of each principal as `acceptedFarmRoles`. Users accept every role.
 
 ## User Management
 

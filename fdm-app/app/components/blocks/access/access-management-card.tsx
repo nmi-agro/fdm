@@ -23,6 +23,7 @@ type Principal = {
   status: "active" | "pending"
   invitation_id?: string
   invitation_expires_at?: Date | string
+  acceptedFarmRoles: string[]
 }
 
 // Define props for the AccessManagementCard
@@ -76,6 +77,7 @@ export const AccessManagementCard = ({
                   status={principal.status}
                   invitation_id={principal.invitation_id}
                   invitation_expires_at={principal.invitation_expires_at}
+                  acceptedFarmRoles={principal.acceptedFarmRoles}
                   hasSharePermission={hasSharePermission}
                   isVerificationProvider={isVerificationProvider}
                   isLastVerificationProvider={

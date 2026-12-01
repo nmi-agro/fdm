@@ -33,7 +33,7 @@ import { Separator } from "~/components/ui/separator"
 import { auth, getSession } from "~/lib/auth.server"
 import { getCalendarSelection, getTimeframe, isSupportedYear } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
-import { handleActionError, handleLoaderError } from "~/lib/error"
+import { containsErrorMessage, handleActionError, handleLoaderError } from "~/lib/error"
 import { getOrganizationFarmGroups } from "~/lib/farm-selection.server"
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
@@ -478,7 +478,17 @@ export async function action({ request }: Route.ActionArgs) {
       if (!formValues.invitation_id) {
         return dataWithError(null, "Ontbrekend uitnodigings id")
       }
-      await acceptInvitation(fdm, formValues.invitation_id, session.user.id)
+      try {
+        await acceptInvitation(fdm, formValues.invitation_id, session.user.id)
+      } catch (error) {
+        if (containsErrorMessage(error, "Organization does not accept this farm role")) {
+          return dataWithError(
+            null,
+            "Je organisatie neemt deze rol niet meer aan. Vraag het bedrijf om een andere rol te kiezen of pas de toegang van bedrijven aan bij Instellingen.",
+          )
+        }
+        throw error
+      }
       return dataWithSuccess(null, {
         message: "Uitnodiging geaccepteerd! 🎉",
       })

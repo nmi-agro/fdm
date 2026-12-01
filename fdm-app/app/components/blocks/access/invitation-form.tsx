@@ -43,6 +43,12 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
   const wasSubmitting = useRef(false)
   const formRef = useRef<HTMLFormElement>(null)
   const [selectedValue, setSelectedValue] = useState<string>("")
+  // Farm roles the selected organization accepts; null when no organization is selected
+  const [acceptedRoles, setAcceptedRoles] = useState<string[] | null>(null)
+  const roleOptions = FARM_ROLES.filter(
+    (option) => acceptedRoles === null || acceptedRoles.includes(option.value),
+  )
+  const acceptsNoRoles = acceptedRoles !== null && acceptedRoles.length === 0
   const form = useRemixForm<z.infer<typeof AccessFormSchema>>({
     mode: "onTouched",
     resolver: zodResolver(AccessFormSchema),
@@ -70,6 +76,7 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
   useEffect(() => {
     if (wasSubmitting.current && navigation.state === "idle") {
       setSelectedValue("")
+      setAcceptedRoles(null)
       formReset({ role: formGetValues("role"), intent: "invite_user" })
     }
     wasSubmitting.current = navigation.state !== "idle"
@@ -90,9 +97,19 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
             )}
             iconMap={iconMap}
             selectedValue={selectedValue}
-            onSelectedValueChange={(value) => {
+            onSelectedValueChange={(value, item) => {
               setSelectedValue(value ?? "")
               form.setValue("username", value ?? "", { shouldTouch: true })
+              const accepted = item?.meta?.acceptedFarmRoles
+              const nextAccepted = Array.isArray(accepted) ? (accepted as string[]) : null
+              setAcceptedRoles(nextAccepted)
+              // Switch to the least-privileged role the organization accepts when the chosen one is not
+              if (nextAccepted?.length && !nextAccepted.includes(form.getValues("role") ?? "")) {
+                const fallback = (["researcher", "advisor", "owner"] as const).find((role) =>
+                  nextAccepted.includes(role),
+                )
+                if (fallback) form.setValue("role", fallback)
+              }
             }}
             emptyMessage={(value) => {
               const typedEmail = value.trim().toLowerCase()
@@ -141,9 +158,10 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
           />
           <div className="flex items-center justify-end space-x-2">
             <Select
-              defaultValue={form.getValues("role")}
+              value={form.watch("role")}
               name="role"
-              items={FARM_ROLES}
+              items={roleOptions}
+              disabled={acceptsNoRoles}
               onValueChange={(value) =>
                 form.setValue("role", value as "owner" | "advisor" | "researcher")
               }
@@ -152,7 +170,7 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
                 <SelectValue placeholder="Selecteer rol" />
               </SelectTrigger>
               <SelectContent>
-                {FARM_ROLES.map((desc) => (
+                {roleOptions.map((desc) => (
                   <SelectItem key={desc.value} value={desc.value}>
                     {desc.label}
                   </SelectItem>
@@ -165,6 +183,7 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
               name="intent" // Ensure intent is part of submission
               value="invite_user"
               type="submit"
+              disabled={acceptsNoRoles}
             >
               {isSubmitting ? (
                 <span key="submitting" className="sr-only">
@@ -176,10 +195,20 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
             </Button>
           </div>
         </fieldset>
-        <p className="text-muted-foreground text-sm">
-          Personen voeg je toe met hun volledige e-mailadres, bijvoorbeeld naam@bedrijf.nl.
-          Organisaties kun je op naam zoeken.
-        </p>
+        {acceptsNoRoles ? (
+          <p key="reports-only" role="status" className="text-sm">
+            Deze organisatie vraagt geen toegang tot je bedrijf, alleen rapporten.
+          </p>
+        ) : roleOptions.length < FARM_ROLES.length ? (
+          <p key="limited-roles" role="status" className="text-muted-foreground text-sm">
+            {`Deze organisatie neemt alleen de ${roleOptions.length > 1 ? "rollen" : "rol"} ${roleOptions.map((option) => option.label).join(" en ")} aan.`}
+          </p>
+        ) : (
+          <p key="hint" className="text-muted-foreground text-sm">
+            Personen voeg je toe met hun volledige e-mailadres, bijvoorbeeld naam@bedrijf.nl.
+            Organisaties kun je op naam zoeken.
+          </p>
+        )}
       </Form>
     </RemixFormProvider>
   )

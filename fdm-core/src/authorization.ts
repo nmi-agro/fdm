@@ -18,6 +18,7 @@ import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
 import { createId } from "./id"
+import { assertFarmRoleAccepted } from "./organization"
 
 export const resources: Resource[] = [
   "user",
@@ -684,6 +685,9 @@ export async function grantRole(
       if (!roles.includes(role)) {
         throw new Error("Invalid role")
       }
+      if (resource === "farm") {
+        await assertFarmRoleAccepted(tx, target_id, role)
+      }
 
       // Check if principal has already a role on this resource
       const existingRole = await tx
@@ -810,6 +814,9 @@ export async function updateRole(
       }
       if (!roles.includes(role)) {
         throw new Error("Invalid role")
+      }
+      if (resource === "farm") {
+        await assertFarmRoleAccepted(tx, target_id, role)
       }
 
       // Revoke the current role

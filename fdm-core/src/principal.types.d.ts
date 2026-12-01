@@ -1,3 +1,5 @@
+import type { Role } from "./authorization.types"
+
 /**
  * @typedef Principal
  * @property {string} id - The unique identifier of the principal.
@@ -8,6 +10,7 @@
  * @property {string | null} image - The image URL of the principal (can be null).
  * @property {"user" | "organization"} type - The type of the principal (either "user" or "organization").
  * @property {boolean} isVerified - Indicates whether the principal is verified.
+ * @property {Role[]} acceptedFarmRoles - The farm roles the principal accepts. Users accept every role; an organization accepts the roles its admins chose, and none when it only receives reports.
  */
 export type Principal = {
   id: string
@@ -18,4 +21,5 @@ export type Principal = {
   image: string | null
   type: "user" | "organization"
   isVerified: boolean
+  acceptedFarmRoles: Role[]
 }

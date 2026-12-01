@@ -122,6 +122,7 @@ export const organization = fdmauthnSchema.table("organization", {
   logo: text("logo"),
   createdAt: timestamp("created_at").notNull(),
   metadata: text("metadata"),
+  acceptedFarmRoles: text("accepted_farm_roles").array(),
 })
 
 export const member = fdmauthnSchema.table(

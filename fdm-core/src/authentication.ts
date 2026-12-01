@@ -1,6 +1,7 @@
 import type { GoogleOptions, User } from "better-auth"
 import { apiKey } from "@better-auth/api-key"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
+import { APIError } from "better-auth/api"
 import { betterAuth } from "better-auth/minimal"
 import { magicLink, organization, username } from "better-auth/plugins"
 import { eq } from "drizzle-orm"
@@ -8,6 +9,7 @@ import { customAlphabet } from "nanoid"
 import { generateFromEmail } from "unique-username-generator"
 import type { FdmType } from "./fdm.types"
 import { createMicrosoftSocialConfig, type MicrosoftCertConfig } from "./authentication-ms"
+import { roles } from "./authorization"
 import * as authNSchema from "./db/schema-authn"
 import { handleError } from "./error"
 import { autoAcceptInvitationsForNewUser } from "./invitation"
@@ -132,7 +134,33 @@ export function createFdmAuth(
       }),
       username(),
       organization({
+        schema: {
+          organization: {
+            additionalFields: {
+              // Farm roles the organization accepts; null means all roles (see getAcceptedFarmRoles)
+              acceptedFarmRoles: {
+                type: "string[]",
+                required: false,
+                input: true,
+              },
+            },
+          },
+        },
         organizationHooks: {
+          beforeUpdateOrganization: async ({ organization }) => {
+            const accepted = (organization as { acceptedFarmRoles?: unknown }).acceptedFarmRoles
+            if (accepted !== undefined && accepted !== null) {
+              if (
+                !Array.isArray(accepted) ||
+                accepted.some((role) => !(roles as readonly unknown[]).includes(role))
+              ) {
+                throw new APIError("BAD_REQUEST", {
+                  message: "acceptedFarmRoles may only contain owner, advisor and researcher",
+                })
+              }
+            }
+            return { data: organization }
+          },
           beforeCreateOrganization: async ({ organization }) => {
             return {
               data: {

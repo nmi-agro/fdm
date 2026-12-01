@@ -1,11 +1,13 @@
+import { getPrincipal, listFarmsWithUnacceptedRole } from "@nmi-agro/fdm-core"
 import { FileUpload, parseFormData } from "@remix-run/form-data-parser"
 import imageSize from "image-size"
 import { Building } from "lucide-react"
 import crypto from "node:crypto"
 import { data, useLoaderData } from "react-router"
-import { dataWithError, redirectWithSuccess } from "remix-toast"
+import { dataWithError, dataWithSuccess, redirectWithSuccess } from "remix-toast"
 import z from "zod"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
+import { FarmAccessCard } from "~/components/blocks/organization/farm-access-card"
 import { OrganizationSettingsForm } from "~/components/blocks/organization/form"
 import { OrganizationInfoSchema } from "~/components/blocks/organization/schema"
 import { detectExistingProfilePictureObjectKey } from "~/components/blocks/profile/detect-existing.server"
@@ -21,6 +23,7 @@ import { buildObjectKey, deleteObject, uploadObject } from "~/integrations/gcs.s
 import { auth, getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleActionError, handleLoaderError } from "~/lib/error"
+import { fdm } from "~/lib/fdm.server"
 import { parseOrganizationMetadata } from "~/lib/organization-helpers"
 import { ALLOWED_IMAGE_MIME_TYPES, getFileExtensionFromMime } from "~/lib/upload-utils"
 import { readAndValidateFileUpload } from "~/lib/upload-utils.server"
@@ -75,9 +78,16 @@ export async function loader({ params, request }: Route.LoaderArgs) {
       metadata: parseOrganizationMetadata(organizationRaw),
     }
 
+    const [principal, farmsWithUnacceptedRole] = await Promise.all([
+      getPrincipal(fdm, organizationRaw.id),
+      listFarmsWithUnacceptedRole(fdm, session.principal_id, organizationRaw.id),
+    ])
+
     return {
       organization: organization,
       organizationEditPermission: organizationEditPermission,
+      acceptedFarmRoles: principal?.acceptedFarmRoles ?? [],
+      farmsWithUnacceptedRole: farmsWithUnacceptedRole,
     }
   } catch (e) {
     throw handleLoaderError(e)
@@ -97,7 +107,7 @@ export default function OrganizationSettingsBlock() {
         title={"Organisatie instellingen"}
         description={"Werk de gegevens bij van deze organisatie."}
       />
-      <div className="flex flex-col gap-4 px-4 pb-8 md:flex-row md:px-8">
+      <div className="flex flex-col gap-4 px-4 pb-4 md:flex-row md:px-8">
         <Card className="md:min-w-sm">
           <CardHeader>
             <CardTitle>Logo</CardTitle>
@@ -132,6 +142,13 @@ export default function OrganizationSettingsBlock() {
           profilePictureField={false}
         />
       </div>
+      <div className="px-4 pb-8 md:px-8">
+        <FarmAccessCard
+          acceptedFarmRoles={loaderData.acceptedFarmRoles}
+          farmsWithUnacceptedRole={loaderData.farmsWithUnacceptedRole}
+          canModify={loaderData.organizationEditPermission}
+        />
+      </div>
     </div>
   )
 }
@@ -140,6 +157,12 @@ const ActionSchema = z.discriminatedUnion("intent", [
   ProfilePictureSchema.extend({ intent: z.literal("update_profile_picture") }),
   OrganizationInfoSchema.extend({ intent: z.literal("update_organization_info") }),
   z.object({ intent: z.literal("delete_profile_picture") }),
+  z.object({
+    intent: z.literal("update_farm_access"),
+    role_owner: z.literal("on").optional(),
+    role_advisor: z.literal("on").optional(),
+    role_researcher: z.literal("on").optional(),
+  }),
 ])
 
 export async function action({ params, request }: Route.ActionArgs) {
@@ -308,6 +331,33 @@ export async function action({ params, request }: Route.ActionArgs) {
         message: `Organisatie ${formValues.name} is succesvol bijgewerkt! 🎉`,
       })
     }
+
+    if (actionSchemaResult.data.intent === "update_farm_access") {
+      const formValues = actionSchemaResult.data
+      const acceptedFarmRoles = [
+        formValues.role_owner ? "owner" : null,
+        formValues.role_advisor ? "advisor" : null,
+        formValues.role_researcher ? "researcher" : null,
+      ].filter((role): role is string => role !== null)
+
+      // The auth library only lets owners and admins of the organization update it
+      await auth.api.updateOrganization({
+        headers: request.headers,
+        body: {
+          organizationId: currentOrganization.id,
+          data: { acceptedFarmRoles },
+        },
+      })
+
+      return dataWithSuccess(null, {
+        message:
+          acceptedFarmRoles.length === 0
+            ? "Bedrijven kunnen je organisatie geen toegang meer geven."
+            : "De toegang van bedrijven is bijgewerkt.",
+      })
+    }
+
+    throw data("Ongeldige actie", { status: 400 })
   } catch (error) {
     if (
       error &&

@@ -886,14 +886,15 @@ This schema handles user authentication, sessions, accounts, organizations, and 
 
 **Purpose**: Stores information about organizations in a multi-tenant setup.
 
-| Column        | Type        | Constraints | Description                                          |
-| ------------- | ----------- | ----------- | ---------------------------------------------------- |
-| **id**        | `text`      | Primary Key | Unique identifier for the organization.              |
-| **name**      | `text`      | Not Null    | Name of the organization.                            |
-| **slug**      | `text`      | Unique      | URL-friendly unique identifier for the organization. |
-| **logo**      | `text`      |             | URL to the organization's logo.                      |
-| **createdAt** | `timestamp` | Not Null    | Timestamp when the organization was created.         |
-| **metadata**  | `text`      |             | JSON string for additional organization metadata.    |
+| Column                | Type        | Constraints | Description                                                                                                                                                 |
+| --------------------- | ----------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **id**                | `text`      | Primary Key | Unique identifier for the organization.                                                                                                                     |
+| **name**              | `text`      | Not Null    | Name of the organization.                                                                                                                                   |
+| **slug**              | `text`      | Unique      | URL-friendly unique identifier for the organization.                                                                                                        |
+| **logo**              | `text`      |             | URL to the organization's logo.                                                                                                                             |
+| **createdAt**         | `timestamp` | Not Null    | Timestamp when the organization was created.                                                                                                                |
+| **metadata**          | `text`      |             | JSON string for additional organization metadata.                                                                                                           |
+| **acceptedFarmRoles** | `text[]`    |             | Farm roles the organization accepts (`owner`, `advisor`, `researcher`). `null` means all roles; an empty list means none. Set by the organization's admins. |
 
 #### **`member`**
 

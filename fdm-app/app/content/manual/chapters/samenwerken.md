@@ -3,7 +3,7 @@ title: Samenwerken
 description: Geef je adviseur, een collega of een organisatie toegang tot je bedrijf, kies de juiste rol en werk samen in organisaties.
 section: Samenwerken en account
 order: 1
-updated: 2026-11-23
+updated: 2026-12-01
 inApp:
   - Instellingen
   - Toegang
@@ -47,6 +47,8 @@ Een bedrijf heeft altijd minstens één eigenaar.
 
 De ander ziet de uitnodiging op **Mijn bedrijven** en klikt op **Accepteren**. Wil je iemand later een andere rol geven of de toegang intrekken? Dat doe je in dezelfde lijst.
 
+Een organisatie kan kiezen welke rollen ze aanneemt (zie [Welke rollen je organisatie aanneemt](#rollen-organisatie)). Kies je zo'n organisatie, dan zie je alleen die rollen. Neemt de organisatie geen enkele rol aan, dan kun je haar niet uitnodigen en staat dat onder het zoekveld.
+
 ## Organisaties {#organisaties}
 
 Werk je met meerdere mensen aan meerdere bedrijven, bijvoorbeeld als adviesbureau, studieclub of overheid? Maak dan een organisatie aan. Je geeft een bedrijf dan toegang aan de hele organisatie in plaats van aan elke collega apart.
@@ -57,6 +59,18 @@ Werk je met meerdere mensen aan meerdere bedrijven, bijvoorbeeld als adviesburea
 4. Ga naar **Leden** en nodig collega's uit met hun e-mailadres en een rol: **Eigenaar**, **Beheerder** of **Lid**.
 
 Eigenaren en beheerders kunnen leden uitnodigen, rollen aanpassen en de instellingen wijzigen.
+
+## Welke rollen je organisatie aanneemt {#rollen-organisatie}
+
+Met een rol bij een bedrijf ziet je organisatie alle gegevens van dat bedrijf, en met **Adviseur** of **Eigenaar** kan ze ze ook wijzigen. Niet elke organisatie wil dat. Daarom kies je zelf welke rollen bedrijven je organisatie mogen geven.
+
+1. Kies in de zijbalk je organisatie en ga naar **Instellingen**.
+2. Zet onder **Toegang van bedrijven** de rollen aan die je organisatie aanneemt. Zet je ze allemaal uit, dan kunnen bedrijven je organisatie geen toegang meer geven.
+3. Klik op **Opslaan**.
+
+Rollen die je organisatie al heeft, blijven staan. De bedrijven waar je organisatie een rol heeft die ze niet meer aanneemt, staan onder de rollen. Vraag de eigenaar van zo'n bedrijf om de rol aan te passen of te verwijderen. Een uitnodiging voor een rol die je organisatie niet meer aanneemt, kun je niet accepteren.
+
+Alleen eigenaren en beheerders van de organisatie kunnen dit aanpassen.
 
 ## Overzichten voor organisaties {#overzichten}
 

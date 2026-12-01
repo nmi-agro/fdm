@@ -11,6 +11,7 @@ type AutocompletePrincipal = {
   label: string
   icon: "user" | "organization" // Icon identifier string
   description?: string // Muted second line, e.g. the email address the searcher typed
+  meta?: { acceptedFarmRoles: string[] } // Farm roles an organization accepts, for the role picker
 }
 
 export async function loader({ request, url }: LoaderFunctionArgs) {
@@ -72,6 +73,7 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
         icon: p.type, // Pass the type as the icon identifier
         // A user is only matched on the email the searcher typed, so showing it reveals nothing new
         description: !isHelpdeskLookup && p.type === "user" ? trimmedIdentifier : undefined,
+        meta: p.type === "organization" ? { acceptedFarmRoles: p.acceptedFarmRoles } : undefined,
       }))
       .filter((result): result is AutocompletePrincipal => typeof result.value === "string")
 

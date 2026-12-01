@@ -3,6 +3,7 @@ import type { FdmType } from "./fdm.types"
 import type { Principal } from "./principal.types"
 import * as authNSchema from "./db/schema-authn"
 import { handleError } from "./error"
+import { toAcceptedFarmRoles } from "./organization"
 
 /**
  * Retrieves details of a principal (either a user or an organization) by ID.
@@ -73,19 +74,7 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
   try {
     return await fdm.transaction(async (tx) => {
       const principalIdsSet = new Set(principal_ids)
-      const result: Map<
-        string,
-        {
-          id: string
-          username: string
-          email: string | null
-          initials: string
-          displayUserName: string | null
-          image: string | null
-          type: "user" | "organization"
-          isVerified: boolean
-        }
-      > = new Map()
+      const result: Map<string, Principal> = new Map()
       // If principal is an user get the details of the user
       if (principalIdsSet.size === 0) return result
       const users = await tx
@@ -141,6 +130,7 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
           image: user.image,
           type: "user",
           isVerified: user.isVerified,
+          acceptedFarmRoles: toAcceptedFarmRoles(null),
         })
       }
 
@@ -153,6 +143,7 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
           slug: authNSchema.organization.slug,
           logo: authNSchema.organization.logo,
           metadata: authNSchema.organization.metadata,
+          acceptedFarmRoles: authNSchema.organization.acceptedFarmRoles,
         })
         .from(authNSchema.organization)
         .where(inArray(authNSchema.organization.id, [...principalIdsSet]))
@@ -170,6 +161,7 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
           image: organization.logo,
           type: "organization",
           isVerified: metadata ? metadata.isVerified : false,
+          acceptedFarmRoles: toAcceptedFarmRoles(organization.acceptedFarmRoles),
         })
       }
 
