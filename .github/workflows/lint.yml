@@ -1,12 +1,12 @@
-name: Type Check
+name: Lint
 on:
   push:
   pull_request:
 permissions:
   contents: read
 jobs:
-  typecheck:
-    name: Type Check
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -28,7 +28,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - name: Setup pnpm 11
+      - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
           version: 12.23.0
@@ -42,5 +42,15 @@ jobs:
       - name: Install Dependencies
         run: pnpm i
 
-      - name: Type check all packages
+      # Type-aware rules resolve workspace imports through each package's built
+      # `dist` typings and fdm-app routes through React Router's generated
+      # `+types`. Without them those values are typed as `any` and rules such as
+      # no-floating-promises cannot see them.
+      - name: Build library packages
+        run: pnpm turbo run build --filter='!@nmi-agro/fdm-app' --filter='!@nmi-agro/fdm-docs'
+
+      - name: Generate React Router types
+        run: pnpm --filter @nmi-agro/fdm-app exec react-router typegen
+
+      - name: Lint all packages
         run: pnpm turbo run lint --force
