@@ -65,7 +65,8 @@ jobs:
           pnpm changeset publish --tag development --no-git-tag
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.FDM_PACKAGES_TOKEN }}
+          # The job's own token (permissions: packages: write); each package must grant this repository Actions write access
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # Runs MANUALLY on a 'release/*' or 'hotfix/*' branch
       - name: Version Packages

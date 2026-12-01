@@ -11,6 +11,10 @@
     "email": "37927107+SvenVw@users.noreply.github.com",
     "url": "https://github.com/SvenVw"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nmi-agro/fdm.git"
+  },
   "files": [
     "dist"
   ],
