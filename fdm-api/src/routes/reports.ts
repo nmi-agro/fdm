@@ -8,10 +8,11 @@ import type {
 } from "@nmi-agro/fdm-reports"
 import type { FileStorage } from "@nmi-agro/fdm-storage"
 import { createRoute, z } from "@hono/zod-openapi"
+import { reportTypes } from "@nmi-agro/fdm-reports"
 import { FileNotFoundError } from "@nmi-agro/fdm-storage"
 import type { ApiEnv, ApiPrincipalContext } from "../types"
 import { ApiError, getErrorMessages } from "../error"
-import { FarmIdSchema } from "../fields"
+import { FarmIdSchema, ReportIdSchema } from "../fields"
 import { rateLimitMiddleware } from "../rate-limit"
 import {
   binaryResponse,
@@ -23,9 +24,6 @@ import {
 import { requireStorage } from "../storage"
 
 const WRITE_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"])
-
-/** The report types the API can generate; the registry in fdm-reports holds their details. */
-const REPORT_TYPES = ["fertilizer_plan"] as const
 
 /** Defines the functions required by the report routes. */
 export interface ReportServices {
@@ -39,17 +37,21 @@ export interface ReportServices {
   getReportBranding: () => Promise<ReportBranding>
 }
 
-const ReportIdSchema = z
-  .string()
-  .min(1)
-  .describe("Unique identifier of the report.")
-  .openapi({ param: { name: "b_id_report", in: "path" } })
+const ReportIdParamSchema = ReportIdSchema.openapi({ param: { name: "b_id_report", in: "path" } })
 
 const YearSchema = z.string().regex(/^\d{4}$/, "year must be a four-digit calendar year.")
 
+// The registered report types of fdm-reports
 const ReportTypeSchema = z
-  .enum(REPORT_TYPES)
+  .enum(Object.keys(reportTypes) as [string, ...string[]])
   .describe("Type of the report. `fertilizer_plan` is the yearly fertilizer plan (bemestingsplan).")
+
+const ReportContentSchema = z
+  .record(z.string(), z.unknown())
+  .describe(
+    "The content of the report. It follows the JSON schema of the report type in the version given by `schemaVersion`.",
+  )
+  .openapi("ReportContent")
 
 const ReportSchema = z
   .object({
@@ -77,7 +79,7 @@ const ReportSchema = z
 const CreateReportBodySchema = z
   .object({
     b_report_type: ReportTypeSchema,
-    year: z.number().int().min(2000).max(2100).describe("Calendar year of the report."),
+    b_report_year: z.number().int().min(2000).max(2100).describe("Calendar year of the report."),
   })
   .openapi("CreateReport")
 
@@ -147,7 +149,7 @@ const getReportRoute = createRoute({
   description: "Returns a report with whether it still matches the current data.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   "x-badges": [{ name: "New", color: "#16a34a" }],
-  request: { params: z.object({ b_id_report: ReportIdSchema }) },
+  request: { params: z.object({ b_id_report: ReportIdParamSchema }) },
   responses: {
     200: {
       description: "The report.",
@@ -166,7 +168,7 @@ const downloadReportPdfRoute = createRoute({
   description: "Returns the PDF of the report.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   "x-badges": [{ name: "New", color: "#16a34a" }],
-  request: { params: z.object({ b_id_report: ReportIdSchema }) },
+  request: { params: z.object({ b_id_report: ReportIdParamSchema }) },
   responses: {
     200: binaryResponse("application/pdf", "The report."),
     ...commonErrorResponses,
@@ -184,11 +186,11 @@ const downloadReportJsonRoute = createRoute({
     "Returns the content of the report as JSON. Its structure is described by the versioned JSON schema of the report type (see `b_report_schema_version`); fields are identified by `b_id`. Reports generated before reports had a JSON rendition only have a PDF and return 404.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   "x-badges": [{ name: "New", color: "#16a34a" }],
-  request: { params: z.object({ b_id_report: ReportIdSchema }) },
+  request: { params: z.object({ b_id_report: ReportIdParamSchema }) },
   responses: {
     200: {
       description: "The content of the report.",
-      content: { "application/json": { schema: z.record(z.string(), z.unknown()) } },
+      content: { "application/json": { schema: ReportContentSchema } },
     },
     ...commonErrorResponses,
   },
@@ -203,7 +205,7 @@ const deleteReportRoute = createRoute({
   description: "Permanently deletes a report and its PDF.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   "x-badges": [{ name: "New", color: "#16a34a" }],
-  request: { params: z.object({ b_id_report: ReportIdSchema }) },
+  request: { params: z.object({ b_id_report: ReportIdParamSchema }) },
   responses: {
     204: { description: "Report deleted." },
     ...commonErrorResponses,
@@ -292,14 +294,16 @@ export function registerReportRoutes(
     // @ts-expect-error: @hono/zod-openapi type inference is broken with TypeScript 6 + Zod v4
     const { b_id_farm } = c.req.valid("param") as { b_id_farm: string }
     // @ts-expect-error: @hono/zod-openapi type inference is broken with TypeScript 6 + Zod v4
-    const { b_report_type, year } = c.req.valid("json") as z.infer<typeof CreateReportBodySchema>
+    const { b_report_type, b_report_year } = c.req.valid("json") as z.infer<
+      typeof CreateReportBodySchema
+    >
     const storage = requireStorage(services.getStorage)
     const b_id_report = await services.establishReport({
       fdm,
       principal_id: principal.effectivePrincipalId,
       b_id_farm,
       b_report_type,
-      year,
+      year: b_report_year,
       storage,
       nmiApiKey: services.getNmiApiKey(),
       branding: await services.getReportBranding(),

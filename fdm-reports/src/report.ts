@@ -20,9 +20,11 @@ export const reportTypes: Readonly<Record<string, AnyReportType>> = {
  * @throws {Error} When no type with this ID is registered.
  */
 export function getReportType(b_report_type: string): AnyReportType {
-  const type = reportTypes[b_report_type]
-  if (!type) throw new Error(`Unknown report type: ${b_report_type}`)
-  return type
+  // Own properties only, so names such as "constructor" are not mistaken for a type
+  if (!Object.hasOwn(reportTypes, b_report_type)) {
+    throw new Error(`Unknown report type: ${b_report_type}`)
+  }
+  return reportTypes[b_report_type]
 }
 
 /**
@@ -84,8 +86,17 @@ export async function establishReport(input: EstablishReportInput): Promise<stri
   const collected = await type.collectInput(fdm, principal_id, b_id_farm, year)
   const hash = type.hashInput(collected)
   const computed = await type.computeOutput(fdm, collected, { nmiApiKey: input.nmiApiKey })
+  // The content as it is stored (jsonb): undefined values drop out, non-finite numbers become null
+  const asStored: unknown = JSON.parse(JSON.stringify(computed))
   // The JSON rendition must match its published schema; never save a report that does not
-  const output = type.outputSchema.parse(computed)
+  const checked = type.outputSchema.safeParse(asStored)
+  if (!checked.success) {
+    const fields = checked.error.issues.map((issue) => issue.path.join(".")).join(", ")
+    throw new Error(
+      `The content of the ${type.id} report does not match its schema ${type.schemaVersion} at: ${fields}`,
+    )
+  }
+  const output = checked.data
   const pdf = await type.renderPdf(output, input.branding)
 
   const objectKey = buildObjectKey(type.storagePrefix, randomUUID(), "pdf")

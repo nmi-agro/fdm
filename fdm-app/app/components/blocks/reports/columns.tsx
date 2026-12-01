@@ -179,7 +179,6 @@ export const columns = [
     cell({ row, table }) {
       const meta = table.options.meta as TableMeta
       const isDeleting = meta?.deleting(row.original.b_id_report) ?? false
-      const typeLabel = getReportTypeLabel(row.original.b_report_type).toLowerCase()
 
       return (
         <div className="flex items-center justify-end gap-1">
@@ -231,7 +230,7 @@ export const columns = [
                   <AlertDialogHeader>
                     <AlertDialogTitle>Weet u het zeker?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      {`U kunt later opnieuw een ${typeLabel} genereren voor teeltjaar ${row.original.b_report_year}.`}
+                      {`U kunt dit rapport later opnieuw genereren voor teeltjaar ${row.original.b_report_year}.`}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -329,9 +328,7 @@ function StatusDisplay({
               </Button>
             }
           />
-          <TooltipContent>
-            {`Een nieuw ${getReportTypeLabel(reportType).toLowerCase()} voor teeltjaar ${year} genereren`}
-          </TooltipContent>
+          <TooltipContent>{`Dit rapport opnieuw genereren voor teeltjaar ${year}`}</TooltipContent>
         </Tooltip>
       )}
     </div>

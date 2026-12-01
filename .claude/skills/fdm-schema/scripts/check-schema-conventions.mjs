@@ -63,7 +63,7 @@ const ALLOWLIST = {
     "fdm.measures_catalogue.m_external_ids":
       "IDs in an open-ended set of related schemes; only displayed, never queried",
     "fdm.reports.b_report_parameters":
-      "parameters declared by each report type in fdm-reports; validated there, never queried",
+      "open-ended parameters of a report (such as the level of detail), whose keys differ per report type; never queried",
     "fdm.reports.b_report_input":
       "immutable snapshot of the collected input; its shape depends on the report type",
     "fdm.reports.b_report_output":

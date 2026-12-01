@@ -15,7 +15,8 @@ export async function loader({ params, request }: Route.LoaderArgs) {
       getFarm(fdm, session.principal_id, params.b_id_farm),
       getReport(fdm, session.principal_id, params.b_id_report),
     ])
-    if (!report) {
+    // A report only opens under the farm it belongs to
+    if (!report || report.b_id_farm !== farm.b_id_farm) {
       throw data("Rapport niet gevonden", { status: 404, statusText: "Rapport niet gevonden" })
     }
     return {

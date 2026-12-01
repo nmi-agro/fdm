@@ -100,7 +100,7 @@ describe("reports", () => {
 
   it("generates a report with the storage, NMI key and branding", async () => {
     const { app, services, storage } = setup()
-    const res = await create(app, { b_report_type: "fertilizer_plan", year: 2026 })
+    const res = await create(app, { b_report_type: "fertilizer_plan", b_report_year: 2026 })
     expect(res.status).toBe(201)
     expect(res.headers.get("location")).toContain("/reports/report-1")
     expect(services.establishReport).toHaveBeenCalledWith({
@@ -117,7 +117,7 @@ describe("reports", () => {
 
   it("returns 503 when generating without storage", async () => {
     const { app, services } = setup({}, false)
-    const res = await create(app, { b_report_type: "fertilizer_plan", year: 2026 })
+    const res = await create(app, { b_report_type: "fertilizer_plan", b_report_year: 2026 })
     expect(res.status).toBe(503)
     expect(services.establishReport).not.toHaveBeenCalled()
   })
@@ -125,14 +125,14 @@ describe("reports", () => {
   it("returns 400 without a year or type", async () => {
     const { app } = setup()
     expect((await create(app, { b_report_type: "fertilizer_plan" })).status).toBe(400)
-    expect((await create(app, { year: 2026 })).status).toBe(400)
+    expect((await create(app, { b_report_year: 2026 })).status).toBe(400)
   })
 
   it("returns 403 without write access", async () => {
     const { app } = setup({
       establishReport: vi.fn().mockRejectedValue(new Error("Permission denied")),
     })
-    const res = await create(app, { b_report_type: "fertilizer_plan", year: 2026 })
+    const res = await create(app, { b_report_type: "fertilizer_plan", b_report_year: 2026 })
     expect(res.status).toBe(403)
   })
 
@@ -247,7 +247,7 @@ describe("report branding and file storage from the configuration", () => {
   })
 
   const generate = (app: ReturnType<typeof createFdmApi>) =>
-    create(app, { b_report_type: "fertilizer_plan", year: 2026 })
+    create(app, { b_report_type: "fertilizer_plan", b_report_year: 2026 })
 
   it("uses a branding function, or the app name without branding", async () => {
     const establishReport = vi.fn().mockResolvedValue("report-1")

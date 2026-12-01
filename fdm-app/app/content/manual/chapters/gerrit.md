@@ -3,6 +3,7 @@ title: Gerrit, de AI-bemestingsassistent
 description: Laat Gerrit een bemestingsplan voor je hele bedrijf voorstellen dat rekening houdt met de gebruiksnormen, het bemestingsadvies en je eigen wensen.
 section: Resultaten
 order: 6
+updated: 2026-12-01
 inApp:
   - Labs
   - Gerrit

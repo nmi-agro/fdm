@@ -1,4 +1,5 @@
 import type { AppAmountUnit } from "@nmi-agro/fdm-core"
+import type { FERTILIZER_PLAN_SCHEMA_VERSION } from "./schema"
 
 /**
  * Name and images shown in a report. Images are data URIs (for example
@@ -25,6 +26,8 @@ export type FertilizerPlanData = FertilizerPlanReport & { config: ReportBranding
  * JSON rendition of the report; its schema is `fertilizerPlanReportSchema`.
  */
 export interface FertilizerPlanReport {
+  /** Version of the JSON schema this content follows, so a downloaded file names its schema. */
+  schemaVersion: typeof FERTILIZER_PLAN_SCHEMA_VERSION
   /** ISO timestamp of when this PDF's data was computed, shown as the "generated on" date. */
   generatedAt: string
   farm: {

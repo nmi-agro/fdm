@@ -286,6 +286,8 @@ describe("computeFertilizerPlanData", () => {
           value: 3,
           sources: [{ b_sampling_date: new Date("2023-02-01") }],
         },
+        // A missing value: left out of the report, so the content still matches its schema
+        { parameter: "a_k_cc", value: null, sources: [] },
       ],
     })
     const buffer = field("f2", { b_area: 1, b_bufferstrip: true })

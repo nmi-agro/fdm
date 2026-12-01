@@ -35,6 +35,7 @@ import { format } from "date-fns"
 import { nl } from "date-fns/locale"
 import type { FertilizerPlanReport } from "./types"
 import pkg from "../package"
+import { FERTILIZER_PLAN_SCHEMA_VERSION } from "./schema"
 
 /** Norm values of a field, as calculated for the fertilizer plan. */
 type FieldNormValues = {
@@ -214,6 +215,11 @@ export function getFertilizerPlanInputHash(input: FertilizerPlanInput): string {
     `fdm-reports:${pkg.version}|${fdmCalculator.calculatorVersion}`,
     input,
   )
+}
+
+/** A finite number, or `undefined` for a missing or non-numeric value. */
+function finiteOrUndefined(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined
 }
 
 /** The input data of a fertilizer plan, as collected from the database. */
@@ -470,15 +476,17 @@ export async function computeFertilizerPlanData(
         catchCrop: catchCrop?.b_lu_name,
         soil: {
           b_sampling_date: formatDate(samplingDate),
-          a_ph_cc: soilParams.a_ph_cc,
-          a_p_al: soilParams.a_p_al,
-          a_p_cc: soilParams.a_p_cc,
-          a_k_cc: soilParams.a_k_cc,
-          a_som_loi: soilParams.a_som_loi,
-          b_soiltype_agr: soilParams.b_soiltype_agr,
-          a_clay_mi: soilParams.a_clay_mi,
-          a_sand_mi: soilParams.a_sand_mi,
-          a_silt_mi: soilParams.a_silt_mi,
+          // Current soil data values may be missing (null); the report leaves those out
+          a_ph_cc: finiteOrUndefined(soilParams.a_ph_cc),
+          a_p_al: finiteOrUndefined(soilParams.a_p_al),
+          a_p_cc: finiteOrUndefined(soilParams.a_p_cc),
+          a_k_cc: finiteOrUndefined(soilParams.a_k_cc),
+          a_som_loi: finiteOrUndefined(soilParams.a_som_loi),
+          b_soiltype_agr:
+            typeof soilParams.b_soiltype_agr === "string" ? soilParams.b_soiltype_agr : undefined,
+          a_clay_mi: finiteOrUndefined(soilParams.a_clay_mi),
+          a_sand_mi: finiteOrUndefined(soilParams.a_sand_mi),
+          a_silt_mi: finiteOrUndefined(soilParams.a_silt_mi),
         },
         norms: normsResult
           ? {
@@ -709,6 +717,7 @@ export async function computeFertilizerPlanData(
   }
 
   const data: FertilizerPlanReport = {
+    schemaVersion: FERTILIZER_PLAN_SCHEMA_VERSION,
     generatedAt: new Date().toISOString(),
     farm: {
       b_name_farm: farm.b_name_farm || "Onbekend",

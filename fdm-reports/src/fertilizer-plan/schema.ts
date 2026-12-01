@@ -162,7 +162,12 @@ export const fertilizerPlanBlocks = {
 
 /** The schema of the content of a fertilizer plan: all blocks together. */
 export const fertilizerPlanReportSchema = z
-  .object({ generatedAt: z.string().describe("ISO timestamp of the calculation") })
+  .object({
+    schemaVersion: z
+      .literal(FERTILIZER_PLAN_SCHEMA_VERSION)
+      .describe("Version of this schema that the content follows"),
+    generatedAt: z.string().describe("ISO timestamp of the calculation"),
+  })
   .extend(fertilizerPlanBlocks.farm.schema.shape)
   .extend(fertilizerPlanBlocks.norms.schema.shape)
   .extend(fertilizerPlanBlocks.advice.schema.shape)

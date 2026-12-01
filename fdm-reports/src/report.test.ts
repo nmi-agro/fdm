@@ -32,6 +32,7 @@ const { pruneFertilizerPlanInput, renderFertilizerPlanPdf } =
 const fdm = {} as FdmType
 
 const planReport: FertilizerPlanReport = {
+  schemaVersion: "1.0.0",
   generatedAt: "2026-03-01T10:00:00.000Z",
   farm: { b_name_farm: "Test farm" },
   year: "2026",
@@ -85,8 +86,9 @@ describe("getReportType and getReportJsonSchema", () => {
     })
   })
 
-  it("rejects an unknown report type", () => {
+  it("rejects an unknown report type, also one named after an object property", () => {
     expect(() => getReportType("unknown")).toThrow("Unknown report type: unknown")
+    expect(() => getReportType("constructor")).toThrow("Unknown report type: constructor")
   })
 })
 
@@ -145,7 +147,9 @@ describe("establishReport", () => {
     data.computeFertilizerPlanData.mockResolvedValue({ ...planReport, fields: "not a list" })
     const storage = createMemoryStorage()
 
-    await expect(establishReport(input(storage))).rejects.toThrow()
+    await expect(establishReport(input(storage))).rejects.toThrow(
+      "The content of the fertilizer_plan report does not match its schema 1.0.0 at: fields",
+    )
     expect(storage.keys()).toEqual([])
     expect(core.addReport).not.toHaveBeenCalled()
   })

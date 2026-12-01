@@ -3,9 +3,10 @@ import {
   createReportStatusChecker,
   establishReport,
   removeReportWithFile,
+  reportTypes,
 } from "@nmi-agro/fdm-reports"
 import { AlertCircle } from "lucide-react"
-import { MetaFunction, Outlet, useLoaderData } from "react-router"
+import { data, MetaFunction, Outlet, useLoaderData } from "react-router"
 import { redirectWithSuccess, redirectWithWarning } from "remix-toast"
 import { dataWithError } from "remix-toast"
 import z from "zod"
@@ -16,7 +17,7 @@ import { HeaderFarm } from "~/components/blocks/header/farm"
 import { columns } from "~/components/blocks/reports/columns"
 import { NewReportForm } from "~/components/blocks/reports/new-form"
 import { DataTable } from "~/components/blocks/reports/table"
-import { getReportTypeLabel, REPORT_TYPE_LABELS } from "~/components/blocks/reports/util"
+import { getReportTypeLabel } from "~/components/blocks/reports/util"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { BreadcrumbItem, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "~/components/ui/empty"
@@ -37,7 +38,7 @@ export const meta: MetaFunction = () => {
     { title: `Rapporten | ${clientConfig.name}` },
     {
       name: "description",
-      content: "Rapporten van je bedrijf per teeltjaar, zoals het bemestingsplan, als PDF en JSON.",
+      content: "Rapporten van uw bedrijf per teeltjaar, zoals het bemestingsplan, als PDF en JSON.",
     },
   ]
 }
@@ -92,7 +93,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 const ActionSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("establish_report"),
-    b_report_type: z.enum(Object.keys(REPORT_TYPE_LABELS) as [string, ...string[]]),
+    b_report_type: z.enum(Object.keys(reportTypes) as [string, ...string[]]),
     year: z
       .string()
       .min(1)
@@ -152,7 +153,7 @@ export async function action({ params, request }: Route.ActionArgs) {
       return redirectWithSuccess(`/farm/${b_id_farm}/reports`, `${label} is verwijderd.`)
     }
 
-    throw new Error("Ongeldige actie")
+    throw data("Ongeldige actie", { status: 400 })
   } catch (err) {
     // extractFormValuesFromRequest already turned validation errors into a toast response
     if (isToastResponse(err)) return err
@@ -181,7 +182,7 @@ export default function ReportsPage() {
         <FarmTitle
           help="rapporten"
           title="Rapporten"
-          description="Momentopnames van je bedrijf per teeltjaar, zoals het bemestingsplan, als PDF en JSON."
+          description="Momentopnames van uw bedrijf per teeltjaar, zoals het bemestingsplan, als PDF en JSON."
         />
         <div className="space-y-6 p-6">
           {!isGcsConfigured && (

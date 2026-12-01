@@ -3,7 +3,7 @@ title: Zo werkt {{appName}}
 description: Wat {{appName}} doet, voor wie het is en hoe je je weg vindt via de kalender, de zijbalk en het bedrijfsdashboard.
 section: Aan de slag
 order: 1
-updated: 2026-11-23
+updated: 2026-12-01
 routes:
   - farm.tsx
   - farm.$b_id_farm.tsx
