@@ -385,6 +385,7 @@ export type {
   GrazingFlagCode,
   GrazingGrassAnalysis,
   GrazingGrassCheck,
+  GrazingGrassCultivation,
   GrazingGroupFactors,
   GrazingRatesPerHour,
   GrazingSkipReason,

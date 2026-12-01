@@ -93,13 +93,17 @@ export async function collectGrazingInputForFarm(
     l_grazing_area_grazed: g.l_grazing_area_grazed,
   }))
 
-  const herds: GrazingBalanceHerd[] = (herdRows ?? []).map((herd) => ({
-    l_id_herd: herd.l_id_herd,
-    l_id_category: herd.l_id_category,
-    animalCounts: (assignments ?? [])
-      .filter((a) => a.l_id_herd === herd.l_id_herd)
-      .map((a) => ({ start: a.l_assigning_start, end: a.l_assigning_end, count: 1 })),
-  }))
+  // Only the herds of the collected grazings, with their own assignments
+  const grazedHerdIds = new Set(grazings.map((g) => g.l_id_herd))
+  const herds: GrazingBalanceHerd[] = (herdRows ?? [])
+    .filter((herd) => grazedHerdIds.has(herd.l_id_herd))
+    .map((herd) => ({
+      l_id_herd: herd.l_id_herd,
+      l_id_category: herd.l_id_category,
+      animalCounts: (assignments ?? [])
+        .filter((a) => a.l_id_herd === herd.l_id_herd)
+        .map((a) => ({ start: a.l_assigning_start, end: a.l_assigning_end, count: 1 })),
+    }))
 
   return { grazings, herds, today }
 }

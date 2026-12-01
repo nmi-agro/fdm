@@ -68,6 +68,20 @@ export interface GrazingGrassAnalysis {
 }
 
 /**
+ * A grassland cultivation of the field with the catalogue content of its grass.
+ */
+export interface GrazingGrassCultivation {
+  /** Start of the cultivation; `null` when unknown, then it applies from the earliest grazing. */
+  start?: Date | null
+  /** End of the cultivation; `null` while it lasts. */
+  end?: Date | null
+  /** Catalogue N content of the grass (g N/kg DM). */
+  b_lu_n_harvestable?: number | null
+  /** Catalogue P content of the grass (g P₂O₅/kg DM). */
+  b_lu_p_harvestable?: number | null
+}
+
+/**
  * A field with the data the grazing terms need.
  */
 export interface GrazingBalanceField {
@@ -85,6 +99,11 @@ export interface GrazingBalanceField {
   b_lu_n_harvestable?: number | null
   /** Catalogue P content of the grass (g P₂O₅/kg DM). */
   b_lu_p_harvestable?: number | null
+  /**
+   * Grassland cultivations of the field. Without an analysis, a grazing uses the catalogue content
+   * of the cultivation that applies at its start, before the field-level catalogue content.
+   */
+  grassCultivations?: GrazingGrassCultivation[]
   /** Analyses of the grass of the cultivation; the most recent one before a grazing is used. */
   grassAnalyses?: GrazingGrassAnalysis[]
   /** Dates of the harvests of the cultivation; a harvest during a grazing skips its removal. */

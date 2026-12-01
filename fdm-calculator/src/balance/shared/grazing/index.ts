@@ -92,7 +92,11 @@ function countAnimalsOnDay(periods: AnimalCountPeriod[], day: number): number {
   return count
 }
 
-/** The most recent analysed value on or before the start of the grazing, else the catalogue value. */
+/**
+ * The most recent analysed value on or before the start of the grazing, else the catalogue value
+ * of the grassland cultivation that applies at the start of the grazing (the latest started one),
+ * else the catalogue value of the field.
+ */
 function selectGrassContent(
   field: GrazingBalanceField,
   grazingStart: number,
@@ -101,7 +105,19 @@ function selectGrassContent(
   const analyses = (field.grassAnalyses ?? [])
     .filter((a) => a[key] != null && farmDay(a.date) <= grazingStart)
     .sort((a, b) => b.date.getTime() - a.date.getTime())
-  return analyses[0]?.[key] ?? field[key] ?? null
+  const cultivations = (field.grassCultivations ?? [])
+    .filter(
+      (c) =>
+        c[key] != null &&
+        (c.start == null || farmDay(c.start) <= grazingStart) &&
+        (c.end == null || grazingStart <= farmDay(c.end)),
+    )
+    .sort(
+      (a, b) =>
+        (b.start?.getTime() ?? Number.MIN_SAFE_INTEGER) -
+        (a.start?.getTime() ?? Number.MIN_SAFE_INTEGER),
+    )
+  return analyses[0]?.[key] ?? cultivations[0]?.[key] ?? field[key] ?? null
 }
 
 /**
@@ -122,7 +138,8 @@ function selectGrassContent(
  *
  * The rates per hour come from the WUM factors of the animal group (see `GRAZING_DEFAULTS_BY_YEAR`)
  * or from the herd's farm data (`overrides`). The grass content is the most recent analysis on or
- * before the start of the grazing, else the catalogue value. All terms are divided by the area of
+ * before the start of the grazing, else the catalogue value of the grassland cultivation at that
+ * start (else of the field). All terms are divided by the area of
  * the whole field, also when only a zone was grazed, because the balance is a field average.
  *
  * Days are calendar days in the Netherlands (Europe/Amsterdam): a date-only value (midnight UTC)
@@ -370,6 +387,7 @@ export type {
   GrazingFlagCode,
   GrazingGrassAnalysis,
   GrazingGrassCheck,
+  GrazingGrassCultivation,
   GrazingSkipReason,
   GrazingTerm,
   GrazingTermItem,

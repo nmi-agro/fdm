@@ -739,6 +739,43 @@ describe("Animal Domain", () => {
     ).rejects.toThrowError("Principal does not have permission to perform this action")
   })
 
+  it("should list the herd assignments at the timeframe boundaries, ordered by herd", async () => {
+    const timeframe = { start: new Date("2025-05-01"), end: new Date("2025-12-31") }
+    const secondHerd = await addHerd(fdm, principal_id, b_id_farm, {
+      l_herd_name: "Pinken",
+      l_id_category: "rvo_102",
+    })
+    // Arrives exactly at the end of the timeframe: listed
+    const arrivesAtEnd = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
+      l_id_worknumber: "0911",
+      l_arriving_date: timeframe.end,
+    })
+    // Leaves exactly at the start of the timeframe: not listed
+    await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
+      l_id_worknumber: "0912",
+      l_arriving_date: new Date("2025-01-01"),
+      l_leaving_date: timeframe.start,
+      l_leaving_method: "sold",
+    })
+    const inSecondHerd = await addAnimal(fdm, principal_id, b_id_farm, secondHerd, {
+      l_id_worknumber: "0913",
+      l_arriving_date: new Date("2025-01-01"),
+    })
+    const earlyInFirstHerd = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
+      l_id_worknumber: "0914",
+      l_arriving_date: new Date("2025-02-01"),
+    })
+
+    const assignments = await getAnimalAssignmentsForFarm(fdm, principal_id, b_id_farm, timeframe)
+    // Per herd, by start of the assignment
+    const byHerd = {
+      [l_id_herd]: [earlyInFirstHerd, arrivesAtEnd],
+      [secondHerd]: [inSecondHerd],
+    }
+    const expected = [l_id_herd, secondHerd].sort().flatMap((id) => byHerd[id])
+    expect(assignments.map((a) => a.l_id_animal)).toEqual(expected)
+  })
+
   it("should only count herds in the census that run on the census date", async () => {
     const laterHerd = await addHerd(fdm, principal_id, b_id_farm, {
       l_herd_name: "Pinken",

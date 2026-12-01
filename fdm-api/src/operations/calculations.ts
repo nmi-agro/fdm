@@ -345,6 +345,63 @@ const BalanceErrorMessageSchema = z
   .optional()
   .describe("Reason the balance could not be calculated for this field. Omitted on success.")
 
+/**
+ * What the grazing terms of a field were calculated without. Optional, so that results calculated
+ * before grazing was included still match.
+ */
+const NitrogenGrazingInfoSchema = z
+  .object({
+    incompleteRecords: z
+      .array(
+        z.object({
+          l_id_grazing: z.string().describe("Identifier of the grazing."),
+          reason: z
+            .string()
+            .describe(
+              "Why the grazing got no terms: `no_field`, `no_area`, `no_hours`, `no_grassland`, `no_herd` or `no_defaults`.",
+            ),
+        }),
+      )
+      .describe("Grazings on the field that were skipped."),
+    flags: z
+      .array(
+        z.object({
+          l_id_grazing: z.string().describe("Identifier of the grazing."),
+          b_id: z.string().describe("Identifier of the field."),
+          code: z
+            .string()
+            .describe(
+              "Missing or limiting data: `cec_missing`, `cec_above_zero_point`, `n_content_missing` or `removal_skipped_harvest`.",
+            ),
+        }),
+      )
+      .describe("Data that a grazing was calculated without."),
+    grassCheckWarnings: z
+      .array(
+        z.object({
+          l_id_grazing: z.string().describe("Identifier of the grazing."),
+          b_id: z.string().describe("Identifier of the field."),
+          grassIntakeKgDm: z.number().describe("Grass eaten during the grazing (kg DM)."),
+          grassOnOfferKgDm: z
+            .number()
+            .describe("Estimated grass on offer on the grazed area (kg DM)."),
+        }),
+      )
+      .describe("Grazings where the grass eaten exceeds the estimated grass on offer."),
+    defaultsUsed: z
+      .object({
+        years: z.array(z.number()).describe("Years of the national default values that were used."),
+        herds: z
+          .array(z.string())
+          .describe("Herds (`l_id_herd`) for which national defaults replaced farm data."),
+      })
+      .describe("Which national default values were used."),
+  })
+  .optional()
+  .describe(
+    "What the grazing terms of the field were calculated without. Omitted for fields without grazing and in results calculated before grazing was part of the balance.",
+  )
+
 /** Nitrogen balance of a single field, with its area and whether it is a buffer strip. */
 export const NitrogenBalanceFieldResultSchema = z
   .object({
@@ -366,6 +423,7 @@ export const NitrogenBalanceFieldResultSchema = z
           .number()
           .optional()
           .describe("Target nitrogen balance in kg N/ha. Omitted when `effective_nitrogen=true`."),
+        grazing: NitrogenGrazingInfoSchema,
       })
       .optional()
       .describe("Nitrogen balance of the field. Omitted when the calculation failed."),

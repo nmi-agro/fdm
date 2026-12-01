@@ -64,7 +64,8 @@ function toNitrogenTerm(term: GrazingTerm, factor: Decimal.Value): NitrogenGrazi
  *
  * The field is grassland when one of its cultivations has crop rotation `grass`. The N content of
  * the grass is the most recent analysis of a harvest of a grassland cultivation on or before the
- * start of a grazing, else the catalogue value of the grassland cultivation. The CEC
+ * start of a grazing, else the catalogue value of the grassland cultivation at the start of that
+ * grazing. The CEC
  * (`a_cec_co`) and soil type come from the current soil data. Harvest dates of the grassland
  * cultivations prevent double counting of removal.
  *
@@ -89,6 +90,12 @@ export function calculateNitrogenGrazing(
       (c.b_lu_croprotation ?? cultivationDetailsMap.get(c.b_lu_catalogue)?.b_lu_croprotation) ===
       "grass",
   )
+  // Catalogue N content per grassland cultivation, so that each grazing uses the cultivation at its start
+  const grassCultivationContents = grassCultivations.map((c) => ({
+    start: c.b_lu_start,
+    end: c.b_lu_end ?? null,
+    b_lu_n_harvestable: cultivationDetailsMap.get(c.b_lu_catalogue)?.b_lu_n_harvestable ?? null,
+  }))
   const grassDetail = grassCultivations
     .map((c) => cultivationDetailsMap.get(c.b_lu_catalogue))
     .find((detail) => detail !== undefined)
@@ -117,7 +124,9 @@ export function calculateNitrogenGrazing(
         isGrassland: grassCultivations.length > 0,
         b_soiltype_agr: typeof b_soiltype_agr === "string" ? b_soiltype_agr : null,
         a_cec_co: typeof a_cec_co === "number" ? a_cec_co : null,
+        // Fallback for a grazing outside the period of every grassland cultivation
         b_lu_n_harvestable: grassDetail?.b_lu_n_harvestable ?? null,
+        grassCultivations: grassCultivationContents,
         grassAnalyses,
         harvestDates: grassHarvests.map((h) => h.b_lu_harvest_date),
       },

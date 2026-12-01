@@ -266,6 +266,44 @@ describe("calculateGrazingTerms", () => {
     expect(terms.p2o5Removal.total.toNumber()).toBeCloseTo((intake * 2.5) / 1000, 6)
   })
 
+  it("uses the catalogue content of the grassland cultivation at the start of each grazing", () => {
+    const field: GrazingBalanceField = {
+      ...fieldA,
+      grassCultivations: [
+        { start: new Date("2025-01-01"), end: new Date("2025-06-30"), b_lu_n_harvestable: 30 },
+        { start: new Date("2025-07-01"), end: null, b_lu_n_harvestable: 24 },
+      ],
+      // An analysis wins over the catalogue content
+      grassAnalyses: [{ date: new Date("2025-09-01"), b_lu_n_harvestable: 35 }],
+    }
+    const grazingJuly = {
+      ...grazingA,
+      l_id_grazing: "grazing-july",
+      l_grazing_start: new Date("2025-07-10"),
+      l_grazing_end: new Date("2025-07-12"),
+    }
+    const grazingSeptember = {
+      ...grazingA,
+      l_id_grazing: "grazing-september",
+      l_grazing_start: new Date("2025-09-10"),
+      l_grazing_end: new Date("2025-09-12"),
+    }
+    const result = calculateGrazingTerms(
+      input({ fields: [field], grazings: [grazingA, grazingJuly, grazingSeptember] }),
+    )
+    const terms = result.fields["field-a"]
+    const intakeOf = (id: string) =>
+      terms.grassIntake.grazings.find((g) => g.l_id_grazing === id)?.value.toNumber() ?? NaN
+    const removalOf = (id: string) =>
+      terms.nRemoval.grazings.find((g) => g.l_id_grazing === id)?.value.toNumber() ?? NaN
+    expect(removalOf("grazing-a")).toBeCloseTo((intakeOf("grazing-a") * 30) / 1000, 6)
+    expect(removalOf("grazing-july")).toBeCloseTo((intakeOf("grazing-july") * 24) / 1000, 6)
+    expect(removalOf("grazing-september")).toBeCloseTo(
+      (intakeOf("grazing-september") * 35) / 1000,
+      6,
+    )
+  })
+
   it("flags a missing P content and sets that removal to 0", () => {
     const field = { ...fieldA, b_lu_p_harvestable: null }
     const result = calculateGrazingTerms(input({ fields: [field] }))
