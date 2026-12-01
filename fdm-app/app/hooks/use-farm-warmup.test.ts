@@ -1,7 +1,74 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { claimFarmWarmup, FARM_WARMUP_INTERVAL_MS, releaseFarmWarmup } from "./use-farm-warmup"
+import {
+  claimFarmWarmup,
+  FARM_WARMUP_FLAG,
+  FARM_WARMUP_INTERVAL_MS,
+  releaseFarmWarmup,
+  useFarmWarmup,
+} from "./use-farm-warmup"
+
+const flags = vi.hoisted(() => ({ value: undefined as boolean | undefined, asked: [] as string[] }))
+
+// Run the hook as a plain function: the effect runs at once and the flag comes from `flags`
+vi.mock("react", () => ({ useEffect: (effect: () => void) => effect() }))
+vi.mock("posthog-js/react", () => ({
+  useFeatureFlagEnabled: (flag: string) => {
+    flags.asked.push(flag)
+    return flags.value
+  },
+}))
 
 const KEY = "fdm-farm-warmup:farm-1:2026"
+
+describe("useFarmWarmup", () => {
+  let fetchMock: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    flags.value = undefined
+    flags.asked = []
+    const store = new Map<string, string>()
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => store.set(key, value),
+        removeItem: (key: string) => store.delete(key),
+      },
+    })
+    fetchMock = vi.fn(async () => new Response(null, { status: 204 }))
+    vi.stubGlobal("fetch", fetchMock)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("does not warm the farm while the feature flag is not loaded or not set", () => {
+    useFarmWarmup("farm-1", "2026", true)
+    expect(flags.asked).toEqual([FARM_WARMUP_FLAG])
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("does not warm the farm when the feature flag is off", () => {
+    flags.value = false
+    useFarmWarmup("farm-1", "2026", true)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("warms the farm when the feature flag is on", () => {
+    flags.value = true
+    useFarmWarmup("farm-1", "2026", true)
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/farm/farm-1/warm",
+      expect.objectContaining({ method: "POST", keepalive: true }),
+    )
+  })
+
+  it("does not warm the farm when the caller disables it, also with the flag on", () => {
+    flags.value = true
+    useFarmWarmup("farm-1", "2026", false)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
 
 describe("claimFarmWarmup", () => {
   let store: Map<string, string>

@@ -1,4 +1,8 @@
+import { useFeatureFlagEnabled } from "posthog-js/react"
 import { useEffect } from "react"
+
+/** The PostHog feature flag that switches the warm-up on. */
+export const FARM_WARMUP_FLAG = "farm-warmup"
 
 /** How long a warm-up of a farm and year counts as recent, so it is not requested again. */
 export const FARM_WARMUP_INTERVAL_MS = 5 * 60 * 1000
@@ -53,13 +57,19 @@ export function releaseFarmWarmup(key: string, claimedAt: number): void {
  * leaves the page. A farm and year are warmed at most once per {@link FARM_WARMUP_INTERVAL_MS}
  * per browser; a request that fails releases its claim, so the next visit tries again.
  *
+ * The warm-up only runs when the PostHog feature flag {@link FARM_WARMUP_FLAG} is on. Without
+ * PostHog, or before the flags have loaded, it is off: a warm-up runs the calculations inside
+ * the web server and competes with the page requests of other users, so it must be switched on
+ * deliberately.
+ *
  * @param b_id_farm - The farm.
  * @param calendar - The calendar year (e.g. `"2026"`).
  * @param enabled - `false` to skip the warm-up, for example for a farm without fields.
  */
 export function useFarmWarmup(b_id_farm: string, calendar: string, enabled: boolean): void {
+  const flagEnabled = useFeatureFlagEnabled(FARM_WARMUP_FLAG) === true
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || !flagEnabled) return
     const key = `${STORAGE_PREFIX}:${b_id_farm}:${calendar}`
     const claimedAt = Date.now()
     if (!claimFarmWarmup(key, claimedAt)) return
@@ -72,5 +82,5 @@ export function useFarmWarmup(b_id_farm: string, calendar: string, enabled: bool
         if (!response.ok) releaseFarmWarmup(key, claimedAt)
       })
       .catch(() => releaseFarmWarmup(key, claimedAt))
-  }, [b_id_farm, calendar, enabled])
+  }, [b_id_farm, calendar, enabled, flagEnabled])
 }
