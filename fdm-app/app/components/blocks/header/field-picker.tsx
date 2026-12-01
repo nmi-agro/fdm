@@ -148,7 +148,7 @@ export function HeaderFieldPicker({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           className={cn(
-            "flex max-w-[120px] cursor-pointer items-center gap-1 outline-none sm:max-w-[200px] md:max-w-none",
+            "focus-visible:ring-ring flex max-w-30 cursor-pointer items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:max-w-50 md:max-w-none",
             triggerClassName,
           )}
         >
