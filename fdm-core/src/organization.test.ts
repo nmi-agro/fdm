@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm"
 import { beforeAll, describe, expect, inject, it } from "vitest"
 import type { Role } from "./authorization.types"
 import type { FdmServerType } from "./fdm-server.types"
+import { createFdmAuth } from "./authentication"
 import * as authNSchema from "./db/schema-authn"
 import {
   addFarm,
@@ -24,7 +25,8 @@ describe("listOrganizationRolesOfUser", () => {
     const id = createId()
     await fdm.insert(authNSchema.user).values({
       id,
-      name: `user-${id}`,
+      // Not "user-…": lookupPrincipal tests search names for "User" with a limit
+      name: `orgrole-${id}`,
       email: `${id.toLowerCase()}@example.com`,
     })
     return id
@@ -257,6 +259,33 @@ describe("accepted farm roles of an organization", () => {
     expect(principals.get(readOnly.id)?.acceptedFarmRoles).toEqual(["researcher"])
   })
 
+  it("gives an organization the default farm role it chose, as long as it accepts that role", async () => {
+    const user = await createUser()
+    const withDefault = await createOrganization(null)
+    const narrowedBelowDefault = await createOrganization(["researcher"])
+    const withoutDefault = await createOrganization(null)
+    await fdm
+      .update(authNSchema.organization)
+      .set({ defaultFarmRole: "researcher" })
+      .where(eq(authNSchema.organization.id, withDefault.id))
+    await fdm
+      .update(authNSchema.organization)
+      .set({ defaultFarmRole: "advisor" })
+      .where(eq(authNSchema.organization.id, narrowedBelowDefault.id))
+
+    const principals = await getPrincipals(fdm, [
+      user,
+      withDefault.id,
+      narrowedBelowDefault.id,
+      withoutDefault.id,
+    ])
+
+    expect(principals.get(withDefault.id)?.defaultFarmRole).toBe("researcher")
+    expect(principals.get(narrowedBelowDefault.id)?.defaultFarmRole).toBeNull()
+    expect(principals.get(withoutDefault.id)?.defaultFarmRole).toBeNull()
+    expect(principals.get(user)?.defaultFarmRole).toBeNull()
+  })
+
   it("lists the farms on which the organization holds a farm role it no longer accepts", async () => {
     const owner = await createUser()
     const admin = await createUser()
@@ -341,6 +370,80 @@ describe("accepted farm roles of an organization", () => {
       revokeOrganizationFromFarm(fdm, admin, organization.id, farm),
       "Farm should have at least 1 owner",
     )
+  })
+
+  it("lets a new organization accept advisor and researcher, not owner, by default", async () => {
+    const fdmAuth = createFdmAuth(fdm, undefined, undefined, undefined, true)
+    const creator = await createUser()
+    const id = createId().toLowerCase()
+
+    const organization = await fdmAuth.api.createOrganization({
+      body: { name: `New organization ${id}`, slug: `new-organization-${id}`, userId: creator },
+    })
+
+    expect(
+      (await getPrincipals(fdm, [organization.id])).get(organization.id)?.acceptedFarmRoles,
+    ).toEqual(["advisor", "researcher"])
+  })
+
+  it("keeps the farm roles a new organization chooses and rejects unknown roles", async () => {
+    const fdmAuth = createFdmAuth(fdm, undefined, undefined, undefined, true)
+    const creator = await createUser()
+    const id = createId().toLowerCase()
+
+    const organization = await fdmAuth.api.createOrganization({
+      body: {
+        name: `Chosen roles ${id}`,
+        slug: `chosen-roles-${id}`,
+        userId: creator,
+        acceptedFarmRoles: ["owner"],
+      },
+    })
+    expect(
+      (await getPrincipals(fdm, [organization.id])).get(organization.id)?.acceptedFarmRoles,
+    ).toEqual(["owner"])
+
+    await expect(
+      fdmAuth.api.createOrganization({
+        body: {
+          name: `Typo roles ${id}`,
+          slug: `typo-roles-${id}`,
+          userId: creator,
+          acceptedFarmRoles: ["Advisor"],
+        },
+      }),
+    ).rejects.toThrow("acceptedFarmRoles may only contain owner, advisor and researcher")
+  })
+
+  it("keeps the default farm role a new organization chooses and rejects one it does not accept", async () => {
+    const fdmAuth = createFdmAuth(fdm, undefined, undefined, undefined, true)
+    const creator = await createUser()
+    const id = createId().toLowerCase()
+
+    const organization = await fdmAuth.api.createOrganization({
+      body: {
+        name: `Default role ${id}`,
+        slug: `default-role-${id}`,
+        userId: creator,
+        acceptedFarmRoles: ["advisor", "researcher"],
+        defaultFarmRole: "researcher",
+      },
+    })
+    expect(
+      (await getPrincipals(fdm, [organization.id])).get(organization.id)?.defaultFarmRole,
+    ).toBe("researcher")
+
+    await expect(
+      fdmAuth.api.createOrganization({
+        body: {
+          name: `Wrong default ${id}`,
+          slug: `wrong-default-${id}`,
+          userId: creator,
+          acceptedFarmRoles: ["researcher"],
+          defaultFarmRole: "owner",
+        },
+      }),
+    ).rejects.toThrow("defaultFarmRole must be one of the accepted farm roles")
   })
 
   it("rejects listing the farms with an unaccepted role for a non-member", async () => {

@@ -11,6 +11,7 @@ import type { Role } from "./authorization.types"
  * @property {"user" | "organization"} type - The type of the principal (either "user" or "organization").
  * @property {boolean} isVerified - Indicates whether the principal is verified.
  * @property {Role[]} acceptedFarmRoles - The farm roles the principal accepts. Users accept every role; an organization accepts the roles its admins chose, and none when it only receives reports.
+ * @property {Role | null} defaultFarmRole - The farm role to preselect when a farm invites the principal. Only organizations have one, and only while they accept it.
  */
 export type Principal = {
   id: string
@@ -22,4 +23,5 @@ export type Principal = {
   type: "user" | "organization"
   isVerified: boolean
   acceptedFarmRoles: Role[]
+  defaultFarmRole: Role | null
 }

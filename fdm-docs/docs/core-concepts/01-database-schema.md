@@ -895,6 +895,7 @@ This schema handles user authentication, sessions, accounts, organizations, and 
 | **createdAt**         | `timestamp` | Not Null    | Timestamp when the organization was created.                                                                                                                |
 | **metadata**          | `text`      |             | JSON string for additional organization metadata.                                                                                                           |
 | **acceptedFarmRoles** | `text[]`    |             | Farm roles the organization accepts (`owner`, `advisor`, `researcher`). `null` means all roles; an empty list means none. Set by the organization's admins. |
+| **defaultFarmRole**   | `text`      |             | Farm role preselected when a farm invites the organization; empty or `null` means none. Ignored while the organization does not accept it.                  |
 
 #### **`member`**
 

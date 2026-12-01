@@ -8,16 +8,10 @@ import { RemixFormProvider, useRemixForm } from "remix-hook-form"
 import isEmail from "validator/lib/isEmail"
 import { AutoComplete } from "~/components/custom/autocomplete"
 import { Button } from "~/components/ui/button"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select"
+import { Select, SelectContent, SelectTrigger, SelectValue } from "~/components/ui/select"
 import { Spinner } from "~/components/ui/spinner"
 import { AccessFormSchema } from "~/lib/schemas/access.schema"
-import { FARM_ROLES } from "./principal-row"
+import { FARM_ROLES, FarmRoleSelectItems } from "./farm-role-select-items"
 
 // Define the type for the principal object based on usage
 type Principal = {
@@ -44,10 +38,13 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
   const wasSubmitting = useRef(false)
   const formRef = useRef<HTMLFormElement>(null)
   const [selectedValue, setSelectedValue] = useState<string>("")
-  // Farm roles the selected organization accepts; null when no organization is selected.
-  // Derived from the selection, so clearing the selection after a submit also clears it.
-  const [acceptedRolesOfSelection, setAcceptedRoles] = useState<string[] | null>(null)
-  const acceptedRoles = selectedValue ? acceptedRolesOfSelection : null
+  // Farm roles the selected organization accepts, and its name; null when no organization is
+  // selected. Derived from the selection, so clearing the selection after a submit also clears it.
+  const [selectedOrganization, setSelectedOrganization] = useState<{
+    acceptedRoles: string[]
+    name: string
+  } | null>(null)
+  const acceptedRoles = selectedValue ? (selectedOrganization?.acceptedRoles ?? null) : null
   const roleOptions = FARM_ROLES.filter(
     (option) => acceptedRoles === null || acceptedRoles.includes(option.value),
   )
@@ -106,14 +103,22 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
               form.setValue("username", value ?? "", { shouldTouch: true })
               const accepted = item?.meta?.acceptedFarmRoles
               const nextAccepted = Array.isArray(accepted) ? (accepted as string[]) : null
-              setAcceptedRoles(nextAccepted)
-              // Switch to the least-privileged role the organization accepts when the chosen one is not
-              if (nextAccepted?.length && !nextAccepted.includes(form.getValues("role") ?? "")) {
-                const fallback = (["researcher", "advisor", "owner"] as const).find((role) =>
-                  nextAccepted.includes(role),
-                )
-                if (fallback) form.setValue("role", fallback)
-              }
+              setSelectedOrganization(
+                nextAccepted && item ? { acceptedRoles: nextAccepted, name: item.label } : null,
+              )
+              if (!nextAccepted?.length) return
+              // Preselect the organization's default role, otherwise keep the chosen role when it is
+              // accepted, otherwise take the least-privileged role the organization accepts
+              const defaultRole = item?.meta?.defaultFarmRole
+              const nextRole =
+                typeof defaultRole === "string" && nextAccepted.includes(defaultRole)
+                  ? defaultRole
+                  : nextAccepted.includes(form.getValues("role") ?? "")
+                    ? form.getValues("role")
+                    : (["researcher", "advisor", "owner"] as const).find((role) =>
+                        nextAccepted.includes(role),
+                      )
+              if (nextRole) form.setValue("role", nextRole as "owner" | "advisor" | "researcher")
             }}
             emptyMessage={(value) => {
               const typedEmail = value.trim().toLowerCase()
@@ -164,21 +169,20 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
             <Select
               value={selectedRole}
               name="role"
-              items={roleOptions}
+              items={FARM_ROLES}
               disabled={acceptsNoRoles}
               onValueChange={(value) =>
                 form.setValue("role", value as "owner" | "advisor" | "researcher")
               }
             >
-              <SelectTrigger className="ml-auto w-[150px]">
+              <SelectTrigger className="ml-auto w-[150px]" aria-label="Rol">
                 <SelectValue placeholder="Selecteer rol" />
               </SelectTrigger>
               <SelectContent>
-                {roleOptions.map((desc) => (
-                  <SelectItem key={desc.value} value={desc.value}>
-                    {desc.label}
-                  </SelectItem>
-                ))}
+                <FarmRoleSelectItems
+                  acceptedRoles={acceptedRoles}
+                  principalName={selectedOrganization?.name ?? null}
+                />
               </SelectContent>
             </Select>
             <Button

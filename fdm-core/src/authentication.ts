@@ -143,19 +143,30 @@ export function createFdmAuth(
                 required: false,
                 input: true,
               },
+              // Farm role that is preselected when a farm invites the organization (see toDefaultFarmRole)
+              defaultFarmRole: {
+                type: "string",
+                required: false,
+                input: true,
+              },
             },
           },
         },
         organizationHooks: {
           beforeUpdateOrganization: async ({ organization }) => {
-            assertValidAcceptedFarmRoles(organization)
+            assertValidFarmRoleSettings(organization)
             return { data: organization }
           },
           beforeCreateOrganization: async ({ organization }) => {
-            assertValidAcceptedFarmRoles(organization)
+            // A new organization accepts advisor and researcher, not owner, unless it chooses otherwise.
+            // Organizations created before this setting existed have null, which means all roles.
+            const acceptedFarmRoles = (organization as { acceptedFarmRoles?: string[] | null })
+              .acceptedFarmRoles ?? ["advisor", "researcher"]
+            assertValidFarmRoleSettings({ ...organization, acceptedFarmRoles })
             return {
               data: {
                 ...organization,
+                acceptedFarmRoles,
                 metadata: {
                   description: "",
                   ...organization.metadata,
@@ -446,21 +457,40 @@ function generateReadSafeOTP(): string {
 }
 
 /**
- * Rejects an organization create or update whose `acceptedFarmRoles` is not a list of farm roles.
- * Without this check a typo such as "Advisor" would be stored and silently mean "no roles".
+ * Rejects an organization create or update with invalid farm role settings. Without this check a
+ * typo such as "Advisor" would be stored and silently mean "no roles".
+ *
+ * `acceptedFarmRoles` must be a list of farm roles and `defaultFarmRole` a farm role. When both are
+ * in the request, the default must be one of the accepted roles. An update that only changes one
+ * of them is not compared with the stored value; a default that is no longer accepted is ignored
+ * when it is read (see `toDefaultFarmRole`).
  *
  * @param organization - The organization data of the request.
- * @throws {APIError} 400 when `acceptedFarmRoles` holds anything other than owner, advisor and researcher.
+ * @throws {APIError} 400 when a setting holds anything other than owner, advisor and researcher, or the default is not accepted.
  */
-function assertValidAcceptedFarmRoles(organization: object): void {
-  const accepted = (organization as { acceptedFarmRoles?: unknown }).acceptedFarmRoles
-  if (accepted === undefined || accepted === null) return
-  if (
-    !Array.isArray(accepted) ||
-    accepted.some((role) => !(roles as readonly unknown[]).includes(role))
-  ) {
+function assertValidFarmRoleSettings(organization: object): void {
+  const { acceptedFarmRoles: accepted, defaultFarmRole } = organization as {
+    acceptedFarmRoles?: unknown
+    defaultFarmRole?: unknown
+  }
+  const isRole = (value: unknown) => (roles as readonly unknown[]).includes(value)
+  if (accepted !== undefined && accepted !== null) {
+    if (!Array.isArray(accepted) || !accepted.every(isRole)) {
+      throw new APIError("BAD_REQUEST", {
+        message: "acceptedFarmRoles may only contain owner, advisor and researcher",
+      })
+    }
+  }
+  // An empty string means no default role (the auth library's text fields do not take null)
+  if (defaultFarmRole === undefined || defaultFarmRole === null || defaultFarmRole === "") return
+  if (!isRole(defaultFarmRole)) {
     throw new APIError("BAD_REQUEST", {
-      message: "acceptedFarmRoles may only contain owner, advisor and researcher",
+      message: "defaultFarmRole must be owner, advisor or researcher",
+    })
+  }
+  if (Array.isArray(accepted) && !accepted.includes(defaultFarmRole)) {
+    throw new APIError("BAD_REQUEST", {
+      message: "defaultFarmRole must be one of the accepted farm roles",
     })
   }
 }

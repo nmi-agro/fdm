@@ -19,22 +19,11 @@ import { useFetcher } from "react-router"
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select"
+import { Select, SelectContent, SelectTrigger, SelectValue } from "~/components/ui/select"
 import { Spinner } from "~/components/ui/spinner"
+import { FARM_ROLES, FarmRoleSelectItems } from "./farm-role-select-items"
 // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
 // import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
-
-export const FARM_ROLES = [
-  { value: "owner", label: "Eigenaar" },
-  { value: "advisor", label: "Adviseur" },
-  { value: "researcher", label: "Onderzoeker" },
-] as const
 
 // Define the props type based on usage in the original file
 type PrincipalRowProps = {
@@ -74,9 +63,6 @@ export const PrincipalRow = ({
 
   // Reflect the in-flight submission optimistically; fall back to the server value otherwise.
   const selectedRole = (fetcher.formData?.get("role") as typeof role | null) ?? role
-  const roleOptions = FARM_ROLES.filter(
-    (option) => option.value === role || acceptedFarmRoles.includes(option.value),
-  )
   const roleLabel = FARM_ROLES.find((option) => option.value === role)?.label ?? "Onbekend"
   const roleNoLongerAccepted = !acceptedFarmRoles.includes(role)
 
@@ -146,13 +132,13 @@ export const PrincipalRow = ({
           {/* Show spinner during submission */}
           {fetcher.state !== "idle" ? <Spinner /> : null}
 
-          {isPending || roleOptions.length === 1 ? (
+          {isPending ? (
             <Badge>{roleLabel}</Badge>
           ) : (
             <Select
               value={selectedRole}
               name="role"
-              items={roleOptions}
+              items={FARM_ROLES}
               onValueChange={(value) => {
                 if (typeof value !== "string") return
                 const formData = new FormData()
@@ -163,15 +149,15 @@ export const PrincipalRow = ({
               }}
               disabled={fetcher.state !== "idle"}
             >
-              <SelectTrigger className="ml-auto w-37.5">
+              <SelectTrigger className="ml-auto w-37.5" aria-label={`Rol van ${displayUserName}`}>
                 <SelectValue placeholder="Selecteer rol" />
               </SelectTrigger>
               <SelectContent>
-                {roleOptions.map((desc) => (
-                  <SelectItem key={desc.value} value={desc.value}>
-                    {desc.label}
-                  </SelectItem>
-                ))}
+                <FarmRoleSelectItems
+                  acceptedRoles={acceptedFarmRoles}
+                  keepRole={role}
+                  principalName={displayUserName}
+                />
               </SelectContent>
             </Select>
           )}

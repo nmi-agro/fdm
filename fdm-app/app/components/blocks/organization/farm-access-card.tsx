@@ -1,5 +1,5 @@
 import { NavLink, useFetcher } from "react-router"
-import { FARM_ROLES } from "~/components/blocks/access/principal-row"
+import { FARM_ROLES } from "~/components/blocks/access/farm-role-select-items"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,23 +21,8 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card"
-import { Checkbox } from "~/components/ui/checkbox"
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "~/components/ui/field"
 import { Spinner } from "~/components/ui/spinner"
-
-/** What a farm role means for the organization, shown next to each checkbox. */
-const ROLE_DESCRIPTIONS: Record<(typeof FARM_ROLES)[number]["value"], string> = {
-  owner: "Beheert het bedrijf en bepaalt wie er toegang heeft.",
-  advisor: "Kijkt mee en werkt mee aan de gegevens van het bedrijf.",
-  researcher: "Kijkt alleen mee met de gegevens van het bedrijf.",
-}
+import { AcceptedFarmRolesFields } from "./accepted-farm-roles-fields"
 
 type FarmWithUnacceptedRole = {
   b_id_farm: string
@@ -97,10 +82,12 @@ function GiveUpRoleButton({ farm }: { farm: FarmWithUnacceptedRole }) {
  */
 export function FarmAccessCard({
   acceptedFarmRoles,
+  defaultFarmRole,
   farmsWithUnacceptedRole,
   canModify,
 }: {
   acceptedFarmRoles: string[]
+  defaultFarmRole: string | null
   farmsWithUnacceptedRole: FarmWithUnacceptedRole[]
   canModify: boolean
 }) {
@@ -119,36 +106,17 @@ export function FarmAccessCard({
         </CardHeader>
         <CardContent className="space-y-6">
           <input type="hidden" name="intent" value="update_farm_access" />
-          <FieldSet disabled={!canModify || isSubmitting} className="gap-4">
-            <FieldLegend variant="label" className="mb-0">
-              Rollen die bedrijven je organisatie mogen geven
-            </FieldLegend>
-            <FieldDescription id="accepted-roles-none">
-              Zet je alle rollen uit, dan kunnen bedrijven je organisatie geen toegang meer geven.
-            </FieldDescription>
-            {FARM_ROLES.map((role) => (
-              <Field key={role.value} orientation="horizontal">
-                <Checkbox
-                  id={`accepted-role-${role.value}`}
-                  name={`role_${role.value}`}
-                  defaultChecked={acceptedFarmRoles.includes(role.value)}
-                  disabled={!canModify || isSubmitting}
-                  aria-describedby={`accepted-role-${role.value}-description`}
-                />
-                <FieldContent>
-                  <FieldLabel htmlFor={`accepted-role-${role.value}`}>{role.label}</FieldLabel>
-                  <FieldDescription id={`accepted-role-${role.value}-description`}>
-                    {ROLE_DESCRIPTIONS[role.value]}
-                  </FieldDescription>
-                </FieldContent>
-              </Field>
-            ))}
+          <AcceptedFarmRolesFields
+            defaultRoles={acceptedFarmRoles}
+            defaultFarmRole={defaultFarmRole}
+            disabled={!canModify || isSubmitting}
+          >
             {canModify ? null : (
               <p className="text-muted-foreground text-sm">
                 Alleen eigenaren en beheerders van de organisatie kunnen dit aanpassen.
               </p>
             )}
-          </FieldSet>
+          </AcceptedFarmRolesFields>
           {farmsWithUnacceptedRole.length > 0 ? (
             <div className="space-y-2">
               <p className="text-sm font-medium">Bedrijven met een rol die je niet meer aanneemt</p>

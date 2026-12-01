@@ -3,7 +3,7 @@ import type { FdmType } from "./fdm.types"
 import type { Principal } from "./principal.types"
 import * as authNSchema from "./db/schema-authn"
 import { handleError } from "./error"
-import { ALL_FARM_ROLES, toAcceptedFarmRoles } from "./organization"
+import { ALL_FARM_ROLES, toAcceptedFarmRoles, toDefaultFarmRole } from "./organization"
 
 /**
  * Retrieves details of a principal (either a user or an organization) by ID.
@@ -131,6 +131,7 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
           type: "user",
           isVerified: user.isVerified,
           acceptedFarmRoles: [...ALL_FARM_ROLES],
+          defaultFarmRole: null,
         })
       }
 
@@ -144,6 +145,7 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
           logo: authNSchema.organization.logo,
           metadata: authNSchema.organization.metadata,
           acceptedFarmRoles: authNSchema.organization.acceptedFarmRoles,
+          defaultFarmRole: authNSchema.organization.defaultFarmRole,
         })
         .from(authNSchema.organization)
         .where(inArray(authNSchema.organization.id, [...principalIdsSet]))
@@ -151,6 +153,7 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
 
       for (const organization of organizations) {
         const metadata = organization.metadata ? JSON.parse(organization.metadata) : null
+        const acceptedFarmRoles = toAcceptedFarmRoles(organization.acceptedFarmRoles)
 
         result.set(organization.id, {
           id: organization.id,
@@ -161,7 +164,8 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
           image: organization.logo,
           type: "organization",
           isVerified: metadata ? metadata.isVerified : false,
-          acceptedFarmRoles: toAcceptedFarmRoles(organization.acceptedFarmRoles),
+          acceptedFarmRoles,
+          defaultFarmRole: toDefaultFarmRole(organization.defaultFarmRole, acceptedFarmRoles),
         })
       }
 

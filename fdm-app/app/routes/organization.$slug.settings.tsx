@@ -13,7 +13,12 @@ import z from "zod"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { FarmAccessCard } from "~/components/blocks/organization/farm-access-card"
 import { OrganizationSettingsForm } from "~/components/blocks/organization/form"
-import { OrganizationInfoSchema } from "~/components/blocks/organization/schema"
+import {
+  AcceptedFarmRolesFormFields,
+  OrganizationInfoSchema,
+  parseAcceptedFarmRoles,
+  parseDefaultFarmRole,
+} from "~/components/blocks/organization/schema"
 import { detectExistingProfilePictureObjectKey } from "~/components/blocks/profile/detect-existing.server"
 import {
   ProfilePictureManager,
@@ -91,6 +96,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
       organization: organization,
       organizationEditPermission: organizationEditPermission,
       acceptedFarmRoles: principal?.acceptedFarmRoles ?? [],
+      defaultFarmRole: principal?.defaultFarmRole ?? null,
       farmsWithUnacceptedRole: farmsWithUnacceptedRole,
     }
   } catch (e) {
@@ -151,6 +157,7 @@ export default function OrganizationSettingsBlock() {
           // Remount per organization: the checkboxes are uncontrolled and keep their state otherwise
           key={loaderData.organization.id}
           acceptedFarmRoles={loaderData.acceptedFarmRoles}
+          defaultFarmRole={loaderData.defaultFarmRole}
           farmsWithUnacceptedRole={loaderData.farmsWithUnacceptedRole}
           canModify={loaderData.organizationEditPermission}
         />
@@ -163,12 +170,7 @@ const ActionSchema = z.discriminatedUnion("intent", [
   ProfilePictureSchema.extend({ intent: z.literal("update_profile_picture") }),
   OrganizationInfoSchema.extend({ intent: z.literal("update_organization_info") }),
   z.object({ intent: z.literal("delete_profile_picture") }),
-  z.object({
-    intent: z.literal("update_farm_access"),
-    role_owner: z.literal("on").optional(),
-    role_advisor: z.literal("on").optional(),
-    role_researcher: z.literal("on").optional(),
-  }),
+  z.object({ intent: z.literal("update_farm_access"), ...AcceptedFarmRolesFormFields }),
   z.object({ intent: z.literal("revoke_farm_role"), b_id_farm: z.string().min(1) }),
 ])
 
@@ -340,19 +342,15 @@ export async function action({ params, request }: Route.ActionArgs) {
     }
 
     if (actionSchemaResult.data.intent === "update_farm_access") {
-      const formValues = actionSchemaResult.data
-      const acceptedFarmRoles = [
-        formValues.role_owner ? "owner" : null,
-        formValues.role_advisor ? "advisor" : null,
-        formValues.role_researcher ? "researcher" : null,
-      ].filter((role): role is string => role !== null)
+      const acceptedFarmRoles = parseAcceptedFarmRoles(actionSchemaResult.data)
+      const defaultFarmRole = parseDefaultFarmRole(actionSchemaResult.data)
 
       // The auth library only lets owners and admins of the organization update it
       await auth.api.updateOrganization({
         headers: request.headers,
         body: {
           organizationId: currentOrganization.id,
-          data: { acceptedFarmRoles },
+          data: { acceptedFarmRoles, defaultFarmRole },
         },
       })
 

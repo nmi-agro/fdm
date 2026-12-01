@@ -31,6 +31,24 @@ export function toAcceptedFarmRoles(stored: string[] | null | undefined): Role[]
 }
 
 /**
+ * Turns the stored default farm role of an organization into the role a farm gets preselected
+ * when it invites the organization.
+ *
+ * The default only counts while the organization accepts that role. After the organization
+ * narrowed its accepted roles, a default it no longer accepts gives `null`, so the farm chooses.
+ *
+ * @param stored - The value of the `defaultFarmRole` column of the organization; `null` or an empty string means no default.
+ * @param accepted - The farm roles the organization accepts (see {@link toAcceptedFarmRoles}).
+ * @returns The default farm role, or `null` when there is none or it is not accepted.
+ */
+export function toDefaultFarmRole(
+  stored: string | null | undefined,
+  accepted: Role[],
+): Role | null {
+  return accepted.find((role) => role === stored) ?? null
+}
+
+/**
  * Reads the farm roles an organization accepts, or `undefined` when the principal is not an
  * organization. The row is read `FOR SHARE`, so a grant inside a transaction waits for a change of
  * the setting that is being saved at the same moment.

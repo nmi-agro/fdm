@@ -330,6 +330,13 @@
       "when": 1796116419127,
       "tag": "0046_mature_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796119724267,
+      "tag": "0047_magical_luckman",
+      "breakpoints": true
     }
   ]
 }
