@@ -97,9 +97,12 @@ export async function getReport(
   b_id_report: schema.reportsTypeSelect["b_id_report"],
 ): Promise<ReportWithOutput | undefined> {
   try {
-    // A report submitted for a data request whose end date of access passed is no longer shared
-    await expireSharings(fdm, { b_id_report })
     await checkPermission(fdm, "report", "read", b_id_report, principal_id, "getReport")
+    // A report submitted for a data request whose end date of access passed is no longer shared:
+    // when that ends a sharing now, the permission is checked again without it
+    if ((await expireSharings(fdm, { b_id_report })) > 0) {
+      await checkPermission(fdm, "report", "read", b_id_report, principal_id, "getReport")
+    }
 
     const found = await fdm
       .select({
@@ -177,8 +180,8 @@ export async function removeReport(
     await fdm.transaction(async (tx) => {
       // Sharing takes the farm lock too, so a report cannot be shared while it is removed
       await lockFarmOf(tx, { b_id_report })
-      await expireSharings(tx, { b_id_report })
       await checkPermission(tx, "report", "write", b_id_report, principal_id, "removeReport")
+      await expireSharings(tx, { b_id_report })
       if ((await getCurrentSharings(tx, { b_id_report })).length > 0) {
         throw new Error("Report is shared; withdraw it first")
       }

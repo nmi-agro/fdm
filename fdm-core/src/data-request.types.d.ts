@@ -1,4 +1,5 @@
 import type { MultiPolygon, Polygon } from "geojson"
+import type { ReceivedReport } from "./report-sharing.types"
 
 /**
  * What an organization asks in a data request ("uitvraag"): one report type for one or more
@@ -76,6 +77,45 @@ export interface DataRequestParticipation {
   b_request_version: number
   b_request_joined: Date
   b_request_leaved: Date | null
-  /** Whether the request changed since the farm accepted it; the farm then accepts it again before it submits. */
+  /** Whether the request changed since the farm accepted it. The changed version applies once the farm accepts it; until then it submits under the version it accepted. */
   changed: boolean
+}
+
+/** The organization that placed a data request, as a farm sees it. */
+export interface DataRequestOrganization {
+  b_id_organization: string
+  name: string
+  slug: string
+  /** Verified by the platform operator. */
+  isVerified: boolean
+}
+
+/** A data request as a farm sees it: without the KvK list. */
+export interface DataRequestForFarm {
+  request: DataRequest
+  organization: DataRequestOrganization
+  eligibility: DataRequestEligibility
+  /** How the farm takes part, or `null` when it never did. */
+  participation: DataRequestParticipation | null
+}
+
+/** A farm that takes part in a data request, as the organization sees it. */
+export interface DataRequestParticipant {
+  b_id_farm: string
+  b_name_farm: string | null
+  participation: DataRequestParticipation
+  /** The reports submitted for the request, including withdrawn, replaced and expired ones. */
+  submissions: (Pick<
+    ReceivedReport,
+    | "b_id_sharing"
+    | "b_report_year"
+    | "b_id_report"
+    | "b_report_date"
+    | "b_sharing_date"
+    | "b_unsharing_reason"
+    | "b_unsharing_date"
+  > & {
+    /** Submitted after the deadline of the version the farm had accepted then. */
+    afterDeadline: boolean
+  })[]
 }

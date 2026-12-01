@@ -39,8 +39,8 @@
     "build": "tsdown",
     "check-types": "tsc --noEmit",
     "preinstall": "npx only-allow pnpm",
-    "test": "dotenvx run --quiet --ignore=MISSING_ENV_FILE -- vitest run",
-    "test-coverage": "dotenvx run --quiet --ignore=MISSING_ENV_FILE -- vitest run --coverage",
+    "test": "vitest run",
+    "test-coverage": "vitest run --coverage",
     "watch": "vitest"
   },
   "dependencies": {
@@ -48,10 +48,8 @@
     "@nmi-agro/fdm-core": "workspace:^",
     "@nmi-agro/fdm-storage": "workspace:^",
     "@react-pdf/renderer": "^4.9.1",
-    "@turf/boolean-intersects": "^7.4.0",
     "@types/geojson": "^7946.0.16",
     "date-fns": "^4.4.0",
-    "drizzle-orm": "catalog:",
     "react": "^19.3.1",
     "zod": "catalog:"
   },
@@ -60,7 +58,6 @@
     "@types/node": "catalog:",
     "@types/react": "^19.3.3",
     "@vitest/coverage-v8": "catalog:",
-    "postgres": "^4.1.1",
     "tsdown": "catalog:",
     "typedoc": "catalog:",
     "typedoc-plugin-missing-exports": "catalog:",

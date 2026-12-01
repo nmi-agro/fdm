@@ -1,10 +1,34 @@
-import type { FdmType } from "@nmi-agro/fdm-core"
+/**
+ * Helpers for the tests of data requests: a connection to the test database, synthetic
+ * geometries, and users, organizations and farms seeded as the app does.
+ */
 import type { MultiPolygon, Polygon } from "geojson"
-import { addFarm, addField, createFdmAuth, createFdmServer, createId } from "@nmi-agro/fdm-core"
 import { sql } from "drizzle-orm"
-import { inject } from "vitest"
+import { expect, inject } from "vitest"
+import type { FdmType } from "./fdm.types"
+import { createFdmAuth } from "./authentication"
+import { addFarm } from "./farm"
+import { createFdmServer } from "./fdm-server"
+import { addField } from "./field"
+import { createId } from "./id"
 
-/** A connection to the test database of the `db` project. */
+/** Expects a rejection whose message, or the message of one of its causes, contains `text`. */
+export async function expectMessage(promise: Promise<unknown>, text: string): Promise<void> {
+  const error = await promise.then(
+    () => undefined,
+    (e: Error) => e,
+  )
+  expect(error).toBeDefined()
+  const messages: string[] = []
+  let current: unknown = error
+  while (current instanceof Error) {
+    messages.push(current.message)
+    current = current.cause
+  }
+  expect(messages.join(" | ")).toContain(text)
+}
+
+/** A connection to the test database. */
 export function createTestFdm(): FdmType {
   return createFdmServer(
     inject("host"),
@@ -31,7 +55,7 @@ export function square(lon: number, lat: number): Polygon {
   }
 }
 
-/** A multipolygon of a single square, see {@link square}. */
+/** A square region as a MultiPolygon, with its south-west corner at the given point (WGS84). */
 export function region(lon: number, lat: number, size = 0.05): MultiPolygon {
   return {
     type: "MultiPolygon",
@@ -49,7 +73,7 @@ export function region(lon: number, lat: number, size = 0.05): MultiPolygon {
   }
 }
 
-/** Seeds users and organizations through the auth library, as the app does. */
+/** Seeds users, organizations and farms. */
 export function createSeeder(fdm: FdmType) {
   const auth = createFdmAuth(fdm, undefined, undefined, undefined, true)
 

@@ -1,24 +1,21 @@
-import type { FdmType, ReportToAdd } from "@nmi-agro/fdm-core"
-import {
-  addFarmToGroup,
-  addReport,
-  createFarmGroup,
-  fdmSchema,
-  getFarmGroup,
-  getReport,
-} from "@nmi-agro/fdm-core"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { beforeEach, describe, expect, it } from "vitest"
-import { createSeeder, createTestFdm, square } from "../tests/db-helpers"
+import type { FdmType } from "./fdm.types"
+import type { ReportToAdd } from "./report.types"
 import {
+  createDataRequest,
   getDataRequestForFarm,
   joinDataRequest,
   leaveDataRequest,
   listDataRequestParticipants,
   listDataRequestsForFarm,
   submitReport,
-} from "./participation"
-import { createDataRequest, updateDataRequest } from "./requests"
+  updateDataRequest,
+} from "./data-request"
+import { createSeeder, createTestFdm, expectMessage, square } from "./data-request.test-helpers"
+import * as fdmSchema from "./db/schema"
+import { addFarmToGroup, createFarmGroup, getFarmGroup } from "./farm-group"
+import { addReport, getReport } from "./report"
 
 const DENIED = "Principal does not have permission to perform this action"
 
@@ -112,7 +109,8 @@ describe("taking part in a data request", () => {
     await expect(joinDataRequest(fdm, member, b_id_request, b_id_farm)).rejects.toThrow(DENIED)
 
     await joinDataRequest(fdm, farmer, b_id_request, b_id_farm)
-    await expect(joinDataRequest(fdm, farmer, b_id_request, b_id_farm)).rejects.toThrow(
+    await expectMessage(
+      joinDataRequest(fdm, farmer, b_id_request, b_id_farm),
       "The farm already takes part in this data request",
     )
     const b_id_report = await addReport(fdm, farmer, b_id_farm, reportOf(2026))
@@ -124,13 +122,15 @@ describe("taking part in a data request", () => {
   it("only accepts a report of the farm, of the requested type and year", async () => {
     await joinDataRequest(fdm, farmer, b_id_request, b_id_farm)
     const otherYear = await addReport(fdm, farmer, b_id_farm, reportOf(2025))
-    await expect(submitReport(fdm, farmer, b_id_request, b_id_farm, otherYear)).rejects.toThrow(
-      "The data request does not ask for this year",
+    await expectMessage(
+      submitReport(fdm, farmer, b_id_request, b_id_farm, otherYear),
+      "The data request does not ask for this report",
     )
 
     const otherFarm = (await seed.createFarm(farmer)).b_id_farm
     const ofOtherFarm = await addReport(fdm, farmer, otherFarm, reportOf(2026))
-    await expect(submitReport(fdm, farmer, b_id_request, b_id_farm, ofOtherFarm)).rejects.toThrow(
+    await expectMessage(
+      submitReport(fdm, farmer, b_id_request, b_id_farm, ofOtherFarm),
       "The report is not a report of this farm",
     )
   })
@@ -154,24 +154,49 @@ describe("taking part in a data request", () => {
     )
   })
 
-  it("asks the farm to accept a changed request again before it submits", async () => {
+  it("applies a changed request to the farm only once it accepts it", async () => {
     await joinDataRequest(fdm, farmer, b_id_request, b_id_farm)
     await updateDataRequest(fdm, admin, b_id_request, {
       ...definition,
-      b_request_purpose: "Monitoring and research",
+      b_request_years: [2027],
     })
     const b_id_report = await addReport(fdm, farmer, b_id_farm, reportOf(2026))
 
     const seen = await getDataRequestForFarm(fdm, farmer, b_id_request, b_id_farm)
     expect(seen.participation).toMatchObject({ active: true, changed: true, b_request_version: 1 })
-    await expect(submitReport(fdm, farmer, b_id_request, b_id_farm, b_id_report)).rejects.toThrow(
-      "The data request changed; accept it again before submitting",
-    )
-
-    await joinDataRequest(fdm, farmer, b_id_request, b_id_farm)
+    // Under the version it accepted, 2026 is still asked
     await expect(
       submitReport(fdm, farmer, b_id_request, b_id_farm, b_id_report),
     ).resolves.toBeDefined()
+
+    await joinDataRequest(fdm, farmer, b_id_request, b_id_farm)
+    const newer = await addReport(fdm, farmer, b_id_farm, reportOf(2026))
+    await expectMessage(
+      submitReport(fdm, farmer, b_id_request, b_id_farm, newer),
+      "The data request does not ask for this report",
+    )
+  })
+
+  it("does not let a later end date of access apply before the farm accepts it", async () => {
+    await setVersionDates(fdm, b_id_request, {
+      b_request_access_end: new Date(Date.now() + 86_400_000),
+    })
+    await joinDataRequest(fdm, farmer, b_id_request, b_id_farm)
+    const b_id_report = await addReport(fdm, farmer, b_id_farm, reportOf(2026))
+    await submitReport(fdm, farmer, b_id_request, b_id_farm, b_id_report)
+    // The organization drops the end date in a new version; the farm does not accept it
+    await updateDataRequest(fdm, admin, b_id_request, definition)
+    await fdm
+      .update(fdmSchema.dataRequestVersions)
+      .set({ b_request_access_end: new Date(Date.now() - 1000) })
+      .where(
+        and(
+          eq(fdmSchema.dataRequestVersions.b_id_request, b_id_request),
+          eq(fdmSchema.dataRequestVersions.b_request_version, 1),
+        ),
+      )
+
+    await expect(getReport(fdm, member, b_id_report)).rejects.toThrow(DENIED)
   })
 
   it("can be ended by either side; submitted reports stay shared", async () => {
@@ -185,7 +210,8 @@ describe("taking part in a data request", () => {
     await expect(getReport(fdm, member, b_id_report)).resolves.toBeDefined()
     const [participant] = await listDataRequestParticipants(fdm, member, b_id_request)
     expect(participant.participation.active).toBe(false)
-    await expect(leaveDataRequest(fdm, farmer, b_id_request, b_id_farm)).rejects.toThrow(
+    await expectMessage(
+      leaveDataRequest(fdm, farmer, b_id_request, b_id_farm),
       "The farm does not take part in this data request",
     )
   })
@@ -216,10 +242,16 @@ describe("taking part in a data request", () => {
     expect(participant.submissions).toEqual([
       expect.objectContaining({ b_id_report: null, b_unsharing_reason: "expired" }),
     ])
-    // A closed request is not offered to new farms
+    // Nothing can be submitted any more, and a closed request is not offered to new farms
+    const later = await addReport(fdm, farmer, b_id_farm, reportOf(2026))
+    await expectMessage(
+      submitReport(fdm, farmer, b_id_request, b_id_farm, later),
+      "The end date of access of this data request has passed",
+    )
     const newcomer = await seed.createUser("newcomer")
     const newFarm = (await seed.createFarm(newcomer, [square(5.61, 51.91)])).b_id_farm
-    await expect(joinDataRequest(fdm, newcomer, b_id_request, newFarm)).rejects.toThrow(
+    await expectMessage(
+      joinDataRequest(fdm, newcomer, b_id_request, newFarm),
       "Data request not found",
     )
   })

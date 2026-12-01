@@ -15,7 +15,7 @@ import { getFarms } from "./farm"
 import { lockFarm } from "./farm-scope"
 import { createId } from "./id"
 import { assertOrganizationMember } from "./organization"
-import { getCurrentSharings } from "./report-sharing"
+import { expireSharings, getCurrentSharings } from "./report-sharing"
 
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
 
@@ -186,6 +186,7 @@ async function getLinkOfFarm(
   if (organizationRole.length > 0) {
     return "role"
   }
+  await expireSharings(tx, { b_id_farm, b_id_organization })
   const shared = await getCurrentSharings(tx, { b_id_farm, b_id_organization })
   if (shared.length > 0) {
     return "report"
@@ -246,52 +247,6 @@ async function takesPartInDataRequest(
     }
   }
   return lastJoined.size > 0
-}
-
-/**
- * Ends the memberships of a farm in the groups of an organization when nothing links the farm to
- * the organization any more: no role on the farm, no current report of it and no data request it
- * takes part in. Call it after a farm stopped taking part in a data request.
- *
- * @param fdm The FDM instance providing the connection to the database.
- * @param principal_id A member of the organization, or a principal that may share the farm.
- * @param b_id_organization The organization.
- * @param b_id_farm The farm.
- *
- * @alpha
- */
-export async function leaveFarmGroupsWhenUnlinked(
-  fdm: FdmType,
-  principal_id: string,
-  b_id_organization: string,
-  b_id_farm: string,
-): Promise<void> {
-  try {
-    await fdm.transaction(async (tx: FdmType) => {
-      await lockFarm(tx, b_id_farm)
-      const isMember = await assertOrganizationMember(tx, principal_id, b_id_organization).then(
-        () => true,
-        () => false,
-      )
-      if (!isMember) {
-        await checkPermission(
-          tx,
-          "farm",
-          "share",
-          b_id_farm,
-          principal_id,
-          "leaveFarmGroupsWhenUnlinked",
-        )
-      }
-      await leaveGroupsWhenUnlinked(tx, b_id_organization, b_id_farm)
-    })
-  } catch (err) {
-    throw handleError(err, "Exception for leaveFarmGroupsWhenUnlinked", {
-      principal_id,
-      b_id_organization,
-      b_id_farm,
-    })
-  }
 }
 
 /**

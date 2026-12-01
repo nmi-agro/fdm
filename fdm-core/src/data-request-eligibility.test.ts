@@ -1,10 +1,17 @@
-import type { FdmType } from "@nmi-agro/fdm-core"
-import { addCultivation, addHerd, enableAnimalCategoryCatalogue } from "@nmi-agro/fdm-core"
 import { beforeAll, describe, expect, it } from "vitest"
-import { createSeeder, createTestFdm, region, square } from "../tests/db-helpers"
-import { checkEligibility } from "./eligibility"
-import { getDataRequestForFarm, listDataRequestsForFarm } from "./participation"
-import { createDataRequest } from "./requests"
+import type { FdmType } from "./fdm.types"
+import { enableAnimalCategoryCatalogue } from "./catalogues"
+import { addCultivation } from "./cultivation"
+import { createDataRequest, getDataRequestForFarm, listDataRequestsForFarm } from "./data-request"
+import { checkEligibility } from "./data-request-eligibility"
+import {
+  createSeeder,
+  createTestFdm,
+  expectMessage,
+  region,
+  square,
+} from "./data-request.test-helpers"
+import { addHerd } from "./herd"
 
 const base = {
   b_request_title: "Doelgroep",
@@ -133,9 +140,10 @@ describe("eligibility for a data request", () => {
     expect(forOther.open.some((entry) => entry.request.b_id_organization === organization)).toBe(
       false,
     )
-    await expect(
+    await expectMessage(
       getDataRequestForFarm(fdm, other, offered?.request.b_id_request ?? "", notFitting),
-    ).rejects.toThrow("Data request not found")
+      "Data request not found",
+    )
   })
 
   it("is only for users who may read the farm", async () => {

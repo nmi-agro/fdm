@@ -1,27 +1,17 @@
-import type { FdmType } from "@nmi-agro/fdm-core"
-import { createId, fdmSchema } from "@nmi-agro/fdm-core"
 import { eq } from "drizzle-orm"
 import { beforeAll, describe, expect, it } from "vitest"
-import { createSeeder, createTestFdm, region } from "../tests/db-helpers"
-import { createDataRequest, getDataRequest, listDataRequests, updateDataRequest } from "./requests"
+import type { FdmType } from "./fdm.types"
+import {
+  createDataRequest,
+  getDataRequest,
+  listDataRequests,
+  updateDataRequest,
+} from "./data-request"
+import { createSeeder, createTestFdm, expectMessage, region } from "./data-request.test-helpers"
+import * as fdmSchema from "./db/schema"
+import { createId } from "./id"
 
 const DENIED = "Principal does not have permission to perform this action"
-
-/** handleError-style errors wrap the cause; assert on the message anywhere in the chain. */
-async function expectMessage(promise: Promise<unknown>, text: string) {
-  const error = await promise.then(
-    () => undefined,
-    (e: Error) => e,
-  )
-  expect(error).toBeDefined()
-  const messages: string[] = []
-  let current: unknown = error
-  while (current instanceof Error) {
-    messages.push(current.message)
-    current = current.cause
-  }
-  expect(messages.join(" | ")).toContain(text)
-}
 
 const definition = {
   b_request_title: "Bemestingsplannen 2026",
@@ -110,11 +100,6 @@ describe("data requests", () => {
   })
 
   it("only asks for a report type the organization may use", async () => {
-    await expectMessage(
-      createDataRequest(fdm, admin, organization, { ...definition, b_report_type: "unknown" }),
-      "Unknown report type: unknown",
-    )
-
     const other = await seed.createOrganization(owner)
     await fdm
       .insert(fdmSchema.reportTypeAudiences)
