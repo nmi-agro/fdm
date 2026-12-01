@@ -44,7 +44,10 @@ jobs:
       - name: Publish Snapshot
         if: github.ref == 'refs/heads/development'
         run: |
-          echo "//npm.pkg.github.com/:_authToken=\${NODE_AUTH_TOKEN}" >> .npmrc
+          # pnpm does not expand env vars in the repository .npmrc, so write the token to the user config
+          echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
+          # Look up published versions on GitHub Packages, not npmjs (set after install: rvo-connector comes from npmjs)
+          echo "@nmi-agro:registry=https://npm.pkg.github.com" >> ~/.npmrc
           pnpm changeset version --snapshot
           pnpm changeset publish --tag development
         env:
@@ -69,7 +72,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         shell: bash
         run: |
-          echo "//npm.pkg.github.com/:_authToken=\${NODE_AUTH_TOKEN}" >> .npmrc
+          # pnpm does not expand env vars in the repository .npmrc, so write the token to the user config
+          echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
+          # Look up published versions on GitHub Packages, not npmjs (set after install: rvo-connector comes from npmjs)
+          echo "@nmi-agro:registry=https://npm.pkg.github.com" >> ~/.npmrc
           # Build packages
           pnpm build --filter="!@nmi-agro/fdm-app"
 
