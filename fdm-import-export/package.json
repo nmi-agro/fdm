@@ -1,0 +1,60 @@
+{
+  "name": "@nmi-agro/fdm-import-export",
+  "version": "0.4.0",
+  "private": false,
+  "description": "Utility package for farm imports from the legacy portal",
+  "homepage": "https://svenvw.github.io/fdm/",
+  "bugs": "https://github.com/nmi-agro/fdm/issues/new",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nmi-agro/fdm.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "scripts": {
+    "coverage": "dotenvx run -- vitest run --coverage",
+    "document": "npx typedoc src --plugin typedoc-plugin-missing-exports",
+    "dotenvx": "dotenvx",
+    "build": "dotenvx run -- tsdown",
+    "check-types": "tsc --noEmit",
+    "preinstall": "npx only-allow pnpm",
+    "preview": "vite preview",
+    "test": "dotenvx run -- vitest run",
+    "test-coverage": "dotenvx run -- vitest run --coverage",
+    "watch": "dotenvx run -- vitest"
+  },
+  "dependencies": {
+    "postgres": "^4.1.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@dotenvx/dotenvx": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "tsdown": "catalog:",
+    "typedoc": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "packageManager": "pnpm@12.8.1"
+}

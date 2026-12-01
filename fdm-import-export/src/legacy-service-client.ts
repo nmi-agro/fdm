@@ -1,0 +1,3 @@
+const legacyExportServiceClient = {
+  request: fetch,
+}

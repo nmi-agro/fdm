@@ -15,6 +15,7 @@ coverage:
           - fdm-storage
           - fdm-reports
           - fdm-helpdesk
+          - fdm-import-export
       # fdm-app: the patch coverage is reported, but does not fail a pull request while the
       # app's test coverage is being built up.
       fdm-app:
