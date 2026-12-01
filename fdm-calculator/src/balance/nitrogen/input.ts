@@ -14,7 +14,6 @@ import {
   getFertilizersFromCatalogues,
   getField,
   getFields,
-  getHarvests,
   getHarvestsForFarm,
 } from "@nmi-agro/fdm-core"
 import Decimal from "decimal.js"
@@ -77,11 +76,16 @@ async function collectInputForNitrogenBalanceForFarm(
         const field = farmFields[0]
         const cultivations = await getCultivations(tx, principal_id, field.b_id, timeframe)
 
-        const harvestPromises = cultivations.map(async (cultivation) => {
-          return await getHarvests(tx, principal_id, cultivation.b_lu, timeframe)
-        })
-        const harvestArrays = await Promise.all(harvestPromises)
-        const harvests = harvestArrays.flat()
+        // One read for the harvests of all cultivations, instead of one per cultivation
+        const harvestsByCultivation = await getHarvestsForFarm(
+          tx,
+          principal_id,
+          field.b_id_farm,
+          timeframe,
+        )
+        const harvests = cultivations.flatMap(
+          (cultivation) => harvestsByCultivation.get(cultivation.b_lu) ?? [],
+        )
         const harvestsFiltered = harvests.filter((harvest) => harvest.b_lu !== undefined)
 
         const currentSoilData = await getCurrentSoilData(tx, principal_id, field.b_id, timeframe)
