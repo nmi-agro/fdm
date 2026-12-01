@@ -21,6 +21,7 @@ import Decimal from "decimal.js"
 import type { FieldInput, NitrogenBalanceInput } from "./types"
 import { getFdmPublicDataUrl } from "../../shared/public-data-url"
 import { handleInputCollectionError } from "../shared/errors"
+import { assertPreloadedFieldData, type PreloadedFieldData } from "../shared/field-data"
 import { calculateAllFieldsNitrogenSupplyByDeposition } from "./supply/deposition"
 
 type FieldInputWithoutDeposition = Omit<FieldInput, "depositionSupply">
@@ -54,83 +55,103 @@ async function collectInputForNitrogenBalanceForFarm(
   b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
   timeframe: Timeframe,
   b_id?: fdmSchema.fieldsTypeSelect["b_id"],
+  preloaded?: PreloadedFieldData,
 ): Promise<FieldInput[]> {
   try {
-    // Step 1: Fetch all DB data in a single transaction
-    const dbResult: {
+    // Step 1: Use the records the caller already read, or fetch all DB data in a single transaction
+    type DbResult = {
       farmFields: Awaited<ReturnType<typeof getFields>>
       fieldData: FieldInputWithoutDeposition[]
-    } = await fdm.transaction(async (tx: typeof fdm) => {
-      let farmFields: Awaited<ReturnType<typeof getFields>>
-      if (b_id) {
-        const field = await getField(tx, principal_id, b_id)
-        if (!field) {
-          throw new Error(`Field not found: ${String(b_id)}`)
-        }
-        farmFields = [field]
-      } else {
-        farmFields = await getFields(tx, principal_id, b_id_farm, timeframe)
-      }
-
-      if (b_id) {
-        // Single-field path
-        const field = farmFields[0]
-        const cultivations = await getCultivations(tx, principal_id, field.b_id, timeframe)
-
-        const harvestPromises = cultivations.map(async (cultivation) => {
-          return await getHarvests(tx, principal_id, cultivation.b_lu, timeframe)
-        })
-        const harvestArrays = await Promise.all(harvestPromises)
-        const harvests = harvestArrays.flat()
-        const harvestsFiltered = harvests.filter((harvest) => harvest.b_lu !== undefined)
-
-        const currentSoilData = await getCurrentSoilData(tx, principal_id, field.b_id, timeframe)
-
-        const fertilizerApplications = await getFertilizerApplications(
-          tx,
-          principal_id,
-          field.b_id,
-          timeframe,
-        )
-
-        return {
-          farmFields,
+    }
+    const dbResult: DbResult = preloaded
+      ? {
+          farmFields: [preloaded.field],
           fieldData: [
             {
-              field,
-              cultivations,
-              harvests: harvestsFiltered,
-              fertilizerApplications,
-              currentSoilData,
+              field: preloaded.field,
+              cultivations: preloaded.cultivations,
+              harvests: preloaded.harvests.filter((harvest) => harvest.b_lu !== undefined),
+              fertilizerApplications: preloaded.fertilizerApplications,
+              currentSoilData: preloaded.currentSoilData,
             },
           ],
         }
-      }
-
-      // Farm-level path: fetch all data per farm in parallel
-      const [cultivationsByField, soilByField, fertAppsByField, harvestsByField] =
-        await Promise.all([
-          getCultivationsForFarm(tx, principal_id, b_id_farm, timeframe),
-          getCurrentSoilDataForFarm(tx, principal_id, b_id_farm, timeframe),
-          getFertilizerApplicationsForFarm(tx, principal_id, b_id_farm, timeframe),
-          getHarvestsForFarm(tx, principal_id, b_id_farm, timeframe),
-        ])
-
-      return {
-        farmFields,
-        fieldData: farmFields.map((field) => {
-          const cultivations = cultivationsByField.get(field.b_id) ?? []
-          const harvests = cultivations.flatMap((c) => harvestsByField.get(c.b_lu) ?? [])
-          return {
-            field,
-            cultivations,
-            harvests,
-            fertilizerApplications: fertAppsByField.get(field.b_id) ?? [],
-            currentSoilData: soilByField.get(field.b_id) ?? [],
+      : await fdm.transaction(async (tx: typeof fdm): Promise<DbResult> => {
+          let farmFields: Awaited<ReturnType<typeof getFields>>
+          if (b_id) {
+            const field = await getField(tx, principal_id, b_id)
+            if (!field) {
+              throw new Error(`Field not found: ${String(b_id)}`)
+            }
+            farmFields = [field]
+          } else {
+            farmFields = await getFields(tx, principal_id, b_id_farm, timeframe)
           }
-        }),
-      }
-    })
+
+          if (b_id) {
+            // Single-field path
+            const field = farmFields[0]
+            const cultivations = await getCultivations(tx, principal_id, field.b_id, timeframe)
+
+            const harvestPromises = cultivations.map(async (cultivation) => {
+              return await getHarvests(tx, principal_id, cultivation.b_lu, timeframe)
+            })
+            const harvestArrays = await Promise.all(harvestPromises)
+            const harvests = harvestArrays.flat()
+            const harvestsFiltered = harvests.filter((harvest) => harvest.b_lu !== undefined)
+
+            const currentSoilData = await getCurrentSoilData(
+              tx,
+              principal_id,
+              field.b_id,
+              timeframe,
+            )
+
+            const fertilizerApplications = await getFertilizerApplications(
+              tx,
+              principal_id,
+              field.b_id,
+              timeframe,
+            )
+
+            return {
+              farmFields,
+              fieldData: [
+                {
+                  field,
+                  cultivations,
+                  harvests: harvestsFiltered,
+                  fertilizerApplications,
+                  currentSoilData,
+                },
+              ],
+            }
+          }
+
+          // Farm-level path: fetch all data per farm in parallel
+          const [cultivationsByField, soilByField, fertAppsByField, harvestsByField] =
+            await Promise.all([
+              getCultivationsForFarm(tx, principal_id, b_id_farm, timeframe),
+              getCurrentSoilDataForFarm(tx, principal_id, b_id_farm, timeframe),
+              getFertilizerApplicationsForFarm(tx, principal_id, b_id_farm, timeframe),
+              getHarvestsForFarm(tx, principal_id, b_id_farm, timeframe),
+            ])
+
+          return {
+            farmFields,
+            fieldData: farmFields.map((field) => {
+              const cultivations = cultivationsByField.get(field.b_id) ?? []
+              const harvests = cultivations.flatMap((c) => harvestsByField.get(c.b_lu) ?? [])
+              return {
+                field,
+                cultivations,
+                harvests,
+                fertilizerApplications: fertAppsByField.get(field.b_id) ?? [],
+                currentSoilData: soilByField.get(field.b_id) ?? [],
+              }
+            }),
+          }
+        })
 
     // Step 2: Fetch deposition data OUTSIDE the transaction.
     // This is pure HTTP + in-memory raster reads (no DB needed),
@@ -274,8 +295,12 @@ export async function collectInputForNitrogenBalanceForFarms(
  * @param b_id_farm - The ID of the farm for which to collect the nitrogen balance input.
  * @param timeframe - The timeframe for which to collect the data.
  * @param b_id - Optional. If provided, the data collection will be limited to this specific field ID. Otherwise, data for all fields in the farm will be collected.
+ * @param options - `fieldData`: the records of field `b_id` that the caller already read for the
+ *   same principal and timeframe (type `PreloadedFieldData`); they are used instead of
+ *   reading them again. Only the catalogues of the farm are then read.
  * @returns A promise that resolves with a `NitrogenBalanceInput` object containing all the necessary data.
- * @throws {Error} - Throws an error if data collection or processing fails.
+ * @throws {Error} - Throws an error if data collection or processing fails, or if `fieldData` is
+ *   given without `b_id` or for another field.
  *
  * @alpha
  */
@@ -285,8 +310,12 @@ export async function collectInputForNitrogenBalance(
   b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
   timeframe: Timeframe,
   b_id?: fdmSchema.fieldsTypeSelect["b_id"],
+  options: { fieldData?: PreloadedFieldData } = {},
 ): Promise<NitrogenBalanceInput> {
   try {
+    if (options.fieldData) {
+      assertPreloadedFieldData(options.fieldData, b_id)
+    }
     return await fdm.transaction(async (tx) => {
       if (!timeframe.start || !timeframe.end) {
         throw new Error("Timeframe start and end must be provided for nitrogen balance calculation")
@@ -299,6 +328,7 @@ export async function collectInputForNitrogenBalance(
         b_id_farm,
         timeframe,
         b_id,
+        options.fieldData,
       )
       return {
         b_id_farm,

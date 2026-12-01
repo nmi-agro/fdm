@@ -67,6 +67,7 @@ export {
   collectInputForPhosphateBalanceForFarms,
 } from "./balance/phosphate/input"
 export type { PhosphateInputOptions } from "./balance/phosphate/input"
+export type { PreloadedFieldData } from "./balance/shared/field-data"
 export {
   assessPhosphateStatus,
   PHOSPHATE_STATUS_RULES,

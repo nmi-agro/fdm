@@ -17,6 +17,7 @@ import {
 } from "@nmi-agro/fdm-core"
 import type { FieldInput, OrganicMatterBalanceInput } from "./types"
 import { handleInputCollectionError } from "../shared/errors"
+import { assertPreloadedFieldData, type PreloadedFieldData } from "../shared/field-data"
 
 /**
  * Collects all necessary input data from an FDM instance to calculate the organic matter balance of a single farm.
@@ -49,7 +50,19 @@ async function collectInputForOrganicMatterBalanceForFarm(
   b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
   timeframe: Timeframe,
   b_id?: fdmSchema.fieldsTypeSelect["b_id"],
+  preloaded?: PreloadedFieldData,
 ): Promise<FieldInput[]> {
+  if (preloaded) {
+    // The caller already read the records of this field
+    return [
+      {
+        field: preloaded.field,
+        cultivations: preloaded.cultivations,
+        fertilizerApplications: preloaded.fertilizerApplications,
+        currentSoilData: preloaded.currentSoilData,
+      },
+    ]
+  }
   try {
     // All data fetching is wrapped in a single database transaction to ensure consistency.
     return await fdm.transaction(async (tx: FdmType) => {
@@ -265,8 +278,12 @@ export async function collectInputForOrganicMatterBalanceForFarms(
  * @param b_id_farm - The unique identifier for the farm.
  * @param timeframe - The time period (start and end dates) for which to collect the data.
  * @param b_id - Optional. If provided, the data collection will be limited to this specific field ID. Otherwise, data for all fields in the farm will be collected.
+ * @param options - `fieldData`: the records of field `b_id` that the caller already read for the
+ *   same principal and timeframe (type `PreloadedFieldData`); they are used instead of
+ *   reading them again. Only the catalogues of the farm are then read.
  * @returns A promise that resolves with a single `OrganicMatterBalanceInput` object containing all the structured data for the calculation.
- * @throws {Error} Throws an error if any of the database queries fail or if a specified field is not found.
+ * @throws {Error} Throws an error if any of the database queries fail, if a specified field is not
+ *   found, or if `fieldData` is given without `b_id` or for another field.
  *
  * @alpha
  */
@@ -276,8 +293,12 @@ export async function collectInputForOrganicMatterBalance(
   b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
   timeframe: Timeframe,
   b_id?: fdmSchema.fieldsTypeSelect["b_id"],
+  options: { fieldData?: PreloadedFieldData } = {},
 ) {
   try {
+    if (options.fieldData) {
+      assertPreloadedFieldData(options.fieldData, b_id)
+    }
     return await fdm.transaction(async (tx: FdmType) => {
       const cultivationDetails = await getCultivationsFromCatalogue(tx, principal_id, b_id_farm)
       const fertilizerDetails = await getFertilizersFromCatalogue(tx, principal_id, b_id_farm)
@@ -287,6 +308,7 @@ export async function collectInputForOrganicMatterBalance(
         b_id_farm,
         timeframe,
         b_id,
+        options.fieldData,
       )
       return {
         b_id_farm,

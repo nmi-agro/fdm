@@ -512,6 +512,84 @@ describe("collectInputForNitrogenBalance", () => {
     expect(mockedGetCurrentSoilDataForFarm).not.toHaveBeenCalled()
     expect(mockedGetFertilizerApplicationsForFarm).not.toHaveBeenCalled()
   })
+
+  it("uses preloaded field data instead of reading the field again", async () => {
+    const {
+      mockFieldsData,
+      mockCultivationsData,
+      mockHarvestsData,
+      mockFertilizerApplicationsData,
+      mockFertilizerDetailsData,
+      mockCultivationDetailsData,
+      mockDepositionSupplyMap,
+    } = createMockData()
+    const singleField = mockFieldsData[0]
+
+    mockedGetFertilizersFromCatalogue.mockResolvedValue(mockFertilizerDetailsData as any)
+    mockedGetCultivationsFromCatalogue.mockResolvedValue(mockCultivationDetailsData as any)
+    mockedCalculateAllFieldsNitrogenSupplyByDeposition.mockResolvedValue(mockDepositionSupplyMap)
+
+    const result = await collectInputForNitrogenBalance(
+      mockFdm,
+      principal_id,
+      b_id_farm,
+      timeframe,
+      singleField.b_id,
+      {
+        fieldData: {
+          field: singleField as any,
+          cultivations: mockCultivationsData as any,
+          harvests: mockHarvestsData as any,
+          fertilizerApplications: mockFertilizerApplicationsData as any,
+          currentSoilData: mockCurrentSoilData,
+        },
+      },
+    )
+
+    expect(result.fields).toHaveLength(1)
+    expect(result.fields[0].field).toBe(singleField)
+    expect(result.fields[0].cultivations).toBe(mockCultivationsData)
+    expect(result.fields[0].harvests).toEqual(mockHarvestsData)
+    expect(result.fields[0].fertilizerApplications).toBe(mockFertilizerApplicationsData)
+    expect(result.fields[0].currentSoilData).toBe(mockCurrentSoilData)
+    expect(result.fields[0].depositionSupply).toBe(mockDepositionSupplyMap.get(singleField.b_id))
+    expect(mockedCalculateAllFieldsNitrogenSupplyByDeposition).toHaveBeenCalledWith(
+      [singleField],
+      timeframe,
+      expect.anything(),
+    )
+    // The catalogues are still read, the field records are not
+    expect(mockedGetCultivationsFromCatalogue).toHaveBeenCalled()
+    expect(mockedGetFertilizersFromCatalogue).toHaveBeenCalled()
+    expect(mockedGetField).not.toHaveBeenCalled()
+    expect(mockedGetCultivations).not.toHaveBeenCalled()
+    expect(mockedGetHarvests).not.toHaveBeenCalled()
+    expect(mockedGetCurrentSoilData).not.toHaveBeenCalled()
+    expect(mockedGetFertilizerApplications).not.toHaveBeenCalled()
+  })
+
+  it("refuses preloaded field data of another field or without a field", async () => {
+    const { mockFieldsData, mockCultivationsData } = createMockData()
+    const fieldData = {
+      field: mockFieldsData[0] as any,
+      cultivations: mockCultivationsData as any,
+      harvests: [],
+      fertilizerApplications: [],
+      currentSoilData: mockCurrentSoilData,
+    }
+
+    await expect(
+      collectInputForNitrogenBalance(mockFdm, principal_id, b_id_farm, timeframe, "field-2", {
+        fieldData,
+      }),
+    ).rejects.toThrow()
+    await expect(
+      collectInputForNitrogenBalance(mockFdm, principal_id, b_id_farm, timeframe, undefined, {
+        fieldData,
+      }),
+    ).rejects.toThrow()
+    expect(mockedGetCultivationsFromCatalogue).not.toHaveBeenCalled()
+  })
 })
 
 describe("collectInputForNitrogenBalanceForFarms", () => {

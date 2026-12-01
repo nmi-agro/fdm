@@ -315,6 +315,67 @@ describe("collectInputForOrganicMatterBalance", () => {
     expect(result).toHaveProperty("timeFrame")
     expect(result.fertilizerDetails[0].p_id_catalogue).toBe("fert-cat-1")
   })
+
+  it("uses preloaded field data instead of reading the field again", async () => {
+    vi.restoreAllMocks()
+    const { mockFertilizerApplicationsData, mockFertilizerDetailsData, mockCultivationsData } =
+      createMockData()
+    const field = { b_id: "field1" }
+    const currentSoilData = currentSoilDataFixture({ a_som_loi: 3 })
+    const getField = vi.spyOn(fdmCore, "getField")
+    const getCultivations = vi.spyOn(fdmCore, "getCultivations")
+    const getCurrentSoilData = vi.spyOn(fdmCore, "getCurrentSoilData")
+    const getFertilizerApplications = vi.spyOn(fdmCore, "getFertilizerApplications")
+    vi.spyOn(fdmCore, "getFertilizersFromCatalogue").mockResolvedValue(
+      mockFertilizerDetailsData as any,
+    )
+    vi.spyOn(fdmCore, "getCultivationsFromCatalogue").mockResolvedValue([] as any)
+
+    const result = await collectInputForOrganicMatterBalance(
+      mockFdm,
+      principal_id,
+      b_id_farm,
+      timeframe,
+      "field1",
+      {
+        fieldData: {
+          field: field as any,
+          cultivations: mockCultivationsData as any,
+          harvests: [],
+          fertilizerApplications: mockFertilizerApplicationsData as any,
+          currentSoilData,
+        },
+      },
+    )
+
+    expect(result.fields).toEqual([
+      {
+        field,
+        cultivations: mockCultivationsData,
+        fertilizerApplications: mockFertilizerApplicationsData,
+        currentSoilData,
+      },
+    ])
+    expect(getField).not.toHaveBeenCalled()
+    expect(getCultivations).not.toHaveBeenCalled()
+    expect(getCurrentSoilData).not.toHaveBeenCalled()
+    expect(getFertilizerApplications).not.toHaveBeenCalled()
+  })
+
+  it("refuses preloaded field data of another field", async () => {
+    const fieldData = {
+      field: { b_id: "field1" } as any,
+      cultivations: [],
+      harvests: [],
+      fertilizerApplications: [],
+      currentSoilData: [],
+    }
+    await expect(
+      collectInputForOrganicMatterBalance(mockFdm, principal_id, b_id_farm, timeframe, "field2", {
+        fieldData,
+      }),
+    ).rejects.toThrow()
+  })
 })
 
 describe("collectInputForOrganicMatterBalanceForFarms", () => {
