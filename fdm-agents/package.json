@@ -17,6 +17,9 @@
       "import": "./dist/index.js"
     }
   },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
   "scripts": {
     "build": "tsdown",
     "check-types": "tsc --noEmit",
