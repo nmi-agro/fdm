@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@langchain/core": "^1.5.1",
-    "@langchain/google-genai": "^2.3.7",
+    "@langchain/google": "^0.2.17",
     "@langchain/langgraph": "^1.7.5",
     "@nmi-agro/fdm-calculator": "workspace:^",
     "@nmi-agro/fdm-core": "workspace:^",

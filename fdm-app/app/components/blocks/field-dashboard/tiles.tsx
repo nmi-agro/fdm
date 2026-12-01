@@ -35,6 +35,8 @@ import { Badge } from "~/components/ui/badge"
 import { buttonVariants } from "~/components/ui/button"
 import { Separator } from "~/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "~/components/ui/tooltip"
+import { getTimeframe, isSupportedYear } from "~/lib/calendar"
+import { getFieldAvailability } from "~/lib/field-availability"
 import { getScoreDotClass, getScoreTextClass } from "~/lib/indicators"
 import { Dialog, DialogTrigger } from "../../ui/dialog"
 import {
@@ -364,6 +366,9 @@ export function FieldDashboardCultivationHistoryTile({ dashboard, tile }: FieldD
                 <FieldDashboardCultivationHistoryList
                   history={history}
                   selectedYear={dashboard.calendar}
+                  b_id_farm={dashboard.b_id_farm}
+                  b_id={dashboard.b_id}
+                  field={dashboard.field}
                 />
               </FieldDashboardTile>
             ),
@@ -377,9 +382,15 @@ export function FieldDashboardCultivationHistoryTile({ dashboard, tile }: FieldD
 function FieldDashboardCultivationHistoryList({
   history,
   selectedYear,
+  b_id_farm,
+  b_id,
+  field,
 }: {
   history: FieldDashboardCultivationHistoryEntry[]
   selectedYear: string
+  b_id_farm: string
+  b_id: string
+  field: { b_start: Date | string | null; b_end: Date | string | null }
 }) {
   const selectedYearNumber = Number(selectedYear)
 
@@ -388,17 +399,20 @@ function FieldDashboardCultivationHistoryList({
       <div className="relative pl-1">
         {history.map((entry, index) => {
           const isSelectedYear = entry.year === selectedYearNumber
+          // A year with a cultivation registered in the app opens this field in that year, but only
+          // when the field is in use that year: a cultivation can start before the field does.
+          // BRP years have no field in the app, so they are shown without a link.
+          const yearHref =
+            entry.source === "fdm" &&
+            !isSelectedYear &&
+            isSupportedYear(entry.year) &&
+            getFieldAvailability(field, getTimeframe({ calendar: String(entry.year) })) === null
+              ? `/farm/${b_id_farm}/${entry.year}/field/${b_id}`
+              : undefined
+          const rowClassName = "flex min-w-0 flex-1 items-start space-x-4"
 
-          return (
-            <div
-              key={`${entry.year}-${entry.b_lu_catalogue}`}
-              className="group relative flex items-start space-x-4 pb-6 last:pb-0"
-            >
-              {/* Timeline line */}
-              {index !== history.length - 1 && (
-                <div className="bg-border group-hover:bg-primary/30 absolute top-10 left-4.75 h-full w-0.5 transition-colors" />
-              )}
-
+          const row = (
+            <>
               {/* Dot */}
               <div className="bg-background relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
                 <div
@@ -424,7 +438,14 @@ function FieldDashboardCultivationHistoryList({
               {/* Content */}
               <div className="min-w-0 flex-1 py-1">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="truncate font-semibold">{entry.b_lu_name ?? "Onbekend gewas"}</p>
+                  <p
+                    className={cn(
+                      "truncate font-semibold",
+                      yearHref && "underline-offset-2 group-hover/row:underline",
+                    )}
+                  >
+                    {entry.b_lu_name ?? "Onbekend gewas"}
+                  </p>
                   <Badge variant="secondary" className="shrink-0">
                     {entry.source === "nmi" ? "BRP" : "Ingevuld"}
                   </Badge>
@@ -445,7 +466,41 @@ function FieldDashboardCultivationHistoryList({
                     </span>
                   ) : null}
                 </span>
+                {yearHref ? (
+                  <span className="sr-only">Bekijk dit perceel in {entry.year}</span>
+                ) : null}
               </div>
+            </>
+          )
+
+          return (
+            <div
+              key={`${entry.year}-${entry.b_lu_catalogue}`}
+              className="group relative flex items-start pb-6 last:pb-0"
+            >
+              {/* Timeline line */}
+              {index !== history.length - 1 && (
+                <div
+                  className={cn(
+                    "bg-border absolute top-10 left-4.75 h-full w-0.5 transition-colors",
+                    yearHref && "group-hover:bg-primary/30",
+                  )}
+                />
+              )}
+
+              {yearHref ? (
+                <Link
+                  to={yearHref}
+                  className={cn(
+                    rowClassName,
+                    "group/row focus-visible:ring-ring -m-1 rounded-md p-1 outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                  )}
+                >
+                  {row}
+                </Link>
+              ) : (
+                <div className={rowClassName}>{row}</div>
+              )}
             </div>
           )
         })}

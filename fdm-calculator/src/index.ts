@@ -286,6 +286,8 @@ export type {
   NutrientDoseAndAdvice,
 } from "./nutrient-advice/aggregate"
 export { aggregateNutrientAdviceToFarmLevel } from "./nutrient-advice/aggregate"
+export { classifyYieldClass, selectCutAdviceForYield } from "./nutrient-advice/cuts"
+export type { CutAdviceForYield, GrasslandCut } from "./nutrient-advice/cuts"
 export type {
   NutrientAdvice,
   NutrientAdviceCut,

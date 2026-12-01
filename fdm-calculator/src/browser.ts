@@ -47,6 +47,8 @@ export type {
   YearsClass,
 } from "./balance/phosphate/types"
 export { calculateDose } from "./doses/calculate-dose"
+export { classifyYieldClass, selectCutAdviceForYield } from "./nutrient-advice/cuts"
+export type { CutAdviceForYield, GrasslandCut } from "./nutrient-advice/cuts"
 export type { Dose } from "./doses/d"
 export type {
   AggregatedNormFillingsToFarmLevel,
