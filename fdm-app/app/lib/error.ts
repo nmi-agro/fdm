@@ -575,7 +575,7 @@ export async function handleActionError(error: unknown) {
     console.warn("Farm role not accepted by the organization:", error)
     return dataWithWarning(
       null,
-      "Deze organisatie neemt deze rol niet (meer) aan. Kies een andere rol.",
+      "Deze organisatie neemt deze rol niet (meer) aan. Kies een andere rol, of laat de organisatie de rol aanzetten bij Instellingen > Toegang van bedrijven.",
     )
   }
 

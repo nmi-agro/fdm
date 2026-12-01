@@ -1,5 +1,16 @@
 import { NavLink, useFetcher } from "react-router"
 import { FARM_ROLES } from "~/components/blocks/access/principal-row"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "~/components/ui/alert-dialog"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import {
@@ -32,6 +43,52 @@ type FarmWithUnacceptedRole = {
   b_id_farm: string
   b_name_farm: string | null
   role: string
+}
+
+function roleLabel(role: string) {
+  return FARM_ROLES.find((option) => option.value === role)?.label ?? role
+}
+
+/** Lets an admin give up the organization's role on one farm, after a confirmation. */
+function GiveUpRoleButton({ farm }: { farm: FarmWithUnacceptedRole }) {
+  const fetcher = useFetcher()
+  const isSubmitting = fetcher.state !== "idle"
+  const farmName = farm.b_name_farm ?? "dit bedrijf"
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger
+        render={
+          <Button type="button" variant="outline" size="sm" disabled={isSubmitting}>
+            {isSubmitting && <Spinner />}
+            <span>Rol opgeven</span>
+          </Button>
+        }
+      />
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{`Rol bij ${farmName} opgeven?`}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {`Je organisatie verliest de rol ${roleLabel(farm.role)} en ziet ${farmName} niet meer. Wil je later weer toegang, dan moet de eigenaar je organisatie opnieuw uitnodigen.`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Annuleren</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() =>
+              void fetcher.submit(
+                { intent: "revoke_farm_role", b_id_farm: farm.b_id_farm },
+                { method: "post" },
+              )
+            }
+          >
+            Rol opgeven
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
 }
 
 /**
@@ -107,14 +164,16 @@ export function FarmAccessCard({
                     >
                       {farm.b_name_farm ?? "Onbekend bedrijf"}
                     </NavLink>
-                    <Badge>
-                      {FARM_ROLES.find((role) => role.value === farm.role)?.label ?? farm.role}
-                    </Badge>
+                    <div className="flex items-center gap-3">
+                      <Badge>{roleLabel(farm.role)}</Badge>
+                      {canModify ? <GiveUpRoleButton farm={farm} /> : null}
+                    </div>
                   </li>
                 ))}
               </ul>
               <p className="text-muted-foreground text-sm">
-                Vraag de eigenaar van het bedrijf om de rol aan te passen of te verwijderen.
+                Geef de rol op, of vraag de eigenaar van het bedrijf om je organisatie een andere
+                rol te geven.
               </p>
             </div>
           ) : null}

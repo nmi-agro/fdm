@@ -20,7 +20,7 @@ import { handleError } from "./error"
 import { removeField } from "./field"
 import { createId } from "./id"
 import { createInvitation, listPendingInvitationsForPrincipal } from "./invitation"
-import { toAcceptedFarmRoles } from "./organization"
+import { ALL_FARM_ROLES, assertOrganizationMember } from "./organization"
 import { getPrincipals, identifyPrincipal } from "./principal"
 
 /**
@@ -535,6 +535,46 @@ export async function revokePrincipalFromFarm(
 }
 
 /**
+ * Lets an organization give up its own role on a farm.
+ *
+ * The farm owner manages roles with {@link revokePrincipalFromFarm}. This function is for the
+ * other side: an organization that no longer wants a role, for example after it narrowed the farm
+ * roles it accepts. Only owners and admins of the organization may do this, and only while the
+ * farm keeps at least one other owner.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param principal_id - The user giving up the role. Must be an owner or admin of the organization.
+ * @param organization_id - The organization whose role on the farm ends.
+ * @param b_id_farm - The farm.
+ * @throws {Error} If the principal is not an owner or admin of the organization, or the organization would leave the farm without an owner.
+ *
+ * @alpha
+ */
+export async function revokeOrganizationFromFarm(
+  fdm: FdmType,
+  principal_id: string,
+  organization_id: string,
+  b_id_farm: schema.farmsTypeInsert["b_id_farm"],
+): Promise<void> {
+  try {
+    return await fdm.transaction(async (tx) => {
+      await assertOrganizationMember(tx, principal_id, organization_id, ["owner", "admin"])
+      await revokePrincipal(tx, "farm", b_id_farm, organization_id)
+
+      const owners = await listPrincipalsForResource(tx, "farm", b_id_farm)
+      if (!owners.some((x) => x.role === "owner")) {
+        throw new Error("Farm should have at least 1 owner")
+      }
+    })
+  } catch (err) {
+    throw handleError(err, "Exception for revokeOrganizationFromFarm", {
+      organization_id,
+      b_id_farm,
+    })
+  }
+}
+
+/**
  * Lists all principals (users or organizations) associated with a specific farm.
  *
  * This function checks if the acting principal has 'read' permission on the farm, then retrieves a list of all principals that have any role on the farm.
@@ -602,7 +642,7 @@ export async function listPrincipalsForFarm(
           image: details?.image ?? null,
           type: details?.type ?? "user",
           isVerified: details?.isVerified ?? false,
-          acceptedFarmRoles: details?.acceptedFarmRoles ?? toAcceptedFarmRoles(null),
+          acceptedFarmRoles: details?.acceptedFarmRoles ?? [...ALL_FARM_ROLES],
           email: details?.email ?? null,
           role: p.role,
           status: "active" as const,
@@ -623,7 +663,7 @@ export async function listPrincipalsForFarm(
               image: details?.image ?? null,
               type: details?.type ?? "user",
               isVerified: details?.isVerified ?? false,
-              acceptedFarmRoles: details?.acceptedFarmRoles ?? toAcceptedFarmRoles(null),
+              acceptedFarmRoles: details?.acceptedFarmRoles ?? [...ALL_FARM_ROLES],
               email: details?.email ?? null,
               role: invitation.role,
               status: "pending" as const,
@@ -643,7 +683,7 @@ export async function listPrincipalsForFarm(
             image: null,
             type: "user" as const,
             isVerified: false,
-            acceptedFarmRoles: toAcceptedFarmRoles(null),
+            acceptedFarmRoles: [...ALL_FARM_ROLES],
             role: invitation.role,
             status: "pending" as const,
             invitation_id: invitation.invitation_id,

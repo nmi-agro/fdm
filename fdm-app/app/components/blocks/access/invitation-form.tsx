@@ -2,6 +2,7 @@ import type { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { User, Users } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
+import { useWatch } from "react-hook-form"
 import { Form, useNavigation, useSubmit } from "react-router"
 import { RemixFormProvider, useRemixForm } from "remix-hook-form"
 import isEmail from "validator/lib/isEmail"
@@ -43,8 +44,10 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
   const wasSubmitting = useRef(false)
   const formRef = useRef<HTMLFormElement>(null)
   const [selectedValue, setSelectedValue] = useState<string>("")
-  // Farm roles the selected organization accepts; null when no organization is selected
-  const [acceptedRoles, setAcceptedRoles] = useState<string[] | null>(null)
+  // Farm roles the selected organization accepts; null when no organization is selected.
+  // Derived from the selection, so clearing the selection after a submit also clears it.
+  const [acceptedRolesOfSelection, setAcceptedRoles] = useState<string[] | null>(null)
+  const acceptedRoles = selectedValue ? acceptedRolesOfSelection : null
   const roleOptions = FARM_ROLES.filter(
     (option) => acceptedRoles === null || acceptedRoles.includes(option.value),
   )
@@ -70,13 +73,14 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
     },
   })
 
+  const selectedRole = useWatch({ control: form.control, name: "role" })
+
   // Reset form and autocomplete input when submission completes
   const formGetValues = form.getValues
   const formReset = form.reset
   useEffect(() => {
     if (wasSubmitting.current && navigation.state === "idle") {
       setSelectedValue("")
-      setAcceptedRoles(null)
       formReset({ role: formGetValues("role"), intent: "invite_user" })
     }
     wasSubmitting.current = navigation.state !== "idle"
@@ -158,7 +162,7 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
           />
           <div className="flex items-center justify-end space-x-2">
             <Select
-              value={form.watch("role")}
+              value={selectedRole}
               name="role"
               items={roleOptions}
               disabled={acceptsNoRoles}

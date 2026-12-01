@@ -138,6 +138,7 @@ export {
   listPendingInvitationsForUser,
   listPrincipalsForFarm,
   removeFarm,
+  revokeOrganizationFromFarm,
   revokePrincipalFromFarm,
   updateFarm,
   updateRoleOfInvitationForFarm,

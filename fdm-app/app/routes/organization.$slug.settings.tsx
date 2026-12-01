@@ -1,4 +1,8 @@
-import { getPrincipal, listFarmsWithUnacceptedRole } from "@nmi-agro/fdm-core"
+import {
+  getPrincipal,
+  listFarmsWithUnacceptedRole,
+  revokeOrganizationFromFarm,
+} from "@nmi-agro/fdm-core"
 import { FileUpload, parseFormData } from "@remix-run/form-data-parser"
 import imageSize from "image-size"
 import { Building } from "lucide-react"
@@ -144,6 +148,8 @@ export default function OrganizationSettingsBlock() {
       </div>
       <div className="px-4 pb-8 md:px-8">
         <FarmAccessCard
+          // Remount per organization: the checkboxes are uncontrolled and keep their state otherwise
+          key={loaderData.organization.id}
           acceptedFarmRoles={loaderData.acceptedFarmRoles}
           farmsWithUnacceptedRole={loaderData.farmsWithUnacceptedRole}
           canModify={loaderData.organizationEditPermission}
@@ -163,6 +169,7 @@ const ActionSchema = z.discriminatedUnion("intent", [
     role_advisor: z.literal("on").optional(),
     role_researcher: z.literal("on").optional(),
   }),
+  z.object({ intent: z.literal("revoke_farm_role"), b_id_farm: z.string().min(1) }),
 ])
 
 export async function action({ params, request }: Route.ActionArgs) {
@@ -355,6 +362,17 @@ export async function action({ params, request }: Route.ActionArgs) {
             ? "Bedrijven kunnen je organisatie geen toegang meer geven."
             : "De toegang van bedrijven is bijgewerkt.",
       })
+    }
+
+    if (actionSchemaResult.data.intent === "revoke_farm_role") {
+      // fdm-core checks that the user is an owner or admin of the organization
+      await revokeOrganizationFromFarm(
+        fdm,
+        session.principal_id,
+        currentOrganization.id,
+        actionSchemaResult.data.b_id_farm,
+      )
+      return dataWithSuccess(null, { message: "De rol bij dit bedrijf is opgegeven." })
     }
 
     throw data("Ongeldige actie", { status: 400 })

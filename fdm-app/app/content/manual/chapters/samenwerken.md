@@ -68,7 +68,7 @@ Met een rol bij een bedrijf ziet je organisatie alle gegevens van dat bedrijf, e
 2. Zet onder **Toegang van bedrijven** de rollen aan die je organisatie aanneemt. Zet je ze allemaal uit, dan kunnen bedrijven je organisatie geen toegang meer geven.
 3. Klik op **Opslaan**.
 
-Rollen die je organisatie al heeft, blijven staan. De bedrijven waar je organisatie een rol heeft die ze niet meer aanneemt, staan onder de rollen. Vraag de eigenaar van zo'n bedrijf om de rol aan te passen of te verwijderen. Een uitnodiging voor een rol die je organisatie niet meer aanneemt, kun je niet accepteren.
+Rollen die je organisatie al heeft, blijven staan. De bedrijven waar je organisatie een rol heeft die ze niet meer aanneemt, staan onder de rollen. Wil je zo'n rol niet houden, klik dan op **Rol opgeven**; je organisatie ziet het bedrijf daarna niet meer. Is je organisatie de enige eigenaar van het bedrijf, dan kan dat niet. Je kunt de eigenaar van het bedrijf ook vragen je organisatie een andere rol te geven. Een uitnodiging voor een rol die je organisatie niet meer aanneemt, kun je niet accepteren.
 
 Alleen eigenaren en beheerders van de organisatie kunnen dit aanpassen.
 

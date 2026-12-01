@@ -7,6 +7,8 @@ import {
   addFarm,
   grantRoleToFarm,
   listPrincipalsForFarm,
+  revokeOrganizationFromFarm,
+  revokePrincipalFromFarm,
   updateRoleOfPrincipalAtFarm,
 } from "./farm"
 import { createFdmServer } from "./fdm-server"
@@ -99,7 +101,8 @@ describe("accepted farm roles of an organization", () => {
     const id = createId()
     await fdm.insert(authNSchema.user).values({
       id,
-      name: `user-${id}`,
+      // Not "user-…": lookupPrincipal tests search names for "User" with a limit
+      name: `farmrole-${id}`,
       email: `${id.toLowerCase()}@example.com`,
       emailVerified: true,
     })
@@ -276,6 +279,68 @@ describe("accepted farm roles of an organization", () => {
     const farms = await listFarmsWithUnacceptedRole(fdm, admin, organization.id)
 
     expect(farms.map((farm) => [farm.b_id_farm, farm.role])).toEqual([[farmAdvisor, "advisor"]])
+  })
+
+  /** Gives the organization an active farm role through an accepted invitation. */
+  const giveOrganizationFarmRole = async (
+    owner: string,
+    admin: string,
+    organization: { id: string; slug: string },
+    farm: string,
+    role: Role,
+  ) => {
+    await grantRoleToFarm(fdm, owner, organization.slug, farm, role)
+    const pending = (await listPrincipalsForFarm(fdm, owner, farm)).find(
+      (p) => p.id === organization.id,
+    )
+    await acceptInvitation(fdm, pending?.invitation_id ?? "", admin)
+  }
+
+  it("lets an organization admin give up the farm role of the organization", async () => {
+    const owner = await createUser()
+    const admin = await createUser()
+    const organization = await createOrganization(null)
+    await addMember(organization.id, admin, "admin")
+    const farm = await createFarmOfUser(owner)
+    await giveOrganizationFarmRole(owner, admin, organization, farm, "advisor")
+    await setAcceptedFarmRoles(organization.id, ["researcher"])
+
+    await revokeOrganizationFromFarm(fdm, admin, organization.id, farm)
+
+    expect(await listFarmsWithUnacceptedRole(fdm, admin, organization.id)).toEqual([])
+    const principals = await listPrincipalsForFarm(fdm, owner, farm)
+    expect(principals.some((p) => p.id === organization.id)).toBe(false)
+  })
+
+  it("rejects giving up the farm role of the organization for a plain member", async () => {
+    const owner = await createUser()
+    const admin = await createUser()
+    const member = await createUser()
+    const organization = await createOrganization(null)
+    await addMember(organization.id, admin, "admin")
+    await addMember(organization.id, member, "member")
+    const farm = await createFarmOfUser(owner)
+    await giveOrganizationFarmRole(owner, admin, organization, farm, "advisor")
+
+    await expectRejectionWith(
+      revokeOrganizationFromFarm(fdm, member, organization.id, farm),
+      "Principal does not have permission to perform this action",
+    )
+  })
+
+  it("rejects giving up the farm role when the organization is the only owner of the farm", async () => {
+    const owner = await createUser()
+    const admin = await createUser()
+    const organization = await createOrganization(null)
+    await addMember(organization.id, admin, "admin")
+    const farm = await createFarmOfUser(owner)
+    await giveOrganizationFarmRole(owner, admin, organization, farm, "owner")
+    await revokePrincipalFromFarm(fdm, owner, `${owner.toLowerCase()}@example.com`, farm)
+
+    await expectRejectionWith(
+      revokeOrganizationFromFarm(fdm, admin, organization.id, farm),
+      "Farm should have at least 1 owner",
+    )
   })
 
   it("rejects listing the farms with an unaccepted role for a non-member", async () => {

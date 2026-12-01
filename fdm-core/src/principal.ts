@@ -3,7 +3,7 @@ import type { FdmType } from "./fdm.types"
 import type { Principal } from "./principal.types"
 import * as authNSchema from "./db/schema-authn"
 import { handleError } from "./error"
-import { toAcceptedFarmRoles } from "./organization"
+import { ALL_FARM_ROLES, toAcceptedFarmRoles } from "./organization"
 
 /**
  * Retrieves details of a principal (either a user or an organization) by ID.
@@ -130,7 +130,7 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
           image: user.image,
           type: "user",
           isVerified: user.isVerified,
-          acceptedFarmRoles: toAcceptedFarmRoles(null),
+          acceptedFarmRoles: [...ALL_FARM_ROLES],
         })
       }
 

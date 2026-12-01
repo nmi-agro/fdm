@@ -40,7 +40,7 @@ A role on a farm also makes the organization responsible for the data it can see
 
 - The setting is the `acceptedFarmRoles` column of the `organization` table, an additional field of the auth library that admins update like the name or logo. `null` means every farm role, so organizations that never changed it behave as before; an empty list means none.
 - `createInvitation`, `grantRole` and `updateRole` reject a farm role the target organization does not accept, with the message `Organization does not accept this farm role`. Because accepting an invitation calls `grantRole`, a pending invitation for a role that is no longer accepted cannot be accepted. Roles on the organization's own resources, such as its farm groups, are not checked.
-- Narrowing the setting does not change existing roles. `listFarmsWithUnacceptedRole` lists the farms on which the organization still holds a farm role it no longer accepts, for members of the organization.
+- Narrowing the setting does not change existing roles. `listFarmsWithUnacceptedRole` lists the farms on which the organization still holds a farm role it no longer accepts, for members of the organization. Owners and admins of the organization can give up such a role with `revokeOrganizationFromFarm`, as long as the farm keeps another owner.
 - `getPrincipals` and `lookupPrincipal` return the accepted roles of each principal as `acceptedFarmRoles`. Users accept every role.
 
 ## User Management

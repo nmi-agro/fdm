@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull } from "drizzle-orm"
 import type { Role } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
 import * as schema from "./db/schema"
@@ -6,15 +6,21 @@ import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
 
-/** The farm roles an organization accepts when it has not chosen any. */
-const ALL_FARM_ROLES: readonly Role[] = ["owner", "advisor", "researcher"]
+const PERMISSION_DENIED = "Principal does not have permission to perform this action"
+
+/**
+ * Every farm role, in the order owner, advisor, researcher. This is also what an organization
+ * accepts when it never chose. Kept here rather than imported from `authorization.ts`, which
+ * imports this module.
+ */
+export const ALL_FARM_ROLES: readonly Role[] = ["owner", "advisor", "researcher"]
 
 /**
  * Turns the stored setting of an organization into the list of farm roles it accepts.
  *
  * A missing setting (`null`) means the organization accepts every farm role, so organizations that
  * never changed the setting keep working as before. An empty list means the organization accepts no
- * farm role and only receives reports.
+ * farm role. Unknown values are ignored.
  *
  * @param stored - The value of the `acceptedFarmRoles` column of the organization.
  * @returns The farm roles the organization accepts, in the order owner, advisor, researcher.
@@ -22,6 +28,25 @@ const ALL_FARM_ROLES: readonly Role[] = ["owner", "advisor", "researcher"]
 export function toAcceptedFarmRoles(stored: string[] | null | undefined): Role[] {
   if (stored === null || stored === undefined) return [...ALL_FARM_ROLES]
   return ALL_FARM_ROLES.filter((role) => stored.includes(role))
+}
+
+/**
+ * Reads the farm roles an organization accepts, or `undefined` when the principal is not an
+ * organization. The row is read `FOR SHARE`, so a grant inside a transaction waits for a change of
+ * the setting that is being saved at the same moment.
+ */
+async function getAcceptedFarmRolesOfOrganization(
+  fdm: FdmType,
+  organization_id: string,
+): Promise<Role[] | undefined> {
+  const organizations = await fdm
+    .select({ acceptedFarmRoles: authNSchema.organization.acceptedFarmRoles })
+    .from(authNSchema.organization)
+    .where(eq(authNSchema.organization.id, organization_id))
+    .limit(1)
+    .for("share")
+  if (organizations.length === 0) return undefined
+  return toAcceptedFarmRoles(organizations[0].acceptedFarmRoles)
 }
 
 /**
@@ -41,14 +66,42 @@ export async function assertFarmRoleAccepted(
   target_id: string,
   role: Role,
 ): Promise<void> {
-  const organizations = await fdm
-    .select({ acceptedFarmRoles: authNSchema.organization.acceptedFarmRoles })
-    .from(authNSchema.organization)
-    .where(eq(authNSchema.organization.id, target_id))
-    .limit(1)
-  if (organizations.length === 0) return
-  if (!toAcceptedFarmRoles(organizations[0].acceptedFarmRoles).includes(role)) {
+  const accepted = await getAcceptedFarmRolesOfOrganization(fdm, target_id)
+  if (accepted !== undefined && !accepted.includes(role)) {
     throw new Error("Organization does not accept this farm role")
+  }
+}
+
+/**
+ * Throws when the principal is not a member of the organization, or, when `memberRoles` is given,
+ * has none of those roles in it.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param principal_id - The user to check.
+ * @param organization_id - The organization.
+ * @param memberRoles - Optional roles in the organization the user must have, such as `["owner", "admin"]`.
+ * @throws {Error} "Principal does not have permission to perform this action" when the check fails.
+ * @internal
+ */
+export async function assertOrganizationMember(
+  fdm: FdmType,
+  principal_id: string,
+  organization_id: string,
+  memberRoles?: string[],
+): Promise<void> {
+  const member = await fdm
+    .select({ id: authNSchema.member.id })
+    .from(authNSchema.member)
+    .where(
+      and(
+        eq(authNSchema.member.organizationId, organization_id),
+        eq(authNSchema.member.userId, principal_id),
+        memberRoles ? inArray(authNSchema.member.role, memberRoles) : undefined,
+      ),
+    )
+    .limit(1)
+  if (member.length === 0) {
+    throw new Error(PERMISSION_DENIED)
   }
 }
 
@@ -75,7 +128,7 @@ export async function listOrganizationRolesOfUser(
 ): Promise<Map<string, string[]>> {
   try {
     if (principal_id !== user_id) {
-      throw new Error("Principal does not have permission to perform this action")
+      throw new Error(PERMISSION_DENIED)
     }
 
     const memberships: { organizationId: string; role: string }[] = await fdm
@@ -100,7 +153,8 @@ export async function listOrganizationRolesOfUser(
  * Lists the farms on which an organization holds a farm role that it no longer accepts.
  *
  * Narrowing the accepted farm roles of an organization leaves its existing roles in place. This
- * list lets the organization find those farms, so it can give up the roles it no longer wants.
+ * list lets the organization find those farms, so its admins can give up the roles it no longer
+ * wants with {@link revokeOrganizationFromFarm}.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - The user making the request. Must be a member of the organization.
@@ -116,26 +170,10 @@ export async function listFarmsWithUnacceptedRole(
   organization_id: string,
 ): Promise<{ b_id_farm: string; b_name_farm: string | null; role: Role }[]> {
   try {
-    const membership = await fdm
-      .select({ id: authNSchema.member.id })
-      .from(authNSchema.member)
-      .where(
-        and(
-          eq(authNSchema.member.organizationId, organization_id),
-          eq(authNSchema.member.userId, principal_id),
-        ),
-      )
-      .limit(1)
-    if (membership.length === 0) {
-      throw new Error("Principal does not have permission to perform this action")
-    }
-
-    const organizations = await fdm
-      .select({ acceptedFarmRoles: authNSchema.organization.acceptedFarmRoles })
-      .from(authNSchema.organization)
-      .where(eq(authNSchema.organization.id, organization_id))
-      .limit(1)
-    const accepted = toAcceptedFarmRoles(organizations[0]?.acceptedFarmRoles)
+    await assertOrganizationMember(fdm, principal_id, organization_id)
+    const accepted = (await getAcceptedFarmRolesOfOrganization(fdm, organization_id)) ?? [
+      ...ALL_FARM_ROLES,
+    ]
 
     const rows = await fdm
       .select({

@@ -137,7 +137,7 @@ export function createFdmAuth(
         schema: {
           organization: {
             additionalFields: {
-              // Farm roles the organization accepts; null means all roles (see getAcceptedFarmRoles)
+              // Farm roles the organization accepts; null means all roles (see toAcceptedFarmRoles)
               acceptedFarmRoles: {
                 type: "string[]",
                 required: false,
@@ -148,20 +148,11 @@ export function createFdmAuth(
         },
         organizationHooks: {
           beforeUpdateOrganization: async ({ organization }) => {
-            const accepted = (organization as { acceptedFarmRoles?: unknown }).acceptedFarmRoles
-            if (accepted !== undefined && accepted !== null) {
-              if (
-                !Array.isArray(accepted) ||
-                accepted.some((role) => !(roles as readonly unknown[]).includes(role))
-              ) {
-                throw new APIError("BAD_REQUEST", {
-                  message: "acceptedFarmRoles may only contain owner, advisor and researcher",
-                })
-              }
-            }
+            assertValidAcceptedFarmRoles(organization)
             return { data: organization }
           },
           beforeCreateOrganization: async ({ organization }) => {
+            assertValidAcceptedFarmRoles(organization)
             return {
               data: {
                 ...organization,
@@ -452,4 +443,24 @@ const generateCodeWithNanoId = customAlphabet(ALPHABET, 6)
  */
 function generateReadSafeOTP(): string {
   return generateCodeWithNanoId()
+}
+
+/**
+ * Rejects an organization create or update whose `acceptedFarmRoles` is not a list of farm roles.
+ * Without this check a typo such as "Advisor" would be stored and silently mean "no roles".
+ *
+ * @param organization - The organization data of the request.
+ * @throws {APIError} 400 when `acceptedFarmRoles` holds anything other than owner, advisor and researcher.
+ */
+function assertValidAcceptedFarmRoles(organization: object): void {
+  const accepted = (organization as { acceptedFarmRoles?: unknown }).acceptedFarmRoles
+  if (accepted === undefined || accepted === null) return
+  if (
+    !Array.isArray(accepted) ||
+    accepted.some((role) => !(roles as readonly unknown[]).includes(role))
+  ) {
+    throw new APIError("BAD_REQUEST", {
+      message: "acceptedFarmRoles may only contain owner, advisor and researcher",
+    })
+  }
 }

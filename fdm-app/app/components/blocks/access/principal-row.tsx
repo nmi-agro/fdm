@@ -123,13 +123,15 @@ export const PrincipalRow = ({
               </p>
             ) : (
               <p className="text-muted-foreground text-sm">
-                {type === "user"
-                  ? "Gebruiker"
-                  : type === "organization"
-                    ? roleNoLongerAccepted
-                      ? "Organisatie · neemt deze rol niet meer aan"
-                      : "Organisatie"
-                    : "Onbekend"}
+                <span key={`${type}-${roleNoLongerAccepted}`}>
+                  {type === "user"
+                    ? "Gebruiker"
+                    : type === "organization"
+                      ? roleNoLongerAccepted
+                        ? "Organisatie · neemt deze rol niet meer aan"
+                        : "Organisatie"
+                      : "Onbekend"}
+                </span>
               </p>
             )}
           </div>
