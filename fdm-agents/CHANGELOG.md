@@ -1,5 +1,11 @@
 # @nmi-agro/fdm-agents
 
+## 0.7.3
+
+### Patch Changes
+
+- [#1023](https://github.com/nmi-agro/fdm/pull/1023) [`95f1871`](https://github.com/nmi-agro/fdm/commit/95f1871a72bfb43b8b0d904065706207327a1f8c) Thanks [@SvenVw](https://github.com/SvenVw)! - The package now publishes to GitHub Packages, like the other FDM packages. It had no registry configured, so a release tried to publish it to the public npm registry and failed.
+
 ## 0.7.2
 
 ### Patch Changes
