@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull } from "drizzle-orm"
 import type { FdmType } from "./fdm.types"
 import type { ReceivedReport, ReportSharing, SharingNotification } from "./report-sharing.types"
 import { checkPermission, grantRole, revokePrincipal } from "./authorization"
@@ -9,111 +9,16 @@ import { leaveGroupsWhenUnlinked } from "./farm-group"
 import { lockFarm, lockFarmOf } from "./farm-scope"
 import { createId } from "./id"
 import { assertOrganizationMember } from "./organization"
+import {
+  endExpiredSharings,
+  getCurrentSharings,
+  getParticipationTerms,
+} from "./report-sharing-state"
 
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
 
 /** Why a sharing ended, see `reportUnsharingReasonOptions`. */
 type UnsharingReason = NonNullable<ReceivedReport["b_unsharing_reason"]>
-
-/** What a version of a data request asks, as far as sharing needs it. */
-type RequestVersionTerms = {
-  b_id_request_version: string
-  b_report_type: string
-  b_request_years: number[]
-  b_request_deadline: Date | null
-  b_request_access_end: Date | null
-}
-
-/** How a farm takes part in a data request, as far as sharing needs it. */
-export type ParticipationTerms = {
-  b_id_organization: string
-  /** Whether the farm takes part now: it joined and did not leave since. */
-  active: boolean
-  /** The version the farm accepted last; it governs what the farm submits. */
-  accepted: RequestVersionTerms
-  /** The latest version of the request. */
-  latest: RequestVersionTerms
-  /**
-   * When the organization can no longer open the reports: the earlier of the end dates of the
-   * accepted and the latest version. A later end date only applies once the farm accepts it.
-   */
-  accessEnd: Date | null
-}
-
-/**
- * Reads the terms under which a farm takes part, or took part, in a data request, or `null` when
- * it never joined it. Internal: callers check permissions first.
- */
-export async function getParticipationTerms(
-  tx: FdmType,
-  b_id_request: string,
-  b_id_farm: string,
-): Promise<ParticipationTerms | null> {
-  const versionColumns = {
-    b_id_request_version: schema.dataRequestVersions.b_id_request_version,
-    b_report_type: schema.dataRequestVersions.b_report_type,
-    b_request_years: schema.dataRequestVersions.b_request_years,
-    b_request_deadline: schema.dataRequestVersions.b_request_deadline,
-    b_request_access_end: schema.dataRequestVersions.b_request_access_end,
-  }
-  const joined = await tx
-    .select({
-      ...versionColumns,
-      b_id_organization: schema.dataRequests.b_id_organization,
-      b_request_joined: schema.dataRequestJoining.b_request_joined,
-    })
-    .from(schema.dataRequestJoining)
-    .innerJoin(
-      schema.dataRequestVersions,
-      eq(
-        schema.dataRequestJoining.b_id_request_version,
-        schema.dataRequestVersions.b_id_request_version,
-      ),
-    )
-    .innerJoin(
-      schema.dataRequests,
-      eq(schema.dataRequestJoining.b_id_request, schema.dataRequests.b_id_request),
-    )
-    .where(
-      and(
-        eq(schema.dataRequestJoining.b_id_request, b_id_request),
-        eq(schema.dataRequestJoining.b_id_farm, b_id_farm),
-      ),
-    )
-    .orderBy(desc(schema.dataRequestJoining.b_request_joined))
-    .limit(1)
-  if (joined.length === 0) return null
-
-  const left = await tx
-    .select({ b_request_leaved: schema.dataRequestLeaving.b_request_leaved })
-    .from(schema.dataRequestLeaving)
-    .where(
-      and(
-        eq(schema.dataRequestLeaving.b_id_request, b_id_request),
-        eq(schema.dataRequestLeaving.b_id_farm, b_id_farm),
-      ),
-    )
-    .orderBy(desc(schema.dataRequestLeaving.b_request_leaved))
-    .limit(1)
-  const [latest] = await tx
-    .select(versionColumns)
-    .from(schema.dataRequestVersions)
-    .where(eq(schema.dataRequestVersions.b_id_request, b_id_request))
-    .orderBy(desc(schema.dataRequestVersions.b_request_version))
-    .limit(1)
-
-  const { b_id_organization, b_request_joined, ...accepted } = joined[0]
-  const ends = [accepted.b_request_access_end, latest.b_request_access_end].filter(
-    (end): end is Date => end !== null,
-  )
-  return {
-    b_id_organization,
-    active: left.length === 0 || left[0].b_request_leaved < b_request_joined,
-    accepted,
-    latest,
-    accessEnd: ends.length > 0 ? new Date(Math.min(...ends.map((end) => end.getTime()))) : null,
-  }
-}
 
 /**
  * Throws unless a farm may submit a report of this type and year for a data request of this
@@ -143,9 +48,9 @@ async function assertSubmittable(
 
 /**
  * Ends, with reason `expired`, the current sharings of a data request whose end date of access has
- * passed (see {@link ParticipationTerms}). Called on the read paths after their permission check,
- * so no scheduled job is needed; only the sharings that the read concerns are checked. A farm that
- * no longer has any link to the organization leaves its farm groups. Safe to run concurrently.
+ * passed (see `ParticipationTerms`). Called on the read paths after their permission check, so no
+ * scheduled job is needed; only the sharings that the read concerns are checked. A farm that no
+ * longer has any link to the organization leaves its farm groups. Safe to run concurrently.
  * Internal.
  *
  * @returns How many organization–farm pairs lost a sharing; 0 when nothing ended.
@@ -155,57 +60,12 @@ export async function expireSharings(
   filter: { b_id_report?: string; b_id_farm?: string; b_id_organization?: string },
 ): Promise<number> {
   return await fdm.transaction(async (tx: FdmType) => {
-    const linked = await tx
-      .select({
-        b_id_sharing: schema.reportSharing.b_id_sharing,
-        b_id_report: schema.reportSharing.b_id_report,
-        b_id_farm: schema.reportSharing.b_id_farm,
-        b_id_organization: schema.reportSharing.b_id_organization,
-        b_id_request: schema.reportSharing.b_id_request,
-      })
-      .from(schema.reportSharing)
-      .leftJoin(
-        schema.reportUnsharing,
-        eq(schema.reportSharing.b_id_sharing, schema.reportUnsharing.b_id_sharing),
-      )
-      .where(
-        and(
-          isNull(schema.reportUnsharing.b_id_sharing),
-          isNotNull(schema.reportSharing.b_id_request),
-          filter.b_id_report ? eq(schema.reportSharing.b_id_report, filter.b_id_report) : undefined,
-          filter.b_id_farm ? eq(schema.reportSharing.b_id_farm, filter.b_id_farm) : undefined,
-          filter.b_id_organization
-            ? eq(schema.reportSharing.b_id_organization, filter.b_id_organization)
-            : undefined,
-        ),
-      )
-
-    const now = Date.now()
-    const unlinked = new Map<string, { b_id_organization: string; b_id_farm: string }>()
-    for (const sharing of linked) {
-      if (!sharing.b_id_request) continue
-      const terms = await getParticipationTerms(tx, sharing.b_id_request, sharing.b_id_farm)
-      if (!terms?.accessEnd || terms.accessEnd.getTime() > now) continue
-      if (sharing.b_id_report) {
-        await revokePrincipal(tx, "report", sharing.b_id_report, sharing.b_id_organization)
-      }
-      // The organization set the end date, so it is recorded as the one that ended the sharing
-      await tx
-        .insert(schema.reportUnsharing)
-        .values({
-          b_id_sharing: sharing.b_id_sharing,
-          b_unsharing_reason: "expired",
-          b_unshared_by: sharing.b_id_organization,
-          b_unsharing_date: terms.accessEnd,
-        })
-        .onConflictDoNothing()
-      unlinked.set(`${sharing.b_id_organization}|${sharing.b_id_farm}`, sharing)
-    }
-    for (const { b_id_organization, b_id_farm } of unlinked.values()) {
+    const ended = await endExpiredSharings(tx, filter)
+    for (const { b_id_organization, b_id_farm } of ended) {
       await lockFarm(tx, b_id_farm)
       await leaveGroupsWhenUnlinked(tx, b_id_organization, b_id_farm)
     }
-    return unlinked.size
+    return ended.length
   })
 }
 
@@ -268,57 +128,6 @@ export async function isReportTypeAvailable(
       b_id_organization,
     })
   }
-}
-
-/**
- * Lists the sharings that are current (not withdrawn or replaced) and match the filter. A sharing
- * with an organization that no longer exists does not count.
- * Internal: callers check permissions first.
- */
-export async function getCurrentSharings(
-  tx: FdmType,
-  filter: {
-    b_id_report?: string
-    b_id_farm?: string
-    b_id_organization?: string
-    b_report_type?: string
-    b_report_year?: number
-  },
-) {
-  return await tx
-    .select({
-      b_id_sharing: schema.reportSharing.b_id_sharing,
-      b_id_report: schema.reportSharing.b_id_report,
-      b_id_farm: schema.reportSharing.b_id_farm,
-      b_id_organization: schema.reportSharing.b_id_organization,
-      b_report_date: schema.reportSharing.b_report_date,
-      b_id_request: schema.reportSharing.b_id_request,
-    })
-    .from(schema.reportSharing)
-    .innerJoin(
-      authNSchema.organization,
-      eq(schema.reportSharing.b_id_organization, authNSchema.organization.id),
-    )
-    .leftJoin(
-      schema.reportUnsharing,
-      eq(schema.reportSharing.b_id_sharing, schema.reportUnsharing.b_id_sharing),
-    )
-    .where(
-      and(
-        isNull(schema.reportUnsharing.b_id_sharing),
-        filter.b_id_report ? eq(schema.reportSharing.b_id_report, filter.b_id_report) : undefined,
-        filter.b_id_farm ? eq(schema.reportSharing.b_id_farm, filter.b_id_farm) : undefined,
-        filter.b_id_organization
-          ? eq(schema.reportSharing.b_id_organization, filter.b_id_organization)
-          : undefined,
-        filter.b_report_type
-          ? eq(schema.reportSharing.b_report_type, filter.b_report_type)
-          : undefined,
-        filter.b_report_year !== undefined
-          ? eq(schema.reportSharing.b_report_year, filter.b_report_year)
-          : undefined,
-      ),
-    )
 }
 
 /**

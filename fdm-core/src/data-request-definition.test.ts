@@ -69,16 +69,20 @@ describe("data requests", () => {
   })
 
   it("keeps earlier versions when a request changes", async () => {
-    const b_id_request = await createDataRequest(fdm, owner, organization, definition)
+    // Other years than the other tests, which share the organization
+    const b_id_request = await createDataRequest(fdm, owner, organization, {
+      ...definition,
+      b_request_years: [2030],
+    })
 
     await updateDataRequest(fdm, admin, b_id_request, {
       ...definition,
-      b_request_years: [2026, 2027],
+      b_request_years: [2030, 2031],
     })
 
     const request = await getDataRequest(fdm, member, b_id_request)
     expect(request.b_request_version).toBe(2)
-    expect(request.b_request_years).toEqual([2026, 2027])
+    expect(request.b_request_years).toEqual([2030, 2031])
     const versions = await fdm
       .select({ version: fdmSchema.dataRequestVersions.b_request_version })
       .from(fdmSchema.dataRequestVersions)
@@ -114,6 +118,35 @@ describe("data requests", () => {
         .delete(fdmSchema.reportTypeAudiences)
         .where(eq(fdmSchema.reportTypeAudiences.b_id_organization, other))
     }
+  })
+
+  it("allows one request per organization, report type and year", async () => {
+    const own = await seed.createOrganization(owner)
+    const first = await createDataRequest(fdm, owner, own, {
+      ...definition,
+      b_request_years: [2026],
+    })
+    await expectMessage(
+      createDataRequest(fdm, owner, own, { ...definition, b_request_years: [2026, 2027] }),
+      "The organization already has a data request for this report type in 2026",
+    )
+    const second = await createDataRequest(fdm, owner, own, {
+      ...definition,
+      b_request_years: [2027],
+    })
+    // A change may not make two requests overlap either, but a request may keep its own years
+    await expectMessage(
+      updateDataRequest(fdm, owner, second, { ...definition, b_request_years: [2026, 2027] }),
+      "The organization already has a data request for this report type in 2026",
+    )
+    await expect(
+      updateDataRequest(fdm, owner, first, { ...definition, b_request_years: [2025, 2026] }),
+    ).resolves.toBeUndefined()
+    // Another organization may ask for the same type and year
+    const other = await seed.createOrganization(owner)
+    await expect(
+      createDataRequest(fdm, owner, other, { ...definition, b_request_years: [2026] }),
+    ).resolves.toBeDefined()
   })
 
   it("refuses an incomplete request", async () => {

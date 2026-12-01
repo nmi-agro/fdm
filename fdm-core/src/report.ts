@@ -7,7 +7,8 @@ import * as schema from "./db/schema"
 import { handleError } from "./error"
 import { lockFarmOf } from "./farm-scope"
 import { createId } from "./id"
-import { expireSharings, getCurrentSharings } from "./report-sharing"
+import { expireSharings } from "./report-sharing"
+import { getCurrentSharings } from "./report-sharing-state"
 
 /** The columns of a report without its input and output. */
 const reportColumns = {

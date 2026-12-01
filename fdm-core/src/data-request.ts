@@ -1,5 +1,5 @@
 import type { MultiPolygon, Polygon } from "geojson"
-import { and, desc, eq, inArray } from "drizzle-orm"
+import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
 import type {
   DataRequest,
@@ -129,6 +129,38 @@ async function parseAndAuthorize(
   return parsed
 }
 
+/**
+ * Throws when another data request of the organization asks for the same report type in one of
+ * these years: an organization has one data request per report type and year. The caller holds
+ * the lock of the organization's requests (see {@link lockRequestsOfOrganization}).
+ */
+async function assertYearsAvailable(
+  tx: FdmType,
+  b_id_organization: string,
+  b_report_type: string,
+  b_request_years: number[],
+  b_id_request?: string,
+): Promise<void> {
+  const others = await getLatestVersions(tx, { b_id_organization }, { withBusinessIds: false })
+  for (const other of others) {
+    if (other.b_id_request === b_id_request || other.b_report_type !== b_report_type) continue
+    const year = b_request_years.find((y) => other.b_request_years.includes(y))
+    if (year !== undefined) {
+      throw new Error(`The organization already has a data request for this report type in ${year}`)
+    }
+  }
+}
+
+/**
+ * Takes an advisory lock on the data requests of an organization for the rest of the transaction,
+ * so that two requests placed or changed at the same time cannot both claim a year.
+ */
+async function lockRequestsOfOrganization(tx: FdmType, b_id_organization: string): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`data_requests|${b_id_organization}`}))`,
+  )
+}
+
 /** Inserts a version of a data request. */
 async function insertVersion(
   tx: FdmType,
@@ -243,6 +275,13 @@ export async function createDataRequest(
   try {
     return await fdm.transaction(async (tx: FdmType) => {
       const parsed = await parseAndAuthorize(tx, principal_id, b_id_organization, definition)
+      await lockRequestsOfOrganization(tx, b_id_organization)
+      await assertYearsAvailable(
+        tx,
+        b_id_organization,
+        parsed.b_report_type,
+        parsed.b_request_years,
+      )
       const b_id_request = createId()
       await tx.insert(schema.dataRequests).values({ b_id_request, b_id_organization })
       await insertVersion(tx, principal_id, b_id_request, 1, parsed)
@@ -273,12 +312,15 @@ export async function updateDataRequest(
     await fdm.transaction(async (tx: FdmType) => {
       const b_id_organization = await getOrganizationOfRequest(tx, b_id_request)
       const parsed = await parseAndAuthorize(tx, principal_id, b_id_organization, definition)
-      // Locks the request, so two changes at the same time get consecutive version numbers
-      await tx
-        .select({ b_id_request: schema.dataRequests.b_id_request })
-        .from(schema.dataRequests)
-        .where(eq(schema.dataRequests.b_id_request, b_id_request))
-        .for("update")
+      // Also makes two changes at the same time get consecutive version numbers
+      await lockRequestsOfOrganization(tx, b_id_organization)
+      await assertYearsAvailable(
+        tx,
+        b_id_organization,
+        parsed.b_report_type,
+        parsed.b_request_years,
+        b_id_request,
+      )
       const latest = await tx
         .select({ b_request_version: schema.dataRequestVersions.b_request_version })
         .from(schema.dataRequestVersions)

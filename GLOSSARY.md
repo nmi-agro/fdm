@@ -136,7 +136,7 @@ _Avoid_: access to a report (_toegang_ is only used for roles)
 An organization a report is shared with. Its members may read that report and nothing else of the farm.
 
 **Data request** (_Uitvraag_):
-An organization asks farms for a report: which report type, which years, for what purpose, until when, and optionally which farms (the target group). Only a verified organization places one. A change makes a new version that a taking-part farm accepts again.
+An organization asks farms for a report: which report type, which years, for what purpose, until when, and optionally which farms (the target group). Only a verified organization places one, and it has one per report type and year. A change makes a new version that a taking-part farm accepts again.
 _Avoid_: survey, campaign
 
 **Target group** (_Doelgroep_):

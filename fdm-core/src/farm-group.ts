@@ -15,7 +15,7 @@ import { getFarms } from "./farm"
 import { lockFarm } from "./farm-scope"
 import { createId } from "./id"
 import { assertOrganizationMember } from "./organization"
-import { expireSharings, getCurrentSharings } from "./report-sharing"
+import { endExpiredSharings, getCurrentSharings } from "./report-sharing-state"
 
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
 
@@ -186,7 +186,8 @@ async function getLinkOfFarm(
   if (organizationRole.length > 0) {
     return "role"
   }
-  await expireSharings(tx, { b_id_farm, b_id_organization })
+  // A report whose end date of access passed no longer links the farm
+  await endExpiredSharings(tx, { b_id_farm, b_id_organization })
   const shared = await getCurrentSharings(tx, { b_id_farm, b_id_organization })
   if (shared.length > 0) {
     return "report"
