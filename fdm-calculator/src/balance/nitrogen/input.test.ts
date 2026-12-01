@@ -484,7 +484,13 @@ describe("collectInputForNitrogenBalance", () => {
 
     mockedGetField.mockResolvedValue(singleField)
     mockedGetCultivations.mockResolvedValue(mockCultivationsData)
-    mockedGetHarvests.mockResolvedValue(mockHarvestsData)
+    // Harvests of another field's cultivation on the same farm must be left out
+    mockedGetHarvestsForFarm.mockResolvedValue(
+      new Map([
+        ["cult-1", mockHarvestsData],
+        ["cult-of-another-field", mockHarvestsData],
+      ]),
+    )
     mockedGetCurrentSoilData.mockResolvedValue(mockCurrentSoilData)
     mockedGetFertilizerApplications.mockResolvedValue(mockFertilizerApplicationsData)
     mockedGetFertilizersFromCatalogue.mockResolvedValue(mockFertilizerDetailsData as any)
@@ -502,13 +508,21 @@ describe("collectInputForNitrogenBalance", () => {
     expect(result.fields).toHaveLength(1)
     expect(result.fields[0].field).toBe(singleField)
     expect(result.fields[0].currentSoilData).toEqual(mockCurrentSoilData)
+    expect(result.fields[0].harvests).toEqual(mockHarvestsData)
     expect(mockedGetCultivations).toHaveBeenCalled()
-    expect(mockedGetHarvests).toHaveBeenCalled()
+    // One read for the harvests of all cultivations of the field
+    expect(mockedGetHarvestsForFarm).toHaveBeenCalledTimes(1)
+    expect(mockedGetHarvestsForFarm).toHaveBeenCalledWith(
+      mockFdm,
+      principal_id,
+      singleField.b_id_farm,
+      timeframe,
+    )
+    expect(mockedGetHarvests).not.toHaveBeenCalled()
     expect(mockedGetCurrentSoilData).toHaveBeenCalled()
     expect(mockedGetFertilizerApplications).toHaveBeenCalled()
     // Farm-level batch functions must not be called
     expect(mockedGetCultivationsForFarm).not.toHaveBeenCalled()
-    expect(mockedGetHarvestsForFarm).not.toHaveBeenCalled()
     expect(mockedGetCurrentSoilDataForFarm).not.toHaveBeenCalled()
     expect(mockedGetFertilizerApplicationsForFarm).not.toHaveBeenCalled()
   })
