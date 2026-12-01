@@ -14,7 +14,6 @@ import {
   collectInputForPhosphateBalance,
   getNutrientAdvice,
   type PhosphateBalanceField,
-  type PreloadedFieldData,
   getSoilParameterEstimates,
 } from "@nmi-agro/fdm-calculator"
 import {
@@ -858,22 +857,11 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       }
     })()
 
-    // The balances reuse the records read above instead of reading them again per balance
-    const balanceFieldData: PreloadedFieldData = {
-      field,
-      cultivations,
-      harvests: cultivations.flatMap((cultivation) => harvestsForFarm.get(cultivation.b_lu) ?? []),
-      fertilizerApplications,
-      currentSoilData: currentSoilDataRaw,
-    }
-
     const nitrogenBalancePromise = computeFieldBalanceResult<FieldDashboardNitrogenBalanceSummary>({
       isBufferstrip: !!field.b_bufferstrip,
       bufferstripMessage: "Bufferstroken hebben geen stikstofbalans.",
       collectInput: () =>
-        collectInputForNitrogenBalance(fdm, session.principal_id, b_id_farm, timeframe, b_id, {
-          fieldData: balanceFieldData,
-        }),
+        collectInputForNitrogenBalance(fdm, session.principal_id, b_id_farm, timeframe, b_id),
       calculate: (input) =>
         calculateNitrogenBalance(fdm, input as Parameters<typeof calculateNitrogenBalance>[1]),
       b_id,
@@ -915,7 +903,6 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
             b_id_farm,
             timeframe,
             b_id,
-            { fieldData: balanceFieldData },
           ),
         calculate: (input) => {
           type InputType = Omit<

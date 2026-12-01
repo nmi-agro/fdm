@@ -6,12 +6,6 @@
  * the same as those of the per-item reads.
  */
 import {
-  calculateNitrogenBalance,
-  calculateOrganicMatterBalance,
-  collectInputForNitrogenBalance,
-  collectInputForOrganicMatterBalance,
-} from "@nmi-agro/fdm-calculator"
-import {
   acceptInvitation,
   addFarm,
   addField,
@@ -189,51 +183,6 @@ describe("field dashboard", () => {
       const harvests = await getHarvests(fdm, owner.user.id, active.id, calendarTimeframe())
       expect(active.harvests.map((harvest) => harvest.id).sort()).toEqual(
         harvests.map((harvest) => harvest.b_id_harvesting).sort(),
-      )
-    }
-  })
-
-  it("shows the same nitrogen and organic matter balance as when the balances read the field themselves", async () => {
-    signInAs(owner.user)
-    const timeframe = calendarTimeframe()
-    for (const b_id of fieldIds) {
-      const path = `/farm/${owner.ids.farm}/${calendar}/field/${b_id}`
-      const { status, data } = await runRoute(() =>
-        fieldDashboardLoader(loaderArgs(path, { b_id_farm: owner.ids.farm, calendar, b_id })),
-      )
-      expect(status).toBe(200)
-      const { asyncInsights } = data as {
-        asyncInsights: {
-          nitrogenBalance: Promise<{ status: string; data?: { balance: number } }>
-          organicMatterBalance: Promise<{ status: string; data?: { balance: number } }>
-        }
-      }
-
-      const nitrogen = await calculateNitrogenBalance(
-        fdm,
-        await collectInputForNitrogenBalance(fdm, owner.user.id, owner.ids.farm, timeframe, b_id),
-      )
-      const nitrogenTile = await asyncInsights.nitrogenBalance
-      expect(nitrogenTile.status).toBe("ready")
-      expect(nitrogenTile.data?.balance).toBe(
-        nitrogen.fields.find((entry) => entry.b_id === b_id)?.balance?.balance,
-      )
-
-      const organicMatterInput = await collectInputForOrganicMatterBalance(
-        fdm,
-        owner.user.id,
-        owner.ids.farm,
-        timeframe,
-        b_id,
-      )
-      const organicMatter = await calculateOrganicMatterBalance(fdm, {
-        ...organicMatterInput,
-        timeFrame: { start: timeframe.start as Date, end: timeframe.end as Date },
-      })
-      const organicMatterTile = await asyncInsights.organicMatterBalance
-      expect(organicMatterTile.status).toBe("ready")
-      expect(organicMatterTile.data?.balance).toBe(
-        organicMatter.fields.find((entry) => entry.b_id === b_id)?.balance?.balance,
       )
     }
   })
