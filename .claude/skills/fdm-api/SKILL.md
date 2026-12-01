@@ -92,7 +92,7 @@ export const getFarm = defineOperation({
 - **`bucket`** matches the rate-limit tier of the route; set `external: true` when the operation calls the NMI API.
 - The schemas and the `<Resource>Services` interface live in the operations file and are exported; the route imports them.
 - Export new operations from `src/operations/index.ts`.
-- Binary, multipart and file-download endpoints, imports, invitations and fertilizer plans have no operation; their logic stays in the route handler, and their routes still declare an `operationId`.
+- Binary, multipart and file-download endpoints, imports, invitations and reports have no operation; their logic stays in the route handler, and their routes still declare an `operationId`.
 - **`run` expects validated input**: it does not apply `operation.input` itself. REST validates through the route schemas; another service must parse with `operation.input` (or let its framework do so) before calling `run`.
 
 ## Defining a route

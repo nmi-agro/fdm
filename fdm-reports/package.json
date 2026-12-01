@@ -50,7 +50,8 @@
     "@react-pdf/renderer": "^4.9.1",
     "@types/geojson": "^7946.0.16",
     "date-fns": "^4.4.0",
-    "react": "^19.3.1"
+    "react": "^19.3.1",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@dotenvx/dotenvx": "catalog:",

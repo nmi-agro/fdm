@@ -62,6 +62,12 @@ const ALLOWLIST = {
       "nested effect blocks from the source catalogue; only displayed, replaced as a whole on sync",
     "fdm.measures_catalogue.m_external_ids":
       "IDs in an open-ended set of related schemes; only displayed, never queried",
+    "fdm.reports.b_report_parameters":
+      "parameters declared by each report type in fdm-reports; validated there, never queried",
+    "fdm.reports.b_report_input":
+      "immutable snapshot of the collected input; its shape depends on the report type",
+    "fdm.reports.b_report_output":
+      "immutable report document, validated against the versioned JSON schema of its type",
     "fdm-authz.audit.audit_resource_details": "arbitrary snapshot of the audited resource",    "fdm-authz.audit.audit_origin_details": "arbitrary request metadata",
     "fdm-calculator.calculation_cache.input": "opaque calculator input, keyed by calculation_hash",
     "fdm-calculator.calculation_cache.result": "opaque calculator result",

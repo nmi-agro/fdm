@@ -9,11 +9,11 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table"
-import type { BemestingsplanRowData } from "./columns"
-import { NewBemestingsplanForm } from "./new-form"
-import { bemestingsplanTableFeatures } from "./table-features"
+import type { ReportRowData } from "./columns"
+import { NewReportForm } from "./new-form"
+import { reportTableFeatures } from "./table-features"
 
-export function DataTable<TData extends BemestingsplanRowData>({
+export function DataTable<TData extends ReportRowData>({
   data,
   columns,
   b_id_farm,
@@ -21,31 +21,29 @@ export function DataTable<TData extends BemestingsplanRowData>({
   canModify,
 }: {
   data: TData[]
-  columns: ColumnDef<typeof bemestingsplanTableFeatures, TData>[]
+  columns: ColumnDef<typeof reportTableFeatures, TData>[]
   b_id_farm: string
   b_name_farm: string | null
   canModify: boolean
 }) {
   const deleteFetcher = useFetcher()
-  const [deletedPlans, setDeletedPlans] = useState(new Set<string>())
+  const [deletedReports, setDeletedReports] = useState(new Set<string>())
 
   const handleDelete = useCallback(
-    async (p_id_plan: string) => {
-      setDeletedPlans((current) => new Set(current).add(p_id_plan))
+    async (b_id_report: string) => {
+      setDeletedReports((current) => new Set(current).add(b_id_report))
       try {
         await deleteFetcher.submit(
           new URLSearchParams([
-            ["intent", "delete_plan"],
-            ["p_id_plan", p_id_plan],
+            ["intent", "delete_report"],
+            ["b_id_report", b_id_report],
           ]),
-          {
-            method: "POST",
-          },
+          { method: "POST" },
         )
       } finally {
-        setDeletedPlans((current) => {
+        setDeletedReports((current) => {
           const result = new Set(current)
-          result.delete(p_id_plan)
+          result.delete(b_id_report)
           return result
         })
       }
@@ -53,12 +51,15 @@ export function DataTable<TData extends BemestingsplanRowData>({
     [deleteFetcher],
   )
 
-  const isDeleting = useCallback((p_id_plan: string) => deletedPlans.has(p_id_plan), [deletedPlans])
+  const isDeleting = useCallback(
+    (b_id_report: string) => deletedReports.has(b_id_report),
+    [deletedReports],
+  )
 
   const table = useTable({
     data: data,
     columns: columns,
-    features: bemestingsplanTableFeatures,
+    features: reportTableFeatures,
     meta: {
       b_id_farm: b_id_farm,
       b_name_farm: b_name_farm ?? "onbekend bedrijf",
@@ -73,10 +74,10 @@ export function DataTable<TData extends BemestingsplanRowData>({
       {canModify && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-muted-foreground text-sm">
-            Overzicht van gegenereerde bemestingsplannen per teeltjaar.
+            Overzicht van gegenereerde rapporten per teeltjaar.
           </p>
           <div className="flex items-center gap-2">
-            <NewBemestingsplanForm />
+            <NewReportForm />
           </div>
         </div>
       )}

@@ -33,7 +33,7 @@ import {
 import { generateCalculationHash } from "@nmi-agro/fdm-core"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
-import type { FertilizerPlanData, ReportBranding } from "./types"
+import type { FertilizerPlanReport } from "./types"
 import pkg from "../package"
 
 /** Norm values of a field, as calculated for the fertilizer plan. */
@@ -223,8 +223,6 @@ export type FertilizerPlanInput = Awaited<ReturnType<typeof collectFertilizerPla
 export interface ComputeFertilizerPlanOptions {
   /** NMI API key used for the nutrient advice. Without it, fields get no advice. */
   nmiApiKey: string | undefined
-  /** Name, logos and cover image shown in the PDF. */
-  branding: ReportBranding
 }
 
 /**
@@ -233,8 +231,8 @@ export interface ComputeFertilizerPlanOptions {
  *
  * @param fdm - The FDM instance.
  * @param input - The input data from {@link collectFertilizerPlanInput}.
- * @param options - NMI API key and branding.
- * @returns The data shown in the PDF.
+ * @param options - NMI API key.
+ * @returns The content of the plan, the JSON rendition of the report.
  */
 export async function computeFertilizerPlanData(
   fdm: FdmType,
@@ -248,8 +246,8 @@ export async function computeFertilizerPlanData(
     has_grazing_intention,
   }: FertilizerPlanInput,
   options: ComputeFertilizerPlanOptions,
-): Promise<FertilizerPlanData> {
-  const pdfFieldsData: FertilizerPlanData["fields"] = []
+): Promise<FertilizerPlanReport> {
+  const pdfFieldsData: FertilizerPlanReport["fields"] = []
 
   const timeframe = getCalendarYearTimeframe(year)
   const yearStr = String(year)
@@ -464,10 +462,10 @@ export async function computeFertilizerPlanData(
       const omBalanceResult = omResult.value
 
       const fieldData: (typeof pdfFieldsData)[number] = {
-        id: field.b_id,
-        name: field.b_name,
-        area: field.b_area || 0,
-        isBufferstrip: field.b_bufferstrip,
+        b_id: field.b_id,
+        b_name: field.b_name,
+        b_area: field.b_area || 0,
+        b_bufferstrip: field.b_bufferstrip,
         mainCrop: mainCultivation?.b_lu_name || "Geen gewas",
         catchCrop: catchCrop?.b_lu_name,
         soil: {
@@ -563,10 +561,10 @@ export async function computeFertilizerPlanData(
     } catch (error) {
       console.error(`Error processing field ${fieldExtended.b_id}:`, error)
       pdfFieldsData.push({
-        id: field.b_id,
-        name: field.b_name,
-        area: field.b_area || 0,
-        isBufferstrip: field.b_bufferstrip,
+        b_id: field.b_id,
+        b_name: field.b_name,
+        b_area: field.b_area || 0,
+        b_bufferstrip: field.b_bufferstrip,
         mainCrop: "Fout bij laden",
         soil: {},
         norms: { nitrogen: 0, manure: 0, phosphate: 0 },
@@ -616,8 +614,8 @@ export async function computeFertilizerPlanData(
   // Correctly aggregate norms and fillings using calculator functions
   const totalNormsKg = aggregateNormsToFarmLevel(
     pdfFieldsData.map((f) => ({
-      b_id: f.id,
-      b_area: f.area,
+      b_id: f.b_id,
+      b_area: f.b_area,
       norms: {
         manure: { normValue: f.norms.manure, normSource: "" },
         nitrogen: { normValue: f.norms.nitrogen, normSource: "" },
@@ -629,8 +627,8 @@ export async function computeFertilizerPlanData(
 
   const totalNormsFillingKg = aggregateNormFillingsToFarmLevel(
     pdfFieldsData.map((f) => ({
-      b_id: f.id,
-      b_area: f.area,
+      b_id: f.b_id,
+      b_area: f.b_area,
       normsFilling: {
         manure: {
           normFilling: f.normsFilling?.manure || 0,
@@ -658,7 +656,7 @@ export async function computeFertilizerPlanData(
   // Total advice and planned dose in kg. Both total N and workable N are compared with the N advice.
   const totalAdviceAndDoseKg = aggregateNutrientAdviceToFarmLevel(
     pdfFieldsData.map((f) => ({
-      b_area: f.area,
+      b_area: f.b_area,
       values: {
         n: { dose: f.planned.p_dose_n, advice: f.advice.d_n_req },
         nw: { dose: f.planned.p_dose_nw, advice: f.advice.d_n_req },
@@ -693,9 +691,9 @@ export async function computeFertilizerPlanData(
           (acc, f) => {
             if (f.omBalance) {
               return {
-                balance: acc.balance + f.omBalance.balance * f.area,
-                supply: acc.supply + f.omBalance.supply * f.area,
-                degradation: acc.degradation + f.omBalance.degradation * f.area,
+                balance: acc.balance + f.omBalance.balance * f.b_area,
+                supply: acc.supply + f.omBalance.supply * f.b_area,
+                degradation: acc.degradation + f.omBalance.degradation * f.b_area,
               }
             }
             return acc
@@ -710,12 +708,11 @@ export async function computeFertilizerPlanData(
     degradation: totalArea > 0 ? totalOmBalance.degradation / totalArea : 0,
   }
 
-  const data = {
+  const data: FertilizerPlanReport = {
     generatedAt: new Date().toISOString(),
-    config: options.branding,
     farm: {
-      name: farm.b_name_farm || "Onbekend",
-      kvk: farm.b_businessid_farm || undefined,
+      b_name_farm: farm.b_name_farm || "Onbekend",
+      b_businessid_farm: farm.b_businessid_farm || undefined,
     },
     year: String(year),
     totalArea: totalArea,

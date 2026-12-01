@@ -114,7 +114,19 @@ _Avoid_: usage space, quota, limit
 How much of a norm the fertilizer applications use.
 
 **Fertilizer plan** (_Bemestingsplan_):
-A farm's plan of fertilizer applications for a year.
+A farm's plan of fertilizer applications for a year. Also the name of the report type that sets out this plan with its norms and advice.
+
+### Reports
+
+**Report** (_Rapport_):
+An immutable snapshot of a farm for one year and one report type, as it was on the day it was generated. It is stored with the input it was calculated from and its content, and is available as PDF and JSON. It turns _Verouderd_ when the farm's data changes; it is never updated.
+_Avoid_: export, document, plan (for the report itself)
+
+**Report type** (_Soort rapport_):
+The definition of what a report contains, how its input is collected and how its content is calculated and rendered, such as the fertilizer plan.
+
+**Block**:
+A named part of a report type's content with a plain-language description and its own schema, such as the norms or the fields of a fertilizer plan.
 
 ### Calculated results
 

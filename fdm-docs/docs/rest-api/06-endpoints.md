@@ -353,17 +353,18 @@ New fields get estimated soil parameters after the import, so applying an import
 
 ---
 
-## Fertilizer plans
+## Reports
 
-| Method   | Path                                      | Description                                           |
-| -------- | ----------------------------------------- | ----------------------------------------------------- |
-| `GET`    | `/api/farms/{b_id_farm}/fertilizer-plans` | Saved plans with their status (`fresh`, `expired`)    |
-| `POST`   | `/api/farms/{b_id_farm}/fertilizer-plans` | Generate the plan of a year (body `{ "year": 2026 }`) |
-| `GET`    | `/api/fertilizer-plans/{p_id_plan}`       | A plan with its status                                |
-| `GET`    | `/api/fertilizer-plans/{p_id_plan}/pdf`   | Download the PDF                                      |
-| `DELETE` | `/api/fertilizer-plans/{p_id_plan}`       | Delete a plan and its PDF                             |
+| Method   | Path                              | Description                                                                         |
+| -------- | --------------------------------- | ----------------------------------------------------------------------------------- |
+| `GET`    | `/api/farms/{b_id_farm}/reports`  | Saved reports with their status (`fresh`, `expired`); filter with `year` and `type` |
+| `POST`   | `/api/farms/{b_id_farm}/reports`  | Generate a report (body `{ "b_report_type": "fertilizer_plan", "year": 2026 }`)     |
+| `GET`    | `/api/reports/{b_id_report}`      | A report with its status                                                            |
+| `GET`    | `/api/reports/{b_id_report}/pdf`  | Download the PDF                                                                    |
+| `GET`    | `/api/reports/{b_id_report}/json` | Download the content as JSON                                                        |
+| `DELETE` | `/api/reports/{b_id_report}`      | Delete a report and its PDF                                                         |
 
-A plan is `expired` when the data of the farm or the calculation method changed since it was generated. The list and the generation count in the `nmi` bucket.
+A report is a snapshot of a farm for one year. The only report type for now is the fertilizer plan (`fertilizer_plan`). A report is `expired` when the data of the farm or the calculation method changed since it was generated. The JSON follows the versioned schema of the report type (`b_report_schema_version`), exported as `getReportJsonSchema()` from `@nmi-agro/fdm-reports`; reports made before reports had JSON return 404 there. The list and the generation count in the `nmi` bucket.
 
 ---
 

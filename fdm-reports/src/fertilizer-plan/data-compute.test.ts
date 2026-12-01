@@ -43,9 +43,10 @@ vi.mock("@nmi-agro/fdm-calculator", async (importOriginal) => ({
 
 const { collectFertilizerPlanInput, computeFertilizerPlanData, getFertilizerPlanInputHash } =
   await import("./data")
+const { fertilizerPlanReportSchema } = await import("./schema")
 
 const fdm = {} as FdmType
-const options = { nmiApiKey: "key", branding: { name: "FDM" } }
+const options = { nmiApiKey: "key" }
 
 const norm = (normValue: number) => ({ normValue, normSource: "test" })
 const filling = (normFilling: number) => ({ normFilling, applicationFilling: [] })
@@ -299,10 +300,10 @@ describe("computeFertilizerPlanData", () => {
       options,
     )
 
-    expect(data.farm).toEqual({ name: "Testbedrijf", kvk: "12345678" })
+    expect(data.farm).toEqual({ b_name_farm: "Testbedrijf", b_businessid_farm: "12345678" })
     expect(data.totalArea).toBe(3)
     expect(data.productiveArea).toBe(2)
-    const f1 = data.fields.find((f) => f.id === "f1")
+    const f1 = data.fields.find((f) => f.b_id === "f1")
     expect(f1).toMatchObject({
       mainCrop: "Grasland",
       catchCrop: "Bladrammenas",
@@ -329,8 +330,8 @@ describe("computeFertilizerPlanData", () => {
       }),
       expect.objectContaining({ date: "-", product: "onbekend", p_dose_n: 0 }),
     ])
-    const f2 = data.fields.find((f) => f.id === "f2")
-    expect(f2).toMatchObject({ mainCrop: "Geen gewas", isBufferstrip: true, omBalance: undefined })
+    const f2 = data.fields.find((f) => f.b_id === "f2")
+    expect(f2).toMatchObject({ mainCrop: "Geen gewas", b_bufferstrip: true, omBalance: undefined })
     expect(f2?.soil.b_sampling_date).toBe("-")
     // Without a main cultivation there is no advice.
     expect(calculator.getNutrientAdvice).toHaveBeenCalledTimes(1)
@@ -345,7 +346,9 @@ describe("computeFertilizerPlanData", () => {
     // The farm balance is weighted by area over all fields.
     expect(data.omBalance?.balance).toBeCloseTo((500 * 2) / 3)
     expect(data.totalAdvice.d_n_req).toBeGreaterThan(0)
-    expect(data.config).toEqual({ name: "FDM" })
+    // The content is the JSON rendition of the report and matches its published schema
+    expect(fertilizerPlanReportSchema.safeParse(data).error).toBeUndefined()
+    expect(data).not.toHaveProperty("config")
   })
 
   it("uses the collected norm input, and handles norms without a renure norm", async () => {
@@ -385,7 +388,7 @@ describe("computeFertilizerPlanData", () => {
     )
     expect(calculator.calculateNormsForFields).not.toHaveBeenCalled()
     expect(data.fields[0]).toMatchObject({
-      area: 0,
+      b_area: 0,
       norms: { nitrogen: 0, manure: 0, phosphate: 0, renure: 0 },
       normsFilling: { nitrogen: 0, manure: 0, phosphate: 0 },
       advice: { d_n_req: 0 },
@@ -449,7 +452,7 @@ describe("computeFertilizerPlanData", () => {
     expect(adviceMany.mock.calls[0]?.[1]).toHaveLength(2)
     expect(omMany).toHaveBeenCalledTimes(1)
     expect(omMany.mock.calls[0]?.[1]).toHaveLength(2)
-    expect(data.fields.map((f) => [f.id, f.mainCrop])).toEqual([
+    expect(data.fields.map((f) => [f.b_id, f.mainCrop])).toEqual([
       ["f1", "Grasland"],
       ["f2", "Fout bij laden"],
       ["f3", "Grasland"],
@@ -473,7 +476,7 @@ describe("computeFertilizerPlanData", () => {
       ),
       options,
     )
-    expect(data.fields.map((f) => [f.id, f.mainCrop])).toEqual([
+    expect(data.fields.map((f) => [f.b_id, f.mainCrop])).toEqual([
       ["f1", "Grasland"],
       ["f2", "Fout bij laden"],
     ])
@@ -487,8 +490,8 @@ describe("computeFertilizerPlanData", () => {
       options,
     )
     expect(data.fields[0]).toMatchObject({
-      id: "f1",
-      area: 0,
+      b_id: "f1",
+      b_area: 0,
       mainCrop: "Fout bij laden",
       applications: [],
     })
@@ -500,7 +503,7 @@ describe("computeFertilizerPlanData", () => {
       farm: { b_id_farm: "farm-1", b_name_farm: null, b_businessid_farm: null },
     }
     const data = await computeFertilizerPlanData(fdm, farmless as never, options)
-    expect(data.farm).toEqual({ name: "Onbekend", kvk: undefined })
+    expect(data.farm).toEqual({ b_name_farm: "Onbekend", b_businessid_farm: undefined })
     expect(data.fields).toEqual([])
   })
 })
