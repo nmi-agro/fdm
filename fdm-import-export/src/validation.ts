@@ -1,5 +1,6 @@
 import {
   type FdmType,
+  fromKgPerHa,
   getAnimalCategoriesFromCatalogues,
   getCultivationsFromCatalogues,
   getFertilizersFromCatalogues,
@@ -317,6 +318,14 @@ export function validateImportedFertilizerApplications(
     if (!fertilizer) return withIssue(step, "invalid", "unknown_fertilizer")
     if (amount === null || !(amount > 0)) return withIssue(step, "invalid", "invalid_amount")
 
+    // Same condition as fromKgPerHa and toKgPerHa
+    if (
+      (fertilizer.p_app_amount_unit === "l/ha" || fertilizer.p_app_amount_unit === "m3/ha") &&
+      (typeof fertilizer.p_density !== "number" || fertilizer.p_density <= 0)
+    ) {
+      return withIssue(step, "invalid", "invalid_amount")
+    }
+
     let amountKg: number
     try {
       amountKg = toKgPerHa(amount, fertilizer.p_app_amount_unit, fertilizer.p_density)
@@ -326,14 +335,11 @@ export function validateImportedFertilizerApplications(
 
     if (amountKg <= P_APP_AMOUNT_MAX) return step
 
-    // Convert the maximum to the display unit by scaling, so the result does not need the density.
-    // The conversion is linear, so this equals fromKgPerHa. Round down to stay within the maximum.
-    let corrected = Math.floor((amount * P_APP_AMOUNT_MAX * 1e6) / amountKg) / 1e6
-    while (
-      toKgPerHa(corrected, fertilizer.p_app_amount_unit, fertilizer.p_density) > P_APP_AMOUNT_MAX
-    ) {
-      corrected = Math.floor(corrected * (1 - 1e-9) * 1e6) / 1e6
-    }
+    const corrected = fromKgPerHa(
+      P_APP_AMOUNT_MAX,
+      fertilizer.p_app_amount_unit,
+      fertilizer.p_density,
+    )
 
     return withIssue(
       { ...step, arguments: { ...step.arguments, p_app_amount_display: corrected } },
