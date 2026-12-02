@@ -1,7 +1,7 @@
 import { FdmType } from "@nmi-agro/fdm-core"
 import z from "zod"
 import { handleError, handleErrorResponse } from "./error"
-import { authorized, legacyExportServiceClient } from "./legacy-service-client"
+import { authorized, endpoint, legacyExportServiceClient } from "./legacy-service-client"
 import { LegacyFarmNotFoundError, resolveUserEmailAddress } from "./legacy-service-util"
 import { parseResponseBody } from "./validation"
 
@@ -55,7 +55,7 @@ async function lookupLegacyFarm(email: string) {
   requestBody.append("email", email)
 
   const response = await legacyExportServiceClient.request(
-    "/lookups",
+    endpoint("/lookups"),
     authorized({
       method: "POST",
       body: requestBody,

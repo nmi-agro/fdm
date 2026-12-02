@@ -1,7 +1,7 @@
 import { FdmType, getPrincipals } from "@nmi-agro/fdm-core"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import z from "zod"
-import { legacyExportServiceClient } from "./legacy-service-client"
+import { endpoint, legacyExportServiceClient } from "./legacy-service-client"
 import {
   ExportFarmResponseSchema,
   importLegacyFarmByEmail,
@@ -141,7 +141,7 @@ describe("importLegacyFarmOfUser", () => {
     await expect(importLegacyFarmOfUser(mockFdm, "user-1")).resolves.toEqual(mockExportData)
     expect(getPrincipals).toHaveBeenCalledWith(mockFdm, ["user-1"])
     expect(legacyExportServiceClient.request).toHaveBeenCalledWith(
-      "/farms/export",
+      endpoint("/farms/export"),
       expect.anything(),
     )
     const formData = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1]?.body as FormData
@@ -197,7 +197,7 @@ describe("importLegacyFarmByEmail", () => {
 
     expect(getPrincipals).not.toHaveBeenCalled()
     expect(legacyExportServiceClient.request).toHaveBeenCalledWith(
-      "/farms/export",
+      endpoint("/farms/export"),
       expect.objectContaining({ method: "POST" }),
     )
     const formData = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1]?.body as FormData
@@ -215,6 +215,19 @@ describe("importLegacyFarmByEmail", () => {
     const init = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1] as RequestInit
     expect(init.headers).toMatchObject({ Authorization: "Bearer secret-token" })
     vi.unstubAllEnvs()
+  })
+
+  it("should not send an authorization header if the bearer token is unavailable", async () => {
+    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
+      Response.json(mockExportData),
+    )
+
+    await importLegacyFarmByEmail("test@example.com")
+
+    const init = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1] as RequestInit
+    expect(Object.keys(init.headers ?? {}).every((k) => k.toLowerCase() === "authorization")).toBe(
+      true,
+    )
   })
 
   it("should return an export without steps", async () => {

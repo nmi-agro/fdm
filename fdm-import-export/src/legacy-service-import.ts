@@ -1,7 +1,7 @@
 import { FdmType } from "@nmi-agro/fdm-core"
 import z from "zod"
 import { handleError, handleErrorResponse } from "./error"
-import { authorized, legacyExportServiceClient } from "./legacy-service-client"
+import { authorized, endpoint, legacyExportServiceClient } from "./legacy-service-client"
 import { LegacyFarmNotFoundError, resolveUserEmailAddress } from "./legacy-service-util"
 import { ExportFarmStepSchema, InvitationSuggestion } from "./schemas"
 import { parseResponseBody } from "./validation"
@@ -75,7 +75,7 @@ export async function importLegacyFarm(email: string) {
   requestBody.append("email", email)
 
   const response = await legacyExportServiceClient.request(
-    "/farms/export",
+    endpoint("/farms/export"),
     authorized({
       method: "POST",
       body: requestBody,

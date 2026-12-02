@@ -1,7 +1,7 @@
 import { FdmType, getPrincipals } from "@nmi-agro/fdm-core"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import z from "zod"
-import { legacyExportServiceClient } from "./legacy-service-client"
+import { endpoint, legacyExportServiceClient } from "./legacy-service-client"
 import {
   LegacyFarmSummarySchema,
   lookupLegacyFarmByEmail,
@@ -57,7 +57,7 @@ describe("lookupLegacyFarmByEmail", () => {
 
     expect(legacyExportServiceClient.request).toHaveBeenCalledTimes(1)
     expect(legacyExportServiceClient.request).toHaveBeenCalledWith(
-      "/lookups",
+      endpoint("/lookups"),
       expect.objectContaining({ method: "POST" }),
     )
     expect(requestFormData()).toBeInstanceOf(FormData)
@@ -74,6 +74,17 @@ describe("lookupLegacyFarmByEmail", () => {
     const init = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1] as RequestInit
     expect(init.headers).toMatchObject({ Authorization: "Bearer secret-token" })
     vi.unstubAllEnvs()
+  })
+
+  it("should not send an authorization header if the bearer token is unavailable", async () => {
+    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(Response.json(mockSummary))
+
+    await lookupLegacyFarmByEmail("test@example.com")
+
+    const init = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1] as RequestInit
+    expect(Object.keys(init.headers ?? {}).every((k) => k.toLowerCase() === "authorization")).toBe(
+      true,
+    )
   })
 
   it("should accept a farm without name and without years", async () => {
@@ -168,7 +179,10 @@ describe("lookupLegacyFarmOfUser", () => {
     await expect(lookupLegacyFarmOfUser(mockFdm, "user-1")).resolves.toEqual(mockSummary)
 
     expect(getPrincipals).toHaveBeenCalledWith(mockFdm, ["user-1"])
-    expect(legacyExportServiceClient.request).toHaveBeenCalledWith("/lookups", expect.anything())
+    expect(legacyExportServiceClient.request).toHaveBeenCalledWith(
+      endpoint("/lookups"),
+      expect.anything(),
+    )
     expect(requestFormData().get("email")).toBe("test@example.com")
   })
 
