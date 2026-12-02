@@ -330,11 +330,18 @@ export function validateImportedFertilizerApplications(
 
     if (amountKg <= P_APP_AMOUNT_MAX) return step
 
-    const corrected = fromKgPerHa(
+    // Rounding in the unit conversion can leave the amount a hair above the maximum when
+    // converted back, so step it down until it fits.
+    let corrected = fromKgPerHa(
       P_APP_AMOUNT_MAX,
       fertilizer.p_app_amount_unit,
       fertilizer.p_density,
     )
+    while (
+      toKgPerHa(corrected, fertilizer.p_app_amount_unit, fertilizer.p_density) > P_APP_AMOUNT_MAX
+    ) {
+      corrected = Math.floor(corrected * (1 - 1e-9) * 1e6) / 1e6
+    }
 
     return withIssue(
       { ...step, arguments: { ...step.arguments, p_app_amount_display: corrected } },

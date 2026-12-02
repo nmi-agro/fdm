@@ -13,6 +13,13 @@ export const OrganizationNotAllowedError = makeError(
   "Organizations can't interact with legacy farms.",
 )
 
+/** Thrown when the email address of the principal has not been verified. */
+export const EmailNotVerifiedError = makeError(
+  400,
+  "email_not_verified",
+  "The email address of this user has not been verified.",
+)
+
 /** Thrown when the legacy farm is not found. */
 export const LegacyFarmNotFoundError = makeError(
   400,
@@ -32,6 +39,10 @@ export async function resolveUserEmailAddress(fdm: FdmType, principal_id: string
 
   if (principal.type === "organization") {
     throw new OrganizationNotAllowedError()
+  }
+
+  if (principal.isVerified === false) {
+    throw new EmailNotVerifiedError()
   }
 
   return principal.email as string

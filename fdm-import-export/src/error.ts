@@ -52,7 +52,7 @@ const RESPONSE_CODE_MAP: Record<number, string> = {
   403: "forbidden",
   404: "not_found",
   405: "method_not_allowed",
-  421: "rate_limit_exceeded",
+  429: "too_many_requests",
   500: "unknown_error",
 }
 

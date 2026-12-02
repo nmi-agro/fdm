@@ -124,7 +124,7 @@ describe("lookupLegacyFarmByEmail", () => {
     [400, "bad_request"],
     [401, "unauthorized"],
     [403, "forbidden"],
-    [421, "rate_limit_exceeded"],
+    [429, "too_many_requests"],
     [500, "unknown_error"],
     [503, "unknown_error"],
   ])("should map a %i response to the error code %s", async (status, code) => {
@@ -245,5 +245,25 @@ describe("lookupLegacyFarmOfUser", () => {
       code: "unknown_error",
       cause: dbError,
     })
+  })
+})
+
+describe("lookupLegacyFarmOfUser: unverified email address", () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  it("should throw email_not_verified and not call the endpoint", async () => {
+    vi.mocked(getPrincipals).mockResolvedValueOnce(
+      new Map([
+        ["user-1", { id: "user-1", type: "user", email: "test@example.com", isVerified: false }],
+      ]) as any,
+    )
+
+    await expect(lookupLegacyFarmOfUser(mockFdm, "user-1")).rejects.toMatchObject({
+      code: "email_not_verified",
+      status: 400,
+    })
+    expect(legacyExportServiceClient.request).not.toHaveBeenCalled()
   })
 })

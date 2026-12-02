@@ -84,7 +84,7 @@ The fertilizer catalogue is only returned for catalogues enabled on a farm of th
 
 ## Errors
 
-Errors are `BaseError` subclasses from `makeError(status, code, description)` in `src/error.ts`; wrap unknown exceptions with `handleError(err, message)`. The domain errors in `legacy-service-util.ts` use status **400**, not 401/403/404, so that fdm-app does not trigger a new sign-in. `handleErrorResponse` maps other service statuses to codes (`unauthorized`, `forbidden`, `rate_limit_exceeded`, …). A response that is not JSON or doesn't match the schema is `invalid_backend_response` (`parseResponseBody`). Don't put emails or response bodies in a message.
+Errors are `BaseError` subclasses from `makeError(status, code, description)` in `src/error.ts`; wrap unknown exceptions with `handleError(err, message)`. The domain errors in `legacy-service-util.ts` use status **400**, not 401/403/404, so that fdm-app does not trigger a new sign-in. `handleErrorResponse` maps other service statuses to codes (`unauthorized`, `forbidden`, `too_many_requests`, …). A response that is not JSON or doesn't match the schema is `invalid_backend_response` (`parseResponseBody`). Don't put emails or response bodies in a message.
 
 ## Adding or changing a step type
 

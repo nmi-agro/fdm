@@ -4,6 +4,7 @@ import {
   getCultivationsFromCatalogues,
   getFertilizersFromCatalogues,
   getMeasuresFromCatalogue,
+  P_APP_AMOUNT_MAX,
   toKgPerHa,
 } from "@nmi-agro/fdm-core"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -760,4 +761,66 @@ describe("revalidateImportSteps", () => {
       cause: dbError,
     })
   })
+})
+
+describe("validators: shared guarantees", () => {
+  const validators: [string, (steps: ImportFarmStep[]) => ImportFarmStep[], ImportFarmStep][] = [
+    [
+      "validateImportedCultivations",
+      (steps) => validateImportedCultivations(steps, []),
+      cultivation(),
+    ],
+    [
+      "validateImportedFertilizerApplications",
+      (steps) => validateImportedFertilizerApplications(steps, []),
+      application(),
+    ],
+    ["validateImportedMeasures", (steps) => validateImportedMeasures(steps, []), measure("m", "x")],
+    ["validateImportedHerds", (steps) => validateImportedHerds(steps, []), herd("rvo_999")],
+    ["validateImportedSoilAnalyses", validateImportedSoilAnalyses, soil({})],
+    ["validateImportStepLinkage", validateImportStepLinkage, cultivation()],
+  ]
+
+  it.each(validators)("%s should not change the steps it is given", (_name, validate, bad) => {
+    const steps = [farm(), field(), bad]
+    const copy = structuredClone(steps)
+
+    validate(steps)
+
+    expect(steps).toEqual(copy)
+  })
+
+  it.each(validators)(
+    "%s should keep a step that is already invalid invalid",
+    (_name, validate, bad) => {
+      const [result] = validate([{ ...bad, status: "invalid", warnings: ["earlier"] }])
+
+      expect(result.status).toBe("invalid")
+      expect(result.warnings[0]).toBe("earlier")
+    },
+  )
+
+  it.each(validators)("%s should leave unrelated steps untouched", (_name, validate) => {
+    const steps = [step("enableCultivationCatalogue", null as never), farm()]
+
+    expect(validate(steps)).toEqual(steps)
+  })
+})
+
+describe("validateImportedFertilizerApplications: round trip", () => {
+  it.each([0.7, 0.95, 1.01, 1.05, 1.1, 1.234, 1.3333, 0.333])(
+    "should never correct above the maximum for a density of %s",
+    (density) => {
+      for (const unit of ["l/ha", "m3/ha"] as const) {
+        const [result] = validateImportedFertilizerApplications(
+          [application({ p_id_catalogue: "f", p_app_amount_display: 1e9 })],
+          [{ p_id_catalogue: "f", p_app_amount_unit: unit, p_density: density }],
+        )
+        const corrected = (result as StepOf<"addFertilizerApplication">).arguments
+          .p_app_amount_display as number
+
+        expect(toKgPerHa(corrected, unit, density)).toBeLessThanOrEqual(P_APP_AMOUNT_MAX)
+      }
+    },
+  )
 })

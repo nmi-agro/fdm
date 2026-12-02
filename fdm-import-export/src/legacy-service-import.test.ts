@@ -252,7 +252,7 @@ describe("importLegacyFarmByEmail", () => {
     [400, "bad_request"],
     [401, "unauthorized"],
     [403, "forbidden"],
-    [421, "rate_limit_exceeded"],
+    [429, "too_many_requests"],
     [500, "unknown_error"],
     [503, "unknown_error"],
   ])("should map a %i response to the error code %s", async (status, code) => {
