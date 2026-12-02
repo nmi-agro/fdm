@@ -1,12 +1,9 @@
 import { SearchParamTabs, useSearchParamChoice } from "~/components/custom/search-param-tabs"
 
-/**
- * Search parameter that selects the livestock units of today on the herd cards. Its name and
- * values are Dutch, as the user sees them in the URL.
- */
-const LSU_PARAM = "gve"
-const LSU_AVERAGE = "gemiddeld" as const
-const LSU_TODAY = "vandaag" as const
+/** Search parameter that selects the livestock units of today on the herd cards. */
+const LSU_PARAM = "lsu"
+const LSU_AVERAGE = "average" as const
+const LSU_TODAY = "today" as const
 
 /** The moments the herd cards can show the livestock units (GVE) for, in display order. */
 const LSU_MOMENTS = [
@@ -17,7 +14,7 @@ export type LsuMoment = (typeof LSU_MOMENTS)[number]["value"]
 
 /**
  * The moment the herd cards show the livestock units for: the average over the year (default) or
- * today, read from the URL (`?gve=vandaag`).
+ * today, read from the URL (`?lsu=today`).
  */
 export function useLsuMoment(): LsuMoment {
   return useSearchParamChoice<LsuMoment>(LSU_PARAM, LSU_MOMENTS, LSU_AVERAGE)

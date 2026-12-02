@@ -182,7 +182,7 @@ export function HerdCard({
   // presence and age, not the count of today. In the current year the GVE toggle can show today's.
   // A future year has no average yet, so it shows today's livestock units too.
   const lsuMoment = useLsuMoment()
-  const lsuToday = lsuMoment === "vandaag" ? herd.lsuToday : null
+  const lsuToday = lsuMoment === "today" ? herd.lsuToday : null
   const lsuText = (lsuToday ?? herd.lsu).toLocaleString("nl-NL", { maximumFractionDigits: 1 })
   const calendarYear = Number.parseInt(calendar, 10)
   const lsuLabel =

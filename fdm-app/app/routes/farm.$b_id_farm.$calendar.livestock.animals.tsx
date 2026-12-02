@@ -429,7 +429,7 @@ export default function AnimalsOverviewPage() {
                       <TableHead>Koppel</TableHead>
                       {hasBirthDates && <TableHead>Geboortedatum</TableHead>}
                       {hasSexes && <TableHead>Geslacht</TableHead>}
-                      <TableHead>Sinds</TableHead>
+                      <TableHead>Op bedrijf sinds</TableHead>
                       <TableHead className="w-12 text-right">
                         <span className="sr-only">Openen</span>
                       </TableHead>

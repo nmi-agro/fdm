@@ -1,15 +1,15 @@
 import { SearchParamTabs } from "~/components/custom/search-param-tabs"
 
 /** Search parameter that selects the nitrogen balance with effective nitrogen. */
-const EFFECTIVE_NITROGEN_PARAM = "stikstof"
-const EFFECTIVE_NITROGEN_VALUE = "werkzaam" as const
+const EFFECTIVE_NITROGEN_PARAM = "nitrogen"
+const EFFECTIVE_NITROGEN_VALUE = "effective" as const
 
 /**
  * Returns whether the nitrogen balance should be calculated with effective nitrogen,
  * based on the search parameters of the request URL.
  *
  * @param request - The request of the loader.
- * @returns `true` when the URL contains `?stikstof=werkzaam`.
+ * @returns `true` when the URL contains `?nitrogen=effective`.
  */
 export function isEffectiveNitrogenRequested(request: Request): boolean {
   return (
@@ -19,7 +19,7 @@ export function isEffectiveNitrogenRequested(request: Request): boolean {
 
 /** The two methods to calculate the nitrogen balance, in display order. */
 const NITROGEN_METHODS = [
-  { value: "totaal", label: "Totale stikstof" },
+  { value: "total", label: "Totale stikstof" },
   { value: EFFECTIVE_NITROGEN_VALUE, label: "Werkzame stikstof" },
 ] as const
 type NitrogenMethod = (typeof NITROGEN_METHODS)[number]["value"]
@@ -36,7 +36,7 @@ export function EffectiveNitrogenToggle() {
     <SearchParamTabs<NitrogenMethod>
       param={EFFECTIVE_NITROGEN_PARAM}
       options={NITROGEN_METHODS}
-      defaultValue="totaal"
+      defaultValue="total"
       label="Berekenen met"
       labelId="nitrogen-method-label"
     />
