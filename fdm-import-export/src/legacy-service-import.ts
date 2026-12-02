@@ -3,7 +3,7 @@ import z from "zod"
 import { handleError, handleErrorResponse } from "./error"
 import { authorized, legacyExportServiceClient } from "./legacy-service-client"
 import { LegacyFarmNotFoundError, resolveUserEmailAddress } from "./legacy-service-util"
-import { ExportFarmStep, InvitationSuggestion } from "./schemas"
+import { ExportFarmStepSchema, InvitationSuggestion } from "./schemas"
 import { parseResponseBody } from "./validation"
 
 /** Response body of `POST /farms/export`. */
@@ -42,7 +42,7 @@ export const ExportFarmResponseSchema = z.object({
     })
     .describe("Some summary statistics."),
   steps: z
-    .array(ExportFarmStep)
+    .array(ExportFarmStepSchema)
     .describe(
       "Steps to create a new farm and add cultivations, fertilizer applications, soil analyses, indicators, herds and grazings to it, porting the old farm to FDM. The ids in the steps are obfuscated and only link the steps of this export.",
     ),

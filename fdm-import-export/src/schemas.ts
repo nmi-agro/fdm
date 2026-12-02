@@ -660,7 +660,7 @@ const NoArgumentsSchema = z.null().describe("This function takes no arguments fr
  * One step of the export. Corresponds to a fdm-core function call that fdm-app runs to import the
  * farm. Catalogue enablement has no arguments on purpose.
  */
-export const ExportFarmStep = z.discriminatedUnion("functionName", [
+export const ExportFarmStepSchema = z.discriminatedUnion("functionName", [
   exportStep("addFarm", ExportedFarmSchema),
   exportStep("addDerogation", ExportedDerogationSchema),
   exportStep("enableCultivationCatalogue", NoArgumentsSchema),
@@ -674,6 +674,8 @@ export const ExportFarmStep = z.discriminatedUnion("functionName", [
   exportStep("createHerdWithAnimals", ExportedHerdSchema),
   exportStep("addGrazing", ExportedGrazingSchema),
 ])
+
+export type ImportFarmStep = z.infer<typeof ExportFarmStepSchema>
 
 /*
  * Shared, described field schemas.
