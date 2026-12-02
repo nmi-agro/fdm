@@ -1,5 +1,8 @@
+import { context, SpanStatusCode, trace } from "@opentelemetry/api"
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks"
+import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from "@opentelemetry/sdk-trace"
 import { and, eq } from "drizzle-orm"
-import { beforeEach, describe, expect, inject, it, vi } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest"
 import type { FdmType } from "./fdm.types"
 import {
   generateCalculationHash,
@@ -768,3 +771,127 @@ describe("withCalculationCache many", () => {
     })
   })
 })
+
+describe("withCalculationCache spans", () => {
+  let fdm: FdmType
+  const exporter = new InMemorySpanExporter()
+  const provider = new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter })] })
+
+  beforeAll(() => {
+    context.setGlobalContextManager(new AsyncLocalStorageContextManager())
+    trace.setGlobalTracerProvider(provider)
+  })
+
+  afterAll(async () => {
+    await provider.shutdown()
+    trace.disable()
+    context.disable()
+  })
+
+  beforeEach(async () => {
+    exporter.reset()
+    fdm = createFdmServer(
+      inject("host"),
+      inject("port"),
+      inject("user"),
+      inject("password"),
+      inject("database"),
+    )
+    await fdm.delete(calculationCache)
+    await fdm.delete(calculationErrors)
+  })
+
+  const spansOf = (name: string) =>
+    exporter.getFinishedSpans().filter((span) => span.name === `calculation ${name}`)
+
+  it("reports a miss and then a hit, with the function and calculator version", async () => {
+    const getCalculation = withCalculationCache(
+      async (input: { value: number }) => input.value * 2,
+      "spanSingle",
+      "2.0.0",
+    )
+    const input = { value: 21 }
+    await getCalculation(fdm, input)
+    await waitForCache(fdm, generateCalculationHash("spanSingle", "2.0.0", input))
+    await getCalculation(fdm, input)
+
+    const [miss, hit] = spansOf("spanSingle")
+    expect(miss.attributes).toEqual({
+      "fdm.calculation.function": "spanSingle",
+      "fdm.calculation.version": "2.0.0",
+      "fdm.calculation.batch_size": 1,
+      "fdm.calculation.cache": "miss",
+      "fdm.calculation.result_usable": true,
+    })
+    expect(hit.attributes["fdm.calculation.cache"]).toBe("hit")
+    // The input and result are never recorded
+    expect(JSON.stringify([miss.attributes, hit.attributes])).not.toContain("21")
+  })
+
+  it("marks a failed calculation without its message", async () => {
+    const getCalculation = withCalculationCache(
+      async () => {
+        throw new RangeError("value 21 out of range")
+      },
+      "spanFailure",
+      "2.0.0",
+    )
+    await expect(getCalculation(fdm, { value: 21 })).rejects.toThrow(RangeError)
+    const [span] = spansOf("spanFailure")
+    expect(span.status.code).toBe(SpanStatusCode.ERROR)
+    expect(span.attributes["error.type"]).toBe("RangeError")
+  })
+
+  it("reports the hits and misses of a batch and ends once the misses are calculated", async () => {
+    const calculate = vi.fn(async (input: { value: number }) => input.value * 2)
+    const getCalculation = withCalculationCache(calculate, "spanMany", "2.0.0")
+    await setCachedCalculation(
+      fdm,
+      generateCalculationHash("spanMany", "2.0.0", { value: 1 }),
+      "spanMany",
+      "2.0.0",
+      { value: 1 },
+      2,
+    )
+
+    const inner = trace.getTracer("test")
+    calculate.mockImplementation(async (input) => {
+      inner.startSpan("external call").end()
+      return input.value * 2
+    })
+    await Promise.all(getCalculation.many(fdm, [{ value: 1 }, { value: 2 }, { value: 3 }]))
+
+    const [batch] = await vi.waitFor(() => {
+      const spans = spansOf("spanMany")
+      expect(spans).toHaveLength(1)
+      return spans
+    })
+    expect(batch.attributes).toMatchObject({
+      "fdm.calculation.batch_size": 3,
+      "fdm.calculation.cache_hits": 1,
+      "fdm.calculation.cache_misses": 2,
+      "fdm.calculation.cache": "partial",
+    })
+    const external = exporter.getFinishedSpans().filter((span) => span.name === "external call")
+    expect(external).toHaveLength(2)
+    for (const span of external) {
+      expect(span.parentSpanContext?.spanId).toBe(batch.spanContext().spanId)
+    }
+  })
+
+  it("ends the batch span as failed when the options are invalid", async () => {
+    const getCalculation = withCalculationCache(async () => 1, "spanInvalid", "2.0.0")
+    const [promise] = getCalculation.many(fdm, [{ value: 1 }], { concurrency: 0 })
+    await expect(promise).rejects.toThrow("Invalid concurrency")
+    const [span] = spansOf("spanInvalid")
+    expect(span.status.code).toBe(SpanStatusCode.ERROR)
+  })
+})
+
+/** Waits until a result with the given hash is visible in the cache table. */
+async function waitForCache(fdm: FdmType, hash: string) {
+  await vi.waitFor(async () => {
+    const results = await getCachedCalculations(fdm, [hash])
+    expect(results.size).toBe(1)
+  })
+}
