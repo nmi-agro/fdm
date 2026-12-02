@@ -1,84 +1,68 @@
 import { z } from "zod"
+import type { ProposedApplication, SimulatedFieldPlan } from "../../tools/fertilizer-planner"
 
 /**
- * Zod schema for a single fertilizer application within a field plan entry.
+ * Zod schema for the explanation of a group of fields that receive the same applications.
  */
-export const FertilizerApplicationSchema = z.object({
-  p_id_catalogue: z
+export const FieldSummarySchema = z.object({
+  b_ids: z.array(z.string()).min(1).describe("IDs of the fields this explanation applies to"),
+  fieldSummary: z
     .string()
-    .regex(
-      /^[A-Za-z0-9_-]+$/,
-      "Catalogue ID must contain only ASCII alphanumeric characters, underscores, or hyphens",
-    )
-    .describe("Catalogue ID of the fertilizer"),
-  p_app_amount: z.number().describe("Application amount in kg/ha"),
-  p_app_amount_display: z.number().describe("Application amount in the native display unit"),
-  p_app_amount_unit: z
-    .enum(["kg/ha", "l/ha", "t/ha", "m3/ha"])
-    .describe("Display unit for the application amount"),
-  p_app_date: z.string().describe("Application date in YYYY-MM-DD format"),
-  p_app_method: z.string().describe("Application method identifier"),
+    .describe("Brief Dutch explanation (≤ 75 words) specific to these fields"),
 })
 
 /**
- * Zod schema for a single field entry in the fertilizer plan.
- */
-export const FieldPlanEntrySchema = z.object({
-  b_id: z.string().describe("Field ID"),
-  fieldSummary: z.string().describe("Brief Dutch explanation (≤ 75 words) specific to this field"),
-  applications: z
-    .array(FertilizerApplicationSchema)
-    .describe("Fertilizer applications for this field"),
-})
-
-/**
- * Zod schema for the emission breakdown within the nitrogen balance.
- */
-const EmissionSchema = z.object({
-  ammonia: z.object({ total: z.number() }),
-  nitrate: z.number(),
-})
-
-/**
- * Zod schema for the nitrogen balance at farm level.
- */
-const NBalanceSchema = z.object({
-  balance: z.number().describe("Nitrogen balance in kg N/ha"),
-  target: z.number().describe("Nitrogen balance target in kg N/ha"),
-  emission: EmissionSchema,
-})
-
-/**
- * Zod schema for the three-norm filling/limit values.
- */
-const NormValuesSchema = z.object({
-  manure: z.number(),
-  nitrogen: z.number(),
-  phosphate: z.number(),
-  renure: z.number().optional().describe("Only present/required for 2026 and later"),
-})
-
-/**
- * Zod schema for the farm-level metrics block.
- */
-const FarmTotalsSchema = z.object({
-  normsFilling: NormValuesSchema.describe("Current farm-level norm fillings in kg"),
-  norms: NormValuesSchema.describe("Farm-level legal norm limits in kg"),
-  nBalance: NBalanceSchema,
-})
-
-/**
- * Zod schema for the complete fertilizer plan output from the Gerrit agent.
- * This schema is used with LangChain's `responseFormat` to guarantee
- * structured output from the LLM.
+ * Zod schema for the final answer of the Gerrit agent: the explanations only. The applications
+ * are taken from the last `simulateFarmPlan` call (see {@link assembleFertilizerPlan}), so the
+ * agent does not have to write the whole plan again and the plan shown is the one it checked.
+ * This schema is used with LangChain's `responseFormat` to guarantee structured output.
  */
 export const FertilizerPlanSchema = z.object({
   summary: z.string().describe("Dutch explanation of the plan (< 250 words)"),
-  metrics: z.object({
-    farmTotals: FarmTotalsSchema,
-  }),
-  plan: z.array(FieldPlanEntrySchema).describe("One entry per field with fertilizer applications"),
+  fieldSummaries: z
+    .array(FieldSummarySchema)
+    .describe("Explanations per group of fields with identical applications"),
 })
 
 /** TypeScript type inferred from the FertilizerPlanSchema. */
 export type FertilizerPlanOutput = z.infer<typeof FertilizerPlanSchema>
+
+/** A field of an assembled fertilizer plan. */
+export interface FertilizerPlanField {
+  b_id: string
+  fieldSummary?: string
+  applications: ProposedApplication[]
+}
+
+/** A fertilizer plan: the summary, and the applications and explanation per field. */
+export interface FertilizerPlan {
+  summary: string
+  plan: FertilizerPlanField[]
+}
+
+/**
+ * Combines the final answer of the Gerrit agent with the last simulated plan.
+ *
+ * @param final - The structured final answer, or `undefined` when the agent gave none.
+ * @param simulatedFields - The fields of the last `simulateFarmPlan` call.
+ * @returns The plan, with one entry per simulated field that has applications.
+ */
+export function assembleFertilizerPlan(
+  final: FertilizerPlanOutput | undefined,
+  simulatedFields: SimulatedFieldPlan[],
+): FertilizerPlan {
+  const summaryByField = new Map<string, string>()
+  for (const { b_ids, fieldSummary } of final?.fieldSummaries ?? []) {
+    for (const b_id of b_ids) summaryByField.set(b_id, fieldSummary)
+  }
+  return {
+    summary: final?.summary ?? "",
+    plan: simulatedFields
+      .filter((field) => field.applications.length > 0)
+      .map((field) => ({
+        b_id: field.b_id,
+        fieldSummary: summaryByField.get(field.b_id),
+        applications: field.applications,
+      })),
+  }
+}

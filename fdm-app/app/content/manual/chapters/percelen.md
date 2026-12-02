@@ -3,7 +3,7 @@ title: Percelen beheren
 description: Open een perceel, voeg gewassen en oogsten toe, pas de perceelgegevens aan of verwijder een perceel dat je niet meer gebruikt.
 section: Gegevens vastleggen
 order: 1
-updated: 2026-11-23
+updated: 2026-12-01
 inApp:
   - Percelen
 routes:
@@ -54,6 +54,8 @@ Ga naar **Percelen** in de zijbalk en klik op een perceel, of kies het via **Kie
 ![Het overzicht van een graslandperceel, met tegels voor gewas, bemesting, bodem en resultaten](screenshot:perceel-pagina)
 
 Het Overzicht is een fijne plek om te zien wat er nog ontbreekt. Een lege tegel betekent meestal dat er een stukje informatie mist voor een berekening.
+
+In de gewashistorie klik je op een jaar met een ingevuld gewas om het perceel in dat jaar te openen. Jaren uit het BRP zijn alleen ter informatie.
 
 ## Een gewas toevoegen {#gewas-toevoegen}
 
