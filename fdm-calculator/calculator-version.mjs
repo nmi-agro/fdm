@@ -8,8 +8,12 @@ import { fileURLToPath } from "node:url"
 const packageDir = path.dirname(fileURLToPath(import.meta.url))
 const sourceDir = path.join(packageDir, "src")
 
-/** The placeholder in `src/package.ts` that the build replaces with {@link getCalculatorVersion}. */
-export const CALCULATOR_VERSION_PLACEHOLDER = `"fdm-calculator:{FDM_CALCULATOR_VERSION}"`
+/**
+ * The placeholder in `src/package.ts` that the build replaces with {@link getCalculatorVersion}.
+ * Long enough for a snapshot version such as `0.23.0-development-20261201165749` plus the source
+ * hash, because the replacement may not be longer than the placeholder.
+ */
+export const CALCULATOR_VERSION_PLACEHOLDER = `"fdm-calculator:{FDM_CALCULATOR_VERSION_WITH_ROOM_FOR_SNAPSHOT_VERSIONS_AND_SOURCE_HASH}"`
 
 /**
  * Returns the version of fdm-calculator that is part of the key of cached calculations:
