@@ -38,7 +38,11 @@ vi.mock("@nmi-agro/fdm-core", () => ({
   enableMeasureCatalogue: vi.fn(),
 }))
 
-const fdm = {} as FdmType
+/** The transaction handle that fdm-core functions must receive. */
+const tx = { name: "tx" } as unknown as FdmType
+/** The database connection, which only opens the one transaction. */
+const transaction = vi.fn()
+const fdm = { transaction } as unknown as FdmType
 
 type Name = ImportFarmStep["functionName"]
 type StepOf<N extends Name> = Extract<ImportFarmStep, { functionName: N }>
@@ -125,6 +129,7 @@ const application = (args: Partial<StepOf<"addFertilizerApplication">["arguments
 
 beforeEach(() => {
   vi.resetAllMocks()
+  transaction.mockImplementation(async (callback: (tx: FdmType) => unknown) => callback(tx))
   vi.mocked(addFarm).mockResolvedValue("FARM")
   vi.mocked(addField).mockImplementation(async (_f, _p, _farm, name) => `F:${name}` as never)
   vi.mocked(addCultivation).mockResolvedValue("LU" as never)
@@ -136,7 +141,7 @@ describe("runImportSteps", () => {
   it("should add the farm for the user and return its id", async () => {
     const result = await runImportSteps(fdm, "user-1", [farm()])
 
-    expect(addFarm).toHaveBeenCalledWith(fdm, "user-1", "Farm", "kvk", "Weg 1", "1234XY")
+    expect(addFarm).toHaveBeenCalledWith(tx, "user-1", "Farm", "kvk", "Weg 1", "1234XY")
     expect(result).toEqual({
       b_id_farm: "FARM",
       results: [{ index: 0, functionName: "addFarm", outcome: "imported" }],
@@ -160,7 +165,7 @@ describe("runImportSteps", () => {
     ])
 
     expect(addField).toHaveBeenCalledWith(
-      fdm,
+      tx,
       "user-1",
       "FARM",
       "Field",
@@ -172,7 +177,7 @@ describe("runImportSteps", () => {
       false,
     )
     expect(addCultivation).toHaveBeenCalledWith(
-      fdm,
+      tx,
       "user-1",
       "nl_265",
       "FIELD",
@@ -181,7 +186,7 @@ describe("runImportSteps", () => {
       true,
       undefined,
     )
-    expect(addHarvest).toHaveBeenCalledWith(fdm, "user-1", "LU", new Date("2024-08-15"), {
+    expect(addHarvest).toHaveBeenCalledWith(tx, "user-1", "LU", new Date("2024-08-15"), {
       b_lu_yield: 12000,
       b_lu_dm: 350,
     })
@@ -215,7 +220,7 @@ describe("runImportSteps", () => {
       step("addDerogation", { b_id_farm_source: "farm1", b_derogation_year: 2024 }),
     ])
 
-    expect(addDerogation).toHaveBeenCalledWith(fdm, "user-1", "FARM", 2024)
+    expect(addDerogation).toHaveBeenCalledWith(tx, "user-1", "FARM", 2024)
   })
 
   it("should enable the catalogues on the farm", async () => {
@@ -227,10 +232,10 @@ describe("runImportSteps", () => {
       step("enableAnimalCategoryCatalogue", null),
     ])
 
-    expect(enableCultivationCatalogue).toHaveBeenCalledWith(fdm, "user-1", "FARM", "brp")
-    expect(enableFertilizerCatalogue).toHaveBeenCalledWith(fdm, "user-1", "FARM", "baat")
-    expect(enableMeasureCatalogue).toHaveBeenCalledWith(fdm, "user-1", "FARM", "bln")
-    expect(enableAnimalCategoryCatalogue).toHaveBeenCalledWith(fdm, "user-1", "FARM", "rvo")
+    expect(enableCultivationCatalogue).toHaveBeenCalledWith(tx, "user-1", "FARM", "brp")
+    expect(enableFertilizerCatalogue).toHaveBeenCalledWith(tx, "user-1", "FARM", "baat")
+    expect(enableMeasureCatalogue).toHaveBeenCalledWith(tx, "user-1", "FARM", "bln")
+    expect(enableAnimalCategoryCatalogue).toHaveBeenCalledWith(tx, "user-1", "FARM", "rvo")
   })
 
   it("should skip a catalogue step that comes before the farm", async () => {
@@ -255,12 +260,12 @@ describe("runImportSteps", () => {
     ])
 
     expect(addFertilizer).toHaveBeenCalledTimes(2)
-    expect(addFertilizer).toHaveBeenCalledWith(fdm, "user-1", "fert1", "FARM", null, null)
-    expect(addFertilizer).toHaveBeenCalledWith(fdm, "user-1", "fert2", "FARM", null, null)
+    expect(addFertilizer).toHaveBeenCalledWith(tx, "user-1", "fert1", "FARM", null, null)
+    expect(addFertilizer).toHaveBeenCalledWith(tx, "user-1", "fert2", "FARM", null, null)
     expect(addFertilizerApplication).toHaveBeenCalledTimes(3)
     expect(addFertilizerApplication).toHaveBeenNthCalledWith(
       2,
-      fdm,
+      tx,
       "user-1",
       "FIELD",
       "P",
@@ -291,7 +296,7 @@ describe("runImportSteps", () => {
     expect(addMeasure).toHaveBeenCalledTimes(2)
     expect(addMeasure).toHaveBeenNthCalledWith(
       1,
-      fdm,
+      tx,
       "user-1",
       "FIELD",
       "bln_BM1",
@@ -300,7 +305,7 @@ describe("runImportSteps", () => {
     )
     expect(addMeasure).toHaveBeenNthCalledWith(
       2,
-      fdm,
+      tx,
       "user-1",
       "FIELD",
       "bln_BM2",
@@ -309,26 +314,26 @@ describe("runImportSteps", () => {
     )
   })
 
-  it("should fail a measure without start date", async () => {
+  it("should abort on a measure without start date", async () => {
     vi.mocked(addField).mockResolvedValue("FIELD" as never)
 
-    const result = await runImportSteps(fdm, "user-1", [
-      farm(),
-      field(),
-      step("addMeasure", {
-        m_id_source: "m1",
-        b_id_source: "field1",
-        m_id_catalogue: "bln_BM1",
-        m_start: null,
-        m_end: null,
-      }),
-    ])
-
-    expect(addMeasure).not.toHaveBeenCalled()
-    expect(result.results[2]).toMatchObject({
-      outcome: "failed",
-      reason: "Argument m_start is missing.",
+    await expect(
+      runImportSteps(fdm, "user-1", [
+        farm(),
+        field(),
+        step("addMeasure", {
+          m_id_source: "m1",
+          b_id_source: "field1",
+          m_id_catalogue: "bln_BM1",
+          m_start: null,
+          m_end: null,
+        }),
+      ]),
+    ).rejects.toMatchObject({
+      message: "Exception for runImportSteps: step 2 (addMeasure) failed, nothing was imported",
+      cause: expect.objectContaining({ message: "Argument m_start is missing." }),
     })
+    expect(addMeasure).not.toHaveBeenCalled()
   })
 
   it("should add soil analyses without the parameters that are null", async () => {
@@ -352,7 +357,7 @@ describe("runImportSteps", () => {
     ])
 
     expect(addSoilAnalysis).toHaveBeenCalledWith(
-      fdm,
+      tx,
       "user-1",
       new Date("2024-01-31"),
       "nl-other-nmi",
@@ -407,14 +412,14 @@ describe("runImportSteps", () => {
     ])
 
     expect(createHerdWithAnimals).toHaveBeenCalledWith(
-      fdm,
+      tx,
       "user-1",
       "FARM",
       { l_herd_name: "100 Koeien", l_id_category: "rvo_100", l_start: new Date("2024-05-01") },
       100,
       { l_arriving_date: new Date("2024-05-01") },
     )
-    expect(addGrazing).toHaveBeenCalledWith(fdm, "user-1", "HERD", new Date("2024-05-01"), {
+    expect(addGrazing).toHaveBeenCalledWith(tx, "user-1", "HERD", new Date("2024-05-01"), {
       b_id: "FIELD",
       l_grazing_end: new Date("2024-06-01"),
     })
@@ -465,45 +470,72 @@ describe("runImportSteps", () => {
     ])
   })
 
-  it("should report a step that fdm-core rejects, skip its children and go on", async () => {
-    vi.mocked(addField).mockRejectedValueOnce(new Error("Overlapping field"))
-    vi.mocked(addField).mockResolvedValueOnce("FIELD2" as never)
+  it("should run all steps in one transaction with the transaction handle", async () => {
+    vi.mocked(addField).mockResolvedValue("FIELD" as never)
 
-    const result = await runImportSteps(fdm, "user-1", [
-      farm(),
-      field("field1"),
-      field("field2"),
-      cultivation({ b_id_source: "field1", b_lu_id_source: "lu1" }),
-      cultivation({ b_id_source: "field2", b_lu_id_source: "lu2" }),
-    ])
+    await runImportSteps(fdm, "user-1", [farm(), field(), cultivation(), application()])
 
-    expect(result.results.map((r) => r.outcome)).toEqual([
-      "imported",
-      "failed",
-      "imported",
-      "skipped",
-      "imported",
-    ])
-    expect(result.results[1].reason).toBe("Overlapping field")
-    expect(addCultivation).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(addCultivation).mock.calls[0][3]).toBe("FIELD2")
+    expect(transaction).toHaveBeenCalledTimes(1)
+    for (const fn of [addFarm, addField, addCultivation, addFertilizer, addFertilizerApplication]) {
+      expect(vi.mocked(fn).mock.calls.length).toBeGreaterThan(0)
+      for (const call of vi.mocked(fn).mock.calls) expect(call[0]).toBe(tx)
+    }
   })
 
-  it("should fail a step whose required argument is null", async () => {
-    const result = await runImportSteps(fdm, "user-1", [
-      farm(),
-      field(),
-      cultivation({ b_lu_start: null }),
-    ])
-
-    expect(addCultivation).not.toHaveBeenCalled()
-    expect(result.results[2]).toMatchObject({
-      outcome: "failed",
-      reason: "Argument b_lu_start is missing.",
+  it("should commit only when all steps succeed", async () => {
+    let committed = false
+    transaction.mockImplementation(async (callback: (tx: FdmType) => unknown) => {
+      const value = await callback(tx)
+      committed = true
+      return value
     })
+
+    await runImportSteps(fdm, "user-1", [farm(), field()])
+
+    expect(committed).toBe(true)
   })
 
-  it("should fail a step with a null link, which a corrected step can have after editing", async () => {
+  it("should abort, so nothing is committed, when fdm-core rejects a step", async () => {
+    let committed = false
+    transaction.mockImplementation(async (callback: (tx: FdmType) => unknown) => {
+      const value = await callback(tx)
+      committed = true
+      return value
+    })
+    const overlap = new Error("Overlapping field")
+    vi.mocked(addField).mockRejectedValueOnce(overlap)
+
+    await expect(
+      runImportSteps(fdm, "user-1", [
+        farm(),
+        field("field1"),
+        field("field2"),
+        cultivation({ b_id_source: "field2" }),
+      ]),
+    ).rejects.toMatchObject({
+      message: "Exception for runImportSteps: step 1 (addField) failed, nothing was imported",
+      code: "unknown_error",
+      status: 500,
+      cause: overlap,
+    })
+
+    expect(committed).toBe(false)
+    // The steps after the failing one don't run.
+    expect(addField).toHaveBeenCalledTimes(1)
+    expect(addCultivation).not.toHaveBeenCalled()
+  })
+
+  it("should abort on a step whose required argument is null", async () => {
+    await expect(
+      runImportSteps(fdm, "user-1", [farm(), field(), cultivation({ b_lu_start: null })]),
+    ).rejects.toMatchObject({
+      message: "Exception for runImportSteps: step 2 (addCultivation) failed, nothing was imported",
+      cause: expect.objectContaining({ message: "Argument b_lu_start is missing." }),
+    })
+    expect(addCultivation).not.toHaveBeenCalled()
+  })
+
+  it("should skip a step with a null link, which a corrected step can have after editing", async () => {
     const result = await runImportSteps(fdm, "user-1", [
       farm(),
       field(),
@@ -517,7 +549,7 @@ describe("runImportSteps", () => {
     vi.mocked(addFarm).mockRejectedValueOnce(new Error("db down"))
 
     await expect(runImportSteps(fdm, "user-1", [farm(), field()])).rejects.toMatchObject({
-      message: "Exception for runImportSteps: the farm could not be added",
+      message: "Exception for runImportSteps: step 0 (addFarm) failed, nothing was imported",
       code: "unknown_error",
     })
     expect(addField).not.toHaveBeenCalled()
