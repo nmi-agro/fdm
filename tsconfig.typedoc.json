@@ -18,7 +18,8 @@
     "fdm-api/src/**/*",
     "fdm-mcp/src/**/*",
     "fdm-storage/src/**/*",
-    "fdm-reports/src/**/*"
+    "fdm-reports/src/**/*",
+    "fdm-telemetry/src/**/*"
   ],
-  "exclude": ["node_modules", "**/*.test.ts", "**/dist", "**/build"]
+  "exclude": ["node_modules", "**/*.test.ts", "**/test-utils.ts", "**/dist", "**/build"]
 }

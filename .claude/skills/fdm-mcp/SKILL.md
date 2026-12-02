@@ -1,7 +1,7 @@
 ---
 name: fdm-mcp
 description: Use when working on the MCP server in the fdm-mcp package — adding or changing MCP tools or resources, writing tool descriptions and annotations, mapping fdm-api operations to tools, keeping every fdm-api operation available as a tool, rate limits and errors of tool calls, the server instructions, PostHog MCP analytics, or writing fdm-mcp tests. Covers the stateless Streamable HTTP server, API-key auth with audit channel mcp, the tool model on top of the fdm-api operations layer, and the parity rule with its exclusion list. Not for REST endpoints or the operations themselves (see the fdm-api skill), the data model (fdm-schema), or fdm-app (fdm-app-conventions).
-version: 1.0.0
+version: 1.1.0
 user-invocable: true
 argument-hint: "[explain|add-tool|review|test] [target]"
 license: MIT
@@ -67,7 +67,7 @@ operationTool(getFarm, {
 - **Rate limit** comes from the operation's `bucket`, shared with REST per API key.
 - **Errors** are results with `isError: true` and the operation's `ApiError` message (via `classifyError`): "Farm 'x' not found.", "Rate limit exceeded … Retry after 30 s.". Unexpected errors only give an error id. Never a protocol error for a domain failure.
 - **Output** is validated against the output schema before it is sent (extra properties are dropped). A mismatch is a schema bug: fix the schema in fdm-api.
-- **Never log or send arguments, results or error messages** to logs, Sentry or analytics: they contain farm data. `call-tool.ts` logs only the tool name, outcome and duration.
+- **Never log or send arguments, results or error messages** to logs, Sentry or analytics: they contain farm data. `call-tool.ts` logs only the tool name, outcome and duration, and runs each tool in a `tool <name>` span with the same fields. Span attributes outside `ALLOWED_ATTRIBUTES` of `@nmi-agro/fdm-telemetry` are dropped before export.
 
 ## Analytics
 

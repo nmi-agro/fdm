@@ -7,6 +7,7 @@
     "../fdm-rvo/src/index.ts",
     "../fdm-storage/src/index.ts",
     "../fdm-reports/src/index.ts",
+    "../fdm-telemetry/src/index.ts",
     "../fdm-agents/src/index.ts",
     "../fdm-api/src/index.ts",
     "../fdm-api/src/operations/index.ts",
@@ -37,6 +38,13 @@
     },
     "@nmi-agro/fdm-storage": {
       "buildObjectKey": "#"
+    },
+    "@opentelemetry/api": {
+      "SpanContext": "https://open-telemetry.github.io/opentelemetry-js/interfaces/_opentelemetry_api.SpanContext.html",
+      "SpanStatus": "https://open-telemetry.github.io/opentelemetry-js/interfaces/_opentelemetry_api.SpanStatus.html"
+    },
+    "@opentelemetry/sdk-trace": {
+      "ReadableSpan": "#"
     }
   }
 }
