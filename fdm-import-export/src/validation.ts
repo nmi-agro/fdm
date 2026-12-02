@@ -1,13 +1,15 @@
 import {
-  FdmType,
+  type FdmType,
   getAnimalCategoriesFromCatalogues,
   getCultivationsFromCatalogues,
   getFertilizersFromCatalogues,
   getMeasuresFromCatalogue,
+  P_APP_AMOUNT_MAX,
+  toKgPerHa,
 } from "@nmi-agro/fdm-core"
 import z from "zod"
-import type { ExportFarmStep, ImportFarmStep } from "./schemas"
-import { makeError } from "./error"
+import type { ImportFarmStep } from "./schemas"
+import { handleError, makeError } from "./error"
 
 /** Thrown when the backend returns something unexpected. */
 const InvalidBackendResponseError = makeError(
@@ -38,88 +40,451 @@ export async function parseResponseBody<T>(schema: z.ZodType<T>, response: Respo
   return body.data
 }
 
-export async function revalidateImportSteps() {}
+type StepName = ImportFarmStep["functionName"]
+type StepOf<N extends StepName> = Extract<ImportFarmStep, { functionName: N }>
+type StepStatus = ImportFarmStep["status"]
 
-/**
- * Validates whether a farm exists for each field, a field exists for each
- * cultivation, fertilizer application, grazing, measure, and that a cultivation
- * exists for each harvest.
- *
- * Entries that fail validation become invalid and the parent ID is set to null.
- */
-function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmStep[] {}
-
-/**
- * Validates that each cultivation exists in the catalogue and the catalogue b_lu_ya
- * contains the cultivation's years.
- *
- * Entries that have an unknown cultivation catalogue code become invalid and
- * "unknown_cultivation" is added to their warnings.'
- *
- *  Entries that have an unknown cultivation catalogue code become invalid and
- * "invalid_end_date" is added to their warnings.
- */
-async function validateImportedCultivations(
-  fdm: FdmType,
-  steps: ImportFarmStep[],
-): ImportFarmStep[] {
-  const cultivationsCatalogue = await getCultivationsFromCatalogues(fdm, ["brp"])
+/** Catalogue entries that the validation looks up. Only the fields that are used are required. */
+export type ImportCatalogues = {
+  cultivations: { b_lu_catalogue: string; b_lu_ya: number[] | null }[]
+  fertilizers: {
+    p_id_catalogue: string
+    p_app_amount_unit: "kg/ha" | "l/ha" | "m3/ha" | "ton/ha"
+    p_density: number | null
+  }[]
+  measures: { m_id: string; m_conflicts: string[] | null }[]
+  animalCategories: { l_id_category: string }[]
 }
 
 /**
- * Validates that each fertilizer exists in the catalogue and the displayed
- * application amount, when converted to kg/ha, is less than 100000 kg/ha.
- *
- * Entries that have an unknown fertilizer become invalid and "unknown_fertilizer"
- * is added to their warnings.
- *
- * Entries that have an amount too big become corrected and the amount is set to the
- * display value equivalent to 100000 kg/ha.
+ * Soil parameters that an NMI BodemSchat estimate (`a_source` is `nl-other-nmi`) must have. An
+ * estimate without them is of no use for the calculations that fall back on it.
  */
-async function validateImportedFertilizerApplications(
-  fdm: FdmType,
+export const REQUIRED_ESTIMATE_SOIL_PARAMETERS = [
+  "a_som_loi",
+  "a_clay_mi",
+  "a_silt_mi",
+  "a_n_rt",
+  "a_ph_cc",
+  "b_soiltype_agr",
+] as const
+
+/** Source code of NMI BodemSchat estimates. */
+const ESTIMATE_SOIL_SOURCE = "nl-other-nmi"
+
+/** Years that a cultivation may span at most. Guards the year check against absurd dates. */
+const MAX_CULTIVATION_YEARS = 100
+
+/**
+ * Returns a copy of the step with the status and warning applied. `invalid` outranks `corrected`,
+ * which outranks `valid`; a warning is never added twice.
+ */
+function withIssue<T extends ImportFarmStep>(
+  step: T,
+  status: Exclude<StepStatus, "valid">,
+  warning: string,
+): T {
+  const nextStatus: StepStatus =
+    step.status === "invalid" || status === "invalid" ? "invalid" : "corrected"
+
+  return {
+    ...step,
+    status: nextStatus,
+    warnings: step.warnings.includes(warning) ? step.warnings : [...step.warnings, warning],
+  }
+}
+
+/** Marks a step with a link to a field invalid and sets the link to null. */
+function unlinkField<T extends ImportFarmStep & { arguments: { b_id_source: string | null } }>(
+  step: T,
+  warning: string,
+): T {
+  return withIssue(
+    { ...step, arguments: { ...step.arguments, b_id_source: null } },
+    "invalid",
+    warning,
+  )
+}
+
+/** Applies `fn` to the steps with the given function name and leaves the others as they are. */
+function mapSteps<N extends StepName>(
   steps: ImportFarmStep[],
+  name: N,
+  fn: (step: StepOf<N>) => ImportFarmStep,
 ): ImportFarmStep[] {
-  const fertilizersCatalogue = await getFertilizersFromCatalogues(fdm, [], ["baat"])
+  return steps.map((step) => (step.functionName === name ? fn(step as StepOf<N>) : step))
 }
 
 /**
- * Validates that each measure exists in the catalogue and it doesn't conflict
- * with measures on the same field.
+ * Validates whether a farm exists for each field, a field exists for each cultivation, fertilizer
+ * application, soil analysis, grazing and measure, a herd exists for each grazing and a
+ * cultivation exists for each harvest. A parent only exists when it comes earlier in the steps,
+ * because the steps are run in order, and it is not invalid itself.
  *
- * Entries that have an unknown measure or invalid ordering of start and end dates
- * become invalid and "unknown_measure" is added to their warnings.
+ * Entries that fail validation become invalid and the parent ID is set to null. A field has no
+ * nullable farm ID, so it only becomes invalid. Parents are judged on their status as given, so run
+ * the other validations first: an invalid cultivation then invalidates its harvests too.
  *
- * Entries that conflict with each other are both marked invalid and the warning
- * "conflicting_measure" is added to its warnings.
+ * Warnings: `unknown_farm`, `invalid_farm`, `unknown_field`, `invalid_field`, `unknown_herd`,
+ * `invalid_herd`, `invalid_cultivation`.
+ *
+ * @param steps - Steps to validate.
+ * @returns The steps, with the failing ones replaced by invalid copies.
  */
-async function validateImportedMeasures(fdm: FdmType, steps: ImportFarmStep[]): ImportFarmStep[] {
-  const measuresCatalogue = await getMeasuresFromCatalogue(fdm)
+export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmStep[] {
+  const farms = new Map<string, StepStatus>()
+  const fields = new Map<string, StepStatus>()
+  const cultivations = new Map<string, StepStatus>()
+  const herds = new Map<string, StepStatus>()
+
+  /** Checks the link to a parent; returns the warning when the parent is missing or invalid. */
+  function check(
+    parents: Map<string, StepStatus>,
+    id: string | null,
+    kind: string,
+  ): string | undefined {
+    const parent = id === null ? undefined : parents.get(id)
+    if (parent === undefined) return `unknown_${kind}`
+    if (parent === "invalid") return `invalid_${kind}`
+    return undefined
+  }
+
+  const result: ImportFarmStep[] = []
+
+  for (const step of steps) {
+    let next: ImportFarmStep = step
+
+    switch (step.functionName) {
+      case "addFarm":
+        farms.set(step.arguments.b_id_farm_source, step.status)
+        break
+      case "addField": {
+        const warning = check(farms, step.arguments.b_id_farm_source, "farm")
+        if (warning) next = withIssue(step, "invalid", warning)
+        fields.set(step.arguments.b_id_source, next.status)
+        break
+      }
+      case "addCultivation": {
+        const warning = check(fields, step.arguments.b_id_source, "field")
+        if (warning) {
+          next = withIssue(
+            { ...step, arguments: { ...step.arguments, b_id_source: null } },
+            "invalid",
+            warning,
+          )
+        }
+        cultivations.set(step.arguments.b_lu_id_source, next.status)
+        break
+      }
+      case "addHarvest": {
+        const warning = check(cultivations, step.arguments.b_lu_id_source, "cultivation")
+        if (warning) {
+          next = withIssue(
+            { ...step, arguments: { ...step.arguments, b_lu_id_source: null } },
+            "invalid",
+            // The schema names this warning for harvests whatever is wrong with the cultivation.
+            "invalid_cultivation",
+          )
+        }
+        break
+      }
+      case "addFertilizerApplication":
+      case "addMeasure":
+      case "addSoilAnalysis": {
+        const warning = check(fields, step.arguments.b_id_source, "field")
+        if (warning) next = unlinkField(step, warning)
+        break
+      }
+      case "createHerdWithAnimals": {
+        const warning = check(farms, step.arguments.b_id_farm_source, "farm")
+        if (warning) next = withIssue(step, "invalid", warning)
+        herds.set(step.arguments.l_id_herd_source, next.status)
+        break
+      }
+      case "addGrazing": {
+        let grazing: typeof step = step
+        const fieldWarning = check(fields, step.arguments.b_id_source, "field")
+        if (fieldWarning) {
+          grazing = withIssue(
+            { ...grazing, arguments: { ...grazing.arguments, b_id_source: null } },
+            "invalid",
+            fieldWarning,
+          )
+        }
+        const herdWarning = check(herds, step.arguments.l_id_herd_source, "herd")
+        if (herdWarning) {
+          grazing = withIssue(
+            { ...grazing, arguments: { ...grazing.arguments, l_id_herd_source: null } },
+            "invalid",
+            herdWarning,
+          )
+        }
+        next = grazing
+        break
+      }
+      default:
+        break
+    }
+
+    result.push(next)
+  }
+
+  return result
+}
+
+/** Calendar year of a `YYYY-MM-DD` date. */
+function yearOf(date: string): number {
+  return Number.parseInt(date.slice(0, 4), 10)
+}
+
+/**
+ * Validates that each cultivation exists in the catalogue, that its end date is not before its
+ * start date and that the catalogue entry is available (`b_lu_ya`) in each year of the cultivation.
+ * An entry without `b_lu_ya` is available in every year.
+ *
+ * Entries with an unknown catalogue code become invalid and "unknown_cultivation" is added to their
+ * warnings. Entries whose end date is before the start date become invalid and "invalid_end_date"
+ * is added. Entries that are not available in each of their years become invalid and
+ * "cultivation_not_valid_in_year" is added.
+ *
+ * @param steps - Steps to validate.
+ * @param catalogue - Cultivation catalogue entries (the `brp` catalogue).
+ * @returns The steps, with the failing cultivations replaced by invalid copies.
+ */
+export function validateImportedCultivations(
+  steps: ImportFarmStep[],
+  catalogue: ImportCatalogues["cultivations"],
+): ImportFarmStep[] {
+  const byCode = new Map(catalogue.map((entry) => [entry.b_lu_catalogue, entry]))
+
+  return mapSteps(steps, "addCultivation", (step) => {
+    const { b_lu_catalogue, b_lu_start, b_lu_end } = step.arguments
+    // A missing code or start date has been reported by the export when the step is invalid.
+    const entry = b_lu_catalogue === null ? undefined : byCode.get(b_lu_catalogue)
+
+    if (!entry) return withIssue(step, "invalid", "unknown_cultivation")
+
+    let next = step
+    if (b_lu_start === null) return next
+
+    if (b_lu_end !== null && b_lu_end < b_lu_start) {
+      next = withIssue(next, "invalid", "invalid_end_date")
+    }
+
+    const startYear = yearOf(b_lu_start)
+    const endYear = b_lu_end !== null && b_lu_end >= b_lu_start ? yearOf(b_lu_end) : startYear
+    const years = entry.b_lu_ya
+
+    if (years && years.length > 0 && endYear - startYear < MAX_CULTIVATION_YEARS) {
+      for (let year = startYear; year <= endYear; year++) {
+        if (!years.includes(year)) {
+          next = withIssue(next, "invalid", "cultivation_not_valid_in_year")
+          break
+        }
+      }
+    }
+
+    return next
+  })
+}
+
+/**
+ * Validates that each fertilizer exists in the catalogue and the displayed application amount,
+ * when converted to kg/ha, is at most 100000 kg/ha (the maximum that fdm-core accepts) and
+ * greater than 0.
+ *
+ * Entries that have an unknown fertilizer become invalid and "unknown_fertilizer" is added to
+ * their warnings. Entries with an amount that is missing, not greater than 0, or that cannot be
+ * converted (a volume unit without density) become invalid and "invalid_amount" is added.
+ *
+ * Entries that have an amount too big become corrected, "invalid_amount" is added and the amount is
+ * set to the display value equivalent to 100000 kg/ha, rounded down.
+ *
+ * @param steps - Steps to validate.
+ * @param catalogue - Fertilizer catalogue entries (the `baat` catalogue).
+ * @returns The steps, with the failing applications replaced by invalid or corrected copies.
+ */
+export function validateImportedFertilizerApplications(
+  steps: ImportFarmStep[],
+  catalogue: ImportCatalogues["fertilizers"],
+): ImportFarmStep[] {
+  const byCode = new Map(catalogue.map((entry) => [entry.p_id_catalogue, entry]))
+
+  return mapSteps(steps, "addFertilizerApplication", (step) => {
+    const { p_id_catalogue, p_app_amount_display: amount } = step.arguments
+    const fertilizer = p_id_catalogue === null ? undefined : byCode.get(p_id_catalogue)
+
+    if (!fertilizer) return withIssue(step, "invalid", "unknown_fertilizer")
+    if (amount === null || !(amount > 0)) return withIssue(step, "invalid", "invalid_amount")
+
+    let amountKg: number
+    try {
+      amountKg = toKgPerHa(amount, fertilizer.p_app_amount_unit, fertilizer.p_density)
+    } catch {
+      return withIssue(step, "invalid", "invalid_amount")
+    }
+
+    if (amountKg <= P_APP_AMOUNT_MAX) return step
+
+    // Convert the maximum to the display unit by scaling, so the result does not need the density.
+    // The conversion is linear, so this equals fromKgPerHa. Round down to stay within the maximum.
+    let corrected = Math.floor((amount * P_APP_AMOUNT_MAX * 1e6) / amountKg) / 1e6
+    while (
+      toKgPerHa(corrected, fertilizer.p_app_amount_unit, fertilizer.p_density) > P_APP_AMOUNT_MAX
+    ) {
+      corrected = Math.floor(corrected * (1 - 1e-9) * 1e6) / 1e6
+    }
+
+    return withIssue(
+      { ...step, arguments: { ...step.arguments, p_app_amount_display: corrected } },
+      "corrected",
+      "invalid_amount",
+    )
+  })
+}
+
+/**
+ * Validates that each measure exists in the catalogue and it doesn't conflict with measures on the
+ * same field. The export has no dates for measures, so the order of start and end dates is not
+ * checked.
+ *
+ * Entries that have an unknown measure become invalid and "unknown_measure" is added to their
+ * warnings.
+ *
+ * Entries that conflict with each other (one lists the other in `m_conflicts`) are both marked
+ * invalid and the warning "conflicting_measure" is added to their warnings. Measures that are
+ * already invalid, or that have no field, don't take part.
+ *
+ * @param steps - Steps to validate.
+ * @param catalogue - Measure catalogue entries.
+ * @returns The steps, with the failing measures replaced by invalid copies.
+ */
+export function validateImportedMeasures(
+  steps: ImportFarmStep[],
+  catalogue: ImportCatalogues["measures"],
+): ImportFarmStep[] {
+  const byId = new Map(catalogue.map((entry) => [entry.m_id, entry]))
+
+  const known = mapSteps(steps, "addMeasure", (step) => {
+    const { m_id_catalogue } = step.arguments
+    return m_id_catalogue === null || !byId.has(m_id_catalogue)
+      ? withIssue(step, "invalid", "unknown_measure")
+      : step
+  })
+
+  // Catalogue ids of the measures per field that can still conflict.
+  const perField = new Map<string, Set<string>>()
+  for (const step of known) {
+    if (step.functionName !== "addMeasure" || step.status === "invalid") continue
+    const { b_id_source, m_id_catalogue } = step.arguments
+    if (b_id_source === null || m_id_catalogue === null) continue
+    const ids = perField.get(b_id_source) ?? new Set<string>()
+    ids.add(m_id_catalogue)
+    perField.set(b_id_source, ids)
+  }
+
+  function conflicts(field: string, id: string): boolean {
+    const own = byId.get(id)?.m_conflicts ?? []
+    for (const other of perField.get(field) ?? []) {
+      if (other === id) continue
+      if (own.includes(other) || (byId.get(other)?.m_conflicts ?? []).includes(id)) return true
+    }
+    return false
+  }
+
+  return mapSteps(known, "addMeasure", (step) => {
+    const { b_id_source, m_id_catalogue } = step.arguments
+    if (step.status === "invalid" || b_id_source === null || m_id_catalogue === null) return step
+    return conflicts(b_id_source, m_id_catalogue)
+      ? withIssue(step, "invalid", "conflicting_measure")
+      : step
+  })
 }
 
 /**
  * Validates that each herd's animal category exists in the catalogue.
  *
  * Entries that have an unknown category catalogue code are marked invalid and
- * "unknown_cattle_type" is added to their warnings.
+ * "unknown_cattle_type" is added to their warnings. Run {@link validateImportStepLinkage}
+ * afterwards to invalidate the grazings of such a herd.
  *
- * Entries that conflict with each other are both marked invalid and the warning
- * "conflicting_measure" is added to its warnings.
+ * @param steps - Steps to validate.
+ * @param catalogue - Animal category catalogue entries (the `rvo` catalogue).
+ * @returns The steps, with the herds with an unknown category replaced by invalid copies.
  */
-async function validateImportedHerds(fdm: FdmType, steps: ImportFarmStep[]): ImportFarmStep[] {
-  const animalCategoriesCatalogue = await getAnimalCategoriesFromCatalogues(fdm, ["rvo"])
+export function validateImportedHerds(
+  steps: ImportFarmStep[],
+  catalogue: ImportCatalogues["animalCategories"],
+): ImportFarmStep[] {
+  const ids = new Set(catalogue.map((entry) => entry.l_id_category))
+
+  return mapSteps(steps, "createHerdWithAnimals", (step) =>
+    ids.has(step.arguments.l_id_category)
+      ? step
+      : withIssue(step, "invalid", "unknown_cattle_type"),
+  )
 }
 
 /**
- * Validates that each soil analysis has the required parameters for an
- * NMI BodemSchat estimate.
+ * Validates that each NMI BodemSchat estimate has the required parameters
+ * ({@link REQUIRED_ESTIMATE_SOIL_PARAMETERS}). Analyses from other sources are not checked: a
+ * laboratory reports the parameters it measured.
  *
- * Entries that have missing parameters are marked invalid and
- * "missing_soil_parameter" is added to its warnings.
+ * Entries that have missing parameters are marked invalid and "missing_soil_parameter" is added to
+ * their warnings.
+ *
+ * @param steps - Steps to validate.
+ * @returns The steps, with the incomplete estimates replaced by invalid copies.
  */
-async function validateImportedSoilAnalyses(
+export function validateImportedSoilAnalyses(steps: ImportFarmStep[]): ImportFarmStep[] {
+  return mapSteps(steps, "addSoilAnalysis", (step) => {
+    if (step.arguments.a_source !== ESTIMATE_SOIL_SOURCE) return step
+
+    const missing = REQUIRED_ESTIMATE_SOIL_PARAMETERS.some(
+      (parameter) => step.arguments[parameter] == null,
+    )
+    return missing ? withIssue(step, "invalid", "missing_soil_parameter") : step
+  })
+}
+
+/**
+ * Validates the steps of an export against the FDM catalogues, and the links between the steps.
+ * Nothing is thrown for invalid data: the steps are marked `invalid` or `corrected`, with a
+ * warning, so the user can review them.
+ *
+ * The fertilizer catalogue is only returned for catalogues that are enabled on a farm of the
+ * principal. The farm of the import doesn't exist yet, so the `baat` catalogue must already be
+ * enabled on another farm of the principal, or every application is reported as having an unknown
+ * fertilizer.
+ *
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with
+ * {@link createFdmServer} of fdm-core.
+ * @param principal_id - The user who imports the farm.
+ * @param steps - The steps of the export.
+ * @returns The validated steps, in the same order.
+ */
+export async function revalidateImportSteps(
   fdm: FdmType,
+  principal_id: string,
   steps: ImportFarmStep[],
-): ImportFarmStep[] {
-  const animalCategoriesCatalogue = await getAnimalCategoriesFromCatalogues(fdm, ["rvo"])
+): Promise<ImportFarmStep[]> {
+  try {
+    const [cultivations, fertilizers, measures, animalCategories] = await Promise.all([
+      getCultivationsFromCatalogues(fdm, ["brp"]),
+      getFertilizersFromCatalogues(fdm, principal_id, ["baat"]),
+      getMeasuresFromCatalogue(fdm),
+      getAnimalCategoriesFromCatalogues(fdm, ["rvo"]),
+    ])
+
+    let result = validateImportedCultivations(steps, cultivations)
+    result = validateImportedFertilizerApplications(result, fertilizers)
+    result = validateImportedMeasures(result, measures)
+    result = validateImportedHerds(result, animalCategories)
+    result = validateImportedSoilAnalyses(result)
+
+    // Last, so that a parent that was invalidated above invalidates its children.
+    return validateImportStepLinkage(result)
+  } catch (err) {
+    throw handleError(err, "Exception for revalidateImportSteps")
+  }
 }

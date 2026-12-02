@@ -1,0 +1,677 @@
+import {
+  type FdmType,
+  getAnimalCategoriesFromCatalogues,
+  getCultivationsFromCatalogues,
+  getFertilizersFromCatalogues,
+  getMeasuresFromCatalogue,
+  toKgPerHa,
+} from "@nmi-agro/fdm-core"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import type { ImportFarmStep } from "./schemas"
+import {
+  type ImportCatalogues,
+  REQUIRED_ESTIMATE_SOIL_PARAMETERS,
+  revalidateImportSteps,
+  validateImportedCultivations,
+  validateImportedFertilizerApplications,
+  validateImportedHerds,
+  validateImportedMeasures,
+  validateImportedSoilAnalyses,
+  validateImportStepLinkage,
+} from "./validation"
+
+vi.mock("@nmi-agro/fdm-core", async (importActual) => ({
+  ...(await importActual<typeof import("@nmi-agro/fdm-core")>()),
+  getAnimalCategoriesFromCatalogues: vi.fn(),
+  getCultivationsFromCatalogues: vi.fn(),
+  getFertilizersFromCatalogues: vi.fn(),
+  getMeasuresFromCatalogue: vi.fn(),
+}))
+
+type Name = ImportFarmStep["functionName"]
+type StepOf<N extends Name> = Extract<ImportFarmStep, { functionName: N }>
+
+/** Builds a valid step; `args` overrides the default arguments. */
+function step<N extends Name>(
+  functionName: N,
+  args: Partial<StepOf<N>["arguments"]>,
+  extra: Partial<Pick<ImportFarmStep, "status" | "warnings">> = {},
+): StepOf<N> {
+  return {
+    functionName,
+    status: "valid",
+    warnings: [],
+    ...extra,
+    arguments: args,
+  } as unknown as StepOf<N>
+}
+
+const farm = () => step("addFarm", { b_id_farm_source: "farm1" })
+const field = (id = "field1", extra: Partial<Pick<ImportFarmStep, "status">> = {}) =>
+  step("addField", { b_id_farm_source: "farm1", b_id_source: id }, extra)
+const cultivation = (args: Partial<StepOf<"addCultivation">["arguments"]> = {}) =>
+  step("addCultivation", {
+    b_lu_id_source: "lu1",
+    b_id_source: "field1",
+    b_lu_catalogue: "nl_265",
+    b_lu_start: "2024-03-01",
+    b_lu_end: "2024-09-01",
+    ...args,
+  })
+const harvest = (args: Partial<StepOf<"addHarvest">["arguments"]> = {}) =>
+  step("addHarvest", { b_id_harvesting_source: "h1", b_lu_id_source: "lu1", ...args })
+const application = (args: Partial<StepOf<"addFertilizerApplication">["arguments"]> = {}) =>
+  step("addFertilizerApplication", {
+    p_app_id_source: "app1",
+    b_id_source: "field1",
+    p_id_catalogue: "fert1",
+    p_app_amount_display: 10,
+    ...args,
+  })
+const measure = (id: string, catalogue: string, fieldId = "field1") =>
+  step("addMeasure", { m_id_source: id, b_id_source: fieldId, m_id_catalogue: catalogue })
+const herd = (category = "rvo_100", id = "herd1") =>
+  step("createHerdWithAnimals", {
+    l_id_herd_source: id,
+    b_id_farm_source: "farm1",
+    l_id_category: category,
+  })
+const grazing = (args: Partial<StepOf<"addGrazing">["arguments"]> = {}) =>
+  step("addGrazing", {
+    l_id_grazing_source: "g1",
+    l_id_herd_source: "herd1",
+    b_id_source: "field1",
+    ...args,
+  })
+const soil = (args: Partial<StepOf<"addSoilAnalysis">["arguments"]> = {}) =>
+  step("addSoilAnalysis", { b_id_source: "field1", a_source: "nl-other-nmi", ...args })
+
+const completeEstimate = Object.fromEntries(
+  REQUIRED_ESTIMATE_SOIL_PARAMETERS.map((p) => [p, p === "b_soiltype_agr" ? "dekzand" : 1]),
+)
+
+describe("validateImportStepLinkage", () => {
+  it("should keep a complete, valid import as it is", () => {
+    const steps = [
+      farm(),
+      field(),
+      cultivation(),
+      harvest(),
+      application(),
+      measure("m1", "bln_BM1"),
+      soil(),
+      herd(),
+      grazing(),
+    ]
+
+    expect(validateImportStepLinkage(steps)).toEqual(steps)
+  })
+
+  it("should not change the steps it is given", () => {
+    const steps = [farm(), cultivation()]
+    const copy = structuredClone(steps)
+
+    validateImportStepLinkage(steps)
+
+    expect(steps).toEqual(copy)
+  })
+
+  it("should invalidate a field without a farm and keep its farm id", () => {
+    const [result] = validateImportStepLinkage([field()])
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["unknown_farm"])
+    expect((result as StepOf<"addField">).arguments.b_id_farm_source).toBe("farm1")
+  })
+
+  it("should invalidate a field of an invalid farm", () => {
+    const invalidFarm = { ...farm(), status: "invalid" as const }
+
+    const result = validateImportStepLinkage([invalidFarm, field()])
+
+    expect(result[1].status).toBe("invalid")
+    expect(result[1].warnings).toEqual(["invalid_farm"])
+  })
+
+  it.each([
+    ["addCultivation", cultivation()],
+    ["addFertilizerApplication", application()],
+    ["addMeasure", measure("m1", "bln_BM1")],
+    ["addSoilAnalysis", soil()],
+    ["addGrazing", grazing({ l_id_herd_source: "herd1" })],
+  ] as const)("should null the field id of %s without a field", (_name, child) => {
+    const result = validateImportStepLinkage([farm(), herd(), child])
+    const last = result[2] as ImportFarmStep & { arguments: { b_id_source: string | null } }
+
+    expect(last.status).toBe("invalid")
+    expect(last.warnings).toEqual(["unknown_field"])
+    expect(last.arguments.b_id_source).toBeNull()
+  })
+
+  it("should null the field id and warn invalid_field for an invalid field", () => {
+    const result = validateImportStepLinkage([
+      farm(),
+      field("field1", { status: "invalid" }),
+      cultivation(),
+    ])
+
+    expect(result[2].status).toBe("invalid")
+    expect(result[2].warnings).toEqual(["invalid_field"])
+    expect((result[2] as StepOf<"addCultivation">).arguments.b_id_source).toBeNull()
+  })
+
+  it("should treat a null field id on a step that claims to be valid as unknown", () => {
+    const result = validateImportStepLinkage([farm(), field(), cultivation({ b_id_source: null })])
+
+    expect(result[2].status).toBe("invalid")
+    expect(result[2].warnings).toEqual(["unknown_field"])
+  })
+
+  it("should not accept a parent that comes later in the steps", () => {
+    const result = validateImportStepLinkage([farm(), cultivation(), field()])
+
+    expect(result[1].status).toBe("invalid")
+    expect(result[1].warnings).toEqual(["unknown_field"])
+    expect(result[2].status).toBe("valid")
+  })
+
+  it("should invalidate a harvest without a cultivation", () => {
+    const result = validateImportStepLinkage([farm(), field(), harvest()])
+    const last = result[2] as StepOf<"addHarvest">
+
+    expect(last.status).toBe("invalid")
+    expect(last.warnings).toEqual(["invalid_cultivation"])
+    expect(last.arguments.b_lu_id_source).toBeNull()
+  })
+
+  it("should cascade: a field without a farm invalidates its cultivation and harvest", () => {
+    const result = validateImportStepLinkage([field(), cultivation(), harvest()])
+
+    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid", "invalid"])
+    expect(result[1].warnings).toEqual(["invalid_field"])
+    expect(result[2].warnings).toEqual(["invalid_cultivation"])
+  })
+
+  it("should invalidate a grazing without a herd and without a field, with both warnings", () => {
+    const result = validateImportStepLinkage([farm(), grazing()])
+    const last = result[1] as StepOf<"addGrazing">
+
+    expect(last.status).toBe("invalid")
+    expect(last.warnings).toEqual(["unknown_field", "unknown_herd"])
+    expect(last.arguments.b_id_source).toBeNull()
+    expect(last.arguments.l_id_herd_source).toBeNull()
+  })
+
+  it("should invalidate a herd without a farm and the grazings of an invalid herd", () => {
+    const result = validateImportStepLinkage([herd(), farm(), field(), grazing()])
+
+    expect(result[0].warnings).toEqual(["unknown_farm"])
+    expect(result[3].warnings).toEqual(["invalid_herd"])
+    expect((result[3] as StepOf<"addGrazing">).arguments.l_id_herd_source).toBeNull()
+  })
+
+  it("should keep the existing warnings of a step and not repeat a warning", () => {
+    const already = step("addCultivation", { b_id_source: "gone" }, { warnings: ["unknown_field"] })
+
+    const [result] = validateImportStepLinkage([already])
+
+    expect(result.warnings).toEqual(["unknown_field"])
+  })
+
+  it("should not touch the steps without parents", () => {
+    const steps = [
+      step("enableCultivationCatalogue", null as never),
+      step("addDerogation", { b_id_farm_source: "farm1", b_derogation_year: 2024 }),
+    ]
+
+    expect(validateImportStepLinkage(steps)).toEqual(steps)
+  })
+})
+
+describe("validateImportedCultivations", () => {
+  const catalogue: ImportCatalogues["cultivations"] = [
+    { b_lu_catalogue: "nl_265", b_lu_ya: [2023, 2024] },
+    { b_lu_catalogue: "nl_any", b_lu_ya: null },
+    { b_lu_catalogue: "nl_empty", b_lu_ya: [] },
+  ]
+
+  it("should keep a cultivation of a known crop in an available year", () => {
+    const steps = [cultivation()]
+
+    expect(validateImportedCultivations(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should invalidate an unknown crop code", () => {
+    const [result] = validateImportedCultivations(
+      [cultivation({ b_lu_catalogue: "nl_0" })],
+      catalogue,
+    )
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["unknown_cultivation"])
+  })
+
+  it("should invalidate a cultivation without crop code", () => {
+    const [result] = validateImportedCultivations(
+      [cultivation({ b_lu_catalogue: null })],
+      catalogue,
+    )
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["unknown_cultivation"])
+  })
+
+  it("should invalidate a cultivation in a year the crop is not available", () => {
+    const [result] = validateImportedCultivations(
+      [cultivation({ b_lu_start: "2025-03-01", b_lu_end: "2025-09-01" })],
+      catalogue,
+    )
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["cultivation_not_valid_in_year"])
+  })
+
+  it("should require every year of a multi-year cultivation to be available", () => {
+    const [ok, bad] = validateImportedCultivations(
+      [
+        cultivation({ b_lu_start: "2023-10-01", b_lu_end: "2024-05-01" }),
+        cultivation({ b_lu_start: "2024-10-01", b_lu_end: "2025-05-01" }),
+      ],
+      catalogue,
+    )
+
+    expect(ok.status).toBe("valid")
+    expect(bad.warnings).toEqual(["cultivation_not_valid_in_year"])
+  })
+
+  it("should use the start year of a cultivation without end date", () => {
+    const [available, unavailable] = validateImportedCultivations(
+      [
+        cultivation({ b_lu_start: "2024-03-01", b_lu_end: null }),
+        cultivation({ b_lu_start: "2022-03-01", b_lu_end: null }),
+      ],
+      catalogue,
+    )
+
+    expect(available.status).toBe("valid")
+    expect(unavailable.status).toBe("invalid")
+  })
+
+  it("should accept any year when the catalogue entry has no or an empty list of years", () => {
+    const steps = [
+      cultivation({ b_lu_catalogue: "nl_any", b_lu_start: "1999-01-01", b_lu_end: null }),
+      cultivation({ b_lu_catalogue: "nl_empty", b_lu_start: "1999-01-01", b_lu_end: null }),
+    ]
+
+    expect(validateImportedCultivations(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should invalidate an end date before the start date", () => {
+    const [result] = validateImportedCultivations(
+      [cultivation({ b_lu_start: "2024-09-01", b_lu_end: "2024-03-01" })],
+      catalogue,
+    )
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["invalid_end_date"])
+  })
+
+  it("should not mix up other steps", () => {
+    const steps = [farm(), field(), application()]
+
+    expect(validateImportedCultivations(steps, [])).toEqual(steps)
+  })
+})
+
+describe("validateImportedFertilizerApplications", () => {
+  const catalogue: ImportCatalogues["fertilizers"] = [
+    { p_id_catalogue: "fert1", p_app_amount_unit: "kg/ha", p_density: null },
+    { p_id_catalogue: "slurry", p_app_amount_unit: "m3/ha", p_density: 1.05 },
+    { p_id_catalogue: "liquid", p_app_amount_unit: "l/ha", p_density: null },
+    { p_id_catalogue: "ton", p_app_amount_unit: "ton/ha", p_density: null },
+  ]
+
+  it("should keep an application of a known fertilizer", () => {
+    const steps = [
+      application(),
+      application({ p_id_catalogue: "slurry", p_app_amount_display: 30 }),
+    ]
+
+    expect(validateImportedFertilizerApplications(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should accept exactly 100000 kg/ha", () => {
+    const steps = [application({ p_app_amount_display: 100000 })]
+
+    expect(validateImportedFertilizerApplications(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should invalidate an unknown fertilizer", () => {
+    const [result] = validateImportedFertilizerApplications(
+      [application({ p_id_catalogue: "nope" })],
+      catalogue,
+    )
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["unknown_fertilizer"])
+  })
+
+  it("should invalidate an application without a fertilizer", () => {
+    const [result] = validateImportedFertilizerApplications(
+      [application({ p_id_catalogue: null })],
+      catalogue,
+    )
+
+    expect(result.warnings).toEqual(["unknown_fertilizer"])
+  })
+
+  it.each([[0], [-5], [null]])("should invalidate the amount %s", (amount) => {
+    const [result] = validateImportedFertilizerApplications(
+      [application({ p_app_amount_display: amount })],
+      catalogue,
+    )
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["invalid_amount"])
+  })
+
+  it("should invalidate a volume amount of a fertilizer without density", () => {
+    const [result] = validateImportedFertilizerApplications(
+      [application({ p_id_catalogue: "liquid", p_app_amount_display: 100 })],
+      catalogue,
+    )
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["invalid_amount"])
+  })
+
+  it.each([
+    ["fert1", 250000],
+    ["ton", 250],
+    ["slurry", 200000],
+  ])("should correct a too big amount of %s to the maximum", (fertilizer, amount) => {
+    const [result] = validateImportedFertilizerApplications(
+      [application({ p_id_catalogue: fertilizer, p_app_amount_display: amount })],
+      catalogue,
+    )
+    const corrected = (result as StepOf<"addFertilizerApplication">).arguments.p_app_amount_display
+    const entry = catalogue.find((c) => c.p_id_catalogue === fertilizer)!
+    const kgPerHa = toKgPerHa(corrected as number, entry.p_app_amount_unit, entry.p_density)
+
+    expect(result.status).toBe("corrected")
+    expect(result.warnings).toEqual(["invalid_amount"])
+    expect(kgPerHa).toBeLessThanOrEqual(100000)
+    expect(kgPerHa).toBeGreaterThan(99999.99)
+  })
+
+  it("should set a too big kg/ha amount to exactly 100000", () => {
+    const [result] = validateImportedFertilizerApplications(
+      [application({ p_app_amount_display: 100001 })],
+      catalogue,
+    )
+
+    expect((result as StepOf<"addFertilizerApplication">).arguments.p_app_amount_display).toBe(
+      100000,
+    )
+  })
+
+  it("should be idempotent for a corrected amount", () => {
+    const once = validateImportedFertilizerApplications(
+      [application({ p_id_catalogue: "slurry", p_app_amount_display: 123456.789 })],
+      catalogue,
+    )
+    const twice = validateImportedFertilizerApplications(once, catalogue)
+
+    expect(twice).toEqual(once)
+  })
+
+  it("should not turn an invalid step back into a corrected step", () => {
+    const [result] = validateImportedFertilizerApplications(
+      [
+        step(
+          "addFertilizerApplication",
+          { p_id_catalogue: "fert1", p_app_amount_display: 200000 },
+          { status: "invalid", warnings: ["missing_date"] },
+        ),
+      ],
+      catalogue,
+    )
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["missing_date", "invalid_amount"])
+  })
+})
+
+describe("validateImportedMeasures", () => {
+  const catalogue: ImportCatalogues["measures"] = [
+    { m_id: "bln_BM1", m_conflicts: ["bln_BM2"] },
+    { m_id: "bln_BM2", m_conflicts: null },
+    { m_id: "bln_BM3", m_conflicts: [] },
+    { m_id: "bln_BM4", m_conflicts: ["bln_BM1"] },
+  ]
+
+  it("should keep measures that do not conflict", () => {
+    const steps = [measure("a", "bln_BM1"), measure("b", "bln_BM3")]
+
+    expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should invalidate an unknown measure", () => {
+    const [result] = validateImportedMeasures([measure("a", "bln_BM99")], catalogue)
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["unknown_measure"])
+  })
+
+  it("should invalidate a measure without catalogue id", () => {
+    const [result] = validateImportedMeasures(
+      [step("addMeasure", { m_id_source: "a", b_id_source: "field1", m_id_catalogue: null })],
+      catalogue,
+    )
+
+    expect(result.warnings).toEqual(["unknown_measure"])
+  })
+
+  it("should mark both measures invalid when one lists the other as conflicting", () => {
+    // BM1 lists BM2, BM2 does not list BM1: the conflict is symmetric.
+    const result = validateImportedMeasures(
+      [measure("a", "bln_BM1"), measure("b", "bln_BM2")],
+      catalogue,
+    )
+
+    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid"])
+    expect(result.map((s) => s.warnings)).toEqual([
+      ["conflicting_measure"],
+      ["conflicting_measure"],
+    ])
+  })
+
+  it("should find a conflict when only the later measure lists the earlier one", () => {
+    const result = validateImportedMeasures(
+      [measure("a", "bln_BM2"), measure("b", "bln_BM1")],
+      catalogue,
+    )
+
+    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid"])
+  })
+
+  it("should only compare measures on the same field", () => {
+    const steps = [measure("a", "bln_BM1", "field1"), measure("b", "bln_BM2", "field2")]
+
+    expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should invalidate all measures of a conflict involving three measures", () => {
+    const result = validateImportedMeasures(
+      [measure("a", "bln_BM1"), measure("b", "bln_BM2"), measure("c", "bln_BM3")],
+      catalogue,
+    )
+
+    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid", "valid"])
+  })
+
+  it("should not let an already invalid measure conflict", () => {
+    const invalid = step(
+      "addMeasure",
+      { m_id_source: "b", b_id_source: "field1", m_id_catalogue: "bln_BM2" },
+      { status: "invalid", warnings: ["unknown_field"] },
+    )
+
+    const result = validateImportedMeasures([measure("a", "bln_BM1"), invalid], catalogue)
+
+    expect(result[0].status).toBe("valid")
+    expect(result[1].warnings).toEqual(["unknown_field"])
+  })
+
+  it("should not treat two measures with the same catalogue id as a conflict", () => {
+    const steps = [measure("a", "bln_BM3"), measure("b", "bln_BM3")]
+
+    expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
+  })
+})
+
+describe("validateImportedHerds", () => {
+  const catalogue: ImportCatalogues["animalCategories"] = [
+    { l_id_category: "rvo_100" },
+    { l_id_category: "rvo_200" },
+  ]
+
+  it("should keep herds of a known category", () => {
+    const steps = [herd("rvo_100"), herd("rvo_200", "herd2")]
+
+    expect(validateImportedHerds(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should invalidate a herd of an unknown category", () => {
+    const [result] = validateImportedHerds([herd("rvo_999")], catalogue)
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["unknown_cattle_type"])
+  })
+
+  it("should invalidate the grazings of that herd once the linkage is validated", () => {
+    const steps = validateImportedHerds([farm(), field(), herd("rvo_999"), grazing()], catalogue)
+
+    const result = validateImportStepLinkage(steps)
+
+    expect(result[3].status).toBe("invalid")
+    expect(result[3].warnings).toEqual(["invalid_herd"])
+  })
+})
+
+describe("validateImportedSoilAnalyses", () => {
+  it("should keep a complete estimate", () => {
+    const steps = [soil(completeEstimate)]
+
+    expect(validateImportedSoilAnalyses(steps)).toEqual(steps)
+  })
+
+  it.each(REQUIRED_ESTIMATE_SOIL_PARAMETERS)(
+    "should invalidate an estimate without %s",
+    (parameter) => {
+      const [result] = validateImportedSoilAnalyses([
+        soil({ ...completeEstimate, [parameter]: null }),
+      ])
+
+      expect(result.status).toBe("invalid")
+      expect(result.warnings).toEqual(["missing_soil_parameter"])
+    },
+  )
+
+  it("should treat a missing parameter like a null one", () => {
+    const [result] = validateImportedSoilAnalyses([soil({})])
+
+    expect(result.warnings).toEqual(["missing_soil_parameter"])
+  })
+
+  it("should not require the estimate parameters of an analysis from another source", () => {
+    const steps = [soil({ a_source: "unknown" }), soil({ a_source: "nl-rva-l648", a_p_al: 30 })]
+
+    expect(validateImportedSoilAnalyses(steps)).toEqual(steps)
+  })
+})
+
+describe("revalidateImportSteps", () => {
+  const mockFdm = {} as FdmType
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    vi.mocked(getCultivationsFromCatalogues).mockResolvedValue([
+      { b_lu_catalogue: "nl_265", b_lu_ya: null },
+    ] as never)
+    vi.mocked(getFertilizersFromCatalogues).mockResolvedValue([
+      { p_id_catalogue: "fert1", p_app_amount_unit: "kg/ha", p_density: null },
+    ] as never)
+    vi.mocked(getMeasuresFromCatalogue).mockResolvedValue([
+      { m_id: "bln_BM1", m_conflicts: null },
+    ] as never)
+    vi.mocked(getAnimalCategoriesFromCatalogues).mockResolvedValue([
+      { l_id_category: "rvo_100" },
+    ] as never)
+  })
+
+  it("should load the catalogues and keep a valid import as it is", async () => {
+    const steps = [
+      farm(),
+      field(),
+      cultivation(),
+      harvest(),
+      application(),
+      measure("m1", "bln_BM1"),
+      soil(completeEstimate),
+      herd(),
+      grazing(),
+    ]
+
+    await expect(revalidateImportSteps(mockFdm, "user-1", steps)).resolves.toEqual(steps)
+
+    expect(getCultivationsFromCatalogues).toHaveBeenCalledWith(mockFdm, ["brp"])
+    expect(getFertilizersFromCatalogues).toHaveBeenCalledWith(mockFdm, "user-1", ["baat"])
+    expect(getMeasuresFromCatalogue).toHaveBeenCalledWith(mockFdm)
+    expect(getAnimalCategoriesFromCatalogues).toHaveBeenCalledWith(mockFdm, ["rvo"])
+  })
+
+  it("should invalidate the harvests of a cultivation that fails the catalogue check", async () => {
+    const steps = [farm(), field(), cultivation({ b_lu_catalogue: "nl_0" }), harvest()]
+
+    const result = await revalidateImportSteps(mockFdm, "user-1", steps)
+
+    expect(result[2].warnings).toEqual(["unknown_cultivation"])
+    expect(result[3].status).toBe("invalid")
+    expect(result[3].warnings).toEqual(["invalid_cultivation"])
+  })
+
+  it("should combine the checks and keep the order of the steps", async () => {
+    const steps = [
+      farm(),
+      field(),
+      application({ p_id_catalogue: "nope" }),
+      herd("rvo_999"),
+      grazing(),
+      soil({}),
+    ]
+
+    const result = await revalidateImportSteps(mockFdm, "user-1", steps)
+
+    expect(result.map((s) => s.functionName)).toEqual(steps.map((s) => s.functionName))
+    expect(result.map((s) => s.status)).toEqual([
+      "valid",
+      "valid",
+      "invalid",
+      "invalid",
+      "invalid",
+      "invalid",
+    ])
+  })
+
+  it("should wrap a failing catalogue lookup", async () => {
+    const dbError = new Error("db down")
+    vi.mocked(getMeasuresFromCatalogue).mockRejectedValueOnce(dbError)
+
+    await expect(revalidateImportSteps(mockFdm, "user-1", [farm()])).rejects.toMatchObject({
+      message: "Exception for revalidateImportSteps",
+      code: "unknown_error",
+      cause: dbError,
+    })
+  })
+})
