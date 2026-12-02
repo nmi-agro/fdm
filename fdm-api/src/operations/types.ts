@@ -1,7 +1,15 @@
 import type { z } from "@hono/zod-openapi"
 import type { FdmType } from "@nmi-agro/fdm-core"
+import {
+  ATTR,
+  getTracer,
+  outcomeOfStatus,
+  recordError,
+  setRequestAttributes,
+} from "@nmi-agro/fdm-telemetry"
 import type { RateBucket } from "../rate-limit"
 import type { ApiPrincipalContext } from "../types"
+import { ApiError } from "../error"
 
 /**
  * Everything an operation needs to run on behalf of an authenticated principal.
@@ -65,8 +73,14 @@ export interface Operation<I extends z.ZodType, O extends z.ZodType, S = unknown
 /**
  * Declares an operation with full type inference for its input, output and services.
  *
+ * `run` is wrapped in an OpenTelemetry span named `operation <name>`, with the operation, the
+ * channel (`api` or `mcp`), the principal, the farm (when the input has `b_id_farm`) and the
+ * outcome. The operation, farm and outcome are also set on the request span. Only these
+ * attributes are recorded, never the input or the result. While tracing is off, the span is a
+ * no-op.
+ *
  * @param operation - The operation definition.
- * @returns The same definition, typed.
+ * @returns The definition, typed, with a traced `run`.
  * @example
  * ```ts
  * export const getFarm = defineOperation({
@@ -82,5 +96,40 @@ export interface Operation<I extends z.ZodType, O extends z.ZodType, S = unknown
 export function defineOperation<I extends z.ZodType, O extends z.ZodType, S>(
   operation: Operation<I, O, S>,
 ): Operation<I, O, S> {
-  return operation
+  const { name, run } = operation
+  return {
+    ...operation,
+    run: (ctx, input) => {
+      const farmId = (input as { b_id_farm?: unknown } | undefined)?.b_id_farm
+      const b_id_farm = typeof farmId === "string" ? farmId : undefined
+      setRequestAttributes({ [ATTR.OPERATION]: name, [ATTR.FARM_ID]: b_id_farm })
+      return getTracer().startActiveSpan(
+        `operation ${name}`,
+        {
+          attributes: {
+            [ATTR.OPERATION]: name,
+            [ATTR.CHANNEL]: ctx.principal.channel,
+            [ATTR.PRINCIPAL_ID]: ctx.principal.userId,
+            [ATTR.FARM_ID]: b_id_farm,
+          },
+        },
+        async (span) => {
+          try {
+            const result = await run(ctx, input)
+            span.setAttribute(ATTR.OUTCOME, "ok")
+            return result
+          } catch (error) {
+            // A client error such as a missing farm is an outcome, not a failure of the service
+            const status = error instanceof ApiError ? error.status : 500
+            span.setAttribute(ATTR.OUTCOME, outcomeOfStatus(status))
+            if (status >= 500) recordError(span, error)
+            else span.setAttribute("http.response.status_code", status)
+            throw error
+          } finally {
+            span.end()
+          }
+        },
+      )
+    },
+  }
 }

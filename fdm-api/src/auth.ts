@@ -1,6 +1,7 @@
 import type { FdmAuth } from "@nmi-agro/fdm-core"
 import type { MiddlewareHandler } from "hono"
 import { withAuditContext } from "@nmi-agro/fdm-core"
+import { ATTR, setRequestAttributes } from "@nmi-agro/fdm-telemetry"
 import * as Sentry from "@sentry/node"
 import { createMiddleware } from "hono/factory"
 import type { ApiEnv, ApiPrincipalContext } from "./types"
@@ -94,6 +95,7 @@ export function createApiKeyAuth(
     }
 
     c.set("principal", principal)
+    setRequestAttributes({ [ATTR.PRINCIPAL_ID]: principal.userId, [ATTR.CHANNEL]: channel })
     Sentry.setTag("api.key_id", principal.apiKeyId)
     Sentry.setTag("audit_channel", channel)
     return withAuditContext({ channel, credential_id: result.key.id }, () => next())
