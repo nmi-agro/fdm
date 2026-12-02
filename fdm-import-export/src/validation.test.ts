@@ -68,8 +68,25 @@ const application = (args: Partial<StepOf<"addFertilizerApplication">["arguments
     p_app_amount_display: 10,
     ...args,
   })
-const measure = (id: string, catalogue: string, fieldId = "field1") =>
-  step("addMeasure", { m_id_source: id, b_id_source: fieldId, m_id_catalogue: catalogue })
+const measure = (
+  id: string,
+  catalogue: string | null,
+  fieldId = "field1",
+  period: { m_start?: string | null; m_end?: string | null } = {},
+  extra: Partial<Pick<ImportFarmStep, "status" | "warnings">> = {},
+) =>
+  step(
+    "addMeasure",
+    {
+      m_id_source: id,
+      b_id_source: fieldId,
+      m_id_catalogue: catalogue,
+      m_start: "2024-01-01",
+      m_end: "2024-12-31",
+      ...period,
+    },
+    extra,
+  )
 const herd = (category = "rvo_100", id = "herd1") =>
   step("createHerdWithAnimals", {
     l_id_herd_source: id,
@@ -464,12 +481,79 @@ describe("validateImportedMeasures", () => {
   })
 
   it("should invalidate a measure without catalogue id", () => {
+    const [result] = validateImportedMeasures([measure("a", null)], catalogue)
+
+    expect(result.warnings).toEqual(["unknown_measure"])
+  })
+
+  it("should invalidate a measure without start date", () => {
     const [result] = validateImportedMeasures(
-      [step("addMeasure", { m_id_source: "a", b_id_source: "field1", m_id_catalogue: null })],
+      [measure("a", "bln_BM1", "field1", { m_start: null })],
       catalogue,
     )
 
-    expect(result.warnings).toEqual(["unknown_measure"])
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["missing_start_date"])
+  })
+
+  it("should invalidate a measure that ends before it starts", () => {
+    const [result] = validateImportedMeasures(
+      [measure("a", "bln_BM1", "field1", { m_start: "2024-06-01", m_end: "2024-05-31" })],
+      catalogue,
+    )
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["invalid_end_date"])
+  })
+
+  it("should accept a measure that starts and ends on the same day", () => {
+    const steps = [
+      measure("a", "bln_BM1", "field1", { m_start: "2024-06-01", m_end: "2024-06-01" }),
+    ]
+
+    expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should accept a measure without end date", () => {
+    const steps = [measure("a", "bln_BM1", "field1", { m_end: null })]
+
+    expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should not treat conflicting measures in different years as a conflict", () => {
+    const steps = [
+      measure("a", "bln_BM1", "field1", { m_start: "2023-01-01", m_end: "2023-12-31" }),
+      measure("b", "bln_BM2", "field1", { m_start: "2024-01-01", m_end: "2024-12-31" }),
+    ]
+
+    expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should treat conflicting measures that share one day as a conflict", () => {
+    const result = validateImportedMeasures(
+      [
+        measure("a", "bln_BM1", "field1", { m_start: "2023-01-01", m_end: "2024-01-01" }),
+        measure("b", "bln_BM2", "field1", { m_start: "2024-01-01", m_end: "2024-12-31" }),
+      ],
+      catalogue,
+    )
+
+    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid"])
+  })
+
+  it("should treat a measure without end date as applied until the end of time", () => {
+    const result = validateImportedMeasures(
+      [
+        measure("a", "bln_BM1", "field1", { m_start: "2020-01-01", m_end: null }),
+        measure("b", "bln_BM2", "field1", { m_start: "2030-01-01", m_end: "2030-12-31" }),
+      ],
+      catalogue,
+    )
+
+    expect(result.map((s) => s.warnings)).toEqual([
+      ["conflicting_measure"],
+      ["conflicting_measure"],
+    ])
   })
 
   it("should mark both measures invalid when one lists the other as conflicting", () => {
@@ -511,9 +595,11 @@ describe("validateImportedMeasures", () => {
   })
 
   it("should not let an already invalid measure conflict", () => {
-    const invalid = step(
-      "addMeasure",
-      { m_id_source: "b", b_id_source: "field1", m_id_catalogue: "bln_BM2" },
+    const invalid = measure(
+      "b",
+      "bln_BM2",
+      "field1",
+      {},
       { status: "invalid", warnings: ["unknown_field"] },
     )
 
@@ -585,7 +671,7 @@ describe("validateImportedSoilAnalyses", () => {
   })
 
   it("should not require the estimate parameters of an analysis from another source", () => {
-    const steps = [soil({ a_source: "unknown" }), soil({ a_source: "nl-rva-l648", a_p_al: 30 })]
+    const steps = [soil({ a_source: "other" }), soil({ a_source: "nl-rva-l648", a_p_al: 30 })]
 
     expect(validateImportedSoilAnalyses(steps)).toEqual(steps)
   })

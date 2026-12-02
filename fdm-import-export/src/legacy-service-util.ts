@@ -1,7 +1,7 @@
 import { FdmType, getPrincipals } from "@nmi-agro/fdm-core"
 import { makeError } from "./error"
 
-// We use 400 so that we don't trigger sign-ins in fdm-app again.
+// We use 400 so that we don't trigger a not found page.
 
 /** Thrown when a principal_id is not known. */
 export const PrincipalNotFoundError = makeError(400, "principal_not_found", "Principal not found.")

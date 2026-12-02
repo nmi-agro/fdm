@@ -18,7 +18,7 @@ export const ExportFarmResponseSchema = z.object({
           invalid_geometry: z.int().describe("Invalid geometries that were skipped or repaired."),
           unknown_cultivation: z.int().describe("Cultivations with an unknown crop code."),
           unknown_fertilizer: z.int().describe("Fertilizers without a catalogue match."),
-          unknown_indicator: z.int().describe("Indicators or measures that could not be mapped."),
+          unknown_measure: z.int().describe("Measures that could not be mapped."),
           unknown_cattle_type: z
             .int()
             .describe("Grazings with a cattle type without an animal category."),
@@ -33,7 +33,7 @@ export const ExportFarmResponseSchema = z.object({
           harvest: z.int().describe("Invalid harvests."),
           fertilizerApplication: z.int().describe("Invalid fertilizer applications."),
           soilAnalysis: z.int().describe("Invalid soil analyses."),
-          indicator: z.int().describe("Invalid indicators."),
+          measure: z.int().describe("Invalid measures."),
           grazing: z.int().describe("Invalid grazings."),
         })
         .describe(
@@ -44,7 +44,7 @@ export const ExportFarmResponseSchema = z.object({
   steps: z
     .array(ExportFarmStepSchema)
     .describe(
-      "Steps to create a new farm and add cultivations, fertilizer applications, soil analyses, indicators, herds and grazings to it, porting the old farm to FDM. The ids in the steps are obfuscated and only link the steps of this export.",
+      "Steps to create a new farm and add cultivations, fertilizer applications, soil analyses, measures, herds and grazings to it, porting the old farm to FDM. The ids in the steps are obfuscated and only link the steps of this export.",
     ),
   invitationSuggestions: z.array(InvitationSuggestion).describe("Advisors to invite on the farm."),
 })

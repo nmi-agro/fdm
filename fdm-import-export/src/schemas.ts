@@ -534,6 +534,12 @@ export const ExportedMeasureSchema = z
       .describe(
         `Id of the measure in the FDM measure catalogue, e.g. 'BM162'. ${NULL_WHEN_INVALID}`,
       ),
+    m_start: DateStringSchema.nullable().describe(
+      `First day of the measure in YYYY-MM-DD format: 1 January of the year the legacy portal recorded it for. ${NULL_WHEN_INVALID}`,
+    ),
+    m_end: DateStringSchema.nullable().describe(
+      `Last day the measure is applied (inclusive) in YYYY-MM-DD format: 31 December of the year the legacy portal recorded it for. ${NULL_WHEN_INVALID}`,
+    ),
   })
   .describe("Arguments of fdm-core `addMeasure`.")
 
@@ -549,7 +555,7 @@ export const ExportedSoilAnalysisSchema = z
     a_source: z
       .string()
       .describe(
-        `Code for the laboratory that has provided this soil analysis. Either "nl-other-nmi" or "unknown".`,
+        `Source of the soil analysis. "nl-other-nmi" for an NMI BodemSchat estimate (BBWP prediction); "other" for any other source.`,
       ),
     b_id_sampling: ExportSoilSamplingIdSchema,
     a_depth_upper: z
@@ -647,7 +653,7 @@ function exportStep<const N extends string, A extends z.ZodType>(functionName: N
       .string()
       .array()
       .describe(
-        "Codes of the problems in the legacy data that made this step `corrected` or `invalid`. Field: `invalid_geometry`. Link to a field: `unknown_field`, `invalid_field`. Cultivation: `unknown_cultivation`, `missing_start_date`, `invalid_start_date`, `invalid_end_date`, `cultivation_not_valid_in_year`, `harvests_dropped`, `missing_grass` (a grass cultivation generated for the mowings of a field and year without one). Harvest: `missing_harvest_date`, `invalid_harvest_date`, `not_harvestable`, `invalid_cultivation`. Fertilizer application: `unknown_fertilizer`, `missing_application_method`, `unknown_application_method`, `application_method_not_allowed`, `invalid_amount`, `missing_date`, `invalid_date`. Measure: `unknown_indicator`. Soil analysis: `missing_soil_parameter`, `missing_date`. Grazing: `unknown_cattle_type`, `missing_grazing_count`, `invalid_grazing_count`, `missing_start_date`, `invalid_start_date`, `missing_end_date`, `invalid_end_date`. New codes can be added; show an unknown code as is.",
+        "Codes of the problems in the legacy data that made this step `corrected` or `invalid`. Field: `invalid_geometry`. Link to a field: `unknown_field`, `invalid_field`. Cultivation: `unknown_cultivation`, `missing_start_date`, `invalid_start_date`, `invalid_end_date`, `cultivation_not_valid_in_year`, `harvests_dropped`, `missing_grass` (a grass cultivation generated for the mowings of a field and year without one). Harvest: `missing_harvest_date`, `invalid_harvest_date`, `not_harvestable`, `invalid_cultivation`. Fertilizer application: `unknown_fertilizer`, `missing_application_method`, `unknown_application_method`, `application_method_not_allowed`, `invalid_amount`, `missing_date`, `invalid_date`. Measure: `unknown_measure`, `missing_start_date`. Soil analysis: `missing_soil_parameter`, `missing_date`. Grazing: `unknown_cattle_type`, `missing_grazing_count`, `invalid_grazing_count`, `missing_start_date`, `invalid_start_date`, `missing_end_date`, `invalid_end_date`. New codes can be added; show an unknown code as is.",
       ),
     arguments: args,
   })
@@ -665,6 +671,8 @@ export const ExportFarmStepSchema = z.discriminatedUnion("functionName", [
   exportStep("addDerogation", ExportedDerogationSchema),
   exportStep("enableCultivationCatalogue", NoArgumentsSchema),
   exportStep("enableFertilizerCatalogue", NoArgumentsSchema),
+  exportStep("enableMeasureCatalogue", NoArgumentsSchema),
+  exportStep("enableAnimalCategoryCatalogue", NoArgumentsSchema),
   exportStep("addField", ExportedFieldSchema),
   exportStep("addCultivation", ExportedCultivationSchema),
   exportStep("addHarvest", ExportedHarvestSchema),

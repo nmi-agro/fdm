@@ -32,7 +32,7 @@ const mockExportData: z.infer<typeof ExportFarmResponseSchema> = {
       invalid_geometry: 0,
       unknown_cultivation: 0,
       unknown_fertilizer: 0,
-      unknown_indicator: 0,
+      unknown_measure: 0,
       unknown_cattle_type: 0,
     },
     numInvalid: {
@@ -43,7 +43,7 @@ const mockExportData: z.infer<typeof ExportFarmResponseSchema> = {
       harvest: 0,
       fertilizerApplication: 0,
       soilAnalysis: 0,
-      indicator: 0,
+      measure: 0,
       grazing: 0,
     },
   },

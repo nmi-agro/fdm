@@ -344,15 +344,16 @@ export function validateImportedFertilizerApplications(
 }
 
 /**
- * Validates that each measure exists in the catalogue and it doesn't conflict with measures on the
- * same field. The export has no dates for measures, so the order of start and end dates is not
- * checked.
+ * Validates that each measure exists in the catalogue, that it has a start date that is not after
+ * its end date, and that it doesn't conflict with measures on the same field.
  *
  * Entries that have an unknown measure become invalid and "unknown_measure" is added to their
- * warnings.
+ * warnings. Entries without a start date become invalid and "missing_start_date" is added. Entries
+ * that end before they start become invalid and "invalid_end_date" is added.
  *
- * Entries that conflict with each other (one lists the other in `m_conflicts`) are both marked
- * invalid and the warning "conflicting_measure" is added to their warnings. Measures that are
+ * Entries that conflict with each other (one lists the other in `m_conflicts`) while both are
+ * applied on a common day are both marked invalid and the warning "conflicting_measure" is added
+ * to their warnings. An entry without end date is applied until the end of time. Measures that are
  * already invalid, or that have no field, don't take part.
  *
  * @param steps - Steps to validate.
@@ -365,39 +366,56 @@ export function validateImportedMeasures(
 ): ImportFarmStep[] {
   const byId = new Map(catalogue.map((entry) => [entry.m_id, entry]))
 
-  const known = mapSteps(steps, "addMeasure", (step) => {
-    const { m_id_catalogue } = step.arguments
-    return m_id_catalogue === null || !byId.has(m_id_catalogue)
-      ? withIssue(step, "invalid", "unknown_measure")
-      : step
+  const checked = mapSteps(steps, "addMeasure", (step) => {
+    const { m_id_catalogue, m_start, m_end } = step.arguments
+    let next = step
+    if (m_id_catalogue === null || !byId.has(m_id_catalogue)) {
+      next = withIssue(next, "invalid", "unknown_measure")
+    }
+    if (m_start === null) {
+      next = withIssue(next, "invalid", "missing_start_date")
+    } else if (m_end !== null && m_end < m_start) {
+      next = withIssue(next, "invalid", "invalid_end_date")
+    }
+    return next
   })
 
-  // Catalogue ids of the measures per field that can still conflict.
-  const perField = new Map<string, Set<string>>()
-  for (const step of known) {
+  type Candidate = { id: string; start: string; end: string | null }
+
+  // The measures per field that can still conflict, by position in the steps.
+  const perField = new Map<string, Map<number, Candidate>>()
+  for (const [index, step] of checked.entries()) {
     if (step.functionName !== "addMeasure" || step.status === "invalid") continue
-    const { b_id_source, m_id_catalogue } = step.arguments
-    if (b_id_source === null || m_id_catalogue === null) continue
-    const ids = perField.get(b_id_source) ?? new Set<string>()
-    ids.add(m_id_catalogue)
-    perField.set(b_id_source, ids)
+    const { b_id_source, m_id_catalogue, m_start, m_end } = step.arguments
+    if (b_id_source === null || m_id_catalogue === null || m_start === null) continue
+    const candidates = perField.get(b_id_source) ?? new Map<number, Candidate>()
+    candidates.set(index, { id: m_id_catalogue, start: m_start, end: m_end })
+    perField.set(b_id_source, candidates)
   }
 
-  function conflicts(field: string, id: string): boolean {
-    const own = byId.get(id)?.m_conflicts ?? []
-    for (const other of perField.get(field) ?? []) {
-      if (other === id) continue
-      if (own.includes(other) || (byId.get(other)?.m_conflicts ?? []).includes(id)) return true
+  /** Whether two candidates conflict and are applied on a common day. */
+  function conflict(x: Candidate, y: Candidate): boolean {
+    if (x.id === y.id) return false
+    const listed =
+      (byId.get(x.id)?.m_conflicts ?? []).includes(y.id) ||
+      (byId.get(y.id)?.m_conflicts ?? []).includes(x.id)
+    if (!listed) return false
+    // Dates are YYYY-MM-DD, so they compare as strings. Both ends are inclusive.
+    return (x.end === null || y.start <= x.end) && (y.end === null || x.start <= y.end)
+  }
+
+  return checked.map((step, index) => {
+    if (step.functionName !== "addMeasure" || step.status === "invalid") return step
+    const { b_id_source } = step.arguments
+    const own = b_id_source === null ? undefined : perField.get(b_id_source)?.get(index)
+    if (!own || b_id_source === null) return step
+
+    for (const [otherIndex, other] of perField.get(b_id_source) ?? []) {
+      if (otherIndex !== index && conflict(own, other)) {
+        return withIssue(step, "invalid", "conflicting_measure")
+      }
     }
-    return false
-  }
-
-  return mapSteps(known, "addMeasure", (step) => {
-    const { b_id_source, m_id_catalogue } = step.arguments
-    if (step.status === "invalid" || b_id_source === null || m_id_catalogue === null) return step
-    return conflicts(b_id_source, m_id_catalogue)
-      ? withIssue(step, "invalid", "conflicting_measure")
-      : step
+    return step
   })
 }
 
@@ -457,7 +475,7 @@ export function validateImportedSoilAnalyses(steps: ImportFarmStep[]): ImportFar
  * enabled on another farm of the principal, or every application is reported as having an unknown
  * fertilizer.
  *
- * @param fdm The FDM instance providing the connection to the database. The instance can be created with
+ * @param fdm - The FDM instance providing the connection to the database. The instance can be created with
  * {@link createFdmServer} of fdm-core.
  * @param principal_id - The user who imports the farm.
  * @param steps - The steps of the export.

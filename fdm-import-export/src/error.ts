@@ -1,11 +1,10 @@
-import { ZodError } from "zod"
-
 /**
  * Structured error with code and (suggested) HTTP status, to be thrown across the fdm-import-export package.
  */
 class BaseError extends Error {
   code: string
   status?: number
+  static description: string = "An unknown error has occurred."
 
   constructor(...args: Parameters<ErrorConstructor>) {
     super(...args)
@@ -32,10 +31,20 @@ export function makeError(status: number, code: string, description: string) {
     }
   }
 
+  MyError.description = description
+
   return MyError
 }
 
 export const UnknownError = makeError(500, "unknown_error", "An unknown error has occurred.")
+
+/** Thrown **only** when fdm-core throws an error with the same message. */
+export const AuthorizationError = makeError(
+  403,
+  "forbidden",
+  // Do not add a period (.) at the end.
+  "Principal does not have permission to perform this action",
+)
 
 const RESPONSE_CODE_MAP: Record<number, string> = {
   400: "bad_request",
@@ -92,6 +101,12 @@ export function ensureError(value: unknown): Error {
  * @returns a new BaseError, or the given error as it is if it was already a BaseError.
  */
 export function handleError(err: unknown, base: string) {
+  if (err instanceof Error) {
+    if (err.message === AuthorizationError.description || err.message === "Permission denied") {
+      return new AuthorizationError(err.message)
+    }
+  }
+
   const error = ensureError(err)
 
   if (err instanceof BaseError) {
