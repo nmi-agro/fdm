@@ -1,13 +1,22 @@
+import { initTelemetry } from "@nmi-agro/fdm-telemetry"
 import { nodeProfilingIntegration } from "@sentry/profiling-node"
 import * as Sentry from "@sentry/react-router"
 
+// The container starts with `node ./server.js`, so `npm_package_version` is only set when the
+// app runs through pnpm. Deploys set SENTRY_RELEASE to the release the sourcemaps belong to.
+const release = process.env.SENTRY_RELEASE || process.env.npm_package_version
+
+// OpenTelemetry tracing; does nothing unless OTEL_EXPORTER_OTLP_TRACES_ENDPOINT is set
+const telemetry = initTelemetry({ serviceName: "fdm-app", serviceVersion: release })
+
 if (process.env.PUBLIC_SENTRY_DSN) {
-  // The container starts with `node ./server.js`, so `npm_package_version` is only set when the
-  // app runs through pnpm. Deploys set SENTRY_RELEASE to the release the sourcemaps belong to.
-  const release = process.env.SENTRY_RELEASE || process.env.npm_package_version
   Sentry.init({
     dsn: process.env.PUBLIC_SENTRY_DSN,
-    integrations: [nodeProfilingIntegration()],
+    // With OpenTelemetry tracing on, errors are linked to the active OpenTelemetry trace
+    integrations: [
+      nodeProfilingIntegration(),
+      ...(telemetry ? [Sentry.openTelemetryIntegration()] : []),
+    ],
     tracesSampleRate: Number(process.env.PUBLIC_SENTRY_TRACE_SAMPLE_RATE ?? 1),
     profileSessionSampleRate: Number(process.env.PUBLIC_SENTRY_PROFILE_SAMPLE_RATE ?? 1),
     profileLifecycle: "trace",

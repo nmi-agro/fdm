@@ -17,9 +17,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@nmi-agro/fdm-core", () => ({ getFields: mocks.getFields }))
 vi.mock("~/lib/fdm.server", () => ({ fdm: {} }))
 vi.mock("~/lib/error", () => ({ reportError: mocks.reportError }))
-vi.mock("~/lib/timing.server", () => ({
-  withTiming: (_id: string, _event: string, _props: unknown, fn: () => Promise<unknown>) => fn(),
-}))
 vi.mock("~/lib/nutrient-advice.server", () => ({
   startFarmNutrientAdviceCalculation: mocks.startFarmNutrientAdviceCalculation,
 }))

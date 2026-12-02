@@ -1,5 +1,5 @@
 import type { EntryContext, HandleErrorFunction } from "react-router"
-import { createReadableStreamFromReadable } from "@react-router/node"
+import { createReactRouterInstrumentation } from "@nmi-agro/fdm-telemetry"
 /**
  * By default, Remix will handle generating the HTTP Response for you.
  * You are free to delete this file if you'd like to, but if you ever want it revealed again, you can run `npx remix reveal` ✨
@@ -7,6 +7,7 @@ import { createReadableStreamFromReadable } from "@react-router/node"
  */
 // Fallback: ensure Sentry server SDK is initialized even if NODE_OPTIONS is not set
 import "../instrument.server.mjs"
+import { createReadableStreamFromReadable } from "@react-router/node"
 import { getMetaTagTransformer, wrapSentryHandleRequest } from "@sentry/react-router"
 import { isbot } from "isbot"
 import { PassThrough } from "node:stream"
@@ -19,6 +20,12 @@ import { addSecurityHeaders, applyCacheControlHeaders } from "./lib/cache.server
 maskSentrySecrets()
 
 export const streamTimeout = 180000
+
+/**
+ * OpenTelemetry spans for each request and for every loader, action and middleware, named after
+ * the matched route. No-ops while tracing is off (see `instrument.server.mjs`).
+ */
+export const instrumentations = [createReactRouterInstrumentation()]
 
 const handleRequest = async function handleRequest(
   request: Request,

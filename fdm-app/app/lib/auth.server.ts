@@ -1,6 +1,7 @@
 import type { Session } from "better-auth"
 import { createDisplayUsername, createFdmAuth, type FdmAuth } from "@nmi-agro/fdm-core"
 import { moveInboundEmailTicketsToPrincipalUnchecked } from "@nmi-agro/fdm-helpdesk"
+import { ATTR, setRequestAttributes } from "@nmi-agro/fdm-telemetry"
 import { redirect } from "react-router"
 import type { ExtendedUser } from "~/types/extended-user"
 import { fdm } from "~/lib/fdm.server"
@@ -39,6 +40,12 @@ export async function getSession(request: Request): Promise<FdmSession> {
 
   // Cast session.user to ExtendedUser for type safety
   const user = session.user as ExtendedUser
+
+  // Link the trace of this request to the user and the browser session
+  setRequestAttributes({
+    [ATTR.PRINCIPAL_ID]: user.id,
+    [ATTR.SESSION_ID]: session.session.id,
+  })
 
   // Determine avatar initials
   let initials = user.email[0]
