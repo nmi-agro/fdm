@@ -194,6 +194,151 @@ export const ExportFarmRequestSchema = z.object({
   ),
 })
 
+// ---------------------------------------------------------------------------
+// Harvest analysis
+// ---------------------------------------------------------------------------
+
+/** Harvest analysis parameters with their unit and typical range. */
+export const harvestAnalysisDescriptions = {
+  b_lu_yield: "Dry matter yield of the harvested product (kg DM/ha). Typical range 0–150000.",
+  b_lu_yield_fresh: "Fresh matter yield of the harvested product (kg/ha). Typical range 0–150000.",
+  b_lu_yield_bruto:
+    "Gross fresh yield of the harvested product, including tare such as soil and stones (kg/ha).",
+  b_lu_tarra: "Tare: share of the gross yield that is not product, such as soil and stones (%).",
+  b_lu_dm: "Dry matter content of the harvested product (g DM/kg fresh). Range 0–1000.",
+  b_lu_moist: "Moisture content of the harvested product (%).",
+  b_lu_uww: "Underwater weight of potatoes (g/5 kg), a measure of their dry matter content.",
+  b_lu_cp: "Crude protein content of the harvested product (g/kg DM). Typical range 0–500.",
+  b_lu_n_harvestable: "Nitrogen content of the harvested product (g N/kg DM). Typical range 4–100.",
+  b_lu_n_residue: "Nitrogen content of the crop residue (g N/kg DM). Typical range 3.5–100.",
+  b_lu_p_harvestable:
+    "Phosphate content of the harvested product (g P2O5/kg DM). Typical range 2.5–100.",
+  b_lu_p_residue: "Phosphate content of the crop residue (g P2O5/kg DM). Typical range 1.9–100.",
+  b_lu_k_harvestable:
+    "Potassium content of the harvested product (g K2O/kg DM). Typical range 5–115.",
+  b_lu_k_residue: "Potassium content of the crop residue (g K2O/kg DM). Typical range 4–170.",
+} as const
+
+type HarvestAnalysisCode = keyof typeof harvestAnalysisDescriptions
+
+/**
+ * Builds an object shape with one described numeric schema per harvest analysis parameter.
+ *
+ * @param modifier - Applied to every field, e.g. to make it nullable or optional.
+ * @returns A Zod shape keyed by harvest analysis parameter code.
+ */
+export function harvestAnalysisShape<T extends z.ZodTypeAny>(
+  modifier: (schema: z.ZodNumber) => T,
+): Record<HarvestAnalysisCode, T> {
+  return Object.fromEntries(
+    Object.entries(harvestAnalysisDescriptions).map(([code, description]) => [
+      code,
+      modifier(z.number()).describe(description),
+    ]),
+  ) as Record<HarvestAnalysisCode, T>
+}
+
+// ---------------------------------------------------------------------------
+// Soil analysis parameters
+// ---------------------------------------------------------------------------
+
+/** Soil analysis parameters with their unit and typical range. Each key is the parameter code. */
+export const soilParameterDescriptions = {
+  a_al_ox: "Aluminium extractable with oxalate (mmol Al/kg). Typical range 0.1–1000.",
+  a_c_of: "Organic carbon content (g C/kg). Typical range 0.1–600.",
+  a_ca_co:
+    "Exchangeable calcium, extracted with cobalt hexamine (mmol+/kg). Typical range 0.1–500.",
+  a_ca_co_po: "Calcium occupation of the cation exchange capacity (%). Typical range 1–100.",
+  a_caco3_if: "Carbonated lime content (%). Typical range 0.1–50.",
+  a_cec_co: "Cation exchange capacity (mmol+/kg). Typical range 1–1000.",
+  a_clay_mi: "Clay content (%). Typical range 0.1–75.",
+  a_cn_fr: "Carbon to nitrogen ratio (ratio, unitless). Typical range 5–40.",
+  a_com_fr: "Carbon fraction of the organic matter (fraction, 0–1). Typical range 0.3–0.8.",
+  a_cu_cc: "Plant-available copper (µg Cu/kg). Typical range 0.1–50000.",
+  a_density_sa: "Dry bulk density (g/cm³). Typical range 0.5–3.",
+  a_fe_ox: "Iron extractable with oxalate (mmol Fe/kg). Typical range 0.1–1000.",
+  a_k_cc: "Plant-available potassium (mg K/kg). Typical range 1–600.",
+  a_k_co:
+    "Exchangeable potassium, extracted with cobalt hexamine (mmol+/kg). Typical range 0.1–150.",
+  a_k_co_po: "Potassium occupation of the cation exchange capacity (%). Typical range 0.1–50.",
+  a_mg_cc: "Plant-available magnesium (mg Mg/kg). Typical range 1–1100.",
+  a_mg_co:
+    "Exchangeable magnesium, extracted with cobalt hexamine (mmol+/kg). Typical range 0.1–150.",
+  a_mg_co_po: "Magnesium occupation of the cation exchange capacity (%). Typical range 0.1–50.",
+  a_n_pmn:
+    "Microbial activity as potentially mineralizable nitrogen (mg N/kg). Typical range 1–500.",
+  a_n_rt: "Total nitrogen content (mg N/kg). Typical range 1–30000.",
+  a_nh4_cc:
+    "Plant-available ammonium-N, determined with a 0.01 M CaCl2 extraction (mg N/l). Typical range 0–100.",
+  a_nmin_cc:
+    "Plant-available mineral nitrogen in the sampled layer (kg N/ha). Typical range 0–500.",
+  a_no3_cc:
+    "Plant-available nitrate-N, determined with a 0.01 M CaCl2 extraction (mg N/l). Typical range 0–100.",
+  a_p_al: "Phosphate extractable with ammonium lactate, P-AL (mg P2O5/100 g). Typical range 1–250.",
+  a_p_cc: "Plant-available phosphorus, extracted with CaCl2 (mg P/kg). Typical range 0.1–100.",
+  a_p_ox: "Phosphorus extractable with oxalate (mmol P/kg). Typical range 0.1–100.",
+  a_p_rt: "Total phosphorus content (g P/kg). Typical range 0.01–10.",
+  a_p_sg: "Phosphate saturation degree (%). Typical range 0.1–100.",
+  a_p_wa: "Phosphate in water extraction, Pw (mg P2O5/l). Typical range 1–250.",
+  a_ph_cc: "Acidity (pH) measured in CaCl2 (unitless). Typical range 3–10.",
+  a_s_rt: "Total sulfur content (mg S/kg). Typical range 1–10000.",
+  a_sand_mi: "Sand content (%). Typical range 0.1–100.",
+  a_silt_mi: "Silt content (%). Typical range 0.1–100.",
+  a_som_loi:
+    "Soil organic matter content, determined by loss on ignition (%). Typical range 0.5–75.",
+  a_zn_cc: "Plant-available zinc (µg Zn/kg). Typical range 5–50000.",
+  b_gwl_class: "Groundwater class (Dutch 'grondwatertrap').",
+  b_soiltype_agr: "Agricultural soil type.",
+  // Soil condition score (BCS): visual scores from a field assessment, 0, 1 or 2 each.
+  a_ss_bcs:
+    "Soil condition score (BCS): soil structure, judged from clod size and aggregate stability. 0 (poor), 1 (moderate) or 2 (good).",
+  a_sc_bcs:
+    "Soil condition score (BCS): subsoil compaction, judged from resistance when pressing and platy structures. 0 (poor), 1 (moderate) or 2 (good).",
+  a_rd_bcs:
+    "Soil condition score (BCS): rooting, judged from rooting depth, density and branching. 0 (poor), 1 (moderate) or 2 (good).",
+  a_ew_bcs:
+    "Soil condition score (BCS): earthworms, judged from their number and species. 0 (poor), 1 (moderate) or 2 (good).",
+  a_cc_bcs:
+    "Soil condition score (BCS): crop cover, the share of the soil surface covered by vegetation. 0 (poor), 1 (moderate) or 2 (good).",
+  a_gs_bcs:
+    "Soil condition score (BCS): coloured mottles (rust, blue or grey spots that indicate waterlogging). 0 (many), 1 (some) or 2 (none).",
+  a_p_bcs:
+    "Soil condition score (BCS): puddling, water standing on the surface. 0 (none), 1 (some) or 2 (much); a higher score lowers the soil condition.",
+  a_c_bcs:
+    "Soil condition score (BCS): cracks visible in the topsoil. 0 (none), 1 (some) or 2 (many); a higher score lowers the soil condition.",
+  a_rt_bcs:
+    "Soil condition score (BCS): ruts and trampling. 0 (none), 1 (some) or 2 (much); a higher score lowers the soil condition.",
+} as const
+
+/** Code of a soil parameter that the API accepts and returns. */
+export type SoilParameterCode = keyof typeof soilParameterDescriptions
+type CategoricalSoilParameterCode = "b_gwl_class" | "b_soiltype_agr"
+type NumericSoilParameterCode = Exclude<SoilParameterCode, CategoricalSoilParameterCode>
+
+/** Soil parameter fields that are nullable, as returned in responses. */
+type NullableSoilParameterShape = {
+  [K in NumericSoilParameterCode]: z.ZodNullable<z.ZodNumber>
+} & { [K in CategoricalSoilParameterCode]: z.ZodNullable<z.ZodString> }
+
+const ENUM_SOIL_PARAMETERS = ["b_gwl_class", "b_soiltype_agr"]
+
+/**
+ * Gets the soil analysis soil parameter schema fields.
+ *
+ * @returns An object with the fields, which can be used with z.object
+ */
+export function soilParameterShape(): NullableSoilParameterShape {
+  function mapper([code, description]: [string, string]) {
+    if (ENUM_SOIL_PARAMETERS.includes(code)) {
+      return [code, z.string().nullable().describe(description)] as const
+    }
+
+    return [code, z.number().nullable().describe(description)] as const
+  }
+
+  return Object.fromEntries(Object.entries(soilParameterDescriptions).map(mapper))
+}
+
 /** Arguments to call fdm-core's addFarm */
 export const ExportedFarmSchema = z
   .object({
@@ -476,6 +621,60 @@ export const ExportFarmStepStatus = z
     "`valid`: exported as is. `corrected`: the service changed the data to make it valid (see `warnings`). `invalid`: the data could not be made valid; fdm-app should skip the step.",
   )
 
+/** Suggested invitation of an advisor. */
+export const InvitationSuggestion = z.object({
+  type: z.enum(["user", "organization"]).describe("Principal type of the recipient."),
+  lookup: z
+    .string()
+    .describe("Email or organization name, which regular fdm-app users can look up."),
+  role: z
+    .enum(["owner", "advisor", "researcher"])
+    .describe("Suggested role of the recipient on the new FDM farm."),
+})
+
+/**
+ * Builds one variant of {@link ExportFarmStep}.
+ *
+ * @param functionName - Name of the fdm-core function.
+ * @param args - Schema of the arguments of the call.
+ * @returns The variant schema.
+ */
+function exportStep<const N extends string, A extends z.ZodType>(functionName: N, args: A) {
+  return z.object({
+    functionName: z.literal(functionName).describe("Name of the fdm-core function to call."),
+    status: ExportFarmStepStatus,
+    warnings: z
+      .string()
+      .array()
+      .describe(
+        "Codes of the problems in the legacy data that made this step `corrected` or `invalid`. Field: `invalid_geometry`. Link to a field: `unknown_field`, `invalid_field`. Cultivation: `unknown_cultivation`, `missing_start_date`, `invalid_start_date`, `invalid_end_date`, `cultivation_not_valid_in_year`, `harvests_dropped`, `missing_grass` (a grass cultivation generated for the mowings of a field and year without one). Harvest: `missing_harvest_date`, `invalid_harvest_date`, `not_harvestable`, `invalid_cultivation`. Fertilizer application: `unknown_fertilizer`, `missing_application_method`, `unknown_application_method`, `application_method_not_allowed`, `invalid_amount`, `missing_date`, `invalid_date`. Measure: `unknown_indicator`. Soil analysis: `missing_soil_parameter`, `missing_date`. Grazing: `unknown_cattle_type`, `missing_grazing_count`, `invalid_grazing_count`, `missing_start_date`, `invalid_start_date`, `missing_end_date`, `invalid_end_date`. New codes can be added; show an unknown code as is.",
+      ),
+    arguments: args,
+  })
+}
+
+/** Arguments of a step that takes none. */
+const NoArgumentsSchema = z.null().describe("This function takes no arguments from the payload.")
+
+/**
+ * One step of the export. Corresponds to a fdm-core function call that fdm-app runs to import the
+ * farm. Catalogue enablement has no arguments on purpose.
+ */
+export const ExportFarmStep = z.discriminatedUnion("functionName", [
+  exportStep("addFarm", ExportedFarmSchema),
+  exportStep("addDerogation", ExportedDerogationSchema),
+  exportStep("enableCultivationCatalogue", NoArgumentsSchema),
+  exportStep("enableFertilizerCatalogue", NoArgumentsSchema),
+  exportStep("addField", ExportedFieldSchema),
+  exportStep("addCultivation", ExportedCultivationSchema),
+  exportStep("addHarvest", ExportedHarvestSchema),
+  exportStep("addFertilizerApplication", ExportedFertilizerApplicationSchema),
+  exportStep("addMeasure", ExportedMeasureSchema),
+  exportStep("addSoilAnalysis", ExportedSoilAnalysisSchema),
+  exportStep("createHerdWithAnimals", ExportedHerdSchema),
+  exportStep("addGrazing", ExportedGrazingSchema),
+])
+
 /*
  * Shared, described field schemas.
  *
@@ -512,148 +711,3 @@ export const ReasonSchema = z
   .nullable()
   .optional()
   .describe("Why the helpdesk makes this change. Optional; never logged.")
-
-// ---------------------------------------------------------------------------
-// Soil analysis parameters
-// ---------------------------------------------------------------------------
-
-/** Soil analysis parameters with their unit and typical range. Each key is the parameter code. */
-export const soilParameterDescriptions = {
-  a_al_ox: "Aluminium extractable with oxalate (mmol Al/kg). Typical range 0.1–1000.",
-  a_c_of: "Organic carbon content (g C/kg). Typical range 0.1–600.",
-  a_ca_co:
-    "Exchangeable calcium, extracted with cobalt hexamine (mmol+/kg). Typical range 0.1–500.",
-  a_ca_co_po: "Calcium occupation of the cation exchange capacity (%). Typical range 1–100.",
-  a_caco3_if: "Carbonated lime content (%). Typical range 0.1–50.",
-  a_cec_co: "Cation exchange capacity (mmol+/kg). Typical range 1–1000.",
-  a_clay_mi: "Clay content (%). Typical range 0.1–75.",
-  a_cn_fr: "Carbon to nitrogen ratio (ratio, unitless). Typical range 5–40.",
-  a_com_fr: "Carbon fraction of the organic matter (fraction, 0–1). Typical range 0.3–0.8.",
-  a_cu_cc: "Plant-available copper (µg Cu/kg). Typical range 0.1–50000.",
-  a_density_sa: "Dry bulk density (g/cm³). Typical range 0.5–3.",
-  a_fe_ox: "Iron extractable with oxalate (mmol Fe/kg). Typical range 0.1–1000.",
-  a_k_cc: "Plant-available potassium (mg K/kg). Typical range 1–600.",
-  a_k_co:
-    "Exchangeable potassium, extracted with cobalt hexamine (mmol+/kg). Typical range 0.1–150.",
-  a_k_co_po: "Potassium occupation of the cation exchange capacity (%). Typical range 0.1–50.",
-  a_mg_cc: "Plant-available magnesium (mg Mg/kg). Typical range 1–1100.",
-  a_mg_co:
-    "Exchangeable magnesium, extracted with cobalt hexamine (mmol+/kg). Typical range 0.1–150.",
-  a_mg_co_po: "Magnesium occupation of the cation exchange capacity (%). Typical range 0.1–50.",
-  a_n_pmn:
-    "Microbial activity as potentially mineralizable nitrogen (mg N/kg). Typical range 1–500.",
-  a_n_rt: "Total nitrogen content (mg N/kg). Typical range 1–30000.",
-  a_nh4_cc:
-    "Plant-available ammonium-N, determined with a 0.01 M CaCl2 extraction (mg N/l). Typical range 0–100.",
-  a_nmin_cc:
-    "Plant-available mineral nitrogen in the sampled layer (kg N/ha). Typical range 0–500.",
-  a_no3_cc:
-    "Plant-available nitrate-N, determined with a 0.01 M CaCl2 extraction (mg N/l). Typical range 0–100.",
-  a_p_al: "Phosphate extractable with ammonium lactate, P-AL (mg P2O5/100 g). Typical range 1–250.",
-  a_p_cc: "Plant-available phosphorus, extracted with CaCl2 (mg P/kg). Typical range 0.1–100.",
-  a_p_ox: "Phosphorus extractable with oxalate (mmol P/kg). Typical range 0.1–100.",
-  a_p_rt: "Total phosphorus content (g P/kg). Typical range 0.01–10.",
-  a_p_sg: "Phosphate saturation degree (%). Typical range 0.1–100.",
-  a_p_wa: "Phosphate in water extraction, Pw (mg P2O5/l). Typical range 1–250.",
-  a_ph_cc: "Acidity (pH) measured in CaCl2 (unitless). Typical range 3–10.",
-  a_s_rt: "Total sulfur content (mg S/kg). Typical range 1–10000.",
-  a_sand_mi: "Sand content (%). Typical range 0.1–100.",
-  a_silt_mi: "Silt content (%). Typical range 0.1–100.",
-  a_som_loi:
-    "Soil organic matter content, determined by loss on ignition (%). Typical range 0.5–75.",
-  a_zn_cc: "Plant-available zinc (µg Zn/kg). Typical range 5–50000.",
-  b_gwl_class: "Groundwater class (Dutch 'grondwatertrap').",
-  b_soiltype_agr: "Agricultural soil type.",
-  // Soil condition score (BCS): visual scores from a field assessment, 0, 1 or 2 each.
-  a_ss_bcs:
-    "Soil condition score (BCS): soil structure, judged from clod size and aggregate stability. 0 (poor), 1 (moderate) or 2 (good).",
-  a_sc_bcs:
-    "Soil condition score (BCS): subsoil compaction, judged from resistance when pressing and platy structures. 0 (poor), 1 (moderate) or 2 (good).",
-  a_rd_bcs:
-    "Soil condition score (BCS): rooting, judged from rooting depth, density and branching. 0 (poor), 1 (moderate) or 2 (good).",
-  a_ew_bcs:
-    "Soil condition score (BCS): earthworms, judged from their number and species. 0 (poor), 1 (moderate) or 2 (good).",
-  a_cc_bcs:
-    "Soil condition score (BCS): crop cover, the share of the soil surface covered by vegetation. 0 (poor), 1 (moderate) or 2 (good).",
-  a_gs_bcs:
-    "Soil condition score (BCS): coloured mottles (rust, blue or grey spots that indicate waterlogging). 0 (many), 1 (some) or 2 (none).",
-  a_p_bcs:
-    "Soil condition score (BCS): puddling, water standing on the surface. 0 (none), 1 (some) or 2 (much); a higher score lowers the soil condition.",
-  a_c_bcs:
-    "Soil condition score (BCS): cracks visible in the topsoil. 0 (none), 1 (some) or 2 (many); a higher score lowers the soil condition.",
-  a_rt_bcs:
-    "Soil condition score (BCS): ruts and trampling. 0 (none), 1 (some) or 2 (much); a higher score lowers the soil condition.",
-} as const
-
-/** Code of a soil parameter that the API accepts and returns. */
-export type SoilParameterCode = keyof typeof soilParameterDescriptions
-type CategoricalSoilParameterCode = "b_gwl_class" | "b_soiltype_agr"
-type NumericSoilParameterCode = Exclude<SoilParameterCode, CategoricalSoilParameterCode>
-
-/** Soil parameter fields that are nullable, as returned in responses. */
-type NullableSoilParameterShape = {
-  [K in NumericSoilParameterCode]: z.ZodNullable<z.ZodNumber>
-} & { [K in CategoricalSoilParameterCode]: z.ZodNullable<z.ZodString> }
-
-const ENUM_SOIL_PARAMETERS = ["b_gwl_class", "b_soiltype_agr"]
-
-/**
- * Gets the soil analysis soil parameter schema fields.
- *
- * @returns An object with the fields, which can be used with z.object
- */
-export function soilParameterShape(): NullableSoilParameterShape {
-  function mapper([code, description]: [string, string]) {
-    if (ENUM_SOIL_PARAMETERS.includes(code)) {
-      return [code, z.string().nullable().describe(description)] as const
-    }
-
-    return [code, z.number().nullable().describe(description)] as const
-  }
-
-  return Object.fromEntries(Object.entries(soilParameterDescriptions).map(mapper))
-}
-
-// ---------------------------------------------------------------------------
-// Harvest analysis
-// ---------------------------------------------------------------------------
-
-/** Harvest analysis parameters with their unit and typical range. */
-export const harvestAnalysisDescriptions = {
-  b_lu_yield: "Dry matter yield of the harvested product (kg DM/ha). Typical range 0–150000.",
-  b_lu_yield_fresh: "Fresh matter yield of the harvested product (kg/ha). Typical range 0–150000.",
-  b_lu_yield_bruto:
-    "Gross fresh yield of the harvested product, including tare such as soil and stones (kg/ha).",
-  b_lu_tarra: "Tare: share of the gross yield that is not product, such as soil and stones (%).",
-  b_lu_dm: "Dry matter content of the harvested product (g DM/kg fresh). Range 0–1000.",
-  b_lu_moist: "Moisture content of the harvested product (%).",
-  b_lu_uww: "Underwater weight of potatoes (g/5 kg), a measure of their dry matter content.",
-  b_lu_cp: "Crude protein content of the harvested product (g/kg DM). Typical range 0–500.",
-  b_lu_n_harvestable: "Nitrogen content of the harvested product (g N/kg DM). Typical range 4–100.",
-  b_lu_n_residue: "Nitrogen content of the crop residue (g N/kg DM). Typical range 3.5–100.",
-  b_lu_p_harvestable:
-    "Phosphate content of the harvested product (g P2O5/kg DM). Typical range 2.5–100.",
-  b_lu_p_residue: "Phosphate content of the crop residue (g P2O5/kg DM). Typical range 1.9–100.",
-  b_lu_k_harvestable:
-    "Potassium content of the harvested product (g K2O/kg DM). Typical range 5–115.",
-  b_lu_k_residue: "Potassium content of the crop residue (g K2O/kg DM). Typical range 4–170.",
-} as const
-
-type HarvestAnalysisCode = keyof typeof harvestAnalysisDescriptions
-
-/**
- * Builds an object shape with one described numeric schema per harvest analysis parameter.
- *
- * @param modifier - Applied to every field, e.g. to make it nullable or optional.
- * @returns A Zod shape keyed by harvest analysis parameter code.
- */
-export function harvestAnalysisShape<T extends z.ZodTypeAny>(
-  modifier: (schema: z.ZodNumber) => T,
-): Record<HarvestAnalysisCode, T> {
-  return Object.fromEntries(
-    Object.entries(harvestAnalysisDescriptions).map(([code, description]) => [
-      code,
-      modifier(z.number()).describe(description),
-    ]),
-  ) as Record<HarvestAnalysisCode, T>
-}
