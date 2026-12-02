@@ -7,7 +7,7 @@ export function endpoint(rest: string) {
 
   if (baseUrl.endsWith("/") && rest.startsWith("/")) {
     baseUrl = baseUrl.substring(0, baseUrl.length - 1)
-  } else if (!rest.startsWith("/")) {
+  } else if (!baseUrl.endsWith("/") && !rest.startsWith("/")) {
     baseUrl = `${baseUrl}/`
   }
 

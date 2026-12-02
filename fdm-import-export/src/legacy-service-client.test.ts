@@ -14,6 +14,18 @@ describe("endpoint", () => {
     vi.unstubAllEnvs()
   })
 
+  it("should not add or remove / when not necessary when there is one in the rest of the URL", () => {
+    vi.stubEnv("LEGACY_SERVICE_BASE_URL", "http://localhost:8084")
+    expect(endpoint("/health")).toBe("http://localhost:8084/health")
+    vi.unstubAllEnvs()
+  })
+
+  it("should not add or remove / when there is one in the base URL", () => {
+    vi.stubEnv("LEGACY_SERVICE_BASE_URL", "http://localhost:8084/")
+    expect(endpoint("health")).toBe("http://localhost:8084/health")
+    vi.unstubAllEnvs()
+  })
+
   it("should insert one / as necessary", () => {
     vi.stubEnv("LEGACY_SERVICE_BASE_URL", "http://localhost:8084")
     expect(endpoint("health")).toBe("http://localhost:8084/health")

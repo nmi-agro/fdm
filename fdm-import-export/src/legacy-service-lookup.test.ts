@@ -94,8 +94,8 @@ describe("lookupLegacyFarmByEmail", () => {
     await lookupLegacyFarmByEmail("test@example.com")
 
     const init = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1] as RequestInit
-    expect(Object.keys(init.headers ?? {}).every((k) => k.toLowerCase() === "authorization")).toBe(
-      true,
+    expect(Object.keys(init.headers ?? {}).some((k) => k.toLowerCase() === "authorization")).toBe(
+      false,
     )
   })
 
