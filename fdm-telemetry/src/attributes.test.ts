@@ -1,0 +1,67 @@
+import { SpanStatusCode, trace } from "@opentelemetry/api"
+import { describe, expect, it } from "vitest"
+import { ALLOWED_ATTRIBUTES, ATTR, filterAttributes } from "./attributes"
+import { setupTestTelemetry } from "./test-utils"
+
+const getSpans = setupTestTelemetry()
+
+/** Attributes that carry values a span must never export. */
+const PRIVATE_ATTRIBUTES = {
+  "url.full": "https://example.com/api/fields?lat=52.1&lon=5.6",
+  "url.query": "lat=52.1&lon=5.6",
+  "url.path": "/farm/abc/field",
+  "http.request.body": '{"b_name":"Test field"}',
+  "db.query.parameter.0": "secret",
+  "user.email": "jane@example.com",
+  "user.name": "Jane",
+  "fdm.calculation.input": '{"b_lu_catalogue":"nl_265"}',
+  "geo.location.lat": 52.1,
+  "http.request.header.authorization": "Bearer key",
+}
+
+describe("filterAttributes", () => {
+  it("keeps allowed attributes and drops all others", () => {
+    expect(
+      filterAttributes({
+        [ATTR.FARM_ID]: "farm-1",
+        "http.route": "/farm/:b_id_farm",
+        ...PRIVATE_ATTRIBUTES,
+      }),
+    ).toEqual({ [ATTR.FARM_ID]: "farm-1", "http.route": "/farm/:b_id_farm" })
+  })
+
+  it("allows every attribute name that FDM sets itself", () => {
+    for (const name of Object.values(ATTR)) {
+      expect(ALLOWED_ATTRIBUTES.has(name)).toBe(true)
+    }
+  })
+
+  it("never allows values that can hold personal or farm data", () => {
+    for (const name of Object.keys(PRIVATE_ATTRIBUTES)) {
+      expect(ALLOWED_ATTRIBUTES.has(name)).toBe(false)
+    }
+    expect(ALLOWED_ATTRIBUTES.has("exception.message")).toBe(false)
+    expect(ALLOWED_ATTRIBUTES.has("exception.stacktrace")).toBe(false)
+  })
+})
+
+describe("exported spans", () => {
+  it("contain only allowed attributes, no exception messages and no status message", async () => {
+    const span = trace.getTracer("test").startSpan("work", {
+      attributes: { [ATTR.FARM_ID]: "farm-1", ...PRIVATE_ATTRIBUTES },
+    })
+    span.recordException(new Error("Field of jane@example.com at 52.1, 5.6 failed"))
+    span.setStatus({ code: SpanStatusCode.ERROR, message: "jane@example.com" })
+    span.end()
+
+    const [exported] = await getSpans()
+    expect(exported.attributes).toEqual({ [ATTR.FARM_ID]: "farm-1" })
+    expect(exported.events).toHaveLength(1)
+    expect(exported.events[0].attributes).toEqual({ "exception.type": "Error" })
+    expect(exported.status).toEqual({ code: SpanStatusCode.ERROR })
+    expect(JSON.stringify(exported.attributes)).not.toContain("example.com")
+    // The ids and times still come from the original span
+    expect(exported.spanContext().spanId).toBe(span.spanContext().spanId)
+    expect(exported.name).toBe("work")
+  })
+})

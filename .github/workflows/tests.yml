@@ -529,9 +529,10 @@ jobs:
       - name: Install Dependencies
         run: pnpm i
 
-      # Neither package needs a database.
+      # None of these packages needs a database. fdm-telemetry runs here too, so that the job name
+      # (a required check) stays the same.
       - name: Run tests with coverage
-        run: pnpm turbo run test-coverage --filter=@nmi-agro/fdm-storage --filter=@nmi-agro/fdm-reports
+        run: pnpm turbo run test-coverage --filter=@nmi-agro/fdm-storage --filter=@nmi-agro/fdm-reports --filter=@nmi-agro/fdm-telemetry
 
       - name: fdm-storage - Upload results to Codecov
         uses: codecov/codecov-action@v7
@@ -545,6 +546,13 @@ jobs:
         with:
           files: ./fdm-reports/coverage/coverage-final.json
           flags: fdm-reports
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: fdm-telemetry - Upload results to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          files: ./fdm-telemetry/coverage/coverage-final.json
+          flags: fdm-telemetry
           token: ${{ secrets.CODECOV_TOKEN }}
 
   # Label of the container job for fdm-helpdesk
