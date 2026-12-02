@@ -93,7 +93,7 @@ export const getFarm = defineOperation({
 - The schemas and the `<Resource>Services` interface live in the operations file and are exported; the route imports them.
 - Export new operations from `src/operations/index.ts`.
 - Binary, multipart and file-download endpoints, imports, invitations and fertilizer plans have no operation; their logic stays in the route handler, and their routes still declare an `operationId`.
-- **Tracing is built in**: `defineOperation` runs `run` in an `operation <name>` span and sets the operation and farm on the request span (`@nmi-agro/fdm-telemetry`). Don't add spans or timing around operations by hand.
+- **Tracing is built in**: `defineOperation` runs `run` in an `operation <name>` span and sets the operation and farm on the request span (`@nmi-agro/fdm-otel`). Don't add spans or timing around operations by hand.
 - **`run` expects validated input**: it does not apply `operation.input` itself. REST validates through the route schemas; another service must parse with `operation.input` (or let its framework do so) before calling `run`.
 
 ## Defining a route

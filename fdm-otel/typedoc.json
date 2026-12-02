@@ -2,7 +2,7 @@
   "entryPoints": ["src/index.ts"],
   "out": "docs",
   "readme": "README.md",
-  "name": "@nmi-agro/fdm-telemetry",
+  "name": "@nmi-agro/fdm-otel",
   "excludePrivate": true,
   "excludeProtected": true,
   "hideGenerator": true,

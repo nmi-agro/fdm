@@ -1,5 +1,5 @@
 import type { EntryContext, HandleErrorFunction } from "react-router"
-import { createReactRouterInstrumentation } from "@nmi-agro/fdm-telemetry"
+import { createReactRouterInstrumentation } from "@nmi-agro/fdm-otel"
 /**
  * By default, Remix will handle generating the HTTP Response for you.
  * You are free to delete this file if you'd like to, but if you ever want it revealed again, you can run `npx remix reveal` ✨

@@ -49,7 +49,7 @@
     "@nmi-agro/fdm-reports": "workspace:*",
     "@nmi-agro/fdm-rvo": "workspace:*",
     "@nmi-agro/fdm-storage": "workspace:*",
-    "@nmi-agro/fdm-telemetry": "workspace:*",
+    "@nmi-agro/fdm-otel": "workspace:*",
     "@scalar/hono-api-reference": "^0.12.25",
     "@sentry/node": "^11.18.0",
     "@sentry/profiling-node": "^11.18.0",

@@ -39,7 +39,7 @@
     "@modelcontextprotocol/server": "^2.4.0",
     "@nmi-agro/fdm-api": "workspace:*",
     "@nmi-agro/fdm-core": "workspace:*",
-    "@nmi-agro/fdm-telemetry": "workspace:*",
+    "@nmi-agro/fdm-otel": "workspace:*",
     "@posthog/mcp": "^1.8.1",
     "@sentry/node": "^11.18.0",
     "@sentry/profiling-node": "^11.18.0",

@@ -25,7 +25,7 @@
     "@docusaurus/plugin-content-docs": "3.10.2",
     "@docusaurus/preset-classic": "3.10.2",
     "@mdx-js/react": "^3.1.1",
-    "@nmi-agro/fdm-telemetry": "workspace:*",
+    "@nmi-agro/fdm-otel": "workspace:*",
     "clsx": "^2.1.1",
     "lucide-react": "^1.81.0",
     "prism-react-renderer": "^2.4.1",

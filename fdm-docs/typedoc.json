@@ -7,7 +7,7 @@
     "../fdm-rvo/src/index.ts",
     "../fdm-storage/src/index.ts",
     "../fdm-reports/src/index.ts",
-    "../fdm-telemetry/src/index.ts",
+    "../fdm-otel/src/index.ts",
     "../fdm-agents/src/index.ts",
     "../fdm-api/src/index.ts",
     "../fdm-api/src/operations/index.ts",

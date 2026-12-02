@@ -1,7 +1,7 @@
 import type { FdmAuth } from "@nmi-agro/fdm-core"
 import type { MiddlewareHandler } from "hono"
 import { withAuditContext } from "@nmi-agro/fdm-core"
-import { ATTR, setRequestAttributes } from "@nmi-agro/fdm-telemetry"
+import { ATTR, setRequestAttributes } from "@nmi-agro/fdm-otel"
 import * as Sentry from "@sentry/node"
 import { createMiddleware } from "hono/factory"
 import type { ApiEnv, ApiPrincipalContext } from "./types"

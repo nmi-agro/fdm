@@ -100,7 +100,7 @@ Server-only modules end in `.server.ts` (29 of them) and client-only modules in 
 - Database access, secrets, and `serverConfig` are reachable only from `.server.ts` files and from loaders/actions. `app/lib/fdm.server.tsx` holds the single Drizzle connection; never construct another.
 - `~/lib/config.server` is server-only; the browser-safe subset is `~/lib/clientConfig` from `~/lib/config`.
 - External integrations live in `app/integrations/*.server.ts` and are called from loaders and actions, never from a component.
-- Tracing: every request, loader, action and middleware already gets a span from the React Router instrumentation in `entry.server.tsx`. Don't wrap routes by hand. To time a block of server work, use `withSpan` from `@nmi-agro/fdm-telemetry`, with attributes from `ATTR` (ids, counts, codes; never user input).
+- Tracing: every request, loader, action and middleware already gets a span from the React Router instrumentation in `entry.server.tsx`. Don't wrap routes by hand. To time a block of server work, use `withSpan` from `@nmi-agro/fdm-otel`, with attributes from `ATTR` (ids, counts, codes; never user input).
 - A component may not import a value from a `.server` module, directly or transitively. If a component needs server data, the route loader fetches it and passes it down. `import type` from a `.server` module is fine: types are erased from the client bundle, and components use it for the shape of loader data.
 
 ## Components

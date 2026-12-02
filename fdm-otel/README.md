@@ -1,4 +1,4 @@
-# @nmi-agro/fdm-telemetry
+# @nmi-agro/fdm-otel
 
 OpenTelemetry tracing for the FDM services: fdm-app, fdm-api and fdm-mcp.
 
@@ -54,8 +54,8 @@ A new attribute is only exported once it is added to `ALLOWED_ATTRIBUTES`; `src/
 ## Development
 
 ```bash
-pnpm --filter @nmi-agro/fdm-telemetry build
-pnpm --filter @nmi-agro/fdm-telemetry test
+pnpm --filter @nmi-agro/fdm-otel build
+pnpm --filter @nmi-agro/fdm-otel test
 ```
 
 To look at traces locally, run a sink such as Jaeger (`docker run --rm -p 16686:16686 -p 4318:4318 jaegertracing/jaeger:latest`), set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:4318/v1/traces` and open http://localhost:16686.

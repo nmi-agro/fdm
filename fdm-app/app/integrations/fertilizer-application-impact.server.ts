@@ -19,7 +19,7 @@ import {
   type Timeframe,
   toKgPerHa,
 } from "@nmi-agro/fdm-core"
-import { ATTR, withSpan } from "@nmi-agro/fdm-telemetry"
+import { ATTR, withSpan } from "@nmi-agro/fdm-otel"
 import type {
   BulkBlockResult,
   BulkFarmNorms,

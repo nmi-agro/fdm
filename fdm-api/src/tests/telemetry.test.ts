@@ -1,4 +1,4 @@
-import { initTelemetry, SpanStatusCode, type Telemetry } from "@nmi-agro/fdm-telemetry"
+import { initTelemetry, SpanStatusCode, type Telemetry } from "@nmi-agro/fdm-otel"
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace"
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { createFdmApi } from "../index"

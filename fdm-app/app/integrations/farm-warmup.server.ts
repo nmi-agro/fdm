@@ -8,7 +8,7 @@
  * usually find their results in the cache.
  */
 import { getFields } from "@nmi-agro/fdm-core"
-import { ATTR, type Span, withSpan } from "@nmi-agro/fdm-telemetry"
+import { ATTR, type Span, withSpan } from "@nmi-agro/fdm-otel"
 import { getTimeframe } from "~/lib/calendar"
 import { reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"

@@ -6,7 +6,7 @@ import {
   outcomeOfStatus,
   recordError,
   setRequestAttributes,
-} from "@nmi-agro/fdm-telemetry"
+} from "@nmi-agro/fdm-otel"
 import type { RateBucket } from "../rate-limit"
 import type { ApiPrincipalContext } from "../types"
 import { ApiError } from "../error"

@@ -67,7 +67,7 @@ operationTool(getFarm, {
 - **Rate limit** comes from the operation's `bucket`, shared with REST per API key.
 - **Errors** are results with `isError: true` and the operation's `ApiError` message (via `classifyError`): "Farm 'x' not found.", "Rate limit exceeded … Retry after 30 s.". Unexpected errors only give an error id. Never a protocol error for a domain failure.
 - **Output** is validated against the output schema before it is sent (extra properties are dropped). A mismatch is a schema bug: fix the schema in fdm-api.
-- **Never log or send arguments, results or error messages** to logs, Sentry or analytics: they contain farm data. `call-tool.ts` logs only the tool name, outcome and duration, and runs each tool in a `tool <name>` span with the same fields. Span attributes outside `ALLOWED_ATTRIBUTES` of `@nmi-agro/fdm-telemetry` are dropped before export.
+- **Never log or send arguments, results or error messages** to logs, Sentry or analytics: they contain farm data. `call-tool.ts` logs only the tool name, outcome and duration, and runs each tool in a `tool <name>` span with the same fields. Span attributes outside `ALLOWED_ATTRIBUTES` of `@nmi-agro/fdm-otel` are dropped before export.
 
 ## Analytics
 

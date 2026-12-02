@@ -1,4 +1,4 @@
-import { initTelemetry } from "@nmi-agro/fdm-telemetry"
+import { initTelemetry } from "@nmi-agro/fdm-otel"
 import { nodeProfilingIntegration } from "@sentry/profiling-node"
 import * as Sentry from "@sentry/react-router"
 

@@ -331,6 +331,9 @@ importers:
       '@nmi-agro/fdm-data':
         specifier: workspace:*
         version: link:../fdm-data
+      '@nmi-agro/fdm-otel':
+        specifier: workspace:*
+        version: link:../fdm-otel
       '@nmi-agro/fdm-reports':
         specifier: workspace:*
         version: link:../fdm-reports
@@ -340,9 +343,6 @@ importers:
       '@nmi-agro/fdm-storage':
         specifier: workspace:*
         version: link:../fdm-storage
-      '@nmi-agro/fdm-telemetry':
-        specifier: workspace:*
-        version: link:../fdm-telemetry
       '@scalar/hono-api-reference':
         specifier: ^0.12.25
         version: 0.12.25(hono@4.13.22)
@@ -485,6 +485,9 @@ importers:
       '@nmi-agro/fdm-helpdesk':
         specifier: workspace:*
         version: link:../fdm-helpdesk
+      '@nmi-agro/fdm-otel':
+        specifier: workspace:*
+        version: link:../fdm-otel
       '@nmi-agro/fdm-reports':
         specifier: workspace:*
         version: link:../fdm-reports
@@ -494,9 +497,6 @@ importers:
       '@nmi-agro/fdm-storage':
         specifier: workspace:*
         version: link:../fdm-storage
-      '@nmi-agro/fdm-telemetry':
-        specifier: workspace:*
-        version: link:../fdm-telemetry
       '@posthog/ai':
         specifier: ^8.22.2
         version: 8.22.2(@langchain/core@1.5.1(@opentelemetry/api@1.10.0)(ws@8.23.0))(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-http@0.301.2(@opentelemetry/api@1.10.0))(langchain@1.6.8(@langchain/core@1.5.1(@opentelemetry/api@1.10.0)(ws@8.23.0))(@opentelemetry/api@1.10.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(ws@8.23.0))(posthog-node@6.1.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)))
@@ -1038,9 +1038,9 @@ importers:
       '@mdx-js/react':
         specifier: ^3.1.1
         version: 3.1.1(@types/react@19.3.3)(react@19.3.1)
-      '@nmi-agro/fdm-telemetry':
+      '@nmi-agro/fdm-otel':
         specifier: workspace:*
-        version: link:../fdm-telemetry
+        version: link:../fdm-otel
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -1166,9 +1166,9 @@ importers:
       '@nmi-agro/fdm-core':
         specifier: workspace:*
         version: link:../fdm-core
-      '@nmi-agro/fdm-telemetry':
+      '@nmi-agro/fdm-otel':
         specifier: workspace:*
-        version: link:../fdm-telemetry
+        version: link:../fdm-otel
       '@posthog/mcp':
         specifier: ^1.8.1
         version: 1.8.1(@modelcontextprotocol/server@2.4.0)(posthog-node@6.1.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)))
@@ -1209,6 +1209,55 @@ importers:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
+      typedoc:
+        specifier: 'catalog:'
+        version: 0.28.20(typescript@7.0.2)
+      typedoc-plugin-missing-exports:
+        specifier: 'catalog:'
+        version: 4.1.4(typedoc@0.28.20(typescript@7.0.2))
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+
+  fdm-otel:
+    dependencies:
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
+      '@opentelemetry/core':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-trace-otlp-http':
+        specifier: ^0.301.2
+        version: 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/instrumentation':
+        specifier: ^0.301.2
+        version: 0.301.2(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
+      '@opentelemetry/instrumentation-undici':
+        specifier: ^0.35.1
+        version: 0.35.1(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
+      '@opentelemetry/resources':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 5.1.2(vitest@5.1.2)
+      react-router:
+        specifier: ^8.5.3
+        version: 8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.7(tsrs@7.1.0-beta.tsrs6)(tsx@4.23.15)(typescript@7.0.2)
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(typescript@7.0.2)
@@ -1350,55 +1399,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.2(vitest@5.1.2)
-      tsdown:
-        specifier: 'catalog:'
-        version: 0.23.7(tsrs@7.1.0-beta.tsrs6)(tsx@4.23.15)(typescript@7.0.2)
-      typedoc:
-        specifier: 'catalog:'
-        version: 0.28.20(typescript@7.0.2)
-      typedoc-plugin-missing-exports:
-        specifier: 'catalog:'
-        version: 4.1.4(typedoc@0.28.20(typescript@7.0.2))
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-      vitest:
-        specifier: 'catalog:'
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
-
-  fdm-telemetry:
-    dependencies:
-      '@opentelemetry/api':
-        specifier: ^1.10.0
-        version: 1.10.0
-      '@opentelemetry/core':
-        specifier: ^3.1.1
-        version: 3.1.1(@opentelemetry/api@1.10.0)
-      '@opentelemetry/exporter-trace-otlp-http':
-        specifier: ^0.301.2
-        version: 0.301.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/instrumentation':
-        specifier: ^0.301.2
-        version: 0.301.2(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
-      '@opentelemetry/instrumentation-undici':
-        specifier: ^0.35.1
-        version: 0.35.1(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
-      '@opentelemetry/resources':
-        specifier: ^3.1.1
-        version: 3.1.1(@opentelemetry/api@1.10.0)
-      '@opentelemetry/sdk-trace':
-        specifier: ^3.1.1
-        version: 3.1.1(@opentelemetry/api@1.10.0)
-    devDependencies:
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.11
-      '@vitest/coverage-v8':
-        specifier: 'catalog:'
-        version: 5.1.2(vitest@5.1.2)
-      react-router:
-        specifier: ^8.5.3
-        version: 8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(tsrs@7.1.0-beta.tsrs6)(tsx@4.23.15)(typescript@7.0.2)

@@ -48,7 +48,7 @@ export interface Telemetry {
  * one bundled into a server build next to the one loaded at startup) finds it instead of starting
  * another one.
  */
-const ACTIVE_KEY = Symbol.for("@nmi-agro/fdm-telemetry")
+const ACTIVE_KEY = Symbol.for("@nmi-agro/fdm-otel")
 const holder = globalThis as typeof globalThis & { [ACTIVE_KEY]?: Telemetry }
 
 /**
@@ -93,7 +93,7 @@ export async function shutdownTelemetry(): Promise<void> {
  * @example
  * ```ts
  * // instrument.server.mjs
- * import { initTelemetry } from "@nmi-agro/fdm-telemetry"
+ * import { initTelemetry } from "@nmi-agro/fdm-otel"
  *
  * initTelemetry({ serviceName: "fdm-api", serviceVersion: process.env.SENTRY_RELEASE })
  * ```

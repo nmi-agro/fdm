@@ -8,7 +8,7 @@ import {
   SpanStatusCode,
   setRequestAttributes,
   withSpan,
-} from "@nmi-agro/fdm-telemetry"
+} from "@nmi-agro/fdm-otel"
 import * as Sentry from "@sentry/node"
 import type { McpTool, ToolContext } from "./tools/types"
 import { LOG_OPTIONS } from "./log"

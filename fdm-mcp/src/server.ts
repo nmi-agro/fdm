@@ -24,7 +24,7 @@
 import "../instrument.server.mjs"
 import { serve } from "@hono/node-server"
 import { createFdmAuth, createFdmServer } from "@nmi-agro/fdm-core"
-import { shutdownTelemetry } from "@nmi-agro/fdm-telemetry"
+import { shutdownTelemetry } from "@nmi-agro/fdm-otel"
 import { PostHog } from "@posthog/mcp"
 import { createFdmMcp } from "./index"
 

@@ -19,7 +19,7 @@
     "fdm-mcp/src/**/*",
     "fdm-storage/src/**/*",
     "fdm-reports/src/**/*",
-    "fdm-telemetry/src/**/*"
+    "fdm-otel/src/**/*"
   ],
   "exclude": ["node_modules", "**/*.test.ts", "**/test-utils.ts", "**/dist", "**/build"]
 }

@@ -37,18 +37,18 @@ Start the service with the endpoint above, open a few pages or call the API, and
 - **Outgoing calls**: the host and status code.
 - **Authentication**: the spans of better-auth.
 
-Only attributes on an allowlist leave the service. Query parameters, request bodies, full URLs, calculation inputs, names, e-mail addresses, coordinates and error messages are never exported. The [fdm-telemetry README](https://github.com/nmi-agro/fdm/tree/main/fdm-telemetry) lists every span and attribute.
+Only attributes on an allowlist leave the service. Query parameters, request bodies, full URLs, calculation inputs, names, e-mail addresses, coordinates and error messages are never exported. The [fdm-otel README](https://github.com/nmi-agro/fdm/tree/main/fdm-otel) lists every span and attribute.
 
 ## Add spans
 
-In a service, wrap a block of work in `withSpan` from `@nmi-agro/fdm-telemetry`:
+In a service, wrap a block of work in `withSpan` from `@nmi-agro/fdm-otel`:
 
 ```ts
-import { ATTR, withSpan } from "@nmi-agro/fdm-telemetry"
+import { ATTR, withSpan } from "@nmi-agro/fdm-otel"
 
 const result = await withSpan("farm calculations warm-up", { [ATTR.FARM_ID]: b_id_farm }, (span) =>
   warmUp(b_id_farm),
 )
 ```
 
-In a library package, such as fdm-core, use `@opentelemetry/api` directly; it does nothing until a service has turned tracing on. A new attribute is only exported after you add it to `ALLOWED_ATTRIBUTES` in `fdm-telemetry/src/attributes.ts`; add only identifiers, counts, durations and codes, never values that a user entered.
+In a library package, such as fdm-core, use `@opentelemetry/api` directly; it does nothing until a service has turned tracing on. A new attribute is only exported after you add it to `ALLOWED_ATTRIBUTES` in `fdm-otel/src/attributes.ts`; add only identifiers, counts, durations and codes, never values that a user entered.

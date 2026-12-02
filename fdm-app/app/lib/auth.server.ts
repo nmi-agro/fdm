@@ -1,7 +1,7 @@
 import type { Session } from "better-auth"
 import { createDisplayUsername, createFdmAuth, type FdmAuth } from "@nmi-agro/fdm-core"
 import { moveInboundEmailTicketsToPrincipalUnchecked } from "@nmi-agro/fdm-helpdesk"
-import { ATTR, setRequestAttributes } from "@nmi-agro/fdm-telemetry"
+import { ATTR, setRequestAttributes } from "@nmi-agro/fdm-otel"
 import { redirect } from "react-router"
 import type { ExtendedUser } from "~/types/extended-user"
 import { fdm } from "~/lib/fdm.server"

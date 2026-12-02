@@ -1,13 +1,13 @@
 import type { MiddlewareHandler } from "hono"
 import { httpInstrumentationMiddleware } from "@hono/otel"
-import { withRequestState } from "@nmi-agro/fdm-telemetry"
+import { withRequestState } from "@nmi-agro/fdm-otel"
 import { createMiddleware } from "hono/factory"
 
 /**
  * Middleware that traces each request with OpenTelemetry: one span (kind `SERVER`) per request,
  * named after the method and the matched route, which continues a trace parent from the request
  * headers. Spans further down, such as operations and database queries, add to it. Register it
- * before all other middleware. While tracing is off (see `@nmi-agro/fdm-telemetry`), the spans
+ * before all other middleware. While tracing is off (see `@nmi-agro/fdm-otel`), the spans
  * are no-ops.
  *
  * @returns The middleware, in the order to register them.

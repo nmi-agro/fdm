@@ -10,7 +10,7 @@ import {
 import { ATTR } from "./attributes"
 
 /** Name of the tracer for spans that FDM creates itself. */
-export const TRACER_NAME = "@nmi-agro/fdm-telemetry"
+export const TRACER_NAME = "@nmi-agro/fdm-otel"
 
 /** The tracer for spans that FDM creates itself. A no-op tracer until telemetry is initialised. */
 export function getTracer() {
@@ -33,7 +33,7 @@ export interface RequestState {
 }
 
 // A registered symbol, so that two copies of this module share the request state
-const REQUEST_STATE_KEY = Symbol.for("@nmi-agro/fdm-telemetry.request")
+const REQUEST_STATE_KEY = Symbol.for("@nmi-agro/fdm-otel.request")
 
 /**
  * Returns the state of the request that `ctx` belongs to, if any.
