@@ -53,48 +53,6 @@ export const DateTimeSchema = z.iso
 /** Email address of an FDM user. */
 export const EmailSchema = z.email().describe("Email address of the FDM user.")
 
-/**
- * Builds a paginated response envelope from an in-memory collection.
- *
- * @example
- *   ;```ts
- *   return paginatedResponse(items, 50, 0)
- *   ```
- *
- * @param data - Full result set before pagination is applied.
- * @param limit - Maximum number of items to include in the page.
- * @param offset - Zero-based number of items to skip before slicing.
- * @returns An object containing the paginated `data` slice together with the original total count.
- */
-export function paginatedResponse<T>(data: T[], limit: number, offset: number) {
-  return {
-    data: data.slice(offset, offset + limit),
-    limit,
-    offset,
-    total: data.length,
-  }
-}
-
-/**
- * Wraps an item schema in the standard paginated response envelope.
- *
- * @example
- *   ;```ts
- *   const FarmListSchema = paginatedSchema(FarmSchema)
- *   ```
- *
- * @param itemSchema - Zod schema describing a single item in the `data` array.
- * @returns A Zod object schema with `data`, `limit`, `offset`, and `total` fields.
- */
-export function paginatedSchema<T extends z.ZodTypeAny>(itemSchema: T) {
-  return z.object({
-    data: z.array(itemSchema).describe("Items on this page."),
-    limit: z.number().int().describe("Maximum number of items on this page, as requested."),
-    offset: z.number().int().describe("Number of items skipped before this page, as requested."),
-    total: z.number().int().describe("Total number of items across all pages."),
-  })
-}
-
 /** Largest page size that list endpoints accept. */
 const MAX_PAGE_SIZE = 100
 
@@ -120,22 +78,6 @@ export const PageQuerySchema = z.object({
     .describe(`Maximum number of items to return, 1–${MAX_PAGE_SIZE}. Default 50.`),
   offset: z.coerce.number().int().min(0).default(0).describe("Number of items to skip. Default 0."),
 })
-
-/**
- * Builds a boolean query parameter that accepts only `true` or `false` and defaults to `false`.
- * `z.coerce.boolean()` would turn the string `"false"` into `true`.
- *
- * @param name - Name of the query parameter.
- * @param description - What `true` does.
- * @returns A schema that parses the parameter to a boolean.
- */
-export function booleanQueryParam(_name: string, description: string) {
-  return z
-    .enum(["true", "false"])
-    .default("false")
-    .transform((value) => value === "true")
-    .describe(description)
-}
 
 /** Describes the RFC 9457 problem details payload returned by error responses. */
 export const ProblemDetailsSchema = z.object({
