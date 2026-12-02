@@ -65,7 +65,7 @@ export async function importLegacyFarmByEmail(email: string) {
   try {
     return await importLegacyFarm(email)
   } catch (err) {
-    throw handleError(err, "Exception for lookupLegacyFarmByEmail")
+    throw handleError(err, "Exception for importLegacyFarmByEmail")
   }
 }
 
