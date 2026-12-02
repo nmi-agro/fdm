@@ -337,10 +337,12 @@ export function validateImportedFertilizerApplications(
       fertilizer.p_app_amount_unit,
       fertilizer.p_density,
     )
-    while (
-      toKgPerHa(corrected, fertilizer.p_app_amount_unit, fertilizer.p_density) > P_APP_AMOUNT_MAX
-    ) {
-      corrected = Math.floor(corrected * (1 - 1e-9) * 1e6) / 1e6
+    if (typeof corrected === "number") {
+      while (
+        toKgPerHa(corrected, fertilizer.p_app_amount_unit, fertilizer.p_density) > P_APP_AMOUNT_MAX
+      ) {
+        corrected = Math.floor(corrected * (1 - 1e-9) * 1e6) / 1e6
+      }
     }
 
     return withIssue(

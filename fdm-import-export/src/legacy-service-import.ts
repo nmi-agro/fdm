@@ -54,25 +54,17 @@ export async function importLegacyFarmOfUser(fdm: FdmType, principal_id: string)
   try {
     const email = await resolveUserEmailAddress(fdm, principal_id)
 
-    return await importLegacyFarm(email)
+    return await importLegacyFarm(email, principal_id)
   } catch (err) {
     throw handleError(err, "Exception for importLegacyFarmOfUser")
   }
 }
 
-/** Imports the legacy farm for the given email address. */
-export async function importLegacyFarmByEmail(email: string) {
-  try {
-    return await importLegacyFarm(email)
-  } catch (err) {
-    throw handleError(err, "Exception for importLegacyFarmByEmail")
-  }
-}
-
 /** Calls the /farms/export endpoint on the legacy portal export service. There is no exception handling. */
-export async function importLegacyFarm(email: string) {
+async function importLegacyFarm(email: string, principal_id: string) {
   const requestBody = new FormData()
   requestBody.append("email", email)
+  requestBody.append("principal_id", principal_id)
 
   const response = await legacyExportServiceClient.request(
     endpoint("/farms/export"),
