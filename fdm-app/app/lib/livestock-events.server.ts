@@ -69,6 +69,22 @@ export function parseHerdArrival(formData: FormData): Date {
   return date
 }
 
+/**
+ * The birth date of an added animal, from the submitted `l_birth_date`.
+ *
+ * @param formData - The submitted form data.
+ * @returns The birth date as `YYYY-MM-DD`, or `undefined` when none is given.
+ * @throws A 400 response when the value is not a valid `YYYY-MM-DD` date.
+ */
+export function parseBirthDay(formData: FormData): string | undefined {
+  const dayKey = formText(formData, "l_birth_date")
+  if (!dayKey) return undefined
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey) || Number.isNaN(new Date(dayKey).getTime())) {
+    throw data("Kies een geldige geboortedatum.", { status: 400 })
+  }
+  return dayKey
+}
+
 /** How an animal came to the farm, as the add-animal form offers it. */
 const ARRIVING_METHODS = ["born", "purchased", "imported"] as const
 type ArrivingMethod = (typeof ARRIVING_METHODS)[number]
@@ -118,7 +134,7 @@ export async function handleLivestockEvent(
 
   if (intent === "add_animal") {
     const l_id_herd = formText(formData, "l_id_herd")
-    const birthDateVal = formText(formData, "l_birth_date")
+    const birthDateVal = parseBirthDay(formData)
     const l_arriving_method = parseArrivingMethod(formText(formData, "l_arriving_method"))
     // An animal born on the farm arrives on its birth date. Any other animal arrives on the
     // submitted day and keeps an unknown birth date when none is given, so that the livestock

@@ -131,6 +131,26 @@ describe("handleLivestockEvent", () => {
     expect(addAnimal).not.toHaveBeenCalled()
   })
 
+  it.each(["+002025-03-01", "foo", "2025-02-30x"])(
+    "rejects the invalid birth date %s",
+    async (l_birth_date) => {
+      vi.mocked(addAnimal).mockClear()
+      await expect(
+        handleLivestockEvent(
+          form({
+            intent: "add_animal",
+            l_id_herd: "herd-1",
+            l_arriving_method: "purchased",
+            l_birth_date,
+            l_arriving_date: "2025-01-01",
+          }),
+          context,
+        ),
+      ).rejects.toMatchObject({ init: { status: 400 } })
+      expect(addAnimal).not.toHaveBeenCalled()
+    },
+  )
+
   it("adds a purchased animal that arrived on its birth date", async () => {
     vi.mocked(addAnimal).mockResolvedValue("animal-3")
     await handleLivestockEvent(
