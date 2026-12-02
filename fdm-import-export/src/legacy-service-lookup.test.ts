@@ -6,6 +6,7 @@ import {
   LegacyFarmSummarySchema,
   lookupLegacyFarmByEmail,
   lookupLegacyFarmOfUser,
+  LookupResultSchema,
 } from "./legacy-service-lookup"
 
 vi.mock("./legacy-service-client", async (importActual) => {
@@ -35,6 +36,11 @@ const mockSummary: z.infer<typeof LegacyFarmSummarySchema> = {
   },
 }
 
+const mockLookupFound: z.infer<typeof LookupResultSchema> = {
+  result: "found",
+  farm: mockSummary,
+}
+
 function mockUser(id = "user-1", email = "test@example.com") {
   vi.mocked(getPrincipals).mockResolvedValueOnce(
     new Map([[id, { id, type: "user", email }]]) as any,
@@ -51,9 +57,11 @@ describe("lookupLegacyFarmByEmail", () => {
   })
 
   it("should post the email address to /lookups and return the summary", async () => {
-    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(Response.json(mockSummary))
+    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
+      Response.json(mockLookupFound),
+    )
 
-    await expect(lookupLegacyFarmByEmail("test@example.com")).resolves.toEqual(mockSummary)
+    await expect(lookupLegacyFarmByEmail("test@example.com")).resolves.toEqual(mockLookupFound)
 
     expect(legacyExportServiceClient.request).toHaveBeenCalledTimes(1)
     expect(legacyExportServiceClient.request).toHaveBeenCalledWith(
@@ -67,7 +75,9 @@ describe("lookupLegacyFarmByEmail", () => {
 
   it("should send the bearer token", async () => {
     vi.stubEnv("LEGACY_SERVICE_ID_TOKEN", "secret-token")
-    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(Response.json(mockSummary))
+    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
+      Response.json(mockLookupFound),
+    )
 
     await lookupLegacyFarmByEmail("test@example.com")
 
@@ -77,7 +87,9 @@ describe("lookupLegacyFarmByEmail", () => {
   })
 
   it("should not send an authorization header if the bearer token is unavailable", async () => {
-    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(Response.json(mockSummary))
+    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
+      Response.json(mockLookupFound),
+    )
 
     await lookupLegacyFarmByEmail("test@example.com")
 
@@ -88,7 +100,10 @@ describe("lookupLegacyFarmByEmail", () => {
   })
 
   it("should accept a farm without name and without years", async () => {
-    const summary = { ...mockSummary, b_name_farm: null, b_years_farm: [] }
+    const summary = {
+      result: "found",
+      farm: { ...mockSummary, b_name_farm: null, b_years_farm: [] },
+    }
     vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(Response.json(summary))
 
     await expect(lookupLegacyFarmByEmail("test@example.com")).resolves.toEqual(summary)
@@ -146,7 +161,7 @@ describe("lookupLegacyFarmByEmail", () => {
 
   it("should throw invalid_backend_response when the body does not match the schema", async () => {
     vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
-      Response.json({ ...mockSummary, counts: { fields: "two" } }),
+      Response.json({ ...mockLookupFound, farm: { ...mockSummary, counts: { fields: "two" } } }),
     )
 
     await expect(lookupLegacyFarmByEmail("test@example.com")).rejects.toMatchObject({
@@ -174,9 +189,11 @@ describe("lookupLegacyFarmOfUser", () => {
 
   it("should look up the user's email address and call the endpoint with it", async () => {
     mockUser()
-    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(Response.json(mockSummary))
+    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
+      Response.json(mockLookupFound),
+    )
 
-    await expect(lookupLegacyFarmOfUser(mockFdm, "user-1")).resolves.toEqual(mockSummary)
+    await expect(lookupLegacyFarmOfUser(mockFdm, "user-1")).resolves.toEqual(mockLookupFound)
 
     expect(getPrincipals).toHaveBeenCalledWith(mockFdm, ["user-1"])
     expect(legacyExportServiceClient.request).toHaveBeenCalledWith(

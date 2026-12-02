@@ -3,6 +3,7 @@ import z from "zod"
 import { handleError, handleErrorResponse } from "./error"
 import { authorized, endpoint, legacyExportServiceClient } from "./legacy-service-client"
 import { LegacyFarmNotFoundError, resolveUserEmailAddress } from "./legacy-service-util"
+import { FdmFarmIdSchema } from "./schemas"
 import { parseResponseBody } from "./validation"
 
 /** Summary of a legacy farm, shown to the user before they confirm the import. */
@@ -28,6 +29,23 @@ export const LegacyFarmSummarySchema = z
   .describe(
     "Summary of a legacy farm, shown to the user before they confirm the import. It contains no legacy identifier: the export and the claim find the farm from the email address.",
   )
+
+/** Response body of `POST /lookups`: a union on `result`. */
+export const LookupResultSchema = z.discriminatedUnion("result", [
+  z.object({
+    result: z.literal("none").describe("No legacy farm belongs to the email address."),
+  }),
+  z.object({
+    result: z
+      .literal("found")
+      .describe("The legacy farm of the email address. An email address has at most one farm."),
+    farm: LegacyFarmSummarySchema,
+  }),
+  z.object({
+    result: z.literal("already_imported").describe("The matching legacy farm was imported before."),
+    b_id_farm: FdmFarmIdSchema,
+  }),
+])
 
 /** Looks up a legacy farm with the user's email address. The user is looked up on the database first. */
 export async function lookupLegacyFarmOfUser(fdm: FdmType, principal_id: string) {
@@ -70,5 +88,5 @@ async function lookupLegacyFarm(email: string) {
     throw handleErrorResponse(response)
   }
 
-  return await parseResponseBody(LegacyFarmSummarySchema, response)
+  return await parseResponseBody(LookupResultSchema, response)
 }

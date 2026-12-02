@@ -34,18 +34,20 @@ The import feature can be tested locally without specificying `LEGACY_SERVICE_ID
 
 #### 3. Looking up for the user's legacy farm
 
-POST /lookups to the legacy service. Use the user's email address coming from Better Auth. Never an email address they have filled in manually. It is a POST endpoint since request URL with search params is logged, thus we need to add the email address to the request body to keep it private.
+Use the lookupLegacyFarmOfUser method.
 
 ```typescript
-const formData = new FormData()
-formData.append("email", "test@example.com")
+try {
+  const lookupResult = await lookupLegacyFarmOfUser(fdm, principal_id)
 
-const headers = {
-  Authorization: `Bearer ${LEGACY_SERVICE_ID_TOKEN}`,
-  "Content-Type": "multipart/form-data",
+  if (lookupResult.result === "none") {
+    return new Response("This user has no legacy farm.", { status: 404 })
+  }
+
+  // ...
+} catch (err) {
+  return new Response(err.message, { status: err.status })
 }
-
-await fetch(`/lookups`, { method: "POST", headers: headers, body: formData })
 ```
 
 #### 4. Fetching Exported Legacy Farm Data
@@ -53,54 +55,16 @@ await fetch(`/lookups`, { method: "POST", headers: headers, body: formData })
 Once you know that a farm assigned to this email address exists, you can export it, which will return the sequence of FDM function calls, list of advisors that the user can invite after the farm is created, and counts of each type of warning.
 
 ```typescript
-const formData = new FormData()
-formData.append("email", "test@example.com")
+try {
+  const exportData = await importLegacyFarmOfUser(fdm, principal_id)
 
-const headers = {
-  Authorization: `Bearer ${LEGACY_SERVICE_ID_TOKEN}`,
-  "Content-Type": "multipart/form-data",
+  const steps = await revalidateImportSteps(fdm, principal_id, exportData.steps)
+
+  // Do something with the import steps
+} catch (err) {
+  return new Response(err.message, { status: err.status })
 }
-
-await fetch(`/export`, { method: "POST", headers: headers, body: formData })
 ```
-
-#### 5. Managing Claimed Farms
-
-Once a user has finished importing a farm, you mark it as already imported by POSTing `/farm-claims`
-
-```typescript
-const formData = new FormData()
-formData.append("email", "test@example.com")
-
-const headers = {
-  Authorization: `Bearer ${LEGACY_SERVICE_ID_TOKEN}`,
-  "Content-Type": "multipart/form-data",
-}
-
-await fetch(`/export`, { method: "POST", headers: headers, body: formData })
-```
-
-If the user has read access to the entire helpdesk, let them call the following endpoints. They will return a list of what FDM user claimed which farm, and when.
-
-```typescript
-const headers = {
-  Authorization: `Bearer ${LEGACY_SERVICE_ID_TOKEN}`,
-}
-
-await fetch(`/export?pageOffset=20&pageLimit=20&includeReleased=true`, {
-  method: "GET",
-  headers: headers,
-})
-```
-
-You can also POST the following endpoints.
-
-- `/farm-claims/by-user` (with `principal_id`, `pageOffset`, `pageLimit` in the form data)
-- `/farm-claims/by-farm` (with `b_id_farm`, `pageOffset`, `pageLimit` in the form data)
-
-#### 6. Overriding Ownership
-
-If the user has read access to the entire helpdesk, let them call the following endpoints.
 
 ### TypeDoc Generation
 
