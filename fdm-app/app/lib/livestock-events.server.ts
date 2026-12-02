@@ -16,6 +16,7 @@ import {
 } from "@nmi-agro/fdm-core"
 import { data } from "react-router"
 import { dataWithSuccess } from "remix-toast"
+import { parseDateInput } from "~/lib/farm-groups"
 import { fdm } from "~/lib/fdm.server"
 import { formText } from "~/lib/form"
 import { farmTodayKey } from "~/lib/grazing-dates"
@@ -59,8 +60,8 @@ export function parseHerdArrival(formData: FormData): Date {
   const dayKey = formText(formData, "l_arriving_date")
   const todayKey = farmTodayKey(now)
   if (!dayKey || dayKey === todayKey) return now
-  const date = new Date(`${dayKey}T00:00:00.000Z`)
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey) || Number.isNaN(date.getTime())) {
+  const date = parseDateInput(dayKey)
+  if (!date) {
     throw data("Kies een geldige datum voor 'Aanwezig sinds'.", { status: 400 })
   }
   if (dayKey > todayKey) {
@@ -74,12 +75,12 @@ export function parseHerdArrival(formData: FormData): Date {
  *
  * @param formData - The submitted form data.
  * @returns The birth date as `YYYY-MM-DD`, or `undefined` when none is given.
- * @throws A 400 response when the value is not a valid `YYYY-MM-DD` date.
+ * @throws A 400 response when the value is not an existing `YYYY-MM-DD` date, such as 2025-02-30.
  */
 export function parseBirthDay(formData: FormData): string | undefined {
   const dayKey = formText(formData, "l_birth_date")
   if (!dayKey) return undefined
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey) || Number.isNaN(new Date(dayKey).getTime())) {
+  if (!parseDateInput(dayKey)) {
     throw data("Kies een geldige geboortedatum.", { status: 400 })
   }
   return dayKey
