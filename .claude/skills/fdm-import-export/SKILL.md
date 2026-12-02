@@ -1,0 +1,120 @@
+---
+name: fdm-import-export
+description: Use when working on the fdm-import-export package — the legacy portal farm import: looking up a legacy farm by email, fetching the export as a sequence of fdm-core calls, validating the steps against the FDM catalogues, running them with runImportSteps, the step and warning schemas, the error codes, or writing fdm-import-export tests. Covers the data-minimisation rule (legacy farm ids and other unnecessary data never reach fdm-app, except in the helpdesk), the step status model, the single-transaction runner and the mocking pattern of its tests. Not for the fdm-core functions the steps call (see fdm-schema and the fdm-core conventions in AGENTS.md), the import screens in fdm-app (fdm-app-conventions), REST endpoints (fdm-api), or the fdm-rvo field import.
+version: 1.0.0
+user-invocable: true
+argument-hint: "[explain|add-step|review|test] [target]"
+license: MIT
+---
+
+`fdm-import-export` moves a farm from the legacy portal into FDM. The legacy portal export service returns the farm as a **sequence of fdm-core function calls** ("steps") with a status and warnings per step. This package fetches that sequence, validates it against the FDM catalogues, lets fdm-app show it to the user, and runs the approved steps in fdm-core. It has no data logic of its own beyond that: the farm data model is fdm-core's.
+
+**Scope.** This skill owns the package in `fdm-import-export/`. The fdm-core functions that the steps call belong to the `fdm-schema` skill and the fdm-core rules in `AGENTS.md`; the import screens belong to `fdm-app-conventions`. See `.claude/skills/README.md`.
+
+## The rule: legacy data stays out of fdm-app
+
+The legacy farm belongs to the user's email address. fdm-app only needs what the user must review to import it. Everything else stays in this package or in the export service.
+
+| Data | Reaches fdm-app? |
+|---|---|
+| Legacy farm id (`legacy_farm_id`, `LegacyFarmIdSchema`) | **Only the helpdesk** (the endpoints and screens for users with helpdesk access, and the claim response). Never in the lookup summary, the export steps, loader data, the URL, a form field, logs or analytics. |
+| Ids inside the steps (`b_id_farm_source`, `b_id_source`, `b_lu_id_source`, …) | Only as far as needed to link the steps of **one** export. They are obfuscated and differ between exports. Don't store them, don't show them, don't use them as a lasting reference. |
+| Any other legacy identifier, internal code, user or account data | No. If an endpoint starts returning one, drop it in this package before fdm-app sees it, and tell the maintainers of the export service. |
+| Email address | Server side only, taken from the signed-in user (`resolveUserEmailAddress`), never typed in by the user. Send it in the POST body (`FormData`), never in a URL: URLs are logged. |
+| `LEGACY_SERVICE_ID_TOKEN` | Server side only. Never in client bundles, loader data or logs. |
+| Advisor suggestions (`invitationSuggestions`) | Personal data. Show them only on the import review screen, don't persist them beyond the invitation the user confirms. |
+
+Rules that follow:
+
+- **Return the minimum.** Schemas for what fdm-app receives (`LegacyFarmSummarySchema`, the step schemas) list only the fields the screens need. A new field needs a reason; "the service already sends it" is not one. Zod objects strip unknown keys, so keep them non-`looseObject` unless a count may grow (see the `counts` of the summary).
+- **Only the helpdesk gets legacy ids**, behind its own permission check, and through its own schemas (`legacyFarmRefShape` and the claim schemas), never through the import schemas.
+- **Don't log or send** emails, response bodies, steps or error messages that contain them to logs, Sentry or analytics. Log the function name, outcome and error code only.
+- **Import server-only.** fdm-app calls this package from `.server.ts` modules and loaders/actions, not from components.
+- **This is a public repository**: tests and docs use synthetic data only (see `AGENTS.md`). No real farm, field or person, no real coordinates, no internal system names. Describe the legacy portal only as "the legacy portal".
+
+## Flow
+
+```
+lookupLegacyFarmOfUser ─▶ importLegacyFarmOfUser ─▶ revalidateImportSteps ─▶ user review ─▶ runImportSteps
+   POST /lookups              POST /farms/export        catalogue checks        (fdm-app)      one transaction
+   summary + counts           steps + warnings          + step linkage                         in fdm-core
+```
+
+| Function | Does |
+|---|---|
+| `lookupLegacyFarmOfUser(fdm, principal_id)` / `lookupLegacyFarmByEmail(email)` | Summary of the legacy farm: name, years, counts. `LegacyFarmNotFoundError` when there is none. |
+| `importLegacyFarmOfUser(fdm, principal_id)` / `importLegacyFarmByEmail(email)` | Fetches the export (`ExportFarmResponseSchema`): `stats`, `steps`, `invitationSuggestions`. |
+| `revalidateImportSteps(fdm, principal_id, steps)` | Checks the steps against the FDM catalogues and links; marks steps `invalid` or `corrected` with a warning. Never throws for bad data. |
+| `runImportSteps(fdm, principal_id, steps)` | Runs the `valid` and `corrected` steps in fdm-core in one transaction. |
+
+The `…OfUser` variants look up the email address of the principal first (`getPrincipals`); organizations are refused (`OrganizationNotAllowedError`). The `…ByEmail` variants skip that lookup and trust the caller to pass an email address that was verified server side (for example in a helpdesk override); they are also what the tests call.
+
+## Steps, status and warnings
+
+A step is `{ functionName, status, warnings, arguments }`, one variant per fdm-core function (`ExportFarmStepSchema`, a discriminated union in `src/schemas.ts`). The catalogue steps (`enableCultivationCatalogue`, `enableFertilizerCatalogue`, `enableMeasureCatalogue`, `enableAnimalCategoryCatalogue`) take no arguments.
+
+- `valid`: as is. `corrected`: the data was changed to make it valid, see `warnings`. `invalid`: could not be made valid; skipped on import.
+- Arguments that are `null` "only when the step is invalid" are never `null` on a `valid` or `corrected` step. The runner fails on one that is (`required()`).
+- Warnings are codes, not text. The list in the schema description is the contract; new codes can appear, so show an unknown code as is. A new code goes in that description.
+- A step only gets worse: `invalid` outranks `corrected`, which outranks `valid` (`withIssue`). Validators return new objects and never mutate their input.
+
+## Validation (`src/validation.ts`)
+
+The validators are pure functions of `(steps, catalogue)`; `revalidateImportSteps` loads the catalogues and runs them. Order matters: the catalogue checks run first and `validateImportStepLinkage` runs **last**, so a step that failed a catalogue check invalidates the steps that belong to it.
+
+| Validator | Marks invalid / corrected, with warning |
+|---|---|
+| `validateImportedCultivations` | unknown catalogue code `unknown_cultivation`; end before start `invalid_end_date`; a year outside `b_lu_ya` `cultivation_not_valid_in_year` |
+| `validateImportedFertilizerApplications` | unknown fertilizer `unknown_fertilizer`; amount missing, ≤ 0 or without density `invalid_amount`; more than the fdm-core maximum: *corrected* to the maximum, `invalid_amount` |
+| `validateImportedMeasures` | unknown measure `unknown_measure`; no start `missing_start_date`; end before start `invalid_end_date`; conflicting catalogue measures on the same field with overlapping periods `conflicting_measure` |
+| `validateImportedHerds` | unknown category `unknown_cattle_type` |
+| `validateImportedSoilAnalyses` | an NMI BodemSchat estimate (`a_source` `nl-other-nmi`) without `REQUIRED_ESTIMATE_SOIL_PARAMETERS` `missing_soil_parameter` |
+| `validateImportStepLinkage` | a parent (farm, field, cultivation, herd) that is missing, later in the steps or invalid: the child becomes invalid, its parent id becomes `null`, and gets `unknown_*` / `invalid_*` |
+
+The fertilizer catalogue is only returned for catalogues enabled on a farm of the principal, and the new farm doesn't exist yet at validation time; read the TSDoc of `revalidateImportSteps` before changing how it loads fertilizers.
+
+## Running the steps (`src/import.ts`)
+
+- **One transaction.** `runImportSteps` opens `fdm.transaction` and passes the transaction handle to every fdm-core call; fdm-core functions that open a transaction themselves become savepoints. Either everything is committed or nothing is.
+- **Missing parent → skip.** A step whose farm, field, cultivation or herd was not imported is skipped (`missing_parent`); so is an `invalid` step (`invalid`). Result: `{ b_id_farm, results[] }` with `imported` or `skipped` per step.
+- **Any other error → abort.** It is rethrown as `Exception for runImportSteps: step N (functionName) failed, nothing was imported` with the original error as `cause`, and the database rolls back. Steps without a farm also throw.
+- **Ids are mapped.** The runner keeps maps from the obfuscated ids to the ids fdm-core creates. They live for one call only.
+- **Gaps it bridges:** the catalogue steps enable `brp`, `baat`, `bln` and `rvo` on the farm added last; a fertilizer application first picks its fertilizer once per farm (`addFertilizer(..., null, null)`); dates `YYYY-MM-DD` are read as midnight UTC (as in fdm-api).
+- The runner calls fdm-core with the principal, so fdm-core's permission checks apply; the user becomes owner through `addFarm`.
+
+## Errors
+
+Errors are `BaseError` subclasses from `makeError(status, code, description)` in `src/error.ts`; wrap unknown exceptions with `handleError(err, message)`. The domain errors in `legacy-service-util.ts` use status **400**, not 401/403/404, so that fdm-app does not trigger a new sign-in. `handleErrorResponse` maps other service statuses to codes (`unauthorized`, `forbidden`, `rate_limit_exceeded`, …). A response that is not JSON or doesn't match the schema is `invalid_backend_response` (`parseResponseBody`). Don't put emails or response bodies in a message.
+
+## Adding or changing a step type
+
+1. Schema in `src/schemas.ts`: arguments schema (described, with the `NULL_WHEN_INVALID` rule), a variant in `ExportFarmStepSchema`, new warning codes in its description. Don't add legacy identifiers to the arguments.
+2. Validation in `src/validation.ts`: a pure validator, in `revalidateImportSteps` before the linkage; linkage if the step belongs to a parent.
+3. Runner: a `case` in `run()` in `src/import.ts` (the switch is exhaustive; `tsc` points at it). Use `created()` for parents and `required()` for arguments that are only `null` when invalid.
+4. Tests for each, then docs: TSDoc, the README of the package, a changeset (`pnpm changeset`), and this skill if a rule changes.
+
+## Tests
+
+`cd fdm-import-export && pnpm exec vitest run` (no database). Type check with `pnpm exec tsc --noEmit`.
+
+- The service client is mocked: `vi.mock("./legacy-service-client")` replaces `legacyExportServiceClient.request`, and responses are `Response.json(...)`. Use `Response` objects with a status and a content type to cover 404, other statuses, non-JSON and schema mismatches.
+- fdm-core is mocked (`vi.mock("@nmi-agro/fdm-core", …)`) so the package never needs the real functions or a database. `import.test.ts` gives `fdm` a `transaction` mock that hands out a separate `tx` and asserts that every call receives `tx`, and that nothing is "committed" after an error. `validation.test.ts` keeps the real `toKgPerHa` and mocks only the catalogue getters.
+- Build steps with a small factory (`step("addCultivation", { … })`) with defaults, and override one argument per test.
+- Cover each validator for: the valid case, each warning, steps that are already `invalid`, other step types untouched, and that the input is not mutated.
+- These tests don't prove rollback on real PostgreSQL. A change to the transaction handling needs a check against a database.
+
+## Anti-patterns
+
+| Anti-pattern | Instead |
+|---|---|
+| Returning or storing `legacy_farm_id` (or any legacy id) outside the helpdesk | Keep it in the helpdesk schemas and routes only |
+| Storing or showing the obfuscated ids of an export | Use them only to link the steps of that export |
+| Passing fdm-app more of the service response than the screens need | Pick the fields; strip the rest in this package |
+| Email in a URL or query string, or typed in by the user | POST body, from the signed-in user |
+| Logging bodies, steps, emails or error messages | Log function name, outcome and code |
+| Real or realistic farm data in a fixture | Synthetic data |
+| Running steps one by one, outside a transaction | `runImportSteps` |
+| Swallowing an fdm-core error and importing on | Rethrow; the transaction rolls back |
+| A validator that mutates its input or throws for bad data | Return an `invalid` or `corrected` copy with a warning |
+| Running the linkage check before the catalogue checks | Linkage last |
+| Skipping the validation when "the service already validates" | The service can't know the FDM catalogues of this environment |
