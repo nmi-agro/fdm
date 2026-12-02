@@ -326,12 +326,7 @@ export function validateImportedFertilizerApplications(
       return withIssue(step, "invalid", "invalid_amount")
     }
 
-    let amountKg: number
-    try {
-      amountKg = toKgPerHa(amount, fertilizer.p_app_amount_unit, fertilizer.p_density)
-    } catch {
-      return withIssue(step, "invalid", "invalid_amount")
-    }
+    const amountKg = toKgPerHa(amount, fertilizer.p_app_amount_unit, fertilizer.p_density)
 
     if (amountKg <= P_APP_AMOUNT_MAX) return step
 
