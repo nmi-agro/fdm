@@ -52,9 +52,7 @@ async function main() {
     })
     const nmiApiKey = process.env.NMI_API_KEY
     if (!nmiApiKey) {
-      console.warn(
-        "NMI_API_KEY is not set: the phosphate contents of crops cannot be retrieved; stored contents are kept, but crops without one get no phosphate removal in the balance ⚠️",
-      )
+      console.warn("NMI_API_KEY is not set: the BLN3 measures catalogue is not synchronised ⚠️")
     }
     await syncCatalogues(fdm, { nmiApiKey })
     console.log("Sync completed ✅")
