@@ -59,6 +59,8 @@ export const helpTargets = {
   mineralisatie: { kind: "chapter", slug: "labs", anchor: "mineralisatie" },
   gerrit: { kind: "chapter", slug: "gerrit" },
   rapporten: { kind: "chapter", slug: "rapporten" },
+  uitvragen: { kind: "chapter", slug: "rapporten", anchor: "uitvragen" },
+  "uitvragen-organisatie": { kind: "chapter", slug: "rapporten", anchor: "uitvragen-organisatie" },
   samenwerken: { kind: "chapter", slug: "samenwerken" },
   toegang: { kind: "chapter", slug: "samenwerken", anchor: "toegang" },
   organisaties: { kind: "chapter", slug: "samenwerken", anchor: "organisaties" },

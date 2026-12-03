@@ -24,6 +24,7 @@ type Principal = {
   invitation_id?: string
   invitation_expires_at?: Date | string
   acceptedFarmRoles: string[]
+  isVerified?: boolean
 }
 
 // Define props for the AccessManagementCard
@@ -78,6 +79,7 @@ export const AccessManagementCard = ({
                   invitation_id={principal.invitation_id}
                   invitation_expires_at={principal.invitation_expires_at}
                   acceptedFarmRoles={principal.acceptedFarmRoles}
+                  isVerified={principal.type === "organization" && principal.isVerified === true}
                   hasSharePermission={hasSharePermission}
                   isVerificationProvider={isVerificationProvider}
                   isLastVerificationProvider={

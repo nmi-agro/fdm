@@ -16,6 +16,7 @@ import { useFetcher } from "react-router"
 //   AlertDialogTitle,
 //   AlertDialogTrigger,
 // } from "~/components/ui/alert-dialog"
+import { VerifiedMark } from "~/components/blocks/organization/organization-name"
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
@@ -38,6 +39,8 @@ type PrincipalRowProps = {
   invitation_expires_at?: Date | string
   /** Farm roles the principal accepts; the current role stays selectable even when it is no longer accepted. */
   acceptedFarmRoles: string[]
+  /** A verified organization, shown with the verified sign after its name. */
+  isVerified?: boolean
   hasSharePermission: boolean
   isVerificationProvider: boolean
   isLastVerificationProvider: boolean
@@ -55,6 +58,7 @@ export const PrincipalRow = ({
   invitation_id,
   invitation_expires_at,
   acceptedFarmRoles,
+  isVerified = false,
   hasSharePermission,
   // isVerificationProvider,
   // farmName,
@@ -100,7 +104,10 @@ export const PrincipalRow = ({
           <AvatarFallback>{initials}</AvatarFallback>
         </Avatar>
         <div>
-          <p className="text-sm leading-none font-medium">{displayUserName}</p>
+          <p className="flex items-center gap-1.5 text-sm leading-none font-medium">
+            <span>{displayUserName}</span>
+            {isVerified ? <VerifiedMark /> : null}
+          </p>
           <div className="flex items-center space-x-2">
             {isPending ? (
               <p className="text-muted-foreground text-sm">

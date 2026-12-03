@@ -5,7 +5,13 @@ export interface ReportSharing {
   b_id_organization: string
   organization_name: string
   organization_slug: string
+  /** URL of the logo of the organization, or `null` when it has none. */
+  organization_logo: string | null
+  /** Whether the platform operator verified the organization. */
+  organization_is_verified: boolean
   b_sharing_date: Date
+  /** The data request the report was submitted for, or `null` when it was shared on its own. */
+  b_id_request: string | null
 }
 
 /** The details of the message to an organization that a farm shared a report with it. */

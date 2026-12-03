@@ -47,6 +47,8 @@ export function DateField({
     onChange: (next: string | null) => {
       if (!next) {
         setError(required ? "Vul een datum in." : null)
+        // An optional date can be cleared
+        if (!required && value) onChange("")
         return
       }
       const date = format(new Date(next), "yyyy-MM-dd")

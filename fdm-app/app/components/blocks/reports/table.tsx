@@ -20,6 +20,8 @@ export function DataTable<TData extends ReportRowData>({
   b_name_farm,
   canModify,
   canShare,
+  limitedTypes,
+  reportTypeOptions,
 }: {
   data: TData[]
   columns: ColumnDef<typeof reportTableFeatures, TData>[]
@@ -27,6 +29,9 @@ export function DataTable<TData extends ReportRowData>({
   b_name_farm: string | null
   canModify: boolean
   canShare: boolean
+  limitedTypes: string[]
+  /** The report types the farm may generate. */
+  reportTypeOptions: { value: string; label: string }[]
 }) {
   const deleteFetcher = useFetcher()
   const [deletedReports, setDeletedReports] = useState(new Set<string>())
@@ -69,6 +74,7 @@ export function DataTable<TData extends ReportRowData>({
       deleting: isDeleting,
       canModify: canModify,
       canShare: canShare,
+      limitedTypes: limitedTypes,
     },
   })
 
@@ -80,7 +86,7 @@ export function DataTable<TData extends ReportRowData>({
             Overzicht van gegenereerde rapporten per teeltjaar.
           </p>
           <div className="flex items-center gap-2">
-            <NewReportForm />
+            <NewReportForm reportTypeOptions={reportTypeOptions} />
           </div>
         </div>
       )}

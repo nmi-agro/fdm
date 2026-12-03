@@ -10,11 +10,47 @@ export const REPORT_TYPE_LABELS: Record<string, string> = {
   fertilizer_plan: "Bemestingsplan",
 }
 
+/**
+ * What each report type contains, per block of the registry in fdm-reports, in Dutch. Shown when a
+ * farm shares or submits a report, so it knows which data the organization gets.
+ */
+export const REPORT_TYPE_CONTENTS: Record<string, { id: string; label: string }[]> = {
+  fertilizer_plan: [
+    { id: "farm", label: "Naam en KvK-nummer van het bedrijf, het jaar en de oppervlakte" },
+    {
+      id: "norms",
+      label: "De gebruiksnormen van het bedrijf en hoe ver de geplande bemesting ze vult",
+    },
+    {
+      id: "advice",
+      label: "Het bemestingsadvies en de geplande giften, opgeteld over het bedrijf",
+    },
+    { id: "organicMatterBalance", label: "De organischestofbalans van het bedrijf" },
+    {
+      id: "fields",
+      label:
+        "Per perceel: gewas, bodem, gebruiksnormen, advies, geplande giften en bemestingen, en de organischestofbalans. Zonder de ligging van de percelen.",
+    },
+  ],
+}
+
 /** The report types a user can generate under "Rapporten", in the order they are offered. */
 export const REPORT_TYPE_OPTIONS = Object.entries(REPORT_TYPE_LABELS).map(([value, label]) => ({
   value,
   label,
 }))
+
+/**
+ * The report types a farm may generate: the types open to everyone, and the types limited to some
+ * organizations that a data request it takes part in asks for.
+ *
+ * @param limits - The result of `getLimitedReportTypesForFarm` of fdm-core.
+ */
+export function getGeneratableReportTypes(limits: { limited: string[]; requested: string[] }) {
+  return REPORT_TYPE_OPTIONS.filter(
+    (option) => !limits.limited.includes(option.value) || limits.requested.includes(option.value),
+  )
+}
 
 /** The Dutch name of a report type, or the ID itself for an unknown type. */
 export function getReportTypeLabel(b_report_type: string): string {
@@ -82,11 +118,14 @@ export function getSharingSummary(
   }`
 }
 
-/** An organization a report is shared with. */
+/** An organization a report is shared with, and the data request it was submitted for, if any. */
 export type SharedWith = {
   b_id_organization: string
   organization_name: string
   organization_slug: string
+  organization_logo?: string | null
+  organization_is_verified?: boolean
+  b_id_request?: string | null
 }
 
 /**
@@ -112,10 +151,16 @@ export function getSharingsPerReport(
     b_id_organization,
     organization_name,
     organization_slug,
+    organization_logo = null,
+    organization_is_verified = false,
+    b_id_request = null,
   }: SharedWith) => ({
     b_id_organization,
     organization_name,
     organization_slug,
+    organization_logo,
+    organization_is_verified,
+    b_id_request,
   })
 
   return new Map(

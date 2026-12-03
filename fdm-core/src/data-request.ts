@@ -401,14 +401,17 @@ export async function listDataRequests(
 // Taking part in a data request
 // ---------------------------------------------------------------------------------------------
 
-/** A version a farm accepted, with its deadline. */
+/** A version a farm accepted, with its terms. */
 type Joining = {
   b_id_request: string
   b_id_farm: string
   b_id_request_version: string
   b_request_version: number
   b_request_joined: Date
+  b_report_type: string
+  b_request_years: number[]
   b_request_deadline: Date | null
+  b_request_access_end: Date | null
 }
 
 /** Whether new farms can still join: the end date of access of the request has not passed. */
@@ -444,7 +447,10 @@ async function getParticipations(
       b_id_request_version: schema.dataRequestJoining.b_id_request_version,
       b_request_joined: schema.dataRequestJoining.b_request_joined,
       b_request_version: schema.dataRequestVersions.b_request_version,
+      b_report_type: schema.dataRequestVersions.b_report_type,
+      b_request_years: schema.dataRequestVersions.b_request_years,
       b_request_deadline: schema.dataRequestVersions.b_request_deadline,
+      b_request_access_end: schema.dataRequestVersions.b_request_access_end,
     })
     .from(schema.dataRequestJoining)
     .innerJoin(
@@ -490,6 +496,12 @@ async function getParticipations(
       b_request_joined: last.b_request_joined,
       b_request_leaved: leaved ?? null,
       changed: latest.get(last.b_id_request)?.b_id_request_version !== last.b_id_request_version,
+      accepted: {
+        b_report_type: last.b_report_type,
+        b_request_years: last.b_request_years,
+        b_request_deadline: last.b_request_deadline,
+        b_request_access_end: last.b_request_access_end,
+      },
       joinings: ofFarm,
     }
   })
@@ -503,7 +515,7 @@ function toParticipation({
   return participation
 }
 
-/** Names and verification of organizations, as a farm may see them. */
+/** Names, verification and logos of organizations, as a farm may see them. */
 async function getOrganizations(
   tx: FdmType,
   b_id_organizations: string[],
@@ -516,6 +528,7 @@ async function getOrganizations(
       name: principal.displayUserName ?? principal.username,
       slug: principal.username,
       isVerified: principal.isVerified,
+      logo: principal.image,
     })
   }
   return result
@@ -634,6 +647,70 @@ export async function getDataRequestForFarm(
     throw handleError(err, "Exception for getDataRequestForFarm", {
       principal_id,
       b_id_request,
+      b_id_farm,
+    })
+  }
+}
+
+/**
+ * Tells which report types are limited to some organizations, and which of those a farm may
+ * generate because a data request it takes part in asks for them. A limited report type is meant
+ * for data requests: the farm generates it while it takes part in such a request and submits it
+ * there, instead of sharing it on its own.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param principal_id - A user who may read the farm.
+ * @param b_id_farm - The farm.
+ * @returns `limited`: the report types limited to some organizations; `requested`: those of them
+ *   that the version accepted by the farm of a data request it takes part in asks for, as long as
+ *   the end of access of that request has not passed.
+ */
+export async function getLimitedReportTypesForFarm(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_farm: string,
+): Promise<{ limited: string[]; requested: string[] }> {
+  try {
+    await checkPermission(
+      fdm,
+      "farm",
+      "read",
+      b_id_farm,
+      principal_id,
+      "getLimitedReportTypesForFarm",
+    )
+    const audiences: { b_report_type: string }[] = await fdm
+      .selectDistinct({ b_report_type: schema.reportTypeAudiences.b_report_type })
+      .from(schema.reportTypeAudiences)
+    const limited = audiences.map((audience) => audience.b_report_type)
+
+    // Only requests the farm can still submit to: it takes part, and neither the accepted nor the
+    // latest version has reached its end of access
+    const active = (await getParticipations(fdm, { b_id_farm }, new Map())).filter(
+      (participation) => participation.active,
+    )
+    const latest = new Map(
+      (
+        await getLatestVersions(
+          fdm,
+          { b_id_requests: active.map((participation) => participation.b_id_request) },
+          { withBusinessIds: false },
+        )
+      ).map((request) => [request.b_id_request, request]),
+    )
+    const now = new Date()
+    const types = active
+      .filter((participation) => {
+        const request = latest.get(participation.b_id_request)
+        const acceptedEnd = participation.accepted.b_request_access_end
+        return request && isOpen(request, now) && (!acceptedEnd || acceptedEnd > now)
+      })
+      .map((participation) => participation.accepted.b_report_type)
+    const requested = [...new Set(types)].filter((type) => limited.includes(type))
+    return { limited, requested }
+  } catch (err) {
+    throw handleError(err, "Exception for getLimitedReportTypesForFarm", {
+      principal_id,
       b_id_farm,
     })
   }

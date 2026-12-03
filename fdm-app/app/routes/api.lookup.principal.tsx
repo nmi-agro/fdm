@@ -11,6 +11,7 @@ type AutocompletePrincipal = {
   label: string
   icon: "user" | "organization" // Icon identifier string
   description?: string // Muted second line, e.g. the email address the searcher typed
+  verified?: boolean // A verified organization, shown with the verified sign
   // Farm roles an organization accepts and the role to preselect, for the role picker
   meta?: { acceptedFarmRoles: string[]; defaultFarmRole: string | null }
 }
@@ -77,6 +78,7 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
         icon: p.type, // Pass the type as the icon identifier
         // A user is only matched on the email the searcher typed, so showing it reveals nothing new
         description: !isHelpdeskLookup && p.type === "user" ? trimmedIdentifier : undefined,
+        verified: p.type === "organization" && p.isVerified,
         meta:
           p.type === "organization"
             ? { acceptedFarmRoles: p.acceptedFarmRoles, defaultFarmRole: p.defaultFarmRole }

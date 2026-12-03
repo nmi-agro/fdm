@@ -13,16 +13,26 @@ import {
 import { Spinner } from "~/components/ui/spinner"
 import { useKeyedState } from "~/hooks/use-keyed-state"
 import { getCalendarSelection } from "~/lib/calendar"
-import { REPORT_TYPE_OPTIONS } from "./util"
 
-/** Form to generate a new report: the report type and the year. */
-export function NewReportForm({ className }: { className?: string }) {
+/**
+ * Form to generate a new report: the report type and the year.
+ *
+ * @param reportTypeOptions - The report types the farm may generate: the types open to everyone and
+ *   the limited types that a data request it takes part in asks for.
+ */
+export function NewReportForm({
+  className,
+  reportTypeOptions,
+}: {
+  className?: string
+  reportTypeOptions: { value: string; label: string }[]
+}) {
   const years = getCalendarSelection()
   const fetcher = useFetcher()
   const isSubmitting = fetcher.state !== "idle"
   const calendar = useCalendarStore((store) => store.calendar)
   const [year, setYear] = useKeyedState(calendar, (c) => c)
-  const [reportType, setReportType] = useState(REPORT_TYPE_OPTIONS[0].value)
+  const [reportType, setReportType] = useState(reportTypeOptions[0]?.value ?? "")
 
   return (
     <fetcher.Form method="post">
@@ -31,7 +41,7 @@ export function NewReportForm({ className }: { className?: string }) {
         <Select
           name="b_report_type"
           value={reportType}
-          items={REPORT_TYPE_OPTIONS}
+          items={reportTypeOptions}
           onValueChange={(value) => {
             if (typeof value === "string") setReportType(value)
           }}
@@ -40,7 +50,7 @@ export function NewReportForm({ className }: { className?: string }) {
             <SelectValue placeholder="Kies een rapport" />
           </SelectTrigger>
           <SelectContent>
-            {REPORT_TYPE_OPTIONS.map((option) => (
+            {reportTypeOptions.map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 {option.label}
               </SelectItem>

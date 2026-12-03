@@ -6,6 +6,7 @@ import { Braces, Download, FileText, Trash2 } from "lucide-react"
 import { Suspense, use } from "react"
 import { NavLink, useFetcher } from "react-router"
 import { DataTableColumnHeader } from "~/components/blocks/data-table/column-header"
+import { OrganizationName } from "~/components/blocks/organization/organization-name"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -156,7 +157,10 @@ export const columns = [
           b_id_report={row.original.b_id_report}
           sharedWith={row.original.sharedWith}
           replaces={row.original.replaces}
-          canShare={meta?.canShare ?? false}
+          canShare={
+            (meta?.canShare ?? false) &&
+            !(meta?.limitedTypes.includes(row.original.b_report_type) ?? false)
+          }
           disabled={meta?.deleting(row.original.b_id_report) ?? false}
         />
       )
@@ -225,7 +229,13 @@ export const columns = [
             />
           ) : null}
 
-          {meta?.canShare && <ShareReportDialog report={row.original} disabled={isDeleting} />}
+          {meta?.canShare && (
+            <ShareReportDialog
+              report={row.original}
+              disabled={isDeleting}
+              viaDataRequestOnly={meta.limitedTypes.includes(row.original.b_report_type)}
+            />
+          )}
 
           {meta?.canModify && isShared && (
             // A shared report is withdrawn first; the wrapper keeps the tooltip on a disabled button
@@ -413,7 +423,15 @@ function SharedWithCell({
       {sharedWith.length === 0 ? (
         <span className="text-muted-foreground">—</span>
       ) : (
-        <span>{sharedWith.map((organization) => organization.organization_name).join(", ")}</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {sharedWith.map((organization) => (
+            <OrganizationName
+              key={organization.b_id_organization}
+              name={organization.organization_name}
+              isVerified={organization.organization_is_verified}
+            />
+          ))}
+        </span>
       )}
       {canShare && replaces.length > 0 && (
         <Tooltip>

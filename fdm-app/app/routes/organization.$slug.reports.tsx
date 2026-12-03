@@ -1,4 +1,9 @@
-import { fdmSchema, listFarmGroups, listReceivedReports } from "@nmi-agro/fdm-core"
+import {
+  fdmSchema,
+  listDataRequests,
+  listFarmGroups,
+  listReceivedReports,
+} from "@nmi-agro/fdm-core"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
 import { Braces, Download, Eye } from "lucide-react"
@@ -57,9 +62,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const session = await getSession(request)
     const organization = await getOrganizationForGroups(request, params.slug)
 
-    const [received, groups] = await Promise.all([
+    const [received, groups, requests] = await Promise.all([
       listReceivedReports(fdm, session.principal_id, organization.id),
       listFarmGroups(fdm, session.principal_id, organization.id),
+      listDataRequests(fdm, session.principal_id, organization.id),
     ])
 
     return {
@@ -71,6 +77,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         b_name_group: group.b_name_group,
         b_id_farms: group.b_id_farms,
       })),
+      requests: requests.map((request) => ({
+        b_id_request: request.b_id_request,
+        b_request_title: request.b_request_title,
+      })),
     }
   } catch (error) {
     throw handleLoaderError(error)
@@ -78,12 +88,21 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 const ALL = "all"
+/** The filter value for reports a farm shared on its own, not for a data request. */
+const NO_REQUEST = "none"
 
 export default function OrganizationReports() {
-  const { organization, reports, groups, reasonOptions } = useLoaderData<typeof loader>()
+  const { organization, reports, groups, requests, reasonOptions } = useLoaderData<typeof loader>()
   const [type, setType] = useState(ALL)
   const [year, setYear] = useState(ALL)
   const [group, setGroup] = useState(ALL)
+  const [requestFilter, setRequestFilter] = useState(ALL)
+
+  const requestItems = [
+    { value: ALL, label: "Met en zonder uitvraag" },
+    { value: NO_REQUEST, label: "Zonder uitvraag gedeeld" },
+    ...requests.map((r) => ({ value: r.b_id_request, label: r.b_request_title })),
+  ]
 
   const typeItems = [
     { value: ALL, label: "Alle rapporten" },
@@ -108,7 +127,8 @@ export default function OrganizationReports() {
     (report) =>
       (type === ALL || report.b_report_type === type) &&
       (year === ALL || String(report.b_report_year) === year) &&
-      (group === ALL || groupFarms.has(report.b_id_farm)),
+      (group === ALL || groupFarms.has(report.b_id_farm)) &&
+      (requestFilter === ALL || (report.b_id_request ?? NO_REQUEST) === requestFilter),
   )
 
   return (
@@ -141,6 +161,14 @@ export default function OrganizationReports() {
               <FilterSelect label="Teeltjaar" value={year} items={yearItems} onChange={setYear} />
               {groups.length > 0 && (
                 <FilterSelect label="Groep" value={group} items={groupItems} onChange={setGroup} />
+              )}
+              {requests.length > 0 && (
+                <FilterSelect
+                  label="Uitvraag"
+                  value={requestFilter}
+                  items={requestItems}
+                  onChange={setRequestFilter}
+                />
               )}
             </div>
             <div className="relative overflow-x-auto rounded-md border">

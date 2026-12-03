@@ -71,6 +71,8 @@ Werk je met meerdere mensen aan meerdere bedrijven, bijvoorbeeld als adviesburea
 
 Eigenaren en beheerders kunnen leden uitnodigen, rollen aanpassen en de instellingen wijzigen.
 
+Een vinkje achter de naam van een organisatie betekent dat de beheerder van {{appName}} de organisatie heeft geverifieerd. Je ziet het vinkje overal waar de organisatie staat, bijvoorbeeld bij **Toegang**, bij het delen van een rapport en bij een uitvraag. Wil je je organisatie laten verifiëren, neem dan contact op met Ondersteuning.
+
 ## Welke rollen je organisatie aanneemt {#rollen-organisatie}
 
 Met een rol bij een bedrijf ziet je organisatie alle gegevens van dat bedrijf, en met **Adviseur** of **Eigenaar** kan ze ze ook wijzigen. Niet elke organisatie wil dat. Daarom kies je zelf welke rollen bedrijven je organisatie mogen geven.
@@ -93,6 +95,6 @@ Kies je in de zijbalk een organisatie, dan krijg je overzichten over alle bedrij
 - **Indicatoren**: de BLN3-bodemkwaliteit over alle bedrijven, ook op de kaart.
 - **Maatregelen**: welke bodemmaatregelen er op welke bedrijven worden genomen.
 
-Bedrijven die alleen een rapport met de organisatie delen, staan niet in deze overzichten. Hun rapporten vind je bij **Rapporten** (zie [Rapporten van je organisatie](/manual/rapporten#organisatie)).
+Bedrijven die alleen een rapport met de organisatie delen, staan niet in deze overzichten. Hun rapporten vind je bij **Rapporten** (zie [Rapporten van je organisatie](/manual/rapporten#organisatie)). Wil je organisatie een rapport van veel bedrijven tegelijk, plaats dan een uitvraag (zie [Uitvragen van je organisatie](/manual/rapporten#uitvragen-organisatie)).
 
 Dit is vooral handig voor adviseurs die hun klanten willen vergelijken, en voor beleidsmakers en onderzoekers die een groep bedrijven volgen.

@@ -5,6 +5,7 @@ import { Check, User, Users, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useFetcher } from "react-router"
 import { modifySearchParams } from "@/app/lib/url-utils"
+import { VerifiedMark } from "~/components/blocks/organization/organization-name"
 import {
   Command,
   CommandEmpty,
@@ -25,6 +26,7 @@ export type LookupItem<T extends string> = {
   label: string
   icon?: string // Icon identifier string (key for iconMap)
   description?: string // Optional muted second line
+  verified?: boolean // Shows the verified sign after the label, for verified organizations
   meta?: Record<string, unknown> // Optional extra data for the parent, passed back on selection
 }
 
@@ -301,7 +303,10 @@ export function AutoComplete<
                         >
                           <IconComponent className={"mr-2 h-4 w-4 shrink-0"} />
                           <span className="flex min-w-0 flex-col">
-                            <span>{option.label}</span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <span>{option.label}</span>
+                              {option.verified ? <VerifiedMark /> : null}
+                            </span>
                             {option.description && (
                               <span className="text-muted-foreground truncate text-xs">
                                 {option.description}

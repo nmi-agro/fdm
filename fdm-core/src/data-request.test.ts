@@ -5,6 +5,7 @@ import type { ReportToAdd } from "./report.types"
 import {
   createDataRequest,
   getDataRequestForFarm,
+  getLimitedReportTypesForFarm,
   joinDataRequest,
   leaveDataRequest,
   listDataRequestParticipants,
@@ -15,7 +16,9 @@ import {
 import { createSeeder, createTestFdm, expectMessage, square } from "./data-request.test-helpers"
 import * as fdmSchema from "./db/schema"
 import { addFarmToGroup, createFarmGroup, getFarmGroup } from "./farm-group"
+import { createId } from "./id"
 import { addReport, getReport } from "./report"
+import { listReportSharings } from "./report-sharing"
 
 const DENIED = "Principal does not have permission to perform this action"
 
@@ -44,7 +47,7 @@ function reportOf(b_report_year: number): ReportToAdd {
 async function setVersionDates(
   fdm: FdmType,
   b_id_request: string,
-  dates: { b_request_deadline?: Date; b_request_access_end?: Date },
+  dates: { b_request_deadline?: Date | null; b_request_access_end?: Date | null },
 ) {
   await fdm
     .update(fdmSchema.dataRequestVersions)
@@ -96,8 +99,15 @@ describe("taking part in a data request", () => {
         ],
       }),
     ])
+    await expect(listReportSharings(fdm, farmer, b_id_farm)).resolves.toEqual([
+      expect.objectContaining({ b_id_report, b_id_request, organization_is_verified: true }),
+    ])
     const forFarm = await listDataRequestsForFarm(fdm, farmer, b_id_farm)
     expect(forFarm.participating.map((entry) => entry.request.b_id_request)).toContain(b_id_request)
+    // The farm sees who asks: the name, the verified sign and the logo of the organization
+    expect(forFarm.participating[0]?.organization).toEqual(
+      expect.objectContaining({ b_id_organization: organization, isVerified: true, logo: null }),
+    )
     expect(forFarm.open.map((entry) => entry.request.b_id_request)).not.toContain(b_id_request)
   })
 
@@ -163,7 +173,13 @@ describe("taking part in a data request", () => {
     const b_id_report = await addReport(fdm, farmer, b_id_farm, reportOf(2026))
 
     const seen = await getDataRequestForFarm(fdm, farmer, b_id_request, b_id_farm)
-    expect(seen.participation).toMatchObject({ active: true, changed: true, b_request_version: 1 })
+    expect(seen.participation).toMatchObject({
+      active: true,
+      changed: true,
+      b_request_version: 1,
+      accepted: { b_report_type: definition.b_report_type, b_request_years: [2026] },
+    })
+    expect(seen.request.b_request_years).toEqual([2027])
     // Under the version it accepted, 2026 is still asked
     await expect(
       submitReport(fdm, farmer, b_id_request, b_id_farm, b_id_report),
@@ -254,5 +270,45 @@ describe("taking part in a data request", () => {
       joinDataRequest(fdm, newcomer, b_id_request, newFarm),
       "Data request not found",
     )
+  })
+
+  it("tells which limited report types a farm may generate for a data request", async () => {
+    const limited = `limited_${createId()}`
+    await fdm
+      .insert(fdmSchema.reportTypeAudiences)
+      .values({ b_report_type: limited, b_id_organization: organization })
+    const limitedRequest = await createDataRequest(fdm, admin, organization, {
+      ...definition,
+      b_report_type: limited,
+    })
+
+    const before = await getLimitedReportTypesForFarm(fdm, farmer, b_id_farm)
+    expect(before.limited).toContain(limited)
+    expect(before.limited).not.toContain("fertilizer_plan")
+    expect(before.requested).not.toContain(limited)
+
+    await joinDataRequest(fdm, farmer, limitedRequest, b_id_farm)
+    await expect(getLimitedReportTypesForFarm(fdm, farmer, b_id_farm)).resolves.toMatchObject({
+      requested: [limited],
+    })
+
+    // Not once the end of access of the request has passed: nothing can be submitted any more
+    await setVersionDates(fdm, limitedRequest, {
+      b_request_deadline: new Date(Date.now() - 2000),
+      b_request_access_end: new Date(Date.now() - 1000),
+    })
+    const closed = await getLimitedReportTypesForFarm(fdm, farmer, b_id_farm)
+    expect(closed.requested).not.toContain(limited)
+    await setVersionDates(fdm, limitedRequest, {
+      b_request_deadline: null,
+      b_request_access_end: null,
+    })
+
+    await leaveDataRequest(fdm, farmer, limitedRequest, b_id_farm)
+    const after = await getLimitedReportTypesForFarm(fdm, farmer, b_id_farm)
+    expect(after.requested).not.toContain(limited)
+
+    // Only users who may read the farm
+    await expect(getLimitedReportTypesForFarm(fdm, member, b_id_farm)).rejects.toThrow(DENIED)
   })
 })

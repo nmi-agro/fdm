@@ -101,6 +101,7 @@ export {
   createDataRequest,
   getDataRequest,
   getDataRequestForFarm,
+  getLimitedReportTypesForFarm,
   joinDataRequest,
   leaveDataRequest,
   listDataRequestParticipants,

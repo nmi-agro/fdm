@@ -79,6 +79,13 @@ export interface DataRequestParticipation {
   b_request_leaved: Date | null
   /** Whether the request changed since the farm accepted it. The changed version applies once the farm accepts it; until then it submits under the version it accepted. */
   changed: boolean
+  /** What the version the farm accepted last asks for: the farm submits under these terms. */
+  accepted: {
+    b_report_type: string
+    b_request_years: number[]
+    b_request_deadline: Date | null
+    b_request_access_end: Date | null
+  }
 }
 
 /** The organization that placed a data request, as a farm sees it. */
@@ -88,6 +95,8 @@ export interface DataRequestOrganization {
   slug: string
   /** Verified by the platform operator. */
   isVerified: boolean
+  /** URL of the logo of the organization, or `null` when it has none. */
+  logo: string | null
 }
 
 /** A data request as a farm sees it: without the KvK list. */
