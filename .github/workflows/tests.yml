@@ -638,7 +638,7 @@ jobs:
           files: ./fdm-helpdesk/coverage/coverage-final.json
           flags: fdm-helpdesk
           token: ${{ secrets.CODECOV_TOKEN }}
-  # Label of the container job for fdm-import-export
+  # Label of the container job for fdm-portal-import
   test-import-export:
     name: import-export
     # Containers must run in Linux based operating systems
@@ -699,7 +699,7 @@ jobs:
         run: pnpm i
 
       - name: Run tests with coverage
-        run: pnpm turbo run test-coverage --filter=@nmi-agro/fdm-import-export
+        run: pnpm turbo run test-coverage --filter=@nmi-agro/fdm-portal-import
         env:
           POSTGRES_HOST: postgres
           POSTGRES_PORT: 5432
@@ -707,9 +707,9 @@ jobs:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: postgres
 
-      - name: fdm-import-export - Upload results to Codecov
+      - name: fdm-portal-import - Upload results to Codecov
         uses: codecov/codecov-action@v7
         with:
-          files: ./fdm-import-export/coverage/coverage-final.json
-          flags: fdm-import-export
+          files: ./fdm-portal-import/coverage/coverage-final.json
+          flags: fdm-portal-import
           token: ${{ secrets.CODECOV_TOKEN }}

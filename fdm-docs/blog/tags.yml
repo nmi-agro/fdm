@@ -63,10 +63,10 @@ fdm-storage:
   description: Posts related to the FDM file storage library (@nmi-agro/fdm-storage).
   permalink: /fdm-storage
 
-fdm-import-export:
-  label: fdm-import-export
-  description: Posts related to the legacy portal import and FDM export library (@nmi-agro/fdm-import-export).
-  permalink: /fdm-import-export
+fdm-portal-import:
+  label: fdm-portal-import
+  description: Posts related to the legacy portal import and FDM export library (@nmi-agro/fdm-portal-import).
+  permalink: /fdm-portal-import
 
 update:
   label: Update

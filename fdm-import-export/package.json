@@ -1,5 +1,5 @@
 {
-  "name": "@nmi-agro/fdm-import-export",
+  "name": "@nmi-agro/fdm-portal-import",
   "version": "0.1.0",
   "private": false,
   "description": "Utility package for farm imports from the legacy portal",

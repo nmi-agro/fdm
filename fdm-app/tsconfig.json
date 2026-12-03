@@ -27,7 +27,7 @@
       "@nmi-agro/fdm-helpdesk": ["../fdm-helpdesk/src/index.ts"],
       "@nmi-agro/fdm-storage": ["../fdm-storage/src/index.ts"],
       "@nmi-agro/fdm-reports": ["../fdm-reports/src/index.ts"],
-      "@nmi-agro/fdm-import-export": ["../fdm-import-export/src/index.ts"]
+      "@nmi-agro/fdm-portal-import": ["../fdm-portal-import/src/index.ts"]
     },
     "rootDirs": [".", "./.react-router/types"]
   }

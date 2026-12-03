@@ -1,15 +1,15 @@
 ---
-name: fdm-import-export
-description: Use when working on the fdm-import-export package — the legacy portal farm import: looking up a legacy farm by email, fetching the export as a sequence of fdm-core calls, validating the steps against the FDM catalogues, running them with runImportSteps, the step and warning schemas, the error codes, or writing fdm-import-export tests. Covers the data-minimisation rule (legacy farm ids and other unnecessary data never reach fdm-app, except in the helpdesk), the step status model, the single-transaction runner and the mocking pattern of its tests. Not for the fdm-core functions the steps call (see fdm-schema and the fdm-core conventions in AGENTS.md), the import screens in fdm-app (fdm-app-conventions), REST endpoints (fdm-api), or the fdm-rvo field import.
+name: fdm-portal-import
+description: Use when working on the fdm-portal-import package — the legacy portal farm import: looking up a legacy farm by email, fetching the export as a sequence of fdm-core calls, validating the steps against the FDM catalogues, running them with runImportSteps, the step and warning schemas, the error codes, or writing fdm-portal-import tests. Covers the data-minimisation rule (legacy farm ids and other unnecessary data never reach fdm-app, except in the helpdesk), the step status model, the single-transaction runner and the mocking pattern of its tests. Not for the fdm-core functions the steps call (see fdm-schema and the fdm-core conventions in AGENTS.md), the import screens in fdm-app (fdm-app-conventions), REST endpoints (fdm-api), or the fdm-rvo field import.
 version: 1.1.0
 user-invocable: true
 argument-hint: "[explain|add-step|review|test] [target]"
 license: MIT
 ---
 
-`fdm-import-export` moves a farm from the legacy portal into FDM. The legacy portal export service returns the farm as a **sequence of fdm-core function calls** ("steps") with a status and warnings per step. This package fetches that sequence, validates it against the FDM catalogues, lets fdm-app show it to the user, and runs the approved steps in fdm-core. It has no data logic of its own beyond that: the farm data model is fdm-core's.
+`fdm-portal-import` moves a farm from the legacy portal into FDM. The legacy portal export service returns the farm as a **sequence of fdm-core function calls** ("steps") with a status and warnings per step. This package fetches that sequence, validates it against the FDM catalogues, lets fdm-app show it to the user, and runs the approved steps in fdm-core. It has no data logic of its own beyond that: the farm data model is fdm-core's.
 
-**Scope.** This skill owns the package in `fdm-import-export/`. The fdm-core functions that the steps call belong to the `fdm-schema` skill and the fdm-core rules in `AGENTS.md`; the import screens belong to `fdm-app-conventions`. See `.claude/skills/README.md`.
+**Scope.** This skill owns the package in `fdm-portal-import/`. The fdm-core functions that the steps call belong to the `fdm-schema` skill and the fdm-core rules in `AGENTS.md`; the import screens belong to `fdm-app-conventions`. See `.claude/skills/README.md`.
 
 ## The rule: legacy data stays out of fdm-app
 
@@ -96,7 +96,7 @@ Errors are `BaseError` subclasses from `makeError(status, code, description)` in
 
 ## Tests
 
-`cd fdm-import-export && pnpm test` (needs PostgreSQL + PostGIS via `.env`, see `.env.example`; `src/setup-test.ts` migrates it). Type check with `pnpm exec tsc --noEmit`.
+`cd fdm-portal-import && pnpm test` (needs PostgreSQL + PostGIS via `.env`, see `.env.example`; `src/setup-test.ts` migrates it). Type check with `pnpm exec tsc --noEmit`.
 
 - The service client is mocked: `vi.mock("./legacy-service-client")` replaces `legacyExportServiceClient.request`, and responses are `Response.json(...)`. Use `Response` objects with a status and a content type to cover 404, other statuses, non-JSON and schema mismatches.
 - fdm-core is **real**; don't mock it. Tests run on the test database with the helpers of `src/test-utils.ts` (`createTestFdm`, `createTestUser`, `createTestOrganization`, `seedCatalogues`, `createFarmWithFertilizers`). `import.test.ts` asserts through the fdm-core getters and checks rollback by looking for the farm afterwards. `validation.test.ts` uses real catalogue codes (`nl_265`, `nl_2025`, `BAAT002`, `rvo_100`) and the synthetic `bln_TEST*` measures. The database is shared between test files, so give each test that needs a clean state its own user.

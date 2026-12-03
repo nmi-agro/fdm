@@ -1,4 +1,4 @@
-# @nmi-agro/fdm-import-export
+# @nmi-agro/fdm-portal-import
 
 ## Utility for direct data import and export, to and from FDM.
 
@@ -13,7 +13,7 @@ This package consumes and produces serialized data in the form of FDM CRUD funct
 ### Installation
 
 ```bash
-pnpm add @nmi-agro/fdm-import-export
+pnpm add @nmi-agro/fdm-portal-import
 # Or if in a monorepo, ensure it's linked as a workspace dependency
 ```
 

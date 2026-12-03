@@ -476,9 +476,9 @@ importers:
       '@nmi-agro/fdm-helpdesk':
         specifier: workspace:*
         version: link:../fdm-helpdesk
-      '@nmi-agro/fdm-import-export':
+      '@nmi-agro/fdm-portal-import':
         specifier: workspace:*
-        version: link:../fdm-import-export
+        version: link:../fdm-portal-import
       '@nmi-agro/fdm-reports':
         specifier: workspace:*
         version: link:../fdm-reports
@@ -1128,7 +1128,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
 
-  fdm-import-export:
+  fdm-portal-import:
     dependencies:
       '@nmi-agro/fdm-core':
         specifier: workspace:^

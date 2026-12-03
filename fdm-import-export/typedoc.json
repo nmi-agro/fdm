@@ -2,7 +2,7 @@
   "entryPoints": ["src/index.ts"],
   "out": "docs",
   "readme": "README.md",
-  "name": "@nmi-agro/fdm-import-export",
+  "name": "@nmi-agro/fdm-portal-import",
   "excludePrivate": true,
   "excludeProtected": true,
   "hideGenerator": true,

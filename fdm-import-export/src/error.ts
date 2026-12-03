@@ -1,5 +1,5 @@
 /**
- * Structured error with code and (suggested) HTTP status, to be thrown across the fdm-import-export package.
+ * Structured error with code and (suggested) HTTP status, to be thrown across the fdm-portal-import package.
  */
 class BaseError extends Error {
   code: string
