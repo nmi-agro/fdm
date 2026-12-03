@@ -92,6 +92,23 @@ export function herdArrivalDefaultKey(calendar: string, now: Date = new Date()):
 }
 
 /**
+ * The birth date of an animal born on the farm, unless the user picks another day: today in the
+ * current calendar year (and for the calendar "all"), as a calf is usually entered soon after its
+ * birth, and 1 January of an earlier year, as the real day is then often unknown. Today for a year
+ * still to come, since a birth cannot lie in the future.
+ *
+ * @param calendar - The calendar of the route: a year, or `all`.
+ * @param now - The current moment.
+ * @returns The day as `YYYY-MM-DD`.
+ */
+export function birthDefaultKey(calendar: string, now: Date = new Date()): string {
+  const todayKey = farmTodayKey(now)
+  const year = Number.parseInt(calendar, 10)
+  if (Number.isNaN(year) || year >= Number(todayKey.slice(0, 4))) return todayKey
+  return `${year}-01-01`
+}
+
+/**
  * The days of a grazing within a calendar year that have already happened, as `YYYY-MM-DD` keys.
  * Days after today are planned and not included. A record without an end counts its first day.
  *
