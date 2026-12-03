@@ -1,5 +1,15 @@
 # @nmi-agro/fdm-api
 
+## 0.5.2
+
+### Patch Changes
+
+- Updated dependencies [[`6a442ff`](https://github.com/nmi-agro/fdm/commit/6a442fffd0fa5a104a46b7566f5bd53908ddd659), [`6a442ff`](https://github.com/nmi-agro/fdm/commit/6a442fffd0fa5a104a46b7566f5bd53908ddd659)]:
+  - @nmi-agro/fdm-data@0.26.1
+  - @nmi-agro/fdm-core@0.41.1
+  - @nmi-agro/fdm-calculator@0.22.1
+  - @nmi-agro/fdm-rvo@0.7.1
+
 ## 0.5.1
 
 ### Patch Changes
