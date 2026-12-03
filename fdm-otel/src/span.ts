@@ -7,7 +7,7 @@ import {
   SpanStatusCode,
   trace,
 } from "@opentelemetry/api"
-import { ATTR } from "./attributes"
+import { ATTR, TRACE_ATTRIBUTES } from "./attributes"
 
 /** Name of the tracer for spans that FDM creates itself. */
 export const TRACER_NAME = "@nmi-agro/fdm-otel"
@@ -24,6 +24,11 @@ export function getTracer() {
 export interface RequestState {
   /** The span of the request. */
   span: Span
+  /**
+   * Attributes that every span of the request gets, not only the request span: those named in
+   * {@link TRACE_ATTRIBUTES}, such as the PostHog distinct id and session id.
+   */
+  traceAttributes: Attributes
   /** Number of database queries that ran for the request. */
   queryCount: number
   /** Total time of those queries, waiting for a connection included, in ms. */
@@ -56,7 +61,13 @@ export function getRequestState(ctx: Context = context.active()): RequestState |
 export async function withRequestState<T>(fn: () => Promise<T>): Promise<T> {
   const span = trace.getActiveSpan()
   if (!span?.isRecording()) return fn()
-  const state: RequestState = { span, queryCount: 0, queryTimeMs: 0, waitTimeMs: 0 }
+  const state: RequestState = {
+    span,
+    traceAttributes: {},
+    queryCount: 0,
+    queryTimeMs: 0,
+    waitTimeMs: 0,
+  }
   try {
     return await context.with(context.active().setValue(REQUEST_STATE_KEY, state), fn)
   } finally {
@@ -70,7 +81,9 @@ export async function withRequestState<T>(fn: () => Promise<T>): Promise<T> {
 
 /**
  * Sets attributes on the span of the current request, such as the principal or the farm.
- * Does nothing outside a request or while telemetry is off.
+ * Attributes named in {@link TRACE_ATTRIBUTES} also go on every other span of the request, also
+ * on spans that ended before they were set. Does nothing outside a request or while telemetry is
+ * off.
  *
  * @param attributes - The attributes to set; `undefined` values are skipped.
  */
@@ -80,7 +93,9 @@ export function setRequestAttributes(
   const state = getRequestState()
   if (!state) return
   for (const [key, value] of Object.entries(attributes)) {
-    if (value !== undefined) state.span.setAttribute(key, value)
+    if (value === undefined) continue
+    state.span.setAttribute(key, value)
+    if (TRACE_ATTRIBUTES.has(key)) state.traceAttributes[key] = value
   }
 }
 

@@ -18,6 +18,7 @@ import {
 import { FdmContextManager } from "./context-manager"
 import { AllowlistSpanExporter } from "./exporter"
 import { subscribeToPostgres } from "./postgres"
+import { RequestAttributesSpanProcessor } from "./processor"
 import { getTracer } from "./span"
 
 /** Options of {@link initTelemetry}. */
@@ -134,7 +135,7 @@ export function initTelemetry(options: TelemetryOptions): Telemetry | undefined 
     sampler: new ParentBasedSampler({
       root: new TraceIdRatioBasedSampler(parseRatio(env.OTEL_TRACES_SAMPLER_ARG)),
     }),
-    spanProcessors: [new BatchSpanProcessor({ exporter })],
+    spanProcessors: [new RequestAttributesSpanProcessor(new BatchSpanProcessor({ exporter }))],
   })
 
   const contextManager = new FdmContextManager()

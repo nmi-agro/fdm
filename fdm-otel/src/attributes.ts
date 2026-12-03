@@ -109,6 +109,15 @@ export const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set<string>([
 ])
 
 /**
+ * Attributes that, set with `setRequestAttributes`, go on every span of the request and not only
+ * on the request span. PostHog links a span to a person and a session replay through these.
+ */
+export const TRACE_ATTRIBUTES: ReadonlySet<string> = new Set<string>([
+  ATTR.POSTHOG_DISTINCT_ID,
+  ATTR.POSTHOG_SESSION_ID,
+])
+
+/**
  * The shape that values of attributes taken from a URL or request input must have. These values
  * come from the user, so a value of another shape (such as an e-mail address typed into the URL)
  * is dropped instead of exported.
