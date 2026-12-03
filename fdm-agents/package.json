@@ -4,6 +4,10 @@
   "private": false,
   "description": "AI Agent for Fertilizer Planning",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nmi-agro/fdm.git"
+  },
   "files": [
     "dist"
   ],
