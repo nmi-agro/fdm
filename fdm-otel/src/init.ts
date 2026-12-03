@@ -210,12 +210,16 @@ export function initTelemetry(options: TelemetryOptions): Telemetry | undefined 
   // The context and request state are kept for metrics too: they count the queries per request
   const contextManager = new FdmContextManager()
   context.setGlobalContextManager(contextManager)
-  propagation.setGlobalPropagator(
-    new CompositePropagator({
-      propagators: [new W3CTraceContextPropagator(), new W3CBaggagePropagator()],
-    }),
-  )
-  if (tracerProvider) trace.setGlobalTracerProvider(tracerProvider)
+  if (tracerProvider) {
+    // Only with tracing on: otherwise an incoming trace parent would be passed on to outgoing
+    // calls without a span of this service in between
+    propagation.setGlobalPropagator(
+      new CompositePropagator({
+        propagators: [new W3CTraceContextPropagator(), new W3CBaggagePropagator()],
+      }),
+    )
+    trace.setGlobalTracerProvider(tracerProvider)
+  }
   if (meterProvider) metrics.setGlobalMeterProvider(meterProvider)
 
   const instrumentations: Instrumentation[] = [
@@ -262,10 +266,12 @@ export function initTelemetry(options: TelemetryOptions): Telemetry | undefined 
           await Promise.all([tracerProvider?.shutdown(), meterProvider?.shutdown()])
         } finally {
           unregisterInstrumentations()
-          if (tracerProvider) trace.disable()
+          if (tracerProvider) {
+            trace.disable()
+            propagation.disable()
+          }
           if (meterProvider) metrics.disable()
           context.disable()
-          propagation.disable()
           holder[ACTIVE_KEY] = undefined
         }
       })()

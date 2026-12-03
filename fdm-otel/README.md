@@ -81,7 +81,7 @@ What they answer:
 - Which external APIs are slow or fail.
 - Whether the process is short of CPU (event loop delay and utilization) or leaks memory (heap after garbage collection).
 
-Each attribute value adds a time series, so `METRIC_ATTRIBUTES` lists only attributes with a small, fixed set of values, and `initTelemetry` drops every other attribute from every metric, also from metrics of libraries. Unknown HTTP methods are recorded as `_OTHER`.
+Each attribute value adds a time series, so `METRIC_ATTRIBUTES` lists only attributes with a small, fixed set of values, and `initTelemetry` drops every other attribute from every metric, also from metrics of libraries. fdm-app records an unknown HTTP method as `_OTHER`; in fdm-api and fdm-mcp, `@hono/otel` records the method as it is, which Node.js limits to the methods its HTTP parser knows.
 
 `@opentelemetry/api` has no stand-in meter that switches to the real one later. An instrument created before `initTelemetry` records nothing, so the services create theirs with `createHistogram`, and fdm-core looks up the meter provider again when it changes.
 

@@ -163,6 +163,8 @@ describe("initTelemetry", () => {
     histogram.record(1)
     const started = initTelemetry({ serviceName: "fdm-test", env: {}, metricExporter })
     expect(started).toMatchObject({ tracing: false, metrics: true })
+    // Without tracing, no trace context is passed on to outgoing calls
+    expect(propagation.fields()).toEqual([])
     expect(isTelemetryEnabled()).toBe(true)
     expect(trace.getTracer("test").startSpan("work").isRecording()).toBe(false)
     histogram.record(2)
