@@ -10,7 +10,7 @@ import type {
   DataRequestParticipation,
 } from "./data-request.types"
 import type { FdmType } from "./fdm.types"
-import { checkPermission } from "./authorization"
+import { checkPermission, revokePrincipal } from "./authorization"
 import { checkEligibility } from "./data-request-eligibility"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
@@ -22,6 +22,7 @@ import { assertOrganizationMember } from "./organization"
 import { getPrincipals } from "./principal"
 import { getReport } from "./report"
 import { listReceivedReports, reportTypeIsAvailable, shareReport } from "./report-sharing"
+import { endExpiredSharings, getCurrentSharings } from "./report-sharing-state"
 
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
 const NOT_FOUND = "Data request not found"
@@ -58,6 +59,7 @@ const definitionSchema = z
     b_request_croprotations: codesSchema,
     b_request_species: codesSchema,
     b_request_businessids: codesSchema,
+    b_request_link_only: z.boolean().optional(),
   })
   .refine(
     (definition) =>
@@ -184,6 +186,7 @@ async function insertVersion(
     b_request_croprotations: definition.b_request_croprotations ?? null,
     b_request_species: definition.b_request_species ?? null,
     b_request_businessids: definition.b_request_businessids ?? null,
+    b_request_link_only: definition.b_request_link_only ?? false,
     b_created_by: principal_id,
   })
 }
@@ -250,6 +253,7 @@ async function getLatestVersions(
       b_request_croprotations: version.b_request_croprotations,
       b_request_species: version.b_request_species,
       b_request_businessids: options.withBusinessIds ? version.b_request_businessids : null,
+      b_request_link_only: version.b_request_link_only,
       b_version_date: version.created,
     })
   }
@@ -337,6 +341,68 @@ export async function updateDataRequest(
     })
   } catch (err) {
     throw handleError(err, "Exception for updateDataRequest", { principal_id, b_id_request })
+  }
+}
+
+/**
+ * Deletes a data request ("Uitvraag verwijderen") with its versions and the participations of
+ * farms. The reports submitted for it are no longer shared: the organization keeps the entries in
+ * its received reports, without content and with reason `request_removed`, and the farms keep
+ * their reports. Farms that nothing else links to the organization leave its farm groups.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param principal_id - The user deleting the request. Must be an owner or admin of its organization.
+ * @param b_id_request - The data request.
+ */
+export async function removeDataRequest(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_request: string,
+): Promise<void> {
+  try {
+    await fdm.transaction(async (tx: FdmType) => {
+      const b_id_organization = await getOrganizationOfRequest(tx, b_id_request)
+      await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES)
+
+      const joined = await tx
+        .selectDistinct({ b_id_farm: schema.dataRequestJoining.b_id_farm })
+        .from(schema.dataRequestJoining)
+        .where(eq(schema.dataRequestJoining.b_id_request, b_id_request))
+      const shared = await tx
+        .selectDistinct({ b_id_farm: schema.reportSharing.b_id_farm })
+        .from(schema.reportSharing)
+        .where(eq(schema.reportSharing.b_id_request, b_id_request))
+      // Locked in a fixed order, so two writes that lock the same farms cannot deadlock
+      const farms = [...new Set([...joined, ...shared].map((row) => row.b_id_farm))].sort()
+      for (const b_id_farm of farms) {
+        await lockFarm(tx, b_id_farm)
+        // A sharing whose end date of access passed already ended as expired
+        await endExpiredSharings(tx, { b_id_farm, b_id_organization })
+      }
+
+      for (const sharing of await getCurrentSharings(tx, { b_id_request })) {
+        if (sharing.b_id_report) {
+          await revokePrincipal(tx, "report", sharing.b_id_report, sharing.b_id_organization)
+        }
+        await tx.insert(schema.reportUnsharing).values({
+          b_id_sharing: sharing.b_id_sharing,
+          b_unsharing_reason: "request_removed",
+          b_unshared_by: principal_id,
+        })
+      }
+      await tx
+        .update(schema.reportSharing)
+        .set({ b_id_request: null, updated: new Date() })
+        .where(eq(schema.reportSharing.b_id_request, b_id_request))
+      // The versions, joinings and leavings go with it
+      await tx.delete(schema.dataRequests).where(eq(schema.dataRequests.b_id_request, b_id_request))
+
+      for (const b_id_farm of farms) {
+        await leaveGroupsWhenUnlinked(tx, b_id_organization, b_id_farm)
+      }
+    })
+  } catch (err) {
+    throw handleError(err, "Exception for removeDataRequest", { principal_id, b_id_request })
   }
 }
 
@@ -559,7 +625,8 @@ async function readDataRequestForFarm(
 /**
  * Lists the data requests of a farm: the ones it takes part in or took part in, and the open
  * requests it fits ("Uitvragen voor uw bedrijf"). A request the farm does not fit is left out; the
- * farm is not told which criterion it misses.
+ * farm is not told which criterion it misses. An open request that is only for farms with the
+ * invitation link is left out too, until the farm takes part.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - A user who may read the farm.
@@ -599,7 +666,8 @@ export async function listDataRequestsForFarm(
         })
         continue
       }
-      if (!isOpen(request)) continue
+      // A request that is only for farms with the link is not listed
+      if (!isOpen(request) || request.b_request_link_only) continue
       const eligibility = await checkEligibility(fdm, principal_id, b_id_farm, request)
       if (eligibility.fits) {
         open.push({ request: forFarm(request), organization, eligibility, participation: null })

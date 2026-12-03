@@ -4,11 +4,13 @@ import type { FdmType } from "./fdm.types"
 import type { ReportToAdd } from "./report.types"
 import {
   createDataRequest,
+  getDataRequest,
   getDataRequestForFarm,
   joinDataRequest,
   leaveDataRequest,
   listDataRequestParticipants,
   listDataRequestsForFarm,
+  removeDataRequest,
   submitReport,
   updateDataRequest,
 } from "./data-request"
@@ -16,6 +18,7 @@ import { createSeeder, createTestFdm, expectMessage, square } from "./data-reque
 import * as fdmSchema from "./db/schema"
 import { addFarmToGroup, createFarmGroup, getFarmGroup } from "./farm-group"
 import { addReport, getReport } from "./report"
+import { listReceivedReports, listReportSharings } from "./report-sharing"
 
 const DENIED = "Principal does not have permission to perform this action"
 
@@ -254,5 +257,60 @@ describe("taking part in a data request", () => {
       joinDataRequest(fdm, newcomer, b_id_request, newFarm),
       "Data request not found",
     )
+  })
+
+  it("does not list a request that is only for farms with the link, but opens it by link", async () => {
+    const linkOnly = await createDataRequest(fdm, admin, organization, {
+      ...definition,
+      b_request_years: [2025],
+      b_request_link_only: true,
+    })
+    const ids = (entries: { request: { b_id_request: string } }[]) =>
+      entries.map((entry) => entry.request.b_id_request)
+
+    const before = await listDataRequestsForFarm(fdm, farmer, b_id_farm)
+    expect(ids(before.open)).toContain(b_id_request)
+    expect(ids(before.open)).not.toContain(linkOnly)
+    // The link opens it for a farm that fits, and the farm can take part
+    await expect(getDataRequestForFarm(fdm, farmer, linkOnly, b_id_farm)).resolves.toMatchObject({
+      request: { b_request_link_only: true },
+    })
+    await joinDataRequest(fdm, farmer, linkOnly, b_id_farm)
+
+    const after = await listDataRequestsForFarm(fdm, farmer, b_id_farm)
+    expect(ids(after.participating)).toContain(linkOnly)
+  })
+
+  it("deletes a request and its participations, and keeps the farm's record of what it shared", async () => {
+    await joinDataRequest(fdm, farmer, b_id_request, b_id_farm)
+    const b_id_report = await addReport(fdm, farmer, b_id_farm, reportOf(2026))
+    await submitReport(fdm, farmer, b_id_request, b_id_farm, b_id_report)
+    const b_id_group = await createFarmGroup(fdm, member, organization, "Uitvraag")
+    await addFarmToGroup(fdm, member, b_id_group, b_id_farm)
+
+    // Only owners and admins of the organization
+    await expect(removeDataRequest(fdm, member, b_id_request)).rejects.toThrow()
+    await expect(removeDataRequest(fdm, farmer, b_id_request)).rejects.toThrow()
+    await removeDataRequest(fdm, admin, b_id_request)
+
+    // The organization can no longer open the report; the report stays with the farm
+    await expect(getReport(fdm, member, b_id_report)).rejects.toThrow(DENIED)
+    await expect(getReport(fdm, farmer, b_id_report)).resolves.toMatchObject({ b_id_farm })
+    await expect(listReportSharings(fdm, farmer, b_id_farm)).resolves.toEqual([])
+    // The sharing is kept as an entry without content, ended because the request was deleted
+    await expect(listReceivedReports(fdm, member, organization)).resolves.toEqual([
+      expect.objectContaining({
+        b_id_farm,
+        b_id_report: null,
+        b_id_request: null,
+        b_unsharing_reason: "request_removed",
+      }),
+    ])
+    await expect(getDataRequest(fdm, admin, b_id_request)).rejects.toThrow(DENIED)
+    await expectMessage(
+      getDataRequestForFarm(fdm, farmer, b_id_request, b_id_farm),
+      "Data request not found",
+    )
+    expect((await getFarmGroup(fdm, member, b_id_group)).b_id_farms).toEqual([])
   })
 })
