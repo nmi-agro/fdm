@@ -148,6 +148,17 @@ describe("calculateOrganicMatterSupplyByGrazing", () => {
         timeFrame,
       ),
     ).not.toBeNull()
+    // A field that starts later on the last (Dutch) day of the timeframe still has that day
+    expect(
+      calculateOrganicMatterSupplyByGrazing(
+        {
+          ...fieldInput,
+          field: { ...fieldInput.field, b_start: new Date("2025-12-31T10:00:00Z") },
+        },
+        details,
+        timeFrame,
+      ),
+    ).not.toBeNull()
   })
 
   it("should return null without grazing input", () => {

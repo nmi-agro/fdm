@@ -10,6 +10,7 @@ import type {
   SoilAnalysisPicked,
 } from "./types"
 import { convertDecimalToNumberRecursive } from "../shared/conversion"
+import { farmDay } from "../shared/grazing/index"
 import { resolveSoilParameters } from "../shared/soil"
 import { calculateNitrogenEmission } from "./emission"
 import { calculateNitrogenEmissionViaNitrate } from "./emission/nitrate"
@@ -193,8 +194,9 @@ export function calculateNitrogenBalanceField(
 
   // Add the grazing terms: N excreted on the field, N removed with the grass eaten, and the NH₃ and
   // N₂O emission from urine and dung on pasture. A field without overlap with the timeframe gets
-  // none: its clamped period would still count as one grazing day
-  const fieldOverlapsTimeFrame = fieldPeriod.end.getTime() >= fieldPeriod.start.getTime()
+  // none: its clamped period would still count as one grazing day. The overlap is checked per Dutch
+  // calendar day, as the grazing calculation counts these days: bounds on the same day overlap
+  const fieldOverlapsTimeFrame = farmDay(fieldPeriod.end) >= farmDay(fieldPeriod.start)
   const grazing = fieldOverlapsTimeFrame
     ? calculateNitrogenGrazing(
         fieldInput,

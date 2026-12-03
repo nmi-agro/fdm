@@ -1,7 +1,7 @@
 import type { GrazingBalanceInfo, GrazingBalanceTerm } from "../../shared/grazing/types"
 import type { CultivationDetail, FieldInput } from "../types"
 import { toGrazingBalanceInfo, toGrazingBalanceTerm } from "../../shared/grazing/balance"
-import { calculateGrazingTerms } from "../../shared/grazing/index"
+import { calculateGrazingTerms, farmDay } from "../../shared/grazing/index"
 
 /**
  * Calculates the supply of effective organic matter (EOM) by the dung of grazing animals on a field
@@ -27,8 +27,9 @@ export function calculateOrganicMatterSupplyByGrazing(
   const { field, cultivations, grazing } = fieldInput
   if (!grazing || grazing.grazings.length === 0) return null
 
-  // Only the days the field exists within the timeframe, as in the nitrogen balance. Without
-  // overlap there are no grazing days; equal start and end are one day
+  // Only the days the field exists within the timeframe, as in the nitrogen balance. The grazing
+  // calculation counts whole calendar days in the Netherlands, so the overlap is checked per Dutch
+  // day: bounds on the same day overlap (one grazing day), only disjoint days give none
   const fieldTimeFrame = {
     start: new Date(
       Math.max(timeFrame.start.getTime(), field.b_start?.getTime() ?? Number.NEGATIVE_INFINITY),
@@ -37,7 +38,7 @@ export function calculateOrganicMatterSupplyByGrazing(
       Math.min(timeFrame.end.getTime(), field.b_end?.getTime() ?? Number.POSITIVE_INFINITY),
     ),
   }
-  if (fieldTimeFrame.end.getTime() < fieldTimeFrame.start.getTime()) return null
+  if (farmDay(fieldTimeFrame.end) < farmDay(fieldTimeFrame.start)) return null
 
   // The cultivation's own crop rotation first, then the catalogue, as in the N and P balances
   const isGrassland = cultivations.some(

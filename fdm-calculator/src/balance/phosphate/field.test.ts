@@ -215,7 +215,7 @@ describe("calculatePhosphateBalanceField", () => {
       "De balans op lange termijn is alleen indicatief: voor 2021, 2022 en 2023 zijn geen gewassen of geen bemesting bekend.",
     )
     expect(result.long_term.warnings[1]).toMatch(
-      /Voor 2021 en 2022 zijn geen bemesting, oogst of beweiding geregistreerd: deze jaren tellen niet mee/,
+      /Voor 2021 en 2022 zijn geen gegevens geregistreerd die meetellen in de balans \(bemesting, oogst of beweiding met berekende aanvoer\): deze jaren tellen niet mee/,
     )
     expect(result.long_term.warnings[2]).toMatch(/Voor 2023 is geen bemesting geregistreerd/)
     expect(result.balance).toBeCloseTo(20.2)
@@ -244,7 +244,7 @@ describe("calculatePhosphateBalanceField", () => {
     // 2021 and 2022 have no BRP crop: the current crop is used, but they have no data either
     expect(result.long_term.warnings).toEqual([
       "De balans op lange termijn is alleen indicatief: voor 2021, 2022, 2023 en 2024 zijn geen gewassen of geen bemesting bekend.",
-      "Voor 2021, 2022, 2023 en 2024 zijn geen bemesting, oogst of beweiding geregistreerd: de trend gebruikt alleen de balans van 2025. Voeg de bemesting en oogsten van eerdere jaren toe voor een gemiddelde balans over de vruchtwisseling.",
+      "Voor 2021, 2022, 2023 en 2024 zijn geen gegevens geregistreerd die meetellen in de balans (bemesting, oogst of beweiding met berekende aanvoer): de trend gebruikt alleen de balans van 2025. Voeg de bemesting en oogsten van eerdere jaren toe voor een gemiddelde balans over de vruchtwisseling.",
     ])
   })
 
@@ -762,7 +762,7 @@ describe("calculatePhosphateBalanceField with grazing", () => {
     expect(result.long_term.years).toEqual([2025])
     // 2023 is among the years without data (the other earlier years have no input at all)
     expect(result.long_term.warnings).toContain(
-      "Voor 2021, 2022, 2023 en 2024 zijn geen bemesting, oogst of beweiding geregistreerd: de trend gebruikt alleen de balans van 2025. Voeg de bemesting en oogsten van eerdere jaren toe voor een gemiddelde balans over de vruchtwisseling.",
+      "Voor 2021, 2022, 2023 en 2024 zijn geen gegevens geregistreerd die meetellen in de balans (bemesting, oogst of beweiding met berekende aanvoer): de trend gebruikt alleen de balans van 2025. Voeg de bemesting en oogsten van eerdere jaren toe voor een gemiddelde balans over de vruchtwisseling.",
     )
   })
 

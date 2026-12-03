@@ -286,8 +286,8 @@ export function calculatePhosphateLongTermBalance(
   if (yearsWithoutData.length > 0) {
     warnings.push(
       years.length === 1
-        ? `Voor ${formatYears(yearsWithoutData)} zijn geen bemesting, oogst of beweiding geregistreerd: de trend gebruikt alleen de balans van ${currentYear}. Voeg de bemesting en oogsten van eerdere jaren toe voor een gemiddelde balans over de vruchtwisseling.`
-        : `Voor ${formatYears(yearsWithoutData)} zijn geen bemesting, oogst of beweiding geregistreerd: deze jaren tellen niet mee in de gemiddelde balans. Voeg de bemesting en oogsten van die jaren toe voor een betere balans op lange termijn.`,
+        ? `Voor ${formatYears(yearsWithoutData)} zijn geen gegevens geregistreerd die meetellen in de balans (bemesting, oogst of beweiding met berekende aanvoer): de trend gebruikt alleen de balans van ${currentYear}. Voeg de bemesting en oogsten van eerdere jaren toe voor een gemiddelde balans over de vruchtwisseling.`
+        : `Voor ${formatYears(yearsWithoutData)} zijn geen gegevens geregistreerd die meetellen in de balans (bemesting, oogst of beweiding met berekende aanvoer): deze jaren tellen niet mee in de gemiddelde balans. Voeg de bemesting en oogsten van die jaren toe voor een betere balans op lange termijn.`,
     )
   }
   const unfertilized = years.filter((y) => !y.hasFertilizers).map((y) => y.year)
