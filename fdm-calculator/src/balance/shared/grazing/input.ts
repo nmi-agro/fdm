@@ -11,6 +11,7 @@ import {
 import { subYears } from "date-fns"
 import type { GrazingBalanceGrazing, GrazingBalanceHerd } from "./types"
 import { PHOSPHATE_HISTORY_YEARS } from "../../phosphate/long-term"
+import { farmDay } from "./index"
 
 /**
  * The grazing of a field, as the balances take it in their field input: the grazings on the field,
@@ -33,6 +34,19 @@ export interface FieldGrazingInput {
    * the start of a grazing is used.
    */
   grassAnalyses?: GrazingFieldGrassAnalysis[]
+  /**
+   * Optional: the dates of the grassland harvests (cuts) of the field, through the end of the last
+   * Dutch day of the timeframe. A cut on a grazing day skips the grazing removal of that day; these
+   * dates also cover a cut later on the last day when the timeframe ends at its midnight.
+   */
+  grassCutDates?: GrazingFieldGrassCut[]
+}
+
+/** A grassland harvest (cut) of a field. */
+export interface GrazingFieldGrassCut {
+  b_id: string
+  /** Date of the harvest. */
+  date: Date
 }
 
 /** The analysed grass contents of a grassland harvest of a field. */
@@ -95,6 +109,18 @@ export function getGrazingToday(now: Date = new Date()): Date {
 }
 
 /**
+ * The first moment of the calendar day in the Netherlands that contains `date`: the Dutch midnight
+ * that starts it. `calculateGrazingTerms` counts whole Dutch days, so a grazing that ends on the
+ * first day of a timeframe counts that day, also when it ends before the timeframe's own start.
+ */
+export function getStartOfDutchDay(date: Date): Date {
+  const day = dutchDayFormat.format(date)
+  // Noon UTC of the calendar day before is always on the Dutch day before
+  const dayBefore = new Date(Date.parse(`${day}T12:00:00.000Z`) - 86_400_000)
+  return new Date(getEndOfDutchDay(dayBefore).getTime() + 1)
+}
+
+/**
  * The last moment of the calendar day in the Netherlands that contains `date`: 1 ms before the next
  * Dutch midnight. `calculateGrazingTerms` counts whole Dutch days, so the queries for its input
  * should include the whole last day of the timeframe.
@@ -142,8 +168,11 @@ export async function collectGrazingInputForFarm(
   if (!timeframe.start || !timeframe.end) {
     return { grazings: [], herds: [], today }
   }
-  // All three queries include the whole last Dutch day of the timeframe, as the calculation does
-  const period = { start: timeframe.start, end: getEndOfDutchDay(timeframe.end) }
+  // The queries include the whole first and last Dutch day of the timeframe, as the calculation does
+  const period = {
+    start: getStartOfDutchDay(timeframe.start),
+    end: getEndOfDutchDay(timeframe.end),
+  }
 
   const grazingRows = (
     (await getGrazingForFarm(fdm, principal_id, b_id_farm, period)) ?? []
@@ -188,11 +217,13 @@ export async function collectGrazingInputForFarm(
         .map((a) => ({ start: a.l_assigning_start, end: a.l_assigning_end, count: 1 })),
     }))
 
-  // The analyses of the harvests of the grassland cultivations of the grazed fields
+  // The analyses and cut dates of the harvests of the grassland cultivations of the grazed fields
   const grassAnalyses: GrazingFieldGrassAnalysis[] = []
+  const grassCutDates: GrazingFieldGrassCut[] = []
   for (const { b_id: fieldId, harvests } of grassHarvests) {
     for (const harvest of harvests) {
       if (!harvest.b_lu_harvest_date) continue
+      grassCutDates.push({ b_id: fieldId, date: harvest.b_lu_harvest_date })
       for (const analysis of harvest.harvestable?.harvestable_analyses ?? []) {
         if (analysis.b_lu_n_harvestable == null && analysis.b_lu_p_harvestable == null) continue
         grassAnalyses.push({
@@ -205,7 +236,13 @@ export async function collectGrazingInputForFarm(
     }
   }
 
-  return { grazings, herds, today, ...(grassAnalyses.length > 0 ? { grassAnalyses } : {}) }
+  return {
+    grazings,
+    herds,
+    today,
+    ...(grassAnalyses.length > 0 ? { grassAnalyses } : {}),
+    ...(grassCutDates.length > 0 ? { grassCutDates } : {}),
+  }
 }
 
 /**
@@ -262,9 +299,14 @@ export function selectGrazingInputForField(
   b_id: string,
   timeFrame?: { start: Date; end: Date },
 ): FieldGrazingInput | undefined {
-  // The same window as the queries of collectGrazingInputForFarm: up to the end of the last day
+  // The same window as the queries of collectGrazingInputForFarm: whole Dutch days, so a grazing
+  // that ends on the first day (also before the timeframe's own start) or starts on the last day
+  // is kept, as calculateGrazingTerms counts these days
   const frame = timeFrame
-    ? { start: timeFrame.start.getTime(), end: getEndOfDutchDay(timeFrame.end).getTime() }
+    ? {
+        start: getStartOfDutchDay(timeFrame.start).getTime(),
+        end: getEndOfDutchDay(timeFrame.end).getTime(),
+      }
     : undefined
   const grazings = farm.grazings.filter(
     (g) =>
@@ -281,10 +323,12 @@ export function selectGrazingInputForField(
       frame
         ? {
             ...herd,
-            // An assignment runs up to, but not including, its end
+            // An assignment runs up to, but not including, its end day, as calculateGrazingTerms
+            // counts it per Dutch day: keep those with a day within the timeframe
             animalCounts: herd.animalCounts.filter(
               (c) =>
-                c.start.getTime() <= frame.end && (c.end == null || c.end.getTime() > frame.start),
+                farmDay(c.start) <= farmDay(new Date(frame.end)) &&
+                (c.end == null || farmDay(c.end) > farmDay(new Date(frame.start))),
             ),
           }
         : herd,
@@ -296,11 +340,18 @@ export function selectGrazingInputForField(
   const grassAnalyses = farm.grassAnalyses?.filter(
     (a) => a.b_id === b_id && a.date.getTime() >= analysisStart && a.date.getTime() <= analysisEnd,
   )
+  // Cuts only matter on grazing days, so only those within the (whole-day) timeframe
+  const grassCutDates = farm.grassCutDates?.filter(
+    (c) =>
+      c.b_id === b_id &&
+      (!frame || (c.date.getTime() >= frame.start && c.date.getTime() <= frame.end)),
+  )
   return {
     grazings,
     herds,
     today: farm.today,
     ...(grassAnalyses && grassAnalyses.length > 0 ? { grassAnalyses } : {}),
+    ...(grassCutDates && grassCutDates.length > 0 ? { grassCutDates } : {}),
   }
 }
 

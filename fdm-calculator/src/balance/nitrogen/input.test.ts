@@ -620,9 +620,9 @@ describe("collectInputForNitrogenBalance", () => {
     expect(grazed?.grazing?.today).toBeInstanceOf(Date)
     // A field without grazing gets no grazing input
     expect(result.fields.find((f) => f.field.b_id === "field-2")).not.toHaveProperty("grazing")
-    // The queries include the whole last day of the timeframe in the Netherlands
+    // The queries include the whole first and last day of the timeframe in the Netherlands
     expect(mockedGetGrazingForFarm).toHaveBeenCalledWith(mockFdm, principal_id, b_id_farm, {
-      start: timeframe.start,
+      start: new Date("2022-12-31T23:00:00Z"),
       end: new Date("2023-12-31T22:59:59.999Z"),
     })
   })
@@ -688,7 +688,7 @@ describe("collectInputForNitrogenBalance", () => {
     ])
     // The harvests of the grassland cultivation of this field only, from 4 years back
     expect(mockedGetHarvests).toHaveBeenCalledWith(mockFdm, principal_id, "grass-1", {
-      start: new Date("2019-01-01"),
+      start: new Date("2018-12-31T23:00:00Z"),
       end: new Date("2023-12-31T22:59:59.999Z"),
     })
     expect(mockedGetCultivationsForFarm).not.toHaveBeenCalled()

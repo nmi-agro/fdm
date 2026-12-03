@@ -2,6 +2,7 @@ import type { GrazingBalanceInfo, GrazingBalanceTerm } from "../shared/grazing/t
 import type { PhosphateCultivationDetail, PhosphateFieldInput } from "./types"
 import {
   collectGrassAnalyses,
+  collectGrassCutDates,
   createEmptyGrazingBalanceTerm,
   toGrazingBalanceInfo,
   toGrazingBalanceTerm,
@@ -75,7 +76,8 @@ export function calculatePhosphateGrazing(
         })),
         // Analyses of the timeframe and, from the grazing input, of the years before it
         grassAnalyses: collectGrassAnalyses(grassHarvests, grazing),
-        harvestDates: grassHarvests.map((h) => new Date(h.b_lu_harvest_date)),
+        // Also the cuts on the last Dutch day of the timeframe, from the grazing input
+        harvestDates: collectGrassCutDates(grassHarvests, grazing),
       },
     ],
     herds: grazing.herds,
