@@ -4,7 +4,7 @@ import {
   W3CBaggagePropagator,
   W3CTraceContextPropagator,
 } from "@opentelemetry/core"
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http"
+import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto"
 import { registerInstrumentations } from "@opentelemetry/instrumentation"
 import { UndiciInstrumentation } from "@opentelemetry/instrumentation-undici"
 import { resourceFromAttributes } from "@opentelemetry/resources"
@@ -76,7 +76,7 @@ export async function shutdownTelemetry(): Promise<void> {
  * The configuration comes from the standard environment variables:
  *
  * - `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` (or `OTEL_EXPORTER_OTLP_ENDPOINT`): where to send the
- *   spans over OTLP/HTTP. Without an endpoint this function does nothing: no spans are created
+ *   spans over OTLP/HTTP with protobuf encoding. Without an endpoint this function does nothing: no spans are created
  *   and nothing is sent.
  * - `OTEL_EXPORTER_OTLP_TRACES_HEADERS` (or `OTEL_EXPORTER_OTLP_HEADERS`): headers to send,
  *   for example an API key of the sink.

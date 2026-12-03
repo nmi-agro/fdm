@@ -16,7 +16,7 @@ OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-api-key=your-key   # only if the sink needs 
 
 At startup the service logs `[telemetry] Tracing enabled for fdm-app (OTLP: localhost:4318)`. `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES` and `OTEL_TRACES_SAMPLER_ARG` (the share of traces to keep, from 0 to 1) are read too.
 
-Spans are sent as OTLP/HTTP with JSON encoding. Any sink that accepts OTLP/HTTP JSON works, such as an OpenTelemetry Collector, Jaeger or Grafana Tempo. To switch sink, change the endpoint and headers; no code changes. For a sink that accepts only protobuf or gRPC, send the spans to an OpenTelemetry Collector and let it forward them.
+Spans are sent as OTLP/HTTP with protobuf encoding, the OTLP default. Any sink that accepts OTLP/HTTP works, such as an OpenTelemetry Collector, Jaeger, Grafana Tempo or PostHog. To switch sink, change the endpoint and headers; no code changes. `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` is not read. For a sink that accepts only gRPC, send the spans to an OpenTelemetry Collector and let it forward them.
 
 ## Look at traces locally
 
@@ -34,7 +34,7 @@ Set the variables where the service gets the rest of its production environment:
 
 | Variable                             | Production value                                                                                                                                                       |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | The OTLP/HTTP traces URL of the sink, usually ending in `/v1/traces`. For a sink without OTLP/HTTP JSON, the URL of an OpenTelemetry Collector that forwards to it.    |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | The OTLP/HTTP traces URL of the sink, usually ending in `/v1/traces`. For a sink without OTLP/HTTP, the URL of an OpenTelemetry Collector that forwards to it.         |
 | `OTEL_EXPORTER_OTLP_TRACES_HEADERS`  | The key of the sink, such as `x-api-key=…` or `Authorization=Bearer%20…` (encode a space as `%20`). Keep it in a secret store, not in a committed file.                |
 | `OTEL_SERVICE_NAME`                  | Leave empty: the services report as `fdm-app`, `fdm-api` and `fdm-mcp`.                                                                                                |
 | `OTEL_TRACES_SAMPLER_ARG`            | The share of traces to keep. `1` keeps every trace; lower it, for example to `0.2`, when the volume or cost of the sink grows. Use the same value for all services.    |

@@ -21,7 +21,7 @@ Library packages such as fdm-core don't depend on this package. They create span
 
 `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` work too; with the base endpoint, `/v1/traces` is appended.
 
-Spans are sent as OTLP/HTTP with JSON encoding. Any sink that accepts OTLP/HTTP JSON works, such as an OpenTelemetry Collector, Jaeger or Grafana Tempo, and switching sink only takes these variables. For a sink that accepts only protobuf or gRPC, send the spans to an OpenTelemetry Collector and let it forward them.
+Spans are sent as OTLP/HTTP with protobuf encoding, the OTLP default. Any sink that accepts OTLP/HTTP works, such as an OpenTelemetry Collector, Jaeger, Grafana Tempo or PostHog, and switching sink only takes these variables. `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` is not read. For a sink that accepts only gRPC, send the spans to an OpenTelemetry Collector and let it forward them.
 
 The Sentry SDK keeps working next to this pipeline. When tracing is on, the services add Sentry's `openTelemetryIntegration`, so Sentry errors link to the active trace.
 
