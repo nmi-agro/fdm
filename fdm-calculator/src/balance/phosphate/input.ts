@@ -12,7 +12,6 @@ import {
   getFertilizersFromCatalogues,
   getField,
   getFields,
-  getHarvests,
   getHarvestsForFarm,
   getSoilAnalyses,
   getSoilAnalysesForFarm,
@@ -130,30 +129,51 @@ function toTimeFrame(timeframe: Timeframe): { start: Date; end: Date } {
   return { start, end }
 }
 
+/** The records of a single field that are the same for the current year and its history. */
+type SingleField = Pick<PhosphateFieldInput, "field" | "soilAnalyses">
+
+/**
+ * Reads a single field and its soil analyses (without timeframe), once for both the current year
+ * and the history.
+ *
+ * @throws When the field does not belong to the farm.
+ */
+async function readSingleField(
+  tx: FdmType,
+  principal_id: PrincipalId,
+  b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
+  b_id: fdmSchema.fieldsTypeSelect["b_id"],
+): Promise<SingleField> {
+  const field = await getField(tx, principal_id, b_id)
+  if (field.b_id_farm !== b_id_farm) {
+    throw new Error(`Field ${b_id} does not belong to farm ${b_id_farm}`)
+  }
+  const soilAnalyses = await getSoilAnalyses(tx, principal_id, field.b_id)
+  return { field, soilAnalyses }
+}
+
 /**
  * Collects the field inputs of a farm, or of one of its fields.
  *
- * One field: the per-field fdm-core functions. All fields: the farm-level functions, so the number
- * of queries does not grow with the number of fields. Soil analyses are collected without the
- * timeframe: the most recent ones describe the soil, and older ones show its history.
+ * One field: the per-field fdm-core functions, with the field and its soil analyses read once by
+ * `readSingleField`. All fields: the farm-level functions, so the number of queries does not grow
+ * with the number of fields. Soil analyses are collected without the timeframe: the most recent
+ * ones describe the soil, and older ones show its history.
  */
 async function collectFieldInputs(
   tx: FdmType,
   principal_id: PrincipalId,
   b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
   timeframe: Timeframe,
-  b_id?: fdmSchema.fieldsTypeSelect["b_id"],
+  single?: SingleField,
 ): Promise<PhosphateFieldInput[]> {
-  if (b_id) {
-    const field = await getField(tx, principal_id, b_id)
-    if (field.b_id_farm !== b_id_farm) {
-      throw new Error(`Field ${b_id} does not belong to farm ${b_id_farm}`)
-    }
+  if (single) {
+    const { field, soilAnalyses } = single
     const cultivations = await getCultivations(tx, principal_id, field.b_id, timeframe)
-    const harvests = (
-      await Promise.all(cultivations.map((c) => getHarvests(tx, principal_id, c.b_lu, timeframe)))
-    ).flat()
-    const soilAnalyses = await getSoilAnalyses(tx, principal_id, field.b_id)
+    // One read for the harvests of all cultivations, instead of one per cultivation
+    // readSingleField has checked that the field belongs to this farm
+    const harvestsByCultivation = await getHarvestsForFarm(tx, principal_id, b_id_farm, timeframe)
+    const harvests = cultivations.flatMap((c) => harvestsByCultivation.get(c.b_lu) ?? [])
     const fertilizerApplications = await getFertilizerApplications(
       tx,
       principal_id,
@@ -201,14 +221,14 @@ async function collectHistory(
   b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
   timeFrame: { start: Date; end: Date },
   historyYears: number,
-  b_id?: fdmSchema.fieldsTypeSelect["b_id"],
+  single?: SingleField,
 ): Promise<PhosphateBalanceHistoryYear[]> {
   if (historyYears <= 0) return []
   const period = {
     start: subYears(timeFrame.start, historyYears),
     end: new Date(timeFrame.start.getTime() - 1),
   }
-  const fields = await collectFieldInputs(tx, principal_id, b_id_farm, period, b_id)
+  const fields = await collectFieldInputs(tx, principal_id, b_id_farm, period, single)
   return Array.from({ length: historyYears }, (_, i) => {
     const frame = { start: subYears(timeFrame.start, i + 1), end: subYears(timeFrame.end, i + 1) }
     return {
@@ -253,9 +273,11 @@ export async function collectInputForPhosphateBalance(
   const timeFrame = toTimeFrame(timeframe)
   const historyYears = options.historyYears ?? PHOSPHATE_HISTORY_YEARS
   const input = await fdm.transaction(async (tx: FdmType) => {
+    // A single field and its soil analyses are the same for the current year and the history
+    const single = b_id ? await readSingleField(tx, principal_id, b_id_farm, b_id) : undefined
     const [fields, history, cultivationDetails, fertilizerDetails] = await Promise.all([
-      collectFieldInputs(tx, principal_id, b_id_farm, timeFrame, b_id),
-      collectHistory(tx, principal_id, b_id_farm, timeFrame, historyYears, b_id),
+      collectFieldInputs(tx, principal_id, b_id_farm, timeFrame, single),
+      collectHistory(tx, principal_id, b_id_farm, timeFrame, historyYears, single),
       getCultivationsFromCatalogue(tx, principal_id, b_id_farm),
       getFertilizersFromCatalogue(tx, principal_id, b_id_farm),
     ])

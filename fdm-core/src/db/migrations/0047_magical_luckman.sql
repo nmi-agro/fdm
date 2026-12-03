@@ -1,1 +1,0 @@
-ALTER TABLE "fdm-authn"."organization" ADD COLUMN "default_farm_role" text;

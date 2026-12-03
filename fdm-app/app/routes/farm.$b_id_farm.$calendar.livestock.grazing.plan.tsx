@@ -207,7 +207,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         l_id_herd: h.l_id_herd,
         l_herd_name: h.l_herd_name ?? "Koppel",
         l_id_category: h.l_id_category,
-        l_lsu: h.l_lsu ?? 1.0,
         count: censusMap.get(h.l_id_herd) ?? 0,
         l_start: h.l_start ? utcDayKey(new Date(h.l_start)) : null,
         l_end: h.l_end ? herdEndKey(new Date(h.l_end)) : null,

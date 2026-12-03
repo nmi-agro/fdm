@@ -1,5 +1,13 @@
 # Changelog fdm-core
 
+## 0.41.1
+
+### Patch Changes
+
+- [#1030](https://github.com/nmi-agro/fdm/pull/1030) [`6a442ff`](https://github.com/nmi-agro/fdm/commit/6a442fffd0fa5a104a46b7566f5bd53908ddd659) Thanks [@SvenVw](https://github.com/SvenVw)! - `syncCatalogues` fills the phosphate contents of the BRP cultivations from fdm-data, also without an NMI API key and when the NMI API is unreachable. The `nmiApiKey` option is now used for the measures catalogue only. On the next sync, BRP rows whose stored phosphate contents differ from fdm-data (for example rows synced without a key) get a new hash and are updated; rows that already store the same contents are left as they are.
+- Updated dependencies [[`6a442ff`](https://github.com/nmi-agro/fdm/commit/6a442fffd0fa5a104a46b7566f5bd53908ddd659)]:
+  - @nmi-agro/fdm-data@0.26.1
+
 ## 0.41.0
 
 ### Minor Changes

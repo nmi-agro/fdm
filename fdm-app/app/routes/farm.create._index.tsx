@@ -29,6 +29,7 @@ import { z } from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import {
   isValidKvkNumber,
+  KVK_NUMBER_ERROR,
   KvkLookupButton,
   KvkLookupStatus,
   useKvkLookup,
@@ -240,7 +241,12 @@ export default function AddFarmPage() {
   })
 
   const lookupKvk = () => {
-    if (kvkNumber) kvkLookup.lookup(kvkNumber)
+    if (!isValidKvkNumber(kvkNumber)) {
+      form.setError("b_businessid_farm", { message: KVK_NUMBER_ERROR }, { shouldFocus: true })
+      return
+    }
+    form.clearErrors("b_businessid_farm")
+    kvkLookup.lookup(kvkNumber ?? "")
   }
 
   const skipKvk = () => {
@@ -316,7 +322,18 @@ export default function AddFarmPage() {
                                   maxLength={8}
                                   autoFocus
                                   className="sm:max-w-48"
+                                  aria-invalid={fieldState.invalid}
                                   {...field}
+                                  onChange={(event) => {
+                                    field.onChange(event)
+                                    // Drop the error of an incomplete number as soon as it is complete
+                                    if (
+                                      fieldState.invalid &&
+                                      isValidKvkNumber(event.target.value)
+                                    ) {
+                                      form.clearErrors("b_businessid_farm")
+                                    }
+                                  }}
                                   onKeyDown={(event) => {
                                     // Enter looks up the KvK number instead of submitting the form
                                     if (event.key === "Enter") {
@@ -327,7 +344,6 @@ export default function AddFarmPage() {
                                 />
                                 <KvkLookupButton
                                   variant="default"
-                                  kvkNumber={field.value}
                                   isLoading={kvkLookup.isLoading}
                                   onLookup={lookupKvk}
                                 />

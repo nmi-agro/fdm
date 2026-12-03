@@ -12,14 +12,12 @@ export async function performTicketTriage(
   attachments?: AttachmentGridItem[],
 ) {
   try {
-    const { subject, priority, reasoning } = await generateTicketSubjectAndPriority(
+    const { subject, priority } = await generateTicketSubjectAndPriority(
       body,
       attachments,
       apiKey,
       clientConfig.name,
     )
-
-    console.log(reasoning)
 
     await updateTicketSubjectAndPriorityUnchecked(fdm, ticket_id, subject, priority)
   } catch (triageError) {
