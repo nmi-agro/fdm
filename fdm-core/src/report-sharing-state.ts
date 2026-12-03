@@ -122,6 +122,7 @@ export async function getCurrentSharings(
     b_id_organization?: string
     b_report_type?: string
     b_report_year?: number
+    b_id_request?: string
   },
 ) {
   return await tx
@@ -155,6 +156,9 @@ export async function getCurrentSharings(
           : undefined,
         filter.b_report_year !== undefined
           ? eq(schema.reportSharing.b_report_year, filter.b_report_year)
+          : undefined,
+        filter.b_id_request
+          ? eq(schema.reportSharing.b_id_request, filter.b_id_request)
           : undefined,
       ),
     )

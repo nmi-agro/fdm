@@ -29,6 +29,11 @@ export interface DataRequestDefinition {
   b_request_species?: string[] | null
   /** KvK numbers: a farm fits when its `b_businessid_farm` is on the list. Only admins see it. */
   b_request_businessids?: string[] | null
+  /**
+   * Only through the invitation link: the request is not listed for the farms that fit; a farm
+   * that opens the link and fits can take part. Default `false`.
+   */
+  b_request_link_only?: boolean
 }
 
 /** A data request as it is now: its latest version. */
@@ -50,6 +55,8 @@ export interface DataRequest {
   b_request_species: string[] | null
   /** The KvK list; `null` for principals that are not an admin of the organization, and for farms. */
   b_request_businessids: string[] | null
+  /** Whether farms reach the request only through the invitation link. */
+  b_request_link_only: boolean
   /** When this version was made. */
   b_version_date: Date
 }

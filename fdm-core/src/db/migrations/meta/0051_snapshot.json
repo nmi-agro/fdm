@@ -1,5 +1,5 @@
 {
-  "id": "327f0d12-0ddf-4b71-8d1a-fba51c3fca90",
+  "id": "54645b28-d68a-49f5-9ccb-290dab41f289",
   "prevId": "b5a786ab-aaa3-48fb-8d81-b260a980bf14",
   "version": "7",
   "dialect": "postgresql",
@@ -1764,6 +1764,13 @@
           "type": "text[]",
           "primaryKey": false,
           "notNull": false
+        },
+        "b_request_link_only": {
+          "name": "b_request_link_only",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "b_created_by": {
           "name": "b_created_by",
@@ -9060,7 +9067,8 @@
       "values": [
         "withdrawn",
         "replaced",
-        "expired"
+        "expired",
+        "request_removed"
       ]
     },
     "fdm.b_lu_croprotation": {

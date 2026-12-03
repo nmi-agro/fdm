@@ -1,4 +1,5 @@
 ALTER TYPE "fdm"."b_unsharing_reason" ADD VALUE 'expired';--> statement-breakpoint
+ALTER TYPE "fdm"."b_unsharing_reason" ADD VALUE 'request_removed';--> statement-breakpoint
 CREATE TABLE "fdm"."data_request_joining" (
 	"b_id_request" text NOT NULL,
 	"b_id_farm" text NOT NULL,
@@ -35,6 +36,7 @@ CREATE TABLE "fdm"."data_request_versions" (
 	"b_request_croprotations" text[],
 	"b_request_species" text[],
 	"b_request_businessids" text[],
+	"b_request_link_only" boolean DEFAULT false NOT NULL,
 	"b_created_by" text NOT NULL,
 	"created" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated" timestamp with time zone

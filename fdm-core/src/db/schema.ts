@@ -543,6 +543,7 @@ export const reportUnsharingReasonOptions = [
   { value: "withdrawn", label: "Ingetrokken" },
   { value: "replaced", label: "Vervangen" },
   { value: "expired", label: "Verlopen" },
+  { value: "request_removed", label: "Uitvraag verwijderd" },
 ]
 export const reportUnsharingReasonEnum = fdmSchema.enum(
   "b_unsharing_reason",
@@ -550,8 +551,9 @@ export const reportUnsharingReasonEnum = fdmSchema.enum(
 )
 
 // Define report_unsharing table: a shared report is no longer shared, because the farm
-// withdrew it, replaced it with a newer report of the same type and year, or because the end
-// date of access of the data request it was submitted for passed.
+// withdrew it, replaced it with a newer report of the same type and year, because the end
+// date of access of the data request it was submitted for passed, or because the organization
+// deleted that data request.
 export const reportUnsharing = fdmSchema.table("report_unsharing", {
   b_id_sharing: text()
     .primaryKey()
@@ -624,6 +626,7 @@ export const dataRequestVersions = fdmSchema.table(
     b_request_croprotations: text().array(), // b_lu_croprotation groups; a farm fits when it grows one of them
     b_request_species: text().array(), // l_specie values; a farm fits when it has a herd of one of them
     b_request_businessids: text().array(), // KvK numbers; only for admins of the organization
+    b_request_link_only: boolean().notNull().default(false), // Not listed for farms; reachable only through the invitation link
     b_created_by: text().notNull(), // Principal id of the admin who made this version
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),

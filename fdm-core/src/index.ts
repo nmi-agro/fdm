@@ -107,6 +107,7 @@ export {
   listDataRequestParticipants,
   listDataRequests,
   listDataRequestsForFarm,
+  removeDataRequest,
   submitReport,
   updateDataRequest,
 } from "./data-request"
