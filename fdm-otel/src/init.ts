@@ -211,8 +211,12 @@ function parseRatio(value: string | undefined): number {
  */
 function tracesEndpoint(env: NodeJS.ProcessEnv): string | undefined {
   if (env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) return env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
-  if (env.OTEL_EXPORTER_OTLP_ENDPOINT) {
-    return `${env.OTEL_EXPORTER_OTLP_ENDPOINT.replace(/\/+$/, "")}/v1/traces`
+  const base = env.OTEL_EXPORTER_OTLP_ENDPOINT
+  if (base) {
+    // Trim the trailing slashes without a regular expression, which can be slow on long input
+    let end = base.length
+    while (end > 0 && base[end - 1] === "/") end--
+    return `${base.slice(0, end)}/v1/traces`
   }
   return undefined
 }
