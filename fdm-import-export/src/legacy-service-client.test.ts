@@ -45,4 +45,41 @@ describe("authorized", () => {
     expect(authorized(null as unknown as RequestInit)).toBeNull()
     vi.unstubAllEnvs()
   })
+
+  it("should return RequestInit as is without a configured token", () => {
+    vi.stubEnv("LEGACY_SERVICE_ID_TOKEN", "")
+    const init = { method: "GET" }
+    expect(authorized(init)).toBe(init)
+    vi.unstubAllEnvs()
+  })
+
+  it("should add the Authorization header when there are no headers", () => {
+    vi.stubEnv("LEGACY_SERVICE_ID_TOKEN", "tok")
+    expect(authorized({ method: "POST" })).toEqual({
+      method: "POST",
+      headers: { Authorization: "Bearer tok" },
+    })
+    vi.unstubAllEnvs()
+  })
+
+  it.each([
+    ["plain object", { "Content-Type": "application/json" }],
+    ["array of pairs", [["Content-Type", "application/json"]] as [string, string][]],
+    ["Headers instance", new Headers({ "Content-Type": "application/json" })],
+  ])("should keep existing headers given as %s", (_name, headers) => {
+    vi.stubEnv("LEGACY_SERVICE_ID_TOKEN", "tok")
+    expect(authorized({ headers }).headers).toEqual({
+      Authorization: "Bearer tok",
+      "content-type": "application/json",
+    })
+    vi.unstubAllEnvs()
+  })
+
+  it("should let a caller-provided Authorization header win", () => {
+    vi.stubEnv("LEGACY_SERVICE_ID_TOKEN", "tok")
+    expect(authorized({ headers: { authorization: "Bearer other" } }).headers).toEqual({
+      Authorization: "Bearer other",
+    })
+    vi.unstubAllEnvs()
+  })
 })

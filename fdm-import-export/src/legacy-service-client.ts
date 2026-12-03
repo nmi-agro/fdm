@@ -15,13 +15,15 @@ export function endpoint(rest: string) {
 }
 
 /**
- * Adds an Authorization header to the given RequestInit, if the Cloud Run ID
- * Token for the legacy service is configured.
+ * Adds an Authorization header to the given RequestInit, if the Cloud Run ID Token
+ * for the legacy service is configured. If an Authorization header is already
+ * defined it will be overwritten.
  *
  * The token is set in the `LEGACY_SERVICE_ID_TOKEN` variable.
  *
  * @param init second argument of fetch.
- * @returns
+ * @returns a new init object if an Authorization header was added, otherwise the
+ * same object.
  */
 export function authorized(init: RequestInit) {
   if (!process.env.LEGACY_SERVICE_ID_TOKEN) {
@@ -29,11 +31,16 @@ export function authorized(init: RequestInit) {
   }
 
   if (typeof init === "object" && init !== null) {
+    // `headers` can be a Headers instance, an array of pairs or a plain object.
+    // Normalise it to a plain object; names are lowercased by Headers.
+    const { authorization, ...callerHeaders } = Object.fromEntries(new Headers(init.headers))
+
     return {
       ...init,
       headers: {
-        Authorization: `Bearer ${process.env.LEGACY_SERVICE_ID_TOKEN}`,
-        ...init.headers,
+        // A caller-provided Authorization header takes precedence.
+        Authorization: authorization ?? `Bearer ${process.env.LEGACY_SERVICE_ID_TOKEN}`,
+        ...callerHeaders,
       },
     }
   }
