@@ -8,6 +8,7 @@ import type {
 } from "./types"
 import {
   collectGrassAnalyses,
+  collectGrassCutDates,
   createEmptyGrazingBalanceTerm,
   toGrazingBalanceInfo,
   toGrazingBalanceTerm,
@@ -117,7 +118,8 @@ export function calculateNitrogenGrazing(
         b_lu_n_harvestable: grassDetail?.b_lu_n_harvestable ?? null,
         grassCultivations: grassCultivationContents,
         grassAnalyses,
-        harvestDates: grassHarvests.map((h) => h.b_lu_harvest_date),
+        // Also the cuts on the last Dutch day of the timeframe, from the grazing input
+        harvestDates: collectGrassCutDates(grassHarvests, grazing),
       },
     ],
     herds: grazing.herds,

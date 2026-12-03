@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { collectGrassAnalyses } from "./balance"
-import { getEndOfDutchDay, getGrazingToday, selectGrazingInputForField } from "./input"
+import { collectGrassAnalyses, collectGrassCutDates } from "./balance"
+import {
+  getEndOfDutchDay,
+  getGrazingToday,
+  getStartOfDutchDay,
+  selectGrazingInputForField,
+} from "./input"
 
 describe("getEndOfDutchDay", () => {
   it("should give the last moment of the Dutch day in winter and in summer", () => {
@@ -69,6 +74,24 @@ describe("collectGrassAnalyses", () => {
   })
 })
 
+describe("collectGrassCutDates", () => {
+  it("should add the cuts of the grazing input to the harvests of the timeframe", () => {
+    const harvests = [{ b_lu_harvest_date: new Date("2025-06-01") }]
+    const grazing = {
+      grazings: [],
+      herds: [],
+      today: new Date("2025-12-31"),
+      // A cut later on the last day than the timeframe's end at midnight UTC
+      grassCutDates: [{ b_id: "f1", date: new Date("2025-12-31T15:00:00Z") }],
+    }
+    expect(collectGrassCutDates(harvests, grazing)).toEqual([
+      new Date("2025-06-01"),
+      new Date("2025-12-31T15:00:00Z"),
+    ])
+    expect(collectGrassCutDates(harvests, undefined)).toEqual([new Date("2025-06-01")])
+  })
+})
+
 describe("selectGrazingInputForField", () => {
   const grazing = (l_id_grazing: string, b_id: string, start: string, end: string | null) => ({
     l_id_grazing,
@@ -134,5 +157,53 @@ describe("selectGrazingInputForField", () => {
     // Without a timeframe, everything of the field is kept
     expect(selectGrazingInputForField(longer, "f1")?.grassAnalyses).toHaveLength(3)
     expect(selectGrazingInputForField(longer, "f1")?.herds[0].animalCounts).toHaveLength(3)
+  })
+
+  it("should keep a grazing that ends on the first Dutch day of the timeframe", () => {
+    const year2025 = { start: new Date("2025-01-01T00:00:00Z"), end: new Date("2025-12-31") }
+    const edges = {
+      ...farm,
+      grazings: [
+        // 00:30 on 1 January in Amsterdam: before the timeframe's start in UTC, but on its first day
+        grazing("firstDay", "f1", "2024-12-20", "2024-12-31T23:30:00Z"),
+        // 31 December in Amsterdam: the day before the timeframe
+        grazing("dayBefore", "f1", "2024-12-20", "2024-12-31T12:00:00Z"),
+      ],
+    }
+    expect(
+      selectGrazingInputForField(edges, "f1", year2025)?.grazings.map((g) => g.l_id_grazing),
+    ).toEqual(["firstDay"])
+  })
+
+  it("should keep the grass cuts of the field within the whole days of the timeframe", () => {
+    const year2025 = { start: new Date("2025-01-01"), end: new Date("2025-12-31") }
+    const withCuts = {
+      ...farm,
+      grassCutDates: [
+        { b_id: "f1", date: new Date("2024-06-01") },
+        // Later on the last day than the timeframe's end at midnight UTC
+        { b_id: "f1", date: new Date("2025-12-31T15:00:00Z") },
+        { b_id: "f2", date: new Date("2025-06-01") },
+      ],
+    }
+    expect(selectGrazingInputForField(withCuts, "f1", year2025)?.grassCutDates).toEqual([
+      { b_id: "f1", date: new Date("2025-12-31T15:00:00Z") },
+    ])
+  })
+})
+
+describe("getStartOfDutchDay", () => {
+  it("should give the Dutch midnight that starts the day, in winter and in summer", () => {
+    // Midnight UTC on 1 January is 01:00 in Amsterdam; the day started at 23:00 UTC
+    expect(getStartOfDutchDay(new Date("2025-01-01T00:00:00Z")).toISOString()).toBe(
+      "2024-12-31T23:00:00.000Z",
+    )
+    expect(getStartOfDutchDay(new Date("2025-06-30T12:00:00Z")).toISOString()).toBe(
+      "2025-06-29T22:00:00.000Z",
+    )
+    // 30 March 2025: the day starts in winter time (the clock goes forward at 02:00)
+    expect(getStartOfDutchDay(new Date("2025-03-30T10:00:00Z")).toISOString()).toBe(
+      "2025-03-29T23:00:00.000Z",
+    )
   })
 })

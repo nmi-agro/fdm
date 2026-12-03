@@ -80,6 +80,26 @@ export function collectGrassAnalyses(
 }
 
 /**
+ * The dates of the grassland cuts of a field for the grazing terms: the harvests in the field input
+ * together with the cuts of the grazing input. The grazing input reads cuts through the end of the
+ * last Dutch day of the timeframe, as the grazing calculation counts whole days, so a cut later on
+ * the last day also skips the grazing removal of that day when the timeframe ends at its midnight.
+ *
+ * @param harvests - The harvests of the grassland cultivations of the field in the timeframe.
+ * @param grazing - The grazing input of the field.
+ * @returns The dates of the cuts.
+ */
+export function collectGrassCutDates(
+  harvests: { b_lu_harvest_date: Date }[],
+  grazing: FieldGrazingInput | undefined,
+): Date[] {
+  return [
+    ...harvests.map((harvest) => new Date(harvest.b_lu_harvest_date)),
+    ...(grazing?.grassCutDates ?? []).map((cut) => new Date(cut.date)),
+  ]
+}
+
+/**
  * The information of a grazing result that matters for one balance: the flags are limited to
  * `flagCodes`, and the grass-check warnings are left out when `withGrassCheck` is `false`.
  *

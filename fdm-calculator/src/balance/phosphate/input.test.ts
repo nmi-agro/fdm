@@ -110,7 +110,8 @@ describe("collectInputForPhosphateBalance", () => {
     ] as never)
     // The grass analyses are looked up 4 more years back: a grassland harvest of 2019 on f1 with an
     // analysis, a harvest without analysis and an arable cultivation
-    const analysisStart = new Date("2017-01-01").getTime()
+    // From the start of the first Dutch day: 1 January 2021 00:00 in Amsterdam is 23:00 UTC before
+    const analysisStart = new Date("2016-12-31T23:00:00Z").getTime()
     vi.mocked(fdmCore.getCultivationsForFarm).mockImplementation((async (
       _fdm: unknown,
       _principal: unknown,
@@ -178,8 +179,12 @@ describe("collectInputForPhosphateBalance", () => {
     ).toEqual([analysis])
     // One collection over the timeframe and its 4 earlier years
     expect(fdmCore.getGrazingForFarm).toHaveBeenCalledTimes(1)
-    // Including the whole last day of the timeframe in the Netherlands, for all three queries
-    const window = { start: new Date("2021-01-01"), end: new Date("2025-12-31T22:59:59.999Z") }
+    // Including the whole first and last day of the timeframe in the Netherlands, for all three
+    // queries
+    const window = {
+      start: new Date("2020-12-31T23:00:00Z"),
+      end: new Date("2025-12-31T22:59:59.999Z"),
+    }
     expect(vi.mocked(fdmCore.getGrazingForFarm).mock.calls[0][3]).toEqual(window)
     expect(vi.mocked(fdmCore.getHerdsForFarmInPeriod).mock.calls[0][3]).toEqual(window)
     expect(vi.mocked(fdmCore.getAnimalAssignmentsForFarm).mock.calls[0][3]).toEqual(window)
