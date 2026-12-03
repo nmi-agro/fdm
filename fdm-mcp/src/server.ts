@@ -14,6 +14,9 @@
  *                              The host defaults to https://eu.i.posthog.com
  *   PUBLIC_POSTHOG_KEY, PUBLIC_POSTHOG_HOST — legacy aliases for the PostHog variables
  *   PUBLIC_SENTRY_DSN        — Sentry DSN; omit to disable error reporting
+ *   OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, OTEL_EXPORTER_OTLP_TRACES_HEADERS
+ *                            — OpenTelemetry tracing over OTLP/HTTP; omit the endpoint to disable it.
+ *                              OTEL_SERVICE_NAME (default fdm-mcp) and OTEL_TRACES_SAMPLER_ARG are read too
  *   SENTRY_RELEASE           — release tag for Sentry and PostHog (defaults to npm_package_version)
  *   PORT                     — HTTP port (default: 6174)
  */
@@ -21,6 +24,7 @@
 import "../instrument.server.mjs"
 import { serve } from "@hono/node-server"
 import { createFdmAuth, createFdmServer } from "@nmi-agro/fdm-core"
+import { shutdownTelemetry } from "@nmi-agro/fdm-otel"
 import { PostHog } from "@posthog/mcp"
 import { createFdmMcp } from "./index"
 
@@ -86,13 +90,14 @@ const SHUTDOWN_TIMEOUT_MS = 10_000
 
 /**
  * Stops accepting requests, waits until the running requests have finished (at most
- * {@link SHUTDOWN_TIMEOUT_MS}), sends queued analytics events and then exits.
+ * {@link SHUTDOWN_TIMEOUT_MS}), sends queued analytics events and spans and then exits.
  */
 process.on("SIGTERM", async () => {
   await new Promise<void>((resolve) => {
     setTimeout(resolve, SHUTDOWN_TIMEOUT_MS).unref()
     server.close(() => resolve())
   })
-  await posthog?.shutdown()
+  // A sink that cannot be reached must not keep the process from exiting
+  await Promise.allSettled([posthog?.shutdown(), shutdownTelemetry()])
   process.exit(0)
 })

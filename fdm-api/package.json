@@ -41,6 +41,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@hono/otel": "^1.4.1",
     "@hono/zod-openapi": "^1.6.3",
     "@nmi-agro/fdm-calculator": "workspace:*",
     "@nmi-agro/fdm-core": "workspace:*",
@@ -48,6 +49,7 @@
     "@nmi-agro/fdm-reports": "workspace:*",
     "@nmi-agro/fdm-rvo": "workspace:*",
     "@nmi-agro/fdm-storage": "workspace:*",
+    "@nmi-agro/fdm-otel": "workspace:*",
     "@scalar/hono-api-reference": "^0.12.25",
     "@sentry/node": "^11.18.0",
     "@sentry/profiling-node": "^11.18.0",
@@ -59,6 +61,7 @@
   },
   "devDependencies": {
     "@dotenvx/dotenvx": "catalog:",
+    "@opentelemetry/sdk-trace": "^3.1.1",
     "@scalar/openapi-parser": "^0.29.28",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",

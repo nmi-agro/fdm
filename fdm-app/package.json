@@ -53,6 +53,7 @@
     "@nmi-agro/fdm-reports": "workspace:*",
     "@nmi-agro/fdm-rvo": "workspace:^",
     "@nmi-agro/fdm-storage": "workspace:*",
+    "@nmi-agro/fdm-otel": "workspace:*",
     "@posthog/ai": "^8.22.2",
     "@react-email/ui": "^6.11.16",
     "@react-pdf/renderer": "^4.9.1",

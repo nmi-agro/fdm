@@ -6,6 +6,9 @@
  *   BETTER_AUTH_SECRET, BETTER_AUTH_URL
  *   PUBLIC_FDM_NAME, PUBLIC_FDM_URL
  *   PUBLIC_SENTRY_DSN        — Sentry DSN; omit to disable error reporting
+ *   OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, OTEL_EXPORTER_OTLP_TRACES_HEADERS
+ *                            — OpenTelemetry tracing over OTLP/HTTP; omit the endpoint to disable it.
+ *                              OTEL_SERVICE_NAME (default fdm-api) and OTEL_TRACES_SAMPLER_ARG are read too
  *   SENTRY_RELEASE           — Sentry release tag (defaults to npm_package_version)
  *   FDM_API_ALLOWED_ORIGINS  — comma-separated allowed CORS origins; omit to allow all origins (*)
  *   GCS_BUCKET_NAME          — bucket for uploaded and generated files; omit to disable file endpoints
