@@ -16,6 +16,7 @@ import {
   calculateNitrogenBalanceField,
   calculateNitrogenBalancesFieldToFarm,
   calculateOrganicMatterBalanceField,
+  collectGrazingInputForBalances,
   collectInputForNitrogenBalance,
   collectInputForOrganicMatterBalance,
   createFunctionsForFertilizerApplicationFilling,
@@ -215,9 +216,23 @@ export async function computePlanMetrics(
     end: new Date(`${calendar}-12-31`),
   }
 
+  // Both balances share one read of the grazing data of the farm (no phosphate history years);
+  // when it fails, each reads it itself
+  const grazing = await collectGrazingInputForBalances(
+    fdm,
+    principalId,
+    b_id_farm,
+    timeframe,
+    undefined,
+    0,
+  ).catch(() => undefined)
   const [omInput, nInput] = await Promise.all([
-    collectInputForOrganicMatterBalance(fdm, principalId, b_id_farm, timeframe).catch(() => null),
-    collectInputForNitrogenBalance(fdm, principalId, b_id_farm, timeframe).catch(() => null),
+    collectInputForOrganicMatterBalance(fdm, principalId, b_id_farm, timeframe, undefined, {
+      grazing,
+    }).catch(() => null),
+    collectInputForNitrogenBalance(fdm, principalId, b_id_farm, timeframe, undefined, {
+      grazing,
+    }).catch(() => null),
   ])
 
   const fieldResults = await Promise.allSettled(

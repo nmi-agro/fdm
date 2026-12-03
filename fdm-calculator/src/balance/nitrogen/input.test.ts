@@ -693,6 +693,60 @@ describe("collectInputForNitrogenBalance", () => {
     })
     expect(mockedGetCultivationsForFarm).not.toHaveBeenCalled()
   })
+
+  it("should take the grazing from a shared grazing input without reading it again", async () => {
+    const { mockFieldsData, mockFertilizerDetailsData, mockCultivationDetailsData } =
+      createMockData()
+    const singleField = mockFieldsData[0]
+    mockedGetField.mockResolvedValue(singleField)
+    mockedGetCultivations.mockResolvedValue([])
+    mockedGetHarvestsForFarm.mockResolvedValue(new Map())
+    mockedGetCurrentSoilData.mockResolvedValue(mockCurrentSoilData)
+    mockedGetFertilizerApplications.mockResolvedValue([])
+    mockedGetFertilizersFromCatalogue.mockResolvedValue(mockFertilizerDetailsData as any)
+    mockedGetCultivationsFromCatalogue.mockResolvedValue(mockCultivationDetailsData as any)
+    mockedCalculateAllFieldsNitrogenSupplyByDeposition.mockResolvedValue(new Map())
+    const grazing = (l_id_grazing: string, start: string, end: string) => ({
+      l_id_grazing,
+      l_id_herd: "herd-1",
+      b_id: singleField.b_id,
+      l_grazing_start: new Date(start),
+      l_grazing_end: new Date(end),
+      l_grazing_hours: 8,
+      l_grazing_area_grazed: null,
+    })
+    // Collected for the timeframe and the earlier years of the long-term phosphate balance
+    const shared = {
+      grazings: [
+        grazing("grazing-2022", "2022-05-01", "2022-05-10"),
+        grazing("grazing-2023", "2023-05-01", "2023-05-10"),
+      ],
+      herds: [
+        {
+          l_id_herd: "herd-1",
+          l_id_category: "rvo_100",
+          animalCounts: [{ start: new Date("2021-01-01"), end: null, count: 1 }],
+        },
+      ],
+      today: new Date("2024-01-15"),
+    }
+
+    const result = await collectInputForNitrogenBalance(
+      mockFdm,
+      principal_id,
+      b_id_farm,
+      timeframe,
+      singleField.b_id,
+      { grazing: shared },
+    )
+
+    // Only the grazing of the timeframe of the balance
+    expect(result.fields[0].grazing?.grazings.map((g) => g.l_id_grazing)).toEqual(["grazing-2023"])
+    expect(result.fields[0].grazing?.today).toEqual(shared.today)
+    expect(mockedGetGrazingForFarm).not.toHaveBeenCalled()
+    expect(mockedGetHerdsForFarmInPeriod).not.toHaveBeenCalled()
+    expect(mockedGetAnimalAssignmentsForFarm).not.toHaveBeenCalled()
+  })
 })
 
 describe("collectInputForNitrogenBalanceForFarms", () => {

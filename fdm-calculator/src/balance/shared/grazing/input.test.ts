@@ -97,4 +97,42 @@ describe("selectGrazingInputForField", () => {
     expect(selectGrazingInputForField(farm, "f1")?.grazings).toHaveLength(2)
     expect(selectGrazingInputForField(farm, "f3")).toBeUndefined()
   })
+
+  it("should select from a longer period what a collection for the timeframe would give", () => {
+    const longer = {
+      ...farm,
+      herds: [
+        {
+          l_id_herd: "herd1",
+          l_id_category: "rvo_100",
+          animalCounts: [
+            { start: new Date("2023-01-01"), end: new Date("2024-12-01"), count: 1 },
+            { start: new Date("2024-06-01"), end: null, count: 1 },
+            { start: new Date("2025-01-01"), end: new Date("2025-01-01"), count: 1 },
+          ],
+        },
+      ],
+      grassAnalyses: [
+        { b_id: "f1", date: new Date("2020-06-01"), b_lu_n_harvestable: 30, b_lu_p_harvestable: 7 },
+        { b_id: "f1", date: new Date("2021-06-01"), b_lu_n_harvestable: 31, b_lu_p_harvestable: 8 },
+        // On the last day of the timeframe, after midnight UTC
+        {
+          b_id: "f1",
+          date: new Date("2025-12-31T12:00:00Z"),
+          b_lu_n_harvestable: 32,
+          b_lu_p_harvestable: 9,
+        },
+        { b_id: "f2", date: new Date("2025-06-01"), b_lu_n_harvestable: 33, b_lu_p_harvestable: 9 },
+      ],
+    }
+    const year2025 = { start: new Date("2025-01-01"), end: new Date("2025-12-31") }
+    const selected = selectGrazingInputForField(longer, "f1", year2025)
+    // An assignment that ended before the timeframe, or on its first moment, does not overlap it
+    expect(selected?.herds[0].animalCounts.map((c) => c.start)).toEqual([new Date("2024-06-01")])
+    // Analyses from the timeframe and the four years before it
+    expect(selected?.grassAnalyses?.map((a) => a.b_lu_n_harvestable)).toEqual([31, 32])
+    // Without a timeframe, everything of the field is kept
+    expect(selectGrazingInputForField(longer, "f1")?.grassAnalyses).toHaveLength(3)
+    expect(selectGrazingInputForField(longer, "f1")?.herds[0].animalCounts).toHaveLength(3)
+  })
 })
