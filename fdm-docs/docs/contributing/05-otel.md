@@ -42,7 +42,7 @@ Jaeger shows no metrics. To see them locally, run an OpenTelemetry Collector wit
 
 ## Production
 
-Set the variables where the service gets the rest of its production environment. Traces and metrics each need their own endpoint; leave one empty to keep that signal off.
+Set the variables where the service gets the rest of its production environment. A signal is off while it has no endpoint of its own and no shared `OTEL_EXPORTER_OTLP_ENDPOINT`; with the shared endpoint set, turn one off with `OTEL_TRACES_EXPORTER=none` or `OTEL_METRICS_EXPORTER=none`.
 
 | Variable                                                       | Production value                                                                                                                                                                                                         |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -59,7 +59,7 @@ Set the variables where the service gets the rest of its production environment.
 
 A trace that comes in from another service keeps that service's sampling decision, so a call from fdm-app to fdm-api stays one complete trace. The version of the service is taken from `SENTRY_RELEASE`, or the package version when that is not set.
 
-After a deploy, check the log for `[telemetry] Tracing enabled for <service> (OTLP: <host>)` and, with metrics, `[telemetry] Metrics enabled for <service> …`. Without that line, the endpoint is not set. To turn tracing or metrics off, empty its endpoint and restart the service. On shutdown (`SIGTERM`), the service sends the spans and metrics that are still buffered.
+After a deploy, check the log for `[telemetry] Tracing enabled for <service> (OTLP: <host>)` and, with metrics, `[telemetry] Metrics enabled for <service> …`. Without that line, the endpoint is not set. To turn tracing or metrics off, empty its endpoint and restart the service. With the shared `OTEL_EXPORTER_OTLP_ENDPOINT` set, that is not enough: set `OTEL_TRACES_EXPORTER=none` or `OTEL_METRICS_EXPORTER=none` instead. On shutdown (`SIGTERM`), the service sends the spans and metrics that are still buffered.
 
 Traces hold no names, e-mail addresses or field data, but they do hold the user and session id and farm ids. These ids are pseudonymous personal data under the GDPR. Choose a sink that fits that: hosted in the EU, with a data processing agreement and a retention period you have set. Metrics hold no ids at all.
 

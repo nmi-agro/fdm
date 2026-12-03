@@ -260,10 +260,15 @@ export function initTelemetry(options: TelemetryOptions): Telemetry | undefined 
         process.off("SIGTERM", onSigterm)
         unsubscribePostgres()
         try {
-          // Both start before either is awaited, so a failing one does not keep the other back.
-          // The instrumentations stay registered until then, so the last export still has the
-          // runtime metrics.
-          await Promise.all([tracerProvider?.shutdown(), meterProvider?.shutdown()])
+          // Both run at the same time, and the cleanup waits for both, so a failing one neither
+          // keeps the other back nor cuts its last export short. The instrumentations stay
+          // registered until then, so the last export still has the runtime metrics.
+          const results = await Promise.allSettled([
+            tracerProvider?.shutdown(),
+            meterProvider?.shutdown(),
+          ])
+          const failed = results.find((result) => result.status === "rejected")
+          if (failed) throw failed.reason
         } finally {
           unregisterInstrumentations()
           if (tracerProvider) {

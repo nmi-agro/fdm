@@ -203,6 +203,8 @@ describe("createReactRouterInstrumentation", () => {
       }),
       odd,
     )
+    // A thrown data("…", { status: 503 }) arrives as a success with a server error status
+    await request(async () => ({ ...success, statusCode: 503, meta: undefined }), info)
 
     const durations = await getHistogram("http.server.request.duration")
     expect(durations.map(({ attributes, count }) => ({ attributes, count }))).toEqual([
@@ -223,6 +225,14 @@ describe("createReactRouterInstrumentation", () => {
         },
         count: 1,
       },
+      {
+        attributes: {
+          "http.request.method": "GET",
+          "http.response.status_code": 503,
+          "error.type": "503",
+        },
+        count: 1,
+      },
     ])
     expect(await getHistogram("fdm.request.db.query_count")).toEqual([
       {
@@ -234,6 +244,7 @@ describe("createReactRouterInstrumentation", () => {
         sum: 0,
       },
       { attributes: { "http.request.method": "_OTHER" }, count: 1, sum: 0 },
+      { attributes: { "http.request.method": "GET" }, count: 1, sum: 0 },
     ])
   })
 

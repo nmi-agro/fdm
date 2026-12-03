@@ -113,7 +113,13 @@ export function createReactRouterInstrumentation(): ServerInstrumentation {
               httpServerDuration.record((performance.now() - start) / 1000, {
                 ...routeAttributes,
                 "http.response.status_code": result.statusCode,
-                "error.type": result.status === "error" ? errorTypeOf(result.error) : undefined,
+                // A returned 5xx response failed too, without an exception: its status code is the type
+                "error.type":
+                  result.status === "error"
+                    ? errorTypeOf(result.error)
+                    : result.statusCode >= 500
+                      ? String(result.statusCode)
+                      : undefined,
               })
               recordRequestMetrics(routeAttributes)
             },

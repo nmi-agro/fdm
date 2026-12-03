@@ -292,6 +292,27 @@ describe("initTelemetry", () => {
       telemetry = undefined
     })
 
+    it("waits for the last metric export when the spans cannot be flushed", async () => {
+      const exporter = new InMemorySpanExporter()
+      vi.spyOn(exporter, "shutdown").mockRejectedValue(new Error("sink unreachable"))
+      const metricExporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE)
+      let metricsStopped = false
+      vi.spyOn(metricExporter, "shutdown").mockImplementation(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(() => {
+              metricsStopped = true
+              resolve()
+            }, 20),
+          ),
+      )
+      telemetry = initTelemetry({ serviceName: "fdm-test", env: {}, exporter, metricExporter })
+      await expect(telemetry?.shutdown()).rejects.toThrow("sink unreachable")
+      expect(metricsStopped).toBe(true)
+      expect(isTelemetryEnabled()).toBe(false)
+      telemetry = undefined
+    })
+
     it("leaves the exit to a SIGTERM handler of the service", async () => {
       const exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never)
       process.on("SIGTERM", () => undefined)
