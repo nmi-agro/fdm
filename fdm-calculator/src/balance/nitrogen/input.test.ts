@@ -580,12 +580,16 @@ describe("collectInputForNitrogenBalance", () => {
       {
         l_id_herd: "herd-1",
         l_id_animal: "cow-1",
+        l_id_category: "rvo_100",
+        l_birth_date: null,
         l_assigning_start: new Date("2023-01-01"),
         l_assigning_end: null,
       },
       {
         l_id_herd: "herd-2",
         l_id_animal: "calf-1",
+        l_id_category: "rvo_101",
+        l_birth_date: null,
         l_assigning_start: new Date("2023-01-01"),
         l_assigning_end: null,
       },
