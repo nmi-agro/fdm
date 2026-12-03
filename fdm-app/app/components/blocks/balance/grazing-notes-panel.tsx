@@ -64,7 +64,7 @@ export function GrazingNotesPanel({
         // A left-out grazing changes the balance, so it is not hidden in the collapsed list
         <p className="flex max-w-[75ch] items-start gap-2 text-sm text-amber-800">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>
+          <span key={notes.skipped}>
             {notes.skipped === 1
               ? "1 beweiding telt niet mee in deze balans. Zie de aandachtspunten hieronder."
               : `${notes.skipped} beweidingen tellen niet mee in deze balans. Zie de aandachtspunten hieronder.`}
@@ -85,7 +85,10 @@ export function GrazingNotesPanel({
           <CollapsibleContent className="space-y-2 pt-2 pl-5 text-xs">
             <ul className="max-w-[75ch] space-y-2">
               {notes.attention.map((note) => (
-                <li key={note.text} className="text-muted-foreground">
+                <li
+                  key={`${note.l_id_grazing ?? ""}|${note.text}`}
+                  className="text-muted-foreground"
+                >
                   {note.text}
                 </li>
               ))}

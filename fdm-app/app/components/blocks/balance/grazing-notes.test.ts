@@ -31,7 +31,7 @@ describe("getGrazingNotes", () => {
       // A note of the field (its soil analysis) comes first, without a grazing
       "Geen CEC in de bodemanalyse: de ammoniakemissie uit beweiding is berekend met de landelijke emissiefactor. Vul de CEC aan bij de bodemanalyse.",
       "Beweiding vanaf 1 jun. 2025 telt niet mee: er zijn geen uren buiten ingevuld.",
-      "Beweiding 1 – 10 mei 2025: in dezelfde periode is een oogst van dit grasland geregistreerd. Om dubbeltelling te voorkomen telt alleen de oogst mee, niet de grasopname.",
+      "Beweiding 1 – 10 mei 2025: op een dag van deze beweiding is ook een maaisnede van dit grasland geregistreerd. Om dubbeltelling te voorkomen telt op die dag alleen de maaisnede mee, niet de grasopname.",
       "Beweiding 1 – 10 mei 2025: de dieren aten meer gras (3.200 kg ds) dan er naar schatting stond (2.100 kg ds). Controleer het aantal dieren, de uren buiten en de beweide oppervlakte.",
     ])
     expect(notes?.skipped).toBe(1)
@@ -73,6 +73,25 @@ describe("getGrazingNotes", () => {
     )
     expect(notes?.attention).toHaveLength(1)
     expect(notes?.skipped).toBe(0)
+  })
+
+  it("should keep one note per grazing, also when two grazings have the same period", () => {
+    const samePeriod = [grazings[1], { ...grazings[1], l_id_grazing: "g3" }]
+    const notes = getGrazingNotes(
+      {
+        ...info,
+        flags: [],
+        grassCheckWarnings: [],
+        incompleteRecords: [
+          { l_id_grazing: "g2", reason: "no_hours" },
+          { l_id_grazing: "g3", reason: "no_hours" },
+        ],
+      },
+      samePeriod,
+      "nitrogen",
+    )
+    expect(notes?.attention).toHaveLength(2)
+    expect(notes?.skipped).toBe(2)
   })
 
   it("should tell a herd without animal category from a category without defaults", () => {

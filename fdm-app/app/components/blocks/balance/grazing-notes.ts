@@ -25,6 +25,8 @@ export type GrazingNoteTarget = "grazing" | "soil" | "cultivation" | "field" | "
 export interface GrazingNote {
   text: string
   target?: GrazingNoteTarget
+  /** The grazing of the note; absent for a note of the field. */
+  l_id_grazing?: string
 }
 
 /**
@@ -96,7 +98,7 @@ const FLAGS: Record<
     balances: ["phosphate"],
   },
   removal_skipped_harvest: {
-    text: "in dezelfde periode is een oogst van dit grasland geregistreerd. Om dubbeltelling te voorkomen telt alleen de oogst mee, niet de grasopname",
+    text: "op een dag van deze beweiding is ook een maaisnede van dit grasland geregistreerd. Om dubbeltelling te voorkomen telt op die dag alleen de maaisnede mee, niet de grasopname",
     balances: ["nitrogen", "phosphate"],
   },
 }
@@ -141,6 +143,7 @@ export function getGrazingNotes(
     grazingNotes.push({
       text: `${label(record.l_id_grazing)} telt niet mee: ${reason.text}.`,
       target: reason.target,
+      l_id_grazing: record.l_id_grazing,
     })
   }
   for (const flag of info.flags) {
@@ -152,6 +155,7 @@ export function getGrazingNotes(
       grazingNotes.push({
         text: `${label(flag.l_id_grazing)}: ${known.text}.`,
         target: known.target,
+        l_id_grazing: flag.l_id_grazing,
       })
     }
   }
@@ -161,15 +165,18 @@ export function getGrazingNotes(
       grazingNotes.push({
         text: `${label(warning.l_id_grazing)}: de dieren aten meer gras (${formatKg(warning.grassIntakeKgDm)} kg ds) dan er naar schatting stond (${formatKg(warning.grassOnOfferKgDm)} kg ds). Controleer het aantal dieren, de uren buiten en de beweide oppervlakte.`,
         target: "grazing",
+        l_id_grazing: warning.l_id_grazing,
       })
     }
   }
 
-  // Each note once, also when a note of the field is flagged for every grazing
+  // A note of the field is flagged for every grazing: show it once. Notes of grazings are kept per
+  // grazing, also when two grazings share a period and so get the same text
   const seen = new Set<string>()
   const attention = [...fieldNotes, ...grazingNotes].filter((note) => {
-    if (seen.has(note.text)) return false
-    seen.add(note.text)
+    const key = `${note.l_id_grazing ?? ""}|${note.text}`
+    if (seen.has(key)) return false
+    seen.add(key)
     return true
   })
   const targets = [...new Set(attention.flatMap((note) => (note.target ? [note.target] : [])))]
