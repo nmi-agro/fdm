@@ -78,6 +78,18 @@ describe("initTelemetry", () => {
     expect(exporter.getFinishedSpans()[0].resource.attributes["service.name"]).toBe("custom")
   })
 
+  it("takes service.name from OTEL_RESOURCE_ATTRIBUTES without OTEL_SERVICE_NAME", async () => {
+    const exporter = new InMemorySpanExporter()
+    telemetry = initTelemetry({
+      serviceName: "fdm-test",
+      env: { OTEL_RESOURCE_ATTRIBUTES: "service.name=shared" },
+      exporter,
+    })
+    trace.getTracer("test").startSpan("work").end()
+    await telemetry?.flush()
+    expect(exporter.getFinishedSpans()[0].resource.attributes["service.name"]).toBe("shared")
+  })
+
   it("sends spans to the endpoint and with the headers of the given environment", async () => {
     const received: { url?: string; key?: string | string[] }[] = []
     const server = createServer((req, res) => {

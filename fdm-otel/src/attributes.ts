@@ -103,8 +103,8 @@ export const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set<string>([
  * is dropped instead of exported.
  */
 const VALUE_PATTERNS: ReadonlyMap<string, RegExp> = new Map([
-  // An id as createId() makes it: letters, digits, `_` and `-`
-  [ATTR.FARM_ID, /^[\w-]{1,64}$/],
+  // An id as createId() of fdm-core makes it: 16 characters of its alphabet without lookalikes
+  [ATTR.FARM_ID, /^[6-9BCDFGHJKLMNPQRTWbcdfghjkmnpqrtwza]{16}$/],
   // A calendar year or `all`
   [ATTR.CALENDAR, /^(?:\d{4}|all)$/],
 ])

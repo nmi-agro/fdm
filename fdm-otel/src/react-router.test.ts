@@ -1,11 +1,12 @@
 import { SpanKind, SpanStatusCode } from "@opentelemetry/api"
 import {
+  createStaticHandler,
   data,
   type InstrumentationHandlerResult,
   type InstrumentationServerHandlerResult,
   type InstrumentRequestHandlerFunction,
   type InstrumentRouteFunction,
-  UNSAFE_ErrorResponseImpl,
+  redirect,
 } from "react-router"
 import { describe, expect, it } from "vitest"
 import { ATTR } from "./attributes"
@@ -36,11 +37,11 @@ function instrument() {
   return { request, loader: route.loader, action: route.action }
 }
 
-const params = { b_id_farm: "farm-1", calendar: "2025" }
+const params = { b_id_farm: "Bq7HcM9dRtWk8nPz", calendar: "2025" }
 const info = {
   request: {
     method: "GET",
-    url: "http://localhost/farm/farm-1/2025/field",
+    url: "http://localhost/farm/Bq7HcM9dRtWk8nPz/2025/field",
     headers: new Headers({
       traceparent: "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
     }),
@@ -87,23 +88,19 @@ describe("createReactRouterInstrumentation", () => {
       "http.response.status_code": 200,
       [ATTR.CHANNEL]: "app",
       [ATTR.OUTCOME]: "ok",
-      [ATTR.FARM_ID]: "farm-1",
+      [ATTR.FARM_ID]: "Bq7HcM9dRtWk8nPz",
       [ATTR.CALENDAR]: "2025",
       [ATTR.PRINCIPAL_ID]: "user-1",
       [ATTR.DB_QUERY_COUNT]: 0,
     })
     expect(loaderSpan?.name).toBe("loader routes/farm.$b_id_farm.$calendar.field._index")
     expect(loaderSpan?.parentSpanContext?.spanId).toBe(requestSpan?.spanContext().spanId)
-    expect(loaderSpan?.attributes[ATTR.FARM_ID]).toBe("farm-1")
+    expect(loaderSpan?.attributes[ATTR.FARM_ID]).toBe("Bq7HcM9dRtWk8nPz")
   })
 
-  it("treats a thrown redirect as a normal outcome and an error as a failure", async () => {
+  it("marks the request span as failed for an error and for a server error response", async () => {
     const { request, action } = instrument()
     await request(async () => {
-      await action(
-        async () => ({ status: "error", error: new Response(null, { status: 302 }) as never }),
-        { ...info, params } as never,
-      )
       await action(async () => ({ status: "error", error: new RangeError("out of range") }), {
         ...info,
         params,
@@ -115,50 +112,52 @@ describe("createReactRouterInstrumentation", () => {
         meta: undefined,
       } satisfies InstrumentationServerHandlerResult
     }, info)
+    // A thrown data("…", { status: 503 }) reaches the request as a success with its status code
+    await request(async () => ({ ...success, statusCode: 503, meta: undefined }), info)
 
     const spans = await getSpans()
-    const [redirect, failure] = spans.filter((span) => span.name.startsWith("action "))
-    expect(redirect.status.code).toBe(SpanStatusCode.UNSET)
-    expect(redirect.attributes["http.response.status_code"]).toBe(302)
-    expect(failure.status.code).toBe(SpanStatusCode.ERROR)
-    expect(failure.attributes["error.type"]).toBe("RangeError")
-    const requestSpan = spans.find((span) => span.kind === SpanKind.SERVER)
-    expect(requestSpan?.name).toBe("GET")
-    expect(requestSpan?.attributes[ATTR.OUTCOME]).toBe("error")
-    expect(requestSpan?.status.code).toBe(SpanStatusCode.ERROR)
+    const failure = spans.find((span) => span.name.startsWith("action "))
+    expect(failure?.status.code).toBe(SpanStatusCode.ERROR)
+    expect(failure?.attributes["error.type"]).toBe("RangeError")
+    const [failed, unavailable] = spans.filter((span) => span.kind === SpanKind.SERVER)
+    expect(failed.name).toBe("GET")
+    expect(failed.attributes[ATTR.OUTCOME]).toBe("error")
+    expect(failed.status.code).toBe(SpanStatusCode.ERROR)
+    expect(unavailable.attributes["http.response.status_code"]).toBe(503)
+    expect(unavailable.status.code).toBe(SpanStatusCode.ERROR)
   })
 
-  it("treats a thrown client error from data() as an outcome and a server error as a failure", async () => {
-    const { request, loader } = instrument()
-    await request(async () => {
-      await loader(
-        async () => ({ status: "error", error: data("Not found", { status: 404 }) as never }),
-        { ...info, params } as never,
-      )
-      await loader(
-        async () => ({ status: "error", error: data("Unavailable", { status: 503 }) as never }),
-        { ...info, params } as never,
-      )
-      await loader(
-        async () => ({
-          status: "error",
-          error: new UNSAFE_ErrorResponseImpl(403, "Forbidden", null) as never,
-        }),
-        { ...info, params } as never,
-      )
-      return { ...success, statusCode: 404, meta: undefined }
-    }, info)
-
-    const [notFound, unavailable, forbidden] = (await getSpans()).filter((span) =>
-      span.name.startsWith("loader "),
+  it("marks a loader span as failed only for a thrown Error, as React Router reports it", async () => {
+    // Runs the loaders through React Router itself, so the instrumentation gets the results
+    // that React Router passes on
+    const loaders: Record<string, () => never> = {
+      redirect: () => {
+        throw redirect("/signin")
+      },
+      "not-found": () => {
+        throw data("Not found", { status: 404 })
+      },
+      unavailable: () => {
+        throw data("Unavailable", { status: 503 })
+      },
+      failure: () => {
+        throw new RangeError("out of range")
+      },
+    }
+    const { query } = createStaticHandler(
+      Object.entries(loaders).map(([id, loader]) => ({ id, path: `/${id}`, loader })),
+      { instrumentations: [createReactRouterInstrumentation()] },
     )
-    expect(forbidden.status.code).toBe(SpanStatusCode.UNSET)
-    expect(forbidden.attributes["http.response.status_code"]).toBe(403)
-    expect(notFound.status.code).toBe(SpanStatusCode.UNSET)
-    expect(notFound.attributes["http.response.status_code"]).toBe(404)
-    expect(notFound.attributes).not.toHaveProperty("error.type")
-    expect(unavailable.status.code).toBe(SpanStatusCode.ERROR)
-    expect(unavailable.attributes["http.response.status_code"]).toBe(503)
+    for (const id of Object.keys(loaders)) await query(new Request(`http://localhost/${id}`))
+
+    const spans = await getSpans()
+    const loaderSpan = (id: string) => spans.find((span) => span.name === `loader ${id}`)
+    for (const id of ["redirect", "not-found", "unavailable"]) {
+      expect(loaderSpan(id)?.status.code).toBe(SpanStatusCode.UNSET)
+      expect(loaderSpan(id)?.attributes).not.toHaveProperty("error.type")
+    }
+    expect(loaderSpan("failure")?.status.code).toBe(SpanStatusCode.ERROR)
+    expect(loaderSpan("failure")?.attributes["error.type"]).toBe("RangeError")
   })
 
   it("does not export route parameters that are not an id or a calendar year", async () => {

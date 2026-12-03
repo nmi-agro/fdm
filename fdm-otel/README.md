@@ -51,7 +51,7 @@ Database and outgoing-call spans are only created inside another span, so backgr
 - calculation inputs and results, names, e-mail addresses and coordinates;
 - exception messages and stack traces: exception events keep only `exception.type`, and the span status keeps only its code.
 
-The farm id and calendar are also dropped when their value does not look like an id or a calendar year, because they come from the URL or the request.
+The farm id and calendar are also dropped when their value is not a farm id in the format of fdm-core's `createId()` (16 characters) or a calendar year, because they come from the URL or the request.
 
 The allowlist covers the attributes of spans and span events. Resource attributes (the service name, version and `OTEL_RESOURCE_ATTRIBUTES`) are configured by the operator and sent as they are, so keep personal data out of them.
 

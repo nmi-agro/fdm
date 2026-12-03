@@ -24,7 +24,7 @@ const mockFdm = {
 } as any
 
 const farm = {
-  b_id_farm: "farm-1",
+  b_id_farm: "Bq7HcM9dRtWk8nPz",
   b_name_farm: "Test farm",
   b_businessid_farm: null,
   b_address_farm: null,
@@ -53,7 +53,7 @@ afterAll(() => telemetry.shutdown())
 
 describe("request and operation spans", () => {
   it("records the route, principal, operation and farm, with the operation as child", async () => {
-    const res = await makeApp().request("/farms/farm-1?b_name_farm=secret", {
+    const res = await makeApp().request("/farms/Bq7HcM9dRtWk8nPz?b_name_farm=secret", {
       headers: { "x-api-key": "valid" },
     })
     expect(res.status).toBe(200)
@@ -67,7 +67,7 @@ describe("request and operation spans", () => {
       "enduser.id": "user-1",
       "fdm.channel": "api",
       "fdm.operation": "getFarm",
-      "fdm.farm.id": "farm-1",
+      "fdm.farm.id": "Bq7HcM9dRtWk8nPz",
       "fdm.outcome": "ok",
       "fdm.db.query_count": 0,
     })
@@ -100,9 +100,12 @@ describe("request and operation spans", () => {
     const denied = new Error("Exception for getFarm", {
       cause: new Error("Principal does not have permission to perform this action"),
     })
-    const res = await makeApp(vi.fn().mockRejectedValue(denied)).request("/farms/farm-1", {
-      headers: { "x-api-key": "valid" },
-    })
+    const res = await makeApp(vi.fn().mockRejectedValue(denied)).request(
+      "/farms/Bq7HcM9dRtWk8nPz",
+      {
+        headers: { "x-api-key": "valid" },
+      },
+    )
     expect(res.status).toBe(403)
 
     const operation = (await spans()).find((span) => span.name === "operation getFarm")

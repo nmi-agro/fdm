@@ -6,6 +6,9 @@ import { setupTestTelemetry } from "./test-utils"
 
 const getSpans = setupTestTelemetry()
 
+/** A farm id in the format of createId(). */
+const FARM_ID = "Bq7HcM9dRtWk8nPz"
+
 /** Attributes that carry values a span must never export. */
 const PRIVATE_ATTRIBUTES = {
   "url.full": "https://example.com/api/fields?lat=52.1&lon=5.6",
@@ -24,11 +27,11 @@ describe("filterAttributes", () => {
   it("keeps allowed attributes and drops all others", () => {
     expect(
       filterAttributes({
-        [ATTR.FARM_ID]: "farm-1",
+        [ATTR.FARM_ID]: FARM_ID,
         "http.route": "/farm/:b_id_farm",
         ...PRIVATE_ATTRIBUTES,
       }),
-    ).toEqual({ [ATTR.FARM_ID]: "farm-1", "http.route": "/farm/:b_id_farm" })
+    ).toEqual({ [ATTR.FARM_ID]: FARM_ID, "http.route": "/farm/:b_id_farm" })
   })
 
   it("drops a farm id or calendar taken from the URL when it has another shape", () => {
@@ -36,9 +39,19 @@ describe("filterAttributes", () => {
       filterAttributes({ [ATTR.FARM_ID]: "jane@example.com", [ATTR.CALENDAR]: "Jane Doe" }),
     ).toEqual({})
     expect(filterAttributes({ [ATTR.FARM_ID]: 42, [ATTR.CALENDAR]: "2025x" })).toEqual({})
-    expect(
-      filterAttributes({ [ATTR.FARM_ID]: "b6Wq9_tM-7cFz8kR", [ATTR.CALENDAR]: "all" }),
-    ).toEqual({ [ATTR.FARM_ID]: "b6Wq9_tM-7cFz8kR", [ATTR.CALENDAR]: "all" })
+    // A telephone number, or an id of another length or alphabet
+    for (const value of [
+      "0612345678",
+      "Bq7HcM9dRtWk8nP",
+      "Bq7HcM9dRtWk8nPz1",
+      "Bq7HcM9dRtWk8n_z",
+    ]) {
+      expect(filterAttributes({ [ATTR.FARM_ID]: value })).toEqual({})
+    }
+    expect(filterAttributes({ [ATTR.FARM_ID]: FARM_ID, [ATTR.CALENDAR]: "all" })).toEqual({
+      [ATTR.FARM_ID]: FARM_ID,
+      [ATTR.CALENDAR]: "all",
+    })
     expect(filterAttributes({ [ATTR.CALENDAR]: "2025" })).toEqual({ [ATTR.CALENDAR]: "2025" })
   })
 
@@ -60,14 +73,14 @@ describe("filterAttributes", () => {
 describe("exported spans", () => {
   it("contain only allowed attributes, no exception messages and no status message", async () => {
     const span = trace.getTracer("test").startSpan("work", {
-      attributes: { [ATTR.FARM_ID]: "farm-1", ...PRIVATE_ATTRIBUTES },
+      attributes: { [ATTR.FARM_ID]: FARM_ID, ...PRIVATE_ATTRIBUTES },
     })
     span.recordException(new Error("Field of jane@example.com at 52.1, 5.6 failed"))
     span.setStatus({ code: SpanStatusCode.ERROR, message: "jane@example.com" })
     span.end()
 
     const [exported] = await getSpans()
-    expect(exported.attributes).toEqual({ [ATTR.FARM_ID]: "farm-1" })
+    expect(exported.attributes).toEqual({ [ATTR.FARM_ID]: FARM_ID })
     expect(exported.events).toHaveLength(1)
     expect(exported.events[0].attributes).toEqual({ "exception.type": "Error" })
     expect(exported.status).toEqual({ code: SpanStatusCode.ERROR })

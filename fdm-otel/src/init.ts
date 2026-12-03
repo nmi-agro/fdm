@@ -22,7 +22,10 @@ import { getTracer } from "./span"
 
 /** Options of {@link initTelemetry}. */
 export interface TelemetryOptions {
-  /** Name of the service, such as `fdm-app`. `OTEL_SERVICE_NAME` takes precedence. */
+  /**
+   * Name of the service, such as `fdm-app`. `OTEL_SERVICE_NAME` and a `service.name` in
+   * `OTEL_RESOURCE_ATTRIBUTES` take precedence.
+   */
   serviceName: string
   /** Version of the service, such as the release. */
   serviceVersion?: string
@@ -116,13 +119,17 @@ export function initTelemetry(options: TelemetryOptions): Telemetry | undefined 
         ),
       }),
   )
+  const resourceAttributes = parseKeyValuePairs(env.OTEL_RESOURCE_ATTRIBUTES)
+  // As the OpenTelemetry specification orders it: OTEL_SERVICE_NAME, then a service.name in
+  // OTEL_RESOURCE_ATTRIBUTES, then the default of the service
+  const serviceName =
+    env.OTEL_SERVICE_NAME || resourceAttributes["service.name"] || options.serviceName
   const provider = new TracerProvider({
     resource: resourceFromAttributes({
       "deployment.environment.name": env.NODE_ENV ?? "development",
       "service.version": options.serviceVersion,
-      ...parseKeyValuePairs(env.OTEL_RESOURCE_ATTRIBUTES),
-      // OTEL_SERVICE_NAME wins over a service.name in OTEL_RESOURCE_ATTRIBUTES
-      "service.name": env.OTEL_SERVICE_NAME || options.serviceName,
+      ...resourceAttributes,
+      "service.name": serviceName,
     }),
     sampler: new ParentBasedSampler({
       root: new TraceIdRatioBasedSampler(parseRatio(env.OTEL_TRACES_SAMPLER_ARG)),
@@ -184,7 +191,7 @@ export function initTelemetry(options: TelemetryOptions): Telemetry | undefined 
   }
   holder[ACTIVE_KEY] = telemetry
   console.log(
-    `[telemetry] Tracing enabled for ${env.OTEL_SERVICE_NAME || options.serviceName}${endpoint ? ` (OTLP: ${hostOf(endpoint)})` : ""}`,
+    `[telemetry] Tracing enabled for ${serviceName}${endpoint ? ` (OTLP: ${hostOf(endpoint)})` : ""}`,
   )
   return telemetry
 }
