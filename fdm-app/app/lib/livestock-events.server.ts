@@ -16,6 +16,7 @@ import {
 } from "@nmi-agro/fdm-core"
 import { data } from "react-router"
 import { dataWithSuccess } from "remix-toast"
+import { parseDateInput } from "~/lib/farm-groups"
 import { fdm } from "~/lib/fdm.server"
 import { formText } from "~/lib/form"
 import { farmTodayKey } from "~/lib/grazing-dates"
@@ -59,14 +60,49 @@ export function parseHerdArrival(formData: FormData): Date {
   const dayKey = formText(formData, "l_arriving_date")
   const todayKey = farmTodayKey(now)
   if (!dayKey || dayKey === todayKey) return now
-  const date = new Date(`${dayKey}T00:00:00.000Z`)
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey) || Number.isNaN(date.getTime())) {
+  const date = parseDateInput(dayKey)
+  if (!date) {
     throw data("Kies een geldige datum voor 'Aanwezig sinds'.", { status: 400 })
   }
   if (dayKey > todayKey) {
     throw data("'Aanwezig sinds' kan niet in de toekomst liggen.", { status: 400 })
   }
   return date
+}
+
+/**
+ * The birth date of an added animal, from the submitted `l_birth_date`.
+ *
+ * @param formData - The submitted form data.
+ * @returns The birth date as `YYYY-MM-DD`, or `undefined` when none is given.
+ * @throws A 400 response when the value is not an existing `YYYY-MM-DD` date, such as 2025-02-30.
+ */
+export function parseBirthDay(formData: FormData): string | undefined {
+  const dayKey = formText(formData, "l_birth_date")
+  if (!dayKey) return undefined
+  if (!parseDateInput(dayKey)) {
+    throw data("Kies een geldige geboortedatum.", { status: 400 })
+  }
+  return dayKey
+}
+
+/** How an animal came to the farm, as the add-animal form offers it. */
+const ARRIVING_METHODS = ["born", "purchased", "imported"] as const
+type ArrivingMethod = (typeof ARRIVING_METHODS)[number]
+
+/**
+ * How an added animal came to the farm, from the submitted `l_arriving_method`.
+ *
+ * @param value - The submitted value.
+ * @returns The arriving method.
+ * @throws A 400 response for any other value.
+ */
+export function parseArrivingMethod(value: string): ArrivingMethod {
+  const method = ARRIVING_METHODS.find((m) => m === value)
+  if (!method) {
+    throw data("Kies bij 'Herkomst' hoe het dier op het bedrijf is gekomen.", { status: 400 })
+  }
+  return method
 }
 
 const LIVESTOCK_INTENTS = [
@@ -99,13 +135,29 @@ export async function handleLivestockEvent(
 
   if (intent === "add_animal") {
     const l_id_herd = formText(formData, "l_id_herd")
-    const birthDateVal = formText(formData, "l_birth_date")
+    const birthDateVal = parseBirthDay(formData)
+    const l_arriving_method = parseArrivingMethod(formText(formData, "l_arriving_method"))
+    // An animal born on the farm arrives on its birth date. Any other animal arrives on the
+    // submitted day and keeps an unknown birth date when none is given, so that the livestock
+    // units do not count it as a calf born on the day it was entered.
+    if (l_arriving_method === "born" && !birthDateVal) {
+      throw data("Vul de geboortedatum in van een dier dat op het bedrijf is geboren.", {
+        status: 400,
+      })
+    }
+    const l_arriving_date = l_arriving_method === "born" ? undefined : parseHerdArrival(formData)
+    // An animal can't arrive before it was born. Compare the day of the arrival that is stored,
+    // so a request around midnight can't pass with another day.
+    if (l_arriving_date && birthDateVal && farmTodayKey(l_arriving_date) < birthDateVal) {
+      throw data("'Aanwezig sinds' kan niet voor de geboortedatum liggen.", { status: 400 })
+    }
     const newId = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
       l_id_eartag: formText(formData, "l_id_eartag") || undefined,
       l_id_worknumber: formText(formData, "l_id_worknumber") || undefined,
       l_birth_date: birthDateVal ? new Date(birthDateVal) : undefined,
       l_sex: (formData.get("l_sex") as "female" | "male" | null) ?? "female",
-      l_arriving_method: "born",
+      l_arriving_method,
+      l_arriving_date,
     })
     return dataWithSuccess({ newId }, { message: "Dier succesvol toegevoegd." })
   }

@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest"
+import type { LivestockUnitAssignment } from "../livestock-units/types"
 import type { GrazingMetricsInput } from "./types"
 import { calculateGrazingMetrics } from "./calculate-grazing-metrics"
+
+/** `count` animals of unknown age that are in a herd since before the year. */
+function animals(
+  l_id_herd: string,
+  l_id_category: string,
+  count: number,
+): LivestockUnitAssignment[] {
+  return Array.from({ length: count }, () => ({
+    l_id_herd,
+    l_id_category,
+    l_birth_date: null,
+    l_assigning_start: new Date("2020-01-01T00:00:00.000Z"),
+    l_assigning_end: null,
+  }))
+}
 
 describe("calculateGrazingMetrics", () => {
   it("should calculate distinct weidedagen and prevent double counting across fields on the same day", () => {
@@ -12,10 +28,9 @@ describe("calculateGrazingMetrics", () => {
           l_id_herd: "herd-1",
           l_herd_name: "Melkkoeien",
           l_id_category: "rvo_100",
-          l_lsu: 1.0,
-          count: 80,
         },
       ],
+      assignments: animals("herd-1", "rvo_100", 80),
       fields: [
         { b_id: "f1", b_name: "De Hoek", b_area: 4.0, isGrassland: true },
         { b_id: "f2", b_name: "Achter Huis", b_area: 3.5, isGrassland: true },
@@ -84,17 +99,14 @@ describe("calculateGrazingMetrics", () => {
           l_id_herd: "dairy",
           l_herd_name: "Melkkoeien",
           l_id_category: "rvo_100",
-          l_lsu: 1,
-          count: 80,
         },
         {
           l_id_herd: "young",
           l_herd_name: "Pinken",
           l_id_category: "rvo_102",
-          l_lsu: 0.5,
-          count: 20,
         },
       ],
+      assignments: [...animals("dairy", "rvo_100", 80), ...animals("young", "rvo_102", 20)],
       fields: [{ b_id: "f1", b_name: "De Hoek", b_area: 4.0, isGrassland: true }],
       grazings: [
         // Two zones of one field: 4 + 3 = 7 hours, so Weidemelk counts the day
@@ -128,24 +140,19 @@ describe("calculateGrazingMetrics", () => {
           l_id_herd: "herd-group-a",
           l_herd_name: "Melkkoeien A",
           l_id_category: "rvo_100",
-          l_lsu: 1.0,
-          count: 50,
         },
         {
           l_id_herd: "herd-group-b",
           l_herd_name: "Melkkoeien B",
           l_id_category: "rvo_100",
-          l_lsu: 1.0,
-          count: 40,
         },
         {
           l_id_herd: "herd-jongvee",
           l_herd_name: "Jongvee",
           l_id_category: "rvo_101",
-          l_lsu: 0.23,
-          count: 20,
         },
       ],
+      assignments: [],
       fields: [{ b_id: "f1", b_name: "Weide", b_area: 10.0, isGrassland: true }],
       grazings: [
         // 5 days with group A >= 6 hours
@@ -199,7 +206,8 @@ describe("calculateGrazingMetrics", () => {
     const input: GrazingMetricsInput = {
       year: 2026,
       today,
-      herds: [{ l_id_herd: "h1", l_herd_name: "Melkkoeien", l_id_category: "rvo_100", count: 60 }],
+      herds: [{ l_id_herd: "h1", l_herd_name: "Melkkoeien", l_id_category: "rvo_100" }],
+      assignments: [],
       fields: [{ b_id: "f1", b_name: "Field 1", b_area: 5.0, isGrassland: true }],
       grazings: [
         // Past / realised: May 1 to May 5 (5 days)
@@ -239,10 +247,9 @@ describe("calculateGrazingMetrics", () => {
           l_id_herd: "h1",
           l_herd_name: "Melkkoeien",
           l_id_category: "rvo_100",
-          l_lsu: 1.0,
-          count: 96,
         },
       ],
+      assignments: animals("h1", "rvo_100", 96),
       fields: [
         { b_id: "f1", b_name: "De Hoek", b_area: 4.2, isGrassland: true },
         { b_id: "f2", b_name: "Achter Huis", b_area: 3.8, isGrassland: true },
@@ -311,7 +318,8 @@ describe("calculateGrazingMetrics", () => {
       calculateGrazingMetrics({
         year: 2026,
         today: new Date("2026-07-01T00:00:00.000Z"),
-        herds: [{ l_id_herd: "h1", l_herd_name: "Melkkoeien", l_id_category: "rvo_100", count: 1 }],
+        herds: [{ l_id_herd: "h1", l_herd_name: "Melkkoeien", l_id_category: "rvo_100" }],
+        assignments: [],
         fields: [{ b_id: "f1", b_name: "De Hoek", b_area: 4, isGrassland: true }],
         grazings: [
           {
@@ -347,7 +355,8 @@ describe("calculateGrazingMetrics", () => {
     const result = calculateGrazingMetrics({
       year: 2026,
       today: new Date("2026-05-15T12:00:00.000Z"),
-      herds: [{ l_id_herd: "h1", l_herd_name: "Melkkoeien", l_id_category: "rvo_100", count: 1 }],
+      herds: [{ l_id_herd: "h1", l_herd_name: "Melkkoeien", l_id_category: "rvo_100" }],
+      assignments: [],
       fields: [{ b_id: "f1", b_name: "De Hoek", b_area: 4, isGrassland: true }],
       grazings: [
         // 12 to 17 May: 12, 13, 14 and 15 May have happened, 16 and 17 May are planned
@@ -380,7 +389,8 @@ describe("calculateGrazingMetrics", () => {
     const result = calculateGrazingMetrics({
       year: 2026,
       today: new Date("2026-01-03T12:00:00.000Z"),
-      herds: [{ l_id_herd: "h1", l_herd_name: "Pinken", l_id_category: "rvo_101", count: 1 }],
+      herds: [{ l_id_herd: "h1", l_herd_name: "Pinken", l_id_category: "rvo_101" }],
+      assignments: [],
       fields: [{ b_id: "f1", b_name: "De Hoek", b_area: 4, isGrassland: true }],
       grazings: [
         {
@@ -411,7 +421,8 @@ describe("calculateGrazingMetrics", () => {
     const base: GrazingMetricsInput = {
       year: 2026,
       today: new Date("2026-06-01T00:00:00.000Z"),
-      herds: [{ l_id_herd: "h1", count: 30, l_lsu: 1 }],
+      herds: [{ l_id_herd: "h1" }],
+      assignments: animals("h1", "rvo_100", 30),
       fields: [{ b_id: "f1", b_area: 3.0, isGrassland: true }],
       grazings: [strip("s1", 1), strip("s2", 2)],
       harvests: [],
@@ -433,7 +444,8 @@ describe("calculateGrazingMetrics", () => {
     const input: GrazingMetricsInput = {
       year: 2026,
       today: new Date("2026-06-01T00:00:00.000Z"),
-      herds: [{ l_id_herd: "h1", l_herd_name: "Melkkoeien", count: 50 }],
+      herds: [{ l_id_herd: "h1", l_herd_name: "Melkkoeien" }],
+      assignments: [],
       fields: [{ b_id: "f1", b_name: "Field 1", b_area: 4.0, isGrassland: true }],
       grazings: [
         {

@@ -369,7 +369,7 @@ export {
 export type {
   Animal,
   AnimalAssignmentHistory,
-  AnimalAssignmentPeriod,
+  AnimalAssignmentOfFarm,
   AnimalCategoryCatalogue,
   HerdCensus,
 } from "./animal.types"

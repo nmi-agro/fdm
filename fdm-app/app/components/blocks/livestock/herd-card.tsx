@@ -2,6 +2,7 @@ import { Minus, MoreHorizontal, Plus, Warehouse } from "lucide-react"
 import { useState } from "react"
 import { NavLink, useFetcher } from "react-router"
 import { HerdArrivalField } from "~/components/blocks/livestock/herd-arrival-field"
+import { useLsuMoment } from "~/components/blocks/livestock/lsu-moment-toggle"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -49,8 +50,13 @@ export interface HerdCardProps {
     l_herd_name: string | null
     l_id_category: string | null
     l_category: string | null
-    l_lsu: number | null
     count: number
+    /** Livestock units (GVE) of the herd, averaged over the calendar year or of today. */
+    lsu: number
+    /** What `lsu` covers: the average over the year, or today (for a future year). */
+    lsuBasis: "year" | "today"
+    /** Livestock units (GVE) of the herd today; `null` outside the current year. */
+    lsuToday: number | null
     /** The herds all animals of this herd can move to, and the sex animals of unknown sex get. */
     moveTargets: Array<{ l_id_herd: string; l_sex_after: string | null }>
   }
@@ -172,8 +178,17 @@ export function HerdCard({
     setIsDeleteOpen(false)
   }
 
-  const lsuFactor = herd.l_lsu ?? 1.0
-  const totalGve = Number((count * lsuFactor).toFixed(1))
+  // The livestock units are the average over the calendar year, so they follow the animals'
+  // presence and age, not the count of today. In the current year the GVE toggle can show today's.
+  // A future year has no average yet, so it shows today's livestock units too.
+  const lsuMoment = useLsuMoment()
+  const lsuToday = lsuMoment === "today" ? herd.lsuToday : null
+  const lsuText = (lsuToday ?? herd.lsu).toLocaleString("nl-NL", { maximumFractionDigits: 1 })
+  const calendarYear = Number.parseInt(calendar, 10)
+  const lsuLabel =
+    lsuToday !== null || herd.lsuBasis === "today"
+      ? "GVE vandaag"
+      : `GVE gemiddeld ${Number.isNaN(calendarYear) ? "dit jaar" : `in ${calendarYear}`}`
 
   return (
     <>
@@ -254,15 +269,13 @@ export function HerdCard({
           </div>
 
           {/* GVE stats */}
-          <div className="text-muted-foreground flex items-center justify-between text-xs">
-            <span>
-              <strong className="text-foreground font-semibold">
-                {totalGve.toLocaleString("nl-NL")}
-              </strong>{" "}
-              GVE
-            </span>
-            <span>{lsuFactor.toLocaleString("nl-NL", { minimumFractionDigits: 2 })} GVE/dier</span>
-          </div>
+          <p className="text-muted-foreground text-xs">
+            {/* Keyed on the value, so a translated number is replaced instead of left stale */}
+            <strong key={lsuText} className="text-foreground font-semibold">
+              {lsuText}
+            </strong>
+            <span key={lsuLabel}> {lsuLabel}</span>
+          </p>
 
           {/* Grazing Status Badge */}
           <div>
