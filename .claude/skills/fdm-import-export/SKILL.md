@@ -1,7 +1,7 @@
 ---
 name: fdm-import-export
 description: Use when working on the fdm-import-export package — the legacy portal farm import: looking up a legacy farm by email, fetching the export as a sequence of fdm-core calls, validating the steps against the FDM catalogues, running them with runImportSteps, the step and warning schemas, the error codes, or writing fdm-import-export tests. Covers the data-minimisation rule (legacy farm ids and other unnecessary data never reach fdm-app, except in the helpdesk), the step status model, the single-transaction runner and the mocking pattern of its tests. Not for the fdm-core functions the steps call (see fdm-schema and the fdm-core conventions in AGENTS.md), the import screens in fdm-app (fdm-app-conventions), REST endpoints (fdm-api), or the fdm-rvo field import.
-version: 1.0.0
+version: 1.1.0
 user-invocable: true
 argument-hint: "[explain|add-step|review|test] [target]"
 license: MIT
@@ -65,6 +65,7 @@ The validators are pure functions of `(steps, catalogue)`; `revalidateImportStep
 | Validator | Marks invalid / corrected, with warning |
 |---|---|
 | `validateImportedCultivations` | unknown catalogue code `unknown_cultivation`; end before start `invalid_end_date`; a year outside `b_lu_ya` `cultivation_not_valid_in_year` |
+| `validateImportedHarvests` | a once-harvested cultivation with an end date and its own harvest step (not invalid, dated, after the cultivation): *its end date is cleared*, so fdm-core doesn't add a default harvest that makes the harvest step fail; *corrected* with `cultivation_ended_by_harvest` when the harvest date differs. Runs after `validateImportedCultivations` |
 | `validateImportedFertilizerApplications` | unknown fertilizer `unknown_fertilizer`; amount missing, ≤ 0 or without density `invalid_amount`; more than the fdm-core maximum: *corrected* to the maximum, `invalid_amount` |
 | `validateImportedMeasures` | unknown measure `unknown_measure`; no start `missing_start_date`; end before start `invalid_end_date`; conflicting catalogue measures on the same field with overlapping periods `conflicting_measure` |
 | `validateImportedHerds` | unknown category `unknown_cattle_type` |

@@ -47,7 +47,11 @@ type StepStatus = ImportFarmStep["status"]
 
 /** Catalogue entries that the validation looks up. Only the fields that are used are required. */
 export type ImportCatalogues = {
-  cultivations: { b_lu_catalogue: string; b_lu_ya: number[] | null }[]
+  cultivations: {
+    b_lu_catalogue: string
+    b_lu_ya: number[] | null
+    b_lu_harvestable: "none" | "once" | "multiple"
+  }[]
   fertilizers: {
     p_id_catalogue: string
     p_app_amount_unit: "kg/ha" | "l/ha" | "m3/ha" | "ton/ha"
@@ -290,6 +294,74 @@ export function validateImportedCultivations(
 }
 
 /**
+ * Clears the end date of each cultivation that can only be harvested once and that has its own
+ * harvest step, so the cultivation ends with that harvest.
+ *
+ * fdm-core adds a harvest on the end date of such a cultivation when it is added with an end date,
+ * and refuses a second harvest. Without an end date, the harvest step harvests the cultivation and
+ * sets its end date to the harvest date.
+ *
+ * Only a harvest that is not invalid, has a date and comes after its cultivation counts, so a
+ * cultivation never loses its end date to a harvest that won't be imported. When the harvest date
+ * differs from the end date, the end date moves to the harvest date: the cultivation becomes
+ * corrected and "cultivation_ended_by_harvest" is added to its warnings. Cultivations that are invalid or have
+ * an unknown catalogue code are left as they are.
+ *
+ * @param steps - Steps to validate.
+ * @param catalogue - Cultivation catalogue entries (the `brp` catalogue).
+ * @returns The steps, with the ended once-harvested cultivations replaced by copies without end
+ * date.
+ */
+export function validateImportedHarvests(
+  steps: ImportFarmStep[],
+  catalogue: ImportCatalogues["cultivations"],
+): ImportFarmStep[] {
+  const harvestable = new Map(
+    catalogue.map((entry) => [entry.b_lu_catalogue, entry.b_lu_harvestable]),
+  )
+
+  // Position of each cultivation that is harvested once and has an end date, by its id.
+  const ended = new Map<string, number>()
+  // Harvest date per position of such a cultivation, of its first harvest step.
+  const harvestDates = new Map<number, string>()
+
+  for (const [index, step] of steps.entries()) {
+    if (step.status === "invalid") continue
+
+    if (step.functionName === "addCultivation") {
+      const { b_lu_id_source, b_lu_catalogue, b_lu_end } = step.arguments
+      if (
+        b_lu_end !== null &&
+        b_lu_catalogue !== null &&
+        harvestable.get(b_lu_catalogue) === "once"
+      ) {
+        ended.set(b_lu_id_source, index)
+      }
+    } else if (step.functionName === "addHarvest") {
+      const { b_lu_id_source, b_lu_harvest_date } = step.arguments
+      const cultivation = b_lu_id_source === null ? undefined : ended.get(b_lu_id_source)
+      if (
+        cultivation !== undefined &&
+        b_lu_harvest_date !== null &&
+        !harvestDates.has(cultivation)
+      ) {
+        harvestDates.set(cultivation, b_lu_harvest_date)
+      }
+    }
+  }
+
+  return steps.map((step, index) => {
+    const harvestDate = harvestDates.get(index)
+    if (harvestDate === undefined || step.functionName !== "addCultivation") return step
+
+    const next = { ...step, arguments: { ...step.arguments, b_lu_end: null } }
+    return step.arguments.b_lu_end === harvestDate
+      ? next
+      : withIssue(next, "corrected", "cultivation_ended_by_harvest")
+  })
+}
+
+/**
  * Validates that each fertilizer exists in the catalogue and the displayed application amount,
  * when converted to kg/ha, is at most 100000 kg/ha (the maximum that fdm-core accepts) and
  * greater than 0.
@@ -505,6 +577,8 @@ export async function revalidateImportSteps(
     ])
 
     let result = validateImportedCultivations(steps, cultivations)
+    // After the cultivation check, which reads the end date of the export.
+    result = validateImportedHarvests(result, cultivations)
     result = validateImportedFertilizerApplications(result, fertilizers)
     result = validateImportedMeasures(result, measures)
     result = validateImportedHerds(result, animalCategories)

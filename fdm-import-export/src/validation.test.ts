@@ -15,6 +15,7 @@ import {
   revalidateImportSteps,
   validateImportedCultivations,
   validateImportedFertilizerApplications,
+  validateImportedHarvests,
   validateImportedHerds,
   validateImportedMeasures,
   validateImportedSoilAnalyses,
@@ -60,7 +61,12 @@ const cultivation = (args: Partial<StepOf<"addCultivation">["arguments"]> = {}) 
     ...args,
   })
 const harvest = (args: Partial<StepOf<"addHarvest">["arguments"]> = {}) =>
-  step("addHarvest", { b_id_harvesting_source: "h1", b_lu_id_source: "lu1", ...args })
+  step("addHarvest", {
+    b_id_harvesting_source: "h1",
+    b_lu_id_source: "lu1",
+    b_lu_harvest_date: "2024-09-01",
+    ...args,
+  })
 const application = (args: Partial<StepOf<"addFertilizerApplication">["arguments"]> = {}) =>
   step("addFertilizerApplication", {
     p_app_id_source: "app1",
@@ -248,9 +254,9 @@ describe("validateImportStepLinkage", () => {
 
 describe("validateImportedCultivations", () => {
   const catalogue: ImportCatalogues["cultivations"] = [
-    { b_lu_catalogue: "nl_265", b_lu_ya: [2023, 2024] },
-    { b_lu_catalogue: "nl_any", b_lu_ya: null },
-    { b_lu_catalogue: "nl_empty", b_lu_ya: [] },
+    { b_lu_catalogue: "nl_265", b_lu_ya: [2023, 2024], b_lu_harvestable: "multiple" },
+    { b_lu_catalogue: "nl_any", b_lu_ya: null, b_lu_harvestable: "multiple" },
+    { b_lu_catalogue: "nl_empty", b_lu_ya: [], b_lu_harvestable: "multiple" },
   ]
 
   it("should keep a cultivation of a known crop in an available year", () => {
@@ -338,6 +344,101 @@ describe("validateImportedCultivations", () => {
     const steps = [farm(), field(), application()]
 
     expect(validateImportedCultivations(steps, [])).toEqual(steps)
+  })
+})
+
+describe("validateImportedHarvests", () => {
+  const catalogue: ImportCatalogues["cultivations"] = [
+    { b_lu_catalogue: "nl_once", b_lu_ya: null, b_lu_harvestable: "once" },
+    { b_lu_catalogue: "nl_multiple", b_lu_ya: null, b_lu_harvestable: "multiple" },
+  ]
+  const once = (args: Partial<StepOf<"addCultivation">["arguments"]> = {}) =>
+    cultivation({ b_lu_catalogue: "nl_once", ...args })
+  const endOf = (s: ImportFarmStep) => (s as StepOf<"addCultivation">).arguments.b_lu_end
+
+  it("should clear the end date of a once-harvested cultivation with a harvest on that date", () => {
+    const steps = [farm(), field(), once(), harvest()]
+
+    const result = validateImportedHarvests(steps, catalogue)
+
+    expect(endOf(result[2])).toBeNull()
+    expect(result[2].status).toBe("valid")
+    expect(result[2].warnings).toEqual([])
+    expect(result[3]).toEqual(steps[3])
+  })
+
+  it("should correct the end date to a harvest on another date", () => {
+    const result = validateImportedHarvests(
+      [once(), harvest({ b_lu_harvest_date: "2024-08-15" })],
+      catalogue,
+    )
+
+    expect(endOf(result[0])).toBeNull()
+    expect(result[0].status).toBe("corrected")
+    expect(result[0].warnings).toEqual(["cultivation_ended_by_harvest"])
+  })
+
+  it("should keep the end date of a cultivation that is harvested multiple times", () => {
+    const steps = [cultivation({ b_lu_catalogue: "nl_multiple" }), harvest()]
+
+    expect(validateImportedHarvests(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should keep the end date of a once-harvested cultivation without harvest step", () => {
+    const steps = [once(), harvest({ b_lu_id_source: "lu2" })]
+
+    expect(validateImportedHarvests(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should keep the end date when the harvest will not be imported", () => {
+    const steps = [
+      once(),
+      harvest({ b_lu_harvest_date: null }),
+      { ...harvest(), status: "invalid" as const, warnings: ["invalid_harvest_date"] },
+    ]
+
+    expect(validateImportedHarvests(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should keep the end date when the harvest comes before the cultivation", () => {
+    const steps = [harvest(), once()]
+
+    expect(validateImportedHarvests(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should leave a once-harvested cultivation without end date as it is", () => {
+    const steps = [once({ b_lu_end: null }), harvest()]
+
+    expect(validateImportedHarvests(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should leave cultivations with an unknown catalogue code as they are", () => {
+    const steps = [cultivation({ b_lu_catalogue: "nl_0" }), harvest()]
+
+    expect(validateImportedHarvests(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should match a harvest to its own cultivation", () => {
+    const result = validateImportedHarvests(
+      [once(), once({ b_lu_id_source: "lu2" }), harvest({ b_lu_id_source: "lu2" })],
+      catalogue,
+    )
+
+    expect(endOf(result[0])).toBe("2024-09-01")
+    expect(endOf(result[1])).toBeNull()
+  })
+
+  it("should judge a later harvest date against the first harvest only", () => {
+    const result = validateImportedHarvests(
+      [
+        once(),
+        harvest(),
+        harvest({ b_id_harvesting_source: "h2", b_lu_harvest_date: "2024-10-01" }),
+      ],
+      catalogue,
+    )
+
+    expect(result[0].status).toBe("valid")
   })
 })
 
@@ -684,7 +785,8 @@ describe("revalidateImportSteps", () => {
   beforeEach(() => {
     vi.resetAllMocks()
     vi.mocked(getCultivationsFromCatalogues).mockResolvedValue([
-      { b_lu_catalogue: "nl_265", b_lu_ya: null },
+      { b_lu_catalogue: "nl_265", b_lu_ya: null, b_lu_harvestable: "multiple" },
+      { b_lu_catalogue: "nl_once", b_lu_ya: null, b_lu_harvestable: "once" },
     ] as never)
     vi.mocked(getFertilizersFromCatalogues).mockResolvedValue([
       { p_id_catalogue: "fert1", p_app_amount_unit: "kg/ha", p_density: null },
@@ -726,6 +828,15 @@ describe("revalidateImportSteps", () => {
     expect(result[2].warnings).toEqual(["unknown_cultivation"])
     expect(result[3].status).toBe("invalid")
     expect(result[3].warnings).toEqual(["invalid_cultivation"])
+  })
+
+  it("should clear the end date of a once-harvested cultivation with a harvest step", async () => {
+    const steps = [farm(), field(), cultivation({ b_lu_catalogue: "nl_once" }), harvest()]
+
+    const result = await revalidateImportSteps(mockFdm, "user-1", steps)
+
+    expect((result[2] as StepOf<"addCultivation">).arguments.b_lu_end).toBeNull()
+    expect(result.map((s) => s.status)).toEqual(["valid", "valid", "valid", "valid"])
   })
 
   it("should combine the checks and keep the order of the steps", async () => {
@@ -774,6 +885,14 @@ describe("validators: shared guarantees", () => {
       "validateImportedFertilizerApplications",
       (steps) => validateImportedFertilizerApplications(steps, []),
       application(),
+    ],
+    [
+      "validateImportedHarvests",
+      (steps) =>
+        validateImportedHarvests(steps, [
+          { b_lu_catalogue: "nl_265", b_lu_ya: null, b_lu_harvestable: "once" },
+        ]),
+      cultivation(),
     ],
     ["validateImportedMeasures", (steps) => validateImportedMeasures(steps, []), measure("m", "x")],
     ["validateImportedHerds", (steps) => validateImportedHerds(steps, []), herd("rvo_999")],
