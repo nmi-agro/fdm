@@ -115,6 +115,41 @@ describe("calculateOrganicMatterSupplyByGrazing", () => {
     expect(result?.info.incompleteRecords.map((r) => r.reason)).not.toContain("no_grassland")
   })
 
+  it("should only count the grazing days within the period of the field", () => {
+    const full = calculateOrganicMatterSupplyByGrazing(fieldInput, details, timeFrame)
+    // The field ends during the grazing (1-10 May): only its days up to 5 May count
+    const endsDuring = calculateOrganicMatterSupplyByGrazing(
+      { ...fieldInput, field: { ...fieldInput.field, b_end: new Date("2025-05-05") } },
+      details,
+      timeFrame,
+    )
+    const upToFieldEnd = calculateGrazingTerms({
+      fields: [{ b_id: "field1", b_area: 2, isGrassland: true }],
+      herds: grazing.herds,
+      grazings: grazing.grazings,
+      timeFrame: { start: timeFrame.start, end: new Date("2025-05-05") },
+      today: grazing.today,
+    }).fields.field1.eom.total.toNumber()
+    expect(endsDuring?.supply.total.toNumber()).toBeCloseTo(upToFieldEnd, 6)
+    expect(endsDuring?.supply.total.toNumber()).toBeLessThan(full?.supply.total.toNumber() ?? 0)
+    // A field that ended before the timeframe has no grazing days
+    expect(
+      calculateOrganicMatterSupplyByGrazing(
+        { ...fieldInput, field: { ...fieldInput.field, b_end: new Date("2024-12-31") } },
+        details,
+        timeFrame,
+      ),
+    ).toBeNull()
+    // A field that ends on the first day of the timeframe has one day
+    expect(
+      calculateOrganicMatterSupplyByGrazing(
+        { ...fieldInput, field: { ...fieldInput.field, b_end: timeFrame.start } },
+        details,
+        timeFrame,
+      ),
+    ).not.toBeNull()
+  })
+
   it("should return null without grazing input", () => {
     const { grazing: _, ...withoutGrazing } = fieldInput
     expect(calculateOrganicMatterSupplyByGrazing(withoutGrazing, details, timeFrame)).toBeNull()

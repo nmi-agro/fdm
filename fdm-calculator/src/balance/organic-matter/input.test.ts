@@ -37,6 +37,7 @@ vi.mock("@nmi-agro/fdm-core", async () => {
     getCultivationsFromCatalogues: vi.fn(),
     getFertilizersFromCatalogues: vi.fn(),
     getGrazingForFarm: vi.fn(async () => []),
+    getHarvestsForFarm: vi.fn(async () => new Map()),
     getHerdsForFarmInPeriod: vi.fn(async () => []),
     getAnimalAssignmentsForFarm: vi.fn(async () => []),
   }

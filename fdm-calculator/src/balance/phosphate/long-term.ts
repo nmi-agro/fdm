@@ -206,12 +206,12 @@ export function calculatePhosphateLongTermBalance(
   for (const past of pastYears) {
     if (past.fieldInput.cultivations.length === 0) continue
     const year = yearOfTimeFrame(past.timeFrame)
-    // Only years with registered data count: a crop (e.g. from the BRP history) alone would give an
-    // average of estimated removal and borrowed fertilisation
-    if (
-      past.fieldInput.fertilizerApplications.length === 0 &&
-      past.fieldInput.harvests.length === 0
-    ) {
+    // Only years with registered data (fertilisation, harvests or counted grazing) count: a crop
+    // (e.g. from the BRP history) alone would give an average of estimated removal and borrowed
+    // fertilisation
+    const hasFertilizationOrHarvest =
+      past.fieldInput.fertilizerApplications.length > 0 || past.fieldInput.harvests.length > 0
+    if (!hasFertilizationOrHarvest && (past.fieldInput.grazing?.grazings.length ?? 0) === 0) {
       yearsWithoutData.push(year)
       continue
     }
@@ -235,6 +235,12 @@ export function calculatePhosphateLongTermBalance(
       threshold,
       [],
     )
+    // A grazing counts as data only when it gets terms: one of a herd without defaults, without
+    // hours or on an arable crop does not
+    if (!hasFertilizationOrHarvest && pastTerms.supply.grazing.total.isZero()) {
+      yearsWithoutData.push(year)
+      continue
+    }
     const missingBefore = missingDefaults.length
     const defaultRemoval = estimateDefaultRemoval(
       pastInput,
@@ -280,8 +286,8 @@ export function calculatePhosphateLongTermBalance(
   if (yearsWithoutData.length > 0) {
     warnings.push(
       years.length === 1
-        ? `Voor ${formatYears(yearsWithoutData)} zijn geen bemesting en oogst geregistreerd: de trend gebruikt alleen de balans van ${currentYear}. Voeg de bemesting en oogsten van eerdere jaren toe voor een gemiddelde balans over de vruchtwisseling.`
-        : `Voor ${formatYears(yearsWithoutData)} zijn geen bemesting en oogst geregistreerd: deze jaren tellen niet mee in de gemiddelde balans. Voeg de bemesting en oogsten van die jaren toe voor een betere balans op lange termijn.`,
+        ? `Voor ${formatYears(yearsWithoutData)} zijn geen bemesting, oogst of beweiding geregistreerd: de trend gebruikt alleen de balans van ${currentYear}. Voeg de bemesting en oogsten van eerdere jaren toe voor een gemiddelde balans over de vruchtwisseling.`
+        : `Voor ${formatYears(yearsWithoutData)} zijn geen bemesting, oogst of beweiding geregistreerd: deze jaren tellen niet mee in de gemiddelde balans. Voeg de bemesting en oogsten van die jaren toe voor een betere balans op lange termijn.`,
     )
   }
   const unfertilized = years.filter((y) => !y.hasFertilizers).map((y) => y.year)

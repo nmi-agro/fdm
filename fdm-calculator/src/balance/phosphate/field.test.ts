@@ -215,7 +215,7 @@ describe("calculatePhosphateBalanceField", () => {
       "De balans op lange termijn is alleen indicatief: voor 2021, 2022 en 2023 zijn geen gewassen of geen bemesting bekend.",
     )
     expect(result.long_term.warnings[1]).toMatch(
-      /Voor 2021 en 2022 zijn geen bemesting en oogst geregistreerd: deze jaren tellen niet mee/,
+      /Voor 2021 en 2022 zijn geen bemesting, oogst of beweiding geregistreerd: deze jaren tellen niet mee/,
     )
     expect(result.long_term.warnings[2]).toMatch(/Voor 2023 is geen bemesting geregistreerd/)
     expect(result.balance).toBeCloseTo(20.2)
@@ -244,7 +244,7 @@ describe("calculatePhosphateBalanceField", () => {
     // 2021 and 2022 have no BRP crop: the current crop is used, but they have no data either
     expect(result.long_term.warnings).toEqual([
       "De balans op lange termijn is alleen indicatief: voor 2021, 2022, 2023 en 2024 zijn geen gewassen of geen bemesting bekend.",
-      "Voor 2021, 2022, 2023 en 2024 zijn geen bemesting en oogst geregistreerd: de trend gebruikt alleen de balans van 2025. Voeg de bemesting en oogsten van eerdere jaren toe voor een gemiddelde balans over de vruchtwisseling.",
+      "Voor 2021, 2022, 2023 en 2024 zijn geen bemesting, oogst of beweiding geregistreerd: de trend gebruikt alleen de balans van 2025. Voeg de bemesting en oogsten van eerdere jaren toe voor een gemiddelde balans over de vruchtwisseling.",
     ])
   })
 
@@ -611,7 +611,7 @@ describe("calculatePhosphateBalanceField with grazing", () => {
   ] as PhosphateBalanceInput["cultivationDetails"]
   const grassField = (
     year: number,
-    grazing?: ReturnType<typeof grazingInput>,
+    grazing?: PhosphateBalanceInput["fields"][number]["grazing"],
   ): PhosphateBalanceInput["fields"][number] => ({
     field: { b_id: "g1", b_area: 2, b_bufferstrip: false },
     cultivations: [
@@ -672,6 +672,31 @@ describe("calculatePhosphateBalanceField with grazing", () => {
     expect(result.long_term.balance).toBeCloseTo(result.balance, 1)
   })
 
+  it("should use a grass analysis from a year before the timeframe", () => {
+    const intake = shared.grassIntake.total.toNumber()
+    const result = calculate(
+      grassField(2025, {
+        ...grazingInput("grazing2025", "2025-05-01", "2025-05-10"),
+        grassAnalyses: [
+          {
+            b_id: "g1",
+            date: new Date("2023-06-01"),
+            b_lu_n_harvestable: 30,
+            b_lu_p_harvestable: 8,
+          },
+          // After the start of the grazing: not used
+          {
+            b_id: "g1",
+            date: new Date("2025-06-01"),
+            b_lu_n_harvestable: 30,
+            b_lu_p_harvestable: 9,
+          },
+        ],
+      }),
+    )
+    expect(result.removal.grazing.total).toBeCloseTo((-intake * 8) / 1000, 2)
+  })
+
   it("should give zero grazing terms and no grazing information without grazing input", () => {
     const result = calculate(grassField(2025))
     expect(result.supply.grazing).toEqual({ total: 0, planned: 0, grazings: [] })
@@ -700,6 +725,44 @@ describe("calculatePhosphateBalanceField with grazing", () => {
     expect(withGrazing.long_term.balance).toBeCloseTo(
       withoutGrazing.long_term.balance + pastSupply / 2,
       1,
+    )
+  })
+
+  it("should count an earlier year with only registered grazing in the long-term average", () => {
+    const pastTimeFrame = { start: new Date("2023-01-01"), end: new Date("2023-12-31") }
+    const onlyCrop = { ...grassField(2023), fertilizerApplications: [] }
+    const onlyGrazing = {
+      ...grassField(2023, grazingInput("grazing2023", "2023-05-01", "2023-05-10")),
+      fertilizerApplications: [],
+    }
+    expect(
+      calculate(grassField(2025), [{ timeFrame: pastTimeFrame, fieldInput: onlyCrop }]).long_term
+        .years,
+    ).toEqual([2025])
+    expect(
+      calculate(grassField(2025), [{ timeFrame: pastTimeFrame, fieldInput: onlyGrazing }]).long_term
+        .years,
+    ).toEqual([2023, 2025])
+  })
+
+  it("should not count an earlier year whose only grazing gets no terms", () => {
+    const pastTimeFrame = { start: new Date("2023-01-01"), end: new Date("2023-12-31") }
+    // A goat herd: no grazing defaults, so the grazing is skipped and adds no data
+    const goats = grazingInput("goats2023", "2023-05-01", "2023-05-10")
+    const onlyGoats = {
+      ...grassField(2023, {
+        ...goats,
+        herds: goats.herds.map((herd) => ({ ...herd, l_id_category: "rvo_975" })),
+      }),
+      fertilizerApplications: [],
+    }
+    const result = calculate(grassField(2025), [
+      { timeFrame: pastTimeFrame, fieldInput: onlyGoats },
+    ])
+    expect(result.long_term.years).toEqual([2025])
+    // 2023 is among the years without data (the other earlier years have no input at all)
+    expect(result.long_term.warnings).toContain(
+      "Voor 2021, 2022, 2023 en 2024 zijn geen bemesting, oogst of beweiding geregistreerd: de trend gebruikt alleen de balans van 2025. Voeg de bemesting en oogsten van eerdere jaren toe voor een gemiddelde balans over de vruchtwisseling.",
     )
   })
 

@@ -108,13 +108,80 @@ describe("collectInputForPhosphateBalance", () => {
         l_assigning_end: null,
       },
     ] as never)
+    // The grass analyses are looked up 4 more years back: a grassland harvest of 2019 on f1 with an
+    // analysis, a harvest without analysis and an arable cultivation
+    const analysisStart = new Date("2017-01-01").getTime()
+    vi.mocked(fdmCore.getCultivationsForFarm).mockImplementation((async (
+      _fdm: unknown,
+      _principal: unknown,
+      _farm: unknown,
+      period?: { start?: Date },
+    ) =>
+      period?.start?.getTime() === analysisStart
+        ? new Map([
+            [
+              "f1",
+              [
+                { b_id: "f1", b_lu: "grass", b_lu_croprotation: "grass" },
+                { b_id: "f1", b_lu: "maize", b_lu_croprotation: "maize" },
+              ],
+            ],
+          ])
+        : new Map([["f1", [cultivation("f1", "c1", "nl_265")]]])) as never)
+    vi.mocked(fdmCore.getHarvestsForFarm).mockImplementation((async (
+      _fdm: unknown,
+      _principal: unknown,
+      _farm: unknown,
+      period?: { start?: Date },
+    ) =>
+      period?.start?.getTime() === analysisStart
+        ? new Map([
+            [
+              "grass",
+              [
+                {
+                  b_lu_harvest_date: new Date("2019-06-01"),
+                  harvestable: {
+                    harvestable_analyses: [{ b_lu_n_harvestable: 30, b_lu_p_harvestable: 7 }],
+                  },
+                },
+                {
+                  b_lu_harvest_date: new Date("2019-08-01"),
+                  harvestable: { harvestable_analyses: [{}] },
+                },
+              ],
+            ],
+            [
+              "maize",
+              [
+                {
+                  b_lu_harvest_date: new Date("2019-10-01"),
+                  harvestable: { harvestable_analyses: [{ b_lu_p_harvestable: 5 }] },
+                },
+              ],
+            ],
+          ])
+        : new Map([["c1", [{ b_id_harvesting: "h1", b_lu: "c1" }]]])) as never)
     const input = await collectInputForPhosphateBalance(fdm, principal, "farm", timeframe)
+    // Only the analysed grassland harvest, also in the earlier years of the long-term average
+    const analysis = {
+      b_id: "f1",
+      date: new Date("2019-06-01"),
+      b_lu_n_harvestable: 30,
+      b_lu_p_harvestable: 7,
+    }
+    expect(input.fields[0].grazing?.grassAnalyses).toEqual([analysis])
+    expect(
+      input.history?.find((y) => y.timeFrame.start.getFullYear() === 2023)?.fields[0].grazing
+        ?.grassAnalyses,
+    ).toEqual([analysis])
     // One collection over the timeframe and its 4 earlier years
     expect(fdmCore.getGrazingForFarm).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(fdmCore.getGrazingForFarm).mock.calls[0][3]).toEqual({
-      start: new Date("2021-01-01"),
-      end: timeframe.end,
-    })
+    // Including the whole last day of the timeframe in the Netherlands, for all three queries
+    const window = { start: new Date("2021-01-01"), end: new Date("2025-12-31T22:59:59.999Z") }
+    expect(vi.mocked(fdmCore.getGrazingForFarm).mock.calls[0][3]).toEqual(window)
+    expect(vi.mocked(fdmCore.getHerdsForFarmInPeriod).mock.calls[0][3]).toEqual(window)
+    expect(vi.mocked(fdmCore.getAnimalAssignmentsForFarm).mock.calls[0][3]).toEqual(window)
     expect(input.fields[0].grazing?.grazings.map((g) => g.l_id_grazing)).toEqual(["g2025"])
     expect(input.fields[0].grazing?.herds[0].animalCounts).toHaveLength(1)
     // A field without grazing keeps its input as it was

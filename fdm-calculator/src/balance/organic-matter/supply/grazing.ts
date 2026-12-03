@@ -14,9 +14,10 @@ import { calculateGrazingTerms } from "../../shared/grazing/index"
  *
  * @param fieldInput - The field input, with `grazing` collected by the input collection.
  * @param cultivationDetailsMap - Cultivation details by catalogue identifier.
- * @param timeFrame - The timeframe; only the grazing days inside it count.
+ * @param timeFrame - The timeframe; only the grazing days inside it and inside the period of the
+ *   field (`b_start`, `b_end`) count.
  * @returns The supply with the part per grazing and what it was calculated without, or `null` for a
- *   field without grazing input.
+ *   field without grazing input or without overlap with the timeframe.
  */
 export function calculateOrganicMatterSupplyByGrazing(
   fieldInput: FieldInput,
@@ -25,6 +26,18 @@ export function calculateOrganicMatterSupplyByGrazing(
 ): { supply: GrazingBalanceTerm; info: GrazingBalanceInfo } | null {
   const { field, cultivations, grazing } = fieldInput
   if (!grazing || grazing.grazings.length === 0) return null
+
+  // Only the days the field exists within the timeframe, as in the nitrogen balance. Without
+  // overlap there are no grazing days; equal start and end are one day
+  const fieldTimeFrame = {
+    start: new Date(
+      Math.max(timeFrame.start.getTime(), field.b_start?.getTime() ?? Number.NEGATIVE_INFINITY),
+    ),
+    end: new Date(
+      Math.min(timeFrame.end.getTime(), field.b_end?.getTime() ?? Number.POSITIVE_INFINITY),
+    ),
+  }
+  if (fieldTimeFrame.end.getTime() < fieldTimeFrame.start.getTime()) return null
 
   // The cultivation's own crop rotation first, then the catalogue, as in the N and P balances
   const isGrassland = cultivations.some(
@@ -36,7 +49,7 @@ export function calculateOrganicMatterSupplyByGrazing(
     fields: [{ b_id: field.b_id, b_area: field.b_area ?? 0, isGrassland }],
     herds: grazing.herds,
     grazings: grazing.grazings,
-    timeFrame,
+    timeFrame: fieldTimeFrame,
     today: grazing.today,
   })
   return {

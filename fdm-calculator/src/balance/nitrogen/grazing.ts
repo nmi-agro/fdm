@@ -7,6 +7,7 @@ import type {
   NitrogenGrazingTerm,
 } from "./types"
 import {
+  collectGrassAnalyses,
   createEmptyGrazingBalanceTerm,
   toGrazingBalanceInfo,
   toGrazingBalanceTerm,
@@ -56,8 +57,8 @@ export interface NitrogenGrazing {
  *
  * The field is grassland when one of its cultivations has crop rotation `grass`. The N content of
  * the grass is the most recent analysis of a harvest of a grassland cultivation on or before the
- * start of a grazing, else the catalogue value of the grassland cultivation at the start of that
- * grazing. The CEC
+ * start of a grazing, also from the years before the timeframe (`grazing.grassAnalyses`), else the
+ * catalogue value of the grassland cultivation at the start of that grazing. The CEC
  * (`a_cec_co`) and soil type come from the current soil data. Harvest dates of the grassland
  * cultivations prevent double counting of removal.
  *
@@ -97,12 +98,8 @@ export function calculateNitrogenGrazing(
     (h): h is typeof h & { b_lu_harvest_date: Date } =>
       grassCultivationIds.has(h.b_lu) && h.b_lu_harvest_date != null,
   )
-  const grassAnalyses: GrazingGrassAnalysis[] = grassHarvests.flatMap((harvest) =>
-    harvest.harvestable.harvestable_analyses.map((analysis) => ({
-      date: harvest.b_lu_harvest_date,
-      b_lu_n_harvestable: analysis.b_lu_n_harvestable,
-    })),
-  )
+  // Analyses of the timeframe and, from the grazing input, of the years before it
+  const grassAnalyses: GrazingGrassAnalysis[] = collectGrassAnalyses(grassHarvests, grazing)
   const soilValue = (parameter: string) =>
     currentSoilData.find((item) => item.parameter === parameter)?.value
   const a_cec_co = soilValue("a_cec_co")

@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest"
+import { collectGrassAnalyses } from "./balance"
+import { getEndOfDutchDay, getGrazingToday, selectGrazingInputForField } from "./input"
+
+describe("getEndOfDutchDay", () => {
+  it("should give the last moment of the Dutch day in winter and in summer", () => {
+    // Midnight UTC on 31 December is 01:00 in the Netherlands (UTC+1)
+    expect(getEndOfDutchDay(new Date("2025-12-31T00:00:00.000Z")).toISOString()).toBe(
+      "2025-12-31T22:59:59.999Z",
+    )
+    // 30 June in summer time (UTC+2)
+    expect(getEndOfDutchDay(new Date("2025-06-30T12:00:00.000Z")).toISOString()).toBe(
+      "2025-06-30T21:59:59.999Z",
+    )
+  })
+
+  it("should keep a moment that is already the end of the Dutch day", () => {
+    const end = new Date("2025-12-31T22:59:59.999Z")
+    expect(getEndOfDutchDay(end).toISOString()).toBe(end.toISOString())
+  })
+
+  it("should handle the days of the clock changes", () => {
+    // 30 March 2025: the clock goes forward at 02:00, the next midnight is in summer time
+    expect(getEndOfDutchDay(new Date("2025-03-30T10:00:00.000Z")).toISOString()).toBe(
+      "2025-03-30T21:59:59.999Z",
+    )
+    // 26 October 2025: the clock goes back at 03:00, the next midnight is in winter time
+    expect(getEndOfDutchDay(new Date("2025-10-26T10:00:00.000Z")).toISOString()).toBe(
+      "2025-10-26T22:59:59.999Z",
+    )
+  })
+})
+
+describe("getGrazingToday", () => {
+  it("should give the Dutch calendar day as midnight UTC", () => {
+    // 23:30 UTC on 31 May is already 1 June in the Netherlands
+    expect(getGrazingToday(new Date("2025-05-31T23:30:00.000Z")).toISOString()).toBe(
+      "2025-06-01T00:00:00.000Z",
+    )
+  })
+})
+
+describe("collectGrassAnalyses", () => {
+  it("should combine the analyses of the timeframe with those of the earlier years", () => {
+    const harvests = [
+      {
+        b_lu_harvest_date: new Date("2025-06-01"),
+        harvestable: { harvestable_analyses: [{ b_lu_n_harvestable: 32 }] },
+      },
+    ]
+    const grazing = {
+      grazings: [],
+      herds: [],
+      today: new Date("2025-07-01"),
+      grassAnalyses: [
+        {
+          b_id: "f1",
+          date: new Date("2023-06-01"),
+          b_lu_n_harvestable: 30,
+          b_lu_p_harvestable: 7,
+        },
+      ],
+    }
+    expect(collectGrassAnalyses(harvests, grazing)).toEqual([
+      { date: new Date("2025-06-01"), b_lu_n_harvestable: 32, b_lu_p_harvestable: null },
+      { date: new Date("2023-06-01"), b_lu_n_harvestable: 30, b_lu_p_harvestable: 7 },
+    ])
+    expect(collectGrassAnalyses(harvests, undefined)).toHaveLength(1)
+  })
+})
+
+describe("selectGrazingInputForField", () => {
+  const grazing = (l_id_grazing: string, b_id: string, start: string, end: string | null) => ({
+    l_id_grazing,
+    l_id_herd: "herd1",
+    b_id,
+    l_grazing_start: new Date(start),
+    l_grazing_end: end ? new Date(end) : null,
+    l_grazing_hours: 8,
+    l_grazing_area_grazed: null,
+  })
+  const farm = {
+    grazings: [
+      grazing("g2024", "f1", "2024-05-01", "2024-05-10"),
+      grazing("g2025", "f1", "2025-05-01", null),
+      grazing("other", "f2", "2025-05-01", "2025-05-10"),
+    ],
+    herds: [{ l_id_herd: "herd1", l_id_category: "rvo_100", animalCounts: [] }],
+    today: new Date("2025-06-01"),
+  }
+
+  it("should select the grazings of the field that overlap the timeframe", () => {
+    const year2025 = { start: new Date("2025-01-01"), end: new Date("2025-12-31") }
+    expect(
+      selectGrazingInputForField(farm, "f1", year2025)?.grazings.map((g) => g.l_id_grazing),
+    ).toEqual(["g2025"])
+    expect(selectGrazingInputForField(farm, "f1")?.grazings).toHaveLength(2)
+    expect(selectGrazingInputForField(farm, "f3")).toBeUndefined()
+  })
+})

@@ -288,11 +288,12 @@ The ammonia emission from the urine and dung of grazing animals on the field (`e
 
 Nitrous oxide is a strong greenhouse gas that is formed in the soil during nitrification and denitrification. The calculator estimates the N₂O emission with the emission factors of the NEMA model, as described in _Emissies naar lucht uit de landbouw berekend met NEMA voor 1990-2023_ (WOT-technical report 283). The emission is the nitrogen that leaves the field as N₂O (N₂O-N), reported in kg N / ha as a negative value like the other nitrogen losses, together with its CO₂-equivalent.
 
-Like the ammonia emission, the N₂O emission is subtracted in the balance, and the nitrate leaching is calculated from the surplus after it. It is also included in the total emission (`emission.total`). Only the direct emission from the field is calculated. It is reported in `emission.nitrous_oxide`, as the sum of three parts:
+Like the ammonia emission, the N₂O emission is subtracted in the balance, and the nitrate leaching is calculated from the surplus after it. It is also included in the total emission (`emission.total`). Only the direct emission from the field is calculated. It is reported in `emission.nitrous_oxide`, as the sum of four parts:
 
 - **Fertilizers:** per application, `N2O (kg N / ha) = Application Amount (kg / ha) * Total N Content (g N / kg) / 1000 * Emission Factor`. The total nitrogen applied is used; the ammonia emission is not subtracted.
 - **Crop residues:** `N2O (kg N / ha) = Residue N Content (kg N / ha) * 0.01`, with the same residue N as in Section 3.3.3. Only residues that are left on the field (`m_cropresidue` is `true`) are counted.
 - **Organic soils:** a yearly emission from the mineralisation of organic soils: 4.67 kg N / ha / year for `veen` (233.5 kg N mineralised × 0.02) and 4.09 kg N / ha / year for `moerige_klei` (204.5 kg N mineralised × 0.02). It is pro-rated for the time frame like the deposition: `Annual_Emission * (Days_in_TimeFrame + 1) / 365`. Other soil types have no emission from mineralisation.
+- **Grazing** (`nitrous_oxide.grazing`): `N2O (kg N / ha) = N excreted on pasture * 0.025` (mineral soils) or `0.060` (peat), see Section 3.4.
 
 **Emission factors for fertilizers** (fraction of the total nitrogen applied):
 
@@ -309,7 +310,7 @@ Like the ammonia emission, the N₂O emission is subtracted in the balance, and 
 
 **CO₂-equivalent:** `CO2-eq (kg CO2-eq / ha) = |N2O-N (kg N / ha)| * 44 / 28 * 265`, with a global warming potential of 265 for N₂O (IPCC AR5), as used by NEMA. The CO₂-equivalent is reported as a positive value.
 
-The N₂O emission from the excreta of grazing animals (`nitrous_oxide.grazing`) is described in Section 3.4; it is part of the total N₂O emission and of the CO₂-equivalent.
+All four parts, including the N₂O emission from the excreta of grazing animals (`nitrous_oxide.grazing`), are part of the total N₂O emission and of the CO₂-equivalent.
 
 The indirect N₂O emission (formed outside the field from the ammonia volatilised and the nitrate leached from it) is not calculated. The emission factors are national averages; differences between types of mineral fertilizer, inhibitors and the timing of application are not taken into account.
 
@@ -327,12 +328,12 @@ per ha              = sum / area of the whole field (also when only a zone was g
 ```
 
 - **Excretion and grass intake per hour on pasture:** the national excretion on pasture per animal and the hours on pasture of the national calculation of manure and minerals (CBS, _Dierlijke mest en mineralen 2025_; Van Bruggen & Gosseling, 2019), per animal group: dairy cows, young stock under and over one year, suckler cows, sheep (per ewe with lambs), horses and ponies (donkeys use the pony values). The TAN share comes from WOT-technical report 283 (table B3.4). Other animal categories (meat lambs, rearing sheep, goats, bulls, veal calves) have no values and are skipped.
-- **N content of the grass:** the most recent analysis of a harvest of the grassland on or before the start of the grazing, otherwise the catalogue value (`b_lu_n_harvestable`) of the grassland cultivation at the start of the grazing. Analyses from before the timeframe of the balance are not used.
+- **N content of the grass:** the most recent analysis of a harvest of the grassland on or before the start of the grazing, otherwise the catalogue value (`b_lu_n_harvestable`) of the grassland cultivation at the start of the grazing. The input collection also collects the analyses of grassland harvests of the field from the four years before the timeframe (`grazing.grassAnalyses`), as grass is not analysed every year and an earlier analysis is representative when management and weather are similar.
 - **Ammonia emission factor:** `EF_field = max(0, EF_national / 1.51 * CEC correction)`. `EF_national` is the national factor of the balance year, 4.0 % of the TAN (WOT-technical report 283, table 2.6); when the N content of the herd's ration is known (`n_ration_g_kg_dm` in the herd overrides of `calculateGrazingTerms`; not yet collected for the balance), it is the result of NEMA equation 10.9: 4.0 % below 28 g N / kg DM, else `1.98e-5 * N_ration^3.664` %. The CEC correction is `(7.71 - 0.02793 * (CEC - 280)) / 7.71` (NEMA equation 10.8), with `a_cec_co` of the field; 1.51 is NEMA's national weighting of this correction over the soils of Dutch grassland, which is already part of `EF_national`. Without a CEC, `EF_national` is used. Above a CEC of about 556 mmol+ / kg the correction is 0 or less and the emission is 0. The field factor therefore depends on the CEC and on `EF_national`; weather and management are not included, and NEMA gives it an uncertainty of 100 %.
 - **Effective nitrogen:** with `useEffectiveNitrogen`, the supply by grazing is multiplied by 0.45, the working coefficient for manure of grazing animals produced on a farm with grazing (RVO, Tabel 9 Werkzame stikstof landbouwgrond). The nitrate leaching keeps using the total nitrogen.
 - **No double counting:** when a harvest of the grassland is recorded during a grazing, the removal of that grazing is not counted; the excreta still count.
 - **Planned grazing:** days after the current date count and are reported separately as `planned`.
-- **Skipped grazings:** grazings without a field or hours, on a field without grassland, or of an animal category without values get no terms and are listed in `grazing.incompleteRecords` of the field, with flags for missing data and a warning when the grass eaten exceeds the estimated grass on offer.
+- **Skipped grazings:** a grazing without a field gets no terms and appears in the `grazing.incompleteRecords` of no field, as the grazings are collected per field. Grazings on a field but without hours, on a field without grassland, or of an animal category without values get no terms and are listed in `grazing.incompleteRecords` of that field. The field also gets flags for missing data and a warning when the grass eaten exceeds the estimated grass on offer.
 
 ## 4. Field and Farm Level Balance
 

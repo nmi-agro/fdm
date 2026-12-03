@@ -1,4 +1,5 @@
 import Decimal from "decimal.js"
+import type { FieldGrazingInput } from "./input"
 import type {
   GrazingBalanceInfo,
   GrazingBalanceTerm,
@@ -38,6 +39,44 @@ export function toGrazingBalanceTerm(
       planned: item.planned.times(factor),
     })),
   }
+}
+
+/**
+ * The grass analyses of a field for the grazing terms: the analyses of its grassland harvests in the
+ * field input (the timeframe of the balance), together with those of the grazing input, which also
+ * covers the years before the timeframe. The grazing calculation picks the most recent one on or
+ * before the start of each grazing.
+ *
+ * @param harvests - The harvests of the grassland cultivations of the field in the timeframe.
+ * @param grazing - The grazing input of the field.
+ * @returns The analysed grass contents with their dates.
+ */
+export function collectGrassAnalyses(
+  harvests: {
+    b_lu_harvest_date: Date
+    harvestable: {
+      harvestable_analyses: {
+        b_lu_n_harvestable?: number | null
+        b_lu_p_harvestable?: number | null
+      }[]
+    }
+  }[],
+  grazing: FieldGrazingInput | undefined,
+): { date: Date; b_lu_n_harvestable: number | null; b_lu_p_harvestable: number | null }[] {
+  return [
+    ...harvests.flatMap((harvest) =>
+      harvest.harvestable.harvestable_analyses.map((analysis) => ({
+        date: new Date(harvest.b_lu_harvest_date),
+        b_lu_n_harvestable: analysis.b_lu_n_harvestable ?? null,
+        b_lu_p_harvestable: analysis.b_lu_p_harvestable ?? null,
+      })),
+    ),
+    ...(grazing?.grassAnalyses ?? []).map((analysis) => ({
+      date: new Date(analysis.date),
+      b_lu_n_harvestable: analysis.b_lu_n_harvestable,
+      b_lu_p_harvestable: analysis.b_lu_p_harvestable,
+    })),
+  ]
 }
 
 /**

@@ -1,9 +1,14 @@
-import type { FdmType, PrincipalId, Timeframe } from "@nmi-agro/fdm-core"
+import type { Cultivation, FdmType, Harvest, PrincipalId, Timeframe } from "@nmi-agro/fdm-core"
 import {
   getAnimalAssignmentsForFarm,
+  getCultivations,
+  getCultivationsForFarm,
   getGrazingForFarm,
+  getHarvests,
+  getHarvestsForFarm,
   getHerdsForFarmInPeriod,
 } from "@nmi-agro/fdm-core"
+import { subYears } from "date-fns"
 import type { GrazingBalanceGrazing, GrazingBalanceHerd } from "./types"
 
 /**
@@ -20,7 +25,31 @@ export interface FieldGrazingInput {
    * planned. It is part of the input, so that a cached balance is recalculated on a new day.
    */
   today: Date
+  /**
+   * Optional: the analysed grass contents of the grassland harvests of the field, from the
+   * timeframe and the {@link GRASS_ANALYSIS_LOOKBACK_YEARS} years before it. An analysis of an
+   * earlier year counts when management and weather are similar; the most recent one on or before
+   * the start of a grazing is used.
+   */
+  grassAnalyses?: GrazingFieldGrassAnalysis[]
 }
+
+/** The analysed grass contents of a grassland harvest of a field. */
+export interface GrazingFieldGrassAnalysis {
+  b_id: string
+  /** Date of the harvest. */
+  date: Date
+  /** N content of the grass (g N / kg DM). */
+  b_lu_n_harvestable: number | null
+  /** P content of the grass (g P₂O₅ / kg DM). */
+  b_lu_p_harvestable: number | null
+}
+
+/**
+ * The number of years before the timeframe in which the input collection looks for grass analyses
+ * of a grazed field, as for the long-term phosphate balance.
+ */
+export const GRASS_ANALYSIS_LOOKBACK_YEARS = 4
 
 /**
  * The grazing of all fields of a farm; see {@link selectGrazingInputForField}.
@@ -45,8 +74,31 @@ export function getGrazingToday(now: Date = new Date()): Date {
 }
 
 /**
+ * The last moment of the calendar day in the Netherlands that contains `date`: 1 ms before the next
+ * Dutch midnight. `calculateGrazingTerms` counts whole Dutch days, so the queries for its input
+ * should include the whole last day of the timeframe.
+ */
+export function getEndOfDutchDay(date: Date): Date {
+  const day = dutchDayFormat.format(date)
+  const nextUtcMidnight = Date.parse(`${day}T00:00:00.000Z`) + 86_400_000
+  // The Netherlands is 1 (winter) or 2 (summer) hours ahead of UTC
+  for (const offsetHours of [1, 2]) {
+    const nextDutchMidnight = nextUtcMidnight - offsetHours * 3_600_000
+    if (
+      dutchDayFormat.format(new Date(nextDutchMidnight)) !== day &&
+      dutchDayFormat.format(new Date(nextDutchMidnight - 1)) === day
+    ) {
+      return new Date(nextDutchMidnight - 1)
+    }
+  }
+  return new Date(nextUtcMidnight - 1)
+}
+
+/**
  * Collects the grazings of a farm that overlap a timeframe, with the herds that grazed and their
- * number of animals over time (one period with count 1 per herd assignment of an animal).
+ * number of animals over time (one period with count 1 per herd assignment of an animal), and the
+ * grass analyses of the grazed fields from the timeframe and the
+ * {@link GRASS_ANALYSIS_LOOKBACK_YEARS} years before it.
  *
  * Call it inside the transaction of the balance input collection.
  *
@@ -69,7 +121,8 @@ export async function collectGrazingInputForFarm(
   if (!timeframe.start || !timeframe.end) {
     return { grazings: [], herds: [], today }
   }
-  const period = { start: timeframe.start, end: timeframe.end }
+  // All three queries include the whole last Dutch day of the timeframe, as the calculation does
+  const period = { start: timeframe.start, end: getEndOfDutchDay(timeframe.end) }
 
   const grazingRows = (
     (await getGrazingForFarm(fdm, principal_id, b_id_farm, period)) ?? []
@@ -78,9 +131,18 @@ export async function collectGrazingInputForFarm(
     return { grazings: [], herds: [], today }
   }
 
-  const [herdRows, assignments] = await Promise.all([
+  // Grass analyses may come from earlier years: also look back before the timeframe
+  const analysisPeriod = {
+    start: subYears(period.start, GRASS_ANALYSIS_LOOKBACK_YEARS),
+    end: period.end,
+  }
+  const grazedFieldIds = new Set(
+    grazingRows.map((g) => g.b_id).filter((id): id is string => id != null),
+  )
+  const [herdRows, assignments, grassHarvests] = await Promise.all([
     getHerdsForFarmInPeriod(fdm, principal_id, b_id_farm, period),
     getAnimalAssignmentsForFarm(fdm, principal_id, b_id_farm, period),
+    readGrassHarvests(fdm, principal_id, b_id_farm, grazedFieldIds, analysisPeriod, b_id),
   ])
 
   const grazings: GrazingBalanceGrazing[] = grazingRows.map((g) => ({
@@ -105,7 +167,61 @@ export async function collectGrazingInputForFarm(
         .map((a) => ({ start: a.l_assigning_start, end: a.l_assigning_end, count: 1 })),
     }))
 
-  return { grazings, herds, today }
+  // The analyses of the harvests of the grassland cultivations of the grazed fields
+  const grassAnalyses: GrazingFieldGrassAnalysis[] = []
+  for (const { b_id: fieldId, harvests } of grassHarvests) {
+    for (const harvest of harvests) {
+      if (!harvest.b_lu_harvest_date) continue
+      for (const analysis of harvest.harvestable?.harvestable_analyses ?? []) {
+        if (analysis.b_lu_n_harvestable == null && analysis.b_lu_p_harvestable == null) continue
+        grassAnalyses.push({
+          b_id: fieldId,
+          date: harvest.b_lu_harvest_date,
+          b_lu_n_harvestable: analysis.b_lu_n_harvestable ?? null,
+          b_lu_p_harvestable: analysis.b_lu_p_harvestable ?? null,
+        })
+      }
+    }
+  }
+
+  return { grazings, herds, today, ...(grassAnalyses.length > 0 ? { grassAnalyses } : {}) }
+}
+
+/**
+ * Reads the harvests of the grassland cultivations of the grazed fields in a period, for their
+ * grass analyses. For one field (`b_id`) it reads only that field and its grassland cultivations;
+ * for a farm it reads all cultivations and harvests of the farm once, which costs fewer queries than
+ * reading per grazed field.
+ */
+async function readGrassHarvests(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farm: string,
+  grazedFieldIds: Set<string>,
+  period: { start: Date; end: Date },
+  b_id?: string,
+): Promise<{ b_id: string; harvests: Harvest[] }[]> {
+  if (grazedFieldIds.size === 0) return []
+  const isGrass = (cultivation: Cultivation) => cultivation.b_lu_croprotation === "grass"
+
+  if (b_id !== undefined) {
+    const cultivations = (await getCultivations(fdm, principal_id, b_id, period)).filter(isGrass)
+    const harvests = await Promise.all(
+      cultivations.map((cultivation) => getHarvests(fdm, principal_id, cultivation.b_lu, period)),
+    )
+    return [{ b_id, harvests: harvests.flat() }]
+  }
+
+  const [cultivationsByField, harvestsByCultivation] = await Promise.all([
+    getCultivationsForFarm(fdm, principal_id, b_id_farm, period),
+    getHarvestsForFarm(fdm, principal_id, b_id_farm, period),
+  ])
+  return [...grazedFieldIds].map((fieldId) => ({
+    b_id: fieldId,
+    harvests: (cultivationsByField.get(fieldId) ?? [])
+      .filter(isGrass)
+      .flatMap((cultivation) => harvestsByCultivation.get(cultivation.b_lu) ?? []),
+  }))
 }
 
 /**
@@ -132,9 +248,11 @@ export function selectGrazingInputForField(
   )
   if (grazings.length === 0) return undefined
   const herdIds = new Set(grazings.map((g) => g.l_id_herd))
+  const grassAnalyses = farm.grassAnalyses?.filter((a) => a.b_id === b_id)
   return {
     grazings,
     herds: farm.herds.filter((h) => herdIds.has(h.l_id_herd)),
     today: farm.today,
+    ...(grassAnalyses && grassAnalyses.length > 0 ? { grassAnalyses } : {}),
   }
 }

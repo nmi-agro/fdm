@@ -1,6 +1,7 @@
 import type { GrazingBalanceInfo, GrazingBalanceTerm } from "../shared/grazing/types"
 import type { PhosphateCultivationDetail, PhosphateFieldInput } from "./types"
 import {
+  collectGrassAnalyses,
   createEmptyGrazingBalanceTerm,
   toGrazingBalanceInfo,
   toGrazingBalanceTerm,
@@ -26,8 +27,9 @@ export interface PhosphateGrazing {
  *
  * The field is grassland when one of its cultivations has crop rotation `grass`. The P content of
  * the grass is the most recent analysis of a harvest of a grassland cultivation on or before the
- * start of a grazing, else the catalogue value of the grassland cultivation at the start of that
- * grazing. A harvest of a grassland cultivation during a grazing skips the removal of that grazing,
+ * start of a grazing, also from the years before the timeframe (`grazing.grassAnalyses`), else the
+ * catalogue value of the grassland cultivation at the start of that grazing. Only harvests in the
+ * timeframe are checked for double counting: a harvest of a grassland cultivation during a grazing skips the removal of that grazing,
  * so the grass is not counted twice.
  *
  * @param fieldInput - The field input, with `grazing` collected by the input collection.
@@ -71,12 +73,8 @@ export function calculatePhosphateGrazing(
           end: c.b_lu_end ? new Date(c.b_lu_end) : null,
           b_lu_p_harvestable: cultivationDetails.get(c.b_lu_catalogue)?.b_lu_p_harvestable ?? null,
         })),
-        grassAnalyses: grassHarvests.flatMap((harvest) =>
-          harvest.harvestable.harvestable_analyses.map((analysis) => ({
-            date: new Date(harvest.b_lu_harvest_date),
-            b_lu_p_harvestable: analysis.b_lu_p_harvestable,
-          })),
-        ),
+        // Analyses of the timeframe and, from the grazing input, of the years before it
+        grassAnalyses: collectGrassAnalyses(grassHarvests, grazing),
         harvestDates: grassHarvests.map((h) => new Date(h.b_lu_harvest_date)),
       },
     ],
