@@ -65,6 +65,7 @@ describe("request and operation spans", () => {
       "http.route": "/farms/:b_id_farm",
       "http.response.status_code": 200,
       "enduser.id": "user-1",
+      posthogDistinctId: "user-1",
       "fdm.channel": "api",
       "fdm.operation": "getFarm",
       "fdm.farm.id": "Bq7HcM9dRtWk8nPz",
@@ -78,6 +79,7 @@ describe("request and operation spans", () => {
       "fdm.operation": "getFarm",
       "fdm.channel": "api",
       "enduser.id": "user-1",
+      posthogDistinctId: "user-1",
       "fdm.outcome": "ok",
     })
   })

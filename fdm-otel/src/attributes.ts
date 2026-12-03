@@ -13,6 +13,17 @@ export const ATTR = {
   PRINCIPAL_ID: "enduser.id",
   /** The authentication session of the browser (fdm-app only). */
   SESSION_ID: "session.id",
+  /**
+   * The principal as PostHog's distinct id, which FDM identifies users by in PostHog. PostHog
+   * links a trace to a person through this attribute.
+   */
+  POSTHOG_DISTINCT_ID: "posthogDistinctId",
+  /**
+   * The PostHog session of the browser (fdm-app only), from the `X-POSTHOG-SESSION-ID` header
+   * that posthog-js adds to the app's own requests. PostHog links a trace to a session replay
+   * through this attribute.
+   */
+  POSTHOG_SESSION_ID: "sessionId",
   /** React Router route id of a loader, action or middleware. */
   ROUTE_ID: "fdm.route.id",
   /** Matched route pattern, such as `/farm/:b_id_farm/:calendar/field`. */
@@ -107,7 +118,20 @@ const VALUE_PATTERNS: ReadonlyMap<string, RegExp> = new Map([
   [ATTR.FARM_ID, /^[6-9BCDFGHJKLMNPQRTWbcdfghjkmnpqrtwza]{16}$/],
   // A calendar year or `all`
   [ATTR.CALENDAR, /^(?:\d{4}|all)$/],
+  // A session id as posthog-js makes it: a UUID
+  [ATTR.POSTHOG_SESSION_ID, /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i],
 ])
+
+/**
+ * The attributes that identify the principal of a request: `enduser.id`, and the same id as
+ * `posthogDistinctId`, so that PostHog can link the trace to the person.
+ *
+ * @param principalId - The id of the principal (user) on whose behalf the request runs.
+ * @returns The attributes to set on a span.
+ */
+export function principalAttributes(principalId: string): Record<string, string> {
+  return { [ATTR.PRINCIPAL_ID]: principalId, [ATTR.POSTHOG_DISTINCT_ID]: principalId }
+}
 
 /**
  * Returns the attributes whose keys are in {@link ALLOWED_ATTRIBUTES}. The farm id and calendar

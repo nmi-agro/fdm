@@ -17,6 +17,9 @@ import {
 
 type Params = Readonly<Record<string, string | undefined>>
 
+/** Header in which posthog-js sends its session id (option `tracing_headers`). */
+const POSTHOG_SESSION_HEADER = "x-posthog-session-id"
+
 /** Route parameters that are recorded on spans. Other parameters are not. */
 function paramAttributes(params: Params | undefined): Attributes {
   return {
@@ -46,7 +49,9 @@ function recordResult(span: Span, result: InstrumentationHandlerResult): void {
  * It opens a request span (kind `SERVER`) per request, named after the method and the matched
  * route pattern, continuing a trace parent from the request headers. Each loader, action and
  * middleware gets a child span named after its route id. The farm id and calendar from the route
- * parameters are set on both. While telemetry is off, the spans are no-ops.
+ * parameters are set on both. The request span also gets the PostHog session id from the
+ * `X-POSTHOG-SESSION-ID` header, when the browser sends one. While telemetry is off, the spans
+ * are no-ops.
  *
  * @returns The instrumentation.
  */
@@ -59,9 +64,16 @@ export function createReactRouterInstrumentation(): ServerInstrumentation {
             get: (carrier, key) => carrier.get(key) ?? undefined,
             keys: () => [],
           })
+          // posthog-js sends its session id on the app's own fetches (`tracing_headers`), which
+          // links the trace to the session replay; the exporter drops a value that is no UUID
+          const posthogSessionId = request.headers.get(POSTHOG_SESSION_HEADER)
           await withRequestSpan(
             request.method,
-            { "http.request.method": request.method, [ATTR.CHANNEL]: "app" },
+            {
+              "http.request.method": request.method,
+              [ATTR.CHANNEL]: "app",
+              ...(posthogSessionId ? { [ATTR.POSTHOG_SESSION_ID]: posthogSessionId } : {}),
+            },
             parent,
             async (span) => {
               const result = await handle()

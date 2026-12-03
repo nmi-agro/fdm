@@ -4,6 +4,7 @@ import {
   ATTR,
   getTracer,
   outcomeOfStatus,
+  principalAttributes,
   recordError,
   setRequestAttributes,
 } from "@nmi-agro/fdm-otel"
@@ -110,7 +111,7 @@ export function defineOperation<I extends z.ZodType, O extends z.ZodType, S>(
           attributes: {
             [ATTR.OPERATION]: name,
             [ATTR.CHANNEL]: ctx.principal.channel,
-            [ATTR.PRINCIPAL_ID]: ctx.principal.userId,
+            ...principalAttributes(ctx.principal.userId),
             [ATTR.FARM_ID]: b_id_farm,
           },
         },

@@ -90,12 +90,16 @@ describe("initTelemetry", () => {
     expect(exporter.getFinishedSpans()[0].resource.attributes["service.name"]).toBe("shared")
   })
 
-  it("sends spans to the endpoint and with the headers of the given environment", async () => {
-    const received: { url?: string; key?: string | string[] }[] = []
+  it("sends spans as protobuf to the endpoint, with the headers of the given environment", async () => {
+    const received: { url?: string; key?: string | string[]; type?: string }[] = []
     const server = createServer((req, res) => {
-      received.push({ url: req.url, key: req.headers["x-sink-key"] })
+      received.push({
+        url: req.url,
+        key: req.headers["x-sink-key"],
+        type: req.headers["content-type"],
+      })
       req.resume()
-      req.on("end", () => res.writeHead(200, { "content-type": "application/json" }).end("{}"))
+      req.on("end", () => res.writeHead(200, { "content-type": "application/x-protobuf" }).end())
     })
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
     const { port } = server.address() as AddressInfo
@@ -109,7 +113,10 @@ describe("initTelemetry", () => {
       })
       trace.getTracer("test").startSpan("work").end()
       await telemetry?.flush()
-      expect(received).toEqual([{ url: "/v1/traces", key: "sink-b" }])
+      // Protobuf, as most sinks accept and some (such as PostHog) require
+      expect(received).toEqual([
+        { url: "/v1/traces", key: "sink-b", type: "application/x-protobuf" },
+      ])
     } finally {
       await telemetry?.shutdown()
       telemetry = undefined
