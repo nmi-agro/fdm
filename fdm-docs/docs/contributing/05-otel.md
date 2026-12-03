@@ -1,6 +1,6 @@
 ---
-title: Tracing and metrics with OpenTelemetry
-sidebar_label: Tracing and metrics
+title: "OpenTelemetry: tracing and metrics"
+sidebar_label: OpenTelemetry
 ---
 
 fdm-app, fdm-api and fdm-mcp can send traces and metrics over OpenTelemetry (OTLP/HTTP) to a sink of your choice. A trace shows one request from start to end: the route or operation, the loaders and calculations it ran, each database query with its waiting time, and calls to other services. Metrics show the same over time, for every request: durations, error rates, queries per request, cache hits and the load of the Node.js process. Both are off unless you configure an endpoint, and each can be on without the other.
@@ -42,17 +42,20 @@ Jaeger shows no metrics. To see them locally, run an OpenTelemetry Collector wit
 
 ## Production
 
-Set the variables where the service gets the rest of its production environment:
+Set the variables where the service gets the rest of its production environment. Traces and metrics each need their own endpoint; leave one empty to keep that signal off.
 
-| Variable                             | Production value                                                                                                                                                       |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | The OTLP/HTTP traces URL of the sink, usually ending in `/v1/traces`. For a sink without OTLP/HTTP, the URL of an OpenTelemetry Collector that forwards to it.         |
-| `OTEL_EXPORTER_OTLP_TRACES_HEADERS`  | The key of the sink, such as `x-api-key=…` or `Authorization=Bearer%20…` (encode a space as `%20`). Keep it in a secret store, not in a committed file.                |
-| `OTEL_SERVICE_NAME`                  | Leave empty: the services report as `fdm-app`, `fdm-api` and `fdm-mcp`.                                                                                                |
-| `OTEL_TRACES_SAMPLER_ARG`            | The share of traces to keep. `1` keeps every trace; lower it, for example to `0.2`, when the volume or cost of the sink grows. Use the same value for all services.    |
-| `OTEL_RESOURCE_ATTRIBUTES`           | Optional. The environment is taken from `NODE_ENV`, so a staging deploy also reports `production`; set `deployment.environment.name=staging` there to tell them apart. |
-
-For metrics, set `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_METRICS_HEADERS` in the same way. Keep `OTEL_METRIC_EXPORT_INTERVAL` at its default of 60 s unless the sink asks otherwise. Some sinks want the change since the last export instead of running totals; set `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta` for those. Metrics count every request, whatever `OTEL_TRACES_SAMPLER_ARG` is.
+| Variable                                                       | Production value                                                                                                                                                                                                         |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`                           | The OTLP/HTTP traces URL of the sink, usually ending in `/v1/traces`. For a sink without OTLP/HTTP, the URL of an OpenTelemetry Collector that forwards to it.                                                           |
+| `OTEL_EXPORTER_OTLP_TRACES_HEADERS`                            | The key of the sink, such as `x-api-key=…` or `Authorization=Bearer%20…` (encode a space as `%20`). Keep it in a secret store, not in a committed file.                                                                  |
+| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`                          | The OTLP/HTTP metrics URL of the sink, usually ending in `/v1/metrics`.                                                                                                                                                  |
+| `OTEL_EXPORTER_OTLP_METRICS_HEADERS`                           | The key of the metrics sink, in the same form as for traces.                                                                                                                                                             |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` | Optional, instead of the four above when traces and metrics go to the same sink: the base URL, to which `/v1/traces` and `/v1/metrics` are appended, and its key.                                                        |
+| `OTEL_SERVICE_NAME`                                            | Leave empty: the services report as `fdm-app`, `fdm-api` and `fdm-mcp`.                                                                                                                                                  |
+| `OTEL_TRACES_SAMPLER_ARG`                                      | The share of traces to keep. `1` keeps every trace; lower it, for example to `0.2`, when the volume or cost of the sink grows. Use the same value for all services. Metrics count every request, whatever this value is. |
+| `OTEL_METRIC_EXPORT_INTERVAL`                                  | Leave empty: metrics are sent every 60 s. Set it in milliseconds only if the sink asks for another interval.                                                                                                             |
+| `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`            | Leave empty: metrics are sent as running totals (`cumulative`). Set `delta`, the change since the last export, only for a sink that asks for it.                                                                         |
+| `OTEL_RESOURCE_ATTRIBUTES`                                     | Optional. The environment is taken from `NODE_ENV`, so a staging deploy also reports `production`; set `deployment.environment.name=staging` there to tell them apart.                                                   |
 
 A trace that comes in from another service keeps that service's sampling decision, so a call from fdm-app to fdm-api stays one complete trace. The version of the service is taken from `SENTRY_RELEASE`, or the package version when that is not set.
 
@@ -60,11 +63,13 @@ After a deploy, check the log for `[telemetry] Tracing enabled for <service> (OT
 
 Traces hold no names, e-mail addresses or field data, but they do hold the user and session id and farm ids. These ids are pseudonymous personal data under the GDPR. Choose a sink that fits that: hosted in the EU, with a data processing agreement and a retention period you have set. Metrics hold no ids at all.
 
-### Send traces to PostHog
+### Send traces and metrics to PostHog
 
 PostHog accepts OTLP/HTTP traces. Set the endpoint to `https://eu.i.posthog.com/i/v1/traces` (EU cloud) and the headers to `Authorization=Bearer%20<project token>`, with the project token (`phc_…`) of the same PostHog project that fdm-app sends its events to. That token is public (the browser sends it too), so a plain environment variable is fine for it; it only allows sending data. PostHog then links each span to the person through `posthogDistinctId` and, for requests from the browser, to the session replay through `sessionId`. fdm-app sends the PostHog session id only on its client-side requests (navigations and form submits after the first page load), so the first page load of a visit is not linked to a replay.
 
-PostHog also takes OTLP/HTTP metrics, at `/i/v1/metrics` with the same token: set `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` to `https://eu.i.posthog.com/i/v1/metrics` and the metrics headers as for traces. Or set `OTEL_EXPORTER_OTLP_ENDPOINT=https://eu.i.posthog.com/i` and `OTEL_EXPORTER_OTLP_HEADERS` once for both. PostHog Metrics is in alpha: the endpoint may still change and metrics are kept for 30 days. Check the endpoint in the PostHog documentation before you set it.
+PostHog also takes OTLP/HTTP metrics, at `/i/v1/metrics` with the same token: set `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` to `https://eu.i.posthog.com/i/v1/metrics` and the metrics headers as for traces. Or set `OTEL_EXPORTER_OTLP_ENDPOINT=https://eu.i.posthog.com/i` and `OTEL_EXPORTER_OTLP_HEADERS` once for both. PostHog Metrics is in alpha: the endpoint may still change and metrics are kept for 30 days. Turn it on in PostHog first, and check the endpoint in the PostHog documentation before you set it.
+
+PostHog also offers a metrics agent (`posthog/metrics-agent`), configured with `POSTHOG_API_KEY` and `SCRAPE_TARGETS`. That agent scrapes Prometheus endpoints, which these services don't serve, so it is not needed here: the services push OTLP themselves, and the same project token goes in the `Authorization` header instead.
 
 ## What a trace holds
 
