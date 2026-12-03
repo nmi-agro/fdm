@@ -2,6 +2,7 @@ import { defineConfig } from "vitest/config"
 
 export default defineConfig({
   test: {
+    globalSetup: "./src/setup-test.ts",
     maxWorkers: 1,
     coverage: {
       provider: "v8",
@@ -10,6 +11,7 @@ export default defineConfig({
         "**/node_modules/**",
         "**/dist/**",
         "**/turbo**",
+        "**/setup-test.ts",
         "**/global-setup.ts",
         "**.d.ts",
         "*.config.ts",

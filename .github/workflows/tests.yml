@@ -652,6 +652,21 @@ jobs:
     # Docker Hub image that `container-job` executes in
     container: node:${{ matrix.node-version }}-bookworm-slim
 
+    # Service containers to run with `container-job`
+    services:
+      postgres:
+        # Docker Hub image with postgis extension
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        # Set health checks to wait until postgres has started
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       # Include dependencies for codecov
       - name: Install system dependencies
@@ -685,6 +700,12 @@ jobs:
 
       - name: Run tests with coverage
         run: pnpm turbo run test-coverage --filter=@nmi-agro/fdm-import-export
+        env:
+          POSTGRES_HOST: postgres
+          POSTGRES_PORT: 5432
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
 
       - name: fdm-import-export - Upload results to Codecov
         uses: codecov/codecov-action@v7

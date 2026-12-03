@@ -1167,12 +1167,18 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@dotenvx/dotenvx':
+        specifier: 'catalog:'
+        version: 2.38.2
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.2(vitest@5.1.2)
+      postgres:
+        specifier: ^4.1.1
+        version: 4.1.1
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(tsrs@7.1.0-beta.tsrs6)(tsx@4.23.15)(typescript@7.0.2)

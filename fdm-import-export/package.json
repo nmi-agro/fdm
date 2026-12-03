@@ -34,14 +34,15 @@
     "registry": "https://npm.pkg.github.com"
   },
   "scripts": {
-    "coverage": "vitest run --coverage",
+    "coverage": "dotenvx run -- vitest run --coverage",
     "document": "typedoc",
+    "dotenvx": "dotenvx",
     "build": "tsdown",
     "check-types": "tsc --noEmit",
     "preinstall": "npx only-allow pnpm",
-    "test": "vitest run",
-    "test-coverage": "vitest run --coverage",
-    "watch": "vitest"
+    "test": "dotenvx run -- vitest run",
+    "test-coverage": "dotenvx run -- vitest run --coverage",
+    "watch": "dotenvx run -- vitest"
   },
   "dependencies": {
     "@nmi-agro/fdm-core": "workspace:^",
@@ -58,9 +59,11 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@dotenvx/dotenvx": "catalog:",
     "@nmi-agro/fdm-core": "workspace:*",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "postgres": "^4.1.1",
     "tsdown": "catalog:",
     "typedoc": "catalog:",
     "typescript": "catalog:",

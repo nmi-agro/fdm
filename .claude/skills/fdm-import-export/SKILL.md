@@ -96,13 +96,13 @@ Errors are `BaseError` subclasses from `makeError(status, code, description)` in
 
 ## Tests
 
-`cd fdm-import-export && pnpm exec vitest run` (no database). Type check with `pnpm exec tsc --noEmit`.
+`cd fdm-import-export && pnpm test` (needs PostgreSQL + PostGIS via `.env`, see `.env.example`; `src/setup-test.ts` migrates it). Type check with `pnpm exec tsc --noEmit`.
 
 - The service client is mocked: `vi.mock("./legacy-service-client")` replaces `legacyExportServiceClient.request`, and responses are `Response.json(...)`. Use `Response` objects with a status and a content type to cover 404, other statuses, non-JSON and schema mismatches.
-- fdm-core is mocked (`vi.mock("@nmi-agro/fdm-core", …)`) so the package never needs the real functions or a database. `import.test.ts` gives `fdm` a `transaction` mock that hands out a separate `tx` and asserts that every call receives `tx`, and that nothing is "committed" after an error. `validation.test.ts` keeps the real `toKgPerHa` and mocks only the catalogue getters.
+- fdm-core is **real**; don't mock it. Tests run on the test database with the helpers of `src/test-utils.ts` (`createTestFdm`, `createTestUser`, `createTestOrganization`, `seedCatalogues`, `createFarmWithFertilizers`). `import.test.ts` asserts through the fdm-core getters and checks rollback by looking for the farm afterwards. `validation.test.ts` uses real catalogue codes (`nl_265`, `nl_2025`, `BAAT002`, `rvo_100`) and the synthetic `bln_TEST*` measures. The database is shared between test files, so give each test that needs a clean state its own user.
+- **Exceptions**: provoke a real failure where one exists (an unknown catalogue code, a harvest before the cultivation, a `null` required argument). Mock the database (`vi.spyOn(fdm, "transaction")`) only when no constraint can be violated, such as a failing lookup or connection.
 - Build steps with a small factory (`step("addCultivation", { … })`) with defaults, and override one argument per test.
 - Cover each validator for: the valid case, each warning, steps that are already `invalid`, other step types untouched, and that the input is not mutated.
-- These tests don't prove rollback on real PostgreSQL. A change to the transaction handling needs a check against a database.
 
 ## Anti-patterns
 

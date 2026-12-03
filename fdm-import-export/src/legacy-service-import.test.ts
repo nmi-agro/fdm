@@ -1,8 +1,9 @@
-import { FdmType, getPrincipals } from "@nmi-agro/fdm-core"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import type { FdmType } from "@nmi-agro/fdm-core"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import z from "zod"
 import { endpoint, legacyExportServiceClient } from "./legacy-service-client"
 import { ExportFarmResponseSchema, importLegacyFarmOfUser } from "./legacy-service-import"
+import { createTestFdm, createTestOrganization, createTestUser } from "./test-utils"
 
 vi.mock("./legacy-service-client", async (importActual) => {
   return {
@@ -11,13 +12,15 @@ vi.mock("./legacy-service-client", async (importActual) => {
   }
 })
 
-vi.mock("@nmi-agro/fdm-core", () => {
-  return {
-    getPrincipals: vi.fn(),
-  }
-})
+let fdm: FdmType
+let user: Awaited<ReturnType<typeof createTestUser>>
+let organization_id: string
 
-const mockFdm = {} as FdmType
+beforeAll(async () => {
+  fdm = createTestFdm()
+  user = await createTestUser(fdm)
+  organization_id = await createTestOrganization(fdm)
+})
 
 const mockExportData: z.infer<typeof ExportFarmResponseSchema> = {
   stats: {
@@ -123,9 +126,6 @@ const mockExportData: z.infer<typeof ExportFarmResponseSchema> = {
 describe("importLegacyFarmOfUser", () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.mocked(getPrincipals).mockResolvedValue(
-      new Map([["user-1", { id: "user-1", type: "user", email: "test@example.com" }]]) as any,
-    )
   })
 
   it("should call the endpoint with the user's email address and principal_id", async () => {
@@ -133,26 +133,19 @@ describe("importLegacyFarmOfUser", () => {
       Response.json(mockExportData),
     )
 
-    vi.mocked(getPrincipals).mockResolvedValueOnce(
-      new Map([["user-1", { id: "user-1", type: "user", email: "test@example.com" }]]) as any,
-    )
-
-    await expect(importLegacyFarmOfUser(mockFdm, "user-1")).resolves.toEqual(mockExportData)
-    expect(getPrincipals).toHaveBeenCalledWith(mockFdm, ["user-1"])
+    await expect(importLegacyFarmOfUser(fdm, user.principal_id)).resolves.toEqual(mockExportData)
     expect(legacyExportServiceClient.request).toHaveBeenCalledWith(
       endpoint("/farms/export"),
       expect.anything(),
     )
     const formData = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1]?.body as FormData
     expect(formData).toBeInstanceOf(FormData)
-    expect(formData.get("email")).toBe("test@example.com")
-    expect(formData.get("principal_id")).toBe("user-1")
+    expect(formData.get("email")).toBe(user.email)
+    expect(formData.get("principal_id")).toBe(user.principal_id)
   })
 
   it("should throw principal_not_found and not call the endpoint for an unknown principal", async () => {
-    vi.mocked(getPrincipals).mockResolvedValueOnce(new Map())
-
-    await expect(importLegacyFarmOfUser(mockFdm, "user-1")).rejects.toMatchObject({
+    await expect(importLegacyFarmOfUser(fdm, "unknown-principal")).rejects.toMatchObject({
       code: "principal_not_found",
       status: 400,
     })
@@ -160,11 +153,7 @@ describe("importLegacyFarmOfUser", () => {
   })
 
   it("should throw organization_not_allowed and not call the endpoint for an organization", async () => {
-    vi.mocked(getPrincipals).mockResolvedValueOnce(
-      new Map([["org-1", { id: "org-1", type: "organization" }]]) as any,
-    )
-
-    await expect(importLegacyFarmOfUser(mockFdm, "org-1")).rejects.toMatchObject({
+    await expect(importLegacyFarmOfUser(fdm, organization_id)).rejects.toMatchObject({
       code: "organization_not_allowed",
       status: 400,
     })
@@ -172,14 +161,14 @@ describe("importLegacyFarmOfUser", () => {
   })
 
   it("should wrap a failing principal lookup", async () => {
-    const dbError = new Error("db down")
-    vi.mocked(getPrincipals).mockRejectedValueOnce(dbError)
+    // A lookup has no constraint to violate, so the database itself fails.
+    const transaction = vi.spyOn(fdm, "transaction").mockRejectedValueOnce(new Error("db down"))
 
-    await expect(importLegacyFarmOfUser(mockFdm, "user-1")).rejects.toMatchObject({
+    await expect(importLegacyFarmOfUser(fdm, user.principal_id)).rejects.toMatchObject({
       message: "Exception for importLegacyFarmOfUser",
       code: "unknown_error",
-      cause: dbError,
     })
+    transaction.mockRestore()
   })
 
   it("should send the bearer token", async () => {
@@ -188,7 +177,7 @@ describe("importLegacyFarmOfUser", () => {
       Response.json(mockExportData),
     )
 
-    await importLegacyFarmOfUser(mockFdm, "user-1")
+    await importLegacyFarmOfUser(fdm, user.principal_id)
 
     const init = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1] as RequestInit
     expect(init.headers).toMatchObject({ Authorization: "Bearer secret-token" })
@@ -200,7 +189,7 @@ describe("importLegacyFarmOfUser", () => {
       Response.json(mockExportData),
     )
 
-    await importLegacyFarmOfUser(mockFdm, "user-1")
+    await importLegacyFarmOfUser(fdm, user.principal_id)
 
     const init = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1] as RequestInit
     expect(Object.keys(init.headers ?? {}).some((k) => k.toLowerCase() === "authorization")).toBe(
@@ -212,7 +201,7 @@ describe("importLegacyFarmOfUser", () => {
     const empty = { ...mockExportData, steps: [], invitationSuggestions: [] }
     vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(Response.json(empty))
 
-    await expect(importLegacyFarmOfUser(mockFdm, "user-1")).resolves.toEqual(empty)
+    await expect(importLegacyFarmOfUser(fdm, user.principal_id)).resolves.toEqual(empty)
   })
 
   it("should throw legacy_farm_not_found on a 404 response", async () => {
@@ -220,7 +209,7 @@ describe("importLegacyFarmOfUser", () => {
       new Response(null, { status: 404 }),
     )
 
-    await expect(importLegacyFarmOfUser(mockFdm, "user-1")).rejects.toMatchObject({
+    await expect(importLegacyFarmOfUser(fdm, user.principal_id)).rejects.toMatchObject({
       code: "legacy_farm_not_found",
       status: 400,
     })
@@ -238,7 +227,7 @@ describe("importLegacyFarmOfUser", () => {
       new Response(null, { status }),
     )
 
-    await expect(importLegacyFarmOfUser(mockFdm, "user-1")).rejects.toMatchObject({
+    await expect(importLegacyFarmOfUser(fdm, user.principal_id)).rejects.toMatchObject({
       code,
       status,
     })
@@ -249,7 +238,7 @@ describe("importLegacyFarmOfUser", () => {
       new Response("<html></html>", { headers: { "Content-Type": "text/html" } }),
     )
 
-    await expect(importLegacyFarmOfUser(mockFdm, "user-1")).rejects.toMatchObject({
+    await expect(importLegacyFarmOfUser(fdm, user.principal_id)).rejects.toMatchObject({
       code: "invalid_backend_response",
       status: 500,
     })
@@ -260,7 +249,7 @@ describe("importLegacyFarmOfUser", () => {
       new Response("{not json", { headers: { "Content-Type": "application/json" } }),
     )
 
-    await expect(importLegacyFarmOfUser(mockFdm, "user-1")).rejects.toMatchObject({
+    await expect(importLegacyFarmOfUser(fdm, user.principal_id)).rejects.toMatchObject({
       code: "invalid_backend_response",
     })
   })
@@ -270,7 +259,7 @@ describe("importLegacyFarmOfUser", () => {
       Response.json({ ...mockExportData, steps: [{ functionName: "dropEverything" }] }),
     )
 
-    await expect(importLegacyFarmOfUser(mockFdm, "user-1")).rejects.toMatchObject({
+    await expect(importLegacyFarmOfUser(fdm, user.principal_id)).rejects.toMatchObject({
       code: "invalid_backend_response",
     })
   })
@@ -279,7 +268,7 @@ describe("importLegacyFarmOfUser", () => {
     const networkError = new TypeError("fetch failed")
     vi.mocked(legacyExportServiceClient.request).mockRejectedValueOnce(networkError)
 
-    await expect(importLegacyFarmOfUser(mockFdm, "user-1")).rejects.toMatchObject({
+    await expect(importLegacyFarmOfUser(fdm, user.principal_id)).rejects.toMatchObject({
       message: "Exception for importLegacyFarmOfUser",
       code: "unknown_error",
       status: 500,

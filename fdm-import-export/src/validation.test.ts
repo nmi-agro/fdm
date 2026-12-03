@@ -1,14 +1,13 @@
-import {
-  type FdmType,
-  getAnimalCategoriesFromCatalogues,
-  getCultivationsFromCatalogues,
-  getFertilizersFromCatalogues,
-  getMeasuresFromCatalogue,
-  P_APP_AMOUNT_MAX,
-  toKgPerHa,
-} from "@nmi-agro/fdm-core"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { type FdmType, P_APP_AMOUNT_MAX, toKgPerHa } from "@nmi-agro/fdm-core"
+import { beforeAll, describe, expect, it, vi } from "vitest"
 import type { ImportFarmStep } from "./schemas"
+import {
+  createFarmWithFertilizers,
+  createTestFdm,
+  createTestUser,
+  seedCatalogues,
+  TEST_MEASURES,
+} from "./test-utils"
 import {
   type ImportCatalogues,
   REQUIRED_ESTIMATE_SOIL_PARAMETERS,
@@ -21,14 +20,6 @@ import {
   validateImportedSoilAnalyses,
   validateImportStepLinkage,
 } from "./validation"
-
-vi.mock("@nmi-agro/fdm-core", async (importActual) => ({
-  ...(await importActual<typeof import("@nmi-agro/fdm-core")>()),
-  getAnimalCategoriesFromCatalogues: vi.fn(),
-  getCultivationsFromCatalogues: vi.fn(),
-  getFertilizersFromCatalogues: vi.fn(),
-  getMeasuresFromCatalogue: vi.fn(),
-}))
 
 type Name = ImportFarmStep["functionName"]
 type StepOf<N extends Name> = Extract<ImportFarmStep, { functionName: N }>
@@ -774,23 +765,17 @@ describe("validateImportedSoilAnalyses", () => {
 })
 
 describe("revalidateImportSteps", () => {
-  const mockFdm = {} as FdmType
+  // Real fdm-core on the test database. Real catalogue codes: nl_265 is harvested several times,
+  // nl_2025 once (no availability years), nl_2014 once (available 2015-2026), BAAT002 is a
+  // fertilizer in kg/ha, rvo_100 an animal category. The bln measures are synthetic.
+  let fdm: FdmType
+  let principal_id: string
 
-  beforeEach(() => {
-    vi.resetAllMocks()
-    vi.mocked(getCultivationsFromCatalogues).mockResolvedValue([
-      { b_lu_catalogue: "nl_265", b_lu_ya: null, b_lu_harvestable: "multiple" },
-      { b_lu_catalogue: "nl_once", b_lu_ya: null, b_lu_harvestable: "once" },
-    ] as never)
-    vi.mocked(getFertilizersFromCatalogues).mockResolvedValue([
-      { p_id_catalogue: "fert1", p_app_amount_unit: "kg/ha", p_density: null },
-    ] as never)
-    vi.mocked(getMeasuresFromCatalogue).mockResolvedValue([
-      { m_id: "bln_BM1", m_conflicts: null },
-    ] as never)
-    vi.mocked(getAnimalCategoriesFromCatalogues).mockResolvedValue([
-      { l_id_category: "rvo_100" },
-    ] as never)
+  beforeAll(async () => {
+    fdm = createTestFdm()
+    await seedCatalogues(fdm)
+    principal_id = (await createTestUser(fdm)).principal_id
+    await createFarmWithFertilizers(fdm, principal_id)
   })
 
   it("should load the catalogues and keep a valid import as it is", async () => {
@@ -799,25 +784,33 @@ describe("revalidateImportSteps", () => {
       field(),
       cultivation(),
       harvest(),
-      application(),
-      measure("m1", "bln_BM1"),
+      application({ p_id_catalogue: "BAAT002" }),
+      measure("m1", TEST_MEASURES[2].m_id),
       soil(completeEstimate),
       herd(),
       grazing(),
     ]
 
-    await expect(revalidateImportSteps(mockFdm, "user-1", steps)).resolves.toEqual(steps)
+    await expect(revalidateImportSteps(fdm, principal_id, steps)).resolves.toEqual(steps)
+  })
 
-    expect(getCultivationsFromCatalogues).toHaveBeenCalledWith(mockFdm, ["brp"])
-    expect(getFertilizersFromCatalogues).toHaveBeenCalledWith(mockFdm, "user-1", ["baat"])
-    expect(getMeasuresFromCatalogue).toHaveBeenCalledWith(mockFdm)
-    expect(getAnimalCategoriesFromCatalogues).toHaveBeenCalledWith(mockFdm, ["rvo"])
+  it("should only know the fertilizers of the catalogues enabled for the principal", async () => {
+    const { principal_id: other } = await createTestUser(fdm)
+
+    const [, , result] = await revalidateImportSteps(fdm, other, [
+      farm(),
+      field(),
+      application({ p_id_catalogue: "BAAT002" }),
+    ])
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["unknown_fertilizer"])
   })
 
   it("should invalidate the harvests of a cultivation that fails the catalogue check", async () => {
     const steps = [farm(), field(), cultivation({ b_lu_catalogue: "nl_0" }), harvest()]
 
-    const result = await revalidateImportSteps(mockFdm, "user-1", steps)
+    const result = await revalidateImportSteps(fdm, principal_id, steps)
 
     expect(result[2].warnings).toEqual(["unknown_cultivation"])
     expect(result[3].status).toBe("invalid")
@@ -825,24 +818,37 @@ describe("revalidateImportSteps", () => {
   })
 
   it("should end a once-harvested cultivation on its harvest date before checking it", async () => {
-    vi.mocked(getCultivationsFromCatalogues).mockResolvedValue([
-      { b_lu_catalogue: "nl_once", b_lu_ya: [2024], b_lu_harvestable: "once" },
-    ] as never)
     const steps = [
       farm(),
       field(),
-      cultivation({ b_lu_catalogue: "nl_once", b_lu_end: "2024-09-01" }),
-      harvest({ b_lu_harvest_date: "2025-01-15" }),
+      cultivation({ b_lu_catalogue: "nl_2014", b_lu_end: "2024-09-01" }),
+      harvest({ b_lu_harvest_date: "2027-01-15" }),
     ]
 
-    const result = await revalidateImportSteps(mockFdm, "user-1", steps)
+    const result = await revalidateImportSteps(fdm, principal_id, steps)
 
-    expect((result[2] as StepOf<"addCultivation">).arguments.b_lu_end).toBe("2025-01-15")
+    expect((result[2] as StepOf<"addCultivation">).arguments.b_lu_end).toBe("2027-01-15")
     expect(result[2].warnings).toEqual([
       "cultivation_ended_by_harvest",
       "cultivation_not_valid_in_year",
     ])
     expect(result[3].warnings).toEqual(["invalid_cultivation"])
+  })
+
+  it("should flag measures that conflict according to the catalogue", async () => {
+    const steps = [
+      farm(),
+      field(),
+      measure("m1", TEST_MEASURES[0].m_id),
+      measure("m2", TEST_MEASURES[1].m_id),
+    ]
+
+    const result = await revalidateImportSteps(fdm, principal_id, steps)
+
+    expect(result.slice(2).map((s) => s.warnings)).toEqual([
+      ["conflicting_measure"],
+      ["conflicting_measure"],
+    ])
   })
 
   it("should combine the checks and keep the order of the steps", async () => {
@@ -855,7 +861,7 @@ describe("revalidateImportSteps", () => {
       soil({}),
     ]
 
-    const result = await revalidateImportSteps(mockFdm, "user-1", steps)
+    const result = await revalidateImportSteps(fdm, principal_id, steps)
 
     expect(result.map((s) => s.functionName)).toEqual(steps.map((s) => s.functionName))
     expect(result.map((s) => s.status)).toEqual([
@@ -869,14 +875,20 @@ describe("revalidateImportSteps", () => {
   })
 
   it("should wrap a failing catalogue lookup", async () => {
+    // A lookup has no constraint to violate, so the database itself fails.
     const dbError = new Error("db down")
-    vi.mocked(getMeasuresFromCatalogue).mockRejectedValueOnce(dbError)
-
-    await expect(revalidateImportSteps(mockFdm, "user-1", [farm()])).rejects.toMatchObject({
-      message: "Exception for revalidateImportSteps",
-      code: "unknown_error",
-      cause: dbError,
+    const select = vi.spyOn(fdm, "select").mockImplementation(() => {
+      throw dbError
     })
+
+    try {
+      await expect(revalidateImportSteps(fdm, principal_id, [farm()])).rejects.toMatchObject({
+        message: "Exception for revalidateImportSteps",
+        code: "unknown_error",
+      })
+    } finally {
+      select.mockRestore()
+    }
   })
 })
 

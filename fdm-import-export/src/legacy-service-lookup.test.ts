@@ -1,5 +1,5 @@
-import { FdmType, getPrincipals } from "@nmi-agro/fdm-core"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import type { FdmType } from "@nmi-agro/fdm-core"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import z from "zod"
 import { endpoint, legacyExportServiceClient } from "./legacy-service-client"
 import {
@@ -8,6 +8,7 @@ import {
   lookupLegacyFarmOfUser,
   LookupResultSchema,
 } from "./legacy-service-lookup"
+import { createTestFdm, createTestOrganization, createTestUser } from "./test-utils"
 
 vi.mock("./legacy-service-client", async (importActual) => {
   return {
@@ -16,13 +17,15 @@ vi.mock("./legacy-service-client", async (importActual) => {
   }
 })
 
-vi.mock("@nmi-agro/fdm-core", () => {
-  return {
-    getPrincipals: vi.fn(),
-  }
-})
+let fdm: FdmType
+let user: Awaited<ReturnType<typeof createTestUser>>
+let organization_id: string
 
-const mockFdm = {} as FdmType
+beforeAll(async () => {
+  fdm = createTestFdm()
+  user = await createTestUser(fdm)
+  organization_id = await createTestOrganization(fdm)
+})
 
 const mockSummary: z.infer<typeof LegacyFarmSummarySchema> = {
   b_name_farm: "Farm",
@@ -39,12 +42,6 @@ const mockSummary: z.infer<typeof LegacyFarmSummarySchema> = {
 const mockLookupFound: z.infer<typeof LookupResultSchema> = {
   result: "found",
   farm: mockSummary,
-}
-
-function mockUser(id = "user-1", email = "test@example.com") {
-  vi.mocked(getPrincipals).mockResolvedValueOnce(
-    new Map([[id, { id, type: "user", email }]]) as any,
-  )
 }
 
 function requestFormData() {
@@ -70,7 +67,6 @@ describe("lookupLegacyFarmByEmail", () => {
     )
     expect(requestFormData()).toBeInstanceOf(FormData)
     expect(requestFormData().get("email")).toBe("test@example.com")
-    expect(getPrincipals).not.toHaveBeenCalled()
   })
 
   it("should send the bearer token", async () => {
@@ -188,25 +184,21 @@ describe("lookupLegacyFarmOfUser", () => {
   })
 
   it("should look up the user's email address and call the endpoint with it", async () => {
-    mockUser()
     vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
       Response.json(mockLookupFound),
     )
 
-    await expect(lookupLegacyFarmOfUser(mockFdm, "user-1")).resolves.toEqual(mockLookupFound)
+    await expect(lookupLegacyFarmOfUser(fdm, user.principal_id)).resolves.toEqual(mockLookupFound)
 
-    expect(getPrincipals).toHaveBeenCalledWith(mockFdm, ["user-1"])
     expect(legacyExportServiceClient.request).toHaveBeenCalledWith(
       endpoint("/lookups"),
       expect.anything(),
     )
-    expect(requestFormData().get("email")).toBe("test@example.com")
+    expect(requestFormData().get("email")).toBe(user.email)
   })
 
   it("should throw principal_not_found and not call the endpoint for an unknown principal", async () => {
-    vi.mocked(getPrincipals).mockResolvedValueOnce(new Map())
-
-    await expect(lookupLegacyFarmOfUser(mockFdm, "user-1")).rejects.toMatchObject({
+    await expect(lookupLegacyFarmOfUser(fdm, "unknown-principal")).rejects.toMatchObject({
       code: "principal_not_found",
       status: 400,
     })
@@ -214,11 +206,7 @@ describe("lookupLegacyFarmOfUser", () => {
   })
 
   it("should throw organization_not_allowed and not call the endpoint for an organization", async () => {
-    vi.mocked(getPrincipals).mockResolvedValueOnce(
-      new Map([["org-1", { id: "org-1", type: "organization" }]]) as any,
-    )
-
-    await expect(lookupLegacyFarmOfUser(mockFdm, "org-1")).rejects.toMatchObject({
+    await expect(lookupLegacyFarmOfUser(fdm, organization_id)).rejects.toMatchObject({
       code: "organization_not_allowed",
       status: 400,
     })
@@ -226,25 +214,24 @@ describe("lookupLegacyFarmOfUser", () => {
   })
 
   it("should throw legacy_farm_not_found when the service returns 404", async () => {
-    mockUser()
     vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
       new Response(null, { status: 404 }),
     )
 
-    await expect(lookupLegacyFarmOfUser(mockFdm, "user-1")).rejects.toMatchObject({
+    await expect(lookupLegacyFarmOfUser(fdm, user.principal_id)).rejects.toMatchObject({
       code: "legacy_farm_not_found",
     })
   })
 
   it("should wrap a failing principal lookup", async () => {
-    const dbError = new Error("db down")
-    vi.mocked(getPrincipals).mockRejectedValueOnce(dbError)
+    // A lookup has no constraint to violate, so the database itself fails.
+    const transaction = vi.spyOn(fdm, "transaction").mockRejectedValueOnce(new Error("db down"))
 
-    await expect(lookupLegacyFarmOfUser(mockFdm, "user-1")).rejects.toMatchObject({
+    await expect(lookupLegacyFarmOfUser(fdm, user.principal_id)).rejects.toMatchObject({
       message: "Exception for lookupLegacyFarmOfUser",
       code: "unknown_error",
-      cause: dbError,
     })
+    transaction.mockRestore()
   })
 })
 
@@ -254,13 +241,9 @@ describe("lookupLegacyFarmOfUser: unverified email address", () => {
   })
 
   it("should throw email_not_verified and not call the endpoint", async () => {
-    vi.mocked(getPrincipals).mockResolvedValueOnce(
-      new Map([
-        ["user-1", { id: "user-1", type: "user", email: "test@example.com", isVerified: false }],
-      ]) as any,
-    )
+    const unverified = await createTestUser(fdm, { verified: false })
 
-    await expect(lookupLegacyFarmOfUser(mockFdm, "user-1")).rejects.toMatchObject({
+    await expect(lookupLegacyFarmOfUser(fdm, unverified.principal_id)).rejects.toMatchObject({
       code: "email_not_verified",
       status: 400,
     })
