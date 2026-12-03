@@ -879,6 +879,29 @@ describe("withCalculationCache spans", () => {
     }
   })
 
+  it("marks the batch span as failed when one input fails, without failing the others", async () => {
+    const getCalculation = withCalculationCache(
+      async (input: { value: number }) => {
+        if (input.value === 2) throw new RangeError("value 2 out of range")
+        return input.value * 2
+      },
+      "spanManyFailure",
+      "2.0.0",
+    )
+    const [first, second] = getCalculation.many(fdm, [{ value: 1 }, { value: 2 }])
+    await expect(first).resolves.toBe(2)
+    await expect(second).rejects.toThrow(RangeError)
+
+    const [batch] = await vi.waitFor(() => {
+      const spans = spansOf("spanManyFailure")
+      expect(spans).toHaveLength(1)
+      return spans
+    })
+    expect(batch.status.code).toBe(SpanStatusCode.ERROR)
+    expect(batch.status.message).toBeUndefined()
+    expect(batch.attributes["error.type"]).toBe("RangeError")
+  })
+
   it("ends the batch span as failed when the options are invalid", async () => {
     const getCalculation = withCalculationCache(async () => 1, "spanInvalid", "2.0.0")
     const [promise] = getCalculation.many(fdm, [{ value: 1 }], { concurrency: 0 })

@@ -1,5 +1,7 @@
+import type { AddressInfo } from "node:net"
 import { context, propagation, trace } from "@opentelemetry/api"
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace"
+import { createServer } from "node:http"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { initTelemetry, isTelemetryEnabled, shutdownTelemetry, type Telemetry } from "./init"
 
@@ -62,6 +64,45 @@ describe("initTelemetry", () => {
     trace.getTracer("test").startSpan("dropped").end()
     await telemetry?.flush()
     expect(exporter.getFinishedSpans()).toHaveLength(0)
+  })
+
+  it("lets OTEL_SERVICE_NAME win over service.name in OTEL_RESOURCE_ATTRIBUTES", async () => {
+    const exporter = new InMemorySpanExporter()
+    telemetry = initTelemetry({
+      serviceName: "fdm-test",
+      env: { OTEL_SERVICE_NAME: "custom", OTEL_RESOURCE_ATTRIBUTES: "service.name=shared" },
+      exporter,
+    })
+    trace.getTracer("test").startSpan("work").end()
+    await telemetry?.flush()
+    expect(exporter.getFinishedSpans()[0].resource.attributes["service.name"]).toBe("custom")
+  })
+
+  it("sends spans to the endpoint and with the headers of the given environment", async () => {
+    const received: { url?: string; key?: string | string[] }[] = []
+    const server = createServer((req, res) => {
+      received.push({ url: req.url, key: req.headers["x-sink-key"] })
+      req.resume()
+      req.on("end", () => res.writeHead(200, { "content-type": "application/json" }).end("{}"))
+    })
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+    const { port } = server.address() as AddressInfo
+    try {
+      telemetry = initTelemetry({
+        serviceName: "fdm-test",
+        env: {
+          OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${port}/`,
+          OTEL_EXPORTER_OTLP_HEADERS: "x-sink-key=sink-b",
+        },
+      })
+      trace.getTracer("test").startSpan("work").end()
+      await telemetry?.flush()
+      expect(received).toEqual([{ url: "/v1/traces", key: "sink-b" }])
+    } finally {
+      await telemetry?.shutdown()
+      telemetry = undefined
+      server.close()
+    }
   })
 
   it("flushes the buffered spans on shutdownTelemetry", async () => {

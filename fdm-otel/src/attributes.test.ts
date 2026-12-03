@@ -30,6 +30,17 @@ describe("filterAttributes", () => {
     ).toEqual({ [ATTR.FARM_ID]: "farm-1", "http.route": "/farm/:b_id_farm" })
   })
 
+  it("drops a farm id or calendar taken from the URL when it has another shape", () => {
+    expect(
+      filterAttributes({ [ATTR.FARM_ID]: "jane@example.com", [ATTR.CALENDAR]: "Jane Doe" }),
+    ).toEqual({})
+    expect(filterAttributes({ [ATTR.FARM_ID]: 42, [ATTR.CALENDAR]: "2025x" })).toEqual({})
+    expect(
+      filterAttributes({ [ATTR.FARM_ID]: "b6Wq9_tM-7cFz8kR", [ATTR.CALENDAR]: "all" }),
+    ).toEqual({ [ATTR.FARM_ID]: "b6Wq9_tM-7cFz8kR", [ATTR.CALENDAR]: "all" })
+    expect(filterAttributes({ [ATTR.CALENDAR]: "2025" })).toEqual({ [ATTR.CALENDAR]: "2025" })
+  })
+
   it("allows every attribute name that FDM sets itself", () => {
     for (const name of Object.values(ATTR)) {
       expect(ALLOWED_ATTRIBUTES.has(name)).toBe(true)

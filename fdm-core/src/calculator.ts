@@ -473,6 +473,9 @@ export function withCalculationCache<T_Input extends object, T_Output>(
         (entry): entry is Exclude<(typeof prepared)[number], { error: unknown }> =>
           !("error" in entry),
       )
+      // An input that cannot be prepared fails on its own; the batch span records that it failed
+      const invalid = prepared.find((entry) => "error" in entry)
+      if (invalid && "error" in invalid) markSpanFailed(span, invalid.error)
 
       let cached = new Map<string, T_Output>()
       let cacheResults = true
@@ -546,6 +549,7 @@ export function withCalculationCache<T_Input extends object, T_Output>(
             resolve(result)
           } catch (e: unknown) {
             writer.addFailure({ inputForCache, error: e })
+            markSpanFailed(span, e)
             reject(e)
           }
         })

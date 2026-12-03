@@ -68,6 +68,7 @@ describe("request and operation spans", () => {
       "fdm.channel": "api",
       "fdm.operation": "getFarm",
       "fdm.farm.id": "farm-1",
+      "fdm.outcome": "ok",
       "fdm.db.query_count": 0,
     })
     // The query string is not exported
@@ -87,8 +88,28 @@ describe("request and operation spans", () => {
     ).request("/farms/missing", { headers: { "x-api-key": "valid" } })
     expect(res.status).toBe(404)
 
-    const operation = (await spans()).find((span) => span.name === "operation getFarm")
+    const all = await spans()
+    const operation = all.find((span) => span.name === "operation getFarm")
     expect(operation?.attributes["fdm.outcome"]).toBe("client_error")
+    expect(operation?.status.code).toBe(SpanStatusCode.UNSET)
+    const request = all.find((span) => span.name === "GET /farms/:b_id_farm")
+    expect(request?.attributes["fdm.outcome"]).toBe("client_error")
+  })
+
+  it("records a permission denial from fdm-core as the 403 that the response gets", async () => {
+    const denied = new Error("Exception for getFarm", {
+      cause: new Error("Principal does not have permission to perform this action"),
+    })
+    const res = await makeApp(vi.fn().mockRejectedValue(denied)).request("/farms/farm-1", {
+      headers: { "x-api-key": "valid" },
+    })
+    expect(res.status).toBe(403)
+
+    const operation = (await spans()).find((span) => span.name === "operation getFarm")
+    expect(operation?.attributes).toMatchObject({
+      "fdm.outcome": "client_error",
+      "http.response.status_code": 403,
+    })
     expect(operation?.status.code).toBe(SpanStatusCode.UNSET)
   })
 })

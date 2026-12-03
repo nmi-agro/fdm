@@ -97,6 +97,7 @@ process.on("SIGTERM", async () => {
     setTimeout(resolve, SHUTDOWN_TIMEOUT_MS).unref()
     server.close(() => resolve())
   })
-  await Promise.all([posthog?.shutdown(), shutdownTelemetry()])
+  // A sink that cannot be reached must not keep the process from exiting
+  await Promise.allSettled([posthog?.shutdown(), shutdownTelemetry()])
   process.exit(0)
 })

@@ -16,10 +16,12 @@ Library packages such as fdm-core don't depend on this package. They create span
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | OTLP/HTTP endpoint for traces, such as `http://localhost:4318/v1/traces`. Tracing is off when not set.                     |
 | `OTEL_EXPORTER_OTLP_TRACES_HEADERS`  | Headers to send to the sink, as comma-separated `key=value` pairs; for example its API key.                                |
 | `OTEL_SERVICE_NAME`                  | Overrides the service name (`fdm-app`, `fdm-api` or `fdm-mcp`).                                                            |
-| `OTEL_RESOURCE_ATTRIBUTES`           | Extra resource attributes, as comma-separated `key=value` pairs.                                                           |
+| `OTEL_RESOURCE_ATTRIBUTES`           | Extra resource attributes, as comma-separated `key=value` pairs. Sent with every span as they are: no personal data.       |
 | `OTEL_TRACES_SAMPLER_ARG`            | Share of traces to keep, from 0 to 1 (default 1). A request that arrives with a `traceparent` keeps its sampling decision. |
 
-`OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` work too. Any sink that accepts OTLP/HTTP works (an OpenTelemetry Collector, Jaeger, Grafana Tempo, Honeycomb, Sentry, PostHog and others); switching sink only takes these variables.
+`OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` work too; with the base endpoint, `/v1/traces` is appended.
+
+Spans are sent as OTLP/HTTP with JSON encoding. Any sink that accepts OTLP/HTTP JSON works, such as an OpenTelemetry Collector, Jaeger or Grafana Tempo, and switching sink only takes these variables. For a sink that accepts only protobuf or gRPC, send the spans to an OpenTelemetry Collector and let it forward them.
 
 The Sentry SDK keeps working next to this pipeline. When tracing is on, the services add Sentry's `openTelemetryIntegration`, so Sentry errors link to the active trace.
 
@@ -48,6 +50,10 @@ Database and outgoing-call spans are only created inside another span, so backgr
 - request and response bodies, query strings and full URLs (`url.full`, `url.query`);
 - calculation inputs and results, names, e-mail addresses and coordinates;
 - exception messages and stack traces: exception events keep only `exception.type`, and the span status keeps only its code.
+
+The farm id and calendar are also dropped when their value does not look like an id or a calendar year, because they come from the URL or the request.
+
+The allowlist covers the attributes of spans and span events. Resource attributes (the service name, version and `OTEL_RESOURCE_ATTRIBUTES`) are configured by the operator and sent as they are, so keep personal data out of them.
 
 A new attribute is only exported once it is added to `ALLOWED_ATTRIBUTES`; `src/attributes.test.ts` checks the list.
 

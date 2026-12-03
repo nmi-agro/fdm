@@ -16,7 +16,7 @@ OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-api-key=your-key   # only if the sink needs 
 
 At startup the service logs `[telemetry] Tracing enabled for fdm-app (OTLP: localhost:4318)`. `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES` and `OTEL_TRACES_SAMPLER_ARG` (the share of traces to keep, from 0 to 1) are read too.
 
-Any sink that accepts OTLP/HTTP works, such as an OpenTelemetry Collector, Jaeger, Grafana Tempo, Honeycomb, Sentry or PostHog. To switch sink, change the endpoint and headers; no code changes.
+Spans are sent as OTLP/HTTP with JSON encoding. Any sink that accepts OTLP/HTTP JSON works, such as an OpenTelemetry Collector, Jaeger or Grafana Tempo. To switch sink, change the endpoint and headers; no code changes. For a sink that accepts only protobuf or gRPC, send the spans to an OpenTelemetry Collector and let it forward them.
 
 ## Look at traces locally
 
@@ -37,7 +37,7 @@ Start the service with the endpoint above, open a few pages or call the API, and
 - **Outgoing calls**: the host and status code.
 - **Authentication**: the spans of better-auth.
 
-Only attributes on an allowlist leave the service. Query parameters, request bodies, full URLs, calculation inputs, names, e-mail addresses, coordinates and error messages are never exported. The [fdm-otel README](https://github.com/nmi-agro/fdm/tree/main/fdm-otel) lists every span and attribute.
+Only span attributes on an allowlist leave the service. Query parameters, request bodies, full URLs, calculation inputs, names, e-mail addresses, coordinates and error messages are never exported. Resource attributes, such as those in `OTEL_RESOURCE_ATTRIBUTES`, are sent as you set them, so keep personal data out of them. The [fdm-otel README](https://github.com/nmi-agro/fdm/tree/main/fdm-otel) lists every span and attribute.
 
 ## Add spans
 

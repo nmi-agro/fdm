@@ -118,16 +118,21 @@ export function loadBulkCurrentState({
   const { fdm, principal_id, b_id_farm, calendar, timeframe } = context
   const selected = new Set(selectedFieldIds)
   const selectedFields = farmFields.filter((field) => selected.has(field.b_id))
-  /** Runs one block in a span, so its load time shows up in the trace of the request. */
+  /**
+   * Runs one block in a span, so its load time and failure show up in the trace of the request,
+   * and turns its outcome into the result the page shows.
+   */
   const block = <T>(name: string, fn: () => Promise<T>) =>
-    withSpan(
-      `fertilizer impact ${name}`,
-      {
-        [ATTR.BLOCK]: name,
-        [ATTR.FARM_ID]: b_id_farm,
-        [ATTR.FIELD_COUNT]: selectedFields.length,
-      },
-      fn,
+    toBlockResult(() =>
+      withSpan(
+        `fertilizer impact ${name}`,
+        {
+          [ATTR.BLOCK]: name,
+          [ATTR.FARM_ID]: b_id_farm,
+          [ATTR.FIELD_COUNT]: selectedFields.length,
+        },
+        fn,
+      ),
     )
 
   // Shared input, collected once for all blocks
@@ -165,37 +170,31 @@ export function loadBulkCurrentState({
     promise.catch(() => undefined)
   }
 
-  const farmNorms = block("norms", () =>
-    toBlockResult(async () => toFarmNorms(calendar, farmFields, await normsPromise, selected)),
+  const farmNorms = block("norms", async () =>
+    toFarmNorms(calendar, farmFields, await normsPromise, selected),
   )
   const advice = block("advice", () =>
-    toBlockResult(() =>
-      loadSelectionAdvice(context, selectedFields, {
-        fertilizersPromise,
-        applicationsPromise,
-      }),
-    ),
-  )
-  const balance = block("balance", () =>
-    toBlockResult(async () => {
-      const input = await balanceInputPromise
-      if (!input || input.fields.length === 0) return []
-      return (await calculateNitrogenBalance(fdm, input)).fields
+    loadSelectionAdvice(context, selectedFields, {
+      fertilizersPromise,
+      applicationsPromise,
     }),
   )
-  const previewInput = block("preview_input", () =>
-    toBlockResult(async () =>
-      buildPreviewInput({
-        timeframe,
-        calendar,
-        selectedFields,
-        fertilizers: await fertilizersPromise,
-        applicationsByField: await applicationsPromise,
-        // Norms and balance report their own failure; the rest of the preview still loads
-        norms: await normsPromise.catch(() => undefined),
-        balanceInput: await balanceInputPromise.catch(() => undefined),
-      }),
-    ),
+  const balance = block("balance", async () => {
+    const input = await balanceInputPromise
+    if (!input || input.fields.length === 0) return []
+    return (await calculateNitrogenBalance(fdm, input)).fields
+  })
+  const previewInput = block("preview_input", async () =>
+    buildPreviewInput({
+      timeframe,
+      calendar,
+      selectedFields,
+      fertilizers: await fertilizersPromise,
+      applicationsByField: await applicationsPromise,
+      // Norms and balance report their own failure; the rest of the preview still loads
+      norms: await normsPromise.catch(() => undefined),
+      balanceInput: await balanceInputPromise.catch(() => undefined),
+    }),
   )
 
   return { farmNorms, advice, balance, previewInput }

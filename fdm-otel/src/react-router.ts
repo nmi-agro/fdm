@@ -26,18 +26,39 @@ function paramAttributes(params: Params | undefined): Attributes {
 }
 
 /**
+ * The status of a thrown response: a `Response`, the result of `data(value, { status })` or a
+ * route error response. Anything else is an unexpected error, without a status.
+ */
+function statusOfThrown(error: unknown): number | undefined {
+  if (error instanceof Response) return error.status
+  if (typeof error !== "object" || error === null) return undefined
+  const thrown = error as { type?: unknown; init?: { status?: unknown } | null; status?: unknown }
+  // data(): a DataWithResponseInit, which has no status without an init
+  if (thrown.type === "DataWithResponseInit") {
+    return typeof thrown.init?.status === "number" ? thrown.init.status : 200
+  }
+  // A route error response, such as a 404 for an unknown route
+  if (typeof thrown.status === "number" && "statusText" in thrown && !(error instanceof Error)) {
+    return thrown.status
+  }
+  return undefined
+}
+
+/**
  * Records the outcome of a loader, action or middleware. A thrown redirect is a normal outcome,
- * not a failure.
+ * and a thrown client error (4xx) is an outcome of the request rather than a failure of the
+ * service; only a server error (5xx) or an unexpected exception marks the span as failed.
  */
 function recordResult(span: Span, result: InstrumentationHandlerResult): void {
   if (result.status !== "error") return
   const error: unknown = result.error
-  if (error instanceof Response) {
-    span.setAttribute("http.response.status_code", error.status)
-    if (error.status >= 400) span.setStatus({ code: SpanStatusCode.ERROR })
+  const status = statusOfThrown(error)
+  if (status === undefined) {
+    recordError(span, error)
     return
   }
-  recordError(span, error)
+  span.setAttribute("http.response.status_code", status)
+  if (status >= 500) span.setStatus({ code: SpanStatusCode.ERROR })
 }
 
 /**

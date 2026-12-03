@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from "hono"
 import { httpInstrumentationMiddleware } from "@hono/otel"
-import { withRequestState } from "@nmi-agro/fdm-otel"
+import { ATTR, outcomeOfStatus, setRequestAttributes, withRequestState } from "@nmi-agro/fdm-otel"
 import { createMiddleware } from "hono/factory"
 
 /**
@@ -23,6 +23,12 @@ export function requestTelemetry(): MiddlewareHandler[] {
       // Request metrics are not exported
       captureActiveRequests: false,
     }),
-    createMiddleware((_c, next) => withRequestState(next)),
+    createMiddleware((c, next) =>
+      withRequestState(async () => {
+        await next()
+        // The error handler has run by now, so this is the status the client gets
+        setRequestAttributes({ [ATTR.OUTCOME]: outcomeOfStatus(c.res.status) })
+      }),
+    ),
   ]
 }

@@ -9,7 +9,7 @@ import {
 } from "@nmi-agro/fdm-otel"
 import type { RateBucket } from "../rate-limit"
 import type { ApiPrincipalContext } from "../types"
-import { ApiError } from "../error"
+import { errorStatus } from "../error"
 
 /**
  * Everything an operation needs to run on behalf of an authenticated principal.
@@ -75,7 +75,8 @@ export interface Operation<I extends z.ZodType, O extends z.ZodType, S = unknown
  *
  * `run` is wrapped in an OpenTelemetry span named `operation <name>`, with the operation, the
  * channel (`api` or `mcp`), the principal, the farm (when the input has `b_id_farm`) and the
- * outcome. The operation, farm and outcome are also set on the request span. Only these
+ * outcome. The operation and farm are also set on the request span, which gets its outcome from
+ * the response status (see `requestTelemetry`). Only these
  * attributes are recorded, never the input or the result. While tracing is off, the span is a
  * no-op.
  *
@@ -119,8 +120,9 @@ export function defineOperation<I extends z.ZodType, O extends z.ZodType, S>(
             span.setAttribute(ATTR.OUTCOME, "ok")
             return result
           } catch (error) {
-            // A client error such as a missing farm is an outcome, not a failure of the service
-            const status = error instanceof ApiError ? error.status : 500
+            // A client error such as a missing farm or a permission denial is an outcome, not a
+            // failure of the service. The status is the one the response gets.
+            const status = errorStatus(error)
             span.setAttribute(ATTR.OUTCOME, outcomeOfStatus(status))
             if (status >= 500) recordError(span, error)
             else span.setAttribute("http.response.status_code", status)

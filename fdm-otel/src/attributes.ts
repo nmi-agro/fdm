@@ -98,7 +98,20 @@ export const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set<string>([
 ])
 
 /**
- * Returns the attributes whose keys are in {@link ALLOWED_ATTRIBUTES}.
+ * The shape that values of attributes taken from a URL or request input must have. These values
+ * come from the user, so a value of another shape (such as an e-mail address typed into the URL)
+ * is dropped instead of exported.
+ */
+const VALUE_PATTERNS: ReadonlyMap<string, RegExp> = new Map([
+  // An id as createId() makes it: letters, digits, `_` and `-`
+  [ATTR.FARM_ID, /^[\w-]{1,64}$/],
+  // A calendar year or `all`
+  [ATTR.CALENDAR, /^(?:\d{4}|all)$/],
+])
+
+/**
+ * Returns the attributes whose keys are in {@link ALLOWED_ATTRIBUTES}. The farm id and calendar
+ * are also dropped when their value does not look like an id or a calendar year.
  *
  * @param attributes - The attributes of a span or span event.
  * @returns A new object with only the allowed attributes.
@@ -106,7 +119,10 @@ export const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set<string>([
 export function filterAttributes(attributes: Attributes): Attributes {
   const allowed: Attributes = {}
   for (const [key, value] of Object.entries(attributes)) {
-    if (ALLOWED_ATTRIBUTES.has(key)) allowed[key] = value
+    if (!ALLOWED_ATTRIBUTES.has(key)) continue
+    const pattern = VALUE_PATTERNS.get(key)
+    if (pattern && !(typeof value === "string" && pattern.test(value))) continue
+    allowed[key] = value
   }
   return allowed
 }

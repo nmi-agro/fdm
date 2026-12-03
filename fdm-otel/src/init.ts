@@ -102,16 +102,27 @@ export function initTelemetry(options: TelemetryOptions): Telemetry | undefined 
   const running = holder[ACTIVE_KEY]
   if (running) return running
   const env = options.env ?? process.env
-  const endpoint = env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT || env.OTEL_EXPORTER_OTLP_ENDPOINT
+  const endpoint = tracesEndpoint(env)
   if (!options.exporter && !endpoint) return undefined
 
-  const exporter = new AllowlistSpanExporter(options.exporter ?? new OTLPTraceExporter())
+  // The endpoint and headers come from the same environment as the decision to start, also when
+  // a caller passes its own
+  const exporter = new AllowlistSpanExporter(
+    options.exporter ??
+      new OTLPTraceExporter({
+        url: endpoint,
+        headers: parseKeyValuePairs(
+          env.OTEL_EXPORTER_OTLP_TRACES_HEADERS || env.OTEL_EXPORTER_OTLP_HEADERS,
+        ),
+      }),
+  )
   const provider = new TracerProvider({
     resource: resourceFromAttributes({
-      "service.name": env.OTEL_SERVICE_NAME || options.serviceName,
-      "service.version": options.serviceVersion,
       "deployment.environment.name": env.NODE_ENV ?? "development",
-      ...parseResourceAttributes(env.OTEL_RESOURCE_ATTRIBUTES),
+      "service.version": options.serviceVersion,
+      ...parseKeyValuePairs(env.OTEL_RESOURCE_ATTRIBUTES),
+      // OTEL_SERVICE_NAME wins over a service.name in OTEL_RESOURCE_ATTRIBUTES
+      "service.name": env.OTEL_SERVICE_NAME || options.serviceName,
     }),
     sampler: new ParentBasedSampler({
       root: new TraceIdRatioBasedSampler(parseRatio(env.OTEL_TRACES_SAMPLER_ARG)),
@@ -193,8 +204,24 @@ function parseRatio(value: string | undefined): number {
   return Number.isFinite(ratio) && ratio >= 0 && ratio <= 1 ? ratio : 1
 }
 
-/** Parses `key=value,key=value` from `OTEL_RESOURCE_ATTRIBUTES`; invalid pairs are skipped. */
-function parseResourceAttributes(value: string | undefined): Record<string, string> {
+/**
+ * The OTLP/HTTP URL for traces: `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` as it is, or
+ * `OTEL_EXPORTER_OTLP_ENDPOINT` with `/v1/traces` appended, as the OpenTelemetry specification
+ * describes.
+ */
+function tracesEndpoint(env: NodeJS.ProcessEnv): string | undefined {
+  if (env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) return env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+  if (env.OTEL_EXPORTER_OTLP_ENDPOINT) {
+    return `${env.OTEL_EXPORTER_OTLP_ENDPOINT.replace(/\/+$/, "")}/v1/traces`
+  }
+  return undefined
+}
+
+/**
+ * Parses `key=value,key=value`, as in `OTEL_RESOURCE_ATTRIBUTES` and `OTEL_EXPORTER_OTLP_HEADERS`;
+ * invalid pairs are skipped.
+ */
+function parseKeyValuePairs(value: string | undefined): Record<string, string> {
   const attributes: Record<string, string> = {}
   for (const pair of (value ?? "").split(",")) {
     const index = pair.indexOf("=")

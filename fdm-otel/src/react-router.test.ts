@@ -1,10 +1,11 @@
-import type {
-  InstrumentationHandlerResult,
-  InstrumentationServerHandlerResult,
-  InstrumentRequestHandlerFunction,
-  InstrumentRouteFunction,
-} from "react-router"
 import { SpanKind, SpanStatusCode } from "@opentelemetry/api"
+import {
+  data,
+  type InstrumentationHandlerResult,
+  type InstrumentationServerHandlerResult,
+  type InstrumentRequestHandlerFunction,
+  type InstrumentRouteFunction,
+} from "react-router"
 import { describe, expect, it } from "vitest"
 import { ATTR } from "./attributes"
 import { createReactRouterInstrumentation } from "./react-router"
@@ -124,5 +125,46 @@ describe("createReactRouterInstrumentation", () => {
     expect(requestSpan?.name).toBe("GET")
     expect(requestSpan?.attributes[ATTR.OUTCOME]).toBe("error")
     expect(requestSpan?.status.code).toBe(SpanStatusCode.ERROR)
+  })
+
+  it("treats a thrown client error from data() as an outcome and a server error as a failure", async () => {
+    const { request, loader } = instrument()
+    await request(async () => {
+      await loader(
+        async () => ({ status: "error", error: data("Not found", { status: 404 }) as never }),
+        { ...info, params } as never,
+      )
+      await loader(
+        async () => ({ status: "error", error: data("Unavailable", { status: 503 }) as never }),
+        { ...info, params } as never,
+      )
+      return { ...success, statusCode: 404, meta: undefined }
+    }, info)
+
+    const [notFound, unavailable] = (await getSpans()).filter((span) =>
+      span.name.startsWith("loader "),
+    )
+    expect(notFound.status.code).toBe(SpanStatusCode.UNSET)
+    expect(notFound.attributes["http.response.status_code"]).toBe(404)
+    expect(notFound.attributes).not.toHaveProperty("error.type")
+    expect(unavailable.status.code).toBe(SpanStatusCode.ERROR)
+    expect(unavailable.attributes["http.response.status_code"]).toBe(503)
+  })
+
+  it("does not export route parameters that are not an id or a calendar year", async () => {
+    const { request, loader } = instrument()
+    const odd = { b_id_farm: "jane@example.com", calendar: "Jane Doe" }
+    await request(async () => {
+      await loader(async () => success, { ...info, params: odd } as never)
+      return {
+        ...success,
+        statusCode: 200,
+        meta: { url: new URL(info.request.url), pattern: "farm/:b_id_farm/:calendar", params: odd },
+      } satisfies InstrumentationServerHandlerResult
+    }, info)
+
+    const exported = JSON.stringify((await getSpans()).map((span) => span.attributes))
+    expect(exported).not.toContain("jane")
+    expect(exported).not.toContain("Jane")
   })
 })
