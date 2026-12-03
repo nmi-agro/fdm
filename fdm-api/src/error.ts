@@ -1,5 +1,6 @@
 import type { Context, ErrorHandler, NotFoundHandler } from "hono"
 import type { ContentfulStatusCode } from "hono/utils/http-status"
+import { isScopeDenied } from "@nmi-agro/fdm-core"
 import * as Sentry from "@sentry/node"
 import { HTTPException } from "hono/http-exception"
 import { nanoid } from "nanoid"
@@ -9,6 +10,7 @@ const TITLES: Record<string, string> = {
   "ambiguous-api-key": "Ambiguous API Key",
   unauthorized: "Unauthorized",
   forbidden: "Forbidden",
+  "insufficient-scope": "Insufficient Scope",
   "not-found": "Not Found",
   conflict: "Conflict",
   "payload-too-large": "Payload Too Large",
@@ -183,7 +185,8 @@ export interface ClassifiedError {
 /**
  * Maps an error thrown while handling a request to a status, problem type and client-safe detail.
  *
- * Known failures are `ApiError`, Zod validation errors (400), fdm-core permission denials (403),
+ * Known failures are `ApiError`, Zod validation errors (400), fdm-core permission denials (403
+ * `forbidden`, or `insufficient-scope` when the API key scope rather than the user's role denied it),
  * application amounts out of range (422) and invalid JSON (400). Anything else is unexpected: it is logged, reported to
  * Sentry with a generated `errorId`, and described only as an internal error, so internal
  * messages never reach the client. Both the REST error handler and the MCP server use this.
@@ -257,6 +260,14 @@ function classifyKnownError(err: unknown): ClassifiedError | undefined {
       status: 422,
       slug: "unprocessable-entity",
       detail: `The application amount must be greater than 0 and at most ${limit}.`,
+    }
+  }
+  // Checked before the user denial: the user has access, but the API key does not
+  if (isScopeDenied(err)) {
+    return {
+      status: 403,
+      slug: "insufficient-scope",
+      detail: "The scope of this API key does not permit this action.",
     }
   }
   if (isPermissionDenied(err)) {

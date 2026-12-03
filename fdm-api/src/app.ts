@@ -200,6 +200,19 @@ Or as a Bearer token:
 Authorization: Bearer fdm_your_api_key
 \`\`\`
 
+### Key scopes
+
+A key acts on behalf of the user who created it, within the scope chosen at creation. The scope cannot be changed afterwards; create a new key instead.
+
+| Scope | Choices |
+|-------|---------|
+| **Actions** | Read only (only \`GET\` requests), or read and write |
+| **Resources** | All farms of the user; a list of farms (and their fields, cultivations, harvests, applications, soil analyses and calculations); or a list of organizations (the farms shared with those organizations, including farms shared later, and their farm groups) |
+
+A key never grants more than its user has: if the user loses access to a farm or leaves an organization, the key loses it too. A key restricted to organizations acts with the role of the organization, also on farms where the user has a higher role of their own. Keys restricted to farms or organizations cannot create farms or use invitations, and keys restricted to farms cannot use farm groups.
+
+A request outside the scope returns \`403\` with problem type \`insufficient-scope\`: a key with a wider scope would be allowed. A resource the user cannot access, or that does not exist, returns \`403\` with problem type \`forbidden\`. List endpoints return only what is in scope.
+
 ## Date format
 
 All date fields use **YYYY-MM-DD** (e.g. \`2024-03-15\`). Time-of-day and timezone are not required.

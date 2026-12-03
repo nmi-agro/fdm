@@ -311,6 +311,13 @@ describe("classifyError", () => {
     expect(classifyError(err)).toMatchObject({ status: 403, slug: "forbidden" })
   })
 
+  it("maps a key scope denial in the cause chain to 403 insufficient-scope", () => {
+    const err = new Error("Exception for getFarm", {
+      cause: new Error("Credential scope does not permit this action"),
+    })
+    expect(classifyError(err)).toMatchObject({ status: 403, slug: "insufficient-scope" })
+  })
+
   it("maps an application amount out of range to 422 with the limit", () => {
     const cause = Object.assign(new Error("out of range"), {
       name: "AppAmountOutOfRangeError",

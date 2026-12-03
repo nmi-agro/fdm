@@ -226,6 +226,8 @@ export function createFdmMcp(
     createApiKeyAuth(auth, [], {
       channel: "mcp",
       wwwAuthenticate: `Bearer realm="${config.appName}"`,
+      // Every MCP message is a POST, also for read tools; fdm-core enforces the key scope per tool
+      enforceMethodScope: false,
     }),
   )
   app.use(

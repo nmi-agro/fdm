@@ -8,15 +8,32 @@ sidebar_position: 3
 
 ## Effective access model
 
-An API key has the **same effective FDM access as the user who owns it**. The key itself does not introduce separate resource scopes.
+An API key acts on behalf of the user who owns it, **limited by the scope of the key** (see [Key scopes](#key-scopes)). A key without a restricted scope has the same effective FDM access as its user.
 
-Authorization is enforced by passing the owning user's principal identifier into `fdm-core`, so the API follows the same farm, field, organization-membership, write, and delete permissions as the web application.
+Authorization is enforced by passing the owning user's principal identifier into `fdm-core`, so the API follows the same farm, field, organization-membership, write, and delete permissions as the web application. `fdm-core` reads the scope from the key itself and applies it on top.
 
-| Rule                                         | Consequence                                            |
-| -------------------------------------------- | ------------------------------------------------------ |
-| User can perform an action in the app        | Their API key can perform the corresponding API action |
-| User loses access in the app                 | API key loses that access on the **next request**      |
-| User cannot access a resource via `fdm-core` | API returns `403`                                      |
+| Rule                                          | Consequence                                                         |
+| --------------------------------------------- | ------------------------------------------------------------------- |
+| User can perform an action in the app         | Their API key can perform the corresponding API action, if in scope |
+| User loses access in the app                  | API key loses that access on the **next request**                   |
+| User cannot access a resource via `fdm-core`  | API returns `403` `forbidden`                                       |
+| User has access, but the key's scope does not | API returns `403` `insufficient-scope`                              |
+
+## Key scopes
+
+Every key has two scopes, chosen when the key is created and fixed afterwards:
+
+| Scope         | Values                                                     | Keys created before scopes existed |
+| ------------- | ---------------------------------------------------------- | ---------------------------------- |
+| **Actions**   | `read` (only `GET` requests), or `read` and `write`        | `read`, `write` and `share`        |
+| **Resources** | all resources, a list of farms, or a list of organizations | all resources                      |
+
+The effective permission of a request is the **intersection** of the key scope and the user's current roles. A key never grants more than its user has.
+
+- **Farms**: the listed farms and their nested resources (fields, cultivations, harvests, fertilizer applications, soil analyses, calculations). Farms the user gains later are not included. Such a key cannot create farms, use farm groups or use invitations.
+- **Organizations**: only the access the user has _through_ the listed organizations, plus those organizations' farm groups. Farms shared with the organization later are included automatically; access granted directly to the user is not. The key acts with the role of the organization, also on farms where the user has a higher role of their own. Such a key cannot create farms or use invitations.
+- A listed farm or organization that is deleted stays in the key but grants nothing.
+- List endpoints never return `403` for the scope: they return only the resources within it.
 
 ## Access paths
 
@@ -37,7 +54,7 @@ The API does not construct a broad scope list of all the user's organizations. E
 | `advisor`    | ✅   | ✅    | ✅   | ❌    |
 | `researcher` | ✅   | ❌    | ❌   | ❌    |
 
-Write operations (POST, PATCH, DELETE) require at least the `advisor` role. Share operations (invitations) are not available through the API in the initial release.
+Write operations (POST, PATCH, DELETE) require at least the `advisor` role and a key with the `write` action. Share operations (invitations) are not available through the API in the initial release.
 
 ## Permission denied response
 
@@ -51,6 +68,8 @@ Write operations (POST, PATCH, DELETE) require at least the `advisor` role. Shar
   "error_id": "IJKL-9012"
 }
 ```
+
+A denial by the key scope uses the problem type `insufficient-scope` instead, so a client can tell that a key with a wider scope would be allowed. Such denials are recorded in the audit log with `denied_by` set to `scope`.
 
 ## Membership removal
 

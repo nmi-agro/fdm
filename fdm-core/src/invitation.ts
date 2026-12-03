@@ -2,7 +2,7 @@ import { and, count, eq, gt, inArray, or } from "drizzle-orm"
 import isEmail from "validator/lib/isEmail.js"
 import type { Resource, Role } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
-import { grantRole, listPrincipalsForResource } from "./authorization"
+import { assertCredentialScope, grantRole, listPrincipalsForResource } from "./authorization"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
@@ -223,6 +223,14 @@ export async function acceptInvitation(
   user_id: string,
 ): Promise<void> {
   try {
+    // Accepting gives access to a resource outside the scope of a restricted API key
+    await assertCredentialScope(fdm, user_id, "acceptInvitation", {
+      action: "write",
+      resource: "user",
+      resource_id: user_id,
+      requires_all_resources: true,
+    })
+
     return await fdm.transaction(async (tx) => {
       // Atomically claim the invitation: only succeeds if still pending and not expired
       const claimed = await tx
@@ -362,6 +370,13 @@ export async function declineInvitation(
   user_id: string,
 ): Promise<void> {
   try {
+    await assertCredentialScope(fdm, user_id, "declineInvitation", {
+      action: "write",
+      resource: "user",
+      resource_id: user_id,
+      requires_all_resources: true,
+    })
+
     return await fdm.transaction(async (tx) => {
       const invitations = await tx
         .select()
@@ -464,6 +479,14 @@ export async function listPendingInvitationsForPrincipal(
   include_readonly = false,
 ): Promise<(authZSchema.invitationTypeSelect & { can_accept: boolean })[]> {
   try {
+    // Invitations are about resources outside the scope of a restricted API key
+    await assertCredentialScope(fdm, user_id, "listPendingInvitationsForPrincipal", {
+      action: "read",
+      resource: "user",
+      resource_id: user_id,
+      requires_all_resources: true,
+    })
+
     return await fdm.transaction(async (tx) => {
       const userRecord = await tx
         .select({ email: authNSchema.user.email })

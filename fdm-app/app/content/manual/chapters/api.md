@@ -9,6 +9,8 @@ inApp:
 routes:
   - user.settings.api-keys.tsx
 watch:
+  - fdm-app/app/components/blocks/api-keys/**
+  - fdm-core/src/api-key-scope.ts
   - fdm-api/src/app.ts
   - fdm-api/src/auth.ts
   - fdm-api/src/rate-limit.ts
@@ -43,8 +45,13 @@ De API geeft je dezelfde gegevens en berekeningen als de app:
 
 1. Klik op je naam onderaan de zijbalk, kies **Account** en ga naar **API-sleutels**.
 2. Klik op **Nieuwe sleutel**.
-3. Geef de sleutel bij **Naam** een herkenbare naam, bijvoorbeeld de naam van je dashboard, en klik op **Aanmaken**.
-4. Klik op **Kopiëren** en bewaar de sleutel op een veilige plek. Je ziet hem maar één keer; daarna is hij niet meer op te vragen.
+3. Geef de sleutel bij **Naam** een herkenbare naam, bijvoorbeeld de naam van je dashboard.
+4. Kies bij **Toegang** wat de sleutel mag: **Alleen lezen** of **Lezen en schrijven**.
+5. Kies bij **Bereik** wat de sleutel mag zien: **Alle bedrijven**, **Geselecteerde bedrijven** of **Geselecteerde organisaties**. Kies je een van de laatste twee, selecteer dan de bedrijven of organisaties in de lijst eronder.
+6. Klik op **Aanmaken**.
+7. Klik op **Kopiëren** en bewaar de sleutel op een veilige plek. Je ziet hem maar één keer; daarna is hij niet meer op te vragen.
+
+Geef een sleutel niet meer toegang dan de koppeling nodig heeft. Een dashboard dat alleen cijfers toont, heeft genoeg aan **Alleen lezen**. Toegang en bereik kun je achteraf niet wijzigen: maak dan een nieuwe sleutel en trek de oude in. Het venster met de sleutel sluit alleen met de knop, zodat je de sleutel niet per ongeluk kwijtraakt. In het overzicht zie je per sleutel wat hij mag. Sleutels die je maakte voordat je dit kon kiezen, hebben **Volledige toegang**.
 
 ![De pagina API-sleutels in het account](screenshot:api-sleutels)
 
@@ -57,7 +64,19 @@ Stuur de sleutel mee in de header van elk verzoek, op een van deze twee manieren
 - `X-API-Key: fdm_…`
 - `Authorization: Bearer fdm_…`
 
-Gebruik er maar één tegelijk. Een sleutel heeft dezelfde rechten als jij: je ziet en wijzigt via de API precies de bedrijven die je ook in de app ziet en mag wijzigen. Een sleutel die alleen mag lezen bestaat (nog) niet. Wil je een koppeling beperken, maak dan een apart account met alleen de rol **Onderzoeker** voor de bedrijven die nodig zijn (zie [Samenwerken](/manual/samenwerken#rollen)).
+Gebruik er maar één tegelijk.
+
+## Wat mag een sleutel? {#rechten}
+
+Een sleutel kan nooit meer dan jij. Hij werkt met jouw rechten, beperkt tot wat je bij het maken hebt gekozen:
+
+- **Alleen lezen**: de sleutel kan gegevens en berekeningen opvragen, maar niets toevoegen, wijzigen of verwijderen.
+- **Lezen en schrijven**: de sleutel kan ook gegevens wijzigen, op de bedrijven waar jouw rol dat toestaat.
+- **Alle bedrijven**: alle bedrijven die je in de app ziet, ook bedrijven die later bijkomen.
+- **Geselecteerde bedrijven**: alleen de gekozen bedrijven, met hun percelen, gewassen, bemestingen, bodemanalyses en berekeningen. Bedrijven die je later krijgt, horen er niet bij.
+- **Geselecteerde organisaties**: alleen de bedrijven die met de gekozen organisaties zijn gedeeld, ook als dat later gebeurt, en de bedrijfsgroepen van die organisaties. Bedrijven die rechtstreeks met jou zijn gedeeld, horen er niet bij. De sleutel werkt met de rol van de organisatie, ook als je zelf een hogere rol op een bedrijf hebt.
+
+Een sleutel die beperkt is tot bedrijven of organisaties kan geen nieuwe bedrijven maken en geen uitnodigingen bekijken of accepteren. Verlies je zelf de toegang tot een bedrijf, of ga je uit een organisatie, dan verliest de sleutel die toegang ook. Vraag je met een sleutel iets op dat buiten zijn bereik valt, dan krijg je de foutmelding `insufficient-scope`. Een bedrijf dat niet bestaat of waar je zelf geen toegang toe hebt, geeft `forbidden`.
 
 ## Limieten {#limieten}
 

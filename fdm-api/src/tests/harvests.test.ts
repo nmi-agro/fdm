@@ -426,6 +426,11 @@ describe("Harvest mutations — edge cases", () => {
       keyName: null,
       channel: "mcp" as const,
       effectivePrincipalId: "user-1",
+      scope: {
+        actions: ["read" as const, "write" as const],
+        farm_ids: null,
+        organization_ids: null,
+      },
     }
     // Callers that skip input validation can still send an empty change set.
     await expect(

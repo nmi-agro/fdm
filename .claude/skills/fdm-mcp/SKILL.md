@@ -46,9 +46,11 @@ fdm-mcp/src/
 
 ## Request flow
 
-`POST /mcp` → CORS → `originValidation` (allowed origins, or localhost only) → body limit (5 MB) → `createApiKeyAuth(..., { channel: "mcp", wwwAuthenticate })` → protocol rate limit (everything except `tools/call` counts in `general`) → `createMcpHandler` (stateless, `responseMode: "json"`, both protocol eras) → `createMcpServer` for the principal → `callTool`.
+`POST /mcp` → CORS → `originValidation` (allowed origins, or localhost only) → `createApiKeyAuth(..., { channel: "mcp", wwwAuthenticate, enforceMethodScope: false })` → body limit (5 MB) → protocol rate limit (everything except `tools/call` counts in `general`) → `createMcpHandler` (stateless, `responseMode: "json"`, both protocol eras) → `createMcpServer` for the principal → `callTool`.
 
 The principal reaches the server through `authInfo.extra.principal`; the API key itself is never passed on. Tool handlers run inside `withAuditContext`, so every change is audited with channel `mcp` and the key id.
+
+API keys have a scope (read-only, or restricted to farms or organizations). fdm-core enforces it from the key id in the audit context, so tools need no scope logic of their own. Every MCP message is a `POST`, so the REST method check that rejects writes from read-only keys is off for MCP (`enforceMethodScope: false`); keep it off.
 
 ## Tool design
 

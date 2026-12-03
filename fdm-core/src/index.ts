@@ -20,6 +20,15 @@ export type { FdmAuth } from "./authentication"
 // export { createFdmLocal } from './fdm-local'
 export { createDisplayUsername, createFdmAuth, updateUserProfile } from "./authentication"
 export {
+  API_KEY_SCOPE_ALL_ACTIONS,
+  type ApiKeyScope,
+  type ApiKeyScopeAction,
+  buildApiKeyPermissions,
+  isScopeDenied,
+  parseApiKeyScope,
+  SCOPE_DENIED,
+} from "./api-key-scope"
+export {
   checkPermission,
   getAuditContext,
   withAuditContext,

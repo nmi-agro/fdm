@@ -1,6 +1,6 @@
 import type { FdmAuth } from "@nmi-agro/fdm-core"
 import type { MiddlewareHandler } from "hono"
-import { withAuditContext } from "@nmi-agro/fdm-core"
+import { parseApiKeyScope, withAuditContext } from "@nmi-agro/fdm-core"
 import { ATTR, principalAttributes, setRequestAttributes } from "@nmi-agro/fdm-otel"
 import * as Sentry from "@sentry/node"
 import { createMiddleware } from "hono/factory"
@@ -18,7 +18,15 @@ export interface ApiKeyAuthOptions {
    * Omitted by default.
    */
   wwwAuthenticate?: string
+  /**
+   * Reject requests with a method other than `GET`, `HEAD` or `OPTIONS` with
+   * `403 insufficient-scope` when the API key cannot write. Defaults to `true`. Turn it off for
+   * services that send reads as `POST`, such as the MCP server; fdm-core still enforces the scope.
+   */
+  enforceMethodScope?: boolean
 }
+
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
 
 /**
  * Creates middleware that authenticates requests with a user-owned API key.
@@ -86,18 +94,36 @@ export function createApiKeyAuth(
       throw unauthorized(msg)
     }
 
+    const scope = parseApiKeyScope(result.key)
     const principal: ApiPrincipalContext = {
       userId: result.key.referenceId,
       apiKeyId: result.key.id,
       keyName: result.key.name ?? null,
       channel,
       effectivePrincipalId: result.key.referenceId,
+      scope,
     }
 
     c.set("principal", principal)
     setRequestAttributes({ ...principalAttributes(principal.userId), [ATTR.CHANNEL]: channel })
     Sentry.setTag("api.key_id", principal.apiKeyId)
     Sentry.setTag("audit_channel", channel)
+
+    // A key without `write` can never change anything, so reject writes before any lookup.
+    // fdm-core enforces the same rule, also for services that turn this off.
+    if (
+      options.enforceMethodScope !== false &&
+      !READ_METHODS.has(c.req.method) &&
+      !scope.actions.includes("write")
+    ) {
+      throw new ApiError(
+        403,
+        "insufficient-scope",
+        "The scope of this API key does not permit this action.",
+      )
+    }
+
+    // Only the key id is passed on: fdm-core reads the scope from the key itself
     return withAuditContext({ channel, credential_id: result.key.id }, () => next())
   })
 }

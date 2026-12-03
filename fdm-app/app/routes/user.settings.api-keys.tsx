@@ -1,14 +1,31 @@
-import { BookOpenIcon, Bot, KeyIcon, PlusIcon, TrashIcon } from "lucide-react"
-import { useCallback, useEffect, useRef, useState, useTransition } from "react"
 import {
+  buildApiKeyPermissions,
+  getFarms,
+  parseApiKeyScope,
+  type ApiKeyScope,
+} from "@nmi-agro/fdm-core"
+import { BookOpenIcon, Bot, KeyIcon, PlusIcon, TrashIcon } from "lucide-react"
+import { useMemo, useState } from "react"
+import {
+  type ActionFunctionArgs,
+  data,
   type LoaderFunctionArgs,
   type MetaFunction,
   NavLink,
+  useFetcher,
   useLoaderData,
+  useRevalidator,
   useSearchParams,
 } from "react-router"
+import { dataWithSuccess } from "remix-toast"
 import { toast } from "sonner"
+import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
+import { ApiKeyScopeSummary } from "~/components/blocks/api-keys/api-key-scope-summary"
+import {
+  type CreateApiKeyValues,
+  CreateApiKeyForm,
+} from "~/components/blocks/api-keys/create-api-key-form"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { CopyButton } from "~/components/custom/copy-button"
 import {
@@ -35,21 +52,105 @@ import {
   DialogTrigger,
 } from "~/components/ui/dialog"
 import { Input } from "~/components/ui/input"
-import { Label } from "~/components/ui/label"
+import { useKeyedState } from "~/hooks/use-keyed-state"
 import { authClient } from "~/lib/auth-client"
-import { getSession } from "~/lib/auth.server"
+import { auth, getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
-import { handleLoaderError } from "~/lib/error"
+import { handleActionError, handleLoaderError } from "~/lib/error"
+import { fdm } from "~/lib/fdm.server"
+import { extractFormValuesFromRequest } from "~/lib/form"
 import { getMcpEndpoint } from "~/lib/mcp-clients"
 
 export const handle: HelpHandle = { help: "api-sleutels" }
 
+/**
+ * Reads the user's API keys with their scope, and the farms and organizations a new key can be
+ * restricted to. The scope is parsed here, because fdm-core is not available in the browser.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   try {
     const session = await getSession(request)
-    return { firstname: session.user.firstname ?? session.user.name }
+    const [keyList, farms, organizations] = await Promise.all([
+      auth.api.listApiKeys({
+        headers: request.headers,
+        query: { sortBy: "createdAt", sortDirection: "desc" },
+      }),
+      getFarms(fdm, session.principal_id),
+      auth.api.listOrganizations({ headers: request.headers }),
+    ])
+
+    const keys: ApiKey[] = keyList.apiKeys.map((key) => ({
+      id: key.id,
+      name: key.name,
+      start: key.start,
+      prefix: key.prefix,
+      enabled: key.enabled,
+      createdAt: key.createdAt,
+      expiresAt: key.expiresAt,
+      lastRequest: key.lastRequest,
+      scope: parseApiKeyScope(key),
+    }))
+
+    return {
+      firstname: session.user.firstname ?? session.user.name,
+      keys,
+      farms: farms.map((farm) => ({
+        id: farm.b_id_farm,
+        name: farm.b_name_farm ?? farm.b_id_farm,
+      })),
+      organizations: organizations.map((org) => ({ id: org.id, name: org.name })),
+    }
   } catch (error) {
     throw handleLoaderError(error)
+  }
+}
+
+const CreateApiKeySchema = z.object({
+  intent: z.literal("create"),
+  name: z.string().trim().min(1).max(100),
+  access: z.enum(["read", "read_write"]),
+  resources: z.enum(["all", "farms", "organizations"]),
+  ids: z.array(z.string().min(1)).default([]),
+})
+
+/**
+ * Creates an API key with the chosen scope. better-auth only accepts `permissions` from the
+ * server, so the key is created here without the request headers. Only farms the user can read
+ * and organizations the user is a member of can be chosen.
+ */
+export async function action({ request }: ActionFunctionArgs) {
+  try {
+    const session = await getSession(request)
+    const values = await extractFormValuesFromRequest(request, CreateApiKeySchema)
+
+    const ids = [...new Set(values.ids)]
+    if (values.resources !== "all") {
+      const allowed =
+        values.resources === "farms"
+          ? (await getFarms(fdm, session.principal_id)).map((farm) => farm.b_id_farm)
+          : (await auth.api.listOrganizations({ headers: request.headers })).map((org) => org.id)
+      if (ids.length === 0 || ids.some((id) => !allowed.includes(id))) {
+        throw data("Ongeldige selectie van bedrijven of organisaties", { status: 400 })
+      }
+    }
+
+    const scope: ApiKeyScope = {
+      actions: values.access === "read" ? ["read"] : ["read", "write"],
+      farm_ids: values.resources === "farms" ? ids : null,
+      organization_ids: values.resources === "organizations" ? ids : null,
+    }
+    const created = await auth.api.createApiKey({
+      body: {
+        userId: session.user.id,
+        name: values.name,
+        permissions: buildApiKeyPermissions(scope),
+      },
+    })
+
+    // The raw key is returned once, to show it to the user; it is never stored in the app
+    return dataWithSuccess({ key: created.key, scope }, { message: "API-sleutel aangemaakt." })
+  } catch (error) {
+    return handleActionError(error)
   }
 }
 
@@ -71,9 +172,9 @@ interface ApiKey {
   prefix: string | null | undefined
   enabled: boolean | null | undefined
   createdAt: Date
-  updatedAt: Date
   expiresAt: Date | null | undefined
   lastRequest: Date | null | undefined
+  scope: ApiKeyScope
 }
 
 /**
@@ -85,90 +186,43 @@ interface ApiKey {
  * links back to step 2 of the page "AI-assistenten koppelen".
  */
 export default function UserSettingsApiKeys() {
-  const { firstname } = useLoaderData<typeof loader>()
+  const { firstname, keys, farms, organizations } = useLoaderData<typeof loader>()
   const [searchParams] = useSearchParams()
+  const revalidator = useRevalidator()
+  const createFetcher = useFetcher<typeof action>()
   // Coming from "AI-assistenten koppelen": open the dialog for a new key at once and offer a way back.
   const mcpAvailable = Boolean(getMcpEndpoint(clientConfig.mcpUrl))
   const fromMcp = mcpAvailable && searchParams.get("from") === "mcp"
-  const [keys, setKeys] = useState<ApiKey[]>([])
-  const [isLoading, startLoadingKeys] = useTransition()
-  const [createOpen, setCreateOpen] = useState(fromMcp)
-  const [newKeyName, setNewKeyName] = useState("")
-  const [isCreating, setIsCreating] = useState(false)
-  const [rawKey, setRawKey] = useState<string | null>(null)
-  const [rawKeyOpen, setRawKeyOpen] = useState(false)
+  // The raw key of the key that was just created, shown once
+  const created = createFetcher.data && "key" in createFetcher.data ? createFetcher.data : null
+  const rawKey = created?.key ?? null
+  // Both dialogs follow the created key: a new key closes the create dialog and shows the key
+  const [createOpen, setCreateOpen] = useKeyedState(rawKey, (key) =>
+    key === null ? fromMcp : false,
+  )
+  const [rawKeyOpen, setRawKeyOpen] = useKeyedState(rawKey, (key) => key !== null)
   const [editId, setEditId] = useState<string | null>(null)
   const [editName, setEditName] = useState("")
   const [isSaving, setIsSaving] = useState(false)
+  const isCreating = createFetcher.state !== "idle"
 
-  const loadKeysAbortController = useRef<AbortController>(undefined)
-
-  /** Starts a transition that loads the API keys and sets `keys.` */
-  const loadKeys = useCallback(() => {
-    loadKeysAbortController.current?.abort()
-    const abortController = new AbortController()
-    loadKeysAbortController.current = abortController
-    startLoadingKeys(async () => {
-      try {
-        const result = await authClient.apiKey.list({
-          query: { sortBy: "createdAt", sortDirection: "desc" },
-          fetchOptions: {
-            signal: abortController.signal,
-          },
-        })
-        if (abortController.signal.aborted) return
-        if (result.error) {
-          toast.error("Kon API-sleutels niet laden.")
-          return
-        }
-        setKeys((result.data?.apiKeys ?? []) as ApiKey[])
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
-          return
-        }
-        console.error(err)
-        toast.error("Kon API-sleutels niet laden.")
-      }
-    })
-  }, [])
-
-  // Call loadKeys initially
-  useEffect(() => {
-    loadKeys()
-  }, [loadKeys])
-
-  // Abort any fetches on unmount
-  useEffect(
-    () => () => {
-      loadKeysAbortController.current?.abort()
-    },
-    [],
+  const farmNames = useMemo(() => Object.fromEntries(farms.map((f) => [f.id, f.name])), [farms])
+  const organizationNames = useMemo(
+    () => Object.fromEntries(organizations.map((o) => [o.id, o.name])),
+    [organizations],
   )
 
-  async function handleCreate() {
-    if (!newKeyName.trim()) return
-    setIsCreating(true)
-    try {
-      const result = await authClient.apiKey.create({
-        name: newKeyName.trim(),
-      })
-      if (result.error) {
-        toast.error("Aanmaken van API-sleutel mislukt.")
-        return
-      }
-      const key = result.data?.key
-      if (key) {
-        setRawKey(key)
-        setRawKeyOpen(true)
-      }
-      setCreateOpen(false)
-      setNewKeyName("")
-      loadKeys()
-    } catch {
-      toast.error("Aanmaken van API-sleutel mislukt.")
-    } finally {
-      setIsCreating(false)
-    }
+  function handleCreate(values: CreateApiKeyValues) {
+    void createFetcher.submit(
+      {
+        intent: "create",
+        name: values.name,
+        access: values.access,
+        resources: values.resources,
+        ids: JSON.stringify(values.ids),
+      },
+      { method: "post" },
+    )
   }
 
   async function handleRevoke(id: string) {
@@ -179,7 +233,7 @@ export default function UserSettingsApiKeys() {
         return
       }
       toast.success("API-sleutel ingetrokken.")
-      loadKeys()
+      void revalidator.revalidate()
     } catch {
       toast.error("Intrekken van API-sleutel mislukt.")
     }
@@ -199,7 +253,7 @@ export default function UserSettingsApiKeys() {
       }
       toast.success("Naam bijgewerkt.")
       setEditId(null)
-      loadKeys()
+      void revalidator.revalidate()
     } catch {
       toast.error("Bijwerken mislukt.")
     } finally {
@@ -244,40 +298,36 @@ export default function UserSettingsApiKeys() {
                 </Button>
               }
             />
-            <DialogContent>
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
               <DialogHeader>
                 <DialogTitle>API-sleutel aanmaken</DialogTitle>
                 <DialogDescription>
-                  Geef de sleutel een beschrijvende naam zodat je hem later herkent.
+                  Geef de sleutel niet meer toegang dan nodig. Hij kan nooit meer dan jij zelf.
+                  Toegang en bereik kun je later niet wijzigen; maak dan een nieuwe sleutel.
                 </DialogDescription>
               </DialogHeader>
-              <div className="space-y-2">
-                <Label htmlFor="key-name">Naam</Label>
-                <Input
-                  id="key-name"
-                  placeholder={fromMcp ? "Claude" : `Dashboard van ${firstname}`}
-                  value={newKeyName}
-                  onChange={(e) => setNewKeyName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") void handleCreate()
-                  }}
-                />
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setCreateOpen(false)}>
-                  Annuleren
-                </Button>
-                <Button onClick={handleCreate} disabled={isCreating || !newKeyName.trim()}>
-                  {isCreating ? "Aanmaken…" : "Aanmaken"}
-                </Button>
-              </DialogFooter>
+              <CreateApiKeyForm
+                farms={farms}
+                organizations={organizations}
+                namePlaceholder={fromMcp ? "Bijv. Claude" : `Bijv. Dashboard van ${firstname}`}
+                isSubmitting={isCreating}
+                onSubmit={handleCreate}
+                onCancel={() => setCreateOpen(false)}
+              />
             </DialogContent>
           </Dialog>
         </div>
 
         {/* Raw key reveal dialog — shown only once */}
-        <Dialog open={rawKeyOpen} onOpenChange={setRawKeyOpen}>
-          <DialogContent>
+        {/* Only the buttons close it: a click outside or Escape would lose the key */}
+        <Dialog
+          open={rawKeyOpen}
+          onOpenChange={(open) => {
+            if (open) setRawKeyOpen(true)
+          }}
+          disablePointerDismissal
+        >
+          <DialogContent showCloseButton={false}>
             <DialogHeader>
               <DialogTitle>Kopieer je API-sleutel</DialogTitle>
               <DialogDescription>
@@ -288,6 +338,16 @@ export default function UserSettingsApiKeys() {
             <div className="bg-muted rounded-md px-3 py-2 font-mono text-sm break-all select-all">
               {rawKey}
             </div>
+            {created?.scope && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-muted-foreground text-sm">Deze sleutel mag:</span>
+                <ApiKeyScopeSummary
+                  scope={created.scope}
+                  farmNames={farmNames}
+                  organizationNames={organizationNames}
+                />
+              </div>
+            )}
             <DialogFooter>
               {rawKey && <CopyButton value={rawKey} context="API-sleutel" className="h-9" />}
               {fromMcp ? (
@@ -307,9 +367,7 @@ export default function UserSettingsApiKeys() {
             <CardDescription>Overzicht van al je actieve API-sleutels.</CardDescription>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
-              <p className="text-muted-foreground text-sm">Laden…</p>
-            ) : keys.length === 0 ? (
+            {keys.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-8 text-center">
                 <KeyIcon className="text-muted-foreground h-8 w-8" />
                 <p className="text-muted-foreground text-sm">
@@ -370,6 +428,11 @@ export default function UserSettingsApiKeys() {
                         <Badge variant={k.enabled ? "default" : "secondary"} className="text-xs">
                           {k.enabled ? "Actief" : "Inactief"}
                         </Badge>
+                        <ApiKeyScopeSummary
+                          scope={k.scope}
+                          farmNames={farmNames}
+                          organizationNames={organizationNames}
+                        />
                         {k.expiresAt && (
                           <span className="text-muted-foreground text-xs">
                             Verloopt: {new Date(k.expiresAt).toLocaleDateString("nl-NL")}

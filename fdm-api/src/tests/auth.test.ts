@@ -310,3 +310,77 @@ describe("createApiKeyAuth: options", () => {
     expect(res.headers.get("www-authenticate")).toBeNull()
   })
 })
+
+// ---------------------------------------------------------------------------
+// Key scope
+// ---------------------------------------------------------------------------
+describe("createApiKeyAuth: key scope", () => {
+  function scopedAuth(permissions: Record<string, string[]> | null) {
+    return {
+      api: {
+        verifyApiKey: vi.fn().mockResolvedValue({
+          valid: true,
+          error: null,
+          key: { id: "key-s", referenceId: "user-1", name: "Scoped", permissions },
+        }),
+      },
+    } as any
+  }
+
+  function makeScopeApp(mockAuth: any, options?: ApiKeyAuthOptions) {
+    const app = new Hono<ApiEnv>()
+    app.onError(createErrorHandler(config.appUrl))
+    app.use("*", createApiKeyAuth(mockAuth, [], options))
+    const handler = (c: any) =>
+      c.json({ scope: c.get("principal").scope, audit: getAuditContext() })
+    app.get("/thing", handler)
+    app.post("/thing", handler)
+    app.patch("/thing", handler)
+    app.delete("/thing", handler)
+    return app
+  }
+
+  it("gives a key without permissions full access", async () => {
+    const app = makeScopeApp(scopedAuth(null))
+    const res = await app.request("/thing", { method: "POST", headers: { "x-api-key": "k" } })
+    expect(res.status).toBe(200)
+    expect((await res.json()).scope).toEqual({
+      actions: ["read", "write", "share"],
+      farm_ids: null,
+      organization_ids: null,
+    })
+  })
+
+  it("puts the scope on the principal but passes only the key id to the audit context", async () => {
+    const app = makeScopeApp(scopedAuth({ actions: ["read"], farm: ["farm-1"] }))
+    const res = await app.request("/thing", { headers: { "x-api-key": "k" } })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      scope: { actions: ["read"], farm_ids: ["farm-1"], organization_ids: null },
+      audit: { channel: "api", credential_id: "key-s" },
+    })
+  })
+
+  it.each(["POST", "PATCH", "DELETE"])(
+    "rejects %s from a read-only key with 403 insufficient-scope",
+    async (method) => {
+      const app = makeScopeApp(scopedAuth({ actions: ["read"] }))
+      const res = await app.request("/thing", { method, headers: { "x-api-key": "k" } })
+      expect(res.status).toBe(403)
+      expect(res.headers.get("content-type")).toContain("application/problem+json")
+      expect((await res.json()).type).toBe(`${config.appUrl}/problems/insufficient-scope`)
+    },
+  )
+
+  it("allows writes from a key with write", async () => {
+    const app = makeScopeApp(scopedAuth({ actions: ["read", "write"] }))
+    const res = await app.request("/thing", { method: "PATCH", headers: { "x-api-key": "k" } })
+    expect(res.status).toBe(200)
+  })
+
+  it("leaves POST to fdm-core when enforceMethodScope is off", async () => {
+    const app = makeScopeApp(scopedAuth({ actions: ["read"] }), { enforceMethodScope: false })
+    const res = await app.request("/thing", { method: "POST", headers: { "x-api-key": "k" } })
+    expect(res.status).toBe(200)
+  })
+})

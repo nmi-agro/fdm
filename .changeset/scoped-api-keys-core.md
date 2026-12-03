@@ -1,0 +1,10 @@
+---
+"@nmi-agro/fdm-core": minor
+---
+
+API keys can have a scope: the actions they may perform (`read`, `write`, `share`) and the resources they may reach (all, a list of farms, or a list of organizations). The scope is stored in the `permissions` field of the key. Keys without a stored scope keep full access.
+
+- `checkPermission` reads the scope of the key that made the request, through the `credential_id` of the audit context (channels `api` and `mcp`), and applies it after the principal's own role check. A denial by the scope throws `SCOPE_DENIED` ("Credential scope does not permit this action") instead of the usual permission error. A key restricted to organizations acts with the role of those organizations only.
+- `getFarms` and the other functions that authorize in SQL return only the resources within the scope. `addFarm`, the farm group functions and the invitation functions refuse keys whose scope does not reach them.
+- The audit log has a new column `denied_by`, set to `scope` for denials by the key scope.
+- New exports: `parseApiKeyScope`, `buildApiKeyPermissions`, `isScopeDenied`, `SCOPE_DENIED`, `API_KEY_SCOPE_ALL_ACTIONS` and the types `ApiKeyScope` and `ApiKeyScopeAction`.
