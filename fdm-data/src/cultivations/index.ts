@@ -73,14 +73,11 @@ export async function aggregateCultivationCatalogueInfo(
  * This function acts as a dispatcher, selecting and returning the appropriate
  * cultivation catalogue based on the provided `catalogueName`.
  *
+ * The catalogue is built from static data in this package, so it needs no network access and is
+ * the same for every install of a package version.
+ *
  * @param catalogueName - The name of the desired cultivation catalogue.
  *                        Currently supported names are: "brp".
- * @param options - Optional settings.
- * @param options.nmiApiKey - Bearer token for the NMI API. When provided, the phosphate contents
- *                            (`b_lu_p_harvestable`, `b_lu_p_residue`) are retrieved from the NMI API;
- *                            otherwise they are `null`.
- * @returns An array of `CatalogueCultivationItem` objects representing the
- *          requested cultivation catalogue.
  * @returns A Promise that resolves to an array of `CatalogueCultivationItem` objects.
  * @throws {Error} Throws an error if the provided `catalogueName` is not
  *                 recognized or supported.
@@ -88,18 +85,16 @@ export async function aggregateCultivationCatalogueInfo(
  * @example
  * ```typescript
  * const brpCatalogue = await getCultivationCatalogue("brp");
- * const brpWithPhosphate = await getCultivationCatalogue("brp", { nmiApiKey });
  * ```
  */
 export async function getCultivationCatalogue(
   catalogueName: CatalogueCultivationName,
-  options?: { nmiApiKey?: string },
 ): Promise<CatalogueCultivation> {
   // Get the specified catalogue
   if (catalogueName === "brp") {
     const buildingContext = await getCultivationCatalogueBuildingContext()
     const aggregatedInfo = await aggregateCultivationCatalogueInfo(buildingContext)
-    return await getCatalogueBrp(buildingContext, aggregatedInfo, options)
+    return await getCatalogueBrp(buildingContext, aggregatedInfo)
   }
 
   throw new Error(`catalogue ${catalogueName} is not recognized`)

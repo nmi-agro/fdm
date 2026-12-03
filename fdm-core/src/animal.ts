@@ -17,7 +17,7 @@ import {
 import type {
   Animal,
   AnimalAssignmentHistory,
-  AnimalAssignmentPeriod,
+  AnimalAssignmentOfFarm,
   AnimalCategoryCatalogue,
   HerdCensus,
 } from "./animal.types"
@@ -312,7 +312,6 @@ export async function getAnimal(
         l_id_category: schema.herds.l_id_category,
         l_category: schema.animalCategoriesCatalogue.l_category,
         l_sex_options: schema.animalCategoriesCatalogue.l_sex_options,
-        l_lsu: schema.animalCategoriesCatalogue.l_lsu,
         created: schema.animals.created,
         updated: schema.animals.updated,
       })
@@ -387,7 +386,6 @@ export async function getAnimalsForHerd(
         l_id_category: schema.herds.l_id_category,
         l_category: schema.animalCategoriesCatalogue.l_category,
         l_sex_options: schema.animalCategoriesCatalogue.l_sex_options,
-        l_lsu: schema.animalCategoriesCatalogue.l_lsu,
         created: schema.animals.created,
         updated: schema.animals.updated,
       })
@@ -459,7 +457,6 @@ export async function getAnimalsForFarm(
         l_id_category: schema.herds.l_id_category,
         l_category: schema.animalCategoriesCatalogue.l_category,
         l_sex_options: schema.animalCategoriesCatalogue.l_sex_options,
-        l_lsu: schema.animalCategoriesCatalogue.l_lsu,
         created: schema.animals.created,
         updated: schema.animals.updated,
       })
@@ -505,81 +502,6 @@ export async function getAnimalsForFarm(
 }
 
 /**
- * Retrieves the herd assignments of the animals of a farm's herds that overlap a timeframe, so the
- * number of animals of a herd can be counted per day.
- *
- * An assignment runs from `l_assigning_start` up to, but not including, `l_assigning_end`. When the
- * animal left the farm before the end of the assignment, `l_assigning_end` is the departure date,
- * as in {@link getCensusForFarm}.
- *
- * @param fdm - The FDM instance.
- * @param principal_id - Principal requesting the assignments.
- * @param b_id_farm - Farm ID.
- * @param timeframe - The period, with its start and end.
- * @returns The assignments that overlap the period, ordered by herd and start.
- */
-export async function getAnimalAssignmentsForFarm(
-  fdm: FdmType,
-  principal_id: PrincipalId,
-  b_id_farm: schema.farmsTypeSelect["b_id_farm"],
-  timeframe: { start: Date; end: Date },
-): Promise<AnimalAssignmentPeriod[]> {
-  try {
-    await checkPermission(
-      fdm,
-      "farm",
-      "read",
-      b_id_farm,
-      principal_id,
-      "getAnimalAssignmentsForFarm",
-    )
-
-    const rows = await fdm
-      .select({
-        l_id_herd: schema.animalAssigning.l_id_herd,
-        l_id_animal: schema.animalAssigning.l_id_animal,
-        l_assigning_start: schema.animalAssigning.l_assigning_start,
-        l_assigning_end: schema.animalAssigning.l_assigning_end,
-        l_leaving_date: schema.animalLeaving.l_leaving_date,
-      })
-      .from(schema.animalAssigning)
-      .innerJoin(
-        schema.herdStarting,
-        eq(schema.animalAssigning.l_id_herd, schema.herdStarting.l_id_herd),
-      )
-      .leftJoin(
-        schema.animalLeaving,
-        eq(schema.animalAssigning.l_id_animal, schema.animalLeaving.l_id_animal),
-      )
-      .where(
-        and(
-          eq(schema.herdStarting.b_id_farm, b_id_farm),
-          lte(schema.animalAssigning.l_assigning_start, timeframe.end),
-          or(
-            isNull(schema.animalAssigning.l_assigning_end),
-            gt(schema.animalAssigning.l_assigning_end, timeframe.start),
-          ),
-          notDepartedBy(timeframe.start),
-        ),
-      )
-      .orderBy(asc(schema.animalAssigning.l_id_herd), asc(schema.animalAssigning.l_assigning_start))
-
-    return rows.map((row) => {
-      const end = row.l_assigning_end
-      const leaving = row.l_leaving_date
-      return {
-        l_id_herd: row.l_id_herd,
-        l_id_animal: row.l_id_animal,
-        l_assigning_start: row.l_assigning_start,
-        l_assigning_end: leaving && (!end || leaving < end) ? leaving : end,
-      }
-    })
-  } catch (err) {
-    throw handleError(err, "Exception for getAnimalAssignmentsForFarm", { b_id_farm, timeframe })
-  }
-}
-
-/**
  * Retrieves the complete herd-assignment history for an animal.
  *
  * @param fdm - The FDM instance.
@@ -610,7 +532,6 @@ export async function getAnimalAssignmentHistory(
         l_category: schema.animalCategoriesCatalogue.l_category,
         l_specie: schema.animalCategoriesCatalogue.l_specie,
         l_sex_options: schema.animalCategoriesCatalogue.l_sex_options,
-        l_lsu: schema.animalCategoriesCatalogue.l_lsu,
         l_assigning_start: schema.animalAssigning.l_assigning_start,
         l_assigning_end: schema.animalAssigning.l_assigning_end,
       })
@@ -626,6 +547,91 @@ export async function getAnimalAssignmentHistory(
     return rows as AnimalAssignmentHistory[]
   } catch (err) {
     throw handleError(err, "Exception for getAnimalAssignmentHistory", { l_id_animal })
+  }
+}
+
+/**
+ * Retrieves the periods in which animals were in the herds of a farm within a timeframe, with the
+ * herd's category and the animal's birth date. A calculation can weigh every animal per day from
+ * this, for example to average the livestock units over a year.
+ *
+ * Every assignment that overlaps the timeframe is returned whole; it is not cut to the timeframe.
+ * When the animal left the farm before the assignment ended, the departure is the end.
+ *
+ * @param fdm - The FDM instance.
+ * @param principal_id - Principal requesting the assignments.
+ * @param b_id_farm - Farm ID.
+ * @param timeframe - The period, with its start and end.
+ * @returns The assignments ordered by animal and start.
+ */
+export async function getAnimalAssignmentsForFarm(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farm: schema.farmsTypeSelect["b_id_farm"],
+  timeframe: { start: Date; end: Date },
+): Promise<AnimalAssignmentOfFarm[]> {
+  try {
+    await checkPermission(
+      fdm,
+      "farm",
+      "read",
+      b_id_farm,
+      principal_id,
+      "getAnimalAssignmentsForFarm",
+    )
+
+    const rows = await fdm
+      .select({
+        l_id_animal: schema.animalAssigning.l_id_animal,
+        l_id_herd: schema.animalAssigning.l_id_herd,
+        l_id_category: schema.herds.l_id_category,
+        l_birth_date: schema.animals.l_birth_date,
+        l_assigning_start: schema.animalAssigning.l_assigning_start,
+        l_assigning_end: schema.animalAssigning.l_assigning_end,
+        l_leaving_date: schema.animalLeaving.l_leaving_date,
+      })
+      .from(schema.animalAssigning)
+      .innerJoin(schema.herds, eq(schema.animalAssigning.l_id_herd, schema.herds.l_id_herd))
+      .innerJoin(
+        schema.herdStarting,
+        and(
+          eq(schema.herds.l_id_herd, schema.herdStarting.l_id_herd),
+          eq(schema.herdStarting.b_id_farm, b_id_farm),
+        ),
+      )
+      .innerJoin(schema.animals, eq(schema.animalAssigning.l_id_animal, schema.animals.l_id_animal))
+      .leftJoin(
+        schema.animalLeaving,
+        eq(schema.animalAssigning.l_id_animal, schema.animalLeaving.l_id_animal),
+      )
+      .where(
+        and(
+          lte(schema.animalAssigning.l_assigning_start, timeframe.end),
+          or(
+            isNull(schema.animalAssigning.l_assigning_end),
+            gt(schema.animalAssigning.l_assigning_end, timeframe.start),
+          ),
+          notDepartedBy(timeframe.start),
+        ),
+      )
+      .orderBy(
+        asc(schema.animalAssigning.l_id_animal),
+        asc(schema.animalAssigning.l_assigning_start),
+      )
+
+    return rows.flatMap(({ l_leaving_date, ...row }) => {
+      const l_assigning_end =
+        l_leaving_date && (!row.l_assigning_end || l_leaving_date < row.l_assigning_end)
+          ? l_leaving_date
+          : row.l_assigning_end
+      // An assignment that starts after the animal left has no days on the farm
+      if (l_assigning_end && l_assigning_end <= row.l_assigning_start) {
+        return []
+      }
+      return [{ ...row, l_assigning_end }]
+    })
+  } catch (err) {
+    throw handleError(err, "Exception for getAnimalAssignmentsForFarm", { b_id_farm, timeframe })
   }
 }
 
@@ -2461,7 +2467,6 @@ export async function getCensusForFarm(
         l_category: schema.animalCategoriesCatalogue.l_category,
         l_specie: schema.animalCategoriesCatalogue.l_specie,
         l_sex_options: schema.animalCategoriesCatalogue.l_sex_options,
-        l_lsu: schema.animalCategoriesCatalogue.l_lsu,
         count: count(
           sql`CASE WHEN ${schema.animalLeaving.l_leaving_date} IS NULL THEN ${schema.animalAssigning.l_id_animal} END`,
         ),
@@ -2502,7 +2507,6 @@ export async function getCensusForFarm(
         schema.animalCategoriesCatalogue.l_category,
         schema.animalCategoriesCatalogue.l_specie,
         schema.animalCategoriesCatalogue.l_sex_options,
-        schema.animalCategoriesCatalogue.l_lsu,
       )
 
     return rows.map((r) => ({
@@ -2512,7 +2516,6 @@ export async function getCensusForFarm(
       l_category: r.l_category,
       l_specie: r.l_specie,
       l_sex_options: r.l_sex_options,
-      l_lsu: r.l_lsu,
       count: Number(r.count),
     })) as HerdCensus[]
   } catch (err) {

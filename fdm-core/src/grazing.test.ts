@@ -526,7 +526,6 @@ describe("Grazing Domain", () => {
     expect(calendar[0].l_herd_name).toBe("Melkkoeien")
     expect(calendar[0].l_id_category).toBe("rvo_100")
     expect(calendar[0].l_category).toBe("100 - Melk- en kalfkoeien")
-    expect(calendar[0].l_lsu).toBe(1)
     expect(calendar[0].b_name).toBe("Perceel De Hoek")
   })
 
