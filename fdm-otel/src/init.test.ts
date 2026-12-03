@@ -2,7 +2,7 @@ import type { AddressInfo } from "node:net"
 import { context, propagation, trace } from "@opentelemetry/api"
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace"
 import { createServer } from "node:http"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { initTelemetry, isTelemetryEnabled, shutdownTelemetry, type Telemetry } from "./init"
 
 describe("initTelemetry", () => {
@@ -133,5 +133,48 @@ describe("initTelemetry", () => {
     telemetry = undefined
     expect(isTelemetryEnabled()).toBe(false)
     expect(trace.getTracer("test").startSpan("work").isRecording()).toBe(false)
+  })
+
+  describe("on SIGTERM", () => {
+    // Other listeners (such as the test runner's) are set aside, as a service without a SIGTERM
+    // handler of its own has none
+    let others: NodeJS.SignalsListener[] = []
+    beforeEach(() => {
+      others = process.listeners("SIGTERM")
+      process.removeAllListeners("SIGTERM")
+    })
+    afterEach(() => {
+      process.removeAllListeners("SIGTERM")
+      for (const listener of others) process.on("SIGTERM", listener)
+    })
+
+    it("flushes and exits when the service has no SIGTERM handler", async () => {
+      const exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never)
+      telemetry = initTelemetry({
+        serviceName: "fdm-test",
+        env: { OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "not a url" },
+        exporter: new InMemorySpanExporter(),
+      })
+      process.emit("SIGTERM", "SIGTERM")
+      await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(143))
+      expect(isTelemetryEnabled()).toBe(false)
+      exit.mockRestore()
+      telemetry = undefined
+    })
+
+    it("leaves the exit to a SIGTERM handler of the service", async () => {
+      const exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never)
+      process.on("SIGTERM", () => undefined)
+      telemetry = initTelemetry({
+        serviceName: "fdm-test",
+        env: {},
+        exporter: new InMemorySpanExporter(),
+      })
+      process.emit("SIGTERM", "SIGTERM")
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      expect(exit).not.toHaveBeenCalled()
+      expect(isTelemetryEnabled()).toBe(true)
+      exit.mockRestore()
+    })
   })
 })

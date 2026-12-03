@@ -1,6 +1,7 @@
 import { SpanStatusCode, trace } from "@opentelemetry/api"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { ALLOWED_ATTRIBUTES, ATTR, filterAttributes } from "./attributes"
+import { AllowlistSpanExporter } from "./exporter"
 import { setupTestTelemetry } from "./test-utils"
 
 const getSpans = setupTestTelemetry()
@@ -74,5 +75,15 @@ describe("exported spans", () => {
     // The ids and times still come from the original span
     expect(exported.spanContext().spanId).toBe(span.spanContext().spanId)
     expect(exported.name).toBe("work")
+  })
+})
+
+describe("AllowlistSpanExporter", () => {
+  it("passes shutdown on and flushes an exporter without forceFlush", async () => {
+    const shutdown = vi.fn(async () => undefined)
+    const exporter = new AllowlistSpanExporter({ export: vi.fn(), shutdown })
+    await expect(exporter.forceFlush()).resolves.toBeUndefined()
+    await exporter.shutdown()
+    expect(shutdown).toHaveBeenCalledOnce()
   })
 })

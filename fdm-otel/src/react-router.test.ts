@@ -5,6 +5,7 @@ import {
   type InstrumentationServerHandlerResult,
   type InstrumentRequestHandlerFunction,
   type InstrumentRouteFunction,
+  UNSAFE_ErrorResponseImpl,
 } from "react-router"
 import { describe, expect, it } from "vitest"
 import { ATTR } from "./attributes"
@@ -138,12 +139,21 @@ describe("createReactRouterInstrumentation", () => {
         async () => ({ status: "error", error: data("Unavailable", { status: 503 }) as never }),
         { ...info, params } as never,
       )
+      await loader(
+        async () => ({
+          status: "error",
+          error: new UNSAFE_ErrorResponseImpl(403, "Forbidden", null) as never,
+        }),
+        { ...info, params } as never,
+      )
       return { ...success, statusCode: 404, meta: undefined }
     }, info)
 
-    const [notFound, unavailable] = (await getSpans()).filter((span) =>
+    const [notFound, unavailable, forbidden] = (await getSpans()).filter((span) =>
       span.name.startsWith("loader "),
     )
+    expect(forbidden.status.code).toBe(SpanStatusCode.UNSET)
+    expect(forbidden.attributes["http.response.status_code"]).toBe(403)
     expect(notFound.status.code).toBe(SpanStatusCode.UNSET)
     expect(notFound.attributes["http.response.status_code"]).toBe(404)
     expect(notFound.attributes).not.toHaveProperty("error.type")

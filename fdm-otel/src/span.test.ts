@@ -86,6 +86,17 @@ describe("request state", () => {
     const [span] = await getSpans()
     expect(span.spanContext().traceId).toBe("0af7651916cd43dd8448eb211c80319c")
   })
+
+  it("marks a request that throws as failed and passes the error on", async () => {
+    await expect(
+      withRequestSpan("GET", {}, ROOT_CONTEXT, async () => {
+        throw new TypeError("broken")
+      }),
+    ).rejects.toThrow(TypeError)
+    const [span] = await getSpans()
+    expect(span.status.code).toBe(SpanStatusCode.ERROR)
+    expect(span.attributes["error.type"]).toBe("TypeError")
+  })
 })
 
 describe("outcomeOfStatus", () => {

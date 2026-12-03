@@ -128,4 +128,30 @@ describe("postgres.js transaction spans", () => {
     expect(transaction?.attributes[ATTR.DB_TRANSACTION_OUTCOME]).toBe("commit")
     expect(insert?.parentSpanContext?.spanId).toBe(transaction?.spanContext().spanId)
   })
+
+  it("marks a failed transaction with the error code and without the message", async () => {
+    await withRequestSpan("POST", {}, ROOT_CONTEXT, async () => {
+      const error = Object.assign(new Error("duplicate key value farm-1"), {
+        code: "23505",
+        severity: "ERROR",
+      })
+      const message: PostgresTransactionMessage = { mode: "", database: "fdm", outcome: null }
+      transactionChannel.start.runStores(message, () => undefined)
+      transactionChannel.end.publish(message)
+      message.outcome = "rollback"
+      message.error = error
+      transactionChannel.error.publish(message)
+      transactionChannel.asyncStart.publish(message)
+      transactionChannel.asyncEnd.publish(message)
+    })
+
+    const transaction = (await getSpans()).find((span) => span.name === "transaction")
+    expect(transaction?.status.code).toBe(SpanStatusCode.ERROR)
+    expect(transaction?.status.message).toBeUndefined()
+    expect(transaction?.attributes).toMatchObject({
+      "error.type": "23505",
+      [ATTR.DB_TRANSACTION_OUTCOME]: "rollback",
+    })
+    expect(JSON.stringify(transaction?.attributes)).not.toContain("farm-1")
+  })
 })
