@@ -182,6 +182,7 @@ export function getColumns(
             size="icon"
             className="text-muted-foreground hover:text-foreground h-8 w-8"
             title="Bewerken / afsluiten"
+            aria-label={`${row.original.m_name} bewerken of afsluiten`}
             onClick={() => onEdit?.(row.original)}
           >
             <Pencil className="h-4 w-4" />
@@ -219,6 +220,7 @@ function DeleteMeasureDialog({
             size="icon"
             className="text-muted-foreground hover:text-destructive h-8 w-8"
             title="Verwijderen"
+            aria-label={`${row.m_name} verwijderen`}
             disabled={isDeleting}
           >
             {isDeleting ? <Spinner className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}

@@ -464,7 +464,6 @@ export async function getGrazingCalendarForFarm(
         l_herd_name: schema.herds.l_herd_name,
         l_id_category: schema.herds.l_id_category,
         l_category: schema.animalCategoriesCatalogue.l_category,
-        l_lsu: schema.animalCategoriesCatalogue.l_lsu,
         b_name: schema.fields.b_name,
         b_area: sql<
           number | null

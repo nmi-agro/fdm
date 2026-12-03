@@ -16,7 +16,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "~/components/ui
 import { Input } from "~/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover"
 import { useKeyedState } from "~/hooks/use-keyed-state"
-import { endMonth } from "~/lib/calendar"
+import { endMonth, getDefaultPickerMonth } from "~/lib/calendar"
 import { useCalendarStore } from "~/store/calendar"
 
 type DatePickerProps = {
@@ -44,7 +44,7 @@ export function DatePicker({
   // Computed once, not on every render: only used as a fallback when the store has no calendar yet.
   const [defaultYear] = useState(() => new Date().getFullYear())
   const calendarYear = calendar ? Number(calendar) : defaultYear
-  const referenceDate = new Date(calendarYear, 0, 1)
+  const referenceDate = getDefaultPickerMonth(calendarYear)
 
   const [open, setOpen] = useState(false)
   const effectiveOpen = open && !field.disabled

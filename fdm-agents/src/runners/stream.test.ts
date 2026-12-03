@@ -40,14 +40,14 @@ describe("runStreamAgent", () => {
     expect(events[0].data.result).toBe("")
   })
 
-  it("should yield reasoning events for thinking parts in on_chat_model_end", async () => {
+  it("should yield reasoning events for thought parts in on_chat_model_end", async () => {
     const agent = makeAgent([
       {
         event: "on_chat_model_end",
         data: {
           output: {
             content: [
-              { type: "thinking", thinking: "Ik denk na..." },
+              { type: "text", text: "Ik denk na...", thought: true, thoughtSignature: "sig" },
               { type: "text", text: "Klaar." },
             ],
           },
@@ -60,12 +60,12 @@ describe("runStreamAgent", () => {
     expect(reasoning[0].data.chunk).toContain("Ik denk na...")
   })
 
-  it("should skip thinking parts with empty thinking string", async () => {
+  it("should skip thought parts with an empty text", async () => {
     const agent = makeAgent([
       {
         event: "on_chat_model_end",
         data: {
-          output: { content: [{ type: "thinking", thinking: "" }] },
+          output: { content: [{ type: "text", text: "", thought: true }] },
         },
       },
     ])
@@ -139,7 +139,7 @@ describe("runStreamAgent", () => {
             messages: [
               {
                 content: [
-                  { type: "thinking", thinking: "denken" },
+                  { type: "text", text: "denken {", thought: true },
                   { type: "text", text: "finale tekst" },
                 ],
               },
@@ -190,6 +190,23 @@ describe("runStreamAgent", () => {
     }
     await collect(runStreamAgent(agent as any, "test", {}, undefined, 42))
     expect(capturedOpts.recursionLimit).toBe(42)
+    expect(capturedOpts.runName).toBe("gerrit-stream")
+  })
+
+  it("should pass the run name to streamEvents", async () => {
+    let capturedOpts: any
+    const agent = {
+      stream: () => {},
+      streamEvents: (_input: unknown, opts: unknown) => {
+        capturedOpts = opts
+        async function* gen() {}
+        return gen()
+      },
+    }
+    await collect(
+      runStreamAgent(agent as any, "test", {}, undefined, undefined, undefined, "gerrit-plan"),
+    )
+    expect(capturedOpts.runName).toBe("gerrit-plan")
   })
 
   it("should extract plain string from array content in messages", async () => {
@@ -216,7 +233,7 @@ describe("runStreamAgent", () => {
           output: {
             messages: [
               {
-                content: [{ type: "thinking", thinking: "denken" }],
+                content: [{ type: "text", text: "denken", thought: true }],
               },
             ],
           },

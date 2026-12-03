@@ -5,6 +5,7 @@ import {
   aggregateCultivationCatalogueInfoBrpInternal,
   getCatalogueBrp,
 } from "./catalogues/brp"
+import brp from "./catalogues/brp.json"
 import {
   aggregateCultivationCatalogueInfo,
   getCultivationCatalogue,
@@ -147,160 +148,48 @@ describe("getLastCultivationAvailabilityYear", () => {
   })
 })
 
-describe("getCatalogueBrp with phosphate contents from the NMI API", () => {
+describe("phosphate contents of the BRP catalogue", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  const getBrp = async (options?: { nmiApiKey?: string }) => {
-    const buildingContext = await getCultivationCatalogueBuildingContext()
-    return getCatalogueBrp(buildingContext, {}, options)
-  }
+  const isContent = (value: unknown) =>
+    value === null || (typeof value === "number" && Number.isFinite(value) && value >= 0)
 
-  const nmiResponse = (cultivations: unknown[]) =>
-    new Response(JSON.stringify({ success: true, status: 200, data: { cultivations } }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    })
-
-  it("should not call the NMI API and return null phosphate contents without a key", async () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal("fetch", fetchMock)
-
-    const catalogue = await getBrp()
-
-    expect(fetchMock).not.toHaveBeenCalled()
-    for (const item of catalogue) {
-      expect(item.b_lu_p_harvestable).toBeNull()
-      expect(item.b_lu_p_residue).toBeNull()
+  it("should have both phosphate contents on every brp.json entry, as a number >= 0 or null", () => {
+    for (const entry of brp as Record<string, unknown>[]) {
+      expect(entry, `${String(entry.b_lu_catalogue)}`).toHaveProperty("b_lu_p_harvestable")
+      expect(entry, `${String(entry.b_lu_catalogue)}`).toHaveProperty("b_lu_p_residue")
+      expect(isContent(entry.b_lu_p_harvestable), `${String(entry.b_lu_catalogue)}`).toBe(true)
+      expect(isContent(entry.b_lu_p_residue), `${String(entry.b_lu_catalogue)}`).toBe(true)
     }
   })
 
-  it("should add the phosphate contents per BRP code when a key is provided", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      nmiResponse([
-        { b_lu: "NL_265", b_lu_brp: 265, b_lu_p_harvestable: 9.8, b_lu_p_residue: 0 },
-        { b_lu: "FAO_1-01b", b_lu_brp: null, b_lu_p_harvestable: 8 },
-      ]),
-    )
+  it("should return the phosphate contents of brp.json without network access", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error("no network"))
     vi.stubGlobal("fetch", fetchMock)
 
-    const catalogue = await getBrp({ nmiApiKey: "test-key" })
+    const catalogue = await getCultivationCatalogue("brp")
 
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.nmi-agro.nl/lookup/cultivations?b_region=nl",
-      expect.objectContaining({
-        headers: expect.objectContaining({ Authorization: "Bearer test-key" }),
-      }),
-    )
-    const grassland = catalogue.find((item) => item.b_lu_catalogue === "nl_265")
-    expect(grassland?.b_lu_p_harvestable).toBe(9.8)
-    expect(grassland?.b_lu_p_residue).toBe(0)
-
-    const other = catalogue.find((item) => item.b_lu_catalogue !== "nl_265")
-    expect(other?.b_lu_p_harvestable).toBeNull()
-    expect(other?.b_lu_p_residue).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(catalogue).toHaveLength(brp.length)
+    const byCatalogue = new Map(catalogue.map((item) => [item.b_lu_catalogue, item]))
+    for (const entry of brp) {
+      const item = byCatalogue.get(entry.b_lu_catalogue)
+      expect(item?.b_lu_p_harvestable).toBe(entry.b_lu_p_harvestable)
+      expect(item?.b_lu_p_residue).toBe(entry.b_lu_p_residue)
+    }
+    expect(catalogue.some((item) => item.b_lu_p_harvestable !== null)).toBe(true)
+    expect(catalogue.some((item) => item.b_lu_p_residue !== null)).toBe(true)
   })
 
-  it("should accept BRP codes and phosphate contents sent as numeric strings", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          nmiResponse([{ b_lu_brp: "265", b_lu_p_harvestable: "9.8", b_lu_p_residue: "2.1" }]),
-        ),
-    )
+  it("should give summer rapeseed (nl_7123) the phosphate contents of winter rapeseed (nl_7124)", async () => {
+    const catalogue = await getCultivationCatalogue("brp")
+    const summer = catalogue.find((item) => item.b_lu_catalogue === "nl_7123")
+    const winter = catalogue.find((item) => item.b_lu_catalogue === "nl_7124")
 
-    const catalogue = await getBrp({ nmiApiKey: "test-key" })
-    const grassland = catalogue.find((item) => item.b_lu_catalogue === "nl_265")
-
-    expect(grassland?.b_lu_p_harvestable).toBe(9.8)
-    expect(grassland?.b_lu_p_residue).toBe(2.1)
-  })
-
-  it("should use null for missing or invalid phosphate contents", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          nmiResponse([{ b_lu_brp: 265, b_lu_p_harvestable: "unknown", b_lu_p_residue: -1 }]),
-        ),
-    )
-
-    const catalogue = await getBrp({ nmiApiKey: "test-key" })
-    const grassland = catalogue.find((item) => item.b_lu_catalogue === "nl_265")
-
-    expect(grassland?.b_lu_p_harvestable).toBeNull()
-    expect(grassland?.b_lu_p_residue).toBeNull()
-  })
-
-  it("should use null for blank phosphate contents instead of 0", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          nmiResponse([{ b_lu_brp: 265, b_lu_p_harvestable: "  ", b_lu_p_residue: "" }]),
-        ),
-    )
-
-    const catalogue = await getBrp({ nmiApiKey: "test-key" })
-    const grassland = catalogue.find((item) => item.b_lu_catalogue === "nl_265")
-
-    expect(grassland?.b_lu_p_harvestable).toBeNull()
-    expect(grassland?.b_lu_p_residue).toBeNull()
-  })
-
-  it("should throw when the NMI API request fails", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("Unauthorized", { status: 401 })))
-
-    await expect(getBrp({ nmiApiKey: "invalid-key" })).rejects.toThrowError(
-      /Failed to fetch NMI cultivations lookup: 401/,
-    )
-  })
-
-  it("should throw a clear error when the NMI API request times out", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockRejectedValue(new DOMException("The operation timed out.", "TimeoutError")),
-    )
-
-    await expect(getBrp({ nmiApiKey: "test-key" })).rejects.toThrowError(
-      /Fetching NMI cultivations lookup timed out after 30000ms/,
-    )
-  })
-
-  it("should rethrow other network errors from the NMI API request", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")))
-
-    await expect(getBrp({ nmiApiKey: "test-key" })).rejects.toThrowError("fetch failed")
-  })
-
-  it("should throw when the NMI API response has an unexpected shape", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ data: {} }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      ),
-    )
-
-    await expect(getBrp({ nmiApiKey: "test-key" })).rejects.toThrowError(
-      /Unexpected response shape/,
-    )
-  })
-
-  it("should pass the key through getCultivationCatalogue", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(nmiResponse([]))
-    vi.stubGlobal("fetch", fetchMock)
-
-    await getCultivationCatalogue("brp", { nmiApiKey: "test-key" })
-
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(winter?.b_lu_p_harvestable).not.toBeNull()
+    expect(summer?.b_lu_p_harvestable).toBe(winter?.b_lu_p_harvestable)
+    expect(summer?.b_lu_p_residue).toBe(winter?.b_lu_p_residue)
   })
 })
