@@ -227,10 +227,10 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
     const overrides = herd.overrides ?? {}
     const nContent = selectGrassContent(field, grazingStart, "b_lu_n_harvestable")
     const pContent = selectGrassContent(field, grazingStart, "b_lu_p_harvestable")
-    const harvestDuringGrazing = (field.harvestDates ?? []).some((date) => {
-      const day = farmDay(date)
-      return grazingStart <= day && day <= grazingEnd
-    })
+    // On the day of a cut the grass is harvested, so the grazing removal of that day is skipped;
+    // the other days of the grazing still count
+    const cutDays = new Set((field.harvestDates ?? []).map((date) => farmDay(date)))
+    let removalSkipped = false
     const efN2O = field.b_soiltype_agr === "veen" ? EF_N2O_GRAZING.peat : EF_N2O_GRAZING.mineral
     const animalCountPeriods = toAnimalCountPeriods(herd)
 
@@ -279,10 +279,10 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
         .times(factors.vsKgPerDay)
         .times(hours / 24)
         .times(HUMIFICATION_COEFFICIENT_DUNG)
-      const nRemoval = harvestDuringGrazing ? new Decimal(0) : intake.times(nContent ?? 0).div(1000)
-      const p2o5Removal = harvestDuringGrazing
-        ? new Decimal(0)
-        : intake.times(pContent ?? 0).div(1000)
+      const isCutDay = cutDays.has(day)
+      if (isCutDay) removalSkipped = true
+      const nRemoval = isCutDay ? new Decimal(0) : intake.times(nContent ?? 0).div(1000)
+      const p2o5Removal = isCutDay ? new Decimal(0) : intake.times(pContent ?? 0).div(1000)
 
       const values: Record<TermKey, Decimal> = {
         grassIntake: intake,
@@ -306,11 +306,9 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
     if (days === 0) continue
     if (usedDefaults) herdsOnDefaults.add(herd.l_id_herd)
     if (ammoniaFlag) flag(ammoniaFlag)
-    if (harvestDuringGrazing) flag("removal_skipped_harvest")
-    else {
-      if (nContent == null) flag("n_content_missing")
-      if (pContent == null) flag("p_content_missing")
-    }
+    if (removalSkipped) flag("removal_skipped_harvest")
+    if (nContent == null) flag("n_content_missing")
+    if (pContent == null) flag("p_content_missing")
 
     const fieldTerms = (result.fields[field.b_id] ??= emptyFieldTerms(field.b_id))
     for (const key of TERM_KEYS) {
