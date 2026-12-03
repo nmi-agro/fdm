@@ -163,14 +163,15 @@ describe("collectInputForPhosphateBalance", () => {
           ])
         : new Map([["c1", [{ b_id_harvesting: "h1", b_lu: "c1" }]]])) as never)
     const input = await collectInputForPhosphateBalance(fdm, principal, "farm", timeframe)
-    // Only the analysed grassland harvest, also in the earlier years of the long-term average
+    // Only the analysed grassland harvest, from each year and the 4 years before it: the analysis of
+    // 2019 counts for 2023, not for 2025
     const analysis = {
       b_id: "f1",
       date: new Date("2019-06-01"),
       b_lu_n_harvestable: 30,
       b_lu_p_harvestable: 7,
     }
-    expect(input.fields[0].grazing?.grassAnalyses).toEqual([analysis])
+    expect(input.fields[0].grazing).not.toHaveProperty("grassAnalyses")
     expect(
       input.history?.find((y) => y.timeFrame.start.getFullYear() === 2023)?.fields[0].grazing
         ?.grassAnalyses,

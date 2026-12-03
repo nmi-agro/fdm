@@ -10,6 +10,7 @@ import {
 } from "@nmi-agro/fdm-core"
 import { subYears } from "date-fns"
 import type { GrazingBalanceGrazing, GrazingBalanceHerd } from "./types"
+import { PHOSPHATE_HISTORY_YEARS } from "../../phosphate/long-term"
 
 /**
  * The grazing of a field, as the balances take it in their field input: the grazings on the field,
@@ -55,6 +56,26 @@ export const GRASS_ANALYSIS_LOOKBACK_YEARS = 4
  * The grazing of all fields of a farm; see {@link selectGrazingInputForField}.
  */
 export type FarmGrazingInput = FieldGrazingInput
+
+/** Options of the balance input collections for grazing. */
+export interface GrazingInputOptions {
+  /**
+   * The grazing input from {@link collectGrazingInputForBalances}, when one request calculates
+   * more than one balance: the input collection then selects its timeframe from it and reads no
+   * grazing data itself. It must be collected for the same farm, and for the same field when the
+   * input is collected for one field.
+   */
+  grazing?: FarmGrazingInput
+}
+
+/**
+ * The timeframe to select from a shared grazing input, or `undefined` when the timeframe is open.
+ */
+export function grazingFrame(timeframe: Timeframe): { start: Date; end: Date } | undefined {
+  return timeframe.start && timeframe.end
+    ? { start: timeframe.start, end: timeframe.end }
+    : undefined
+}
 
 const dutchDayFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Amsterdam",
@@ -229,8 +250,10 @@ async function readGrassHarvests(
  *
  * @param farm - The grazing input of the farm.
  * @param b_id - The field.
- * @param timeFrame - Optional: only the grazings that overlap this timeframe (for example one year
- *   of a longer collected period).
+ * @param timeFrame - Optional: only the part of this timeframe (for example one year of a longer
+ *   collected period): the grazings and herd assignments that overlap it, and the grass analyses
+ *   from it and the {@link GRASS_ANALYSIS_LOOKBACK_YEARS} years before it. The selection then equals
+ *   a collection for the timeframe itself.
  * @returns The grazings on the field with their herds, or `undefined` when the field has no
  *   grazing, so that the field input stays as it was.
  */
@@ -239,20 +262,81 @@ export function selectGrazingInputForField(
   b_id: string,
   timeFrame?: { start: Date; end: Date },
 ): FieldGrazingInput | undefined {
+  // The same window as the queries of collectGrazingInputForFarm: up to the end of the last day
+  const frame = timeFrame
+    ? { start: timeFrame.start.getTime(), end: getEndOfDutchDay(timeFrame.end).getTime() }
+    : undefined
   const grazings = farm.grazings.filter(
     (g) =>
       g.b_id === b_id &&
-      (!timeFrame ||
-        (g.l_grazing_start.getTime() <= timeFrame.end.getTime() &&
-          (g.l_grazing_end == null || g.l_grazing_end.getTime() >= timeFrame.start.getTime()))),
+      (!frame ||
+        (g.l_grazing_start.getTime() <= frame.end &&
+          (g.l_grazing_end == null || g.l_grazing_end.getTime() >= frame.start))),
   )
   if (grazings.length === 0) return undefined
   const herdIds = new Set(grazings.map((g) => g.l_id_herd))
-  const grassAnalyses = farm.grassAnalyses?.filter((a) => a.b_id === b_id)
+  const herds = farm.herds
+    .filter((h) => herdIds.has(h.l_id_herd))
+    .map((herd) =>
+      frame
+        ? {
+            ...herd,
+            // An assignment runs up to, but not including, its end
+            animalCounts: herd.animalCounts.filter(
+              (c) =>
+                c.start.getTime() <= frame.end && (c.end == null || c.end.getTime() > frame.start),
+            ),
+          }
+        : herd,
+    )
+  const analysisStart = frame
+    ? subYears(new Date(frame.start), GRASS_ANALYSIS_LOOKBACK_YEARS).getTime()
+    : Number.NEGATIVE_INFINITY
+  const analysisEnd = frame ? frame.end : Number.POSITIVE_INFINITY
+  const grassAnalyses = farm.grassAnalyses?.filter(
+    (a) => a.b_id === b_id && a.date.getTime() >= analysisStart && a.date.getTime() <= analysisEnd,
+  )
   return {
     grazings,
-    herds: farm.herds.filter((h) => herdIds.has(h.l_id_herd)),
+    herds,
     today: farm.today,
     ...(grassAnalyses && grassAnalyses.length > 0 ? { grassAnalyses } : {}),
   }
+}
+
+/**
+ * Collects the grazing input once for the nitrogen, phosphate and organic matter balances of a farm
+ * or one of its fields. Pass it as `options.grazing` to their input collections when one request
+ * calculates more than one of these balances, so that the grazings, herds, animals and grass
+ * analyses are read once instead of once per balance. It covers the timeframe and the earlier years
+ * of the long-term phosphate balance; each balance selects the part of its own timeframe.
+ *
+ * @param fdm - The FDM instance or transaction.
+ * @param principal_id - The principal that collects the input.
+ * @param b_id_farm - The farm.
+ * @param timeframe - The timeframe of the balances.
+ * @param b_id - Optional field: collect only the grazings on this field. Pass the result only to
+ *   input collections of this field.
+ * @param historyYears - The earlier years of the long-term phosphate balance (default 4).
+ * @returns The grazing input of the farm or field.
+ * @alpha
+ */
+export async function collectGrazingInputForBalances(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farm: string,
+  timeframe: Timeframe,
+  b_id?: string,
+  historyYears: number = PHOSPHATE_HISTORY_YEARS,
+): Promise<FarmGrazingInput> {
+  if (!timeframe.start || !timeframe.end) {
+    return { grazings: [], herds: [], today: getGrazingToday() }
+  }
+  return collectGrazingInputForFarm(
+    fdm,
+    principal_id,
+    b_id_farm,
+    { start: subYears(timeframe.start, Math.max(historyYears, 0)), end: timeframe.end },
+    b_id,
+  )
 }

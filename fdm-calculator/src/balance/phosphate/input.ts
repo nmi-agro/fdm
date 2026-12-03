@@ -23,7 +23,12 @@ import type {
   PhosphateFieldInput,
 } from "./types"
 import { getSoilParameterEstimates } from "../../estimates"
-import { collectGrazingInputForFarm, selectGrazingInputForField } from "../shared/grazing/input"
+import {
+  collectGrazingInputForFarm,
+  type FarmGrazingInput,
+  type GrazingInputOptions,
+  selectGrazingInputForField,
+} from "../shared/grazing/input"
 import { PHOSPHATE_HISTORY_YEARS } from "./long-term"
 
 /** Maximum number of simultaneous requests to the NMI API for the soil estimates. */
@@ -253,7 +258,7 @@ async function collectHistory(
 /**
  * Collects the grazings of a farm (or one field) over the timeframe and its earlier years, and adds
  * to each field of each year the grazings that overlap that year. A field without grazing keeps its
- * input as it was.
+ * input as it was. With `sharedGrazing` (from `collectGrazingInputForBalances`) nothing is read.
  */
 async function addGrazing(
   tx: FdmType,
@@ -264,14 +269,17 @@ async function addGrazing(
   fields: PhosphateFieldInput[],
   history: PhosphateBalanceHistoryYear[],
   b_id?: fdmSchema.fieldsTypeSelect["b_id"],
+  sharedGrazing?: FarmGrazingInput,
 ): Promise<{ fields: PhosphateFieldInput[]; history: PhosphateBalanceHistoryYear[] }> {
-  const farmGrazing = await collectGrazingInputForFarm(
-    tx,
-    principal_id,
-    b_id_farm,
-    { start: subYears(timeFrame.start, Math.max(historyYears, 0)), end: timeFrame.end },
-    b_id,
-  )
+  const farmGrazing =
+    sharedGrazing ??
+    (await collectGrazingInputForFarm(
+      tx,
+      principal_id,
+      b_id_farm,
+      { start: subYears(timeFrame.start, Math.max(historyYears, 0)), end: timeFrame.end },
+      b_id,
+    ))
   if (farmGrazing.grazings.length === 0) return { fields, history }
   const withGrazing = (fieldInputs: PhosphateFieldInput[], frame: { start: Date; end: Date }) =>
     fieldInputs.map((fieldInput) => {
@@ -296,7 +304,9 @@ async function addGrazing(
  * @param timeframe - The period of the balance.
  * @param b_id - Optional field; when given, only this field is collected.
  * @param options - `historyYears`: earlier years for the long-term average (default 4);
- *   `nmiApiKey`: adds the NMI soil estimates and crop history.
+ *   `nmiApiKey`: adds the NMI soil estimates and crop history; `grazing`: the grazing input from
+ *   `collectGrazingInputForBalances` (with at least as many history years), when the request also
+ *   calculates another balance.
  * @returns The input for `calculatePhosphateBalance`.
  * @alpha
  */
@@ -306,7 +316,7 @@ export async function collectInputForPhosphateBalance(
   b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
   timeframe: Timeframe,
   b_id?: fdmSchema.fieldsTypeSelect["b_id"],
-  options: PhosphateInputOptions = {},
+  options: PhosphateInputOptions & GrazingInputOptions = {},
 ): Promise<PhosphateBalanceInput> {
   const timeFrame = toTimeFrame(timeframe)
   const historyYears = options.historyYears ?? PHOSPHATE_HISTORY_YEARS
@@ -329,6 +339,7 @@ export async function collectInputForPhosphateBalance(
       fieldsWithoutGrazing,
       historyWithoutGrazing,
       b_id,
+      options.grazing,
     )
     return { fields, cultivationDetails, fertilizerDetails, timeFrame, history }
   })
