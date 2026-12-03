@@ -4,12 +4,14 @@ import {
   getDataRequest,
   leaveDataRequest,
   listDataRequestParticipants,
+  removeDataRequest,
 } from "@nmi-agro/fdm-core"
 import { Braces, Pencil } from "lucide-react"
 import { data, Link, NavLink, useFetcher, useLoaderData } from "react-router"
-import { dataWithSuccess } from "remix-toast"
+import { dataWithSuccess, redirectWithSuccess } from "remix-toast"
 import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
+import { RemoveRequestDialog } from "~/components/blocks/data-requests/remove-request-dialog"
 import { RequestSummary } from "~/components/blocks/data-requests/request-summary"
 import { formatShortDate, isRequestOpen } from "~/components/blocks/data-requests/util"
 import { FarmContent } from "~/components/blocks/farm/farm-content"
@@ -94,10 +96,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
 }
 
-const ActionSchema = z.object({
-  intent: z.literal("end_participation"),
-  b_id_farm: z.string().min(1),
-})
+const ActionSchema = z.discriminatedUnion("intent", [
+  z.object({ intent: z.literal("end_participation"), b_id_farm: z.string().min(1) }),
+  z.object({ intent: z.literal("remove_request") }),
+])
 
 export async function action({ request, params }: Route.ActionArgs) {
   try {
@@ -109,6 +111,13 @@ export async function action({ request, params }: Route.ActionArgs) {
     )
     await getRequestOfOrganization(session.principal_id, params.b_id_request, organization.id)
     const formValues = await extractFormValuesFromRequest(request, ActionSchema)
+    if (formValues.intent === "remove_request") {
+      await removeDataRequest(fdm, session.principal_id, params.b_id_request)
+      return redirectWithSuccess(
+        `/organization/${organization.slug}/requests`,
+        "De uitvraag is verwijderd.",
+      )
+    }
     await leaveDataRequest(fdm, session.principal_id, params.b_id_request, formValues.b_id_farm)
     return dataWithSuccess(
       null,
@@ -150,6 +159,13 @@ export default function OrganizationDataRequest() {
                 <span>Wijzigen</span>
               </Button>
             )}
+            {organization.isAdmin && (
+              <RemoveRequestDialog
+                slug={organization.slug}
+                b_id_request={request.b_id_request}
+                title={request.b_request_title}
+              />
+            )}
           </div>
         }
       />
@@ -160,7 +176,9 @@ export default function OrganizationDataRequest() {
               <CardTitle>Wat wordt gevraagd</CardTitle>
               <CardDescription>
                 Zo zien bedrijven de uitvraag
-                {organization.isVerified ? ", met het kenmerk Geverifieerd." : "."}
+                {organization.isVerified
+                  ? ", met het vinkje van een geverifieerde organisatie."
+                  : "."}
                 {request.b_request_businessids?.length
                   ? " De KvK-nummers zien alleen beheerders van je organisatie."
                   : ""}

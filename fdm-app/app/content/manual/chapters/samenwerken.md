@@ -71,7 +71,7 @@ Werk je met meerdere mensen aan meerdere bedrijven, bijvoorbeeld als adviesburea
 
 Eigenaren en beheerders kunnen leden uitnodigen, rollen aanpassen en de instellingen wijzigen.
 
-Een vinkje achter de naam van een organisatie betekent dat de beheerder van {{appName}} de organisatie heeft geverifieerd. Je ziet het vinkje overal waar de organisatie staat, bijvoorbeeld bij **Toegang**, bij het delen van een rapport en bij een uitvraag. Wil je je organisatie laten verifiëren, neem dan contact op met Ondersteuning.
+Een vinkje achter de naam van een organisatie betekent dat de beheerder van {{appName}} de organisatie heeft geverifieerd. Je ziet het vinkje overal waar de organisatie staat, bijvoorbeeld bij **Toegang**, bij het delen van een rapport en bij een uitvraag. Wil je je organisatie laten verifiëren, klik dan bij **Uitvragen** van je organisatie op **Verificatie aanvragen**.
 
 ## Welke rollen je organisatie aanneemt {#rollen-organisatie}
 

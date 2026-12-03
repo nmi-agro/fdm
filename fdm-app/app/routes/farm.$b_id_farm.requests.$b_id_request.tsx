@@ -299,6 +299,7 @@ export default function FarmDataRequestPage() {
                   request={request}
                   labels={loaderData.labels}
                   regionNote={loaderData.regionNote}
+                  audience="farm"
                 />
               </CardContent>
             </Card>

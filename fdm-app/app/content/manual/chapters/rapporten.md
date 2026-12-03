@@ -35,7 +35,7 @@ related:
   - bemestingsadvies
 ---
 
-Een rapport is een momentopname van je bedrijf voor één teeltjaar: zo was het op de dag dat je het maakte. Je bewaart het als PDF, bijvoorbeeld om mee te geven aan een teler of controleur, en als JSON voor andere software. Je kunt een rapport ook delen met een organisatie, zonder dat die je bedrijf kan zien. Voor nu is er één soort rapport: het bemestingsplan. Heb je nog geen bemestingen ingevoerd? Laat dan [Gerrit](/manual/gerrit) een plan voorstellen.
+Een rapport legt je bedrijf vast voor één teeltjaar: zo was het op de dag dat je het maakte. Je bewaart het als PDF, bijvoorbeeld om mee te geven aan een teler of controleur, en als JSON voor andere software. Je kunt een rapport ook delen met een organisatie, zonder dat die je bedrijf kan zien. Voor nu is er één soort rapport: het bemestingsplan. Heb je nog geen bemestingen ingevoerd? Laat dan [Gerrit](/manual/gerrit) een plan voorstellen.
 
 |                     | Toegang                                  | Rapporten                                 |
 | ------------------- | ---------------------------------------- | ----------------------------------------- |
@@ -87,7 +87,7 @@ Is een gedeeld rapport **Verouderd** en heb je een nieuwe versie gemaakt? Klik d
 
 ## Rapporten van je organisatie {#organisatie}
 
-Ben je lid van een organisatie, kies die dan in de zijbalk en ga naar **Rapporten**. Daar staan de rapporten die bedrijven met de organisatie hebben gedeeld, met de datum van de momentopname. Filter op soort rapport, teeltjaar of groep; bekijk de PDF of download de PDF of JSON. Een ingetrokken of vervangen rapport blijft in de lijst staan, zonder inhoud.
+Ben je lid van een organisatie, kies die dan in de zijbalk en ga naar **Rapporten**. Daar staan de rapporten die bedrijven met de organisatie hebben gedeeld, met de datum waarop het is vastgelegd (**Vastgelegd op**). Filter op soort rapport, teeltjaar of groep; bekijk de PDF of download de PDF of JSON. Een ingetrokken of vervangen rapport blijft in de lijst staan, zonder inhoud.
 
 De naam van het bedrijf is geen link: je organisatie heeft alleen het rapport, niet het bedrijf. Je kunt een bedrijf dat een rapport deelt wel in een groep zetten bij **Groepen**; de groep geeft geen toegang tot het bedrijf. Trekt het bedrijf zijn laatste rapport in, dan gaat het uit de groepen van je organisatie.
 
@@ -95,7 +95,7 @@ De naam van het bedrijf is geen link: je organisatie heeft alleen het rapport, n
 
 Met een uitvraag vraagt een organisatie bedrijven om een rapport, bijvoorbeeld het bemestingsplan van 2026 voor een project in een waterwingebied. Hoort je bedrijf bij de doelgroep, dan staat de uitvraag onder **Uitvragen** op de pagina Rapporten van je bedrijf. Je kunt ook een uitnodigingslink van de organisatie krijgen. Een uitvraag die niet bij je bedrijf past, zie je niet.
 
-Open de uitvraag om te zien wie het vraagt, waarvoor, welk rapport en welke gegevens daarin staan, voor welke jaren, en tot wanneer de organisatie de rapporten mag openen. Voor de naam van de organisatie staat haar logo; een vinkje achter de naam betekent dat de organisatie geverifieerd is.
+Open de uitvraag om te zien wie het vraagt, waarvoor, welk rapport en welke gegevens daarin staan, voor welke jaren, en tot wanneer de organisatie de rapporten mag openen. Heeft de organisatie een logo, dan staat dat voor de naam; een zwart vinkje achter de naam betekent dat de organisatie geverifieerd is.
 
 1. Klik op **Deelnemen**. De organisatie ziet vanaf dan de naam van je bedrijf, en verder alleen de rapporten die je indient.
 2. Klik per jaar op **Genereren en indienen**. Heb je al een actueel rapport van dat jaar, dan heet de knop **Indienen**.
@@ -107,17 +107,22 @@ Wijzigt de organisatie de uitvraag, dan zie je dat bij de uitvraag. Tot je op **
 
 ## Uitvragen van je organisatie {#uitvragen-organisatie}
 
-Kies je organisatie in de zijbalk en ga naar **Uitvragen**. Alleen beheerders van een geverifieerde organisatie plaatsen een uitvraag; vraag Ondersteuning om je organisatie te verifiëren.
+Kies je organisatie in de zijbalk en ga naar **Uitvragen**. Alleen beheerders van een geverifieerde organisatie plaatsen een uitvraag. Is je organisatie nog niet geverifieerd, klik dan op **Verificatie aanvragen**; dat opent een bericht aan Ondersteuning.
 
 1. Klik op **Nieuwe uitvraag**.
 2. Vul de titel en het doel in, kies het soort rapport en de jaren. Per soort rapport en jaar heeft je organisatie één uitvraag.
 3. Kies eventueel een deadline en het einde van de toegang. Na dat einde kan je organisatie de rapporten niet meer openen.
 4. Kies de doelgroep: een gebied (een GeoJSON-bestand in WGS84), gewassen, gewasgroepen, diersoorten of een lijst met KvK-nummers. Laat je alles leeg, dan is de uitvraag voor alle bedrijven.
-5. Klik op **Uitvraag plaatsen**.
+5. Wil je dat de uitvraag niet bij de rapporten van bedrijven staat, vink dan **Alleen via de uitnodigingslink** aan. Bedrijven komen er dan alleen via de link die je ze stuurt.
+6. Klik op **Uitvraag plaatsen**.
+
+De uitnodigingslink is voor alle bedrijven dezelfde. Stuurt een bedrijf hem door, dan kan een ander bedrijf dat bij de doelgroep hoort ook deelnemen. Wil je alleen bepaalde bedrijven, vul dan de KvK-nummers in.
 
 Op de pagina van de uitvraag kopieer je de **Uitnodigingslink** om naar bedrijven te sturen. Daar zie je ook welke bedrijven deelnemen en welke rapporten ze hebben ingediend; een rapport dat te laat kwam, staat erbij als **Na de deadline**. Met **Alle rapporten downloaden (JSON)** download je de ingediende rapporten in één bestand. Bij **Rapporten** filter je de ontvangen rapporten per **Uitvraag**.
 
 Met **Wijzigen** pas je een uitvraag aan. Dat wordt een nieuwe versie: bedrijven die al deelnemen, werken ermee zodra ze de wijziging accepteren.
+
+Met **Verwijderen** haal je een uitvraag weg, met de deelnames van de bedrijven. Je organisatie kan de ingediende rapporten daarna niet meer openen; bij **Rapporten** blijven ze staan als "Uitvraag verwijderd", zonder inhoud. De bedrijven houden hun rapporten. Dit kun je niet ongedaan maken.
 
 Het bemestingsplan is gebaseerd op de gegevens die je zelf hebt ingevoerd en de regels op het moment van maken. De eindverantwoordelijkheid ligt bij de teler.
 

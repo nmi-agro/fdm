@@ -87,8 +87,26 @@ describe("describeCriteria", () => {
       "Bedrijven met een van deze gewassen: Grasland, blijvend",
       "Bedrijven met een van deze gewasgroepen: Maïs",
       "Bedrijven met een van deze diersoorten: Rundvee",
-      "Bedrijven met een van 2 KvK-nummers",
+      "Bedrijven met een van 2 KvK-nummers (bedrijven zien deze lijst niet)",
     ])
+  })
+
+  it("tells the organization that a request is only reached through the link", () => {
+    expect(describeCriteria({ ...empty, b_request_link_only: true }, labels)).toEqual([
+      "Alle bedrijven",
+      "Alleen via de uitnodigingslink: de uitvraag staat niet bij de rapporten van bedrijven",
+    ])
+  })
+
+  it("shows a farm only the criteria it can see, and nothing when none is set", () => {
+    expect(describeCriteria(empty, labels, "farm")).toEqual([])
+    expect(
+      describeCriteria(
+        { ...empty, b_request_species: ["cattle"], b_request_link_only: true },
+        labels,
+        "farm",
+      ),
+    ).toEqual(["Bedrijven met een van deze diersoorten: Rundvee"])
   })
 })
 

@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/com
 import { Checkbox } from "~/components/ui/checkbox"
 import {
   Field,
+  FieldContent,
   FieldDescription,
   FieldGroup,
   FieldLabel,
@@ -70,6 +71,7 @@ export function DataRequestForm({
   )
   const [deadline, setDeadline] = useState(toDateValue(request?.b_request_deadline))
   const [accessEnd, setAccessEnd] = useState(toDateValue(request?.b_request_access_end))
+  const [linkOnly, setLinkOnly] = useState(request?.b_request_link_only ?? false)
   // Years that the request asks for but that are no longer in the calendar stay selectable
   const allYears = [...new Set([...yearOptions, ...years])].sort().reverse()
 
@@ -198,7 +200,8 @@ export function DataRequestForm({
           <CardDescription>
             Een bedrijf hoort bij de doelgroep als het aan alle onderdelen voldoet die je invult.
             Laat je alles leeg, dan is de uitvraag voor alle bedrijven. Een bedrijf dat niet bij de
-            doelgroep hoort, ziet de uitvraag niet.
+            doelgroep hoort, ziet de uitvraag niet. Wil je alleen bepaalde bedrijven? Vul dan de
+            KvK-nummers in.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -241,6 +244,24 @@ export function DataRequestForm({
                 Alleen beheerders van je organisatie zien deze lijst. Bedrijven zien niet dat de
                 uitvraag een lijst gebruikt.
               </FieldDescription>
+            </Field>
+            <Field orientation="horizontal">
+              <Checkbox
+                id="b_request_link_only"
+                checked={linkOnly}
+                onCheckedChange={(checked) => setLinkOnly(checked === true)}
+              />
+              <FieldContent>
+                <FieldLabel htmlFor="b_request_link_only">
+                  Alleen via de uitnodigingslink
+                </FieldLabel>
+                <FieldDescription>
+                  De uitvraag staat dan niet bij de rapporten van bedrijven. De link is voor alle
+                  bedrijven dezelfde: wie hem doorgestuurd krijgt en bij de doelgroep hoort, kan ook
+                  deelnemen. Wil je alleen bepaalde bedrijven, vul dan ook de KvK-nummers in.
+                </FieldDescription>
+              </FieldContent>
+              <input type="hidden" name="b_request_link_only" value={String(linkOnly)} />
             </Field>
           </FieldGroup>
         </CardContent>

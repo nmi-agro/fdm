@@ -101,7 +101,12 @@ export function formatYears(years: number[]): string {
   return [...years].sort((a, b) => a - b).join(", ")
 }
 
-/** The target group of a data request in plain Dutch, one line per criterion that is set. */
+/**
+ * The target group of a data request in plain Dutch, one line per criterion that is set. For the
+ * organization it also names the KvK list and whether the request is only reached through the
+ * invitation link. For a farm it names only the criteria the farm can see, and nothing when none
+ * is set, because the farm cannot tell whether a KvK list limits the request.
+ */
 export function describeCriteria(
   request: {
     b_request_region: unknown
@@ -109,11 +114,13 @@ export function describeCriteria(
     b_request_croprotations: string[] | null
     b_request_species: string[] | null
     b_request_businessids: string[] | null
+    b_request_link_only?: boolean
   },
   labels: {
     cultivations: Record<string, string>
     species: Record<string, string>
   },
+  audience: "organization" | "farm" = "organization",
 ): string[] {
   const lines: string[] = []
   if (request.b_request_region) {
@@ -140,11 +147,21 @@ export function describeCriteria(
         .join(", ")}`,
     )
   }
+  // A farm never gets the KvK list, so it cannot tell whether the request is for every farm
+  if (audience === "farm") return lines
+
   if (request.b_request_businessids?.length) {
-    lines.push(`Bedrijven met een van ${request.b_request_businessids.length} KvK-nummers`)
+    lines.push(
+      `Bedrijven met een van ${request.b_request_businessids.length} KvK-nummers (bedrijven zien deze lijst niet)`,
+    )
   }
   if (lines.length === 0) {
     lines.push("Alle bedrijven")
+  }
+  if (request.b_request_link_only) {
+    lines.push(
+      "Alleen via de uitnodigingslink: de uitvraag staat niet bij de rapporten van bedrijven",
+    )
   }
   return lines
 }

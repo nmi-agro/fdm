@@ -321,7 +321,7 @@ export default function ReportsPage() {
         <FarmTitle
           help="rapporten"
           title="Rapporten"
-          description="Momentopnames van uw bedrijf per teeltjaar, zoals het bemestingsplan, als PDF en JSON."
+          description="Uw bedrijf per teeltjaar vastgelegd, zoals in het bemestingsplan, als PDF en JSON."
         />
         <div className="space-y-6 p-6">
           {!isGcsConfigured && (

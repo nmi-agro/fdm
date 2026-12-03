@@ -230,7 +230,8 @@ export function SidebarFarm({
   } else {
     fertilizersLink = undefined
   }
-  const reportsLink = farmId && farmId !== "undefined" ? `/farm/${farmId}/reports` : undefined
+  const reportsLink =
+    !isCreateFarmWizard && farmId && farmId !== "undefined" ? `/farm/${farmId}/reports` : undefined
 
   let timelineLink: string | undefined
   if (isCreateFarmWizard) {
@@ -538,6 +539,39 @@ export function SidebarFarm({
               )}
             </SidebarMenuItem>
             <SidebarMenuItem>
+              {reportsLink ? (
+                // No prefetch: the page checks whether each report is still up to date
+                <SidebarMenuButton
+                  isActive={location.pathname.includes(reportsLink)}
+                  render={
+                    <NavLink to={reportsLink}>
+                      <FileText />
+                      <span>Rapporten</span>
+                    </NavLink>
+                  }
+                />
+              ) : (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <SidebarMenuButton
+                        className="text-muted-foreground"
+                        onClick={() =>
+                          openFarmPicker("rapporten", (b_id_farm) => `/farm/${b_id_farm}/reports`)
+                        }
+                      >
+                        <FileText />
+                        <span>Rapporten</span>
+                      </SidebarMenuButton>
+                    }
+                  ></TooltipTrigger>
+                  <TooltipContent side="right">
+                    Selecteer een bedrijf om de rapporten te bekijken
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </SidebarMenuItem>
+            <SidebarMenuItem>
               {fertilizersLink ? (
                 <SidebarMenuButton
                   isActive={location.pathname.includes(fertilizersLink)}
@@ -568,39 +602,6 @@ export function SidebarFarm({
                   ></TooltipTrigger>
                   <TooltipContent side="right">
                     Selecteer een bedrijf om meststoffen te beheren
-                  </TooltipContent>
-                </Tooltip>
-              )}
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              {reportsLink ? (
-                // No prefetch: the page checks whether each report is still up to date
-                <SidebarMenuButton
-                  isActive={location.pathname.includes(reportsLink)}
-                  render={
-                    <NavLink to={reportsLink}>
-                      <FileText />
-                      <span>Rapporten</span>
-                    </NavLink>
-                  }
-                />
-              ) : (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <SidebarMenuButton
-                        className="text-muted-foreground"
-                        onClick={() =>
-                          openFarmPicker("rapporten", (b_id_farm) => `/farm/${b_id_farm}/reports`)
-                        }
-                      >
-                        <FileText />
-                        <span>Rapporten</span>
-                      </SidebarMenuButton>
-                    }
-                  ></TooltipTrigger>
-                  <TooltipContent side="right">
-                    Selecteer een bedrijf om de rapporten te bekijken
                   </TooltipContent>
                 </Tooltip>
               )}

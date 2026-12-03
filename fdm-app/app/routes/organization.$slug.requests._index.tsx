@@ -1,10 +1,12 @@
 import { listDataRequests } from "@nmi-agro/fdm-core"
-import { BadgeCheck, Plus } from "lucide-react"
+import { LifeBuoy, Pencil, Plus } from "lucide-react"
 import { Link, NavLink, useLoaderData } from "react-router"
 import type { HelpHandle } from "~/lib/manual/help-targets"
+import { RemoveRequestDialog } from "~/components/blocks/data-requests/remove-request-dialog"
 import { formatShortDate, formatYears, isRequestOpen } from "~/components/blocks/data-requests/util"
 import { FarmContent } from "~/components/blocks/farm/farm-content"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
+import { VerifiedMark } from "~/components/blocks/organization/organization-name"
 import { getReportTypeLabel } from "~/components/blocks/reports/util"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Badge } from "~/components/ui/badge"
@@ -24,6 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table"
+import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import { getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { getOrganizationForRequests } from "~/lib/data-request.server"
@@ -58,6 +61,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
 }
 
+/** A new support ticket that asks to verify the organization. */
+function verificationTicketUrl(organization: { name: string; slug: string }) {
+  const message = `Graag laten we onze organisatie "${organization.name}" (${organization.slug}) verifiëren, zodat we uitvragen kunnen plaatsen.`
+  return `/support/new?message=${encodeURIComponent(message)}`
+}
+
 export default function OrganizationDataRequests() {
   const { organization, requests } = useLoaderData<typeof loader>()
   const canCreate = organization.isAdmin && organization.isVerified
@@ -80,15 +89,27 @@ export default function OrganizationDataRequests() {
         <div className="space-y-4 pb-6">
           {organization.isVerified ? (
             <p className="text-muted-foreground flex items-center gap-2 text-sm">
-              <BadgeCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
+              <VerifiedMark />
               <span>Je organisatie is geverifieerd. Bedrijven zien dat bij elke uitvraag.</span>
             </p>
           ) : (
             <Alert>
               <AlertTitle>Alleen geverifieerde organisaties plaatsen uitvragen</AlertTitle>
               <AlertDescription>
-                Zo weten bedrijven wie om hun gegevens vraagt. Neem contact op met Ondersteuning om
-                je organisatie te laten verifiëren.
+                <p>
+                  Zo weten bedrijven wie om hun gegevens vraagt. Vraag Ondersteuning om je
+                  organisatie te verifiëren.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  nativeButton={false}
+                  render={<Link to={verificationTicketUrl(organization)} />}
+                >
+                  <LifeBuoy aria-hidden="true" />
+                  <span>Verificatie aanvragen</span>
+                </Button>
               </AlertDescription>
             </Alert>
           )}
@@ -124,6 +145,7 @@ export default function OrganizationDataRequests() {
                     <TableHead>Jaren</TableHead>
                     <TableHead>Deadline</TableHead>
                     <TableHead>Status</TableHead>
+                    {organization.isAdmin && <TableHead className="text-end">Acties</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -151,6 +173,41 @@ export default function OrganizationDataRequests() {
                           <span className="text-muted-foreground text-sm">Gesloten</span>
                         )}
                       </TableCell>
+                      {organization.isAdmin && (
+                        <TableCell>
+                          <div className="flex items-center justify-end gap-1">
+                            {canCreate && isRequestOpen(request) && (
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="text-muted-foreground h-8 w-8"
+                                      aria-label={`Uitvraag ${request.b_request_title} wijzigen`}
+                                      nativeButton={false}
+                                      render={
+                                        <Link
+                                          to={`/organization/${organization.slug}/requests/${request.b_id_request}/edit`}
+                                        />
+                                      }
+                                    >
+                                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                                    </Button>
+                                  }
+                                />
+                                <TooltipContent>Wijzigen</TooltipContent>
+                              </Tooltip>
+                            )}
+                            <RemoveRequestDialog
+                              slug={organization.slug}
+                              b_id_request={request.b_id_request}
+                              title={request.b_request_title}
+                              compact
+                            />
+                          </div>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>

@@ -17,7 +17,10 @@ import {
   loader as farmRequestLoader,
 } from "~/routes/farm.$b_id_farm.requests.$b_id_request"
 import { loader as invitationLoader } from "~/routes/farm.requests.$b_id_request"
-import { loader as requestLoader } from "~/routes/organization.$slug.requests.$b_id_request._index"
+import {
+  action as requestAction,
+  loader as requestLoader,
+} from "~/routes/organization.$slug.requests.$b_id_request._index"
 import { loader as requestsLoader } from "~/routes/organization.$slug.requests._index"
 import {
   action as newRequestAction,
@@ -271,5 +274,62 @@ describe("taking part as a farm", () => {
       ),
     )
     expect(status).toBe(403)
+  })
+})
+
+describe("a request only through the link, and deleting a request", () => {
+  const listedRequests = async () => {
+    signInAs(farmer.user)
+    const reports = await runRoute(() =>
+      farmReportsLoader(
+        loaderArgs(`/farm/${farmer.ids.farm}/reports`, { b_id_farm: farmer.ids.farm }),
+      ),
+    )
+    return (reports.data as { dataRequests: { b_id_request: string }[] }).dataRequests.map(
+      (entry) => entry.b_id_request,
+    )
+  }
+
+  it("does not list a request that is only reached through the link", async () => {
+    signInAs(admin.user)
+    const placed = await runRoute(() =>
+      newRequestAction(
+        formArgs(`${requestsPath()}/new`, { slug: organization.slug }, [
+          ["b_request_title", "Alleen op uitnodiging"],
+          ["b_request_purpose", "Pilot met enkele bedrijven."],
+          ["b_report_type", "fertilizer_plan"],
+          ["b_request_years", String(YEAR + 1)],
+          ["b_request_link_only", "true"],
+        ]),
+      ),
+    )
+    expect(placed.status).toBe(302)
+    const linkOnly = placed.location?.match(/\/requests\/([^/]+)$/)?.[1] ?? ""
+
+    expect(await listedRequests()).not.toContain(linkOnly)
+    const invitation = await runRoute(() =>
+      invitationLoader(loaderArgs(`/farm/requests/${linkOnly}`, { b_id_request: linkOnly })),
+    )
+    expect(invitation).toMatchObject({
+      status: 302,
+      location: `/farm/${farmer.ids.farm}/requests/${linkOnly}`,
+    })
+  })
+
+  it("lets an admin delete a request; its submitted report is no longer readable", async () => {
+    signInAs(admin.user)
+    const params = { slug: organization.slug, b_id_request }
+    const removed = await runRoute(() =>
+      requestAction(
+        actionArgs(`${requestsPath()}/${b_id_request}`, params, { intent: "remove_request" }),
+      ),
+    )
+    expect(removed).toMatchObject({ status: 302, location: requestsPath() })
+
+    const gone = await runRoute(() =>
+      requestLoader(loaderArgs(`${requestsPath()}/${b_id_request}`, params)),
+    )
+    expect(gone.status).toBe(403)
+    expect(await listedRequests()).not.toContain(b_id_request)
   })
 })

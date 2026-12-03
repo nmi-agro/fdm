@@ -18,6 +18,7 @@ export type RequestForSummary = {
   b_request_croprotations: string[] | null
   b_request_species: string[] | null
   b_request_businessids: string[] | null
+  b_request_link_only: boolean
 }
 
 /**
@@ -29,13 +30,17 @@ export function RequestSummary({
   request,
   labels,
   regionNote,
+  audience = "organization",
 }: {
   request: RequestForSummary
   /** Names of the cultivations and animal species of the request, by code. */
   labels: { cultivations: Record<string, string>; species: Record<string, string> }
   /** A line under the region, such as how many fields of the farm lie in it. */
   regionNote?: string
+  /** Who reads the summary; see {@link describeCriteria}. */
+  audience?: "organization" | "farm"
 }) {
+  const criteria = describeCriteria(request, labels, audience)
   return (
     <div className="space-y-5">
       <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[12rem_1fr]">
@@ -53,14 +58,18 @@ export function RequestSummary({
             ? formatShortDate(request.b_request_access_end)
             : "Geen einddatum; tot het bedrijf een rapport intrekt"}
         </dd>
-        <dt className="text-muted-foreground">Voor bedrijven</dt>
-        <dd>
-          <ul className="space-y-1">
-            {describeCriteria(request, labels).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </dd>
+        {criteria.length > 0 && (
+          <>
+            <dt className="text-muted-foreground">Voor bedrijven</dt>
+            <dd>
+              <ul className="space-y-1">
+                {criteria.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        )}
       </dl>
       <ReportContents b_report_type={request.b_report_type} />
       {request.b_request_region && (

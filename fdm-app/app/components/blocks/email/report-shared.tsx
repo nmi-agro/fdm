@@ -59,8 +59,8 @@ export const ReportSharedEmail = ({
           : ""}
       </Text>
       <Text className="text-[14px] leading-6 text-black">
-        Het rapport is een momentopname van {snapshotDate}. Latere wijzigingen op het bedrijf zijn
-        er niet in te zien.
+        Het rapport is vastgelegd op {snapshotDate}. Latere wijzigingen op het bedrijf zijn er niet
+        in te zien.
       </Text>
       <Section className="mt-8 mb-2 text-center">
         <Button

@@ -151,12 +151,13 @@ const DefinitionSchema = z.object({
   b_request_businessids: z
     .array(z.string().regex(/^\d{8}$/, { error: "Een KvK-nummer bestaat uit 8 cijfers." }))
     .nullable(),
+  b_request_link_only: z.boolean(),
 })
 
 /**
  * Reads the form of a new or changed data request. The form submits dates as `YYYY-MM-DD`, list
  * fields as repeated entries, the KvK numbers as text with one number per line or separated by
- * commas, and the region as a GeoJSON geometry.
+ * commas, the region as a GeoJSON geometry, and "only through the invitation link" as `true`.
  *
  * @throws A toast response with the message of the first field that is not valid; the action
  *   returns it as it is (see `isToastResponse`).
@@ -197,6 +198,7 @@ export async function parseDataRequestForm(formData: FormData): Promise<DataRequ
     b_request_croprotations: list("b_request_croprotations"),
     b_request_species: list("b_request_species"),
     b_request_businessids: businessids.length > 0 ? [...new Set(businessids)] : null,
+    b_request_link_only: formText(formData, "b_request_link_only") === "true",
   })
   if (!parsed.success) {
     throw await dataWithWarning(

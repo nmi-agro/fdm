@@ -135,7 +135,7 @@ export default function OrganizationReports() {
     <div>
       <FarmTitle
         title={`Rapporten van ${organization.name}`}
-        description="Rapporten die bedrijven met deze organisatie hebben gedeeld. Elk rapport is een momentopname: latere wijzigingen op het bedrijf zijn er niet in te zien."
+        description="Rapporten die bedrijven met deze organisatie hebben gedeeld. Een rapport is vastgelegd op de dag dat het bedrijf het maakte: latere wijzigingen op het bedrijf zijn er niet in te zien."
       />
       <FarmContent>
         {reports.length === 0 ? (
@@ -178,7 +178,7 @@ export default function OrganizationReports() {
                     <TableHead>Bedrijf</TableHead>
                     <TableHead>Rapport</TableHead>
                     <TableHead>Teeltjaar</TableHead>
-                    <TableHead>Momentopname van</TableHead>
+                    <TableHead>Vastgelegd op</TableHead>
                     <TableHead>Gedeeld op</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-end">Acties</TableHead>

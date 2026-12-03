@@ -6,10 +6,11 @@ import { OrganizationAvatar } from "./organization-avatar"
 export function VerifiedMark({ className }: { className?: string }) {
   return (
     <span
-      className={cn("inline-flex shrink-0 items-center text-teal-700", className)}
+      className={cn("inline-flex shrink-0 items-center", className)}
       title="Geverifieerde organisatie"
     >
-      <BadgeCheck className="size-4" aria-hidden="true" />
+      {/* A black badge with a white check */}
+      <BadgeCheck className="fill-foreground text-background size-4" aria-hidden="true" />
       <span className="sr-only"> (geverifieerd)</span>
     </span>
   )
@@ -31,14 +32,16 @@ export function OrganizationName({
   name: string
   isVerified: boolean | null | undefined
   logo?: string | null
-  /** Show the logo, or the building icon when the organization has none. */
+  /** Show the logo before the name; nothing is shown when the organization has none. */
   showLogo?: boolean
   className?: string
   logoClassName?: string
 }) {
   return (
     <span className={cn("inline-flex min-w-0 items-center gap-1.5", className)}>
-      {showLogo && <OrganizationAvatar src={logo} alt="" className={cn("size-5", logoClassName)} />}
+      {showLogo && logo ? (
+        <OrganizationAvatar src={logo} alt="" className={cn("size-5", logoClassName)} />
+      ) : null}
       <span className="truncate">{name}</span>
       {isVerified ? <VerifiedMark /> : null}
     </span>
