@@ -5,7 +5,7 @@ OpenTelemetry tracing for the FDM services: fdm-app, fdm-api and fdm-mcp.
 - `initTelemetry({ serviceName })`: sets up tracing once, at startup, from the standard `OTEL_*` environment variables. Each service calls it in its `instrument.server.mjs`. Without an endpoint it does nothing: no spans are created and nothing is sent.
 - `createReactRouterInstrumentation()`: the React Router instrumentation that fdm-app exports from `entry.server.tsx` as `instrumentations`. It gives every request one span named after its route pattern, with a span per loader, action and middleware.
 - `withSpan(name, attributes, fn)`, `setRequestAttributes()` and `ATTR`: helpers and shared attribute names for spans in the services.
-- `AllowlistSpanExporter` and `ALLOWED_ATTRIBUTES`: only attributes on the allowlist leave the process.
+- `AllowlistSpanExporter` and `ALLOWED_ATTRIBUTES`: only span and span event attributes on the allowlist leave the process. Resource attributes are not filtered (see [What is never exported](#what-is-never-exported)).
 
 Library packages such as fdm-core don't depend on this package. They create spans through `@opentelemetry/api` only, which does nothing until a service has called `initTelemetry`.
 

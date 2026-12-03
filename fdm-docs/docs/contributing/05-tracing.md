@@ -37,7 +37,7 @@ Start the service with the endpoint above, open a few pages or call the API, and
 - **Outgoing calls**: the host and status code.
 - **Authentication**: the spans of better-auth.
 
-Only span attributes on an allowlist leave the service. Query parameters, request bodies, full URLs, calculation inputs, names, e-mail addresses, coordinates and error messages are never exported. Resource attributes, such as those in `OTEL_RESOURCE_ATTRIBUTES`, are sent as you set them, so keep personal data out of them. The [fdm-otel README](https://github.com/nmi-agro/fdm/tree/main/fdm-otel) lists every span and attribute.
+Only span and span event attributes on an allowlist leave the service. Query parameters, request bodies, full URLs, calculation inputs, names, e-mail addresses, coordinates and error messages are never exported as span or span event attributes. Resource attributes, such as those in `OTEL_RESOURCE_ATTRIBUTES`, are not filtered: they are sent as you set them, so keep personal data out of them. The [fdm-otel README](https://github.com/nmi-agro/fdm/tree/main/fdm-otel) lists every span and attribute.
 
 ## Add spans
 
