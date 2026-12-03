@@ -8,7 +8,9 @@ import {
   type TextMapGetter,
 } from "@opentelemetry/api"
 import { ATTR } from "./attributes"
+import { httpServerDuration, metricHttpMethod, recordRequestMetrics } from "./metrics"
 import {
+  errorTypeOf,
   getTracer,
   outcomeOfStatus,
   recordError,
@@ -65,6 +67,9 @@ function recordResult(span: Span, result: InstrumentationHandlerResult): void {
  * `X-POSTHOG-SESSION-ID` header, when the browser sends one. While telemetry is off, the spans
  * are no-ops.
  *
+ * With metrics on, every request also records `http.server.request.duration` and
+ * `fdm.request.db.query_count` per method and route pattern, also when its trace is not sampled.
+ *
  * @returns The instrumentation.
  */
 export function createReactRouterInstrumentation(): ServerInstrumentation {
@@ -84,6 +89,7 @@ export function createReactRouterInstrumentation(): ServerInstrumentation {
               setRequestAttributes({
                 [ATTR.POSTHOG_SESSION_ID]: request.headers.get(POSTHOG_SESSION_HEADER) ?? undefined,
               })
+              const start = performance.now()
               const result = await handle()
               // React Router patterns have no leading slash ("farm/:b_id_farm"); http.route has one,
               // as in fdm-api and fdm-mcp
@@ -98,6 +104,24 @@ export function createReactRouterInstrumentation(): ServerInstrumentation {
               })
               if (result.status === "error") recordError(span, result.error)
               else if (result.statusCode >= 500) span.setStatus({ code: SpanStatusCode.ERROR })
+
+              // Metrics, also for requests whose trace is not sampled
+              const routeAttributes = {
+                "http.request.method": metricHttpMethod(request.method),
+                "http.route": route,
+              }
+              httpServerDuration.record((performance.now() - start) / 1000, {
+                ...routeAttributes,
+                "http.response.status_code": result.statusCode,
+                // A returned 5xx response failed too, without an exception: its status code is the type
+                "error.type":
+                  result.status === "error"
+                    ? errorTypeOf(result.error)
+                    : result.statusCode >= 500
+                      ? String(result.statusCode)
+                      : undefined,
+              })
+              recordRequestMetrics(routeAttributes)
             },
           )
         },

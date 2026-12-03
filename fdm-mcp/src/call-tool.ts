@@ -2,7 +2,10 @@ import type { CallToolResult } from "@modelcontextprotocol/server"
 import { classifyError, consumeRateLimit } from "@nmi-agro/fdm-api"
 import {
   ATTR,
+  createHistogram,
+  errorTypeOf,
   outcomeOfStatus,
+  REQUEST_DURATION_BUCKETS,
   recordError,
   type Span,
   SpanStatusCode,
@@ -35,8 +38,8 @@ function errorResult(message: string): CallToolResult {
  * REST API), runs the operation and returns a structured result. Failures become a result with
  * `isError: true` and a message the model can act on, not a protocol error.
  *
- * The tool name, outcome and duration are logged, never the arguments or the result, because those
- * contain farm data. An unexpected failure is logged and sent to Sentry with its error and stack
+ * The tool name, outcome and duration are logged and recorded in the metric `fdm.tool.duration`,
+ * never the arguments or the result, because those contain farm data. An unexpected failure is logged and sent to Sentry with its error and stack
  * trace, which can contain values of the failed call.
  *
  * @param tool - The tool to run.
@@ -53,6 +56,13 @@ export function callTool(tool: McpTool, ctx: ToolContext, args: unknown): Promis
   )
 }
 
+/** Duration of tool calls, per tool and outcome; also of calls whose trace is not sampled. */
+const toolDuration = createHistogram("fdm.tool.duration", {
+  description: "Duration of MCP tool calls",
+  unit: "s",
+  buckets: REQUEST_DURATION_BUCKETS,
+})
+
 async function runTool(
   tool: McpTool,
   ctx: ToolContext,
@@ -60,10 +70,17 @@ async function runTool(
   span: Span,
 ): Promise<CallToolResult> {
   const started = Date.now()
+  const recordOutcome = (outcome: string, errorType?: string) =>
+    toolDuration.record((Date.now() - started) / 1000, {
+      [ATTR.TOOL]: tool.name,
+      [ATTR.OUTCOME]: outcome,
+      "error.type": errorType,
+    })
   try {
     const limit = await consumeRateLimit(ctx.fdm, ctx.principal.apiKeyId, tool.bucket)
     if (!limit.allowed) {
       logOutcome(tool.name, "rate-limited", started)
+      recordOutcome("rate_limited")
       span.setAttribute(ATTR.OUTCOME, "rate_limited")
       return errorResult(
         `Rate limit exceeded: at most ${limit.limit} ${tool.bucket} requests per minute for this API key. Retry after ${limit.resetIn} s.`,
@@ -89,12 +106,14 @@ async function runTool(
         "error",
       )
       logOutcome(tool.name, `error output-schema at ${paths.join(", ")}`, started)
+      recordOutcome("error", "OutputSchemaMismatch")
       span.setAttributes({ [ATTR.OUTCOME]: "error", "error.type": "OutputSchemaMismatch" })
       span.setStatus({ code: SpanStatusCode.ERROR })
       return errorResult(`An unexpected error occurred. Error id: ${errorId}.`)
     }
     const structured = parsed.data as Record<string, unknown>
     logOutcome(tool.name, "ok", started)
+    recordOutcome("ok")
     span.setAttribute(ATTR.OUTCOME, "ok")
     return {
       content: [{ type: "text", text: JSON.stringify(structured) }],
@@ -103,6 +122,7 @@ async function runTool(
   } catch (err) {
     const { message, status } = errorMessage(err)
     logOutcome(tool.name, `error ${status}`, started)
+    recordOutcome(outcomeOfStatus(status), status >= 500 ? errorTypeOf(err) : undefined)
     span.setAttribute(ATTR.OUTCOME, outcomeOfStatus(status))
     if (status >= 500) recordError(span, err)
     return errorResult(message)

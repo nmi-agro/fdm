@@ -1,10 +1,10 @@
-import { SpanKind, SpanStatusCode, ROOT_CONTEXT } from "@opentelemetry/api"
+import { ROOT_CONTEXT, SpanKind, SpanStatusCode, trace, TraceFlags } from "@opentelemetry/api"
 import dc from "node:diagnostics_channel"
 import { describe, expect, it } from "vitest"
 import type { PostgresQueryMessage, PostgresTransactionMessage } from "./postgres"
 import { ATTR } from "./attributes"
-import { withRequestSpan } from "./span"
-import { setupTestTelemetry } from "./test-utils"
+import { getRequestState, withRequestSpan } from "./span"
+import { getHistogram, setupTestTelemetry } from "./test-utils"
 
 const getSpans = setupTestTelemetry()
 
@@ -99,6 +99,73 @@ describe("postgres.js query spans", () => {
       complete: 102,
     })
     expect(await getSpans()).toHaveLength(0)
+  })
+})
+
+describe("postgres.js query metrics", () => {
+  it("records the time in the database and waiting for a connection of every query, also outside a span", async () => {
+    await withRequestSpan("GET", {}, ROOT_CONTEXT, () =>
+      publishQuery(newQuery("select 1"), { command: "SELECT", sent: 102, complete: 106 }),
+    )
+    // Background work, which gets no span
+    await publishQuery(newQuery("insert into cache values ($1)"), {
+      command: "INSERT",
+      sent: 101,
+      complete: 102,
+    })
+    const error = Object.assign(new Error("duplicate key"), { code: "23505", severity: "ERROR" })
+    await publishQuery(newQuery("insert into cache values ($1)"), {
+      command: "INSERT",
+      error,
+      sent: 100,
+      complete: 101,
+    })
+
+    const operations = await getHistogram("db.client.operation.duration")
+    expect(operations).toEqual(
+      expect.arrayContaining([
+        {
+          attributes: { "db.system.name": "postgresql", "db.operation.name": "SELECT" },
+          count: 1,
+          sum: 0.004,
+        },
+        {
+          attributes: { "db.system.name": "postgresql", "db.operation.name": "INSERT" },
+          count: 1,
+          sum: 0.001,
+        },
+        {
+          attributes: {
+            "db.system.name": "postgresql",
+            "db.operation.name": "INSERT",
+            "error.type": "23505",
+          },
+          count: 1,
+          sum: 0.001,
+        },
+      ]),
+    )
+    expect(operations).toHaveLength(3)
+    const [wait] = await getHistogram("db.client.connection.wait_time")
+    expect(wait.attributes).toEqual({ "db.system.name": "postgresql" })
+    expect(wait.count).toBe(3)
+    expect(wait.sum).toBeCloseTo(0.003)
+  })
+
+  it("counts the queries of a request whose trace is not sampled", async () => {
+    // A trace parent that was not sampled
+    const parent = trace.setSpanContext(ROOT_CONTEXT, {
+      traceId: "0af7651916cd43dd8448eb211c80319c",
+      spanId: "b7ad6b7169203331",
+      traceFlags: TraceFlags.NONE,
+    })
+    const count = await withRequestSpan("GET", {}, parent, async () => {
+      await publishQuery(newQuery("select 1"), { command: "SELECT", sent: 100, complete: 101 })
+      return getRequestState()?.queryCount
+    })
+    expect(count).toBe(1)
+    expect(await getSpans()).toHaveLength(0)
+    expect(await getHistogram("db.client.operation.duration")).toHaveLength(1)
   })
 })
 

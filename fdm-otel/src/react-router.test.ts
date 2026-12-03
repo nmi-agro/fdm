@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest"
 import { ATTR, principalAttributes } from "./attributes"
 import { createReactRouterInstrumentation, headersGetter } from "./react-router"
 import { setRequestAttributes } from "./span"
-import { setupTestTelemetry } from "./test-utils"
+import { getHistogram, setupTestTelemetry } from "./test-utils"
 
 const getSpans = setupTestTelemetry()
 
@@ -177,6 +177,75 @@ describe("createReactRouterInstrumentation", () => {
     for (const span of spans.filter((span) => span.kind === SpanKind.SERVER)) {
       expect(span.attributes).not.toHaveProperty(ATTR.POSTHOG_SESSION_ID)
     }
+  })
+
+  it("records the duration and query count of each request per route, without ids", async () => {
+    const { request } = instrument()
+    const odd = { ...info, request: { ...info.request, method: "BREW" } }
+    await request(async () => {
+      setRequestAttributes(principalAttributes("user-1"))
+      return {
+        ...success,
+        statusCode: 200,
+        meta: {
+          url: new URL(info.request.url),
+          pattern: "farm/:b_id_farm/:calendar/field",
+          params,
+        },
+      } satisfies InstrumentationServerHandlerResult
+    }, info)
+    await request(
+      async () => ({
+        status: "error",
+        error: new RangeError("out of range"),
+        statusCode: 500,
+        meta: undefined,
+      }),
+      odd,
+    )
+    // A thrown data("…", { status: 503 }) arrives as a success with a server error status
+    await request(async () => ({ ...success, statusCode: 503, meta: undefined }), info)
+
+    const durations = await getHistogram("http.server.request.duration")
+    expect(durations.map(({ attributes, count }) => ({ attributes, count }))).toEqual([
+      {
+        attributes: {
+          "http.request.method": "GET",
+          "http.route": "/farm/:b_id_farm/:calendar/field",
+          "http.response.status_code": 200,
+        },
+        count: 1,
+      },
+      {
+        // An unknown method does not add a series of its own
+        attributes: {
+          "http.request.method": "_OTHER",
+          "http.response.status_code": 500,
+          "error.type": "RangeError",
+        },
+        count: 1,
+      },
+      {
+        attributes: {
+          "http.request.method": "GET",
+          "http.response.status_code": 503,
+          "error.type": "503",
+        },
+        count: 1,
+      },
+    ])
+    expect(await getHistogram("fdm.request.db.query_count")).toEqual([
+      {
+        attributes: {
+          "http.request.method": "GET",
+          "http.route": "/farm/:b_id_farm/:calendar/field",
+        },
+        count: 1,
+        sum: 0,
+      },
+      { attributes: { "http.request.method": "_OTHER" }, count: 1, sum: 0 },
+      { attributes: { "http.request.method": "GET" }, count: 1, sum: 0 },
+    ])
   })
 
   it("does not export route parameters or a PostHog session id of another shape", async () => {

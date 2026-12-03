@@ -1,10 +1,21 @@
 import { initTelemetry, SpanStatusCode, type Telemetry } from "@nmi-agro/fdm-otel"
+import {
+  AggregationTemporality,
+  DataPointType,
+  InMemoryMetricExporter,
+} from "@opentelemetry/sdk-metrics"
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace"
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { createFdmApi } from "../index"
 
 const exporter = new InMemorySpanExporter()
-const telemetry = initTelemetry({ serviceName: "fdm-api", env: {}, exporter }) as Telemetry
+const metricExporter = new InMemoryMetricExporter(AggregationTemporality.DELTA)
+const telemetry = initTelemetry({
+  serviceName: "fdm-api",
+  env: {},
+  exporter,
+  metricExporter,
+}) as Telemetry
 
 const mockAuth = {
   api: {
@@ -48,7 +59,28 @@ async function spans() {
   return exporter.getFinishedSpans()
 }
 
-beforeEach(() => exporter.reset())
+/** The attributes and counts of a histogram, recorded since the start of the test. */
+async function histogram(name: string) {
+  await telemetry.flush()
+  return metricExporter
+    .getMetrics()
+    .flatMap((resource) => resource.scopeMetrics.flatMap((scope) => scope.metrics))
+    .filter((metric) => metric.descriptor.name === name)
+    .flatMap((metric) =>
+      metric.dataPointType === DataPointType.HISTOGRAM
+        ? metric.dataPoints.map((point) => ({
+            attributes: point.attributes,
+            count: point.value.count,
+          }))
+        : [],
+    )
+}
+
+beforeEach(async () => {
+  await telemetry.flush()
+  exporter.reset()
+  metricExporter.reset()
+})
 afterAll(() => telemetry.shutdown())
 
 describe("request and operation spans", () => {
@@ -116,5 +148,48 @@ describe("request and operation spans", () => {
       "http.response.status_code": 403,
     })
     expect(operation?.status.code).toBe(SpanStatusCode.UNSET)
+  })
+})
+
+describe("request and operation metrics", () => {
+  it("records the duration per route and operation, without principal or farm", async () => {
+    const app = makeApp()
+    const ok = await app.request("/farms/Bq7HcM9dRtWk8nPz", { headers: { "x-api-key": "valid" } })
+    expect(ok.status).toBe(200)
+    const denied = new Error("Exception for getFarm", {
+      cause: new Error("Principal does not have permission to perform this action"),
+    })
+    const forbidden = await makeApp(vi.fn().mockRejectedValue(denied)).request(
+      "/farms/Bq7HcM9dRtWk8nPz",
+      { headers: { "x-api-key": "valid" } },
+    )
+    expect(forbidden.status).toBe(403)
+
+    expect(await histogram("http.server.request.duration")).toEqual(
+      expect.arrayContaining([
+        {
+          attributes: expect.objectContaining({
+            "http.request.method": "GET",
+            "http.route": "/farms/:b_id_farm",
+            "http.response.status_code": 200,
+          }),
+          count: 1,
+        },
+        {
+          attributes: expect.objectContaining({ "http.response.status_code": 403 }),
+          count: 1,
+        },
+      ]),
+    )
+    expect(await histogram("fdm.request.db.query_count")).toEqual([
+      { attributes: { "http.request.method": "GET", "http.route": "/farms/:b_id_farm" }, count: 2 },
+    ])
+    expect(await histogram("fdm.operation.duration")).toEqual([
+      { attributes: { "fdm.operation": "getFarm", "fdm.outcome": "ok" }, count: 1 },
+      { attributes: { "fdm.operation": "getFarm", "fdm.outcome": "client_error" }, count: 1 },
+    ])
+    const exported = JSON.stringify(metricExporter.getMetrics())
+    expect(exported).not.toContain("user-1")
+    expect(exported).not.toContain("Bq7HcM9dRtWk8nPz")
   })
 })
