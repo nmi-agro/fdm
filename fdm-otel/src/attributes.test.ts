@@ -39,8 +39,9 @@ describe("filterAttributes", () => {
       filterAttributes({ [ATTR.FARM_ID]: "jane@example.com", [ATTR.CALENDAR]: "Jane Doe" }),
     ).toEqual({})
     expect(filterAttributes({ [ATTR.FARM_ID]: 42, [ATTR.CALENDAR]: "2025x" })).toEqual({})
-    // A telephone number, or an id of another length or alphabet
+    // A name, a telephone number, or an id of another length or alphabet
     for (const value of [
+      "Alice",
       "0612345678",
       "Bq7HcM9dRtWk8nP",
       "Bq7HcM9dRtWk8nPz1",
