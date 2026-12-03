@@ -226,13 +226,21 @@ describe("calculateGrazingTerms", () => {
     expect(terms.nSupply.total.toNumber()).toBeGreaterThan(0)
   })
 
-  it("skips the removal, not the excreta, when a harvest is recorded during the grazing", () => {
+  it("skips the removal of the harvest day only, not the excreta", () => {
+    const withoutCut = calculateGrazingTerms(input()).fields["field-a"]
+    // The grazing runs from 1 to 3 May; the cut on 2 May leaves 2 of its 3 days of removal
     const field = { ...fieldA, harvestDates: [new Date("2025-05-02")] }
     const result = calculateGrazingTerms(input({ fields: [field] }))
     const terms = result.fields["field-a"]
-    expect(terms.nRemoval.total.toNumber()).toBe(0)
-    expect(terms.p2o5Removal.total.toNumber()).toBe(0)
-    expect(terms.nSupply.total.toNumber()).toBeGreaterThan(0)
+    expect(terms.nRemoval.total.toNumber()).toBeCloseTo(
+      (withoutCut.nRemoval.total.toNumber() * 2) / 3,
+      6,
+    )
+    expect(terms.p2o5Removal.total.toNumber()).toBeCloseTo(
+      (withoutCut.p2o5Removal.total.toNumber() * 2) / 3,
+      6,
+    )
+    expect(terms.nSupply.total.toNumber()).toBeCloseTo(withoutCut.nSupply.total.toNumber(), 6)
     expect(result.flags).toContainEqual({
       l_id_grazing: "grazing-a",
       b_id: "field-a",
