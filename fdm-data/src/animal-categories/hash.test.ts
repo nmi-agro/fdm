@@ -8,7 +8,6 @@ const category: CatalogueAnimalCategory = {
   l_category: "100 - Melk- en kalfkoeien",
   l_specie: "cattle",
   l_sex_options: ["female"],
-  l_lsu: 1,
 }
 
 describe("hashAnimalCategory", () => {
@@ -22,7 +21,7 @@ describe("hashAnimalCategory", () => {
 
   it("changes when catalogue data changes", async () => {
     const first = await hashAnimalCategory(category)
-    const second = await hashAnimalCategory({ ...category, l_lsu: 0.8 })
+    const second = await hashAnimalCategory({ ...category, l_sex_options: ["female", "male"] })
 
     expect(first).not.toBe(second)
   })

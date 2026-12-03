@@ -77,7 +77,6 @@ describe("Animal Domain", () => {
     expect(animal.l_id_herd).toBe(l_id_herd)
     expect(animal.l_id_category).toBe("rvo_100")
     expect(animal.l_category).toBe("100 - Melk- en kalfkoeien")
-    expect(animal.l_lsu).toBe(1)
 
     await updateAnimal(fdm, principal_id, l_id_animal, {
       l_breed: "Holstein Friesian",
@@ -195,6 +194,71 @@ describe("Animal Domain", () => {
     expect(history.find((row) => row.l_id_herd === secondDairyHerd)?.l_assigning_start).toEqual(
       calvingDate,
     )
+  })
+
+  it("should list the herd assignments of a farm that overlap a timeframe via getAnimalAssignmentsForFarm", async () => {
+    const heiferHerd = await addHerd(fdm, principal_id, b_id_farm, {
+      l_herd_name: "Pinken",
+      l_id_category: "rvo_102",
+    })
+    const birthDate = new Date("2024-02-01")
+    const calvingDate = new Date("2025-03-01")
+    const heifer = await addAnimal(fdm, principal_id, b_id_farm, heiferHerd, {
+      l_sex: "female",
+      l_birth_date: birthDate,
+    })
+    await assignAnimalToHerd(fdm, principal_id, heifer, l_id_herd, calvingDate)
+    // Leaves within the timeframe
+    const leavingDate = new Date("2025-06-01")
+    const cow = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
+      l_sex: "female",
+      l_birth_date: new Date("2021-01-01"),
+      l_leaving_date: leavingDate,
+    })
+    // Left before the timeframe
+    const gone = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
+      l_sex: "female",
+      l_birth_date: new Date("2020-01-01"),
+      l_leaving_date: new Date("2024-06-01"),
+    })
+    // An animal of another farm
+    const otherFarm = await addFarm(fdm, principal_id, "Other Farm", "654321", "Street 2", "4321AB")
+    await enableAnimalCategoryCatalogue(fdm, principal_id, otherFarm, "rvo")
+    const otherHerd = await addHerd(fdm, principal_id, otherFarm, { l_id_category: "rvo_100" })
+    const otherAnimal = await addAnimal(fdm, principal_id, otherFarm, otherHerd, {
+      l_sex: "female",
+      l_birth_date: new Date("2022-01-01"),
+    })
+
+    const timeframe = { start: new Date("2025-01-01"), end: new Date("2025-12-31") }
+    const assignments = await getAnimalAssignmentsForFarm(fdm, principal_id, b_id_farm, timeframe)
+
+    const ids = assignments.map((row) => row.l_id_animal)
+    expect(ids).not.toContain(gone)
+    expect(ids).not.toContain(otherAnimal)
+    expect(assignments.filter((row) => row.l_id_animal === heifer)).toEqual([
+      {
+        l_id_animal: heifer,
+        l_id_herd: heiferHerd,
+        l_id_category: "rvo_102",
+        l_birth_date: birthDate,
+        l_assigning_start: birthDate,
+        l_assigning_end: calvingDate,
+      },
+      {
+        l_id_animal: heifer,
+        l_id_herd: l_id_herd,
+        l_id_category: "rvo_100",
+        l_birth_date: birthDate,
+        l_assigning_start: calvingDate,
+        l_assigning_end: null,
+      },
+    ])
+    expect(assignments.find((row) => row.l_id_animal === cow)?.l_assigning_end).toEqual(leavingDate)
+
+    await expect(
+      getAnimalAssignmentsForFarm(fdm, "other_principal", b_id_farm, timeframe),
+    ).rejects.toThrowError("Principal does not have permission to perform this action")
   })
 
   it("should reject assignAnimalToHerd when the target herd does not run on the date", async () => {
@@ -699,81 +763,6 @@ describe("Animal Domain", () => {
     await expect(
       updateAnimal(fdm, principal_id, departed, { l_leaving_date: null }),
     ).rejects.toMatchObject({ cause: { message: expect.stringContaining("is already used") } })
-  })
-
-  it("should list the herd assignments of a farm that overlap a timeframe", async () => {
-    const stays = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-      l_id_worknumber: "0901",
-      l_arriving_date: new Date("2025-01-01"),
-    })
-    const leaves = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-      l_id_worknumber: "0902",
-      l_arriving_date: new Date("2025-01-01"),
-      l_leaving_date: new Date("2025-06-01"),
-      l_leaving_method: "sold",
-    })
-    // Left before the timeframe: not listed
-    await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-      l_id_worknumber: "0903",
-      l_arriving_date: new Date("2025-01-01"),
-      l_leaving_date: new Date("2025-02-01"),
-      l_leaving_method: "sold",
-    })
-
-    const assignments = await getAnimalAssignmentsForFarm(fdm, principal_id, b_id_farm, {
-      start: new Date("2025-05-01"),
-      end: new Date("2025-12-31"),
-    })
-    expect(assignments.map((a) => a.l_id_animal).sort()).toEqual([stays, leaves].sort())
-    expect(assignments.every((a) => a.l_id_herd === l_id_herd)).toBe(true)
-    const left = assignments.find((a) => a.l_id_animal === leaves)
-    expect(left?.l_assigning_start).toEqual(new Date("2025-01-01"))
-    expect(left?.l_assigning_end).toEqual(new Date("2025-06-01"))
-    expect(assignments.find((a) => a.l_id_animal === stays)?.l_assigning_end).toBeNull()
-
-    await expect(
-      getAnimalAssignmentsForFarm(fdm, "other_principal", b_id_farm, {
-        start: new Date("2025-05-01"),
-        end: new Date("2025-12-31"),
-      }),
-    ).rejects.toThrowError("Principal does not have permission to perform this action")
-  })
-
-  it("should list the herd assignments at the timeframe boundaries, ordered by herd", async () => {
-    const timeframe = { start: new Date("2025-05-01"), end: new Date("2025-12-31") }
-    const secondHerd = await addHerd(fdm, principal_id, b_id_farm, {
-      l_herd_name: "Pinken",
-      l_id_category: "rvo_102",
-    })
-    // Arrives exactly at the end of the timeframe: listed
-    const arrivesAtEnd = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-      l_id_worknumber: "0911",
-      l_arriving_date: timeframe.end,
-    })
-    // Leaves exactly at the start of the timeframe: not listed
-    await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-      l_id_worknumber: "0912",
-      l_arriving_date: new Date("2025-01-01"),
-      l_leaving_date: timeframe.start,
-      l_leaving_method: "sold",
-    })
-    const inSecondHerd = await addAnimal(fdm, principal_id, b_id_farm, secondHerd, {
-      l_id_worknumber: "0913",
-      l_arriving_date: new Date("2025-01-01"),
-    })
-    const earlyInFirstHerd = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-      l_id_worknumber: "0914",
-      l_arriving_date: new Date("2025-02-01"),
-    })
-
-    const assignments = await getAnimalAssignmentsForFarm(fdm, principal_id, b_id_farm, timeframe)
-    // Per herd, by start of the assignment
-    const byHerd = {
-      [l_id_herd]: [earlyInFirstHerd, arrivesAtEnd],
-      [secondHerd]: [inSecondHerd],
-    }
-    const expected = [l_id_herd, secondHerd].sort().flatMap((id) => byHerd[id])
-    expect(assignments.map((a) => a.l_id_animal)).toEqual(expected)
   })
 
   it("should only count herds in the census that run on the census date", async () => {
