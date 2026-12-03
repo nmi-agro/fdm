@@ -10,7 +10,7 @@
  *
  * Besides the norms, nitrogen balance, dose and nutrient advice functions, it contains the pure
  * indicator helpers (scores, area-weighted aggregation and measure options) and the status
- * assessment of the phosphate balance.
+ * assessment of the phosphate balance, and the livestock-unit (GVE) factors and averages.
  *
  * Everything exported here is also exported from the main entry point.
  *
@@ -98,3 +98,4 @@ export {
   NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM,
 } from "./grazing/constants"
 export type { GrazingSystemKey } from "./grazing/constants"
+export * from "./livestock-units/index"

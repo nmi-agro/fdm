@@ -23,6 +23,7 @@ import { HeaderFarm } from "~/components/blocks/header/farm"
 import { AddAnimalDialog } from "~/components/blocks/livestock/add-animal-dialog"
 import { AddHerdDialog } from "~/components/blocks/livestock/add-herd-dialog"
 import { HerdCard } from "~/components/blocks/livestock/herd-card"
+import { LsuMomentToggle } from "~/components/blocks/livestock/lsu-moment-toggle"
 import { StatTile } from "~/components/blocks/livestock/stat-tile"
 import { PageContainer } from "~/components/custom/page-container"
 import { BreadcrumbItem, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
@@ -38,7 +39,7 @@ import {
   fetchGrazingCalendarMatrix,
   type GrazingCalendarMatrix,
 } from "~/lib/grazing-calendar.server"
-import { farmTodayKey, herdArrivalDefaultKey } from "~/lib/grazing-dates"
+import { birthDefaultKey, farmTodayKey, herdArrivalDefaultKey } from "~/lib/grazing-dates"
 import { handleGrazingEvent, isGrazingIntent } from "~/lib/grazing-events.server"
 import { defaultMapDay, shiftDay } from "~/lib/grazing-map"
 import { GRAZING_SEASON_LABEL, isInGrazingSeason } from "~/lib/grazing-status"
@@ -71,6 +72,7 @@ const EMPTY_SUMMARY: GrazingCalendarMatrix["summary"] = {
   weidemelkDays: 0,
   platformArea: 0,
   platformGvePerHa: null,
+  totalLsu: 0,
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -85,7 +87,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const session = await getSession(request)
     const timeframe = getTimeframe(params)
 
-    const herdCardsPromise = getHerdCards(session.principal_id, b_id_farm, timeframe)
+    const herdCardsPromise = getHerdCards(session.principal_id, b_id_farm, timeframe, calendarYear)
     const [farms, herdCards, categories, matrix] = await Promise.all([
       getFarms(fdm, session.principal_id),
       herdCardsPromise,
@@ -122,6 +124,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       herds: herdCards,
       categories: filterGrazingCategories(categories),
       defaultArrivalDay: herdArrivalDefaultKey(calendar, serverNow()),
+      defaultBirthDay: birthDefaultKey(calendar, serverNow()),
       // Today in the Netherlands, the centre of the grazing window
       todayKey: matrix?.todayKey ?? farmTodayKey(serverNow()),
       // The grazing fields with their days, and the herds as the grazing dialog needs them
@@ -184,6 +187,7 @@ export default function MelkveeOverview() {
     herds,
     categories,
     defaultArrivalDay,
+    defaultBirthDay,
     grazingFields,
     grazingHerds,
     summary,
@@ -206,7 +210,18 @@ export default function MelkveeOverview() {
   const centerDay = defaultMapDay(todayKey, calendarYear)
 
   const totalAnimals = herds.reduce((acc, h) => acc + h.count, 0)
-  const totalGve = Number(herds.reduce((acc, h) => acc + h.count * (h.l_lsu ?? 1.0), 0).toFixed(1))
+  // The average over the year, of all herds that had animals in it, and in the current year also
+  // the livestock units of today. A future year has no average yet and counts today.
+  const formatLsu = (lsu: number) => lsu.toLocaleString("nl-NL", { maximumFractionDigits: 1 })
+  const totalLsuToday = herds.some((h) => h.lsuToday !== null)
+    ? herds.reduce((acc, h) => acc + (h.lsuToday ?? 0), 0)
+    : null
+  const totalLsuDetail =
+    totalLsuToday !== null
+      ? `${formatLsu(summary.totalLsu)} GVE gemiddeld, ${formatLsu(totalLsuToday)} vandaag`
+      : herds.some((h) => h.lsuBasis === "today")
+        ? `${formatLsu(summary.totalLsu)} GVE vandaag`
+        : `${formatLsu(summary.totalLsu)} GVE gemiddeld`
   const calendarHref = `/farm/${b_id_farm}/${calendar}/livestock/grazing`
   const insightsHref = `/farm/${b_id_farm}/${calendar}/livestock/grazing/insights`
 
@@ -310,7 +325,7 @@ export default function MelkveeOverview() {
                   <StatTile
                     label="Dieren"
                     value={totalAnimals.toLocaleString("nl-NL")}
-                    detail={`${totalGve.toLocaleString("nl-NL")} GVE`}
+                    detail={<span key={totalLsuDetail}>{totalLsuDetail}</span>}
                   />
                   <StatTile
                     label="Weidedagen"
@@ -353,16 +368,19 @@ export default function MelkveeOverview() {
                   <h2 id="melkvee-koppels" className="text-lg font-semibold">
                     Koppels
                   </h2>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5 text-xs"
-                    nativeButton={false}
-                    render={<NavLink to={`/farm/${b_id_farm}/${calendar}/livestock/animals`} />}
-                  >
-                    <Warehouse className="h-3.5 w-3.5" />
-                    Al het vee bekijken
-                  </Button>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {totalLsuToday !== null && <LsuMomentToggle />}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5 text-xs"
+                      nativeButton={false}
+                      render={<NavLink to={`/farm/${b_id_farm}/${calendar}/livestock/animals`} />}
+                    >
+                      <Warehouse className="h-3.5 w-3.5" />
+                      Al het vee bekijken
+                    </Button>
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                   {herds.map((herd) => (
@@ -397,7 +415,13 @@ export default function MelkveeOverview() {
         herds={grazingHerds}
         canWrite={farmWritePermission}
       />
-      <AddAnimalDialog open={isAddAnimalOpen} onOpenChange={setIsAddAnimalOpen} herds={herds} />
+      <AddAnimalDialog
+        open={isAddAnimalOpen}
+        onOpenChange={setIsAddAnimalOpen}
+        herds={herds}
+        defaultArrivalDay={defaultArrivalDay}
+        defaultBirthDay={defaultBirthDay}
+      />
       <AddHerdDialog
         open={isAddHerdOpen}
         onOpenChange={setIsAddHerdOpen}
