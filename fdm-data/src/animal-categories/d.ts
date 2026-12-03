@@ -21,7 +21,6 @@ export interface CatalogueAnimalCategory {
   l_category: string
   l_specie: AnimalCategorySpecies
   l_sex_options: AnimalCategorySex[]
-  l_lsu: number
 }
 
 export type CatalogueAnimalCategories = CatalogueAnimalCategory[]

@@ -1318,7 +1318,6 @@ export const animalCategoriesCatalogue = fdmSchema.table(
     l_category: text().notNull(),
     l_specie: animalSpeciesEnum().notNull(),
     l_sex_options: animalSexEnum().array().notNull(),
-    l_lsu: numericCasted().notNull(), // livestock units / animal
     hash: text(),
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),

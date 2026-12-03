@@ -6,20 +6,14 @@ describe("herdsOfYear", () => {
   it("takes the herds of the census and adds ended herds that grazed, sorted by name", () => {
     const herds = herdsOfYear(
       [
-        {
-          l_id_herd: "h2",
-          l_herd_name: "Pinken",
-          l_id_category: "rvo_102",
-          l_lsu: 0.5,
-          count: 20,
-        },
-        { l_id_herd: "h1", l_herd_name: null, l_id_category: "rvo_100", l_lsu: null, count: 80 },
+        { l_id_herd: "h2", l_herd_name: "Pinken", l_id_category: "rvo_102", count: 20 },
+        { l_id_herd: "h1", l_herd_name: null, l_id_category: "rvo_100", count: 80 },
       ],
       [
         // An ended herd that grazed in the year
-        { l_id_herd: "h3", l_herd_name: "Droge koeien", l_id_category: "rvo_100", l_lsu: 1 },
+        { l_id_herd: "h3", l_herd_name: "Droge koeien", l_id_category: "rvo_100" },
         // A herd of the census: its census values count
-        { l_id_herd: "h2", l_herd_name: "Pinken", l_id_category: "rvo_102", l_lsu: 0.5 },
+        { l_id_herd: "h2", l_herd_name: "Pinken", l_id_category: "rvo_102" },
         // Without a category the herd cannot be counted
         { l_id_herd: "h4", l_herd_name: "Onbekend" },
       ],
@@ -29,7 +23,6 @@ describe("herdsOfYear", () => {
         l_id_herd: "h3",
         l_herd_name: "Droge koeien",
         l_id_category: "rvo_100",
-        l_lsu: 1,
         count: 0,
         colorIndex: 0,
       },
@@ -37,7 +30,6 @@ describe("herdsOfYear", () => {
         l_id_herd: "h1",
         l_herd_name: "Koppel",
         l_id_category: "rvo_100",
-        l_lsu: 1,
         count: 80,
         colorIndex: 1,
       },
@@ -45,7 +37,6 @@ describe("herdsOfYear", () => {
         l_id_herd: "h2",
         l_herd_name: "Pinken",
         l_id_category: "rvo_102",
-        l_lsu: 0.5,
         count: 20,
         colorIndex: 2,
       },
