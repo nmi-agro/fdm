@@ -379,6 +379,7 @@ export {
   assignAnimalToHerd,
   createHerdWithAnimals,
   getAnimalAssignmentHistory,
+  getAnimalAssignmentsForFarm,
   getAnimal,
   getAnimalsForFarm,
   getAnimalsForHerd,
@@ -395,6 +396,7 @@ export {
 export type {
   Animal,
   AnimalAssignmentHistory,
+  AnimalAssignmentOfFarm,
   AnimalCategoryCatalogue,
   HerdCensus,
 } from "./animal.types"

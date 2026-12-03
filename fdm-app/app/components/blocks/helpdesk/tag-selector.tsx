@@ -102,6 +102,7 @@ export function TagSelector({
           <Button
             type="button"
             title="Alle tags wissen"
+            aria-label="Alle tags wissen"
             variant="ghost"
             size="icon"
             className="text-muted-foreground hover:text-destructive m-1 size-auto text-xs has-[>svg]:p-0"

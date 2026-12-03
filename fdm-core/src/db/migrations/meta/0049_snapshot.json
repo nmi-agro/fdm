@@ -1,6 +1,6 @@
 {
-  "id": "d6b6d5b6-0470-47d4-9d92-276a29cfbbe3",
-  "prevId": "fe70cd43-e2dd-4425-912f-a14420825d0f",
+  "id": "421c3c8e-5a85-48ce-9d46-b96b16433958",
+  "prevId": "1b060968-2b71-4dac-abec-9adabff95a0b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -214,12 +214,6 @@
           "name": "l_sex_options",
           "type": "l_sex[]",
           "typeSchema": "fdm",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "l_lsu": {
-          "name": "l_lsu",
-          "type": "numeric",
           "primaryKey": false,
           "notNull": true
         },

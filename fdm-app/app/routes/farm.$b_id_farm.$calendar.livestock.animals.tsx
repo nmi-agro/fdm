@@ -28,6 +28,7 @@ import { HeaderFarm } from "~/components/blocks/header/farm"
 import { AddAnimalDialog } from "~/components/blocks/livestock/add-animal-dialog"
 import { AddHerdDialog } from "~/components/blocks/livestock/add-herd-dialog"
 import { HerdCard } from "~/components/blocks/livestock/herd-card"
+import { LsuMomentToggle } from "~/components/blocks/livestock/lsu-moment-toggle"
 import { PageContainer } from "~/components/custom/page-container"
 import { BreadcrumbItem, BreadcrumbLink, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
 import { Button } from "~/components/ui/button"
@@ -52,7 +53,7 @@ import { getCalendar, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
-import { herdArrivalDefaultKey } from "~/lib/grazing-dates"
+import { birthDefaultKey, herdArrivalDefaultKey } from "~/lib/grazing-dates"
 import { getHerdCards } from "~/lib/herd-cards.server"
 import { handleLivestockEvent, isLivestockIntent } from "~/lib/livestock-events.server"
 import { serverNow } from "~/lib/server-now.server"
@@ -87,7 +88,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       getFarm(fdm, session.principal_id, b_id_farm),
       getFarms(fdm, session.principal_id),
       // The herds with their number of animals and today's grazing, for the herd cards
-      getHerdCards(session.principal_id, b_id_farm, timeframe),
+      getHerdCards(
+        session.principal_id,
+        b_id_farm,
+        timeframe,
+        Number.parseInt(calendar, 10) || new Date().getFullYear(),
+      ),
       getAnimalsForFarm(fdm, session.principal_id, b_id_farm),
       getAnimalCategoriesForFarm(fdm, session.principal_id, b_id_farm),
     ])
@@ -115,6 +121,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       herds,
       categories,
       defaultArrivalDay: herdArrivalDefaultKey(calendar, serverNow()),
+      defaultBirthDay: birthDefaultKey(calendar, serverNow()),
       animals: animals.map((a) => ({
         l_id_animal: a.l_id_animal,
         l_id_eartag: a.l_id_eartag,
@@ -179,6 +186,7 @@ export default function AnimalsOverviewPage() {
     herds,
     categories,
     defaultArrivalDay,
+    defaultBirthDay,
     animals,
     farmWritePermission,
   } = useLoaderData<typeof loader>()
@@ -315,15 +323,18 @@ export default function AnimalsOverviewPage() {
           <div className="space-y-8">
             {/* Herds first: how many animals each has, and the actions to manage them */}
             <section className="space-y-3" aria-labelledby="vee-koppels">
-              <div className="space-y-0.5">
-                <h2 id="vee-koppels" className="text-lg font-semibold">
-                  Koppels
-                </h2>
-                <p className="text-muted-foreground text-xs">
-                  Met − en + voer je een dier af of voeg je er een toe. Via het menu van een koppel
-                  wijzig je de naam, verplaats je alle dieren naar een andere koppel of verwijder je
-                  de koppel.
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="space-y-0.5">
+                  <h2 id="vee-koppels" className="text-lg font-semibold">
+                    Koppels
+                  </h2>
+                  <p className="text-muted-foreground text-xs">
+                    Met − en + voer je een dier af of voeg je er een toe. Via het menu van een
+                    koppel wijzig je de naam, verplaats je alle dieren naar een andere koppel of
+                    verwijder je de koppel.
+                  </p>
+                </div>
+                {herds.some((h) => h.lsuToday !== null) && <LsuMomentToggle />}
               </div>
               {herds.length === 0 ? (
                 <p className="text-muted-foreground rounded-xl border border-dashed p-6 text-sm">
@@ -418,7 +429,7 @@ export default function AnimalsOverviewPage() {
                       <TableHead>Koppel</TableHead>
                       {hasBirthDates && <TableHead>Geboortedatum</TableHead>}
                       {hasSexes && <TableHead>Geslacht</TableHead>}
-                      <TableHead>Sinds</TableHead>
+                      <TableHead>Op bedrijf sinds</TableHead>
                       <TableHead className="w-12 text-right">
                         <span className="sr-only">Openen</span>
                       </TableHead>
@@ -505,7 +516,13 @@ export default function AnimalsOverviewPage() {
         </FarmContent>
       </div>
 
-      <AddAnimalDialog open={isAddOpen} onOpenChange={setIsAddOpen} herds={herds} />
+      <AddAnimalDialog
+        open={isAddOpen}
+        onOpenChange={setIsAddOpen}
+        herds={herds}
+        defaultArrivalDay={defaultArrivalDay}
+        defaultBirthDay={defaultBirthDay}
+      />
       <AddHerdDialog
         open={isAddHerdOpen}
         onOpenChange={setIsAddHerdOpen}

@@ -44,7 +44,10 @@ export const GROWTH_DURING_GRAZING_KG_DM_HA_DAY = 45
  * Indicative thresholds to label the stocking density on the grazing platform (GVE/ha):
  * below 2,0 extensief, 2,0 to 2,6 gemiddeld, above 2,6 intensief.
  * Assumption: there is no official classification into extensive and intensive grazing in GVE/ha;
- * these thresholds are indicative and not taken from the sources above.
+ * these thresholds are indicative and not taken from the sources above. They apply to livestock
+ * units from RVO's "Omrekentabel grootvee-eenheid", averaged over the year (see
+ * `calculateAverageLivestockUnits`), which counts young cattle and suckler cows higher than the
+ * Eurostat livestock units used before.
  */
 export const STOCKING_DENSITY_BENCHMARKS = {
   extensiveMax: 2.0,

@@ -112,6 +112,21 @@ export function getContextualDate(
   return new Date(calendarYear, defaultMonth - 1, defaultDay)
 }
 
+/**
+ * Returns the month a date picker shows when its field has no date yet: the current month,
+ * moved into the given calendar year.
+ *
+ * Opening on the current month keeps the picker close to the dates people usually enter, also
+ * for an earlier year, instead of on January where they have to page forward month by month.
+ *
+ * @param calendarYear - The active calendar year.
+ * @param today - The current moment. Defaults to now.
+ * @returns The first day of that month, at local midnight.
+ */
+export function getDefaultPickerMonth(calendarYear: number, today: Date = new Date()): Date {
+  return new Date(calendarYear, today.getMonth(), 1)
+}
+
 export function getCalendarSelection(): string[] {
   // Create array of years from 2020 to next year
   const years = []

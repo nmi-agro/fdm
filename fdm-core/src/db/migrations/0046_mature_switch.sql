@@ -1,1 +1,0 @@
-ALTER TABLE "fdm-authn"."organization" ADD COLUMN "accepted_farm_roles" text[];

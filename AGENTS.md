@@ -11,7 +11,7 @@ Farm Data Model (FDM) is an ESM-only pnpm + Turborepo monorepo (Node `>=26`, `pn
 
 ## 1. Landmines (confidently wrong assumptions)
 
-- **Cross-package imports use built `dist`**: Editing a library package `src` requires running `pnpm build` before downstream packages (like `fdm-app`) or typechecks reflect the changes.
+- **Cross-package imports use built `dist`**: Editing a library package `src` requires running `pnpm build` before downstream packages (like `fdm-app`), typechecks or type-aware lint reflect the changes.
 - **PostgreSQL / PostGIS environment**: The fdm-core, fdm-calculator and fdm-helpdesk tests, and the `db` test project of fdm-mcp, need a local PostgreSQL with PostGIS, configured via `.env` (`POSTGRES_HOST/PORT/DB/USER/PASSWORD`, see `fdm-core/.env.example`) and run through `dotenvx run --`. Do not assume Docker.
 - **Public open-source repository**: Never commit real farm/field coordinates, identifiers, personal data, or internal error/log payloads. Use synthetic fixtures. The one exception: the manual's demo farm may use public BRP parcel outlines from PDOK (open data, with a source note); everything else about that farm stays synthetic.
 - **No internal sources in public text**: Don't name internal systems, lab software or spreadsheets in code comments, TSDoc, docs, changesets or PR descriptions. Describe the formula and its parameters only.
@@ -65,7 +65,7 @@ Run what applies to your change, from the repository root unless noted, and show
 ```bash
 pnpm build                                     # after changing a library package's src
 pnpm check-types                               # all packages (fdm-app: react-router typegen + tsc)
-pnpm lint                                      # oxlint, type-aware (lint:fix to autofix)
+pnpm lint                                      # oxlint + tsrs, type-aware; after build and check-types (lint:fix to autofix)
 pnpm exec oxfmt <changed files>                # format only what you changed
 pnpm turbo run test-coverage --filter=@nmi-agro/fdm-core  # tests of one package
 cd fdm-core && pnpm exec dotenvx run -- vitest run src/farm.test.ts -t "test name"  # one test

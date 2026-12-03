@@ -1,4 +1,5 @@
 import type { Timeframe } from "@nmi-agro/fdm-core"
+import { calculateAverageLivestockUnits } from "@nmi-agro/fdm-calculator"
 import {
   getAnimalsForFarm,
   getCensusForFarm,
@@ -10,6 +11,7 @@ import { nl } from "date-fns/locale"
 import { fdm } from "~/lib/fdm.server"
 import { farmTodayKey } from "~/lib/grazing-dates"
 import { getHerdMoveTargets, type HerdMoveTarget } from "~/lib/herd-moves.server"
+import { getAssignmentsForPeriod, livestockUnitPeriodForYear } from "~/lib/livestock-units.server"
 import { serverNow } from "~/lib/server-now.server"
 
 /** What a herd card shows about the grazing of its herd today. */
@@ -70,40 +72,63 @@ export interface HerdCardData {
   l_category: string | null
   /** Species of the herd's category, e.g. `cattle`. */
   l_specie: string | null
-  l_lsu: number
   /** Number of animals in the herd now. */
   count: number
+  /**
+   * Livestock units (GVE) of the herd, unrounded: averaged over the calendar year (up to today
+   * this year), or of today for a future year, see `lsuBasis`.
+   */
+  lsu: number
+  /** What `lsu` covers: the average over the year, or today (for a future year). */
+  lsuBasis: "year" | "today"
+  /** Livestock units (GVE) of the herd today, unrounded; `null` outside the current year. */
+  lsuToday: number | null
   status: HerdGrazingStatus
   /** The other herds that all animals of this herd can move to together. */
   moveTargets: HerdMoveTarget[]
 }
 
 /**
- * The herds of a farm with their number of animals and whether they graze today, for the herd
- * cards. A herd grazes now when a grazing covers this moment; otherwise its next planned grazing
- * in the timeframe is shown.
+ * The herds of a farm with their number of animals, their livestock units and whether they graze
+ * today, for the herd cards. A herd grazes now when a grazing covers this moment; otherwise its
+ * next planned grazing in the timeframe is shown.
  *
  * @param principal_id - The user who asks.
  * @param b_id_farm - The farm.
  * @param timeframe - The calendar year whose grazings count.
+ * @param year - The calendar year whose average livestock units the cards show.
  * @returns One entry per herd, in the order of the farm's herds.
  */
 export async function getHerdCards(
   principal_id: string,
   b_id_farm: string,
   timeframe: Timeframe,
+  year: number,
 ): Promise<HerdCardData[]> {
-  const [herds, census, grazings, animals] = await Promise.all([
+  const period = livestockUnitPeriodForYear(year)
+  const [herds, census, grazings, animals, assignments] = await Promise.all([
     getHerdsForFarm(fdm, principal_id, b_id_farm),
     // The animals now, as fdm-core counts them when a count is changed
     getCensusForFarm(fdm, principal_id, b_id_farm),
     getGrazingCalendarForFarm(fdm, principal_id, b_id_farm, timeframe),
     // The sex of each animal decides which herds its herd can move to
     getAnimalsForFarm(fdm, principal_id, b_id_farm),
+    getAssignmentsForPeriod(principal_id, b_id_farm, period),
   ])
   const censusMap = new Map(census.map((c) => [c.l_id_herd, c.count]))
+  const { byHerd: lsuByHerd } = calculateAverageLivestockUnits({ assignments, period })
 
   const todayKey = farmTodayKey(serverNow())
+  // A future year has no elapsed days, so its period is today only
+  const lsuBasis = period.start === `${year}-01-01` ? "year" : "today"
+  // In the current year the cards can also show the livestock units of today
+  const lsuTodayByHerd =
+    lsuBasis === "year" && period.end === todayKey
+      ? calculateAverageLivestockUnits({
+          assignments,
+          period: { start: todayKey, end: todayKey },
+        }).byHerd
+      : null
   return herds.map((h) => {
     const status = herdGrazingStatus(
       grazings.filter((g) => g.l_id_herd === h.l_id_herd),
@@ -115,8 +140,10 @@ export async function getHerdCards(
       l_id_category: h.l_id_category,
       l_category: h.l_category ?? null,
       l_specie: h.l_specie ?? null,
-      l_lsu: h.l_lsu ?? 1.0,
       count: censusMap.get(h.l_id_herd) ?? 0,
+      lsu: lsuByHerd[h.l_id_herd] ?? 0,
+      lsuBasis,
+      lsuToday: lsuTodayByHerd ? (lsuTodayByHerd[h.l_id_herd] ?? 0) : null,
       status,
       moveTargets: getHerdMoveTargets(
         h.l_id_category,
