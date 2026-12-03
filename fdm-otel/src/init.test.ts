@@ -138,7 +138,7 @@ describe("initTelemetry", () => {
   describe("on SIGTERM", () => {
     // Other listeners (such as the test runner's) are set aside, as a service without a SIGTERM
     // handler of its own has none
-    let others: NodeJS.SignalsListener[] = []
+    let others: ReturnType<typeof process.listeners<"SIGTERM">> = []
     beforeEach(() => {
       others = process.listeners("SIGTERM")
       process.removeAllListeners("SIGTERM")
