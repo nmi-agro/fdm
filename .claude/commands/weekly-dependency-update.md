@@ -19,6 +19,7 @@ Only consider versions that satisfy the repository's release-age window (`minimu
 
 - For all patch/minor bumps: update the version in `pnpm-workspace.yaml`'s `catalog` (for catalog-managed deps) or the package's own `package.json` (for deps not in the catalog), then run `pnpm install`.
 - These should not require code changes beyond the version bump itself, but still run the validation in step 4 and revert/pin back any bump that breaks the build or tests instead of leaving the repo broken.
+- `tsrs` (Oxlint's type-aware backend, root `package.json`) is pinned to an exact version because its prerelease tags compare as text (`tsrs10` sorts before `tsrs9`), so `pnpm update` leaves it alone. Bump it by hand to the newest release inside the release-age window, then check that `pnpm lint` and `pnpm build` still pass.
 
 ## 3. Handle major upgrades
 

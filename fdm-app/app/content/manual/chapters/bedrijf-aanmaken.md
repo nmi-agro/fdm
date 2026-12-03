@@ -3,6 +3,7 @@ title: Een bedrijf aanmaken
 description: Zet stap voor stap een bedrijf op, haal je percelen op via RVO en eHerkenning, een shapefile of de kaart, en upload je bodemanalyses.
 section: Aan de slag
 order: 3
+updated: 2026-12-01
 inApp:
   - Mijn bedrijven
   - Nieuw bedrijf
@@ -52,7 +53,7 @@ Klik op **Mijn bedrijven** op **Nieuw bedrijf** (of **Bedrijf aanmaken** als je 
 
 ![De eerste stap van een nieuw bedrijf: het KvK-nummer invullen](screenshot:bedrijf-aanmaken-gegevens)
 
-1. Vul het **KvK-nummer** in. Zie je de knop **Ophalen uit KvK**, klik er dan op: {{appName}} vult de naam en het adres in uit het Handelsregister. Controleer ze en pas ze zo nodig aan. Liever zelf invullen? Kies "Sla deze stap over en vul de gegevens zelf in".
+1. Vul het **KvK-nummer** in: 8 cijfers. Zie je de knop **Ophalen uit KvK**, klik er dan op: {{appName}} vult de naam en het adres in uit het Handelsregister. Controleer ze en pas ze zo nodig aan. Liever zelf invullen? Kies "Sla deze stap over en vul de gegevens zelf in".
 2. Controleer de **Bedrijfsnaam** en vul eventueel **Adres** en **Postcode** in.
 3. Kies het **Kalenderjaar**: het jaar waarmee je begint met invoeren.
 4. Geef onder Instellingen aan wat voor je bedrijf geldt: derogatie (alleen voor jaren vóór 2026), een voornemen tot weiden en of het bedrijf biologisch gecertificeerd is. Bij biologisch vul je eventueel het **SKAL-nummer** en **TRACES-nummer** in.

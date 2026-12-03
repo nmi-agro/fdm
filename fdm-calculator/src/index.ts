@@ -284,6 +284,8 @@ export type {
   NutrientDoseAndAdvice,
 } from "./nutrient-advice/aggregate"
 export { aggregateNutrientAdviceToFarmLevel } from "./nutrient-advice/aggregate"
+export { classifyYieldClass, selectCutAdviceForYield } from "./nutrient-advice/cuts"
+export type { CutAdviceForYield, GrasslandCut } from "./nutrient-advice/cuts"
 export type {
   NutrientAdvice,
   NutrientAdviceCut,
@@ -392,5 +394,6 @@ export type {
   GrazingTermsResult,
   HerdOverrides,
 } from "./balance/shared/grazing/index"
+export * from "./livestock-units/index"
 export type { FieldExclusionReason } from "./shared/field-exclusion"
 export { getFieldExclusionReason, LANDSCAPE_ELEMENT_BRP_CODES } from "./shared/field-exclusion"

@@ -158,21 +158,20 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
 
     const timeframe = getTimeframe({ calendar: activeYear })
 
-    // Get the farm details
-    const farm = await getFarm(fdm, session.principal_id, b_id_farm)
-
-    // Get the list of fields
-    const fields = await getFields(fdm, session.principal_id, b_id_farm, timeframe)
+    // Read the farm data in parallel. Each fdm-core function checks the read permission on the
+    // farm itself, so a principal without access still gets a permission error. The write
+    // check is non-strict and only decides which actions are offered.
+    const [farm, fields, cultivationsByField, farms, farmWritePermission] = await Promise.all([
+      getFarm(fdm, session.principal_id, b_id_farm),
+      getFields(fdm, session.principal_id, b_id_farm, timeframe),
+      getCultivationsForFarm(fdm, session.principal_id, b_id_farm, timeframe),
+      // The farms of the user, for the farm switcher
+      getFarms(fdm, session.principal_id),
+      checkPermission(fdm, "farm", "write", b_id_farm, session.principal_id, url.pathname, false),
+    ])
 
     // Calculate total area for this farm
     const farmArea = fields.reduce((acc, field) => acc + (field.b_area ?? 0), 0)
-
-    const cultivationsByField = await getCultivationsForFarm(
-      fdm,
-      session.principal_id,
-      b_id_farm,
-      timeframe,
-    )
 
     const fieldsMissingCultivation = fields.filter(
       (field) => !getMainCultivation(cultivationsByField.get(field.b_id) ?? [], activeYear),
@@ -200,8 +199,6 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
         })),
       )
 
-    // Get a list of possible farms of the user
-    const farms = await getFarms(fdm, session.principal_id)
     const farmOptions = farms.map((farm) => {
       return {
         b_id_farm: farm.b_id_farm,
@@ -212,15 +209,6 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
     // Find unique roles
     const roles = [...new Set(farm.roles.map((role) => role.role))]
 
-    const farmWritePermission = await checkPermission(
-      fdm,
-      "farm",
-      "write",
-      b_id_farm,
-      session.principal_id,
-      url.pathname,
-      false,
-    )
     // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
     // const farmVerification = await getFarmVerificationStatus(fdm, session.principal_id, b_id_farm)
 

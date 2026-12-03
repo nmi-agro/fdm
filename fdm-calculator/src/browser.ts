@@ -10,7 +10,7 @@
  *
  * Besides the norms, nitrogen balance, dose and nutrient advice functions, it contains the pure
  * indicator helpers (scores, area-weighted aggregation and measure options) and the status
- * assessment of the phosphate balance.
+ * assessment of the phosphate balance, and the livestock-unit (GVE) factors and averages.
  *
  * Everything exported here is also exported from the main entry point.
  *
@@ -47,6 +47,8 @@ export type {
   YearsClass,
 } from "./balance/phosphate/types"
 export { calculateDose } from "./doses/calculate-dose"
+export { classifyYieldClass, selectCutAdviceForYield } from "./nutrient-advice/cuts"
+export type { CutAdviceForYield, GrasslandCut } from "./nutrient-advice/cuts"
 export type { Dose } from "./doses/d"
 export type {
   AggregatedNormFillingsToFarmLevel,
@@ -114,3 +116,4 @@ export type {
   GrazingTermsResult,
   HerdOverrides,
 } from "./balance/shared/grazing/index"
+export * from "./livestock-units/index"

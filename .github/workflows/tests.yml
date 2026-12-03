@@ -1,5 +1,8 @@
 name: Tests
-on: push
+on:
+  pull_request:
+  push:
+    branches: [development, main]
 
 jobs:
   # Label of the container job for fdm-core
@@ -50,7 +53,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - name: Setup pnpm 11
+      - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
           version: 12.23.0
@@ -128,7 +131,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - name: Setup pnpm 11
+      - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
           version: 12.23.0
@@ -189,7 +192,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - name: Setup pnpm 11
+      - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
           version: 12.23.0
@@ -261,7 +264,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - name: Setup pnpm 11
+      - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
           version: 12.23.0
@@ -322,7 +325,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - name: Setup pnpm 11
+      - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
           version: 12.23.0
@@ -379,7 +382,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - name: Setup pnpm 11
+      - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
           version: 12.23.0
@@ -450,7 +453,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - name: Setup pnpm 11
+      - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
           version: 12.23.0
@@ -512,7 +515,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - name: Setup pnpm 11
+      - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
           version: 12.23.0
@@ -592,7 +595,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - name: Setup pnpm 11
+      - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
           version: 12.23.0

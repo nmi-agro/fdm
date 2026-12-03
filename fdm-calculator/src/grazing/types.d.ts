@@ -5,7 +5,8 @@
  */
 
 /**
- * Input representation of a livestock herd on the farm.
+ * Input representation of a livestock herd on the farm. Its livestock units come from the
+ * herd's animals in {@link GrazingMetricsInput.assignments}.
  */
 export interface HerdInput {
   /** Unique identifier of the herd. */
@@ -14,10 +15,6 @@ export interface HerdInput {
   l_herd_name?: string | null
   /** RVO animal category identifier (e.g. "rvo_100", "rvo_101"). */
   l_id_category?: string | null
-  /** Livestock unit (GVE) conversion factor per animal (e.g. 1.00 for dairy cows, 0.23 for calves). */
-  l_lsu?: number | null
-  /** Current derived animal count in this herd. */
-  count: number
 }
 
 /**
@@ -88,6 +85,14 @@ export interface GrazingMetricsInput {
   today?: Date
   /** List of herds present on the farm. */
   herds: HerdInput[]
+  /**
+   * The periods in which animals were in the herds during the year, as returned by fdm-core's
+   * `getAnimalAssignmentsForFarm`. The livestock units (GVE) are their average over the year (see
+   * {@link getLivestockUnitPeriod}).
+   */
+  assignments: import("../livestock-units/types").LivestockUnitAssignment[]
+  /** The livestock-unit method; the default is `nl-rvo`. */
+  livestockUnitMethod?: import("../livestock-units/types").LivestockUnitMethod
   /** List of grazing records for the farm. */
   grazings: GrazingInput[]
   /** List of fields on the farm. */
@@ -191,14 +196,15 @@ export interface GrazingMetricsResult {
     fieldIds: string[]
   }
   /**
-   * Livestock stocking density metrics (veebezetting in GVE/ha).
+   * Livestock stocking density metrics (veebezetting in GVE/ha). The livestock units are the
+   * average over the year: over the whole year for a past year, up to today for the current year.
    */
   veebezetting: {
     /** Stocking density on the grazing platform (GVE of grazing herds divided by platform area). */
     platformGvePerHa: number | null
     /** Farm-wide stocking density on grassland (total herd GVE divided by total grassland area). */
     totalGrasslandGvePerHa: number | null
-    /** Total farm livestock units (GVE) across all herds. */
+    /** Total farm livestock units (GVE) across all herds, averaged over the year. */
     totalGve: number
     /** Total farm grassland area in hectares (excluding buffer strips). */
     totalGrasslandArea: number
