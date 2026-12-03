@@ -991,30 +991,26 @@ describe("Measures Catalogue Sync", () => {
   })
 
   it("syncCatalogues with nmiApiKey should sync measures catalogue", async () => {
-    const fetchMock = vi.fn().mockImplementation(async (url: string) =>
-      url.includes("/lookup/cultivations")
-        ? new Response(JSON.stringify({ data: { cultivations: [] } }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          })
-        : new Response(
-            JSON.stringify({
-              data: {
-                measures: [
-                  {
-                    m_id: "SYNC1",
-                    m_name: "Test Sync Measure",
-                    m_summary: null,
-                    m_description: null,
-                    m_source_url: null,
-                    m_conflicts: null,
-                    m_applicability: [],
-                  },
-                ],
-              },
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } },
-          ),
+    const fetchMock = vi.fn().mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: {
+              measures: [
+                {
+                  m_id: "SYNC1",
+                  m_name: "Test Sync Measure",
+                  m_summary: null,
+                  m_description: null,
+                  m_source_url: null,
+                  m_conflicts: null,
+                  m_applicability: [],
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
     )
     vi.stubGlobal("fetch", fetchMock)
     try {
@@ -1023,6 +1019,8 @@ describe("Measures Catalogue Sync", () => {
       vi.unstubAllGlobals()
     }
 
+    // The key is only used for the measures catalogue
+    expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith(
       "https://api.nmi-agro.nl/maatwerk/bln3/measures",
       expect.objectContaining({
@@ -1036,113 +1034,51 @@ describe("Measures Catalogue Sync", () => {
     expect(rows).toHaveLength(1)
   })
 
-  it("syncCatalogues should keep stored phosphate contents and sync measures when the cultivations lookup fails", async () => {
-    await fdm
-      .update(schema.cultivationsCatalogue)
-      .set({ b_lu_p_harvestable: 7.7 })
-      .where(eq(schema.cultivationsCatalogue.b_lu_catalogue, "nl_265"))
-    const fetchMock = vi.fn().mockImplementation(async (url: string) =>
-      url.includes("/lookup/cultivations")
-        ? new Response("Service Unavailable", { status: 503 })
-        : new Response(
-            JSON.stringify({
-              data: {
-                measures: [
-                  {
-                    m_id: "SYNC2",
-                    m_name: "Test Sync Measure 2",
-                    m_summary: null,
-                    m_description: null,
-                    m_source_url: null,
-                    m_conflicts: null,
-                    m_applicability: [],
-                  },
-                ],
-              },
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } },
-          ),
-    )
-    vi.stubGlobal("fetch", fetchMock)
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
-    try {
-      await syncCatalogues(fdm, { nmiApiKey: "test-key" })
-    } finally {
-      vi.unstubAllGlobals()
-      warn.mockRestore()
-    }
+  it("syncCatalogues without nmiApiKey should fill the phosphate contents of the BRP cultivations", async () => {
+    await syncCatalogues(fdm)
 
-    const measures = await fdm
-      .select({ m_id: schema.measuresCatalogue.m_id })
-      .from(schema.measuresCatalogue)
-      .where(eq(schema.measuresCatalogue.m_id, "bln_SYNC2"))
-    expect(measures).toHaveLength(1)
-    const [grass] = await fdm
-      .select({ b_lu_p_harvestable: schema.cultivationsCatalogue.b_lu_p_harvestable })
+    const brp = await getCultivationCatalogue("brp")
+    const rows = await fdm
+      .select({
+        b_lu_catalogue: schema.cultivationsCatalogue.b_lu_catalogue,
+        b_lu_p_harvestable: schema.cultivationsCatalogue.b_lu_p_harvestable,
+        b_lu_p_residue: schema.cultivationsCatalogue.b_lu_p_residue,
+      })
       .from(schema.cultivationsCatalogue)
-      .where(eq(schema.cultivationsCatalogue.b_lu_catalogue, "nl_265"))
-    expect(grass.b_lu_p_harvestable).toBe(7.7)
+      .where(eq(schema.cultivationsCatalogue.b_lu_source, "brp"))
+    const stored = new Map(rows.map((row) => [row.b_lu_catalogue, row]))
+    for (const item of brp) {
+      expect(stored.get(item.b_lu_catalogue)).toEqual({
+        b_lu_catalogue: item.b_lu_catalogue,
+        b_lu_p_harvestable: item.b_lu_p_harvestable,
+        b_lu_p_residue: item.b_lu_p_residue,
+      })
+    }
+    expect(rows.some((row) => row.b_lu_p_harvestable !== null)).toBe(true)
   })
 
-  it("syncCatalogues with nmiApiKey should add phosphate contents to the cultivation catalogue", async () => {
-    const fetchMock = vi.fn().mockImplementation(async (url: string) =>
-      url.includes("/lookup/cultivations")
-        ? new Response(
-            JSON.stringify({
-              data: {
-                cultivations: [{ b_lu_brp: 265, b_lu_p_harvestable: 9.8, b_lu_p_residue: 0 }],
-              },
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } },
-          )
-        : new Response(JSON.stringify({ data: { measures: [] } }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          }),
+  it("syncCatalogues should replace stale phosphate contents of a row with an outdated hash", async () => {
+    const [grass] = (await getCultivationCatalogue("brp")).filter(
+      (item) => item.b_lu_catalogue === "nl_265",
     )
-    vi.stubGlobal("fetch", fetchMock)
-    try {
-      await syncCatalogues(fdm, { nmiApiKey: "test-key" })
-      const rows = await fdm
-        .select({
-          b_lu_p_harvestable: schema.cultivationsCatalogue.b_lu_p_harvestable,
-          b_lu_p_residue: schema.cultivationsCatalogue.b_lu_p_residue,
-        })
-        .from(schema.cultivationsCatalogue)
-        .where(eq(schema.cultivationsCatalogue.b_lu_catalogue, "nl_265"))
-      expect(rows[0]).toEqual({ b_lu_p_harvestable: 9.8, b_lu_p_residue: 0 })
+    await fdm
+      .update(schema.cultivationsCatalogue)
+      .set({ b_lu_p_harvestable: 99, b_lu_p_residue: null, hash: "outdated" })
+      .where(eq(schema.cultivationsCatalogue.b_lu_catalogue, "nl_265"))
 
-      // Without a key the phosphate contents are unknown: the stored values are kept
-      await syncCatalogues(fdm)
-      const rowsWithoutKey = await fdm
-        .select({ b_lu_p_harvestable: schema.cultivationsCatalogue.b_lu_p_harvestable })
-        .from(schema.cultivationsCatalogue)
-        .where(eq(schema.cultivationsCatalogue.b_lu_catalogue, "nl_265"))
-      expect(rowsWithoutKey[0].b_lu_p_harvestable).toBe(9.8)
+    await syncCatalogues(fdm)
 
-      // Rows whose phosphate contents were lost while the hash stayed the same are repaired
-      await syncCatalogues(fdm, { nmiApiKey: "test-key" })
-      await fdm
-        .update(schema.cultivationsCatalogue)
-        .set({ b_lu_p_harvestable: null, b_lu_p_residue: null })
-        .where(eq(schema.cultivationsCatalogue.b_lu_catalogue, "nl_265"))
-      await syncCatalogues(fdm, { nmiApiKey: "test-key" })
-      const repaired = await fdm
-        .select({
-          b_lu_p_harvestable: schema.cultivationsCatalogue.b_lu_p_harvestable,
-          b_lu_p_residue: schema.cultivationsCatalogue.b_lu_p_residue,
-        })
-        .from(schema.cultivationsCatalogue)
-        .where(eq(schema.cultivationsCatalogue.b_lu_catalogue, "nl_265"))
-      expect(repaired[0]).toEqual({ b_lu_p_harvestable: 9.8, b_lu_p_residue: 0 })
-    } finally {
-      // Restore the shared catalogue row so the phosphate contents do not leak into other tests
-      await fdm
-        .update(schema.cultivationsCatalogue)
-        .set({ b_lu_p_harvestable: null, b_lu_p_residue: null })
-        .where(eq(schema.cultivationsCatalogue.b_lu_catalogue, "nl_265"))
-      vi.unstubAllGlobals()
-    }
+    const [row] = await fdm
+      .select({
+        b_lu_p_harvestable: schema.cultivationsCatalogue.b_lu_p_harvestable,
+        b_lu_p_residue: schema.cultivationsCatalogue.b_lu_p_residue,
+      })
+      .from(schema.cultivationsCatalogue)
+      .where(eq(schema.cultivationsCatalogue.b_lu_catalogue, "nl_265"))
+    expect(row).toEqual({
+      b_lu_p_harvestable: grass.b_lu_p_harvestable,
+      b_lu_p_residue: grass.b_lu_p_residue,
+    })
   })
 })
 
