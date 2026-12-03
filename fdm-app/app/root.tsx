@@ -18,6 +18,7 @@ import { toast as notify } from "sonner"
 import { Banner } from "~/components/custom/banner"
 import { RouteErrorFallback } from "~/components/custom/error"
 import { NavigationProgress } from "~/components/custom/navigation-progress"
+import { SkipLink } from "~/components/custom/skip-link"
 import { Toaster } from "~/components/ui/sonner"
 import { auth } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
@@ -203,6 +204,7 @@ export function Layout() {
         <Links />
       </head>
       <body>
+        <SkipLink />
         <TooltipProvider>
           <Outlet />
           <NavigationProgress />

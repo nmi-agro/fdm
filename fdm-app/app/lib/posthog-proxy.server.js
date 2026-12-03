@@ -5,7 +5,7 @@
 // compression middleware and the React Router request handling. The `/ingest/*` route uses the
 // same function, for `react-router dev`, which does not run `server.js`.
 
-import { pipeline, Readable } from "node:stream"
+import { writeReadableStreamToWritable } from "@react-router/node"
 
 /** Requests with a larger body are refused. */
 const MAX_BODY_SIZE = 10 * 1024 * 1024 // 10 MB
@@ -258,11 +258,14 @@ export function createPosthogProxyMiddleware(posthogHost) {
       res.end()
       return
     }
-    // `pipeline` also destroys the upstream body when the browser disconnects early
-    pipeline(Readable.fromWeb(response.body), res, (error) => {
-      if (error && error.code !== "ERR_STREAM_PREMATURE_CLOSE") {
-        console.error("PostHog proxy response error:", error)
-      }
-    })
+    // Cancels the upstream body when the browser disconnects early. Unlike `stream.pipeline`, it
+    // adds a single `close` listener to the response, so together with the listeners of the
+    // Sentry HTTP instrumentation the response stays under Node's limit of 10 listeners.
+    try {
+      await writeReadableStreamToWritable(response.body, res)
+    } catch (error) {
+      // An error on the response itself is logged; a browser that disconnects early is not.
+      if (res.errored) console.error("PostHog proxy response error:", error)
+    }
   }
 }

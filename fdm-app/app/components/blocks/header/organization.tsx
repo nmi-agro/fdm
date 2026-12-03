@@ -71,7 +71,7 @@ export function HeaderOrganization({
           <BreadcrumbSeparator className="hidden xl:block" />
           <BreadcrumbItem>
             <DropdownMenu>
-              <DropdownMenuTrigger className="flex max-w-[120px] items-center gap-1 outline-none sm:max-w-[200px] md:max-w-none">
+              <DropdownMenuTrigger className="focus-visible:ring-ring flex max-w-30 items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:max-w-50 md:max-w-none">
                 <span className="truncate">
                   {selectedOrganizationSlug && organizationOptions
                     ? (organizationOptions.find(
@@ -126,7 +126,7 @@ export function HeaderOrganization({
               <BreadcrumbSeparator />
               <BreadcrumbItem>
                 <DropdownMenu>
-                  <DropdownMenuTrigger className="flex max-w-[120px] items-center gap-1 outline-none sm:max-w-[200px] md:max-w-none">
+                  <DropdownMenuTrigger className="focus-visible:ring-ring flex max-w-30 items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:max-w-50 md:max-w-none">
                     <span className="truncate">
                       {farmBalanceRouteType === "nitrogen"
                         ? "Stikstof"

@@ -620,17 +620,16 @@ This schema holds the primary data related to farm operations.
 
 #### `animal_categories_catalogue`
 
-**Purpose**: Standardised list of livestock category definitions used for UI lists, reporting and conversion to livestock units (LSU).
+**Purpose**: Standardised list of livestock category definitions used for UI lists and reporting. The categories carry no livestock-unit (LSU, GVE) factor: `fdm-calculator` computes livestock units per animal and day from the category, the animal's birth date and its presence (see its livestock-units module).
 
-| Column                             | Type                 | Constraints | Description                                                                                   |
-| ---------------------------------- | -------------------- | ----------- | --------------------------------------------------------------------------------------------- |
-| **l_id_category**                  | `text`               | Primary Key | Catalogue identifier (opaque id).                                                             |
-| **l_category_source**              | `text`               | Not Null    | Source identifier for the catalogue entry (e.g. an official dataset such as RVO).             |
-| **l_category**                     | `text`               | Not Null    | Human-readable category label (e.g. "adult dairy cow").                                       |
-| **l_specie**                       | `l_specie` enum      | Not Null    | Species code (see `l_specie` enum: `cattle`, `pig`, `poultry`, ...).                          |
-| **l_sex_options**                  | `l_sex`[]            | Not Null    | Allowed sex codes for this category (array of `l_sex`, e.g. `['female']`).                    |
-| **l_lsu**                          | `numeric`            | Not Null    | Livestock units per animal. Numeric conversion factor available to calculators and reporting. |
-| **hash**, **created**, **updated** | `text` / `timestamp` |             | Standard catalogue bookkeeping columns.                                                       |
+| Column                             | Type                 | Constraints | Description                                                                       |
+| ---------------------------------- | -------------------- | ----------- | --------------------------------------------------------------------------------- |
+| **l_id_category**                  | `text`               | Primary Key | Catalogue identifier (opaque id).                                                 |
+| **l_category_source**              | `text`               | Not Null    | Source identifier for the catalogue entry (e.g. an official dataset such as RVO). |
+| **l_category**                     | `text`               | Not Null    | Human-readable category label (e.g. "adult dairy cow").                           |
+| **l_specie**                       | `l_specie` enum      | Not Null    | Species code (see `l_specie` enum: `cattle`, `pig`, `poultry`, ...).              |
+| **l_sex_options**                  | `l_sex`[]            | Not Null    | Allowed sex codes for this category (array of `l_sex`, e.g. `['female']`).        |
+| **hash**, **created**, **updated** | `text` / `timestamp` |             | Standard catalogue bookkeeping columns.                                           |
 
 **Indexes:**
 
@@ -656,7 +655,7 @@ This schema holds the primary data related to farm operations.
 - **`herds.l_id_category`**: required reference to `animal_categories_catalogue.l_id_category`. Every herd has a standard category, and the animals in it must fit the category's species and sex options.
 - **`animals.l_specie`**: species enum used on animal rows (default `cattle`). Note the singular column name `l_specie`.
 - **`l_sex` / `l_sex_options`**: `l_sex` is an enum for animal sex; category rows enumerate allowed `l_sex_options` that animals in that category may use.
-- **`l_lsu`**: livestock units per animal stored on the catalogue row; calculators sum `count * l_lsu` to obtain total LSU for a herd or farm.
+- **Livestock units**: not stored. `getAnimalAssignmentsForFarm` returns the periods animals spent in the herds of a farm, with the herd's category and the animal's birth date; `calculateAverageLivestockUnits` in `fdm-calculator` turns them into the average livestock units over a period.
 
 **RVO source:**
 

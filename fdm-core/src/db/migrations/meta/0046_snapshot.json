@@ -1,5 +1,5 @@
 {
-  "id": "356d3905-dd83-40eb-8f3e-b7ad15a17521",
+  "id": "91947e68-4d88-48e8-bc13-746667193e8d",
   "prevId": "2bc54290-3898-4976-8015-56ac9deb1caf",
   "version": "7",
   "dialect": "postgresql",
@@ -214,12 +214,6 @@
           "name": "l_sex_options",
           "type": "l_sex[]",
           "typeSchema": "fdm",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "l_lsu": {
-          "name": "l_lsu",
-          "type": "numeric",
           "primaryKey": false,
           "notNull": true
         },
@@ -7104,12 +7098,6 @@
         "metadata": {
           "name": "metadata",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "accepted_farm_roles": {
-          "name": "accepted_farm_roles",
-          "type": "text[]",
           "primaryKey": false,
           "notNull": false
         }

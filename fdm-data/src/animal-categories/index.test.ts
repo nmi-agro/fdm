@@ -26,7 +26,7 @@ describe("getCatalogueRvo", () => {
     expect(ids).toContain("rvo_37")
   })
 
-  it("provides typed species, sex options and LSU values without persistence fields", async () => {
+  it("provides typed species and sex options without persistence fields", async () => {
     const catalogue = await getCatalogueRvo()
 
     for (const category of catalogue) {
@@ -34,8 +34,8 @@ describe("getCatalogueRvo", () => {
       expect(category.l_category).toMatch(/^\d+ - /)
       expect(category.l_sex_options.length).toBeGreaterThan(0)
       expect(category.l_sex_options.every((sex) => sex === "female" || sex === "male")).toBe(true)
-      expect(category.l_lsu).toBeGreaterThanOrEqual(0)
       expect(category).not.toHaveProperty("hash")
+      expect(category).not.toHaveProperty("l_lsu")
     }
   })
 
@@ -46,7 +46,6 @@ describe("getCatalogueRvo", () => {
     expect(byId.get("rvo_100")).toMatchObject({
       l_specie: "cattle",
       l_sex_options: ["female"],
-      l_lsu: 1,
     })
     expect(byId.get("rvo_104")).toMatchObject({
       l_specie: "cattle",
@@ -57,21 +56,9 @@ describe("getCatalogueRvo", () => {
     for (const id of ["rvo_122", "rvo_600", "rvo_971", "rvo_981"]) {
       expect([...(byId.get(id)?.l_sex_options ?? [])].sort()).toEqual(["female", "male"])
     }
-    expect(byId.get("rvo_101")).toMatchObject({
-      l_specie: "cattle",
-      l_lsu: 0.4,
-    })
-    expect(byId.get("rvo_102")).toMatchObject({
-      l_specie: "cattle",
-      l_lsu: 0.8,
-    })
-    expect(byId.get("rvo_407")).toMatchObject({
-      l_specie: "pig",
-      l_lsu: 0.027,
-    })
-    expect(byId.get("rvo_312")).toMatchObject({
-      l_specie: "poultry",
-      l_lsu: 0.007,
-    })
+    expect(byId.get("rvo_101")).toMatchObject({ l_specie: "cattle" })
+    expect(byId.get("rvo_102")).toMatchObject({ l_specie: "cattle" })
+    expect(byId.get("rvo_407")).toMatchObject({ l_specie: "pig" })
+    expect(byId.get("rvo_312")).toMatchObject({ l_specie: "poultry" })
   })
 })

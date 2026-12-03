@@ -58,7 +58,6 @@ describe("Herd Domain", () => {
     expect(herd.l_category).toBe("100 - Melk- en kalfkoeien")
     expect(herd.l_specie).toBe("cattle")
     expect(herd.l_sex_options).toEqual(["female"])
-    expect(herd.l_lsu).toBe(1)
     expect(herd.b_id_farm).toBe(b_id_farm)
 
     await updateHerd(fdm, principal_id, l_id_herd, {
