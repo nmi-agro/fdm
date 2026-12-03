@@ -9,7 +9,7 @@ import {
   redirect,
 } from "react-router"
 import { describe, expect, it } from "vitest"
-import { ATTR } from "./attributes"
+import { ATTR, principalAttributes } from "./attributes"
 import { createReactRouterInstrumentation } from "./react-router"
 import { setRequestAttributes } from "./span"
 import { setupTestTelemetry } from "./test-utils"
@@ -38,12 +38,16 @@ function instrument() {
 }
 
 const params = { b_id_farm: "Bq7HcM9dRtWk8nPz", calendar: "2025" }
+/** A made-up PostHog session id: a UUID, as posthog-js makes it. */
+const POSTHOG_SESSION_ID = "0193a6b2-7c4d-7e8f-9a0b-1c2d3e4f5a6b"
 const info = {
   request: {
     method: "GET",
     url: "http://localhost/farm/Bq7HcM9dRtWk8nPz/2025/field",
     headers: new Headers({
       traceparent: "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+      // As posthog-js sends it with `tracing_headers`
+      "X-POSTHOG-SESSION-ID": POSTHOG_SESSION_ID,
     }),
   },
   context: undefined,
@@ -56,7 +60,7 @@ describe("createReactRouterInstrumentation", () => {
     await request(async () => {
       await loader(
         async () => {
-          setRequestAttributes({ [ATTR.PRINCIPAL_ID]: "user-1" })
+          setRequestAttributes(principalAttributes("user-1"))
           return success
         },
         {
@@ -91,6 +95,8 @@ describe("createReactRouterInstrumentation", () => {
       [ATTR.FARM_ID]: "Bq7HcM9dRtWk8nPz",
       [ATTR.CALENDAR]: "2025",
       [ATTR.PRINCIPAL_ID]: "user-1",
+      [ATTR.POSTHOG_DISTINCT_ID]: "user-1",
+      [ATTR.POSTHOG_SESSION_ID]: POSTHOG_SESSION_ID,
       [ATTR.DB_QUERY_COUNT]: 0,
     })
     expect(loaderSpan?.name).toBe("loader routes/farm.$b_id_farm.$calendar.field._index")
@@ -158,11 +164,19 @@ describe("createReactRouterInstrumentation", () => {
     }
     expect(loaderSpan("failure")?.status.code).toBe(SpanStatusCode.ERROR)
     expect(loaderSpan("failure")?.attributes["error.type"]).toBe("RangeError")
+    // Without the PostHog header, as on a full page load, the request has no PostHog session
+    for (const span of spans.filter((span) => span.kind === SpanKind.SERVER)) {
+      expect(span.attributes).not.toHaveProperty(ATTR.POSTHOG_SESSION_ID)
+    }
   })
 
-  it("does not export route parameters that are not an id or a calendar year", async () => {
+  it("does not export route parameters or a PostHog session id of another shape", async () => {
     const { request, loader } = instrument()
     const odd = { b_id_farm: "jane@example.com", calendar: "Jane Doe" }
+    const oddInfo = {
+      ...info,
+      request: { ...info.request, headers: new Headers({ "X-POSTHOG-SESSION-ID": "Jane Doe" }) },
+    }
     await request(async () => {
       await loader(async () => success, { ...info, params: odd } as never)
       return {
@@ -170,7 +184,7 @@ describe("createReactRouterInstrumentation", () => {
         statusCode: 200,
         meta: { url: new URL(info.request.url), pattern: "farm/:b_id_farm/:calendar", params: odd },
       } satisfies InstrumentationServerHandlerResult
-    }, info)
+    }, oddInfo)
 
     const exported = JSON.stringify((await getSpans()).map((span) => span.attributes))
     expect(exported).not.toContain("jane")

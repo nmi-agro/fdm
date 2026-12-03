@@ -1,6 +1,6 @@
 import { SpanStatusCode, trace } from "@opentelemetry/api"
 import { describe, expect, it, vi } from "vitest"
-import { ALLOWED_ATTRIBUTES, ATTR, filterAttributes } from "./attributes"
+import { ALLOWED_ATTRIBUTES, ATTR, filterAttributes, principalAttributes } from "./attributes"
 import { AllowlistSpanExporter } from "./exporter"
 import { setupTestTelemetry } from "./test-utils"
 
@@ -56,6 +56,16 @@ describe("filterAttributes", () => {
     expect(filterAttributes({ [ATTR.CALENDAR]: "2025" })).toEqual({ [ATTR.CALENDAR]: "2025" })
   })
 
+  it("keeps a PostHog session id only when it is a UUID", () => {
+    const sessionId = "0193a6b2-7c4d-7e8f-9a0b-1c2d3e4f5a6b"
+    expect(filterAttributes({ [ATTR.POSTHOG_SESSION_ID]: sessionId })).toEqual({
+      [ATTR.POSTHOG_SESSION_ID]: sessionId,
+    })
+    for (const value of ["jane@example.com", `${sessionId}0`, "0193a6b27c4d7e8f9a0b1c2d3e4f5a6b"]) {
+      expect(filterAttributes({ [ATTR.POSTHOG_SESSION_ID]: value })).toEqual({})
+    }
+  })
+
   it("allows every attribute name that FDM sets itself", () => {
     for (const name of Object.values(ATTR)) {
       expect(ALLOWED_ATTRIBUTES.has(name)).toBe(true)
@@ -68,6 +78,15 @@ describe("filterAttributes", () => {
     }
     expect(ALLOWED_ATTRIBUTES.has("exception.message")).toBe(false)
     expect(ALLOWED_ATTRIBUTES.has("exception.stacktrace")).toBe(false)
+  })
+})
+
+describe("principalAttributes", () => {
+  it("identifies the principal as end user and as PostHog distinct id", () => {
+    expect(principalAttributes("user-1")).toEqual({
+      [ATTR.PRINCIPAL_ID]: "user-1",
+      [ATTR.POSTHOG_DISTINCT_ID]: "user-1",
+    })
   })
 })
 

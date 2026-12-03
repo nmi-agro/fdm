@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 export { type Span, SpanStatusCode } from "@opentelemetry/api"
-export { ALLOWED_ATTRIBUTES, ATTR, filterAttributes } from "./attributes"
+export { ALLOWED_ATTRIBUTES, ATTR, filterAttributes, principalAttributes } from "./attributes"
 export { AllowlistSpanExporter, redactSpan } from "./exporter"
 export {
   initTelemetry,

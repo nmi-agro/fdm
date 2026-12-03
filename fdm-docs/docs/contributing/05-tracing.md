@@ -46,9 +46,13 @@ After a deploy, check the log for `[telemetry] Tracing enabled for <service> (OT
 
 Traces hold no names, e-mail addresses or field data, but they do hold the user and session id and farm ids. These ids are pseudonymous personal data under the GDPR. Choose a sink that fits that: hosted in the EU, with a data processing agreement and a retention period you have set.
 
+### Send traces to PostHog
+
+PostHog accepts OTLP/HTTP traces. Set the endpoint to `https://eu.i.posthog.com/i/v1/traces` (EU cloud) and the headers to `Authorization=Bearer%20<project token>`, with the project token (`phc_…`) of the same PostHog project that fdm-app sends its events to. PostHog then links each trace to the person through `posthogDistinctId` and, for requests from the browser, to the session replay through `sessionId`. fdm-app sends the PostHog session id only on its client-side requests (navigations and form submits after the first page load), so the first page load of a visit is not linked to a replay.
+
 ## What a trace holds
 
-- **Request**: the route pattern (`GET /farm/:b_id_farm/:calendar/field`), the user and session id, the farm and calendar year, the status and outcome, and the number and total time of the database queries.
+- **Request**: the route pattern (`GET /farm/:b_id_farm/:calendar/field`), the user and session id, the farm and calendar year, the status and outcome, and the number and total time of the database queries. The user id is also set as `posthogDistinctId`, and in fdm-app the PostHog session id as `sessionId`, so that PostHog can link the trace to the person and the session replay (see below).
 - **Loaders, actions, operations and MCP tools**: one span each, named after the route id, operation or tool.
 - **Calculations**: the function, the calculator version and whether the result came from the cache.
 - **Database**: one span per query with the parameterised SQL, the time it waited for a connection (`fdm.db.wait_ms`) and the time in the database (`fdm.db.duration_ms`), and one span per transaction.
