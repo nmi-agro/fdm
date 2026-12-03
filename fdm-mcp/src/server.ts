@@ -17,6 +17,10 @@
  *   OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, OTEL_EXPORTER_OTLP_TRACES_HEADERS
  *                            — OpenTelemetry tracing over OTLP/HTTP; omit the endpoint to disable it.
  *                              OTEL_SERVICE_NAME (default fdm-mcp) and OTEL_TRACES_SAMPLER_ARG are read too
+ *   OTEL_EXPORTER_OTLP_METRICS_ENDPOINT, OTEL_EXPORTER_OTLP_METRICS_HEADERS
+ *                            — OpenTelemetry metrics over OTLP/HTTP; omit the endpoint to disable them.
+ *                              OTEL_METRIC_EXPORT_INTERVAL (ms, default 60000) is read too.
+ *                              OTEL_EXPORTER_OTLP_ENDPOINT and _HEADERS set both signals at once
  *   SENTRY_RELEASE           — release tag for Sentry and PostHog (defaults to npm_package_version)
  *   PORT                     — HTTP port (default: 6174)
  */

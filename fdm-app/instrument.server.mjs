@@ -6,7 +6,8 @@ import * as Sentry from "@sentry/react-router"
 // app runs through pnpm. Deploys set SENTRY_RELEASE to the release the sourcemaps belong to.
 const release = process.env.SENTRY_RELEASE || process.env.npm_package_version
 
-// OpenTelemetry tracing; does nothing unless OTEL_EXPORTER_OTLP_TRACES_ENDPOINT is set
+// OpenTelemetry tracing and metrics; does nothing unless an OTLP endpoint is set
+// (OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, OTEL_EXPORTER_OTLP_METRICS_ENDPOINT or OTEL_EXPORTER_OTLP_ENDPOINT)
 const telemetry = initTelemetry({ serviceName: "fdm-app", serviceVersion: release })
 
 if (process.env.PUBLIC_SENTRY_DSN) {
@@ -15,7 +16,7 @@ if (process.env.PUBLIC_SENTRY_DSN) {
     // With OpenTelemetry tracing on, errors are linked to the active OpenTelemetry trace
     integrations: [
       nodeProfilingIntegration(),
-      ...(telemetry ? [Sentry.openTelemetryIntegration()] : []),
+      ...(telemetry?.tracing ? [Sentry.openTelemetryIntegration()] : []),
     ],
     tracesSampleRate: Number(process.env.PUBLIC_SENTRY_TRACE_SAMPLE_RATE ?? 1),
     profileSessionSampleRate: Number(process.env.PUBLIC_SENTRY_PROFILE_SAMPLE_RATE ?? 1),

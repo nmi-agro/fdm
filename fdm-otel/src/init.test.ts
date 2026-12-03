@@ -1,9 +1,28 @@
 import type { AddressInfo } from "node:net"
 import { context, propagation, trace } from "@opentelemetry/api"
+import { AggregationTemporality, InMemoryMetricExporter } from "@opentelemetry/sdk-metrics"
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace"
 import { createServer } from "node:http"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { initTelemetry, isTelemetryEnabled, shutdownTelemetry, type Telemetry } from "./init"
+import { createHistogram } from "./metrics"
+
+/** Starts a local OTLP/HTTP sink that accepts everything and records each request. */
+async function startSink() {
+  const received: { url?: string; key?: string | string[]; type?: string }[] = []
+  const server = createServer((req, res) => {
+    received.push({
+      url: req.url,
+      key: req.headers["x-sink-key"],
+      type: req.headers["content-type"],
+    })
+    req.resume()
+    req.on("end", () => res.writeHead(200, { "content-type": "application/x-protobuf" }).end())
+  })
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  const { port } = server.address() as AddressInfo
+  return { url: `http://127.0.0.1:${port}`, received, close: () => server.close() }
+}
 
 describe("initTelemetry", () => {
   let telemetry: Telemetry | undefined
@@ -90,37 +109,32 @@ describe("initTelemetry", () => {
     expect(exporter.getFinishedSpans()[0].resource.attributes["service.name"]).toBe("shared")
   })
 
-  it("sends spans as protobuf to the endpoint, with the headers of the given environment", async () => {
-    const received: { url?: string; key?: string | string[]; type?: string }[] = []
-    const server = createServer((req, res) => {
-      received.push({
-        url: req.url,
-        key: req.headers["x-sink-key"],
-        type: req.headers["content-type"],
-      })
-      req.resume()
-      req.on("end", () => res.writeHead(200, { "content-type": "application/x-protobuf" }).end())
-    })
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
-    const { port } = server.address() as AddressInfo
+  it("sends spans and metrics as protobuf to the endpoint, with the headers of the given environment", async () => {
+    const sink = await startSink()
     try {
       telemetry = initTelemetry({
         serviceName: "fdm-test",
         env: {
-          OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${port}/`,
+          OTEL_EXPORTER_OTLP_ENDPOINT: `${sink.url}/`,
           OTEL_EXPORTER_OTLP_HEADERS: "x-sink-key=sink-b",
         },
       })
       trace.getTracer("test").startSpan("work").end()
       await telemetry?.flush()
-      // Protobuf, as most sinks accept and some (such as PostHog) require
-      expect(received).toEqual([
-        { url: "/v1/traces", key: "sink-b", type: "application/x-protobuf" },
-      ])
+      // Protobuf, as most sinks accept and some (such as PostHog) require. The base endpoint
+      // turns on both signals, each on its own path.
+      // The two exports run side by side, so they can arrive in either order
+      expect(sink.received).toHaveLength(2)
+      expect(sink.received).toEqual(
+        expect.arrayContaining([
+          { url: "/v1/metrics", key: "sink-b", type: "application/x-protobuf" },
+          { url: "/v1/traces", key: "sink-b", type: "application/x-protobuf" },
+        ]),
+      )
     } finally {
       await telemetry?.shutdown()
       telemetry = undefined
-      server.close()
+      sink.close()
     }
   })
 
@@ -140,6 +154,90 @@ describe("initTelemetry", () => {
     expect(isTelemetryEnabled()).toBe(false)
     // Without a running pipeline it does nothing
     await expect(shutdownTelemetry()).resolves.toBeUndefined()
+  })
+
+  it("flushes the metrics on shutdownTelemetry, also without traces", async () => {
+    const metricExporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE)
+    // Created before telemetry starts, as module-level instruments are
+    const histogram = createHistogram("test.lazy", { description: "test", unit: "s", buckets: [1] })
+    histogram.record(1)
+    const started = initTelemetry({ serviceName: "fdm-test", env: {}, metricExporter })
+    expect(started).toMatchObject({ tracing: false, metrics: true })
+    expect(isTelemetryEnabled()).toBe(true)
+    expect(trace.getTracer("test").startSpan("work").isRecording()).toBe(false)
+    histogram.record(2)
+    await shutdownTelemetry()
+    // Recorded after shutdown: nowhere
+    histogram.record(4)
+
+    const exported = metricExporter
+      .getMetrics()
+      .flatMap((resource) => resource.scopeMetrics.flatMap((scope) => scope.metrics))
+    const lazy = exported.find((metric) => metric.descriptor.name === "test.lazy")
+    expect(lazy?.dataPoints).toHaveLength(1)
+    expect(lazy?.dataPoints[0].value).toMatchObject({ count: 1, sum: 2 })
+    // Node.js runtime metrics
+    const names = exported.map((metric) => metric.descriptor.name)
+    expect(names).toContain("nodejs.eventloop.utilization")
+    expect(names).toContain("v8js.memory.heap.used")
+    expect(metricExporter.getMetrics()[0].resource.attributes["service.name"]).toBe("fdm-test")
+  })
+
+  it("turns traces and metrics on and off separately", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const sink = await startSink()
+    const host = new URL(sink.url).host
+    /** Starts telemetry with `env`, creates a span, shuts down and returns what the sink got. */
+    const run = async (env: NodeJS.ProcessEnv) => {
+      sink.received.length = 0
+      log.mockClear()
+      telemetry = initTelemetry({ serviceName: "fdm-test", env })
+      trace.getTracer("test").startSpan("work").end()
+      await telemetry?.shutdown()
+      telemetry = undefined
+      return { paths: sink.received.map((request) => request.url), logs: log.mock.calls.flat() }
+    }
+    try {
+      expect(
+        await run({ OTEL_EXPORTER_OTLP_ENDPOINT: sink.url, OTEL_METRICS_EXPORTER: "none" }),
+      ).toEqual({
+        paths: ["/v1/traces"],
+        logs: [`[telemetry] Tracing enabled for fdm-test (OTLP: ${host})`],
+      })
+      expect(
+        await run({
+          OTEL_EXPORTER_OTLP_ENDPOINT: sink.url,
+          OTEL_TRACES_EXPORTER: "None",
+          OTEL_METRIC_EXPORT_INTERVAL: "15000",
+        }),
+      ).toEqual({
+        paths: ["/v1/metrics"],
+        logs: [`[telemetry] Metrics enabled for fdm-test (OTLP: ${host}), every 15 s`],
+      })
+      // Its own endpoint, and an interval that is no number
+      expect(
+        await run({
+          OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: `${sink.url}/metrics`,
+          OTEL_METRIC_EXPORT_INTERVAL: "often",
+        }),
+      ).toEqual({
+        paths: ["/metrics"],
+        logs: [`[telemetry] Metrics enabled for fdm-test (OTLP: ${host}), every 60 s`],
+      })
+      expect(
+        initTelemetry({
+          serviceName: "fdm-test",
+          env: {
+            OTEL_EXPORTER_OTLP_ENDPOINT: sink.url,
+            OTEL_TRACES_EXPORTER: "none",
+            OTEL_METRICS_EXPORTER: "none",
+          },
+        }),
+      ).toBeUndefined()
+    } finally {
+      log.mockRestore()
+      sink.close()
+    }
   })
 
   it("stops recording after shutdown", async () => {

@@ -11,6 +11,7 @@ import {
 } from "@opentelemetry/api"
 import dc from "node:diagnostics_channel"
 import { ATTR } from "./attributes"
+import { databaseConnectionWait, databaseOperationDuration } from "./metrics"
 import { getRequestState, type RequestState } from "./span"
 
 /** What postgres.js publishes on `postgres:query`; see its README. */
@@ -36,13 +37,13 @@ export interface PostgresTransactionMessage {
   error?: unknown
 }
 
-interface QuerySpan {
-  span: Span
+interface QueryEntry {
+  span: Span | undefined
   request: RequestState | undefined
 }
 
 /**
- * Subscribes to the diagnostics channels of postgres.js and turns them into spans:
+ * Subscribes to the diagnostics channels of postgres.js and turns them into spans and metrics:
  *
  * - one span (kind `CLIENT`) per query, with the parameterised statement, the command, the number
  *   of rows, the time waiting for a connection (`sent` minus `queued`) and the time in the
@@ -50,10 +51,12 @@ interface QuerySpan {
  *   publishes them with `debug: true`.
  * - one span per transaction, with its outcome. With `storage`, the queries of a transaction
  *   become children of the transaction span.
+ * - the metrics `db.client.operation.duration` and `db.client.connection.wait_time` for every
+ *   query, per command.
  *
  * Queries are only traced inside a recording span, so background work such as cache writes after
- * a response does not start traces of its own. Each query also adds to the query count and
- * query time of its request (see {@link withRequestState}).
+ * a response does not start traces of its own; the metrics count every query. Each query also
+ * adds to the query count and query time of its request (see {@link withRequestState}).
  *
  * @param tracer - The tracer to create the spans with.
  * @param storage - The storage of the active OpenTelemetry context, to bind transactions to.
@@ -63,7 +66,7 @@ export function subscribeToPostgres(
   tracer: Tracer,
   storage?: AsyncLocalStorage<Context>,
 ): () => void {
-  const querySpans = new WeakMap<object, QuerySpan>()
+  const queries = new WeakMap<object, QueryEntry>()
   const transactionSpans = new WeakMap<object, Span>()
 
   const queryChannel = dc.tracingChannel<PostgresQueryMessage>("postgres:query")
@@ -74,44 +77,53 @@ export function subscribeToPostgres(
   const queryHandlers = {
     start(message: PostgresQueryMessage) {
       const parentContext = context.active()
-      if (!trace.getSpan(parentContext)?.isRecording()) return
-      const span = tracer.startSpan(
-        message.database ?? "postgresql",
-        {
-          kind: SpanKind.CLIENT,
-          attributes: {
-            "db.system.name": "postgresql",
-            "db.namespace": message.database,
-            "db.query.text": message.query ?? undefined,
-          },
-        },
-        parentContext,
-      )
-      querySpans.set(message, { span, request: getRequestState(parentContext) })
+      const span = trace.getSpan(parentContext)?.isRecording()
+        ? tracer.startSpan(
+            message.database ?? "postgresql",
+            {
+              kind: SpanKind.CLIENT,
+              attributes: {
+                "db.system.name": "postgresql",
+                "db.namespace": message.database,
+                "db.query.text": message.query ?? undefined,
+              },
+            },
+            parentContext,
+          )
+        : undefined
+      queries.set(message, { span, request: getRequestState(parentContext) })
     },
     error(message: PostgresQueryMessage) {
-      const entry = querySpans.get(message)
-      if (entry) markFailed(entry.span, message.error)
+      const span = queries.get(message)?.span
+      if (span) markFailed(span, message.error)
     },
     asyncEnd(message: PostgresQueryMessage) {
-      const entry = querySpans.get(message)
+      const entry = queries.get(message)
       if (!entry) return
-      querySpans.delete(message)
+      queries.delete(message)
       const complete = message.complete ?? performance.now()
       const sent = message.sent ?? complete
       const waitMs = Math.max(0, sent - message.queued)
       const durationMs = Math.max(0, complete - sent)
-      entry.span.setAttributes({
-        "db.operation.name": message.command ?? undefined,
-        "db.response.returned_rows": message.count ?? undefined,
-        "server.address": message.host ?? undefined,
-        "server.port": message.port ?? undefined,
-        [ATTR.DB_WAIT_MS]: round(waitMs),
-        [ATTR.DB_DURATION_MS]: round(durationMs),
+      const operation = message.command ?? undefined
+      databaseOperationDuration.record(durationMs / 1000, {
+        "db.system.name": "postgresql",
+        "db.operation.name": operation,
+        "error.type": errorType(message.error),
       })
-      if (message.command)
-        entry.span.updateName(`${message.command} ${message.database ?? ""}`.trim())
-      entry.span.end()
+      databaseConnectionWait.record(waitMs / 1000, { "db.system.name": "postgresql" })
+      if (entry.span) {
+        entry.span.setAttributes({
+          "db.operation.name": operation,
+          "db.response.returned_rows": message.count ?? undefined,
+          "server.address": message.host ?? undefined,
+          "server.port": message.port ?? undefined,
+          [ATTR.DB_WAIT_MS]: round(waitMs),
+          [ATTR.DB_DURATION_MS]: round(durationMs),
+        })
+        if (operation) entry.span.updateName(`${operation} ${message.database ?? ""}`.trim())
+        entry.span.end()
+      }
       if (entry.request) {
         entry.request.queryCount += 1
         entry.request.queryTimeMs += waitMs + durationMs
@@ -169,12 +181,23 @@ export function subscribeToPostgres(
   }
 }
 
+/**
+ * The type of a query error: the SQLSTATE code of a database error (such as `23505`), the code of
+ * a connection error (such as `CONNECTION_CLOSED`), or else the name of the error.
+ */
+function errorType(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) return undefined
+  const { code, name } = error as { code?: unknown; name?: unknown }
+  return typeof code === "string" ? code : typeof name === "string" ? name : "Error"
+}
+
 function markFailed(span: Span, error: unknown): void {
-  if (typeof error === "object" && error !== null) {
-    const { code, name } = error as { code?: unknown; name?: unknown }
-    const type = typeof code === "string" ? code : typeof name === "string" ? name : "Error"
+  const type = errorType(error)
+  if (type !== undefined) {
     span.setAttribute("error.type", type)
-    if (typeof code === "string" && "severity" in error) {
+    // A database error has a severity and a SQLSTATE code
+    const { code, severity } = error as { code?: unknown; severity?: unknown }
+    if (typeof code === "string" && severity !== undefined) {
       span.setAttribute("db.response.status_code", code)
     }
   }

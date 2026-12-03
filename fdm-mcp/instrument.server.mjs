@@ -2,7 +2,8 @@ import { initTelemetry } from "@nmi-agro/fdm-otel"
 import * as Sentry from "@sentry/node"
 import { nodeProfilingIntegration } from "@sentry/profiling-node"
 
-// OpenTelemetry tracing; does nothing unless OTEL_EXPORTER_OTLP_TRACES_ENDPOINT is set
+// OpenTelemetry tracing and metrics; does nothing unless an OTLP endpoint is set
+// (OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, OTEL_EXPORTER_OTLP_METRICS_ENDPOINT or OTEL_EXPORTER_OTLP_ENDPOINT)
 const telemetry = initTelemetry({
   serviceName: "fdm-mcp",
   serviceVersion: process.env.SENTRY_RELEASE || process.env.npm_package_version,
@@ -14,7 +15,7 @@ if (process.env.PUBLIC_SENTRY_DSN) {
     // With OpenTelemetry tracing on, errors are linked to the active OpenTelemetry trace
     integrations: [
       nodeProfilingIntegration(),
-      ...(telemetry ? [Sentry.openTelemetryIntegration()] : []),
+      ...(telemetry?.tracing ? [Sentry.openTelemetryIntegration()] : []),
     ],
     tracesSampleRate: Number(process.env.PUBLIC_SENTRY_TRACE_SAMPLE_RATE ?? 0.1),
     profileSessionSampleRate: Number(process.env.PUBLIC_SENTRY_PROFILE_SAMPLE_RATE ?? 0),

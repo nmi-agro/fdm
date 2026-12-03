@@ -67,11 +67,18 @@ describe("request state", () => {
   it("does nothing outside a request", async () => {
     expect(getRequestState()).toBeUndefined()
     setRequestAttributes({ [ATTR.PRINCIPAL_ID]: "user-1" })
-    // Without a recording span, withRequestState only runs the function
-    const result = await context.with(ROOT_CONTEXT, () =>
-      withRequestState(async () => getRequestState()),
+    expect(await getSpans()).toHaveLength(0)
+  })
+
+  it("keeps a request state without a recording span, for the metrics", async () => {
+    const state = await context.with(ROOT_CONTEXT, () =>
+      withRequestState(async () => {
+        setRequestAttributes({ [ATTR.PRINCIPAL_ID]: "user-1" })
+        return getRequestState()
+      }),
     )
-    expect(result).toBeUndefined()
+    expect(state?.queryCount).toBe(0)
+    expect(state?.span.isRecording()).toBe(false)
     expect(await getSpans()).toHaveLength(0)
   })
 

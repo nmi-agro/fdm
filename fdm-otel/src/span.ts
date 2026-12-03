@@ -2,6 +2,7 @@ import {
   type Attributes,
   type Context,
   context,
+  INVALID_SPAN_CONTEXT,
   type Span,
   SpanKind,
   SpanStatusCode,
@@ -22,7 +23,7 @@ export function getTracer() {
  * it. Kept in the context, so code deeper in the call tree can add to it.
  */
 export interface RequestState {
-  /** The span of the request. */
+  /** The span of the request; a non-recording span when the trace is not sampled. */
   span: Span
   /**
    * Attributes that every span of the request gets, not only the request span: those named in
@@ -52,15 +53,14 @@ export function getRequestState(ctx: Context = context.active()): RequestState |
 /**
  * Makes the active span the request span of `fn`: spans and queries inside `fn` can add to it
  * with {@link setRequestAttributes}, and once `fn` settles the span gets the number and total
- * time of the database queries that ran for it. Without an active, recording span, `fn` runs as
- * it is.
+ * time of the database queries that ran for it. The queries are also counted when the trace is
+ * not sampled or tracing is off, for the metrics (see {@link recordRequestMetrics}).
  *
  * @param fn - The request handling.
  * @returns The result of `fn`.
  */
 export async function withRequestState<T>(fn: () => Promise<T>): Promise<T> {
-  const span = trace.getActiveSpan()
-  if (!span?.isRecording()) return fn()
+  const span = trace.getActiveSpan() ?? trace.wrapSpanContext(INVALID_SPAN_CONTEXT)
   const state: RequestState = {
     span,
     traceAttributes: {},
@@ -172,10 +172,19 @@ export function withRequestSpan<T>(
  * @param error - What was thrown.
  */
 export function recordError(span: Span, error: unknown): void {
-  const type = error instanceof Error ? error.name || error.constructor.name : typeof error
-  span.setAttribute("error.type", type)
+  span.setAttribute("error.type", errorTypeOf(error))
   if (error instanceof Error) span.recordException(error)
   span.setStatus({ code: SpanStatusCode.ERROR })
+}
+
+/**
+ * The value of `error.type` for what was thrown: the name of an `Error`, such as `RangeError`, or
+ * else the type of the value.
+ *
+ * @param error - What was thrown.
+ */
+export function errorTypeOf(error: unknown): string {
+  return error instanceof Error ? error.name || error.constructor.name : typeof error
 }
 
 /**

@@ -1,5 +1,11 @@
-import { context, SpanStatusCode, trace } from "@opentelemetry/api"
+import { context, metrics, SpanStatusCode, trace } from "@opentelemetry/api"
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks"
+import {
+  AggregationTemporality,
+  InMemoryMetricExporter,
+  MeterProvider,
+  PeriodicExportingMetricReader,
+} from "@opentelemetry/sdk-metrics"
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from "@opentelemetry/sdk-trace"
 import { and, eq } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest"
@@ -908,6 +914,128 @@ describe("withCalculationCache spans", () => {
     await expect(promise).rejects.toThrow("Invalid concurrency")
     const [span] = spansOf("spanInvalid")
     expect(span.status.code).toBe(SpanStatusCode.ERROR)
+  })
+})
+
+describe("withCalculationCache metrics", () => {
+  let fdm: FdmType
+  const exporter = new InMemoryMetricExporter(AggregationTemporality.DELTA)
+  const reader = new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 3_600_000 })
+  const provider = new MeterProvider({ readers: [reader] })
+
+  beforeAll(() => {
+    metrics.setGlobalMeterProvider(provider)
+  })
+
+  afterAll(async () => {
+    await provider.shutdown()
+    metrics.disable()
+  })
+
+  beforeEach(async () => {
+    await provider.forceFlush()
+    exporter.reset()
+    fdm = createFdmServer(
+      inject("host"),
+      inject("port"),
+      inject("user"),
+      inject("password"),
+      inject("database"),
+    )
+    await fdm.delete(calculationCache)
+    await fdm.delete(calculationErrors)
+  })
+
+  /** The data points of a metric of one calculation function, exported since the test started. */
+  const pointsOf = async (metric: string, name: string) => {
+    await provider.forceFlush()
+    return exporter
+      .getMetrics()
+      .flatMap((resource) => resource.scopeMetrics.flatMap((scope) => scope.metrics))
+      .filter((data) => data.descriptor.name === metric)
+      .flatMap((data) => data.dataPoints as { attributes: object; value: unknown }[])
+      .filter(
+        (point) =>
+          (point.attributes as Record<string, unknown>)["fdm.calculation.function"] === name,
+      )
+  }
+
+  it("records the duration and the inputs by cache result, for single calls and batches", async () => {
+    const getCalculation = withCalculationCache(
+      async (input: { value: number }) => {
+        if (input.value === 4) throw new RangeError("value 4 out of range")
+        return input.value * 2
+      },
+      "metricCalculation",
+      "2.0.0",
+    )
+    await getCalculation(fdm, { value: 1 })
+    await waitForCache(fdm, generateCalculationHash("metricCalculation", "2.0.0", { value: 1 }))
+    await getCalculation(fdm, { value: 1 })
+    await expect(getCalculation(fdm, { value: 4 })).rejects.toThrow(RangeError)
+    const batch = getCalculation.many(fdm, [{ value: 1 }, { value: 2 }, { value: 3 }])
+    await Promise.all(batch)
+    // Nothing to calculate: not recorded
+    getCalculation.many(fdm, [])
+
+    const durations = await vi.waitFor(async () => {
+      const points = await pointsOf("fdm.calculation.duration", "metricCalculation")
+      expect(points).toHaveLength(4)
+      return points
+    })
+    expect(
+      durations.map((point) => ({
+        attributes: point.attributes,
+        count: (point.value as { count: number }).count,
+      })),
+    ).toEqual(
+      expect.arrayContaining([
+        {
+          attributes: {
+            "fdm.calculation.function": "metricCalculation",
+            "fdm.calculation.cache": "miss",
+          },
+          count: 1,
+        },
+        {
+          attributes: {
+            "fdm.calculation.function": "metricCalculation",
+            "fdm.calculation.cache": "hit",
+          },
+          count: 1,
+        },
+        {
+          attributes: {
+            "fdm.calculation.function": "metricCalculation",
+            "fdm.calculation.cache": "miss",
+            "error.type": "RangeError",
+          },
+          count: 1,
+        },
+        {
+          attributes: {
+            "fdm.calculation.function": "metricCalculation",
+            "fdm.calculation.cache": "partial",
+          },
+          count: 1,
+        },
+      ]),
+    )
+    const inputs = await pointsOf("fdm.calculation.inputs", "metricCalculation")
+    const total = (cache: string) =>
+      inputs
+        .filter(
+          (point) =>
+            (point.attributes as Record<string, unknown>)["fdm.calculation.cache"] === cache,
+        )
+        .reduce((sum, point) => sum + (point.value as number), 0)
+    // Single calls: miss, hit, miss (failed). Batch: value 1 is a hit, 2 and 3 are misses.
+    expect(total("hit")).toBe(2)
+    expect(total("miss")).toBe(4)
+    // Neither the input nor the result is recorded
+    expect(JSON.stringify([durations, inputs].flat().map((point) => point.attributes))).not.toMatch(
+      /value/,
+    )
   })
 })
 

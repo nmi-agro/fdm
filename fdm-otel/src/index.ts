@@ -1,9 +1,9 @@
 /**
- * OpenTelemetry tracing for the FDM services (fdm-app, fdm-api and fdm-mcp).
+ * OpenTelemetry tracing and metrics for the FDM services (fdm-app, fdm-api and fdm-mcp).
  *
- * Tracing is off unless an OTLP endpoint is configured; see {@link initTelemetry}. Library
- * packages such as fdm-core create spans through `@opentelemetry/api` only, which does nothing
- * until a service has called {@link initTelemetry}.
+ * Tracing and metrics are off unless an OTLP endpoint is configured; see {@link initTelemetry}.
+ * Library packages such as fdm-core create spans and record metrics through `@opentelemetry/api`
+ * only, which does nothing until a service has called {@link initTelemetry}.
  *
  * @packageDocumentation
  */
@@ -24,6 +24,17 @@ export {
   type TelemetryOptions,
 } from "./init"
 export {
+  createHistogram,
+  DATABASE_DURATION_BUCKETS,
+  type HistogramOptions,
+  type LazyHistogram,
+  METER_NAME,
+  METRIC_ATTRIBUTES,
+  metricHttpMethod,
+  recordRequestMetrics,
+  REQUEST_DURATION_BUCKETS,
+} from "./metrics"
+export {
   type PostgresQueryMessage,
   type PostgresTransactionMessage,
   subscribeToPostgres,
@@ -31,6 +42,7 @@ export {
 export { RequestAttributesSpanProcessor } from "./processor"
 export { createReactRouterInstrumentation } from "./react-router"
 export {
+  errorTypeOf,
   getRequestState,
   getTracer,
   outcomeOfStatus,
