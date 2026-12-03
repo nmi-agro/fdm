@@ -181,6 +181,17 @@ describe("initTelemetry", () => {
       telemetry = undefined
     })
 
+    it("still exits when the spans cannot be flushed", async () => {
+      const exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never)
+      const exporter = new InMemorySpanExporter()
+      vi.spyOn(exporter, "shutdown").mockRejectedValue(new Error("sink unreachable"))
+      telemetry = initTelemetry({ serviceName: "fdm-test", env: {}, exporter })
+      process.emit("SIGTERM", "SIGTERM")
+      await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(143))
+      exit.mockRestore()
+      telemetry = undefined
+    })
+
     it("leaves the exit to a SIGTERM handler of the service", async () => {
       const exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never)
       process.on("SIGTERM", () => undefined)

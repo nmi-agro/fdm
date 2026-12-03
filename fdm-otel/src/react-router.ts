@@ -5,6 +5,7 @@ import {
   ROOT_CONTEXT,
   type Span,
   SpanStatusCode,
+  type TextMapGetter,
 } from "@opentelemetry/api"
 import { ATTR } from "./attributes"
 import {
@@ -16,6 +17,17 @@ import {
 } from "./span"
 
 type Params = Readonly<Record<string, string | undefined>>
+
+/**
+ * Reads a trace parent from the request headers. React Router gives the instrumentation only
+ * their `get`, so the header names cannot be listed; the W3C propagators do not need them.
+ *
+ * @internal
+ */
+export const headersGetter: TextMapGetter<Pick<Headers, "get">> = {
+  get: (carrier, key) => carrier.get(key) ?? undefined,
+  keys: () => [],
+}
 
 /** Header in which posthog-js sends its session id (option `tracing_headers`). */
 const POSTHOG_SESSION_HEADER = "x-posthog-session-id"
@@ -60,10 +72,7 @@ export function createReactRouterInstrumentation(): ServerInstrumentation {
     handler(handler) {
       handler.instrument({
         async request(handle, { request }) {
-          const parent = propagation.extract(ROOT_CONTEXT, request.headers, {
-            get: (carrier, key) => carrier.get(key) ?? undefined,
-            keys: () => [],
-          })
+          const parent = propagation.extract(ROOT_CONTEXT, request.headers, headersGetter)
           await withRequestSpan(
             request.method,
             { "http.request.method": request.method, [ATTR.CHANNEL]: "app" },

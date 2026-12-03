@@ -10,7 +10,7 @@ import {
 } from "react-router"
 import { describe, expect, it } from "vitest"
 import { ATTR, principalAttributes } from "./attributes"
-import { createReactRouterInstrumentation } from "./react-router"
+import { createReactRouterInstrumentation, headersGetter } from "./react-router"
 import { setRequestAttributes } from "./span"
 import { setupTestTelemetry } from "./test-utils"
 
@@ -53,6 +53,15 @@ const info = {
   context: undefined,
 }
 const success: InstrumentationHandlerResult = { status: "success", error: undefined }
+
+describe("headersGetter", () => {
+  it("reads a header and lists no names, as React Router only gives its get", () => {
+    const headers = new Headers({ traceparent: "00-abc-def-01" })
+    expect(headersGetter.get(headers, "traceparent")).toBe("00-abc-def-01")
+    expect(headersGetter.get(headers, "tracestate")).toBeUndefined()
+    expect(headersGetter.keys(headers)).toEqual([])
+  })
+})
 
 describe("createReactRouterInstrumentation", () => {
   it("creates a request span named after the route pattern, with a loader span as child", async () => {
