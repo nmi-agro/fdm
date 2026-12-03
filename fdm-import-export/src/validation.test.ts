@@ -355,37 +355,40 @@ describe("validateImportedHarvests", () => {
   const once = (args: Partial<StepOf<"addCultivation">["arguments"]> = {}) =>
     cultivation({ b_lu_catalogue: "nl_once", ...args })
   const endOf = (s: ImportFarmStep) => (s as StepOf<"addCultivation">).arguments.b_lu_end
+  const august = { b_lu_harvest_date: "2024-08-15" }
 
-  it("should clear the end date of a once-harvested cultivation with a harvest on that date", () => {
+  it("should keep a once-harvested cultivation that ends on the date of its harvest", () => {
     const steps = [farm(), field(), once(), harvest()]
 
-    const result = validateImportedHarvests(steps, catalogue)
-
-    expect(endOf(result[2])).toBeNull()
-    expect(result[2].status).toBe("valid")
-    expect(result[2].warnings).toEqual([])
-    expect(result[3]).toEqual(steps[3])
+    expect(validateImportedHarvests(steps, catalogue)).toEqual(steps)
   })
 
   it("should correct the end date to a harvest on another date", () => {
-    const result = validateImportedHarvests(
-      [once(), harvest({ b_lu_harvest_date: "2024-08-15" })],
-      catalogue,
-    )
+    const steps = [once(), harvest(august)]
 
-    expect(endOf(result[0])).toBeNull()
+    const result = validateImportedHarvests(steps, catalogue)
+
+    expect(endOf(result[0])).toBe("2024-08-15")
     expect(result[0].status).toBe("corrected")
     expect(result[0].warnings).toEqual(["cultivation_ended_by_harvest"])
+    expect(result[1]).toEqual(steps[1])
+  })
+
+  it("should set the end date of a once-harvested cultivation without end date", () => {
+    const [result] = validateImportedHarvests([once({ b_lu_end: null }), harvest()], catalogue)
+
+    expect(endOf(result)).toBe("2024-09-01")
+    expect(result.warnings).toEqual(["cultivation_ended_by_harvest"])
   })
 
   it("should keep the end date of a cultivation that is harvested multiple times", () => {
-    const steps = [cultivation({ b_lu_catalogue: "nl_multiple" }), harvest()]
+    const steps = [cultivation({ b_lu_catalogue: "nl_multiple" }), harvest(august)]
 
     expect(validateImportedHarvests(steps, catalogue)).toEqual(steps)
   })
 
   it("should keep the end date of a once-harvested cultivation without harvest step", () => {
-    const steps = [once(), harvest({ b_lu_id_source: "lu2" })]
+    const steps = [once(), harvest({ ...august, b_lu_id_source: "lu2" })]
 
     expect(validateImportedHarvests(steps, catalogue)).toEqual(steps)
   })
@@ -394,51 +397,42 @@ describe("validateImportedHarvests", () => {
     const steps = [
       once(),
       harvest({ b_lu_harvest_date: null }),
-      { ...harvest(), status: "invalid" as const, warnings: ["invalid_harvest_date"] },
+      { ...harvest(august), status: "invalid" as const, warnings: ["invalid_harvest_date"] },
     ]
 
     expect(validateImportedHarvests(steps, catalogue)).toEqual(steps)
   })
 
   it("should keep the end date when the harvest comes before the cultivation", () => {
-    const steps = [harvest(), once()]
-
-    expect(validateImportedHarvests(steps, catalogue)).toEqual(steps)
-  })
-
-  it("should leave a once-harvested cultivation without end date as it is", () => {
-    const steps = [once({ b_lu_end: null }), harvest()]
+    const steps = [harvest(august), once()]
 
     expect(validateImportedHarvests(steps, catalogue)).toEqual(steps)
   })
 
   it("should leave cultivations with an unknown catalogue code as they are", () => {
-    const steps = [cultivation({ b_lu_catalogue: "nl_0" }), harvest()]
+    const steps = [cultivation({ b_lu_catalogue: "nl_0" }), harvest(august)]
 
     expect(validateImportedHarvests(steps, catalogue)).toEqual(steps)
   })
 
   it("should match a harvest to its own cultivation", () => {
     const result = validateImportedHarvests(
-      [once(), once({ b_lu_id_source: "lu2" }), harvest({ b_lu_id_source: "lu2" })],
+      [once(), once({ b_lu_id_source: "lu2" }), harvest({ ...august, b_lu_id_source: "lu2" })],
       catalogue,
     )
 
     expect(endOf(result[0])).toBe("2024-09-01")
-    expect(endOf(result[1])).toBeNull()
+    expect(endOf(result[1])).toBe("2024-08-15")
   })
 
-  it("should judge a later harvest date against the first harvest only", () => {
-    const result = validateImportedHarvests(
-      [
-        once(),
-        harvest(),
-        harvest({ b_id_harvesting_source: "h2", b_lu_harvest_date: "2024-10-01" }),
-      ],
+  it("should end the cultivation on the date of its last harvest", () => {
+    const [result] = validateImportedHarvests(
+      [once(), harvest(august), harvest({ b_id_harvesting_source: "h2" })],
       catalogue,
     )
 
-    expect(result[0].status).toBe("valid")
+    expect(endOf(result)).toBe("2024-09-01")
+    expect(result.status).toBe("valid")
   })
 })
 
@@ -830,13 +824,25 @@ describe("revalidateImportSteps", () => {
     expect(result[3].warnings).toEqual(["invalid_cultivation"])
   })
 
-  it("should clear the end date of a once-harvested cultivation with a harvest step", async () => {
-    const steps = [farm(), field(), cultivation({ b_lu_catalogue: "nl_once" }), harvest()]
+  it("should end a once-harvested cultivation on its harvest date before checking it", async () => {
+    vi.mocked(getCultivationsFromCatalogues).mockResolvedValue([
+      { b_lu_catalogue: "nl_once", b_lu_ya: [2024], b_lu_harvestable: "once" },
+    ] as never)
+    const steps = [
+      farm(),
+      field(),
+      cultivation({ b_lu_catalogue: "nl_once", b_lu_end: "2024-09-01" }),
+      harvest({ b_lu_harvest_date: "2025-01-15" }),
+    ]
 
     const result = await revalidateImportSteps(mockFdm, "user-1", steps)
 
-    expect((result[2] as StepOf<"addCultivation">).arguments.b_lu_end).toBeNull()
-    expect(result.map((s) => s.status)).toEqual(["valid", "valid", "valid", "valid"])
+    expect((result[2] as StepOf<"addCultivation">).arguments.b_lu_end).toBe("2025-01-15")
+    expect(result[2].warnings).toEqual([
+      "cultivation_ended_by_harvest",
+      "cultivation_not_valid_in_year",
+    ])
+    expect(result[3].warnings).toEqual(["invalid_cultivation"])
   })
 
   it("should combine the checks and keep the order of the steps", async () => {

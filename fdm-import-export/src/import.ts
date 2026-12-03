@@ -15,6 +15,9 @@ import {
   enableFertilizerCatalogue,
   enableMeasureCatalogue,
   type FdmType,
+  getCultivation,
+  getHarvests,
+  removeHarvest,
 } from "@nmi-agro/fdm-core"
 import { handleError } from "./error"
 import { type ImportFarmStep, soilParameterDescriptions } from "./schemas"
@@ -97,6 +100,9 @@ function withoutNulls<T extends Record<string, unknown>>(record: T): Partial<T> 
  *   last.
  * - A fertilizer application picks its fertilizer once per farm, without amount or date, then
  *   applies it.
+ * - A harvest of a cultivation that is harvested once first removes the harvest that fdm-core
+ *   added on the end date of the cultivation, or an earlier harvest step. The cultivation then
+ *   ends on the date of this harvest.
  * - Dates in `YYYY-MM-DD` format are read as midnight UTC.
  *
  * @param fdm - The FDM instance providing the connection to the database. The instance can be
@@ -222,10 +228,22 @@ async function runImportStepsInTransaction(
       }
       case "addHarvest": {
         const a = step.arguments
+        const b_lu = created(cultivations, a.b_lu_id_source, "cultivation")
+
+        // fdm-core adds a harvest on the end date of a cultivation that is harvested once, and
+        // refuses a second one. Remove it, which clears the end date, so this harvest replaces
+        // it and ends the cultivation on its own date.
+        const { b_lu_harvestable } = await getCultivation(fdm, principal_id, b_lu)
+        if (b_lu_harvestable === "once") {
+          for (const harvest of await getHarvests(fdm, principal_id, b_lu)) {
+            await removeHarvest(fdm, principal_id, harvest.b_id_harvesting)
+          }
+        }
+
         await addHarvest(
           fdm,
           principal_id,
-          created(cultivations, a.b_lu_id_source, "cultivation"),
+          b_lu,
           new Date(required(a.b_lu_harvest_date, "b_lu_harvest_date")),
           withoutNulls(a.properties),
         )

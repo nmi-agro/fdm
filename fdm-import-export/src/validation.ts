@@ -294,23 +294,23 @@ export function validateImportedCultivations(
 }
 
 /**
- * Clears the end date of each cultivation that can only be harvested once and that has its own
- * harvest step, so the cultivation ends with that harvest.
+ * Sets the end date of each cultivation that can only be harvested once and that has its own
+ * harvest step to the date of that harvest, because the cultivation ends on that date when it is
+ * imported: the runner replaces the harvest that fdm-core adds on the end date with the harvest
+ * step, which ends the cultivation. When a cultivation has several harvest steps, the last one
+ * replaces the others.
  *
- * fdm-core adds a harvest on the end date of such a cultivation when it is added with an end date,
- * and refuses a second harvest. Without an end date, the harvest step harvests the cultivation and
- * sets its end date to the harvest date.
+ * Only a harvest that is not invalid, has a date and comes after its cultivation counts, so the end
+ * date only follows a harvest that will be imported. When the harvest date differs from the end
+ * date, the cultivation becomes corrected and "cultivation_ended_by_harvest" is added to its
+ * warnings. Cultivations that are invalid or have an unknown catalogue code are left as they are.
  *
- * Only a harvest that is not invalid, has a date and comes after its cultivation counts, so a
- * cultivation never loses its end date to a harvest that won't be imported. When the harvest date
- * differs from the end date, the end date moves to the harvest date: the cultivation becomes
- * corrected and "cultivation_ended_by_harvest" is added to its warnings. Cultivations that are invalid or have
- * an unknown catalogue code are left as they are.
+ * Run it before {@link validateImportedCultivations}, so the end date that this sets is checked
+ * against the start date and the available years of the cultivation.
  *
  * @param steps - Steps to validate.
  * @param catalogue - Cultivation catalogue entries (the `brp` catalogue).
- * @returns The steps, with the ended once-harvested cultivations replaced by copies without end
- * date.
+ * @returns The steps, with the cultivations that end on another date replaced by corrected copies.
  */
 export function validateImportedHarvests(
   steps: ImportFarmStep[],
@@ -320,31 +320,23 @@ export function validateImportedHarvests(
     catalogue.map((entry) => [entry.b_lu_catalogue, entry.b_lu_harvestable]),
   )
 
-  // Position of each cultivation that is harvested once and has an end date, by its id.
-  const ended = new Map<string, number>()
-  // Harvest date per position of such a cultivation, of its first harvest step.
+  // Position of each cultivation that is harvested once, by its id.
+  const once = new Map<string, number>()
+  // Date of the last harvest step per position of such a cultivation.
   const harvestDates = new Map<number, string>()
 
   for (const [index, step] of steps.entries()) {
     if (step.status === "invalid") continue
 
     if (step.functionName === "addCultivation") {
-      const { b_lu_id_source, b_lu_catalogue, b_lu_end } = step.arguments
-      if (
-        b_lu_end !== null &&
-        b_lu_catalogue !== null &&
-        harvestable.get(b_lu_catalogue) === "once"
-      ) {
-        ended.set(b_lu_id_source, index)
+      const { b_lu_id_source, b_lu_catalogue } = step.arguments
+      if (b_lu_catalogue !== null && harvestable.get(b_lu_catalogue) === "once") {
+        once.set(b_lu_id_source, index)
       }
     } else if (step.functionName === "addHarvest") {
       const { b_lu_id_source, b_lu_harvest_date } = step.arguments
-      const cultivation = b_lu_id_source === null ? undefined : ended.get(b_lu_id_source)
-      if (
-        cultivation !== undefined &&
-        b_lu_harvest_date !== null &&
-        !harvestDates.has(cultivation)
-      ) {
+      const cultivation = b_lu_id_source === null ? undefined : once.get(b_lu_id_source)
+      if (cultivation !== undefined && b_lu_harvest_date !== null) {
         harvestDates.set(cultivation, b_lu_harvest_date)
       }
     }
@@ -352,12 +344,19 @@ export function validateImportedHarvests(
 
   return steps.map((step, index) => {
     const harvestDate = harvestDates.get(index)
-    if (harvestDate === undefined || step.functionName !== "addCultivation") return step
+    if (
+      harvestDate === undefined ||
+      step.functionName !== "addCultivation" ||
+      step.arguments.b_lu_end === harvestDate
+    ) {
+      return step
+    }
 
-    const next = { ...step, arguments: { ...step.arguments, b_lu_end: null } }
-    return step.arguments.b_lu_end === harvestDate
-      ? next
-      : withIssue(next, "corrected", "cultivation_ended_by_harvest")
+    return withIssue(
+      { ...step, arguments: { ...step.arguments, b_lu_end: harvestDate } },
+      "corrected",
+      "cultivation_ended_by_harvest",
+    )
   })
 }
 
@@ -576,9 +575,9 @@ export async function revalidateImportSteps(
       getAnimalCategoriesFromCatalogues(fdm, ["rvo"]),
     ])
 
-    let result = validateImportedCultivations(steps, cultivations)
-    // After the cultivation check, which reads the end date of the export.
-    result = validateImportedHarvests(result, cultivations)
+    // First, so the cultivation check sees the end date that the harvests give.
+    let result = validateImportedHarvests(steps, cultivations)
+    result = validateImportedCultivations(result, cultivations)
     result = validateImportedFertilizerApplications(result, fertilizers)
     result = validateImportedMeasures(result, measures)
     result = validateImportedHerds(result, animalCategories)

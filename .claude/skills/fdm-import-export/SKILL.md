@@ -65,7 +65,7 @@ The validators are pure functions of `(steps, catalogue)`; `revalidateImportStep
 | Validator | Marks invalid / corrected, with warning |
 |---|---|
 | `validateImportedCultivations` | unknown catalogue code `unknown_cultivation`; end before start `invalid_end_date`; a year outside `b_lu_ya` `cultivation_not_valid_in_year` |
-| `validateImportedHarvests` | a once-harvested cultivation with an end date and its own harvest step (not invalid, dated, after the cultivation): *its end date is cleared*, so fdm-core doesn't add a default harvest that makes the harvest step fail; *corrected* with `cultivation_ended_by_harvest` when the harvest date differs. Runs after `validateImportedCultivations` |
+| `validateImportedHarvests` | a once-harvested cultivation with its own harvest step (not invalid, dated, after the cultivation; the last one counts) whose end date differs from the harvest date: *corrected* to the harvest date, `cultivation_ended_by_harvest`. Runs **first**, so `validateImportedCultivations` checks the years against that end date |
 | `validateImportedFertilizerApplications` | unknown fertilizer `unknown_fertilizer`; amount missing, ≤ 0 or without density `invalid_amount`; more than the fdm-core maximum: *corrected* to the maximum, `invalid_amount` |
 | `validateImportedMeasures` | unknown measure `unknown_measure`; no start `missing_start_date`; end before start `invalid_end_date`; conflicting catalogue measures on the same field with overlapping periods `conflicting_measure` |
 | `validateImportedHerds` | unknown category `unknown_cattle_type` |
@@ -80,7 +80,7 @@ The fertilizer catalogue is only returned for catalogues enabled on a farm of th
 - **Missing parent → skip.** A step whose farm, field, cultivation or herd was not imported is skipped (`missing_parent`); so is an `invalid` step (`invalid`). Result: `{ b_id_farm, results[] }` with `imported` or `skipped` per step.
 - **Any other error → abort.** It is rethrown as `Exception for runImportSteps: step N (functionName) failed, nothing was imported` with the original error as `cause`, and the database rolls back. Steps without a farm also throw.
 - **Ids are mapped.** The runner keeps maps from the obfuscated ids to the ids fdm-core creates. They live for one call only.
-- **Gaps it bridges:** the catalogue steps enable `brp`, `baat`, `bln` and `rvo` on the farm added last; a fertilizer application first picks its fertilizer once per farm (`addFertilizer(..., null, null)`); dates `YYYY-MM-DD` are read as midnight UTC (as in fdm-api).
+- **Gaps it bridges:** the catalogue steps enable `brp`, `baat`, `bln` and `rvo` on the farm added last; a fertilizer application first picks its fertilizer once per farm (`addFertilizer(..., null, null)`); a harvest of a once-harvested cultivation first removes the harvest(s) it already has (`removeHarvest`, which clears the end date), so the default harvest that `addCultivation` adds on the end date doesn't make `addHarvest` fail; dates `YYYY-MM-DD` are read as midnight UTC (as in fdm-api).
 - The runner calls fdm-core with the principal, so fdm-core's permission checks apply; the user becomes owner through `addFarm`.
 
 ## Errors

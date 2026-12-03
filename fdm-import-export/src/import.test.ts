@@ -15,6 +15,9 @@ import {
   enableFertilizerCatalogue,
   enableMeasureCatalogue,
   type FdmType,
+  getCultivation,
+  getHarvests,
+  removeHarvest,
 } from "@nmi-agro/fdm-core"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { ImportFarmStep } from "./schemas"
@@ -36,6 +39,9 @@ vi.mock("@nmi-agro/fdm-core", () => ({
   enableCultivationCatalogue: vi.fn(),
   enableFertilizerCatalogue: vi.fn(),
   enableMeasureCatalogue: vi.fn(),
+  getCultivation: vi.fn(),
+  getHarvests: vi.fn(),
+  removeHarvest: vi.fn(),
 }))
 
 /** The transaction handle that fdm-core functions must receive. */
@@ -135,6 +141,69 @@ beforeEach(() => {
   vi.mocked(addCultivation).mockResolvedValue("LU" as never)
   vi.mocked(addFertilizer).mockResolvedValue("P" as never)
   vi.mocked(createHerdWithAnimals).mockResolvedValue({ l_id_herd: "HERD", l_id_animals: [] })
+  vi.mocked(getCultivation).mockResolvedValue({ b_lu_harvestable: "multiple" } as never)
+  vi.mocked(getHarvests).mockResolvedValue([{ b_id_harvesting: "H0" }] as never)
+})
+
+const harvestStep = (args: Partial<StepOf<"addHarvest">["arguments"]> = {}) =>
+  step("addHarvest", {
+    b_id_harvesting_source: "h1",
+    b_lu_id_source: "lu1",
+    b_lu_harvest_date: "2024-08-15",
+    properties: {} as never,
+    ...args,
+  })
+
+describe("runImportSteps: harvests", () => {
+  it("should replace the harvest on the end date of a once-harvested cultivation", async () => {
+    vi.mocked(getCultivation).mockResolvedValue({ b_lu_harvestable: "once" } as never)
+
+    const result = await runImportSteps(fdm, "user-1", [
+      farm(),
+      field(),
+      cultivation(),
+      harvestStep(),
+    ])
+
+    expect(getCultivation).toHaveBeenCalledWith(tx, "user-1", "LU")
+    expect(getHarvests).toHaveBeenCalledWith(tx, "user-1", "LU")
+    expect(removeHarvest).toHaveBeenCalledWith(tx, "user-1", "H0")
+    expect(addHarvest).toHaveBeenCalledWith(tx, "user-1", "LU", new Date("2024-08-15"), {})
+    expect(vi.mocked(removeHarvest).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(addHarvest).mock.invocationCallOrder[0],
+    )
+    expect(result.results[3].outcome).toBe("imported")
+  })
+
+  it("should add a harvest to a once-harvested cultivation without harvests", async () => {
+    vi.mocked(getCultivation).mockResolvedValue({ b_lu_harvestable: "once" } as never)
+    vi.mocked(getHarvests).mockResolvedValue([])
+
+    await runImportSteps(fdm, "user-1", [farm(), field(), cultivation(), harvestStep()])
+
+    expect(removeHarvest).not.toHaveBeenCalled()
+    expect(addHarvest).toHaveBeenCalledTimes(1)
+  })
+
+  it("should keep the harvests of a cultivation that is harvested multiple times", async () => {
+    await runImportSteps(fdm, "user-1", [farm(), field(), cultivation(), harvestStep()])
+
+    expect(getHarvests).not.toHaveBeenCalled()
+    expect(removeHarvest).not.toHaveBeenCalled()
+    expect(addHarvest).toHaveBeenCalledTimes(1)
+  })
+
+  it("should abort the import when the harvest cannot be removed", async () => {
+    vi.mocked(getCultivation).mockResolvedValue({ b_lu_harvestable: "once" } as never)
+    vi.mocked(removeHarvest).mockRejectedValue(new Error("db error"))
+
+    await expect(
+      runImportSteps(fdm, "user-1", [farm(), field(), cultivation(), harvestStep()]),
+    ).rejects.toMatchObject({
+      message: "Exception for runImportSteps: step 3 (addHarvest) failed, nothing was imported",
+    })
+    expect(addHarvest).not.toHaveBeenCalled()
+  })
 })
 
 describe("runImportSteps", () => {
