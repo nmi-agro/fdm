@@ -22,7 +22,7 @@ class BaseError extends Error {
  * @returns an Error class.
  */
 export function makeError(status: number, code: string, description: string) {
-  class MyError extends BaseError {
+  class BaseErrorInstance extends BaseError {
     constructor(...args: Parameters<ErrorConstructor>) {
       super(...args)
       this.message = args[0] ?? description
@@ -31,9 +31,9 @@ export function makeError(status: number, code: string, description: string) {
     }
   }
 
-  MyError.description = description
+  BaseErrorInstance.description = description
 
-  return MyError
+  return BaseErrorInstance
 }
 
 export const UnknownError = makeError(500, "unknown_error", "An unknown error has occurred.")
@@ -56,6 +56,8 @@ const RESPONSE_CODE_MAP: Record<number, string> = {
   500: "unknown_error",
 }
 
+export const ResponseError = makeError(500, "unknown_error", "Received error response")
+
 /**
  * Converts the given error to an error with an error code.
  *
@@ -66,7 +68,13 @@ const RESPONSE_CODE_MAP: Record<number, string> = {
  * @returns a new error.
  */
 export function handleErrorResponse(response: Response) {
-  const error = new BaseError()
+  const statusText =
+    response.statusText ||
+    (RESPONSE_CODE_MAP[response.status] ?? "unknown_error")
+      .split("_")
+      .map((s) => `${s[0].toUpperCase()}${s.substring(1)}`)
+      .join(" ")
+  const error = new ResponseError(`Received error response: ${response.status} ${statusText}`)
   error.code = RESPONSE_CODE_MAP[response.status] ?? "unknown_error"
   error.status = response.status
   return error
@@ -116,7 +124,7 @@ export function handleError(err: unknown, base: string) {
   // Customize error in case of permission denied
   let message = base
 
-  const baseError = new BaseError(message, {
+  const baseError = new UnknownError(message, {
     cause: error,
   })
 
