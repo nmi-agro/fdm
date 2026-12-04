@@ -14,6 +14,7 @@ coverage:
           - fdm-api
           - fdm-storage
           - fdm-reports
+          - fdm-otel
           - fdm-helpdesk
           - fdm-portal-import
       # fdm-app: the patch coverage is reported, but does not fail a pull request while the

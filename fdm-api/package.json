@@ -1,6 +1,6 @@
 {
   "name": "@nmi-agro/fdm-api",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "description": "Hono-based REST API for the Farm Data Model",
   "bin": {
@@ -41,10 +41,12 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@hono/otel": "^1.4.1",
     "@hono/zod-openapi": "^1.6.3",
     "@nmi-agro/fdm-calculator": "workspace:*",
     "@nmi-agro/fdm-core": "workspace:*",
     "@nmi-agro/fdm-data": "workspace:*",
+    "@nmi-agro/fdm-otel": "workspace:*",
     "@nmi-agro/fdm-reports": "workspace:*",
     "@nmi-agro/fdm-rvo": "workspace:*",
     "@nmi-agro/fdm-storage": "workspace:*",
@@ -59,6 +61,8 @@
   },
   "devDependencies": {
     "@dotenvx/dotenvx": "catalog:",
+    "@opentelemetry/sdk-metrics": "^3.1.1",
+    "@opentelemetry/sdk-trace": "^3.1.1",
     "@scalar/openapi-parser": "^0.29.28",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",

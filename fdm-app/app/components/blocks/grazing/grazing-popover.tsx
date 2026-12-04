@@ -70,7 +70,6 @@ export interface GrazingPopoverProps {
     l_id_herd: string
     l_herd_name: string
     l_id_category: string
-    l_lsu: number
     /** Number of animals, used to size a strip. */
     count?: number
   }>

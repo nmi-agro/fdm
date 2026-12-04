@@ -229,7 +229,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         l_id_herd: animal.l_id_herd,
         l_id_category: animal.l_id_category,
         l_category: animal.l_category,
-        l_lsu: animal.l_lsu ?? 1.0,
       },
       history: history.map((h) => ({
         l_id_herd: h.l_id_herd,

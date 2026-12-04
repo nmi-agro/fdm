@@ -1,5 +1,15 @@
 # Changelog fdm-app
 
+## 0.42.4
+
+### Patch Changes
+
+- [#1030](https://github.com/nmi-agro/fdm/pull/1030) [`6a442ff`](https://github.com/nmi-agro/fdm/commit/6a442fffd0fa5a104a46b7566f5bd53908ddd659) Thanks [@SvenVw](https://github.com/SvenVw)! - The phosphate balance now counts the phosphate removal with harvests and crop residues from the default phosphate contents of the crops, also when `NMI_API_KEY` is not set. The startup warning for a missing `NMI_API_KEY` now only mentions the measures catalogue.
+- Updated dependencies [[`6a442ff`](https://github.com/nmi-agro/fdm/commit/6a442fffd0fa5a104a46b7566f5bd53908ddd659), [`6a442ff`](https://github.com/nmi-agro/fdm/commit/6a442fffd0fa5a104a46b7566f5bd53908ddd659)]:
+  - @nmi-agro/fdm-data@0.26.1
+  - @nmi-agro/fdm-core@0.41.1
+  - @nmi-agro/fdm-agents@0.7.3
+
 ## 0.42.3
 
 ### Patch Changes
