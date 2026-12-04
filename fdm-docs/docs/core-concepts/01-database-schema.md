@@ -162,16 +162,31 @@ This schema holds the primary data related to farm operations.
 | **created**            | `timestamp with time zone` | Not Null                                                                     | Timestamp when this record was created (default: now()).                        |
 | **updated**            | `timestamp with time zone` |                                                                              | Timestamp when this record was last updated.                                    |
 
-#### **`reportTypeAudiences`**
+#### **`reportTypeGranting`**
 
-**Purpose**: The organizations that may ask for and receive a report type that is not for everyone. A report type without rows is available to every organization. Set by the platform operator.
+**Purpose**: Records that the platform operator let an organization ask for and receive a report type that is not for everyone. A report type with a grant that is not revoked is limited to the organizations that hold one; a report type without such a grant is available to every organization.
 
-| Column                | Type                       | Constraints           | Description                                                         |
-| --------------------- | -------------------------- | --------------------- | ------------------------------------------------------------------- |
-| **b_report_type**     | `text`                     | Not Null, Primary Key | Report type from the registry in `fdm-reports`.                     |
-| **b_id_organization** | `text`                     | Not Null, Primary Key | The organization. Plain text, without a foreign key to `fdm-authn`. |
-| **created**           | `timestamp with time zone` | Not Null              | Timestamp when this record was created (default: now()).            |
-| **updated**           | `timestamp with time zone` |                       | Timestamp when this record was last updated.                        |
+| Column                | Type                       | Constraints | Description                                                         |
+| --------------------- | -------------------------- | ----------- | ------------------------------------------------------------------- |
+| **b_id_granting**     | `text`                     | Primary Key | Unique identifier of the grant.                                     |
+| **b_report_type**     | `text`                     | Not Null    | Report type from the registry in `fdm-reports`.                     |
+| **b_id_organization** | `text`                     | Not Null    | The organization. Plain text, without a foreign key to `fdm-authn`. |
+| **b_granting_date**   | `timestamp with time zone` | Not Null    | When the report type was granted (default: now()).                  |
+| **b_granted_by**      | `text`                     | Not Null    | The platform operator who granted it.                               |
+| **created**           | `timestamp with time zone` | Not Null    | Timestamp when this record was created (default: now()).            |
+| **updated**           | `timestamp with time zone` |             | Timestamp when this record was last updated.                        |
+
+#### **`reportTypeRevoking`**
+
+**Purpose**: Records that the platform operator ended a grant of a report type. Deleting an organization leaves its grants as they are. The grant stays as history; once a report type has no grant left that is not revoked, it is available to every organization again.
+
+| Column              | Type                       | Constraints                                                                         | Description                                              |
+| ------------------- | -------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| **b_id_granting**   | `text`                     | Primary Key, Foreign Key (references `report_type_granting.b_id_granting`, cascade) | The grant that ended.                                    |
+| **b_revoking_date** | `timestamp with time zone` | Not Null                                                                            | When the grant ended (default: now()).                   |
+| **b_revoked_by**    | `text`                     | Not Null                                                                            | The platform operator who revoked it.                    |
+| **created**         | `timestamp with time zone` | Not Null                                                                            | Timestamp when this record was created (default: now()). |
+| **updated**         | `timestamp with time zone` |                                                                                     | Timestamp when this record was last updated.             |
 
 #### **`dataRequests`**
 

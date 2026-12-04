@@ -67,7 +67,18 @@ A verified organization can ask farms for a report through a data request ("uitv
 - **Taking part and submitting.** The farm owner accepts the request (`joinDataRequest`) and submits a report of a type and year the accepted version asks for (`submitReport`), which shares it with the organization (see [Shared reports](./10-authorization.md#shared-reports)) linked to the request; `shareReport` checks the link itself. A later submission of the same year replaces the earlier one; a submission after the deadline of the accepted version is accepted and marked as late. New farms can join until the end date of access. Either side can end the participation (`leaveDataRequest`); submitted reports stay shared until the farm withdraws them or the end date of access passes.
 - **End date of access.** After the end date of access, the members of the organization can no longer open the reports submitted for the request, and nothing can be submitted. It is the earlier of the end dates of the version the farm accepted and the latest version: a later end date applies once the farm accepts it. The read paths end such sharings with reason `expired`, so no scheduled job is needed. The organization keeps the entries without content.
 - **Farm groups.** A farm that takes part in a data request of the organization can be put in its groups too; when the participation ends and no report is shared any more, the farm leaves them.
-- **Report types for some organizations.** The platform operator can limit a report type to some organizations in `report_type_audiences`. A type without rows is available to every organization. Only those organizations can ask for a limited type or receive it (`isReportTypeAvailable`). A limited type is meant for data requests: `getLimitedReportTypesForFarm` tells which types are limited, and which of them a data request the farm takes part in asks for, so an app offers a farm a limited type only for those requests.
+- **Report types for some organizations.** The platform operator limits a report type to some organizations by granting it to them in the database (`report_type_granting`), and ends a grant with a `report_type_revoking`. While a report type has a grant that is not revoked, only the organizations holding one can ask for the type or receive it (`isReportTypeAvailable`); a report type without such a grant is available to every organization, also once its last grant is revoked. When an organization is deleted, its roles end but its grants stay, so a limited report type does not open to every organization without the platform operator; an organization that is the only owner of a farm cannot be deleted until the farm has another owner. For example, with the ids filled in:
+
+  ```sql
+  -- Grant
+  INSERT INTO fdm.report_type_granting (b_id_granting, b_report_type, b_id_organization, b_granted_by)
+  VALUES ('<new id>', '<report type>', '<organization id>', '<user id of the operator>');
+  -- Revoke
+  INSERT INTO fdm.report_type_revoking (b_id_granting, b_revoked_by)
+  VALUES ('<id of the grant>', '<user id of the operator>');
+  ```
+
+  A limited type is meant for data requests: `getLimitedReportTypesForFarm` tells which types are limited, and which of them a data request the farm takes part in asks for, so an app offers a farm a limited type only for those requests.
 
 ## User Management
 

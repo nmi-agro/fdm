@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, inject, it } from "vitest"
 import type { FdmType } from "./fdm.types"
 import type { ReportToAdd } from "./report.types"
 import { grantRole } from "./authorization"
+import { grantReportType } from "./data-request.test-helpers"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
@@ -601,9 +602,7 @@ describe("report sharing", () => {
       const restricted = `restricted_${createId()}`
       const other_member = await createUser()
       const other_organization = await createOrganization(other_member)
-      await fdm
-        .insert(schema.reportTypeAudiences)
-        .values({ b_report_type: restricted, b_id_organization: other_organization })
+      await grantReportType(fdm, restricted, other_organization)
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year, restricted))
 
       await expectCause(
@@ -627,6 +626,31 @@ describe("report sharing", () => {
       await expect(
         isReportTypeAvailable(fdm, member_id, restricted, other_organization),
       ).rejects.toThrow(DENIED)
+    })
+
+    it("is available to every organization again once its last grant is revoked", async () => {
+      const restricted = `restricted_${createId()}`
+      const other_member = await createUser()
+      const other_organization = await createOrganization(other_member)
+      const first = await grantReportType(fdm, restricted, other_organization)
+      const second = await grantReportType(fdm, restricted, other_organization)
+      const revoke = (b_id_granting: string) =>
+        fdm.insert(schema.reportTypeRevoking).values({ b_id_granting, b_revoked_by: "operator" })
+
+      // One grant left: still limited to that organization
+      await revoke(first)
+      await expect(
+        isReportTypeAvailable(fdm, other_member, restricted, other_organization),
+      ).resolves.toBe(true)
+      await expect(
+        isReportTypeAvailable(fdm, member_id, restricted, b_id_organization),
+      ).resolves.toBe(false)
+
+      // No grant left: available to every organization
+      await revoke(second)
+      await expect(
+        isReportTypeAvailable(fdm, member_id, restricted, b_id_organization),
+      ).resolves.toBe(true)
     })
   })
 })

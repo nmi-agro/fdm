@@ -17,7 +17,13 @@ import {
   submitReport,
   updateDataRequest,
 } from "./data-request"
-import { createSeeder, createTestFdm, expectMessage, square } from "./data-request.test-helpers"
+import {
+  createSeeder,
+  createTestFdm,
+  expectMessage,
+  grantReportType,
+  square,
+} from "./data-request.test-helpers"
 import * as fdmSchema from "./db/schema"
 import { addFarmToGroup, createFarmGroup, getFarmGroup } from "./farm-group"
 import { createId } from "./id"
@@ -278,9 +284,7 @@ describe("taking part in a data request", () => {
 
   it("tells which limited report types a farm may generate for a data request", async () => {
     const limited = `limited_${createId()}`
-    await fdm
-      .insert(fdmSchema.reportTypeAudiences)
-      .values({ b_report_type: limited, b_id_organization: organization })
+    await grantReportType(fdm, limited, organization)
     const limitedRequest = await createDataRequest(fdm, admin, organization, {
       ...definition,
       b_report_type: limited,

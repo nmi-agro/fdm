@@ -83,28 +83,50 @@ async function assertReportTypeAvailable(
   }
 }
 
+/**
+ * The grants of report types to organizations that are not revoked. A report type with such a
+ * grant is limited to the organizations that hold one; once its last grant is revoked, it is
+ * available to every organization again. Internal.
+ */
+export async function getReportTypeGrants(
+  tx: FdmType,
+  b_report_type?: string,
+): Promise<{ b_report_type: string; b_id_organization: string }[]> {
+  return await tx
+    .select({
+      b_report_type: schema.reportTypeGranting.b_report_type,
+      b_id_organization: schema.reportTypeGranting.b_id_organization,
+    })
+    .from(schema.reportTypeGranting)
+    .leftJoin(
+      schema.reportTypeRevoking,
+      eq(schema.reportTypeGranting.b_id_granting, schema.reportTypeRevoking.b_id_granting),
+    )
+    .where(
+      and(
+        isNull(schema.reportTypeRevoking.b_id_granting),
+        b_report_type ? eq(schema.reportTypeGranting.b_report_type, b_report_type) : undefined,
+      ),
+    )
+}
+
 /** Whether an organization may use a report type. Internal: callers check access first. */
 export async function reportTypeIsAvailable(
   tx: FdmType,
   b_report_type: string,
   b_id_organization: string,
 ): Promise<boolean> {
-  const audience = await tx
-    .select({ b_id_organization: schema.reportTypeAudiences.b_id_organization })
-    .from(schema.reportTypeAudiences)
-    .where(eq(schema.reportTypeAudiences.b_report_type, b_report_type))
+  const grants = await getReportTypeGrants(tx, b_report_type)
   return (
-    audience.length === 0 ||
-    audience.some(
-      (entry: { b_id_organization: string }) => entry.b_id_organization === b_id_organization,
-    )
+    grants.length === 0 || grants.some((grant) => grant.b_id_organization === b_id_organization)
   )
 }
 
 /**
  * Whether an organization may ask for and receive a report type. A report type is available to
- * every organization, unless the platform operator limited it to some organizations
- * (`report_type_audiences`); it is limited as soon as one organization is assigned to it.
+ * every organization, unless the platform operator granted it to some organizations
+ * (`report_type_granting`): then only those may use it. Once every grant is revoked
+ * (`report_type_revoking`), the report type is available to every organization again.
  *
  * @param fdm The FDM instance providing the connection to the database.
  * @param principal_id A member of the organization.

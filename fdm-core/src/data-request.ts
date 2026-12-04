@@ -23,7 +23,12 @@ import { createId } from "./id"
 import { assertOrganizationMember } from "./organization"
 import { getPrincipals } from "./principal"
 import { getReport } from "./report"
-import { listReceivedReports, reportTypeIsAvailable, shareReport } from "./report-sharing"
+import {
+  getReportTypeGrants,
+  listReceivedReports,
+  reportTypeIsAvailable,
+  shareReport,
+} from "./report-sharing"
 import { endExpiredSharings, getCurrentSharings } from "./report-sharing-state"
 
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
@@ -791,10 +796,8 @@ export async function getLimitedReportTypesForFarm(
       principal_id,
       "getLimitedReportTypesForFarm",
     )
-    const audiences: { b_report_type: string }[] = await fdm
-      .selectDistinct({ b_report_type: schema.reportTypeAudiences.b_report_type })
-      .from(schema.reportTypeAudiences)
-    const limited = audiences.map((audience) => audience.b_report_type)
+    const grants = await getReportTypeGrants(fdm)
+    const limited = [...new Set(grants.map((grant) => grant.b_report_type))]
 
     // Only requests the farm can still submit to: it takes part, and neither the accepted nor the
     // latest version has reached its end of access
