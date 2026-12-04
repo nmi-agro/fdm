@@ -1,6 +1,7 @@
-import { Building2, Share2 } from "lucide-react"
+import { Share2 } from "lucide-react"
 import { useState } from "react"
 import { useFetcher } from "react-router"
+import { OrganizationName } from "~/components/blocks/organization/organization-name"
 import { AutoComplete } from "~/components/custom/autocomplete"
 import { Button } from "~/components/ui/button"
 import {
@@ -12,7 +13,7 @@ import {
   DialogTrigger,
 } from "~/components/ui/dialog"
 import { Spinner } from "~/components/ui/spinner"
-import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
+import { ReportContents } from "./report-contents"
 import { getReportTitle, type SharedWith } from "./util"
 
 type ShareableReport = {
@@ -24,54 +25,79 @@ type ShareableReport = {
 }
 
 /**
- * The "Delen" action of a report: a dialog that shares the report with an organization, says what
- * the organization gets, and lists the organizations it is shared with, each with "Intrekken".
+ * The "Gedeeld met" cell of a report, which opens a dialog that shares the report with an
+ * organization, says what the organization gets, and lists the organizations it is shared with,
+ * each with "Intrekken". The cell shows those organizations, or "Delen" when there are none.
  */
 export function ShareReportDialog({
   report,
   disabled,
+  viaDataRequestOnly = false,
 }: {
   report: ShareableReport
   disabled: boolean
+  /**
+   * The report type is limited to some organizations: it is submitted to a data request, not
+   * shared on its own, so the dialog only lists where it is shared, with "Intrekken".
+   */
+  viaDataRequestOnly?: boolean
 }) {
+  const title = getReportTitle(report)
   return (
     <Dialog>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <DialogTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  disabled={disabled}
-                  className="text-muted-foreground hover:text-foreground h-8 w-8"
-                  aria-label="Delen"
-                >
+      <DialogTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            className="-mx-2 h-auto min-h-8 max-w-full flex-wrap justify-start gap-x-3 gap-y-1 px-2 py-1 text-left font-normal"
+          >
+            {report.sharedWith.length === 0 ? (
+              viaDataRequestOnly ? (
+                <span className="text-muted-foreground">—</span>
+              ) : (
+                <span className="text-muted-foreground flex items-center gap-1.5">
                   <Share2 className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              }
-            />
-          }
-        />
-        <TooltipContent>Delen met een organisatie</TooltipContent>
-      </Tooltip>
+                  <span>Delen</span>
+                </span>
+              )
+            ) : (
+              report.sharedWith.map((organization) => (
+                <OrganizationName
+                  key={organization.b_id_organization}
+                  name={organization.organization_name}
+                  isVerified={organization.organization_is_verified}
+                />
+              ))
+            )}
+            <span className="sr-only">{`, delen beheren voor ${title}`}</span>
+          </Button>
+        }
+      />
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Rapport delen</DialogTitle>
-          <DialogDescription>{getReportTitle(report)}</DialogDescription>
+          <DialogDescription>{title}</DialogDescription>
         </DialogHeader>
         <p className="bg-muted text-foreground rounded-md px-3 py-2 text-sm">
           Deze organisatie krijgt alleen dit rapport, zoals het nu is. Zij krijgt geen toegang tot
           uw bedrijf en ziet geen latere wijzigingen.
         </p>
-        {/* Remounts after each share, so the picker starts empty again */}
-        <ShareForm
-          key={report.sharedWith.length}
-          b_id_report={report.b_id_report}
-          sharedWith={report.sharedWith}
-        />
+        <ReportContents b_report_type={report.b_report_type} />
+        {viaDataRequestOnly ? (
+          <p className="text-muted-foreground text-sm">
+            Dit soort rapport dient u in bij een uitvraag waaraan uw bedrijf deelneemt.
+          </p>
+        ) : (
+          // Remounts after each share, so the picker starts empty again
+          <ShareForm
+            key={report.sharedWith.length}
+            b_id_report={report.b_id_report}
+            sharedWith={report.sharedWith}
+          />
+        )}
         <SharedWithList b_id_report={report.b_id_report} sharedWith={report.sharedWith} />
       </DialogContent>
     </Dialog>
@@ -151,8 +177,15 @@ function WithdrawRow({
   return (
     <li className="flex items-center justify-between gap-2 px-3 py-2">
       <span className="flex min-w-0 items-center gap-2 text-sm">
-        <Building2 className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="truncate">{organization.organization_name}</span>
+        <OrganizationName
+          name={organization.organization_name}
+          isVerified={organization.organization_is_verified}
+          logo={organization.organization_logo}
+          showLogo
+        />
+        {organization.b_id_request && (
+          <span className="text-muted-foreground shrink-0">via een uitvraag</span>
+        )}
       </span>
       <fetcher.Form method="post">
         <input type="hidden" name="intent" value="withdraw_report" />

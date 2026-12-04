@@ -1,6 +1,6 @@
 import type { ControllerFieldState, ControllerRenderProps, FieldValues } from "react-hook-form"
 import { format } from "date-fns"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { DatePicker } from "~/components/custom/date-picker-v2"
 import { formatLongDate } from "~/lib/mineralization"
 
@@ -37,16 +37,33 @@ export function DateField({
   className?: string
 }) {
   const [error, setError] = useState<string | null>(null)
+  // DatePicker reports both an empty field and text it cannot read as `null`; the text in the input
+  // tells them apart
+  const inputRef = useRef<HTMLInputElement | null>(null)
 
   const field = {
     name,
     value: value ? toPickerValue(value) : "",
     disabled: false,
-    ref: () => undefined,
+    ref: (element: HTMLInputElement | null) => {
+      inputRef.current = element
+    },
     onBlur: () => undefined,
     onChange: (next: string | null) => {
+      const input = inputRef.current
+      if (!next && input?.value.trim()) {
+        // Keep the date as it was, say that the typed text is not a date, and block submitting the
+        // form until it is corrected, so a mistyped date is never dropped unnoticed
+        const message = "Deze datum is niet herkend. Typ bijvoorbeeld 31-12-2027 of kies een datum."
+        input.setCustomValidity(message)
+        setError(message)
+        return
+      }
+      input?.setCustomValidity("")
       if (!next) {
         setError(required ? "Vul een datum in." : null)
+        // An optional date can be cleared
+        if (!required && value) onChange("")
         return
       }
       const date = format(new Date(next), "yyyy-MM-dd")

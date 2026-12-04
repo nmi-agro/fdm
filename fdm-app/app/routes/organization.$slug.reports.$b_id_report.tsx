@@ -30,7 +30,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
       : "onbekende datum"
     return {
       filename: getReportFileName(report, "pdf"),
-      title: `${report.b_name_farm ?? "Onbekend bedrijf"}: ${getReportTypeLabel(report.b_report_type)} teeltjaar ${report.b_report_year} - momentopname van ${snapshot}`,
+      title: `${report.b_name_farm ?? "Onbekend bedrijf"}: ${getReportTypeLabel(report.b_report_type)} teeltjaar ${report.b_report_year} - vastgelegd op ${snapshot}`,
       downloadUrl: `/api/report/download/${params.b_id_report}.pdf`,
     }
   } catch (error) {

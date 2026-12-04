@@ -6,6 +6,7 @@ import { Braces, Download, FileText, Trash2 } from "lucide-react"
 import { Suspense, use } from "react"
 import { NavLink, useFetcher } from "react-router"
 import { DataTableColumnHeader } from "~/components/blocks/data-table/column-header"
+import { OrganizationName } from "~/components/blocks/organization/organization-name"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -18,11 +19,17 @@ import {
 } from "~/components/ui/alert-dialog"
 import { Badge } from "~/components/ui/badge"
 import { Button, buttonVariants } from "~/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu"
 import { Spinner } from "~/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import { ShareReportDialog } from "./share-dialog"
 import { type ReportTableMeta, reportTableFeatures } from "./table-features"
-import { getReportDownloadName, getReportTypeLabel, type SharedWith } from "./util"
+import { getReportDownloadName, getReportTitle, getReportTypeLabel, type SharedWith } from "./util"
 
 export type ReportStatus = "fresh" | "expired" | "unknown"
 export type ReportRowData = Report & {
@@ -37,53 +44,59 @@ type TableMeta = ReportTableMeta | undefined
 
 const iconButtonClass = "text-muted-foreground hover:text-foreground h-8 w-8"
 
-/** An icon link that downloads a file, or a disabled button while the row is being deleted. */
-function DownloadAction({
-  href,
-  label,
-  tooltip,
+/** "Downloaden": one menu with the PDF and, when the report has one, the JSON. */
+function DownloadMenu({
+  b_id_report,
+  hasJson,
+  title,
   disabled,
-  icon,
 }: {
-  href: string
-  label: string
-  tooltip: string
+  b_id_report: string
+  hasJson: boolean
+  title: string
   disabled: boolean
-  icon: React.ReactNode
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          disabled ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className={iconButtonClass}
-              disabled
-              aria-label={label}
-            >
-              {icon}
-            </Button>
-          ) : (
-            <a
-              href={href}
-              download
-              aria-label={label}
-              className={buttonVariants({
-                variant: "ghost",
-                size: "icon",
-                className: iconButtonClass,
-              })}
-              data-slot="button"
-            >
-              {icon}
-            </a>
-          )
-        }
-      />
-      <TooltipContent>{tooltip}</TooltipContent>
-    </Tooltip>
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={iconButtonClass}
+                  disabled={disabled}
+                  aria-label={`${title} downloaden`}
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              }
+            />
+          }
+        />
+        <TooltipContent>Downloaden</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
+          nativeButton={false}
+          render={<a href={`/api/report/download/${b_id_report}.pdf`} download />}
+        >
+          <FileText aria-hidden="true" />
+          <span>PDF</span>
+        </DropdownMenuItem>
+        {hasJson && (
+          <DropdownMenuItem
+            nativeButton={false}
+            render={<a href={`/api/report/download/${b_id_report}.json`} download />}
+          >
+            <Braces aria-hidden="true" />
+            <span>Gegevens als JSON</span>
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -151,12 +164,12 @@ export const columns = [
     header: "Gedeeld met",
     cell({ row, table }) {
       const meta = table.options.meta as TableMeta
+      const viaDataRequestOnly = meta?.limitedTypes.includes(row.original.b_report_type) ?? false
       return (
         <SharedWithCell
-          b_id_report={row.original.b_id_report}
-          sharedWith={row.original.sharedWith}
-          replaces={row.original.replaces}
+          report={row.original}
           canShare={meta?.canShare ?? false}
+          viaDataRequestOnly={viaDataRequestOnly}
           disabled={meta?.deleting(row.original.b_id_report) ?? false}
         />
       )
@@ -204,28 +217,17 @@ export const columns = [
       const meta = table.options.meta as TableMeta
       const isDeleting = meta?.deleting(row.original.b_id_report) ?? false
       const isShared = row.original.sharedWith.length > 0
+      const title = getReportTitle(row.original)
 
       return (
         <div className="flex items-center justify-end gap-1">
-          <DownloadAction
-            href={`/api/report/download/${row.original.b_id_report}.pdf`}
-            label="PDF downloaden"
-            tooltip="PDF direct downloaden"
+          <DownloadMenu
+            b_id_report={row.original.b_id_report}
+            // Reports generated before reports had a JSON rendition only have a PDF
+            hasJson={Boolean(row.original.b_report_schema_version)}
+            title={title}
             disabled={isDeleting}
-            icon={<Download className="h-4 w-4" aria-hidden="true" />}
           />
-          {/* Reports generated before reports had a JSON rendition only have a PDF */}
-          {row.original.b_report_schema_version ? (
-            <DownloadAction
-              href={`/api/report/download/${row.original.b_id_report}.json`}
-              label="JSON downloaden"
-              tooltip="Gegevens als JSON downloaden"
-              disabled={isDeleting}
-              icon={<Braces className="h-4 w-4" aria-hidden="true" />}
-            />
-          ) : null}
-
-          {meta?.canShare && <ShareReportDialog report={row.original} disabled={isDeleting} />}
 
           {meta?.canModify && isShared && (
             // A shared report is withdrawn first; the wrapper keeps the tooltip on a disabled button
@@ -239,9 +241,9 @@ export const columns = [
                       variant="ghost"
                       size="icon"
                       className="text-muted-foreground h-8 w-8"
-                      aria-label="Verwijderen"
+                      aria-label={`${title} verwijderen`}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </div>
                 }
@@ -267,9 +269,9 @@ export const columns = [
                             variant="ghost"
                             size="icon"
                             className="text-muted-foreground hover:text-destructive h-8 w-8"
-                            aria-label="Verwijderen"
+                            aria-label={`${title} verwijderen`}
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </Button>
                         }
                       />
@@ -280,9 +282,11 @@ export const columns = [
 
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Weet u het zeker?</AlertDialogTitle>
+                    <AlertDialogTitle>
+                      {`${getReportTypeLabel(row.original.b_report_type)} teeltjaar ${row.original.b_report_year} verwijderen?`}
+                    </AlertDialogTitle>
                     <AlertDialogDescription>
-                      {`U kunt dit rapport later opnieuw genereren voor teeltjaar ${row.original.b_report_year}.`}
+                      {`Het rapport van ${format(row.original.b_report_date, "PP", { locale: nl })} verdwijnt, met de PDF. U kunt later een nieuw rapport genereren voor teeltjaar ${row.original.b_report_year}.`}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -388,60 +392,107 @@ function StatusDisplay({
 }
 
 /**
- * The organizations a report is shared with, and "Opnieuw delen" when an earlier report of the
- * same type and year is shared: this report then takes its place at those organizations.
+ * The organizations a report is shared with. For the farm owner the cell opens the share dialog,
+ * and offers "Opnieuw delen" when an earlier report of the same type and year is shared: this
+ * report then takes its place at those organizations, after the owner confirms.
  */
 function SharedWithCell({
-  b_id_report,
-  sharedWith,
-  replaces,
+  report,
   canShare,
+  viaDataRequestOnly,
+  disabled,
+}: {
+  report: ReportRowData
+  canShare: boolean
+  /** The report type is submitted to a data request, not shared on its own. */
+  viaDataRequestOnly: boolean
+  disabled: boolean
+}) {
+  if (!canShare) {
+    return report.sharedWith.length === 0 ? (
+      <span className="text-muted-foreground">—</span>
+    ) : (
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {report.sharedWith.map((organization) => (
+          <OrganizationName
+            key={organization.b_id_organization}
+            name={organization.organization_name}
+            isVerified={organization.organization_is_verified}
+          />
+        ))}
+      </span>
+    )
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <ShareReportDialog
+        report={report}
+        disabled={disabled}
+        viaDataRequestOnly={viaDataRequestOnly}
+      />
+      {!viaDataRequestOnly && report.replaces.length > 0 && (
+        <ReplaceSharedReport
+          b_id_report={report.b_id_report}
+          replaces={report.replaces}
+          disabled={disabled}
+        />
+      )}
+    </div>
+  )
+}
+
+/** "Opnieuw delen", confirmed with the organizations that get this report instead of the earlier one. */
+function ReplaceSharedReport({
+  b_id_report,
+  replaces,
   disabled,
 }: {
   b_id_report: string
-  sharedWith: SharedWith[]
   replaces: SharedWith[]
-  canShare: boolean
   disabled: boolean
 }) {
   const fetcher = useFetcher()
   const isSubmitting = fetcher.state !== "idle"
-  const replaceNames = replaces.map((organization) => organization.organization_name).join(", ")
-
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {sharedWith.length === 0 ? (
-        <span className="text-muted-foreground">—</span>
-      ) : (
-        <span>{sharedWith.map((organization) => organization.organization_name).join(", ")}</span>
-      )}
-      {canShare && replaces.length > 0 && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={disabled || isSubmitting}
-                onClick={() => {
-                  void fetcher.submit(
-                    new URLSearchParams([
-                      ["intent", "replace_shared_report"],
-                      ["b_id_report", b_id_report],
-                    ]),
-                    { method: "POST" },
-                  )
-                }}
-              >
-                <span>Opnieuw delen</span>
-                {isSubmitting && <Spinner className="ml-1.5 h-3.5 w-3.5" />}
-              </Button>
-            }
-          />
-          <TooltipContent>{`Dit rapport delen in plaats van het eerdere rapport met ${replaceNames}`}</TooltipContent>
-        </Tooltip>
-      )}
-    </div>
+    <AlertDialog>
+      <AlertDialogTrigger
+        render={
+          <Button type="button" size="sm" variant="outline" disabled={disabled || isSubmitting}>
+            <span>Opnieuw delen</span>
+            {isSubmitting && <Spinner className="ml-1.5 h-3.5 w-3.5" />}
+          </Button>
+        }
+      />
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Dit rapport opnieuw delen?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Deze organisaties krijgen dit rapport in plaats van het eerdere rapport van hetzelfde
+            teeltjaar. Ze zien dan de gegevens zoals ze nu zijn.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <ul className="divide-y rounded-md border text-sm">
+          {replaces.map((organization) => (
+            <li key={organization.b_id_organization} className="px-3 py-2">
+              <OrganizationName
+                name={organization.organization_name}
+                isVerified={organization.organization_is_verified}
+              />
+            </li>
+          ))}
+        </ul>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Annuleren</AlertDialogCancel>
+          <fetcher.Form method="post">
+            <input type="hidden" name="intent" value="replace_shared_report" />
+            <input type="hidden" name="b_id_report" value={b_id_report} />
+            <Button type="submit" disabled={isSubmitting} className="w-full">
+              {isSubmitting && <Spinner />}
+              <span>Opnieuw delen</span>
+            </Button>
+          </fetcher.Form>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

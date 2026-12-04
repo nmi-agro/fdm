@@ -13,6 +13,16 @@ import type { ReportRowData } from "./columns"
 import { NewReportForm } from "./new-form"
 import { reportTableFeatures } from "./table-features"
 
+/**
+ * Columns left out on narrow screens, so the table fits a phone or a narrow window: the date
+ * (also in the document name) and the document link (the report can still be downloaded).
+ */
+function narrowHidden(columnId: string): string | undefined {
+  if (columnId === "b_report_date") return "hidden md:table-cell"
+  if (columnId === "document") return "hidden lg:table-cell"
+  return undefined
+}
+
 export function DataTable<TData extends ReportRowData>({
   data,
   columns,
@@ -20,6 +30,8 @@ export function DataTable<TData extends ReportRowData>({
   b_name_farm,
   canModify,
   canShare,
+  limitedTypes,
+  reportTypeOptions,
 }: {
   data: TData[]
   columns: ColumnDef<typeof reportTableFeatures, TData>[]
@@ -27,6 +39,9 @@ export function DataTable<TData extends ReportRowData>({
   b_name_farm: string | null
   canModify: boolean
   canShare: boolean
+  limitedTypes: string[]
+  /** The report types the farm may generate. */
+  reportTypeOptions: { value: string; label: string }[]
 }) {
   const deleteFetcher = useFetcher()
   const [deletedReports, setDeletedReports] = useState(new Set<string>())
@@ -69,6 +84,7 @@ export function DataTable<TData extends ReportRowData>({
       deleting: isDeleting,
       canModify: canModify,
       canShare: canShare,
+      limitedTypes: limitedTypes,
     },
   })
 
@@ -80,7 +96,7 @@ export function DataTable<TData extends ReportRowData>({
             Overzicht van gegenereerde rapporten per teeltjaar.
           </p>
           <div className="flex items-center gap-2">
-            <NewReportForm />
+            <NewReportForm reportTypeOptions={reportTypeOptions} />
           </div>
         </div>
       )}
@@ -91,7 +107,7 @@ export function DataTable<TData extends ReportRowData>({
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
                   return (
-                    <TableHead key={header.id}>
+                    <TableHead key={header.id} className={narrowHidden(header.column.id)}>
                       <FlexRender header={header} />
                     </TableHead>
                   )
@@ -104,7 +120,7 @@ export function DataTable<TData extends ReportRowData>({
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
                   {row.getAllCells().map((cell) => (
-                    <TableCell key={cell.id}>
+                    <TableCell key={cell.id} className={narrowHidden(cell.column.id)}>
                       <FlexRender cell={cell} />
                     </TableCell>
                   ))}

@@ -42,7 +42,7 @@ export const ReportSharedEmail = ({
       appBaseUrl={appBaseUrl}
       senderName={senderName}
       logoFileName={logoFileName}
-      reasonText={`Je ontvangt deze e-mail omdat je eigenaar of beheerder bent van ${organizationName} in ${appName}.`}
+      reasonText={`U ontvangt deze e-mail omdat u eigenaar of beheerder bent van ${organizationName} in ${appName}.`}
       preview={previewText}
       showFooter={false}
     >
@@ -59,8 +59,8 @@ export const ReportSharedEmail = ({
           : ""}
       </Text>
       <Text className="text-[14px] leading-6 text-black">
-        Het rapport is een momentopname van {snapshotDate}. Latere wijzigingen op het bedrijf zijn
-        er niet in te zien.
+        Het rapport is vastgelegd op {snapshotDate}. Latere wijzigingen op het bedrijf zijn er niet
+        in te zien.
       </Text>
       <Section className="mt-8 mb-2 text-center">
         <Button

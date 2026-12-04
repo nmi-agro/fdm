@@ -86,6 +86,13 @@ export interface DataRequestParticipation {
   b_request_leaved: Date | null
   /** Whether the request changed since the farm accepted it. The changed version applies once the farm accepts it; until then it submits under the version it accepted. */
   changed: boolean
+  /** What the version the farm accepted last asks for: the farm submits under these terms. */
+  accepted: {
+    b_report_type: string
+    b_request_years: number[]
+    b_request_deadline: Date | null
+    b_request_access_end: Date | null
+  }
 }
 
 /** The organization that placed a data request, as a farm sees it. */
@@ -95,6 +102,8 @@ export interface DataRequestOrganization {
   slug: string
   /** Verified by the platform operator. */
   isVerified: boolean
+  /** URL of the logo of the organization, or `null` when it has none. */
+  logo: string | null
 }
 
 /** A data request as a farm sees it: without the KvK list. */
@@ -104,6 +113,29 @@ export interface DataRequestForFarm {
   eligibility: DataRequestEligibility
   /** How the farm takes part, or `null` when it never did. */
   participation: DataRequestParticipation | null
+  /**
+   * When the farm said it does not take part ("Niet deelnemen"), or `null`. The farm can still
+   * take part later; the organization does not see it.
+   */
+  b_request_declined: Date | null
+}
+
+/**
+ * Who an organization tells about a change to a data request: the farms concerned, each with the
+ * e-mail addresses of its owners. Meant for sending messages; the organization does not see the
+ * addresses.
+ */
+export interface DataRequestNotification {
+  b_id_request: string
+  b_request_title: string
+  /** The name of the organization that placed the request. */
+  organization_name: string
+  farms: {
+    b_id_farm: string
+    b_name_farm: string | null
+    /** The e-mail addresses of the owners of the farm. */
+    recipients: string[]
+  }[]
 }
 
 /** A farm that takes part in a data request, as the organization sees it. */

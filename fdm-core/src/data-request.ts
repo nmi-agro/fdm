@@ -1,10 +1,11 @@
 import type { MultiPolygon, Polygon } from "geojson"
-import { and, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 import type {
   DataRequest,
   DataRequestDefinition,
   DataRequestForFarm,
+  DataRequestNotification,
   DataRequestOrganization,
   DataRequestParticipant,
   DataRequestParticipation,
@@ -14,6 +15,7 @@ import { checkPermission, revokePrincipal } from "./authorization"
 import { checkEligibility } from "./data-request-eligibility"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
+import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
 import { leaveGroupsWhenUnlinked } from "./farm-group"
 import { lockFarm } from "./farm-scope"
@@ -21,7 +23,12 @@ import { createId } from "./id"
 import { assertOrganizationMember } from "./organization"
 import { getPrincipals } from "./principal"
 import { getReport } from "./report"
-import { listReceivedReports, reportTypeIsAvailable, shareReport } from "./report-sharing"
+import {
+  getReportTypeGrants,
+  listReceivedReports,
+  reportTypeIsAvailable,
+  shareReport,
+} from "./report-sharing"
 import { endExpiredSharings, getCurrentSharings } from "./report-sharing-state"
 
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
@@ -467,14 +474,17 @@ export async function listDataRequests(
 // Taking part in a data request
 // ---------------------------------------------------------------------------------------------
 
-/** A version a farm accepted, with its deadline. */
+/** A version a farm accepted, with its terms. */
 type Joining = {
   b_id_request: string
   b_id_farm: string
   b_id_request_version: string
   b_request_version: number
   b_request_joined: Date
+  b_report_type: string
+  b_request_years: number[]
   b_request_deadline: Date | null
+  b_request_access_end: Date | null
 }
 
 /** Whether new farms can still join: the end date of access of the request has not passed. */
@@ -510,7 +520,10 @@ async function getParticipations(
       b_id_request_version: schema.dataRequestJoining.b_id_request_version,
       b_request_joined: schema.dataRequestJoining.b_request_joined,
       b_request_version: schema.dataRequestVersions.b_request_version,
+      b_report_type: schema.dataRequestVersions.b_report_type,
+      b_request_years: schema.dataRequestVersions.b_request_years,
       b_request_deadline: schema.dataRequestVersions.b_request_deadline,
+      b_request_access_end: schema.dataRequestVersions.b_request_access_end,
     })
     .from(schema.dataRequestJoining)
     .innerJoin(
@@ -556,6 +569,12 @@ async function getParticipations(
       b_request_joined: last.b_request_joined,
       b_request_leaved: leaved ?? null,
       changed: latest.get(last.b_id_request)?.b_id_request_version !== last.b_id_request_version,
+      accepted: {
+        b_report_type: last.b_report_type,
+        b_request_years: last.b_request_years,
+        b_request_deadline: last.b_request_deadline,
+        b_request_access_end: last.b_request_access_end,
+      },
       joinings: ofFarm,
     }
   })
@@ -569,7 +588,7 @@ function toParticipation({
   return participation
 }
 
-/** Names and verification of organizations, as a farm may see them. */
+/** Names, verification and logos of organizations, as a farm may see them. */
 async function getOrganizations(
   tx: FdmType,
   b_id_organizations: string[],
@@ -582,9 +601,31 @@ async function getOrganizations(
       name: principal.displayUserName ?? principal.username,
       slug: principal.username,
       isVerified: principal.isVerified,
+      logo: principal.image,
     })
   }
   return result
+}
+
+/** When the farm declined each of these data requests ("Niet deelnemen"), by request. */
+async function getDeclinings(
+  tx: FdmType,
+  b_id_farm: string,
+  b_id_request?: string,
+): Promise<Map<string, Date>> {
+  const rows = await tx
+    .select({
+      b_id_request: schema.dataRequestDeclining.b_id_request,
+      b_request_declined: schema.dataRequestDeclining.b_request_declined,
+    })
+    .from(schema.dataRequestDeclining)
+    .where(
+      and(
+        eq(schema.dataRequestDeclining.b_id_farm, b_id_farm),
+        b_id_request ? eq(schema.dataRequestDeclining.b_id_request, b_id_request) : undefined,
+      ),
+    )
+  return new Map(rows.map((row) => [row.b_id_request, row.b_request_declined]))
 }
 
 /** A data request for a farm, see {@link getDataRequestForFarm}. Internal: callers check first. */
@@ -614,11 +655,13 @@ async function readDataRequestForFarm(
     request.b_id_organization,
   )
   if (!organization) throw new Error(NOT_FOUND)
+  const declinings = await getDeclinings(tx, b_id_farm, b_id_request)
   return {
     request: forFarm(request),
     organization,
     eligibility,
     participation: found ? toParticipation(found) : null,
+    b_request_declined: declinings.get(b_id_request) ?? null,
   }
 }
 
@@ -626,24 +669,32 @@ async function readDataRequestForFarm(
  * Lists the data requests of a farm: the ones it takes part in or took part in, and the open
  * requests it fits ("Uitvragen voor uw bedrijf"). A request the farm does not fit is left out; the
  * farm is not told which criterion it misses. An open request that is only for farms with the
- * invitation link is left out too, until the farm takes part.
+ * invitation link is left out too, until the farm takes part. An open request the farm declined
+ * ("Niet deelnemen") is listed apart, under `declined`.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - A user who may read the farm.
  * @param b_id_farm - The farm.
- * @returns The requests with their organization, eligibility and participation.
+ * @returns The requests with their organization, eligibility and participation: `participating`
+ *   the ones the farm takes or took part in, `open` the open ones it fits and did not decline, and
+ *   `declined` the open ones it fits and declined.
  */
 export async function listDataRequestsForFarm(
   fdm: FdmType,
   principal_id: string,
   b_id_farm: string,
-): Promise<{ participating: DataRequestForFarm[]; open: DataRequestForFarm[] }> {
+): Promise<{
+  participating: DataRequestForFarm[]
+  open: DataRequestForFarm[]
+  declined: DataRequestForFarm[]
+}> {
   try {
     await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "listDataRequestsForFarm")
 
     const all = await getLatestVersions(fdm, {}, { withBusinessIds: true })
     const latest = new Map(all.map((request) => [request.b_id_request, request]))
     const participations = await getParticipations(fdm, { b_id_farm }, latest)
+    const declinings = await getDeclinings(fdm, b_id_farm)
     const organizations = await getOrganizations(
       fdm,
       all.map((request) => request.b_id_organization),
@@ -651,9 +702,11 @@ export async function listDataRequestsForFarm(
 
     const participating: DataRequestForFarm[] = []
     const open: DataRequestForFarm[] = []
+    const declined: DataRequestForFarm[] = []
     for (const request of all) {
       const organization = organizations.get(request.b_id_organization)
       if (!organization) continue
+      const b_request_declined = declinings.get(request.b_id_request) ?? null
       const found = participations.find((p) => p.b_id_request === request.b_id_request)
       if (found) {
         participating.push({
@@ -663,6 +716,7 @@ export async function listDataRequestsForFarm(
             ? await checkEligibility(fdm, principal_id, b_id_farm, request)
             : { fits: false },
           participation: toParticipation(found),
+          b_request_declined,
         })
         continue
       }
@@ -670,10 +724,18 @@ export async function listDataRequestsForFarm(
       if (!isOpen(request) || request.b_request_link_only) continue
       const eligibility = await checkEligibility(fdm, principal_id, b_id_farm, request)
       if (eligibility.fits) {
-        open.push({ request: forFarm(request), organization, eligibility, participation: null })
+        const entry = {
+          request: forFarm(request),
+          organization,
+          eligibility,
+          participation: null,
+          b_request_declined,
+        }
+        if (b_request_declined) declined.push(entry)
+        else open.push(entry)
       }
     }
-    return { participating, open }
+    return { participating, open, declined }
   } catch (err) {
     throw handleError(err, "Exception for listDataRequestsForFarm", { principal_id, b_id_farm })
   }
@@ -702,6 +764,68 @@ export async function getDataRequestForFarm(
     throw handleError(err, "Exception for getDataRequestForFarm", {
       principal_id,
       b_id_request,
+      b_id_farm,
+    })
+  }
+}
+
+/**
+ * Tells which report types are limited to some organizations, and which of those a farm may
+ * generate because a data request it takes part in asks for them. A limited report type is meant
+ * for data requests: the farm generates it while it takes part in such a request and submits it
+ * there, instead of sharing it on its own.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param principal_id - A user who may read the farm.
+ * @param b_id_farm - The farm.
+ * @returns `limited`: the report types limited to some organizations; `requested`: those of them
+ *   that the version accepted by the farm of a data request it takes part in asks for, as long as
+ *   the end of access of that request has not passed.
+ */
+export async function getLimitedReportTypesForFarm(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_farm: string,
+): Promise<{ limited: string[]; requested: string[] }> {
+  try {
+    await checkPermission(
+      fdm,
+      "farm",
+      "read",
+      b_id_farm,
+      principal_id,
+      "getLimitedReportTypesForFarm",
+    )
+    const grants = await getReportTypeGrants(fdm)
+    const limited = [...new Set(grants.map((grant) => grant.b_report_type))]
+
+    // Only requests the farm can still submit to: it takes part, and neither the accepted nor the
+    // latest version has reached its end of access
+    const active = (await getParticipations(fdm, { b_id_farm }, new Map())).filter(
+      (participation) => participation.active,
+    )
+    const latest = new Map(
+      (
+        await getLatestVersions(
+          fdm,
+          { b_id_requests: active.map((participation) => participation.b_id_request) },
+          { withBusinessIds: false },
+        )
+      ).map((request) => [request.b_id_request, request]),
+    )
+    const now = new Date()
+    const types = active
+      .filter((participation) => {
+        const request = latest.get(participation.b_id_request)
+        const acceptedEnd = participation.accepted.b_request_access_end
+        return request && isOpen(request, now) && (!acceptedEnd || acceptedEnd > now)
+      })
+      .map((participation) => participation.accepted.b_report_type)
+    const requested = [...new Set(types)].filter((type) => limited.includes(type))
+    return { limited, requested }
+  } catch (err) {
+    throw handleError(err, "Exception for getLimitedReportTypesForFarm", {
+      principal_id,
       b_id_farm,
     })
   }
@@ -754,6 +878,54 @@ export async function joinDataRequest(
     })
   } catch (err) {
     throw handleError(err, "Exception for joinDataRequest", {
+      principal_id,
+      b_id_request,
+      b_id_farm,
+    })
+  }
+}
+
+/**
+ * Lets a farm say it does not take part in an open data request ("Niet deelnemen"), so the request
+ * no longer asks for its attention: {@link listDataRequestsForFarm} lists it under `declined`
+ * instead of `open`. The organization is not told. The farm can still take part later with
+ * {@link joinDataRequest}. Declining again changes nothing.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param principal_id - The user declining. Needs the `share` action on the farm (the owner).
+ * @param b_id_request - The data request.
+ * @param b_id_farm - The farm.
+ * @throws When the request is closed or the farm takes or took part in it.
+ */
+export async function declineDataRequest(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_request: string,
+  b_id_farm: string,
+): Promise<void> {
+  try {
+    await fdm.transaction(async (tx: FdmType) => {
+      await lockFarm(tx, b_id_farm)
+      await checkPermission(tx, "farm", "share", b_id_farm, principal_id, "declineDataRequest")
+      const { request, participation } = await readDataRequestForFarm(
+        tx,
+        principal_id,
+        b_id_request,
+        b_id_farm,
+      )
+      if (participation) {
+        throw new Error("The farm takes or took part in this data request")
+      }
+      if (!isOpen(request)) {
+        throw new Error("This data request is closed")
+      }
+      await tx
+        .insert(schema.dataRequestDeclining)
+        .values({ b_id_request, b_id_farm, b_declined_by: principal_id })
+        .onConflictDoNothing()
+    })
+  } catch (err) {
+    throw handleError(err, "Exception for declineDataRequest", {
       principal_id,
       b_id_request,
       b_id_farm,
@@ -965,6 +1137,136 @@ export async function listDataRequestParticipants(
     throw handleError(err, "Exception for listDataRequestParticipants", {
       principal_id,
       b_id_request,
+    })
+  }
+}
+
+/**
+ * Who an organization tells when it changes or deletes a data request, or ends the participation of
+ * a farm: the farms concerned, each with the e-mail addresses of its owners. A farm owned by an
+ * organization is reached through the owners and admins of that organization.
+ *
+ * The addresses are personal data. A farm is told when it joins that the organization gets the
+ * addresses of its owners for messages about the request, so use them for those messages only: do
+ * not list them, store them elsewhere or return them through an API or other tool.
+ *
+ * Call it before deleting the request: afterwards the request and its participations are gone.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param principal_id - An owner or admin of the organization of the request.
+ * @param b_id_request - The data request.
+ * @param b_id_farm - Only this farm, if it takes or took part in the request. Without it: every
+ *   farm that takes part now, and every farm with a report submitted for the request that is still
+ *   shared.
+ * @returns The request, its organization and the farms concerned with their recipients.
+ */
+export async function getDataRequestNotification(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_request: string,
+  b_id_farm?: string,
+): Promise<DataRequestNotification> {
+  try {
+    const b_id_organization = await getOrganizationOfRequest(fdm, b_id_request)
+    await assertOrganizationMember(fdm, principal_id, b_id_organization, ADMIN_ROLES)
+    const [request] = await getLatestVersions(
+      fdm,
+      { b_id_requests: [b_id_request] },
+      { withBusinessIds: false },
+    )
+    const participations = await getParticipations(
+      fdm,
+      { b_id_request, b_id_farm },
+      new Map([[b_id_request, request]]),
+    )
+
+    const farmIds = new Set<string>()
+    if (b_id_farm) {
+      if (participations.length > 0) farmIds.add(b_id_farm)
+    } else {
+      for (const participation of participations) {
+        if (participation.active) farmIds.add(participation.b_id_farm)
+      }
+      for (const sharing of await getCurrentSharings(fdm, { b_id_request })) {
+        farmIds.add(sharing.b_id_farm)
+      }
+    }
+    const organization = (await getOrganizations(fdm, [b_id_organization])).get(b_id_organization)
+    const result: DataRequestNotification = {
+      b_id_request,
+      b_request_title: request.b_request_title,
+      organization_name: organization?.name ?? "",
+      farms: [],
+    }
+    if (farmIds.size === 0) return result
+
+    const ids = [...farmIds]
+    const farms: { b_id_farm: string; b_name_farm: string | null }[] = await fdm
+      .select({ b_id_farm: schema.farms.b_id_farm, b_name_farm: schema.farms.b_name_farm })
+      .from(schema.farms)
+      .where(inArray(schema.farms.b_id_farm, ids))
+    const owners: { b_id_farm: string; principal_id: string }[] = await fdm
+      .select({
+        b_id_farm: authZSchema.role.resource_id,
+        principal_id: authZSchema.role.principal_id,
+      })
+      .from(authZSchema.role)
+      .where(
+        and(
+          eq(authZSchema.role.resource, "farm"),
+          inArray(authZSchema.role.resource_id, ids),
+          eq(authZSchema.role.role, "owner"),
+          isNull(authZSchema.role.deleted),
+        ),
+      )
+
+    // An owner is a user, or an organization that is reached through its owners and admins
+    const principalIds = [...new Set(owners.map((owner) => owner.principal_id))]
+    const emails = new Map<string, string[]>()
+    if (principalIds.length > 0) {
+      const users: { id: string; email: string }[] = await fdm
+        .select({ id: authNSchema.user.id, email: authNSchema.user.email })
+        .from(authNSchema.user)
+        .where(inArray(authNSchema.user.id, principalIds))
+      for (const user of users) emails.set(user.id, [user.email])
+      const members: { organizationId: string; email: string }[] = await fdm
+        .select({
+          organizationId: authNSchema.member.organizationId,
+          email: authNSchema.user.email,
+        })
+        .from(authNSchema.member)
+        .innerJoin(authNSchema.user, eq(authNSchema.member.userId, authNSchema.user.id))
+        .where(
+          and(
+            inArray(authNSchema.member.organizationId, principalIds),
+            inArray(authNSchema.member.role, ADMIN_ROLES),
+          ),
+        )
+      for (const member of members) {
+        emails.set(member.organizationId, [
+          ...(emails.get(member.organizationId) ?? []),
+          member.email,
+        ])
+      }
+    }
+
+    result.farms = farms.map((farm) => ({
+      b_id_farm: farm.b_id_farm,
+      b_name_farm: farm.b_name_farm,
+      recipients: [
+        ...new Set(
+          owners
+            .filter((owner) => owner.b_id_farm === farm.b_id_farm)
+            .flatMap((owner) => emails.get(owner.principal_id) ?? []),
+        ),
+      ],
+    }))
+    return result
+  } catch (err) {
+    throw handleError(err, "Exception for getDataRequestNotification", {
+      principal_id,
+      b_id_request,
+      b_id_farm,
     })
   }
 }

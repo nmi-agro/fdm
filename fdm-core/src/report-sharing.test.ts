@@ -467,7 +467,10 @@ describe("report sharing", () => {
           b_id_organization,
           organization_name: `Sharing Org ${b_id_organization}`,
           organization_slug: `sharing-org-${b_id_organization.toLowerCase()}`,
+          organization_logo: null,
+          organization_is_verified: false,
           b_sharing_date: expect.any(Date),
+          b_id_request: null,
         },
       ])
     })

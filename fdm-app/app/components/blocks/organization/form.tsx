@@ -135,7 +135,7 @@ export function OrganizationSettingsForm({
         >
           <CardHeader>
             <CardTitle>Organisatiegegevens</CardTitle>
-            <CardDescription>Voer de gegevens van je organisatie in.</CardDescription>
+            <CardDescription>Voer de gegevens van uw organisatie in.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <fieldset disabled={disabled} className="space-y-4">
@@ -175,7 +175,7 @@ export function OrganizationSettingsForm({
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel>Beschrijving</FieldLabel>
                     <Textarea
-                      placeholder="Een korte toelichting op je organisatie zodat andere gebruikers er meer te weten over komen."
+                      placeholder="Een korte toelichting op uw organisatie zodat andere gebruikers er meer te weten over komen."
                       className="resize-none"
                       {...field}
                       value={field.value ?? ""}
@@ -224,7 +224,7 @@ export function OrganizationSettingsForm({
             <Button type="submit" disabled={disabled}>
               {isSubmitting && <Spinner />}
               <span key={organization ? "update" : "create"}>
-                {organization ? "Bijwerken" : "Aanmaken"}
+                {organization ? "Opslaan" : "Aanmaken"}
               </span>
             </Button>
           </CardFooter>

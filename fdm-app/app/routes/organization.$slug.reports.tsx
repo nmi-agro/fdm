@@ -1,15 +1,19 @@
-import { fdmSchema, listFarmGroups, listReceivedReports } from "@nmi-agro/fdm-core"
+import {
+  fdmSchema,
+  listDataRequests,
+  listFarmGroups,
+  listReceivedReports,
+} from "@nmi-agro/fdm-core"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
 import { Braces, Download, Eye } from "lucide-react"
 import { useState } from "react"
 import { NavLink, Outlet, useLoaderData } from "react-router"
 import type { HelpHandle } from "~/lib/manual/help-targets"
-import { FarmContent } from "~/components/blocks/farm/farm-content"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { getReceivedReportStatus, getReportTypeLabel } from "~/components/blocks/reports/util"
 import { Badge } from "~/components/ui/badge"
-import { buttonVariants } from "~/components/ui/button"
+import { Button, buttonVariants } from "~/components/ui/button"
 import {
   Empty,
   EmptyContent,
@@ -57,9 +61,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const session = await getSession(request)
     const organization = await getOrganizationForGroups(request, params.slug)
 
-    const [received, groups] = await Promise.all([
+    const [received, groups, requests] = await Promise.all([
       listReceivedReports(fdm, session.principal_id, organization.id),
       listFarmGroups(fdm, session.principal_id, organization.id),
+      listDataRequests(fdm, session.principal_id, organization.id),
     ])
 
     return {
@@ -71,6 +76,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         b_name_group: group.b_name_group,
         b_id_farms: group.b_id_farms,
       })),
+      requests: requests.map((request) => ({
+        b_id_request: request.b_id_request,
+        b_request_title: request.b_request_title,
+      })),
     }
   } catch (error) {
     throw handleLoaderError(error)
@@ -78,12 +87,21 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 const ALL = "all"
+/** The filter value for reports a farm shared on its own, not for a data request. */
+const NO_REQUEST = "none"
 
 export default function OrganizationReports() {
-  const { organization, reports, groups, reasonOptions } = useLoaderData<typeof loader>()
+  const { organization, reports, groups, requests, reasonOptions } = useLoaderData<typeof loader>()
   const [type, setType] = useState(ALL)
   const [year, setYear] = useState(ALL)
   const [group, setGroup] = useState(ALL)
+  const [requestFilter, setRequestFilter] = useState(ALL)
+
+  const requestItems = [
+    { value: ALL, label: "Met en zonder uitvraag" },
+    { value: NO_REQUEST, label: "Zonder uitvraag gedeeld" },
+    ...requests.map((r) => ({ value: r.b_id_request, label: r.b_request_title })),
+  ]
 
   const typeItems = [
     { value: ALL, label: "Alle rapporten" },
@@ -108,26 +126,36 @@ export default function OrganizationReports() {
     (report) =>
       (type === ALL || report.b_report_type === type) &&
       (year === ALL || String(report.b_report_year) === year) &&
-      (group === ALL || groupFarms.has(report.b_id_farm)),
+      (group === ALL || groupFarms.has(report.b_id_farm)) &&
+      (requestFilter === ALL || (report.b_id_request ?? NO_REQUEST) === requestFilter),
   )
 
   return (
     <div>
       <FarmTitle
         title={`Rapporten van ${organization.name}`}
-        description="Rapporten die bedrijven met deze organisatie hebben gedeeld. Elk rapport is een momentopname: latere wijzigingen op het bedrijf zijn er niet in te zien."
+        description="Rapporten die bedrijven met deze organisatie hebben gedeeld. Een rapport is vastgelegd op de dag dat het bedrijf het maakte: latere wijzigingen op het bedrijf zijn er niet in te zien."
       />
-      <FarmContent>
+      <div className="px-4 pb-6 md:px-8 md:pb-8">
         {reports.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyTitle>Nog geen rapporten ontvangen</EmptyTitle>
               <EmptyDescription>
                 Een bedrijf deelt een rapport met deze organisatie vanuit zijn eigen pagina
-                Rapporten. Het verschijnt dan hier.
+                Rapporten. Wilt u rapporten van meer bedrijven verzamelen? Plaats dan een uitvraag:
+                bedrijven die deelnemen, dienen hun rapport in. Het verschijnt dan hier.
               </EmptyDescription>
             </EmptyHeader>
-            <EmptyContent />
+            <EmptyContent>
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={<NavLink to={`/organization/${organization.slug}/requests`} />}
+              >
+                <span>Naar Uitvragen</span>
+              </Button>
+            </EmptyContent>
           </Empty>
         ) : (
           <div className="space-y-4 pb-6">
@@ -142,6 +170,14 @@ export default function OrganizationReports() {
               {groups.length > 0 && (
                 <FilterSelect label="Groep" value={group} items={groupItems} onChange={setGroup} />
               )}
+              {requests.length > 0 && (
+                <FilterSelect
+                  label="Uitvraag"
+                  value={requestFilter}
+                  items={requestItems}
+                  onChange={setRequestFilter}
+                />
+              )}
             </div>
             <div className="relative overflow-x-auto rounded-md border">
               <Table>
@@ -150,7 +186,7 @@ export default function OrganizationReports() {
                     <TableHead>Bedrijf</TableHead>
                     <TableHead>Rapport</TableHead>
                     <TableHead>Teeltjaar</TableHead>
-                    <TableHead>Momentopname van</TableHead>
+                    <TableHead>Vastgelegd op</TableHead>
                     <TableHead>Gedeeld op</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-end">Acties</TableHead>
@@ -203,7 +239,7 @@ export default function OrganizationReports() {
             </div>
           </div>
         )}
-      </FarmContent>
+      </div>
       {/* for the PDF viewer dialog */}
       <Outlet />
     </div>

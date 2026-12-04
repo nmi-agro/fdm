@@ -4,8 +4,11 @@ import type { FdmType } from "./fdm.types"
 import type { ReportToAdd } from "./report.types"
 import {
   createDataRequest,
+  declineDataRequest,
   getDataRequest,
   getDataRequestForFarm,
+  getDataRequestNotification,
+  getLimitedReportTypesForFarm,
   joinDataRequest,
   leaveDataRequest,
   listDataRequestParticipants,
@@ -14,9 +17,16 @@ import {
   submitReport,
   updateDataRequest,
 } from "./data-request"
-import { createSeeder, createTestFdm, expectMessage, square } from "./data-request.test-helpers"
+import {
+  createSeeder,
+  createTestFdm,
+  expectMessage,
+  grantReportType,
+  square,
+} from "./data-request.test-helpers"
 import * as fdmSchema from "./db/schema"
 import { addFarmToGroup, createFarmGroup, getFarmGroup } from "./farm-group"
+import { createId } from "./id"
 import { addReport, getReport } from "./report"
 import { listReceivedReports, listReportSharings } from "./report-sharing"
 
@@ -47,7 +57,7 @@ function reportOf(b_report_year: number): ReportToAdd {
 async function setVersionDates(
   fdm: FdmType,
   b_id_request: string,
-  dates: { b_request_deadline?: Date; b_request_access_end?: Date },
+  dates: { b_request_deadline?: Date | null; b_request_access_end?: Date | null },
 ) {
   await fdm
     .update(fdmSchema.dataRequestVersions)
@@ -99,8 +109,15 @@ describe("taking part in a data request", () => {
         ],
       }),
     ])
+    await expect(listReportSharings(fdm, farmer, b_id_farm)).resolves.toEqual([
+      expect.objectContaining({ b_id_report, b_id_request, organization_is_verified: true }),
+    ])
     const forFarm = await listDataRequestsForFarm(fdm, farmer, b_id_farm)
     expect(forFarm.participating.map((entry) => entry.request.b_id_request)).toContain(b_id_request)
+    // The farm sees who asks: the name, the verified sign and the logo of the organization
+    expect(forFarm.participating[0]?.organization).toEqual(
+      expect.objectContaining({ b_id_organization: organization, isVerified: true, logo: null }),
+    )
     expect(forFarm.open.map((entry) => entry.request.b_id_request)).not.toContain(b_id_request)
   })
 
@@ -166,7 +183,13 @@ describe("taking part in a data request", () => {
     const b_id_report = await addReport(fdm, farmer, b_id_farm, reportOf(2026))
 
     const seen = await getDataRequestForFarm(fdm, farmer, b_id_request, b_id_farm)
-    expect(seen.participation).toMatchObject({ active: true, changed: true, b_request_version: 1 })
+    expect(seen.participation).toMatchObject({
+      active: true,
+      changed: true,
+      b_request_version: 1,
+      accepted: { b_report_type: definition.b_report_type, b_request_years: [2026] },
+    })
+    expect(seen.request.b_request_years).toEqual([2027])
     // Under the version it accepted, 2026 is still asked
     await expect(
       submitReport(fdm, farmer, b_id_request, b_id_farm, b_id_report),
@@ -259,6 +282,44 @@ describe("taking part in a data request", () => {
     )
   })
 
+  it("tells which limited report types a farm may generate for a data request", async () => {
+    const limited = `limited_${createId()}`
+    await grantReportType(fdm, limited, organization)
+    const limitedRequest = await createDataRequest(fdm, admin, organization, {
+      ...definition,
+      b_report_type: limited,
+    })
+
+    const before = await getLimitedReportTypesForFarm(fdm, farmer, b_id_farm)
+    expect(before.limited).toContain(limited)
+    expect(before.limited).not.toContain("fertilizer_plan")
+    expect(before.requested).not.toContain(limited)
+
+    await joinDataRequest(fdm, farmer, limitedRequest, b_id_farm)
+    await expect(getLimitedReportTypesForFarm(fdm, farmer, b_id_farm)).resolves.toMatchObject({
+      requested: [limited],
+    })
+
+    // Not once the end of access of the request has passed: nothing can be submitted any more
+    await setVersionDates(fdm, limitedRequest, {
+      b_request_deadline: new Date(Date.now() - 2000),
+      b_request_access_end: new Date(Date.now() - 1000),
+    })
+    const closed = await getLimitedReportTypesForFarm(fdm, farmer, b_id_farm)
+    expect(closed.requested).not.toContain(limited)
+    await setVersionDates(fdm, limitedRequest, {
+      b_request_deadline: null,
+      b_request_access_end: null,
+    })
+
+    await leaveDataRequest(fdm, farmer, limitedRequest, b_id_farm)
+    const after = await getLimitedReportTypesForFarm(fdm, farmer, b_id_farm)
+    expect(after.requested).not.toContain(limited)
+
+    // Only users who may read the farm
+    await expect(getLimitedReportTypesForFarm(fdm, member, b_id_farm)).rejects.toThrow(DENIED)
+  })
+
   it("does not list a request that is only for farms with the link, but opens it by link", async () => {
     const linkOnly = await createDataRequest(fdm, admin, organization, {
       ...definition,
@@ -279,6 +340,35 @@ describe("taking part in a data request", () => {
 
     const after = await listDataRequestsForFarm(fdm, farmer, b_id_farm)
     expect(ids(after.participating)).toContain(linkOnly)
+  })
+
+  it("lets the farm owner decline a request, unseen by the organization, and still join later", async () => {
+    const ids = (entries: { request: { b_id_request: string } }[]) =>
+      entries.map((entry) => entry.request.b_id_request)
+    await expect(declineDataRequest(fdm, member, b_id_request, b_id_farm)).rejects.toThrow(DENIED)
+
+    await declineDataRequest(fdm, farmer, b_id_request, b_id_farm)
+    // Declining again changes nothing
+    await declineDataRequest(fdm, farmer, b_id_request, b_id_farm)
+
+    const listed = await listDataRequestsForFarm(fdm, farmer, b_id_farm)
+    expect(ids(listed.open)).not.toContain(b_id_request)
+    expect(ids(listed.declined)).toEqual([b_id_request])
+    expect(listed.declined[0]?.b_request_declined).toBeInstanceOf(Date)
+    await expect(
+      getDataRequestForFarm(fdm, farmer, b_id_request, b_id_farm),
+    ).resolves.toMatchObject({ b_request_declined: expect.any(Date), participation: null })
+    await expect(listDataRequestParticipants(fdm, member, b_id_request)).resolves.toEqual([])
+
+    await joinDataRequest(fdm, farmer, b_id_request, b_id_farm)
+    const joined = await listDataRequestsForFarm(fdm, farmer, b_id_farm)
+    expect(ids(joined.participating)).toContain(b_id_request)
+    expect(ids(joined.declined)).not.toContain(b_id_request)
+    // A request the farm takes part in cannot be declined; it ends the participation instead
+    await expectMessage(
+      declineDataRequest(fdm, farmer, b_id_request, b_id_farm),
+      "The farm takes or took part in this data request",
+    )
   })
 
   it("deletes a request and its participations, and keeps the farm's record of what it shared", async () => {
@@ -312,5 +402,41 @@ describe("taking part in a data request", () => {
       "Data request not found",
     )
     expect((await getFarmGroup(fdm, member, b_id_group)).b_id_farms).toEqual([])
+  })
+
+  it("tells an admin of the organization whom to notify about a change", async () => {
+    const other = (await seed.createFarm(farmer, [square(5.62, 51.92)])).b_id_farm
+    // Only owners and admins of the organization
+    await expect(getDataRequestNotification(fdm, member, b_id_request)).rejects.toThrow()
+    await expect(getDataRequestNotification(fdm, farmer, b_id_request)).rejects.toThrow()
+    // No farm takes part yet
+    await expect(getDataRequestNotification(fdm, admin, b_id_request)).resolves.toMatchObject({
+      b_request_title: definition.b_request_title,
+      farms: [],
+    })
+
+    await joinDataRequest(fdm, farmer, b_id_request, b_id_farm)
+    await joinDataRequest(fdm, farmer, b_id_request, other)
+    const b_id_report = await addReport(fdm, farmer, other, reportOf(2026))
+    await submitReport(fdm, farmer, b_id_request, other, b_id_report)
+    await leaveDataRequest(fdm, farmer, b_id_request, other)
+
+    // A farm that takes part, and a farm that left but whose report is still shared
+    const notification = await getDataRequestNotification(fdm, admin, b_id_request)
+    expect(notification.organization_name).not.toBe("")
+    expect(notification.farms.map((farm) => farm.b_id_farm).sort()).toEqual(
+      [b_id_farm, other].sort(),
+    )
+    for (const farm of notification.farms) {
+      expect(farm.recipients).toEqual([expect.stringMatching(/^farmer-.*@example\.com$/)])
+    }
+
+    // One farm, also after its participation ended
+    const one = await getDataRequestNotification(fdm, admin, b_id_request, other)
+    expect(one.farms.map((farm) => farm.b_id_farm)).toEqual([other])
+    const unrelated = (await seed.createFarm(farmer, [square(5.63, 51.93)])).b_id_farm
+    await expect(
+      getDataRequestNotification(fdm, admin, b_id_request, unrelated),
+    ).resolves.toMatchObject({ farms: [] })
   })
 })

@@ -1,4 +1,4 @@
-import type { SharingNotification } from "@nmi-agro/fdm-core"
+import type { DataRequestNotification, SharingNotification } from "@nmi-agro/fdm-core"
 import type { User } from "better-auth"
 import { TZDate } from "@date-fns/tz"
 import { format } from "date-fns"
@@ -7,6 +7,10 @@ import postmark from "postmark"
 import { render } from "react-email"
 import z from "zod"
 import type { ExtendedUser } from "~/types/extended-user"
+import {
+  DataRequestUpdateEmail,
+  type DataRequestUpdateKind,
+} from "~/components/blocks/email/data-request-update"
 import { FarmInvitationEmail } from "~/components/blocks/email/farm-invitation"
 import { FarmInvitationCancelledEmail } from "~/components/blocks/email/farm-invitation-cancelled"
 import { FarmInvitationRoleUpdatedEmail } from "~/components/blocks/email/farm-invitation-role-updated"
@@ -418,6 +422,59 @@ export async function renderReportSharedEmail(
     Subject: `${farmName} heeft ${reportName} gedeeld met ${notification.organization_name}`,
     HtmlBody: emailHtml,
     Tag: replaced ? "report-replaced" : "report-shared",
+  }
+}
+
+/**
+ * Renders the e-mail to an owner of a farm about a data request the farm takes part in: the
+ * organization changed or deleted it, or ended the participation of the farm.
+ *
+ * @param targetEmail - An owner of the farm.
+ * @param kind - What happened.
+ * @param farm - The farm.
+ * @param notification - The request and its organization, from `getDataRequestNotification`.
+ */
+export async function renderDataRequestUpdateEmail(
+  targetEmail: string,
+  kind: DataRequestUpdateKind,
+  farm: { b_id_farm: string; b_name_farm: string | null },
+  notification: Pick<
+    DataRequestNotification,
+    "b_id_request" | "b_request_title" | "organization_name"
+  >,
+): Promise<Email> {
+  const farmName = farm.b_name_farm ?? "uw bedrijf"
+  const link = new URL(
+    kind === "removed"
+      ? `/farm/${farm.b_id_farm}/reports`
+      : `/farm/${farm.b_id_farm}/requests/${notification.b_id_request}`,
+    serverConfig.url,
+  ).toString()
+  const emailHtml = await render(
+    DataRequestUpdateEmail({
+      kind,
+      farmName,
+      organizationName: notification.organization_name,
+      requestTitle: notification.b_request_title,
+      link,
+      appName: serverConfig.name,
+      appBaseUrl: serverConfig.url,
+      senderName: serverConfig.mail?.postmark.sender_name,
+    }),
+    { pretty: true },
+  )
+  const subjects: Record<DataRequestUpdateKind, string> = {
+    changed: `${notification.organization_name} heeft de uitvraag "${notification.b_request_title}" gewijzigd`,
+    removed: `${notification.organization_name} heeft de uitvraag "${notification.b_request_title}" verwijderd`,
+    ended: `Deelname van ${farmName} aan "${notification.b_request_title}" beëindigd`,
+  }
+
+  return {
+    From: `"${serverConfig.mail?.postmark.sender_name}" <${serverConfig.mail?.postmark.sender_address}>`,
+    To: targetEmail,
+    Subject: subjects[kind],
+    HtmlBody: emailHtml,
+    Tag: `data-request-${kind}`,
   }
 }
 

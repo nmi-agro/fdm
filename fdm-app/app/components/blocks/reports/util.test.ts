@@ -2,11 +2,13 @@ import { fdmSchema } from "@nmi-agro/fdm-core"
 import { reportTypes } from "@nmi-agro/fdm-reports"
 import { describe, expect, it } from "vitest"
 import {
+  getGeneratableReportTypes,
   getReceivedReportStatus,
   getReportDownloadName,
   getReportTitle,
   getSharingSummary,
   getSharingsPerReport,
+  REPORT_TYPE_CONTENTS,
   REPORT_TYPE_LABELS,
 } from "./util"
 
@@ -15,6 +17,31 @@ describe("report type labels", () => {
     // The labels are kept in the app for the browser bundle; this keeps them in step
     expect(REPORT_TYPE_LABELS).toEqual(
       Object.fromEntries(Object.values(reportTypes).map((type) => [type.id, type.label])),
+    )
+  })
+
+  it("offers a limited report type only while a data request of the farm asks for it", () => {
+    const values = (limits: { limited: string[]; requested: string[] }) =>
+      getGeneratableReportTypes(limits).map((option) => option.value)
+    expect(values({ limited: [], requested: [] })).toContain("fertilizer_plan")
+    expect(values({ limited: ["fertilizer_plan"], requested: [] })).not.toContain("fertilizer_plan")
+    expect(values({ limited: ["fertilizer_plan"], requested: ["fertilizer_plan"] })).toContain(
+      "fertilizer_plan",
+    )
+  })
+
+  it("describes every block of every report type in the registry", () => {
+    expect(
+      Object.fromEntries(
+        Object.entries(REPORT_TYPE_CONTENTS).map(([id, blocks]) => [
+          id,
+          blocks.map((block) => block.id),
+        ]),
+      ),
+    ).toEqual(
+      Object.fromEntries(
+        Object.values(reportTypes).map((type) => [type.id, type.blocks.map((block) => block.id)]),
+      ),
     )
   })
 })
@@ -100,18 +127,16 @@ describe("sharings per report", () => {
       [sharing("earlier", "o1"), sharing("other-year", "o2")],
     )
 
-    expect(result.get("earlier")).toEqual({
-      sharedWith: [
-        { b_id_organization: "o1", organization_name: "Org o1", organization_slug: "org-o1" },
-      ],
-      replaces: [],
-    })
-    expect(result.get("newer")).toEqual({
-      sharedWith: [],
-      replaces: [
-        { b_id_organization: "o1", organization_name: "Org o1", organization_slug: "org-o1" },
-      ],
-    })
+    const o1 = {
+      b_id_organization: "o1",
+      organization_name: "Org o1",
+      organization_slug: "org-o1",
+      organization_logo: null,
+      organization_is_verified: false,
+      b_id_request: null,
+    }
+    expect(result.get("earlier")).toEqual({ sharedWith: [o1], replaces: [] })
+    expect(result.get("newer")).toEqual({ sharedWith: [], replaces: [o1] })
     // An earlier report never replaces a newer one, and other years are left alone
     expect(result.get("other-year")?.replaces).toEqual([])
   })

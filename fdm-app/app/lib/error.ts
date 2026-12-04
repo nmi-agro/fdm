@@ -23,6 +23,9 @@ export const createErrorId = customAlphabet(customErrorAlphabet, errorIdSize)
 // duplicate the string.
 export const PERMISSION_DENIED_MESSAGE = "Principal does not have permission to perform this action"
 
+/** The message of fdm-core for a data request that does not exist or that a farm may not see. */
+const DATA_REQUEST_NOT_FOUND = "Data request not found"
+
 /**
  * Checks whether an error is a 404 or 405 created by React Router itself, i.e. the request did
  * not match any route or used an unsupported method (e.g. `OPTIONS`, or `POST` to a route without
@@ -248,9 +251,12 @@ export function handleLoaderError(error: unknown) {
     const userMessage = "Ongeldige waarde"
     return data({ warning: userMessage }, { status: 400, statusText: userMessage })
   }
-  // Not found errors
-  if (error instanceof Error && error.message.startsWith("not found")) {
-    console.warn(error.message, error)
+  // Not found errors; a data request that a farm may not see is "not found" too
+  if (
+    (error instanceof Error && error.message.startsWith("not found")) ||
+    containsErrorMessage(error, DATA_REQUEST_NOT_FOUND)
+  ) {
+    console.warn("Not found:", error)
     const userMessage = "Pagina is niet gevonden"
     return data({ warning: userMessage }, { status: 404, statusText: userMessage })
   }
@@ -598,6 +604,48 @@ export async function handleActionError(error: unknown) {
     ],
   ]
   for (const [message, dutch] of reportSharingMessages) {
+    if (containsErrorMessage(error, message)) {
+      return dataWithWarning(null, dutch)
+    }
+  }
+
+  // Validation: rules for data requests (checked by fdm-core)
+  const dataRequestMessages: [string, string][] = [
+    [DATA_REQUEST_NOT_FOUND, "Deze uitvraag bestaat niet of is niet voor dit bedrijf."],
+    [
+      "Only verified organizations can place data requests",
+      "Alleen geverifieerde organisaties kunnen een uitvraag plaatsen.",
+    ],
+    [
+      "This report type is not available to this organization",
+      "Dit soort rapport is niet beschikbaar voor deze organisatie.",
+    ],
+    [
+      "The organization already has a data request for this report type in",
+      "Uw organisatie heeft al een uitvraag voor dit soort rapport in een van deze jaren. Kies andere jaren of wijzig de bestaande uitvraag.",
+    ],
+    [
+      "The end date of access must be after the deadline",
+      "Het einde van de toegang moet na de deadline liggen.",
+    ],
+    ["The farm already takes part in this data request", "Dit bedrijf neemt al deel."],
+    ["The farm does not take part in this data request", "Dit bedrijf neemt niet (meer) deel."],
+    [
+      "The farm does not fit the changed data request",
+      "Dit bedrijf hoort niet meer bij de doelgroep van de gewijzigde uitvraag.",
+    ],
+    ["This data request is closed", "Deze uitvraag is gesloten: de toegang is geëindigd."],
+    [
+      "The end date of access of this data request has passed",
+      "De toegang van deze uitvraag is geëindigd; er kan niets meer worden ingediend.",
+    ],
+    [
+      "The data request does not ask for this report",
+      "De uitvraag vraagt niet om dit rapport. Accepteer eerst de gewijzigde uitvraag.",
+    ],
+    ["The report is not a report of this farm", "Dit rapport hoort niet bij dit bedrijf."],
+  ]
+  for (const [message, dutch] of dataRequestMessages) {
     if (containsErrorMessage(error, message)) {
       return dataWithWarning(null, dutch)
     }

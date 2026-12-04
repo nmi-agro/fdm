@@ -2,9 +2,11 @@ import {
   checkPermission,
   getFarm,
   getFarms,
+  getLimitedReportTypesForFarm,
   getReport,
   getReports,
   identifyPrincipal,
+  listDataRequestsForFarm,
   listReportSharings,
   replaceSharedReport,
   shareReport,
@@ -26,13 +28,18 @@ import {
 } from "remix-toast"
 import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
+import { FarmDataRequests } from "~/components/blocks/data-requests/farm-requests"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
 import { columns } from "~/components/blocks/reports/columns"
 import { NewReportForm } from "~/components/blocks/reports/new-form"
 import { DataTable } from "~/components/blocks/reports/table"
-import { getReportTypeLabel, getSharingsPerReport } from "~/components/blocks/reports/util"
+import {
+  getGeneratableReportTypes,
+  getReportTypeLabel,
+  getSharingsPerReport,
+} from "~/components/blocks/reports/util"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { BreadcrumbItem, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "~/components/ui/empty"
@@ -64,31 +71,41 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const b_id_farm = params.b_id_farm
     const session = await getSession(request)
 
-    const [farm, farms, reports, sharings, farmWritePermission, farmSharePermission] =
-      await Promise.all([
-        getFarm(fdm, session.principal_id, b_id_farm),
-        getFarms(fdm, session.principal_id),
-        getReports(fdm, session.principal_id, b_id_farm),
-        listReportSharings(fdm, session.principal_id, b_id_farm),
-        checkPermission(
-          fdm,
-          "farm",
-          "write",
-          b_id_farm,
-          session.principal_id,
-          "routes/farm.$b_id_farm.reports",
-          false,
-        ),
-        checkPermission(
-          fdm,
-          "farm",
-          "share",
-          b_id_farm,
-          session.principal_id,
-          "routes/farm.$b_id_farm.reports",
-          false,
-        ),
-      ])
+    const [
+      farm,
+      farms,
+      reports,
+      sharings,
+      dataRequests,
+      reportTypeLimits,
+      farmWritePermission,
+      farmSharePermission,
+    ] = await Promise.all([
+      getFarm(fdm, session.principal_id, b_id_farm),
+      getFarms(fdm, session.principal_id),
+      getReports(fdm, session.principal_id, b_id_farm),
+      listReportSharings(fdm, session.principal_id, b_id_farm),
+      listDataRequestsForFarm(fdm, session.principal_id, b_id_farm),
+      getLimitedReportTypesForFarm(fdm, session.principal_id, b_id_farm),
+      checkPermission(
+        fdm,
+        "farm",
+        "write",
+        b_id_farm,
+        session.principal_id,
+        "routes/farm.$b_id_farm.reports",
+        false,
+      ),
+      checkPermission(
+        fdm,
+        "farm",
+        "share",
+        b_id_farm,
+        session.principal_id,
+        "routes/farm.$b_id_farm.reports",
+        false,
+      ),
+    ])
 
     const checkStatus = createReportStatusChecker(fdm, session.principal_id, b_id_farm)
     const sharingsPerReport = getSharingsPerReport(reports, sharings)
@@ -108,6 +125,24 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
     return {
       reports: reportsExtended,
+      reportTypeOptions: getGeneratableReportTypes(reportTypeLimits),
+      limitedTypes: reportTypeLimits.limited,
+      // Declined requests last: they no longer ask for attention
+      dataRequests: [
+        ...dataRequests.participating,
+        ...dataRequests.open,
+        ...dataRequests.declined,
+      ].map((entry) => ({
+        b_id_request: entry.request.b_id_request,
+        b_request_title: entry.request.b_request_title,
+        b_report_type: entry.request.b_report_type,
+        b_request_years: entry.request.b_request_years,
+        b_request_deadline: entry.request.b_request_deadline,
+        b_request_access_end: entry.request.b_request_access_end,
+        organization: entry.organization,
+        participation: entry.participation,
+        b_request_declined: entry.b_request_declined,
+      })),
       farmWritePermission: farmWritePermission,
       farmSharePermission: farmSharePermission,
       b_name_farm: farm.b_name_farm,
@@ -197,11 +232,22 @@ export async function action({ params, request }: Route.ActionArgs) {
     if (!isGcsConfigured()) {
       return dataWithError(
         null,
-        "Het opslaan van rapporten is niet beschikbaar omdat Google Cloud Storage niet is geconfigureerd (GCS_BUCKET_NAME ontbreekt).",
+        "Rapporten genereren kan nu niet: de opslag voor rapporten is niet ingesteld. Neem contact op met Ondersteuning.",
       )
     }
 
     if (formValues.intent === "establish_report") {
+      const limits = await getLimitedReportTypesForFarm(fdm, session.principal_id, b_id_farm)
+      if (
+        !getGeneratableReportTypes(limits).some(
+          (option) => option.value === formValues.b_report_type,
+        )
+      ) {
+        return dataWithError(
+          null,
+          "Dit soort rapport maakt u alleen voor een uitvraag waaraan uw bedrijf deelneemt.",
+        )
+      }
       const b_id_report = await establishReport({
         fdm,
         principal_id: session.principal_id,
@@ -255,6 +301,9 @@ export default function ReportsPage() {
     farmSharePermission,
     farmOptions,
     isGcsConfigured,
+    reportTypeOptions,
+    limitedTypes,
+    dataRequests,
   } = useLoaderData<typeof loader>()
 
   return (
@@ -274,30 +323,37 @@ export default function ReportsPage() {
         <FarmTitle
           help="rapporten"
           title="Rapporten"
-          description="Momentopnames van uw bedrijf per teeltjaar, zoals het bemestingsplan, als PDF en JSON."
+          description="Uw bedrijf per teeltjaar vastgelegd, zoals in het bemestingsplan, als PDF en JSON."
         />
-        <div className="space-y-6 p-6">
+        {/* Aligned with the title above */}
+        <div className="space-y-6 px-4 pb-6 md:px-8 md:pb-8">
           {!isGcsConfigured && (
             <Alert variant="default" className="border-amber-200 bg-amber-50 text-amber-800">
               <AlertCircle className="h-4 w-4 text-amber-800!" />
-              <AlertTitle>Opslag van rapporten niet beschikbaar</AlertTitle>
+              <AlertTitle>Rapporten genereren kan nu niet</AlertTitle>
               <AlertDescription>
-                Het genereren en opslaan van rapporten vereist Google Cloud Storage (GCS_BUCKET_NAME
-                ontbreekt).
+                De opslag voor rapporten is niet ingesteld. Bestaande rapporten kunt u wel bekijken.
+                Neem contact op met Ondersteuning als dit zo blijft.
               </AlertDescription>
             </Alert>
+          )}
+          {/* Always first, so a new or changed request is found in the same place */}
+          {dataRequests.length > 0 && (
+            <FarmDataRequests b_id_farm={b_id_farm} requests={dataRequests} />
           )}
           {reports.length === 0 ? (
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>Er zijn nog geen rapporten gegenereerd voor dit bedrijf.</EmptyTitle>
+                <EmptyTitle>Nog geen rapporten</EmptyTitle>
                 <EmptyContent>
-                  Hieronder kunt u een nieuw rapport genereren per teeltjaar.
+                  {farmWritePermission && isGcsConfigured
+                    ? "Genereer een rapport per teeltjaar, bijvoorbeeld het bemestingsplan."
+                    : "Voor dit bedrijf is nog geen rapport gegenereerd."}
                 </EmptyContent>
               </EmptyHeader>
               {farmWritePermission && isGcsConfigured && (
                 <EmptyContent className="mt-2 flex justify-center">
-                  <NewReportForm />
+                  <NewReportForm reportTypeOptions={reportTypeOptions} />
                 </EmptyContent>
               )}
             </Empty>
@@ -309,6 +365,8 @@ export default function ReportsPage() {
               b_id_farm={b_id_farm}
               canModify={farmWritePermission && isGcsConfigured}
               canShare={farmSharePermission}
+              limitedTypes={limitedTypes}
+              reportTypeOptions={reportTypeOptions}
             />
           )}
         </div>

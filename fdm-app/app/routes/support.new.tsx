@@ -70,6 +70,8 @@ export async function loader({ request, url }: Route.LoaderArgs) {
     return {
       farmOptions: farmOptions,
       initial_context_farm_id: url.searchParams.get("context_farm_id"),
+      // A prefilled message, for example from "Verificatie aanvragen"; the user can still change it
+      initial_body: url.searchParams.get("message")?.slice(0, 2000) ?? null,
     }
   } catch (err) {
     throw handleLoaderError(err)
@@ -226,14 +228,18 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function NewTicket() {
-  const { farmOptions, initial_context_farm_id } = useLoaderData<typeof loader>()
+  const { farmOptions, initial_context_farm_id, initial_body } = useLoaderData<typeof loader>()
   return (
     <div className="p-6">
       <FarmTitle
         title="Nieuw ticket"
         description="Stel uw vraag of meld een probleem. Een medewerker neemt doorgaans binnen enkele werkdagen contact met u op."
       />
-      <TicketComposer farmOptions={farmOptions} initial_context_farm_id={initial_context_farm_id} />
+      <TicketComposer
+        farmOptions={farmOptions}
+        initial_context_farm_id={initial_context_farm_id}
+        initial_body={initial_body}
+      />
     </div>
   )
 }

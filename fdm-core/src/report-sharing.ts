@@ -486,7 +486,7 @@ export async function getSharingNotification(
  * @param fdm The FDM instance providing the connection to the database.
  * @param principal_id The principal requesting the list. Needs read access to the farm.
  * @param b_id_farm The ID of the farm.
- * @returns The current sharings, with the name and slug of the organization.
+ * @returns The current sharings, with the name, slug, logo and verification of the organization.
  */
 export async function listReportSharings(
   fdm: FdmType,
@@ -504,7 +504,10 @@ export async function listReportSharings(
         b_id_organization: schema.reportSharing.b_id_organization,
         organization_name: authNSchema.organization.name,
         organization_slug: authNSchema.organization.slug,
+        organization_logo: authNSchema.organization.logo,
+        organization_is_verified: authNSchema.organization.isVerified,
         b_sharing_date: schema.reportSharing.b_sharing_date,
+        b_id_request: schema.reportSharing.b_id_request,
       })
       .from(schema.reportSharing)
       .innerJoin(
@@ -524,7 +527,15 @@ export async function listReportSharings(
       .orderBy(desc(schema.reportSharing.b_sharing_date))
     // A current sharing always has its report: deleting a shared report is refused
     return rows.flatMap((row) =>
-      row.b_id_report ? [{ ...row, b_id_report: row.b_id_report }] : [],
+      row.b_id_report
+        ? [
+            {
+              ...row,
+              b_id_report: row.b_id_report,
+              organization_is_verified: row.organization_is_verified ?? false,
+            },
+          ]
+        : [],
     )
   } catch (err) {
     throw handleError(err, "Exception for listReportSharings", { principal_id, b_id_farm })

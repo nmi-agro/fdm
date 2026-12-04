@@ -357,7 +357,7 @@ export async function action({ params, request }: Route.ActionArgs) {
       return dataWithSuccess(null, {
         message:
           acceptedFarmRoles.length === 0
-            ? "Bedrijven kunnen je organisatie geen toegang meer geven."
+            ? "Bedrijven kunnen uw organisatie geen toegang meer geven."
             : "De toegang van bedrijven is bijgewerkt.",
       })
     }
