@@ -96,8 +96,8 @@ function withoutNulls<T extends Record<string, unknown>>(record: T): Partial<T> 
  * Not every argument that fdm-core needs is in the steps:
  *
  * - The catalogue steps have no arguments. They enable the `brp` cultivation, `baat`
- *   fertilizer, `bln` measure and `rvo` animal category catalogues on every farm of the import,
- *   wherever the step is placed relative to the `addFarm` steps.
+ *   fertilizer, `bln` measure and `rvo` animal category catalogues on every farm of the import as
+ *   the farm is added, wherever the catalogue step is placed in the steps.
  * - A fertilizer application picks its fertilizer once per farm, without amount or date, then
  *   applies it.
  * - A harvest of a cultivation that is harvested once first removes the harvest that fdm-core
@@ -142,20 +142,30 @@ async function runImportStepsInTransaction(
   const fertilizers = new Map<string, string>()
   /** Ids of the new farms, in the order they were added. */
   const farmIds: string[] = []
-  /** The catalogue steps that were run, each of which applies to every farm of the import. */
-  const catalogues = new Map<ImportFarmStep["functionName"], (b_id_farm: string) => Promise<void>>()
+
+  /** How each catalogue step, which has no arguments, enables its catalogue on a farm. */
+  const enablers = {
+    enableCultivationCatalogue: (b_id_farm: string) =>
+      enableCultivationCatalogue(fdm, principal_id, b_id_farm, CULTIVATION_CATALOGUE),
+    enableFertilizerCatalogue: (b_id_farm: string) =>
+      enableFertilizerCatalogue(fdm, principal_id, b_id_farm, FERTILIZER_CATALOGUE),
+    enableMeasureCatalogue: (b_id_farm: string) =>
+      enableMeasureCatalogue(fdm, principal_id, b_id_farm, MEASURE_CATALOGUE),
+    enableAnimalCategoryCatalogue: (b_id_farm: string) =>
+      enableAnimalCategoryCatalogue(fdm, principal_id, b_id_farm, ANIMAL_CATEGORY_CATALOGUE),
+  } satisfies Partial<Record<ImportFarmStep["functionName"], (b_id_farm: string) => Promise<void>>>
 
   /**
-   * Runs a catalogue step, which has no arguments, for the farms added so far. Farms added later
-   * get the catalogue when they are added. A catalogue step given twice only runs once.
+   * The catalogues of the catalogue steps that will run. They are collected before any step runs
+   * and enabled on each farm as it is added, so a step that needs a catalogue (a measure, for
+   * example) finds it enabled wherever the catalogue step is placed. As a set, a catalogue step
+   * given twice enables its catalogue only once per farm.
    */
-  async function enableForAllFarms(
-    functionName: ImportFarmStep["functionName"],
-    enable: (b_id_farm: string) => Promise<void>,
-  ): Promise<void> {
-    if (catalogues.has(functionName)) return
-    catalogues.set(functionName, enable)
-    for (const b_id_farm of farmIds) await enable(b_id_farm)
+  const catalogues = new Set<keyof typeof enablers>()
+  for (const step of steps) {
+    if (step.status !== "invalid" && step.functionName in enablers) {
+      catalogues.add(step.functionName as keyof typeof enablers)
+    }
   }
 
   async function run(step: ImportFarmStep): Promise<void> {
@@ -172,7 +182,7 @@ async function runImportStepsInTransaction(
         )
         farms.set(a.b_id_farm_source, b_id_farm)
         farmIds.push(b_id_farm)
-        for (const enable of catalogues.values()) await enable(b_id_farm)
+        for (const catalogue of catalogues) await enablers[catalogue](b_id_farm)
         return
       }
       case "addDerogation": {
@@ -186,24 +196,10 @@ async function runImportStepsInTransaction(
         return
       }
       case "enableCultivationCatalogue":
-        await enableForAllFarms(step.functionName, (b_id_farm) =>
-          enableCultivationCatalogue(fdm, principal_id, b_id_farm, CULTIVATION_CATALOGUE),
-        )
-        return
       case "enableFertilizerCatalogue":
-        await enableForAllFarms(step.functionName, (b_id_farm) =>
-          enableFertilizerCatalogue(fdm, principal_id, b_id_farm, FERTILIZER_CATALOGUE),
-        )
-        return
       case "enableMeasureCatalogue":
-        await enableForAllFarms(step.functionName, (b_id_farm) =>
-          enableMeasureCatalogue(fdm, principal_id, b_id_farm, MEASURE_CATALOGUE),
-        )
-        return
       case "enableAnimalCategoryCatalogue":
-        await enableForAllFarms(step.functionName, (b_id_farm) =>
-          enableAnimalCategoryCatalogue(fdm, principal_id, b_id_farm, ANIMAL_CATEGORY_CATALOGUE),
-        )
+        // Already enabled on every farm when it was added, see `catalogues`.
         return
       case "addField": {
         const a = step.arguments
@@ -358,6 +354,10 @@ async function runImportStepsInTransaction(
         return
       }
     }
+
+    // Every step type returns above; tsc reports a step type that is not handled here.
+    const unhandled: never = step
+    throw new Error(`Unknown step ${(unhandled as ImportFarmStep).functionName}.`)
   }
 
   const results: ImportStepResult[] = []

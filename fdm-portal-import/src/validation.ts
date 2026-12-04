@@ -127,10 +127,12 @@ function mapSteps<N extends StepName>(
  *
  * Entries that fail validation become invalid and the parent ID is set to null. A field has no
  * nullable farm ID, so it only becomes invalid. Parents are judged on their status as given, so run
- * the other validations first: an invalid cultivation then invalidates its harvests too.
+ * the other validations first: an invalid cultivation then invalidates its harvests too. A grazing
+ * of a herd on a field of another farm becomes invalid with `field_of_other_farm` and keeps both
+ * ids.
  *
  * Warnings: `unknown_farm`, `invalid_farm`, `unknown_field`, `invalid_field`, `unknown_herd`,
- * `invalid_herd`, `invalid_cultivation`.
+ * `invalid_herd`, `invalid_cultivation`, `field_of_other_farm`.
  *
  * @param steps - Steps to validate.
  * @returns The steps, with the failing ones replaced by invalid copies.
@@ -140,6 +142,9 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
   const fields = new Map<string, StepStatus>()
   const cultivations = new Map<string, StepStatus>()
   const herds = new Map<string, StepStatus>()
+  // Farm of each field and herd, so a grazing can be checked to stay on one farm.
+  const fieldFarms = new Map<string, string>()
+  const herdFarms = new Map<string, string>()
 
   /**
    * Checks the link to a parent; returns the warning when the parent is missing or invalid. A link
@@ -178,6 +183,7 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
         const warning = check(step, farms, step.arguments.b_id_farm_source, "farm")
         if (warning) next = withIssue(step, "invalid", warning)
         fields.set(step.arguments.b_id_source, next.status)
+        fieldFarms.set(step.arguments.b_id_source, step.arguments.b_id_farm_source)
         break
       }
       case "addCultivation": {
@@ -215,6 +221,7 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
         const warning = check(step, farms, step.arguments.b_id_farm_source, "farm")
         if (warning) next = withIssue(step, "invalid", warning)
         herds.set(step.arguments.l_id_herd_source, next.status)
+        herdFarms.set(step.arguments.l_id_herd_source, step.arguments.b_id_farm_source)
         break
       }
       case "addGrazing": {
@@ -234,6 +241,17 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
             "invalid",
             herdWarning,
           )
+        }
+        // fdm-core refuses a herd grazing a field of another farm.
+        const { b_id_source, l_id_herd_source } = step.arguments
+        if (
+          !fieldWarning &&
+          !herdWarning &&
+          b_id_source !== null &&
+          l_id_herd_source !== null &&
+          fieldFarms.get(b_id_source) !== herdFarms.get(l_id_herd_source)
+        ) {
+          grazing = withIssue(grazing, "invalid", "field_of_other_farm")
         }
         next = grazing
         break

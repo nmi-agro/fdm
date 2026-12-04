@@ -245,7 +245,31 @@ describe("validateImportStepLinkage", () => {
     ]
 
     const once = validateImportStepLinkage(steps)
+    const expected = structuredClone(once)
 
+    expect(validateImportStepLinkage(once)).toEqual(expected)
+  })
+
+  it("should invalidate a grazing of a herd on a field of another farm and keep both ids", () => {
+    const steps = [
+      farm(),
+      step("addFarm", { b_id_farm_source: "farm2" }),
+      field(),
+      step("createHerdWithAnimals", {
+        l_id_herd_source: "herd2",
+        b_id_farm_source: "farm2",
+        l_id_category: "rvo_100",
+      }),
+      grazing({ l_id_herd_source: "herd2" }),
+    ]
+
+    const once = validateImportStepLinkage(steps)
+    const last = once[4] as StepOf<"addGrazing">
+
+    expect(once.slice(0, 4)).toEqual(steps.slice(0, 4))
+    expect(last.status).toBe("invalid")
+    expect(last.warnings).toEqual(["field_of_other_farm"])
+    expect(last.arguments).toMatchObject({ b_id_source: "field1", l_id_herd_source: "herd2" })
     expect(validateImportStepLinkage(once)).toEqual(once)
   })
 
@@ -498,14 +522,14 @@ describe("validateImportedHarvests", () => {
     expect(endOf(result)).toBe("2024-08-15")
   })
 
-  it("should end the cultivation on the date of its last harvest", () => {
+  it("should end the cultivation on the date of its last harvest step, not its latest date", () => {
     const [result] = validateImportedHarvests(
-      [once(), harvest(august), harvest({ b_id_harvesting_source: "h2" })],
+      [once(), harvest({ b_id_harvesting_source: "h2" }), harvest(august)],
       catalogue,
     )
 
-    expect(endOf(result)).toBe("2024-09-01")
-    expect(result.status).toBe("valid")
+    expect(endOf(result)).toBe("2024-08-15")
+    expect(result.status).toBe("corrected")
   })
 })
 
@@ -603,9 +627,15 @@ describe("validateImportedFertilizerApplications", () => {
 
   it("should be idempotent for a corrected amount", () => {
     const once = validateImportedFertilizerApplications(
-      [application({ p_id_catalogue: "slurry", p_app_amount_display: 123456.789 })],
+      [application({ p_id_catalogue: "fert_kg", p_app_amount_display: 123456.789 })],
       catalogue,
     )
+
+    expect(once[0].status).toBe("corrected")
+    expect((once[0] as StepOf<"addFertilizerApplication">).arguments.p_app_amount_display).toBe(
+      P_APP_AMOUNT_MAX,
+    )
+
     const twice = validateImportedFertilizerApplications(once, catalogue)
 
     expect(twice).toEqual(once)
@@ -774,11 +804,12 @@ describe("validateImportedMeasures", () => {
 
   it("should invalidate all measures of a conflict involving three measures", () => {
     const result = validateImportedMeasures(
-      [measure("a", "bln_BM1"), measure("b", "bln_BM2"), measure("c", "bln_BM3")],
+      // BM1 conflicts with BM2 (listed by BM1) and with BM4 (listed by BM4).
+      [measure("a", "bln_BM1"), measure("b", "bln_BM2"), measure("c", "bln_BM4")],
       catalogue,
     )
 
-    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid", "valid"])
+    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid", "invalid"])
   })
 
   it("should not let an already invalid measure conflict", () => {
@@ -1034,14 +1065,22 @@ describe("revalidateImportSteps", () => {
 })
 
 describe("validators: shared guarantees", () => {
-  const validators: [string, (steps: ImportFarmStep[]) => ImportFarmStep[], ImportFarmStep][] = [
+  // The third entry is a step that the validator rewrites, the fourth the warning it then adds;
+  // `null` for the harvest and linkage validators, whose rewrites have their own tests above.
+  const validators: [
+    string,
+    (steps: ImportFarmStep[]) => ImportFarmStep[],
+    ImportFarmStep,
+    string | null,
+  ][] = [
     [
       "validateImportedCultivations",
       (steps) =>
         validateImportedCultivations(steps, [
           { b_lu_catalogue: "nl_265", b_lu_ya: null, b_lu_harvestable: "once" },
         ]),
-      cultivation(),
+      cultivation({ b_lu_catalogue: "nl_0" }),
+      "unknown_cultivation",
     ],
     [
       "validateImportedFertilizerApplications",
@@ -1049,7 +1088,8 @@ describe("validators: shared guarantees", () => {
         validateImportedFertilizerApplications(steps, [
           { p_id_catalogue: "BAAT002", p_app_amount_unit: "kg/ha", p_density: null },
         ]),
-      application(),
+      application({ p_app_amount_display: 200000 }),
+      "invalid_amount",
     ],
     [
       "validateImportedHarvests",
@@ -1058,33 +1098,44 @@ describe("validators: shared guarantees", () => {
           { b_lu_catalogue: "nl_265", b_lu_ya: null, b_lu_harvestable: "once" },
         ]),
       cultivation(),
+      null,
     ],
     [
       "validateImportedMeasures",
       (steps) => validateImportedMeasures(steps, [{ m_id: "bln_BM1", m_conflicts: null }]),
-      measure("m", "bln_BM1"),
+      measure("m", "bln_BM99"),
+      "unknown_measure",
     ],
     [
       "validateImportedHerds",
       (steps) => validateImportedHerds(steps, [{ l_id_category: "rvo_100" }]),
-      herd("rvo_100"),
+      herd("rvo_999"),
+      "unknown_cattle_type",
     ],
     [
       "validateImportedSoilAnalyses",
       validateImportedSoilAnalyses,
-      soil(Object.fromEntries(REQUIRED_ESTIMATE_SOIL_PARAMETERS.map((k) => [k, 5]))),
+      soil({}),
+      "missing_soil_parameter",
     ],
-    ["validateImportStepLinkage", validateImportStepLinkage, cultivation()],
+    ["validateImportStepLinkage", validateImportStepLinkage, cultivation(), null],
   ]
 
-  it.each(validators)("%s should not change the steps it is given", (_name, validate, bad) => {
-    const steps = [farm(), field(), bad]
-    const copy = structuredClone(steps)
+  it.each(validators)(
+    "%s should not change the steps it is given",
+    (_name, validate, bad, warning) => {
+      const steps = [farm(), field(), bad]
+      const copy = structuredClone(steps)
 
-    validate(steps)
+      const result = validate(steps)
 
-    expect(steps).toEqual(copy)
-  })
+      if (warning !== null) {
+        expect(result[2].status).not.toBe("valid")
+        expect(result[2].warnings).toEqual([warning])
+      }
+      expect(steps).toEqual(copy)
+    },
+  )
 
   it.each(validators)(
     "%s should keep a step that is already invalid invalid",

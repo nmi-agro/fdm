@@ -10,6 +10,7 @@ import {
   getFertilizerApplications,
   getFertilizers,
   getFields,
+  getGrazingForHerd,
   getHarvests,
   getHerdsForFarm,
   getMeasures,
@@ -352,6 +353,49 @@ describe("runImportSteps", () => {
     expect(applications[0].p_app_method).toBe("broadcasting")
   })
 
+  it("should pick a fertilizer for each farm and apply the pick of the field's own farm", async () => {
+    const result = await runImportSteps(fdm, principal_id, [
+      farm(),
+      step("addFarm", { ...farm().arguments, b_id_farm_source: "farm2" }),
+      step("enableFertilizerCatalogue", null),
+      field("field1"),
+      step("addField", { ...field("field2").arguments, b_id_farm_source: "farm2" }),
+      application({ p_app_id_source: "a1", p_id_catalogue: "BAAT002" }),
+      application({ p_app_id_source: "a2", b_id_source: "field2", p_id_catalogue: "BAAT002" }),
+    ])
+
+    const picks = await Promise.all(
+      result.b_id_farms.map(async (b_id_farm) => {
+        const [fertilizer] = await getFertilizers(fdm, principal_id, b_id_farm)
+        const [f] = await getFields(fdm, principal_id, b_id_farm)
+        const [app] = await getFertilizerApplications(fdm, principal_id, f.b_id)
+        return { p_id: fertilizer.p_id, applied: app.p_id }
+      }),
+    )
+    expect(picks[0].p_id).not.toBe(picks[1].p_id)
+    for (const pick of picks) expect(pick.applied).toBe(pick.p_id)
+  })
+
+  it("should enable a catalogue before steps that need it, wherever its step is placed", async () => {
+    const result = await runImportSteps(fdm, principal_id, [
+      farm(),
+      field(),
+      step("addMeasure", {
+        m_id_source: "m1",
+        b_id_source: "field1",
+        m_id_catalogue: TEST_MEASURES[0].m_id,
+        m_start: "2024-01-01",
+        m_end: null,
+      }),
+      step("enableMeasureCatalogue", null),
+      step("enableMeasureCatalogue", null),
+    ])
+
+    expect(result.results.every((r) => r.outcome === "imported")).toBe(true)
+    const [f] = await getFields(fdm, principal_id, result.b_id_farms[0])
+    expect(await getMeasures(fdm, principal_id, f.b_id)).toHaveLength(1)
+  })
+
   it("should add measures with the start and end date of the measure", async () => {
     const measure = (id: string, catalogue: string, m_start: string, m_end: string | null) =>
       step("addMeasure", {
@@ -459,6 +503,15 @@ describe("runImportSteps", () => {
     const herds = await getHerdsForFarm(fdm, principal_id, result.b_id_farms[0])
     expect(herds).toHaveLength(1)
     expect(herds[0]).toMatchObject({ l_herd_name: "100 Koeien", l_id_category: "rvo_100" })
+    const [f] = await getFields(fdm, principal_id, result.b_id_farms[0])
+    const grazings = await getGrazingForHerd(fdm, principal_id, herds[0].l_id_herd)
+    expect(grazings).toHaveLength(1)
+    expect(grazings[0]).toMatchObject({
+      b_id: f.b_id,
+      l_id_herd: herds[0].l_id_herd,
+      l_grazing_start: new Date("2024-05-01"),
+      l_grazing_end: new Date("2024-06-01"),
+    })
   })
 
   it("should skip invalid steps and not import them", async () => {

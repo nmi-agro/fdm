@@ -647,8 +647,8 @@ jobs:
           flags: fdm-helpdesk
           token: ${{ secrets.CODECOV_TOKEN }}
   # Label of the container job for fdm-portal-import
-  test-import-export:
-    name: import-export
+  test-portal-import:
+    name: portal-import
     # Containers must run in Linux based operating systems
     runs-on: ubuntu-latest
     strategy:
