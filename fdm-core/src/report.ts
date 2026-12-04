@@ -5,7 +5,9 @@ import type { Report, ReportToAdd, ReportWithOutput } from "./report.types"
 import { checkPermission } from "./authorization"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
+import { lockFarmOf } from "./farm-scope"
 import { createId } from "./id"
+import { getCurrentSharings } from "./report-sharing"
 
 /** The columns of a report without its input and output. */
 const reportColumns = {
@@ -78,9 +80,11 @@ export async function getReports(
 }
 
 /**
- * Gets a report with its content (`b_report_output`), the JSON rendition of the report.
+ * Gets a report with its content (`b_report_output`), the JSON rendition of the report, and the
+ * name of its farm.
  *
- * The collected input the report was calculated from is never returned.
+ * The collected input the report was calculated from is never returned. An organization a report
+ * is shared with may read it, see {@link shareReport}.
  *
  * @param fdm The FDM instance providing the connection to the database.
  * @param principal_id The principal requesting the report. Needs read access to the report.
@@ -100,12 +104,14 @@ export async function getReport(
         ...reportColumns,
         b_report_output: schema.reports.b_report_output,
         ...reportEstablishingColumns,
+        b_name_farm: schema.farms.b_name_farm,
       })
       .from(schema.reports)
       .leftJoin(
         schema.reportEstablishing,
         eq(schema.reports.b_id_report, schema.reportEstablishing.b_id_report),
       )
+      .leftJoin(schema.farms, eq(schema.reportEstablishing.b_id_farm, schema.farms.b_id_farm))
       .where(eq(schema.reports.b_id_report, b_id_report))
       .limit(1)
 
@@ -167,7 +173,12 @@ export async function removeReport(
 ): Promise<void> {
   try {
     await fdm.transaction(async (tx) => {
+      // Sharing takes the farm lock too, so a report cannot be shared while it is removed
+      await lockFarmOf(tx, { b_id_report })
       await checkPermission(tx, "report", "write", b_id_report, principal_id, "removeReport")
+      if ((await getCurrentSharings(tx, { b_id_report })).length > 0) {
+        throw new Error("Report is shared; withdraw it first")
+      }
 
       // The establishing row refers to the report, so it goes first
       await tx

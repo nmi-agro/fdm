@@ -52,6 +52,8 @@ type Props<
   /** When true, values typed directly (not from dropdown) are accepted as-is (e.g. email addresses) */
   allowValuesOutsideList?: boolean
   disabled?: boolean
+  /** Accessible name of the search field, for when no visible label is linked to it */
+  label?: string
 }
 
 export function AutoComplete<
@@ -72,6 +74,7 @@ export function AutoComplete<
   className,
   allowValuesOutsideList = false,
   disabled = false,
+  label,
 }: Props<T, TFieldValues, TName>) {
   const fetcher = useFetcher<LookupItem<T>[]>()
   const [open, setOpen] = useState(false)
@@ -226,7 +229,7 @@ export function AutoComplete<
           openRef.current = value
         }}
       >
-        <Command shouldFilter={false} className="w-full">
+        <Command shouldFilter={false} label={label} className="w-full">
           <div ref={setAnchor} className="relative w-full">
             <CommandPrimitive.Input
               asChild

@@ -130,6 +130,37 @@ This schema holds the primary data related to farm operations.
 | **created**       | `timestamp with time zone` | Not Null                                                          | Timestamp when this record was created (default: now()).    |
 | **updated**       | `timestamp with time zone` |                                                                   | Timestamp when this record was last updated.                |
 
+#### **`reportSharing`**
+
+**Purpose**: Records that a farm shared a report with an organization. Together with it, the organization gets the `recipient` role on the report. The farm, report type, year and generation date are copied from the report, so the organization keeps an entry after the report is withdrawn and deleted.
+
+| Column                | Type                       | Constraints                                                   | Description                                                                      |
+| --------------------- | -------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| **b_id_sharing**      | `text`                     | Primary Key                                                   | Unique identifier of the sharing.                                                |
+| **b_id_report**       | `text`                     | Foreign Key (references `reports.b_id_report`, set null)      | The report; `null` once the report is deleted.                                   |
+| **b_id_farm**         | `text`                     | Not Null, Foreign Key (references `farms.b_id_farm`, cascade) | The farm that shared the report.                                                 |
+| **b_id_organization** | `text`                     | Not Null                                                      | The organization. Plain text, without a foreign key to `fdm-authn`.              |
+| **b_report_type**     | `text`                     | Not Null                                                      | Report type, copied from the report.                                             |
+| **b_report_year**     | `integer`                  | Not Null                                                      | Year of the report, copied from the report.                                      |
+| **b_report_date**     | `timestamp with time zone` | Not Null                                                      | When the report was generated: the date of the snapshot, copied from the report. |
+| **b_shared_by**       | `text`                     | Not Null                                                      | The user who shared the report.                                                  |
+| **b_sharing_date**    | `timestamp with time zone` | Not Null                                                      | When the report was shared (default: now()).                                     |
+| **created**           | `timestamp with time zone` | Not Null                                                      | Timestamp when this record was created (default: now()).                         |
+| **updated**           | `timestamp with time zone` |                                                               | Timestamp when this record was last updated.                                     |
+
+#### **`reportUnsharing`**
+
+**Purpose**: Records that a sharing ended: the farm withdrew the report, or shared a newer report of the same type and year in its place.
+
+| Column                 | Type                       | Constraints                                                                  | Description                                              |
+| ---------------------- | -------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------- |
+| **b_id_sharing**       | `text`                     | Primary Key, Foreign Key (references `report_sharing.b_id_sharing`, cascade) | The sharing that ended.                                  |
+| **b_unsharing_reason** | `b_unsharing_reason` enum  | Not Null                                                                     | `withdrawn` or `replaced`.                               |
+| **b_unshared_by**      | `text`                     | Not Null                                                                     | The user who withdrew or replaced the report.            |
+| **b_unsharing_date**   | `timestamp with time zone` | Not Null                                                                     | When the sharing ended (default: now()).                 |
+| **created**            | `timestamp with time zone` | Not Null                                                                     | Timestamp when this record was created (default: now()). |
+| **updated**            | `timestamp with time zone` |                                                                              | Timestamp when this record was last updated.             |
+
 #### **`farmGroups`**
 
 **Purpose**: A named grouping of farms within an organization. Groups organize overviews and act as a saved farm selection; they do not grant access to farms.

@@ -51,7 +51,7 @@ export async function loader({ params, request, url }: Route.LoaderArgs) {
         return data("Not Found", { status: 404 })
       }
       filePath = report.b_report_file_path
-      filename = await getReportFileName(session.principal_id, report, "pdf")
+      filename = getReportFileName(report, "pdf")
     }
 
     if (!filePath) {

@@ -302,8 +302,19 @@ async function resolve(
     const { b_id_group } = input as z.infer<typeof FarmGroupAggregationInputSchema>
     const group = await services.getFarmGroup(fdm, principal.effectivePrincipalId, b_id_group)
     if (!group) throw new ApiError(404, "not-found", `Farm group '${b_id_group}' not found.`)
+    // A group may hold farms that only shared a report with the organization; those have no
+    // live data to calculate with, as in the group overviews of the web app
+    const farmsOfOrganization = new Set(
+      await services.getFarmIdsOfOrganization(
+        fdm,
+        principal.effectivePrincipalId,
+        group.b_id_organization,
+      ),
+    )
     const farmIds = narrow(
-      getFarmIdsOfFarmGroupInYear(group, year),
+      getFarmIdsOfFarmGroupInYear(group, year).filter((b_id_farm) =>
+        farmsOfOrganization.has(b_id_farm),
+      ),
       requestedFarms(input),
       `the group in ${year}`,
     )

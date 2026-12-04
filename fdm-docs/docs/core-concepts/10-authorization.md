@@ -13,6 +13,7 @@ FDM's permission model is based on a combination of **resources**, **roles**, an
   - `owner` — Full control (read, write, list, share).
   - `advisor` — Can view and edit (read, write, list), but cannot share.
   - `researcher` — Read-only access.
+  - `recipient` — Reads one shared report and nothing else (see [Shared reports](#shared-reports)).
 - **Actions:** `read`, `write`, `list`, and `share`.
 
 ### Role–Action Matrix
@@ -25,6 +26,9 @@ FDM's permission model is based on a combination of **resources**, **roles**, an
 | harvesting             | read, write, list, **share** | read, write, list | read       |
 | soil_analysis          | read, write, list, **share** | read, write, list | read       |
 | fertilizer_application | read, write, list, **share** | read, write, list | read       |
+| report                 | read, write, list, **share** | read, write, list | read       |
+
+The `recipient` role only exists on a report and only allows `read`.
 
 ## How Access Control is Handled
 
@@ -48,6 +52,18 @@ farm
 ```
 
 When `checkPermission` is called, it constructs the full chain from the target resource up to `farm` and checks whether the principal holds a qualifying role on **any** resource in that chain. This means an `advisor` on a `farm` automatically has `write` access to all fields and cultivations within that farm.
+
+### Shared reports
+
+Roles are normally granted on a top-level resource such as a farm. Shared reports are the one exception: `shareReport` grants an organization the `recipient` role on the `report` resource itself, together with a `report_sharing` record, in one transaction. Because the chain of a report is `farm → report`, that role opens this report and nothing else: reading the farm, its fields or its other reports checks a chain without the report and is denied. `getReport` never returns the input a report was calculated from, so a recipient sees the content (PDF and JSON), the farm name and the farm ID only.
+
+- Only a principal with `share` on the farm (the owner) can share, and only with an organization. Members of the organization inherit the role, as with farm roles.
+- `withdrawReport` revokes the role and records a `report_unsharing` with reason `withdrawn`. `replaceSharedReport`, or sharing a newer report of the same type and year, ends the earlier sharing with reason `replaced`; an organization holds one current report per farm, type and year, and an older report is never shared in place of a newer one.
+- The sharing functions take the farm lock and check `share` on the report before they read it, so a principal without access cannot tell whether a report exists. A sharing with an organization that no longer exists does not count.
+- `removeReport` refuses a report that is shared now.
+- `grantRole` refuses the `recipient` role on any resource other than a report.
+
+The decision is recorded in `docs/adr/0001-roles-on-shared-reports.md` in the repository.
 
 ## Invitations
 

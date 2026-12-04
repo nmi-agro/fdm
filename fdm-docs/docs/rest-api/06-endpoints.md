@@ -364,7 +364,7 @@ New fields get estimated soil parameters after the import, so applying an import
 | `GET`    | `/api/reports/{b_id_report}/json` | Download the content as JSON                                                             |
 | `DELETE` | `/api/reports/{b_id_report}`      | Delete a report and its PDF                                                              |
 
-A report is a snapshot of a farm for one year. The only report type for now is the fertilizer plan (`fertilizer_plan`). A report is `expired` when the data of the farm or the calculation method changed since it was generated. The JSON follows the versioned schema of the report type (`b_report_schema_version`), exported as `getReportJsonSchema()` from `@nmi-agro/fdm-reports`; reports made before reports had JSON return 404 there. The list and the generation count in the `nmi` bucket.
+A report is a snapshot of a farm for one year. The only report type for now is the fertilizer plan (`fertilizer_plan`). A report is `expired` when the data of the farm or the calculation method changed since it was generated. The JSON follows the versioned schema of the report type (`b_report_schema_version`), exported as `getReportJsonSchema()` from `@nmi-agro/fdm-reports`; reports made before reports had JSON return 404 there. The list and the generation count in the `nmi` bucket. A report that the farm owner shared with an organization in the app cannot be deleted: `DELETE` returns `409` until the owner withdraws it. Sharing and reading shared reports are not available through the API yet.
 
 ---
 

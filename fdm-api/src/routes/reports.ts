@@ -202,12 +202,14 @@ const deleteReportRoute = createRoute({
   path: "/reports/{b_id_report}",
   tags: ["Reports"],
   summary: "Delete a report",
-  description: "Permanently deletes a report and its PDF.",
+  description:
+    "Permanently deletes a report and its PDF. A report that is shared with an organization cannot be deleted; the farm owner withdraws it in the app first.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   "x-badges": [{ name: "New", color: "#16a34a" }],
   request: { params: z.object({ b_id_report: ReportIdParamSchema }) },
   responses: {
     204: { description: "Report deleted." },
+    409: problemResponseDefinition("Conflict — the report is shared with an organization."),
     ...commonErrorResponses,
     503: fileUnavailable,
   },
@@ -378,12 +380,24 @@ export function registerReportRoutes(
         "File storage is not configured on this server.",
       )
     }
-    const fileError = await services.removeReportWithFile(
-      fdm,
-      principal.effectivePrincipalId,
-      report,
-      storage,
-    )
+    let fileError: unknown
+    try {
+      fileError = await services.removeReportWithFile(
+        fdm,
+        principal.effectivePrincipalId,
+        report,
+        storage,
+      )
+    } catch (err) {
+      if (getErrorMessages(err).includes("Report is shared; withdraw it first")) {
+        throw new ApiError(
+          409,
+          "conflict",
+          "The report is shared with an organization; the farm owner withdraws it first.",
+        )
+      }
+      throw err
+    }
     if (fileError) {
       // The report is deleted; only the file is left behind.
       console.warn(`[fdm-api] could not delete the PDF of report ${b_id_report}:`, fileError)

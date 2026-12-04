@@ -167,6 +167,15 @@ export {
 } from "./fertilizer"
 export { addReport, getReport, getReports, removeReport } from "./report"
 export type { Report, ReportToAdd, ReportWithOutput } from "./report.types"
+export {
+  getSharingNotification,
+  listReceivedReports,
+  listReportSharings,
+  replaceSharedReport,
+  shareReport,
+  withdrawReport,
+} from "./report-sharing"
+export type { ReceivedReport, ReportSharing, SharingNotification } from "./report-sharing.types"
 export type {
   BaseFertilizerApplication,
   Fertilizer,

@@ -47,6 +47,100 @@ export function getReportDownloadName(
 }
 
 /**
+ * The status of a report a farm shared with an organization, as the organization sees it:
+ * "Gedeeld", or "Ingetrokken op 2 apr. 2026" / "Vervangen op 2 apr. 2026" once it is no
+ * longer shared.
+ *
+ * @param report - The reason and date the sharing ended, if it did.
+ * @param reasonOptions - The labels of the reasons, `reportUnsharingReasonOptions` of fdm-core.
+ */
+export function getReceivedReportStatus(
+  report: { b_unsharing_reason: string | null; b_unsharing_date: Date | null },
+  reasonOptions: { value: string; label: string }[],
+): string {
+  if (report.b_unsharing_reason === null || report.b_unsharing_date === null) {
+    return "Gedeeld"
+  }
+  const label =
+    reasonOptions.find((option) => option.value === report.b_unsharing_reason)?.label ??
+    report.b_unsharing_reason
+  return `${label} op ${formatDate(report.b_unsharing_date, "PP", { locale: nl })}`
+}
+
+/**
+ * One line that sums up the reports of a farm that are shared now, e.g. "3 rapporten gedeeld
+ * met 2 organisaties", or `null` when nothing is shared.
+ */
+export function getSharingSummary(
+  sharings: { b_id_report: string; b_id_organization: string }[],
+): string | null {
+  if (sharings.length === 0) return null
+  const reports = new Set(sharings.map((sharing) => sharing.b_id_report)).size
+  const organizations = new Set(sharings.map((sharing) => sharing.b_id_organization)).size
+  return `${reports} ${reports === 1 ? "rapport" : "rapporten"} gedeeld met ${organizations} ${
+    organizations === 1 ? "organisatie" : "organisaties"
+  }`
+}
+
+/** An organization a report is shared with. */
+export type SharedWith = {
+  b_id_organization: string
+  organization_name: string
+  organization_slug: string
+}
+
+/**
+ * For each report of a farm: the organizations it is shared with now, and the organizations that
+ * hold an earlier report of the same type and year, which this report can replace ("Opnieuw
+ * delen").
+ *
+ * @param reports - The reports of the farm.
+ * @param sharings - The current sharings of the farm.
+ * @returns The sharings per report ID.
+ */
+export function getSharingsPerReport(
+  reports: {
+    b_id_report: string
+    b_report_type: string
+    b_report_year: number
+    b_report_date: Date
+  }[],
+  sharings: ({ b_id_report: string } & SharedWith)[],
+): Map<string, { sharedWith: SharedWith[]; replaces: SharedWith[] }> {
+  const byId = new Map(reports.map((report) => [report.b_id_report, report]))
+  const toSharedWith = ({
+    b_id_organization,
+    organization_name,
+    organization_slug,
+  }: SharedWith) => ({
+    b_id_organization,
+    organization_name,
+    organization_slug,
+  })
+
+  return new Map(
+    reports.map((report) => {
+      const sharedWith = sharings
+        .filter((sharing) => sharing.b_id_report === report.b_id_report)
+        .map(toSharedWith)
+      const replaces = sharings
+        .filter((sharing) => {
+          const shared = byId.get(sharing.b_id_report)
+          return (
+            shared !== undefined &&
+            shared.b_id_report !== report.b_id_report &&
+            shared.b_report_type === report.b_report_type &&
+            shared.b_report_year === report.b_report_year &&
+            shared.b_report_date.getTime() < report.b_report_date.getTime()
+          )
+        })
+        .map(toSharedWith)
+      return [report.b_id_report, { sharedWith, replaces }]
+    }),
+  )
+}
+
+/**
  * Human-readable title of a report, e.g. "Bemestingsplan teeltjaar 2026 - gegenereerd op
  * 12 mrt. 2026", used as the PDF viewer dialog title instead of the raw file name.
  */

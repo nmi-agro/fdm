@@ -40,6 +40,7 @@ export const SKIP: Record<string, string> = {
   "/farm/:b_id_farm/bemestingsplan/:p_id_plan":
     "redirects to a report, which the seed does not create",
   "/farm/:b_id_farm/reports/:b_id_report": "needs a report",
+  "/organization/:slug/reports/:b_id_report": "needs a report shared with the organization",
   "/organization/invitations/:invitation_id/respond": "needs an organization invitation",
   "/support/settings/agents/:agent_id": "needs a helpdesk agent",
   "/support/ticket/:ticket_id": "needs a helpdesk ticket",

@@ -44,6 +44,15 @@ A role on a farm also makes the organization responsible for the data it can see
 - An organization can also choose a default farm role (`defaultFarmRole`), which the app preselects when a farm invites the organization. It must be one of the accepted roles when both are set together; a default the organization no longer accepts is ignored. New organizations created in the app get `advisor`.
 - `getPrincipals` and `lookupPrincipal` return `acceptedFarmRoles` and `defaultFarmRole` for each principal. Users accept every role and have no default.
 
+## Received reports
+
+A farm owner can share a single report with an organization instead of giving it a farm role (see [Shared reports](./10-authorization.md#shared-reports)). The organization accepts reports whatever farm roles it accepts.
+
+- `listReceivedReports` lists, for members of the organization, the reports farms shared with it, newest first: the current ones with their `b_id_report`, and the withdrawn and replaced ones without it, with the reason and date. Each entry has the farm ID and name, the report type and year, and the date of the snapshot (`b_report_date`).
+- A farm that only shared a report does not appear in the organization's farm lists, balances or maps, because those read live farm data through farm roles.
+- `addFarmToGroup` also accepts a farm of which the organization holds a current report. The group grants nothing on the farm. When the farm withdraws its last report and the organization has no role on it either, the farm leaves the organization's groups on that date, and periods that had not started yet are removed. Calculations over a group (also in the REST API) leave such farms out.
+- `getSharingNotification` gives the user who shared a report the e-mail addresses of the owners and admins of the organization, so the app can tell them.
+
 ## User Management
 
 Organizations also provide a mechanism to manage users _within_ the organization. You can add users to an organization and assign them roles (e.g., `owner`, `admin`, `member`) that determine their level of administrative access and permissions within that organization itself. This, in conjunction with the organization's inherited roles on farms, collectively determines a user's overall access to data.

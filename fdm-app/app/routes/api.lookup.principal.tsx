@@ -63,9 +63,12 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
     })
 
     const valueSubscript = useEmail ? "email" : usePrincipalId ? "id" : "username"
+    // Reports are only shared with organizations, so their picker asks for organizations only
+    const onlyOrganizations = url.searchParams.get("type") === "organization"
 
     // Map the result to the format expected by AutoComplete
     const autocompletePrincipals: AutocompletePrincipal[] = principals
+      .filter((p) => !onlyOrganizations || p.type === "organization")
       .map((p): Omit<AutocompletePrincipal, "value"> & { value: string | null } => ({
         // Users are addressed by email (invitations reject usernames); this is the email the
         // searcher typed, so returning it reveals nothing new. Organizations use their slug.

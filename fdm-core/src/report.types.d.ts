@@ -11,14 +11,15 @@ export type Report = Omit<
   Omit<schema.reportEstablishingTypeSelect, "b_id_report" | "created" | "updated">
 
 /**
- * A report with its content (`b_report_output`), the JSON rendition of the report. The farm and
- * date may be unknown. The collected input is never included.
+ * A report with its content (`b_report_output`), the JSON rendition of the report, and the name
+ * of its farm. The farm and date may be unknown. The collected input is never included.
  */
 export type ReportWithOutput = Omit<
   schema.reportsTypeSelect,
   "b_report_input" | "created" | "updated"
 > & {
   b_id_farm: string | null
+  b_name_farm: string | null
   b_report_date: Date | null
 }
 

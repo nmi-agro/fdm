@@ -9,6 +9,7 @@ import type {
   Resource,
   ResourceBead,
   ResourceChain,
+  ReportRole,
   ResourceId,
   Role,
 } from "./authorization.types"
@@ -176,6 +177,11 @@ export const permissions: Permission[] = [
   {
     resource: "report",
     role: "researcher",
+    action: ["read"],
+  },
+  {
+    resource: "report",
+    role: "recipient",
     action: ["read"],
   },
   {
@@ -663,7 +669,7 @@ export async function getRolesOfPrincipalForResources(
  *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param resource - The target resource type for which the role is being assigned.
- * @param role - The role to be granted.
+ * @param role - The role to be granted. `recipient` is only granted on a report, see {@link ReportRole}.
  * @param resource_id - The identifier of the resource.
  * @param target_id - The identifier of the principal receiving the role.
  *
@@ -672,7 +678,7 @@ export async function getRolesOfPrincipalForResources(
 export async function grantRole(
   fdm: FdmType,
   resource: Resource,
-  role: Role,
+  role: Role | ReportRole,
   resource_id: ResourceId,
   target_id: string,
 ): Promise<void> {
@@ -682,10 +688,15 @@ export async function grantRole(
       if (!resources.includes(resource)) {
         throw new Error("Invalid resource")
       }
-      if (!roles.includes(role)) {
+      if (role === "recipient") {
+        // A recipient may read one report; on any other resource it would read farm data
+        if (resource !== "report") {
+          throw new Error("The recipient role can only be granted on a report")
+        }
+      } else if (!roles.includes(role)) {
         throw new Error("Invalid role")
       }
-      if (resource === "farm") {
+      if (resource === "farm" && role !== "recipient") {
         await assertFarmRoleAccepted(tx, target_id, role)
       }
 
@@ -1014,7 +1025,7 @@ export async function listPrincipalsForResource(
  * @param resource - The resource associated with the action.
  * @returns An array of roles permitted to perform the specified action on the resource.
  */
-function getRolesForAction(action: Action, resource: Resource): Role[] {
+function getRolesForAction(action: Action, resource: Resource): (Role | ReportRole)[] {
   const roles = permissions.filter((permission) => {
     return permission.resource === resource && permission.action.includes(action)
   })
