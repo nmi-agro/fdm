@@ -15,11 +15,14 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@nmi-agro/fdm-core", () => ({ getFields: mocks.getFields }))
+// The unit tests run without a build of the workspace packages; spans are not under test here
+vi.mock("@nmi-agro/fdm-otel", () => ({
+  ATTR: {},
+  withSpan: (_name: string, _attributes: unknown, fn: (span: unknown) => unknown) =>
+    fn({ setAttribute: () => undefined }),
+}))
 vi.mock("~/lib/fdm.server", () => ({ fdm: {} }))
 vi.mock("~/lib/error", () => ({ reportError: mocks.reportError }))
-vi.mock("~/lib/timing.server", () => ({
-  withTiming: (_id: string, _event: string, _props: unknown, fn: () => Promise<unknown>) => fn(),
-}))
 vi.mock("~/lib/nutrient-advice.server", () => ({
   startFarmNutrientAdviceCalculation: mocks.startFarmNutrientAdviceCalculation,
 }))

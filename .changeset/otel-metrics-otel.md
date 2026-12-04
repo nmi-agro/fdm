@@ -1,0 +1,5 @@
+---
+"@nmi-agro/fdm-otel": minor
+---
+
+`initTelemetry` can also send OpenTelemetry metrics over OTLP/HTTP (protobuf), to the sink set in `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` (or `OTEL_EXPORTER_OTLP_ENDPOINT` with `/v1/metrics` added), every `OTEL_METRIC_EXPORT_INTERVAL` ms (default 60 s). Traces and metrics are independent; `OTEL_TRACES_EXPORTER=none` or `OTEL_METRICS_EXPORTER=none` turns one off. With metrics on, it records the duration of every postgres.js query and its wait for a connection, the duration of outgoing `fetch` calls, and the event loop, heap and garbage collection of Node.js; the React Router instrumentation records the duration and query count of each request per route. Metrics are recorded for every request, also when its trace is not sampled. Only attributes in the new `METRIC_ATTRIBUTES` allowlist are exported, which holds no user, session or farm ids. New: `createHistogram`, `recordRequestMetrics`, `metricHttpMethod`, `errorTypeOf`, and `tracing` and `metrics` on the returned `Telemetry`.

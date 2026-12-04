@@ -140,6 +140,18 @@ describe("Principals", () => {
       )
     })
 
+    it("uses the first letter of the e-mail address as initials for a user without a name", async () => {
+      const id = createId()
+      await fdm.insert(authNSchema.user).values({
+        id,
+        name: "",
+        email: `nameless-${id.toLowerCase()}@example.com`,
+      })
+
+      const principal = await getPrincipal(fdm, id)
+      expect(principal?.initials).toBe("N")
+    })
+
     it("should retrieve user details even when image is null", async () => {
       // Update user to have null image
       await fdm

@@ -101,6 +101,9 @@ if (posthogConfig) {
       persistence:
         useCookieConsentStore.getState().consent === "yes" ? "localStorage+cookie" : "memory",
       before_send: maskPostHogSecrets,
+      // Send the PostHog session id on the app's own requests, so that server traces link to
+      // the session replay
+      tracing_headers: [window.location.hostname],
       bootstrap: {
         featureFlags: {
           gerrit: true,
