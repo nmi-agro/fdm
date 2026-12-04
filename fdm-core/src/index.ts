@@ -99,8 +99,10 @@ export {
 } from "./db/schema"
 export {
   createDataRequest,
+  declineDataRequest,
   getDataRequest,
   getDataRequestForFarm,
+  getDataRequestNotification,
   getLimitedReportTypesForFarm,
   joinDataRequest,
   leaveDataRequest,
@@ -117,6 +119,7 @@ export type {
   DataRequestDefinition,
   DataRequestEligibility,
   DataRequestForFarm,
+  DataRequestNotification,
   DataRequestOrganization,
   DataRequestParticipant,
   DataRequestParticipation,

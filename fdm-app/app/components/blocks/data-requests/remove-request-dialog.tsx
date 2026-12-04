@@ -72,10 +72,10 @@ export function RemoveRequestDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Uitvraag "{title}" verwijderen?</AlertDialogTitle>
           <AlertDialogDescription>
-            De uitvraag en de deelnames van bedrijven verdwijnen. Je organisatie kan de ingediende
+            De uitvraag en de deelnames van bedrijven verdwijnen. Uw organisatie kan de ingediende
             rapporten daarna niet meer openen; ze blijven bij Rapporten staan als "Uitvraag
-            verwijderd", zonder inhoud. De bedrijven houden hun rapporten. Dit kun je niet ongedaan
-            maken.
+            verwijderd", zonder inhoud. De bedrijven houden hun rapporten en de eigenaren van de
+            deelnemende bedrijven krijgen een e-mail. Dit kunt u niet ongedaan maken.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

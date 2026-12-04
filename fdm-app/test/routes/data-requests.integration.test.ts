@@ -9,6 +9,8 @@ import { sql } from "drizzle-orm"
 import { randomUUID } from "node:crypto"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { auth } from "~/lib/auth.server"
+import { countRequestsNeedingAttention } from "~/lib/data-request.server"
+import { sendEmail } from "~/lib/email.server"
 import { fdm } from "~/lib/fdm.server"
 import { loader as downloadLoader } from "~/routes/api.organization.$slug.requests.$b_id_request.download[.]json"
 import { loader as farmReportsLoader } from "~/routes/farm.$b_id_farm.reports"
@@ -35,6 +37,12 @@ import {
   TEST_ORIGIN,
 } from "../helpers"
 import { signInAs } from "../session"
+
+// The e-mails to farm owners are recorded instead of sent
+vi.mock("~/lib/email.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/email.server")>()),
+  sendEmail: vi.fn(async () => {}),
+}))
 
 // These routes type their arguments with the generated route types
 const loaderArgs = (...args: Parameters<typeof baseLoaderArgs>) => baseLoaderArgs(...args) as never
@@ -199,6 +207,28 @@ describe("taking part as a farm", () => {
     expect(invitation).toMatchObject({ status: 302, location: farmRequestPath() })
   })
 
+  it("lets the farm owner decline the request, which then no longer counts as new", async () => {
+    signInAs(farmer.user)
+    const params = { b_id_farm: farmer.ids.farm, b_id_request }
+    const declined = await runRoute(() =>
+      farmRequestAction(actionArgs(farmRequestPath(), params, { intent: "decline" })),
+    )
+    expect(declined.status).toBe(200)
+    await expect(countRequestsNeedingAttention(farmer.user.id, farmer.ids.farm)).resolves.toBe(0)
+
+    const reports = await runRoute(() =>
+      farmReportsLoader(
+        loaderArgs(`/farm/${farmer.ids.farm}/reports`, { b_id_farm: farmer.ids.farm }),
+      ),
+    )
+    const entry = (
+      reports.data as {
+        dataRequests: { b_id_request: string; b_request_declined: Date | null }[]
+      }
+    ).dataRequests.find((request) => request.b_id_request === b_id_request)
+    expect(entry?.b_request_declined).toBeInstanceOf(Date)
+  })
+
   it("lets the farm owner join and submit a report", async () => {
     signInAs(farmer.user)
     const params = { b_id_farm: farmer.ids.farm, b_id_request }
@@ -318,6 +348,7 @@ describe("a request only through the link, and deleting a request", () => {
 
   it("lets an admin delete a request; its submitted report is no longer readable", async () => {
     signInAs(admin.user)
+    vi.mocked(sendEmail).mockClear()
     const params = { slug: organization.slug, b_id_request }
     const removed = await runRoute(() =>
       requestAction(
@@ -325,6 +356,10 @@ describe("a request only through the link, and deleting a request", () => {
       ),
     )
     expect(removed).toMatchObject({ status: 302, location: requestsPath() })
+    // Only the owner of the participating farm hears of it
+    expect(vi.mocked(sendEmail).mock.calls.map(([email]) => [email.To, email.Tag])).toEqual([
+      [farmer.user.email, "data-request-removed"],
+    ])
 
     const gone = await runRoute(() =>
       requestLoader(loaderArgs(`${requestsPath()}/${b_id_request}`, params)),

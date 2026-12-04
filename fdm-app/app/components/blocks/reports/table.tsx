@@ -13,6 +13,16 @@ import type { ReportRowData } from "./columns"
 import { NewReportForm } from "./new-form"
 import { reportTableFeatures } from "./table-features"
 
+/**
+ * Columns left out on narrow screens, so the table fits a phone or a narrow window: the date
+ * (also in the document name) and the document link (the report can still be downloaded).
+ */
+function narrowHidden(columnId: string): string | undefined {
+  if (columnId === "b_report_date") return "hidden md:table-cell"
+  if (columnId === "document") return "hidden lg:table-cell"
+  return undefined
+}
+
 export function DataTable<TData extends ReportRowData>({
   data,
   columns,
@@ -97,7 +107,7 @@ export function DataTable<TData extends ReportRowData>({
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
                   return (
-                    <TableHead key={header.id}>
+                    <TableHead key={header.id} className={narrowHidden(header.column.id)}>
                       <FlexRender header={header} />
                     </TableHead>
                   )
@@ -110,7 +120,7 @@ export function DataTable<TData extends ReportRowData>({
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
                   {row.getAllCells().map((cell) => (
-                    <TableCell key={cell.id}>
+                    <TableCell key={cell.id} className={narrowHidden(cell.column.id)}>
                       <FlexRender cell={cell} />
                     </TableCell>
                   ))}

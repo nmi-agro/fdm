@@ -46,17 +46,22 @@ export function AcceptedFarmRolesFields({
   const [checkedRoles, setCheckedRoles] = useState<readonly string[]>(defaultRoles)
   const [chosenDefault, setChosenDefault] = useState<string | null>(defaultFarmRole)
   const defaultOptions = FARM_ROLES.filter((role) => checkedRoles.includes(role.value))
-  // A default only counts while its role is accepted; otherwise farms choose themselves
+  // A default only counts while its role is accepted; with one accepted role, that role is the
+  // default; otherwise farms choose themselves
   const effectiveDefault =
-    chosenDefault !== null && checkedRoles.includes(chosenDefault) ? chosenDefault : null
+    chosenDefault !== null && checkedRoles.includes(chosenDefault)
+      ? chosenDefault
+      : checkedRoles.length === 1
+        ? checkedRoles[0]
+        : null
 
   return (
     <FieldSet disabled={disabled} className="gap-4">
       <FieldLegend variant="label" className="mb-0">
-        Rollen die bedrijven je organisatie mogen geven
+        Rollen die bedrijven uw organisatie mogen geven
       </FieldLegend>
       <FieldDescription>
-        Zet je alle rollen uit, dan kunnen bedrijven je organisatie geen toegang geven.
+        Zet u alle rollen uit, dan kunnen bedrijven uw organisatie geen toegang geven.
       </FieldDescription>
       {FARM_ROLES.map((role) => (
         <Field key={role.value} orientation="horizontal">
@@ -103,8 +108,8 @@ export function AcceptedFarmRolesFields({
           </SelectContent>
         </Select>
         <FieldDescription>
-          Deze rol staat al gekozen als een bedrijf je organisatie toegang geeft. Het bedrijf kan
-          een andere rol kiezen die je organisatie aanneemt.
+          Deze rol staat al gekozen als een bedrijf uw organisatie toegang geeft. Het bedrijf kan
+          een andere rol kiezen die uw organisatie aanneemt.
         </FieldDescription>
       </Field>
       {children}

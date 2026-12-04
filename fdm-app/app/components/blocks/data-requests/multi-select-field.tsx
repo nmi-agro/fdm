@@ -26,6 +26,7 @@ export function MultiSelectField({
   placeholder,
   options,
   defaultValues,
+  onChange,
 }: {
   name: string
   label: string
@@ -33,6 +34,8 @@ export function MultiSelectField({
   placeholder: string
   options: Option[]
   defaultValues: string[] | null
+  /** Called with the chosen values when the choice changes. */
+  onChange?: (values: string[]) => void
 }) {
   const id = useId()
   const anchor = useComboboxAnchor()
@@ -52,7 +55,10 @@ export function MultiSelectField({
         autoHighlight
         items={options}
         value={selected}
-        onValueChange={(value: Option[]) => setSelected(value)}
+        onValueChange={(value: Option[]) => {
+          setSelected(value)
+          onChange?.(value.map((option) => option.value))
+        }}
       >
         <ComboboxChips ref={anchor}>
           <ComboboxValue>
@@ -66,6 +72,7 @@ export function MultiSelectField({
                 <ComboboxChipsInput
                   id={id}
                   placeholder={values.length === 0 ? placeholder : undefined}
+                  className="placeholder:text-muted-foreground"
                 />
               </>
             )}

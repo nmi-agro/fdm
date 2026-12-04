@@ -14,15 +14,23 @@ export type FarmDataRequest = {
   b_request_deadline: Date | null
   organization: DataRequestOrganization
   participation: DataRequestParticipation | null
+  /** When the farm said it does not take part, or `null`. */
+  b_request_declined: Date | null
 }
 
 /** How the farm takes part in a request, as a short status. */
 function ParticipationStatus({
   participation,
+  declined,
 }: {
   participation: DataRequestParticipation | null
+  declined: boolean
 }) {
-  if (!participation) return <Badge>Nieuw</Badge>
+  if (!participation && declined) {
+    return <span className="text-muted-foreground text-sm">U neemt niet deel</span>
+  }
+  // The two states that ask the farm to act share one quiet emphasis
+  if (!participation) return <Badge variant="secondary">Nieuw</Badge>
   if (!participation.active) {
     return <span className="text-muted-foreground text-sm">Deelname beëindigd</span>
   }
@@ -50,8 +58,9 @@ export function RequestOrganization({
 }
 
 /**
- * The data requests of a farm on its reports page: the ones it takes part in and the open ones it
- * fits. Each opens the page of the request, where the farm decides to take part and submits.
+ * The data requests of a farm on its reports page: the ones it takes part in, the open ones it
+ * fits, and last the ones it declined. Each opens the page of the request, where the farm decides
+ * to take part and submits.
  */
 export function FarmDataRequests({
   b_id_farm,
@@ -67,7 +76,8 @@ export function FarmDataRequests({
           Uitvragen
         </h2>
         <p className="text-muted-foreground text-sm">
-          Organisaties die om een rapport van uw bedrijf vragen. U beslist zelf of u deelneemt.
+          Organisaties die om een rapport van uw bedrijf vragen. Open een uitvraag om te zien wat er
+          gevraagd wordt; u beslist zelf of u deelneemt.
         </p>
       </div>
       <ul className="divide-y rounded-md border">
@@ -78,7 +88,7 @@ export function FarmDataRequests({
               className="hover:bg-muted/50 flex items-center gap-4 px-4 py-3"
             >
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="font-medium">{request.b_request_title}</p>
+                <p className="font-medium wrap-break-word">{request.b_request_title}</p>
                 <p className="text-muted-foreground flex text-sm">
                   <RequestOrganization organization={request.organization} />
                 </p>
@@ -91,8 +101,13 @@ export function FarmDataRequests({
                   )}
                 </p>
               </div>
-              <ParticipationStatus participation={request.participation} />
-              <ChevronRight className="text-muted-foreground h-4 w-4" aria-hidden="true" />
+              <span className="shrink-0">
+                <ParticipationStatus
+                  participation={request.participation}
+                  declined={request.b_request_declined !== null}
+                />
+              </span>
+              <ChevronRight className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden="true" />
             </NavLink>
           </li>
         ))}

@@ -622,7 +622,7 @@ export async function handleActionError(error: unknown) {
     ],
     [
       "The organization already has a data request for this report type in",
-      "Je organisatie heeft al een uitvraag voor dit soort rapport in een van deze jaren. Kies andere jaren of wijzig de bestaande uitvraag.",
+      "Uw organisatie heeft al een uitvraag voor dit soort rapport in een van deze jaren. Kies andere jaren of wijzig de bestaande uitvraag.",
     ],
     [
       "The end date of access must be after the deadline",

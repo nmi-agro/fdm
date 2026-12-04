@@ -65,7 +65,7 @@ Werk je met meerdere mensen aan meerdere bedrijven, bijvoorbeeld als adviesburea
 
 1. Ga via je naam onderaan de zijbalk naar **Organisaties** en klik op **Nieuwe organisatie**.
 2. Vul de **Naam organisatie**, een **Organisatie ID** (alleen kleine letters, cijfers en streepjes) en een korte **Beschrijving** in. Een logo is optioneel.
-3. Kies onder **Rollen die bedrijven je organisatie mogen geven** welke rollen je organisatie aanneemt, en bij **Standaardrol** welke rol al gekozen staat als een bedrijf je organisatie uitnodigt. Standaard staan **Adviseur** en **Onderzoeker** aan, **Eigenaar** uit, en is **Adviseur** de standaardrol; je kunt dit later aanpassen (zie [Welke rollen je organisatie aanneemt](#rollen-organisatie)).
+3. Kies onder **Rollen die bedrijven uw organisatie mogen geven** welke rollen je organisatie aanneemt, en bij **Standaardrol** welke rol al gekozen staat als een bedrijf je organisatie uitnodigt. Standaard staan **Adviseur** en **Onderzoeker** aan, **Eigenaar** uit, en is **Adviseur** de standaardrol; je kunt dit later aanpassen (zie [Welke rollen je organisatie aanneemt](#rollen-organisatie)).
 4. Klik op **Aanmaken**.
 5. Ga naar **Leden** en nodig collega's uit met hun e-mailadres en een rol: **Eigenaar**, **Beheerder** of **Lid**.
 
@@ -79,7 +79,7 @@ Met een rol bij een bedrijf ziet je organisatie alle gegevens van dat bedrijf, e
 
 1. Kies in de zijbalk je organisatie en ga naar **Instellingen**.
 2. Zet onder **Toegang van bedrijven** de rollen aan die je organisatie aanneemt. Zet je ze allemaal uit, dan kunnen bedrijven je organisatie geen toegang meer geven, maar wel rapporten met haar delen.
-3. Kies bij **Standaardrol** de rol die al gekozen staat als een bedrijf je organisatie uitnodigt. Het bedrijf kan nog een andere rol kiezen die je organisatie aanneemt.
+3. Kies bij **Standaardrol** de rol die al gekozen staat als een bedrijf je organisatie uitnodigt. Het bedrijf kan nog een andere rol kiezen die je organisatie aanneemt. Neemt je organisatie maar één rol aan, dan is dat de standaardrol.
 4. Klik op **Opslaan**.
 
 Rollen die je organisatie al heeft, blijven staan. De bedrijven waar je organisatie een rol heeft die ze niet meer aanneemt, staan onder de rollen. Wil je zo'n rol niet houden, klik dan op **Rol opgeven**; je organisatie ziet het bedrijf daarna niet meer. Is je organisatie de enige eigenaar van het bedrijf, dan kan dat niet. Je kunt de eigenaar van het bedrijf ook vragen je organisatie een andere rol te geven. Een uitnodiging voor een rol die je organisatie niet meer aanneemt, kun je niet accepteren.

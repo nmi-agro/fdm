@@ -3,7 +3,6 @@ import { useLoaderData } from "react-router"
 import { redirectWithSuccess } from "remix-toast"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { DataRequestForm } from "~/components/blocks/data-requests/request-form"
-import { FarmContent } from "~/components/blocks/farm/farm-content"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { getSession } from "~/lib/auth.server"
 import { getCalendarSelection } from "~/lib/calendar"
@@ -41,6 +40,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       reportTypeOptions,
       cultivationOptions,
       speciesOptions: getSpeciesOptions(),
+      // Computed on the server, so the page renders the same on the client
+      defaultYear: String(new Date().getFullYear()),
     }
   } catch (error) {
     throw handleLoaderError(error)
@@ -69,7 +70,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function NewDataRequest() {
-  const { organization, reportTypeOptions, cultivationOptions, speciesOptions } =
+  const { organization, reportTypeOptions, cultivationOptions, speciesOptions, defaultYear } =
     useLoaderData<typeof loader>()
 
   return (
@@ -78,17 +79,19 @@ export default function NewDataRequest() {
         title="Nieuwe uitvraag"
         description="Vraag bedrijven om een rapport. Bedrijven die bij de doelgroep horen, zien de uitvraag bij hun rapporten en kunnen deelnemen."
       />
-      <FarmContent>
-        <div className="max-w-3xl pb-6">
+      <div className="px-4 pb-6 md:px-8 md:pb-8">
+        <div className="max-w-3xl xl:max-w-6xl">
           <DataRequestForm
+            organizationName={organization.name}
             reportTypeOptions={reportTypeOptions}
             yearOptions={getCalendarSelection()}
+            defaultYear={defaultYear}
             cultivationOptions={cultivationOptions}
             speciesOptions={speciesOptions}
             cancelTo={`/organization/${organization.slug}/requests`}
           />
         </div>
-      </FarmContent>
+      </div>
     </div>
   )
 }

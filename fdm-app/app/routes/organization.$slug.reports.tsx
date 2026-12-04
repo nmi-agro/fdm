@@ -10,11 +10,10 @@ import { Braces, Download, Eye } from "lucide-react"
 import { useState } from "react"
 import { NavLink, Outlet, useLoaderData } from "react-router"
 import type { HelpHandle } from "~/lib/manual/help-targets"
-import { FarmContent } from "~/components/blocks/farm/farm-content"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { getReceivedReportStatus, getReportTypeLabel } from "~/components/blocks/reports/util"
 import { Badge } from "~/components/ui/badge"
-import { buttonVariants } from "~/components/ui/button"
+import { Button, buttonVariants } from "~/components/ui/button"
 import {
   Empty,
   EmptyContent,
@@ -137,17 +136,26 @@ export default function OrganizationReports() {
         title={`Rapporten van ${organization.name}`}
         description="Rapporten die bedrijven met deze organisatie hebben gedeeld. Een rapport is vastgelegd op de dag dat het bedrijf het maakte: latere wijzigingen op het bedrijf zijn er niet in te zien."
       />
-      <FarmContent>
+      <div className="px-4 pb-6 md:px-8 md:pb-8">
         {reports.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyTitle>Nog geen rapporten ontvangen</EmptyTitle>
               <EmptyDescription>
                 Een bedrijf deelt een rapport met deze organisatie vanuit zijn eigen pagina
-                Rapporten. Het verschijnt dan hier.
+                Rapporten. Wilt u rapporten van meer bedrijven verzamelen? Plaats dan een uitvraag:
+                bedrijven die deelnemen, dienen hun rapport in. Het verschijnt dan hier.
               </EmptyDescription>
             </EmptyHeader>
-            <EmptyContent />
+            <EmptyContent>
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={<NavLink to={`/organization/${organization.slug}/requests`} />}
+              >
+                <span>Naar Uitvragen</span>
+              </Button>
+            </EmptyContent>
           </Empty>
         ) : (
           <div className="space-y-4 pb-6">
@@ -231,7 +239,7 @@ export default function OrganizationReports() {
             </div>
           </div>
         )}
-      </FarmContent>
+      </div>
       {/* for the PDF viewer dialog */}
       <Outlet />
     </div>

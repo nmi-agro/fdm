@@ -113,6 +113,29 @@ export interface DataRequestForFarm {
   eligibility: DataRequestEligibility
   /** How the farm takes part, or `null` when it never did. */
   participation: DataRequestParticipation | null
+  /**
+   * When the farm said it does not take part ("Niet deelnemen"), or `null`. The farm can still
+   * take part later; the organization does not see it.
+   */
+  b_request_declined: Date | null
+}
+
+/**
+ * Who an organization tells about a change to a data request: the farms concerned, each with the
+ * e-mail addresses of its owners. Meant for sending messages; the organization does not see the
+ * addresses.
+ */
+export interface DataRequestNotification {
+  b_id_request: string
+  b_request_title: string
+  /** The name of the organization that placed the request. */
+  organization_name: string
+  farms: {
+    b_id_farm: string
+    b_name_farm: string | null
+    /** The e-mail addresses of the owners of the farm. */
+    recipients: string[]
+  }[]
 }
 
 /** A farm that takes part in a data request, as the organization sees it. */

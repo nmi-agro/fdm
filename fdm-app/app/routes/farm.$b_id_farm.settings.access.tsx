@@ -52,7 +52,7 @@ export const meta: MetaFunction = () => {
     { title: `Toegang - Instellingen - Bedrijf | ${clientConfig.name}` },
     {
       name: "description",
-      content: "Bekijk en bewerk de toegang tot je bedrijf.",
+      content: "Bekijk en bewerk de toegang tot uw bedrijf.",
     },
   ]
 }
@@ -119,24 +119,27 @@ export default function FarmSettingsAccessBlock() {
 
   return (
     <div className="grid gap-4 md:grid-cols-3">
-      {/* Shared reports give no access, so they are only summed up here and managed on "Rapporten" */}
-      {sharingSummary && (
-        <p className="text-muted-foreground text-sm md:col-span-3">
-          <span>{`Daarnaast heb je ${sharingSummary}. `}</span>
-          <NavLink
-            to={`/farm/${b_id_farm}/reports`}
-            className="text-foreground font-medium underline-offset-4 hover:underline"
-          >
-            Bekijk bij Rapporten
-          </NavLink>
-        </p>
-      )}
-      <AccessManagementCard
-        principals={principals}
-        hasSharePermission={hasSharePermission}
-        verificationProviders={verificationProviders}
-        farmName={farmName}
-      />
+      <div className="space-y-3 md:col-span-2">
+        <AccessManagementCard
+          principals={principals}
+          hasSharePermission={hasSharePermission}
+          verificationProviders={verificationProviders}
+          farmName={farmName}
+        />
+        {/* Shared reports give no access, so they follow the list of who has access and are
+            managed on "Rapporten" */}
+        {sharingSummary && (
+          <p className="text-muted-foreground px-1 text-sm">
+            <span>{`Daarnaast heeft u ${sharingSummary}. `}</span>
+            <NavLink
+              to={`/farm/${b_id_farm}/reports`}
+              className="text-foreground font-medium underline underline-offset-4"
+            >
+              Bekijk bij Rapporten
+            </NavLink>
+          </p>
+        )}
+      </div>
       <AccessInfoCard />
     </div>
   )

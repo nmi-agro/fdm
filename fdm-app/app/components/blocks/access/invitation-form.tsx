@@ -158,7 +158,7 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
               }
               return value.includes("@")
                 ? "Vul het volledige e-mailadres in."
-                : "Geen organisatie gevonden. Wil je een persoon toevoegen? Vul dan het volledige e-mailadres in."
+                : "Geen organisatie gevonden. Wilt u een persoon toevoegen? Vul dan het volledige e-mailadres in."
             }}
             placeholder="Vul een volledig e-mailadres of organisatienaam in"
             allowValuesOutsideList={true}
@@ -206,7 +206,7 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
         </fieldset>
         {acceptsNoRoles ? (
           <p key="reports-only" role="status" className="text-sm">
-            <span>Deze organisatie vraagt geen toegang tot je bedrijf, alleen rapporten. </span>
+            <span>Deze organisatie vraagt geen toegang tot uw bedrijf, alleen rapporten. </span>
             {b_id_farm && (
               <NavLink
                 to={`/farm/${b_id_farm}/reports`}
@@ -222,8 +222,8 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
           </p>
         ) : (
           <p key="hint" className="text-muted-foreground text-sm">
-            Personen voeg je toe met hun volledige e-mailadres, bijvoorbeeld naam@bedrijf.nl.
-            Organisaties kun je op naam zoeken.
+            Personen voegt u toe met hun volledige e-mailadres, bijvoorbeeld naam@bedrijf.nl.
+            Organisaties kunt u op naam zoeken.
           </p>
         )}
       </Form>

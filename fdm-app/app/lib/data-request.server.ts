@@ -1,18 +1,24 @@
 import type { MultiPolygon, Polygon } from "geojson"
 import {
   type DataRequestDefinition,
+  type DataRequestNotification,
   fdmSchema,
   getCultivationsFromCatalogues,
+  getDataRequestNotification,
   getPrincipal,
   getReport,
   isReportTypeAvailable,
   listDataRequestParticipants,
+  listDataRequestsForFarm,
 } from "@nmi-agro/fdm-core"
 import { reportTypes } from "@nmi-agro/fdm-reports"
 import { data } from "react-router"
 import { dataWithWarning } from "remix-toast"
 import { z } from "zod"
+import type { DataRequestUpdateKind } from "~/components/blocks/email/data-request-update"
 import { auth } from "~/lib/auth.server"
+import { renderDataRequestUpdateEmail, sendEmail } from "~/lib/email.server"
+import { reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { formText } from "~/lib/form"
 import { getOrganizationForGroups } from "~/lib/organization-groups.server"
@@ -237,4 +243,66 @@ export async function getSubmittedReportsForDownload(principal_id: string, b_id_
     }
   }
   return result
+}
+
+/**
+ * How many data requests ask for the attention of a farm: open requests it fits but has not
+ * answered, and requests it takes part in that changed since it accepted them. Shown as a count at
+ * "Rapporten"; a failure counts as none, so the sidebar never breaks on it.
+ */
+export async function countRequestsNeedingAttention(
+  principal_id: string,
+  b_id_farm: string,
+): Promise<number> {
+  try {
+    const { participating, open } = await listDataRequestsForFarm(fdm, principal_id, b_id_farm)
+    return (
+      open.length +
+      participating.filter((entry) => entry.participation?.active && entry.participation.changed)
+        .length
+    )
+  } catch (error) {
+    reportError(error, { scope: "loader" }, { b_id_farm })
+    return 0
+  }
+}
+
+/**
+ * The farms to tell about a change to a data request, with the e-mail addresses of their owners.
+ * Read it before deleting the request, then pass it to {@link notifyDataRequestFarms}. A failure
+ * is reported, not thrown: the change itself goes ahead.
+ *
+ * @param b_id_farm - Only this farm, when the organization ends its participation.
+ */
+export async function getDataRequestFarmsToNotify(
+  principal_id: string,
+  b_id_request: string,
+  b_id_farm?: string,
+): Promise<DataRequestNotification | null> {
+  try {
+    return await getDataRequestNotification(fdm, principal_id, b_id_request, b_id_farm)
+  } catch (error) {
+    reportError(error, { scope: "action" }, { b_id_request })
+    return null
+  }
+}
+
+/**
+ * E-mails the owners of the farms in a notification that the organization changed or deleted the
+ * data request, or ended their participation. A message that cannot be sent is reported, not thrown.
+ */
+export async function notifyDataRequestFarms(
+  notification: DataRequestNotification | null,
+  kind: DataRequestUpdateKind,
+): Promise<void> {
+  if (!notification) return
+  for (const farm of notification.farms) {
+    for (const recipient of farm.recipients) {
+      try {
+        await sendEmail(await renderDataRequestUpdateEmail(recipient, kind, farm, notification))
+      } catch (error) {
+        reportError(error, { scope: "action" }, { b_id_request: notification.b_id_request })
+      }
+    }
+  }
 }

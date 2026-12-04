@@ -692,6 +692,29 @@ export const dataRequestLeaving = fdmSchema.table(
 export type dataRequestLeavingTypeSelect = typeof dataRequestLeaving.$inferSelect
 export type dataRequestLeavingTypeInsert = typeof dataRequestLeaving.$inferInsert
 
+// A farm that says it does not take part in an open data request ("Niet deelnemen"), so the
+// request no longer asks for its attention. The organization does not see it, and the farm can
+// still take part later.
+export const dataRequestDeclining = fdmSchema.table(
+  "data_request_declining",
+  {
+    b_id_request: text()
+      .notNull()
+      .references(() => dataRequests.b_id_request, { onDelete: "cascade" }),
+    b_id_farm: text()
+      .notNull()
+      .references(() => farms.b_id_farm, { onDelete: "cascade" }),
+    b_request_declined: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    b_declined_by: text().notNull(), // Principal id of the farm owner who declined
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [primaryKey({ columns: [table.b_id_request, table.b_id_farm] })],
+)
+
+export type dataRequestDecliningTypeSelect = typeof dataRequestDeclining.$inferSelect
+export type dataRequestDecliningTypeInsert = typeof dataRequestDeclining.$inferInsert
+
 // Define cultivations table
 export const cultivations = fdmSchema.table(
   "cultivations",

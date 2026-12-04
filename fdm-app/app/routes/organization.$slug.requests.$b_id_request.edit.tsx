@@ -3,16 +3,18 @@ import { data, useLoaderData } from "react-router"
 import { redirectWithSuccess } from "remix-toast"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { DataRequestForm } from "~/components/blocks/data-requests/request-form"
-import { FarmContent } from "~/components/blocks/farm/farm-content"
+import { consentTermsChanged } from "~/components/blocks/data-requests/util"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { getSession } from "~/lib/auth.server"
 import { getCalendarSelection } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import {
   getCultivationOptions,
+  getDataRequestFarmsToNotify,
   getOrganizationToRequest,
   getRequestableReportTypes,
   getSpeciesOptions,
+  notifyDataRequestFarms,
   parseDataRequestForm,
 } from "~/lib/data-request.server"
 import { handleActionError, handleLoaderError, isToastResponse } from "~/lib/error"
@@ -66,12 +68,32 @@ export async function action({ request, params }: Route.ActionArgs) {
   try {
     const session = await getSession(request)
     const organization = await getOrganizationToRequest(request, params.slug, session.principal_id)
-    await getRequestToEdit(session.principal_id, params.b_id_request, organization.id)
+    const before = await getRequestToEdit(
+      session.principal_id,
+      params.b_id_request,
+      organization.id,
+    )
     const definition = await parseDataRequestForm(await request.formData())
     await updateDataRequest(fdm, session.principal_id, params.b_id_request, definition)
+    // Farms that take part hear of a change to what taking part means, not of a new title
+    const notify = consentTermsChanged(before, {
+      b_request_purpose: definition.b_request_purpose,
+      b_report_type: definition.b_report_type,
+      b_request_years: definition.b_request_years,
+      b_request_deadline: definition.b_request_deadline ?? null,
+      b_request_access_end: definition.b_request_access_end ?? null,
+    })
+    if (notify) {
+      await notifyDataRequestFarms(
+        await getDataRequestFarmsToNotify(session.principal_id, params.b_id_request),
+        "changed",
+      )
+    }
     return redirectWithSuccess(
       `/organization/${organization.slug}/requests/${params.b_id_request}`,
-      "De uitvraag is gewijzigd. Deelnemende bedrijven werken met de nieuwe versie zodra ze die accepteren.",
+      notify
+        ? "De uitvraag is gewijzigd. Deelnemende bedrijven krijgen een e-mail en werken met de nieuwe versie zodra ze die accepteren."
+        : "De uitvraag is gewijzigd. Deelnemende bedrijven werken met de nieuwe versie zodra ze die accepteren.",
     )
   } catch (error) {
     if (isToastResponse(error)) return error
@@ -87,20 +109,22 @@ export default function EditDataRequest() {
     <div>
       <FarmTitle
         title="Uitvraag wijzigen"
-        description="Een wijziging wordt een nieuwe versie. Bedrijven die deelnemen, zien de wijziging en werken ermee zodra ze haar accepteren; tot dan geldt de versie die ze accepteerden. Ingediende rapporten blijven gedeeld."
+        description="Een wijziging wordt een nieuwe versie. Bedrijven die deelnemen, zien de wijziging en werken ermee zodra ze haar accepteren; tot dan geldt de versie die ze accepteerden. Wijzigt u het doel, het rapport, de jaren of de datums, dan krijgen de eigenaren van deze bedrijven een e-mail. Ingediende rapporten blijven gedeeld."
       />
-      <FarmContent>
-        <div className="max-w-3xl pb-6">
+      <div className="px-4 pb-6 md:px-8 md:pb-8">
+        <div className="max-w-3xl xl:max-w-6xl">
           <DataRequestForm
             request={request}
+            organizationName={organization.name}
             reportTypeOptions={reportTypeOptions}
             yearOptions={getCalendarSelection()}
+            defaultYear={String(request.b_request_years[0])}
             cultivationOptions={cultivationOptions}
             speciesOptions={speciesOptions}
             cancelTo={`/organization/${organization.slug}/requests/${request.b_id_request}`}
           />
         </div>
-      </FarmContent>
+      </div>
     </div>
   )
 }

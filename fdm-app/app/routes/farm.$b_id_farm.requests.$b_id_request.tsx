@@ -1,6 +1,7 @@
 import {
   checkPermission,
   type DataRequestForFarm,
+  declineDataRequest,
   getDataRequestForFarm,
   getFarm,
   getFarms,
@@ -19,12 +20,16 @@ import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { RequestOrganization } from "~/components/blocks/data-requests/farm-requests"
 import { RequestSummary } from "~/components/blocks/data-requests/request-summary"
-import { formatShortDate, isRequestOpen } from "~/components/blocks/data-requests/util"
-import { FarmContent } from "~/components/blocks/farm/farm-content"
+import {
+  describeTermChanges,
+  formatShortDate,
+  isRequestOpen,
+  type TermChange,
+} from "~/components/blocks/data-requests/util"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
-import { getReportTypeLabel } from "~/components/blocks/reports/util"
+import { getReportTypeLabel, REPORT_TYPE_CONTENTS } from "~/components/blocks/reports/util"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { BreadcrumbItem, BreadcrumbLink, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
 import { Button } from "~/components/ui/button"
@@ -138,6 +143,19 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     )
 
     const region = entry.eligibility.region
+    // Why the farm no longer fits, for the criteria a farm may see (never the KvK list)
+    const missedCriteria = [
+      region && !region.fits ? "geen perceel in het gebied" : null,
+      entry.eligibility.cultivations && !entry.eligibility.cultivations.fits
+        ? "geen van de gevraagde gewassen"
+        : null,
+      entry.eligibility.croprotations && !entry.eligibility.croprotations.fits
+        ? "geen gewas uit de gevraagde gewasgroepen"
+        : null,
+      entry.eligibility.species && !entry.eligibility.species.fits
+        ? "geen dieren van de gevraagde soorten"
+        : null,
+    ].filter((reason): reason is string => reason !== null)
     return {
       b_id_farm,
       b_name_farm: farm.b_name_farm,
@@ -145,7 +163,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       request: entry.request,
       organization: entry.organization,
       participation: entry.participation,
+      declined: entry.b_request_declined,
       fits: entry.eligibility.fits,
+      missedCriteria,
       regionNote: region
         ? `${region.matchingFields} van de ${region.totalFields} percelen van uw bedrijf in de gevraagde jaren liggen in het gebied.`
         : undefined,
@@ -163,6 +183,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 const ActionSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("join") }),
   z.object({ intent: z.literal("leave") }),
+  z.object({ intent: z.literal("decline") }),
   z.object({
     intent: z.literal("submit"),
     year: z.coerce.number().int(),
@@ -186,6 +207,14 @@ export async function action({ request, params }: Route.ActionArgs) {
         entry.participation?.active
           ? "U werkt nu met de gewijzigde uitvraag."
           : `Uw bedrijf neemt deel. ${entry.organization.name} ziet nu de naam van uw bedrijf, en de rapporten die u indient.`,
+      )
+    }
+
+    if (formValues.intent === "decline") {
+      await declineDataRequest(fdm, session.principal_id, b_id_request, b_id_farm)
+      return dataWithSuccess(
+        null,
+        `U neemt niet deel. ${entry.organization.name} ziet dat niet, en de uitvraag vraagt niet langer uw aandacht. U kunt later alsnog deelnemen.`,
       )
     }
 
@@ -217,7 +246,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         if (!isGcsConfigured()) {
           return dataWithError(
             null,
-            "Het opslaan van rapporten is niet beschikbaar omdat Google Cloud Storage niet is geconfigureerd (GCS_BUCKET_NAME ontbreekt).",
+            "Rapporten genereren kan nu niet: de opslag voor rapporten is niet ingesteld. Neem contact op met Ondersteuning.",
           )
         }
         b_id_report = await establishReport({
@@ -282,10 +311,20 @@ export default function FarmDataRequestPage() {
       <div>
         <FarmTitle
           title={request.b_request_title}
-          description={`${organization.name} vraagt uw bedrijf om een rapport. U beslist zelf of u deelneemt en welk rapport u indient; de organisatie krijgt geen toegang tot uw bedrijf.`}
+          wrapTitle
+          description={`Een uitvraag is een verzoek van een organisatie om een rapport van uw bedrijf. ${organization.name} vraagt het u; u beslist zelf of u deelneemt en welk rapport u indient. De organisatie krijgt geen toegang tot uw bedrijf.`}
         />
-        <FarmContent>
-          <div className="grid gap-6 pb-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        {/* Aligned with the title above */}
+        <div className="space-y-6 px-4 pb-6 md:px-8 md:pb-8">
+          {/* A change waiting to be accepted leads, above what the request asks */}
+          {participation?.changed && active && (
+            <ChangedAlert
+              changes={describeTermChanges(participation.accepted, request, getReportTypeLabel)}
+              isOwner={loaderData.farmSharePermission}
+              missedCriteria={loaderData.fits ? null : loaderData.missedCriteria}
+            />
+          )}
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
             <Card>
               <CardHeader>
                 <CardTitle>Wat wordt gevraagd</CardTitle>
@@ -304,9 +343,6 @@ export default function FarmDataRequestPage() {
               </CardContent>
             </Card>
             <div className="space-y-6">
-              {participation?.changed && active && (
-                <ChangedAlert canAccept={loaderData.farmSharePermission && loaderData.fits} />
-              )}
               {active && participation ? (
                 <SubmissionsCard
                   b_id_farm={b_id_farm}
@@ -324,14 +360,17 @@ export default function FarmDataRequestPage() {
               ) : (
                 <JoinCard
                   organizationName={organization.name}
-                  canJoin={loaderData.farmSharePermission && open && loaderData.fits}
-                  leaved={participation?.b_request_leaved ?? null}
+                  isOwner={loaderData.farmSharePermission}
                   open={open}
+                  missedCriteria={loaderData.fits ? null : loaderData.missedCriteria}
+                  leaved={participation?.b_request_leaved ?? null}
+                  declined={participation ? null : loaderData.declined}
+                  reportNamesFarm={reportNamesFarm(request.b_report_type)}
                 />
               )}
             </div>
           </div>
-        </FarmContent>
+        </div>
       </div>
     </>
   )
@@ -364,17 +403,89 @@ function IntentButton({
   )
 }
 
-function ChangedAlert({ canAccept }: { canAccept: boolean }) {
+/** Whether a report of this type contains the name and KvK number of the farm. */
+function reportNamesFarm(b_report_type: string): boolean {
+  return REPORT_TYPE_CONTENTS[b_report_type]?.some((block) => block.id === "farm") ?? false
+}
+
+/** Why the farm does not fit the target group, as one sentence. */
+function notFitting(missedCriteria: string[]): string {
+  return missedCriteria.length > 0
+    ? `Uw bedrijf hoort niet bij de doelgroep: het heeft in de gevraagde jaren ${missedCriteria.join(" en ")}.`
+    : "Uw bedrijf hoort niet bij de doelgroep van deze uitvraag."
+}
+
+/**
+ * A request that changed since the farm accepted it: what changed in the terms ("Was" and
+ * "Wordt"), and accepting the change, or why the farm cannot.
+ */
+function ChangedAlert({
+  changes,
+  isOwner,
+  missedCriteria,
+}: {
+  changes: TermChange[]
+  isOwner: boolean
+  /** Why the farm no longer fits after the change; `null` when it fits. */
+  missedCriteria: string[] | null
+}) {
   return (
     <Alert className="border-amber-200 bg-amber-50 text-amber-900">
       <AlertCircle className="h-4 w-4 text-amber-900!" />
       <AlertTitle>De uitvraag is gewijzigd</AlertTitle>
       <AlertDescription className="space-y-3">
-        <p>
-          Deze pagina toont de uitvraag zoals ze nu is. Tot u de wijziging accepteert, dient u in
-          volgens de versie die u eerder accepteerde.
-        </p>
-        {canAccept && <IntentButton intent="join" label="Wijziging accepteren" />}
+        {changes.length > 0 ? (
+          // On a phone each change stacks, with "Was" and "Wordt" in the text instead of columns
+          <table className="w-full text-left text-sm max-sm:block">
+            <caption className="sr-only">Wat er is gewijzigd</caption>
+            <thead className="max-sm:hidden">
+              <tr className="text-amber-900/80">
+                <th scope="col" className="py-1 pr-3 font-medium">
+                  <span className="sr-only">Onderdeel</span>
+                </th>
+                <th scope="col" className="py-1 pr-3 font-medium">
+                  Was
+                </th>
+                <th scope="col" className="py-1 font-medium">
+                  Wordt
+                </th>
+              </tr>
+            </thead>
+            <tbody className="max-sm:block">
+              {changes.map((change) => (
+                <tr
+                  key={change.label}
+                  className="border-t border-amber-200 align-top max-sm:block max-sm:space-y-0.5 max-sm:py-2"
+                >
+                  <th scope="row" className="py-1.5 pr-3 font-medium max-sm:block max-sm:p-0">
+                    {change.label}
+                  </th>
+                  <td className="py-1.5 pr-3 max-sm:block max-sm:p-0">
+                    <span className="sm:hidden">Was: </span>
+                    <span>{change.before}</span>
+                  </td>
+                  <td className="py-1.5 font-medium max-sm:block max-sm:p-0">
+                    <span className="font-normal sm:hidden">Wordt: </span>
+                    <span>{change.after}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p>
+            Het rapport, de jaren, de deadline en het einde van de toegang bleven gelijk. Lees het
+            doel en de doelgroep na bij &quot;Wat wordt gevraagd&quot;.
+          </p>
+        )}
+        <p>Tot u de wijziging accepteert, dient u in volgens de versie die u eerder accepteerde.</p>
+        {missedCriteria !== null ? (
+          <p>{`${notFitting(missedCriteria)} Daarom kunt u de wijziging niet accepteren.`}</p>
+        ) : isOwner ? (
+          <IntentButton intent="join" label="Wijziging accepteren" />
+        ) : (
+          <p>Alleen de eigenaar van het bedrijf kan de wijziging accepteren.</p>
+        )}
       </AlertDescription>
     </Alert>
   )
@@ -382,40 +493,60 @@ function ChangedAlert({ canAccept }: { canAccept: boolean }) {
 
 function JoinCard({
   organizationName,
-  canJoin,
-  leaved,
+  isOwner,
   open,
+  missedCriteria,
+  leaved,
+  declined,
+  reportNamesFarm,
 }: {
   organizationName: string
-  canJoin: boolean
-  leaved: Date | null
+  isOwner: boolean
   open: boolean
+  /** Why the farm does not fit the target group; `null` when it fits. */
+  missedCriteria: string[] | null
+  leaved: Date | null
+  /** When the farm said it does not take part, for a request it never took part in. */
+  declined: Date | null
+  /** The report contains the name and KvK number of the farm. */
+  reportNamesFarm: boolean
 }) {
+  // The first reason that applies: a closed request, a farm outside the target group, or a user
+  // who is not the owner
+  const reason = !open
+    ? "De uitvraag is gesloten: deelnemen kan niet meer."
+    : missedCriteria !== null
+      ? `${notFitting(missedCriteria)} Daarom kunt u niet deelnemen.`
+      : !isOwner
+        ? "Alleen de eigenaar van het bedrijf kan deelnemen. Vraag de eigenaar om deel te nemen."
+        : null
   return (
     <Card>
       <CardHeader>
         <CardTitle>Deelnemen</CardTitle>
         <CardDescription>
           {leaved
-            ? `U beëindigde uw deelname op ${formatShortDate(leaved)}.`
-            : "Uw bedrijf neemt nog niet deel."}
+            ? `De deelname van uw bedrijf is beëindigd op ${formatShortDate(leaved)}.`
+            : declined
+              ? `U gaf op ${formatShortDate(declined)} aan niet deel te nemen. U kunt alsnog deelnemen zolang de uitvraag open is.`
+              : "Uw bedrijf neemt nog niet deel."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <p>
-          Neemt u deel, dan ziet {organizationName} de naam van uw bedrijf. Daarna dient u per jaar
-          een rapport in. De organisatie krijgt alleen die rapporten, zoals ze waren toen u ze
-          maakte, en geen toegang tot uw bedrijf. U kunt een rapport intrekken en uw deelname
-          beëindigen wanneer u wilt.
+        <p className="max-w-prose">
+          {`Neemt u deel, dan krijgt ${organizationName} de naam van uw bedrijf en het e-mailadres van de eigenaren, voor berichten over deze uitvraag. Daarna dient u per jaar een rapport in${reportNamesFarm ? ", met de naam en het KvK-nummer van uw bedrijf" : ""}. Verder krijgt de organisatie alleen die rapporten, zoals ze waren toen u ze maakte, en geen toegang tot uw bedrijf. U kunt een rapport intrekken en uw deelname beëindigen wanneer u wilt.`}
         </p>
-        {canJoin ? (
-          <IntentButton intent="join" label="Deelnemen" />
+        {reason === null ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <IntentButton intent="join" label="Deelnemen" />
+            {/* A request the farm never took part in can be set aside; the organization does
+                not see it */}
+            {!leaved && !declined && (
+              <IntentButton intent="decline" label="Niet deelnemen" variant="outline" />
+            )}
+          </div>
         ) : (
-          <p className="text-muted-foreground">
-            {open
-              ? "Alleen de eigenaar van het bedrijf kan deelnemen."
-              : "De uitvraag is gesloten: deelnemen kan niet meer."}
-          </p>
+          <p className="text-muted-foreground">{reason}</p>
         )}
       </CardContent>
     </Card>
@@ -451,9 +582,7 @@ function SubmissionsCard({
       <CardHeader>
         <CardTitle>Uw rapporten voor deze uitvraag</CardTitle>
         <CardDescription>
-          Uw bedrijf neemt deel sinds {formatShortDate(joined)}. Per jaar dient u één{" "}
-          {getReportTypeLabel(b_report_type).toLowerCase()} in. Dient u opnieuw in, dan vervangt het
-          nieuwe rapport het eerdere.
+          {`Uw bedrijf neemt deel sinds ${formatShortDate(joined)}. Per jaar dient u één ${getReportTypeLabel(b_report_type).toLowerCase()} in. Dient u opnieuw in, dan vervangt het nieuwe rapport het eerdere.${canSubmit && canGenerate ? ' Met "Genereren en indienen" maakt u eerst een nieuw rapport van uw gegevens van nu; dat kan een minuut duren.' : ""}`}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

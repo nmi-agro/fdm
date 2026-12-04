@@ -127,7 +127,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       reports: reportsExtended,
       reportTypeOptions: getGeneratableReportTypes(reportTypeLimits),
       limitedTypes: reportTypeLimits.limited,
-      dataRequests: [...dataRequests.participating, ...dataRequests.open].map((entry) => ({
+      // Declined requests last: they no longer ask for attention
+      dataRequests: [
+        ...dataRequests.participating,
+        ...dataRequests.open,
+        ...dataRequests.declined,
+      ].map((entry) => ({
         b_id_request: entry.request.b_id_request,
         b_request_title: entry.request.b_request_title,
         b_report_type: entry.request.b_report_type,
@@ -136,6 +141,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         b_request_access_end: entry.request.b_request_access_end,
         organization: entry.organization,
         participation: entry.participation,
+        b_request_declined: entry.b_request_declined,
       })),
       farmWritePermission: farmWritePermission,
       farmSharePermission: farmSharePermission,
@@ -226,7 +232,7 @@ export async function action({ params, request }: Route.ActionArgs) {
     if (!isGcsConfigured()) {
       return dataWithError(
         null,
-        "Het opslaan van rapporten is niet beschikbaar omdat Google Cloud Storage niet is geconfigureerd (GCS_BUCKET_NAME ontbreekt).",
+        "Rapporten genereren kan nu niet: de opslag voor rapporten is niet ingesteld. Neem contact op met Ondersteuning.",
       )
     }
 
@@ -299,10 +305,6 @@ export default function ReportsPage() {
     limitedTypes,
     dataRequests,
   } = useLoaderData<typeof loader>()
-  // A request the farm has not answered yet, or that changed, goes above the reports
-  const requestsNeedAttention = dataRequests.some(
-    ({ participation }) => !participation || (participation.active && participation.changed),
-  )
 
   return (
     <>
@@ -323,26 +325,30 @@ export default function ReportsPage() {
           title="Rapporten"
           description="Uw bedrijf per teeltjaar vastgelegd, zoals in het bemestingsplan, als PDF en JSON."
         />
-        <div className="space-y-6 p-6">
+        {/* Aligned with the title above */}
+        <div className="space-y-6 px-4 pb-6 md:px-8 md:pb-8">
           {!isGcsConfigured && (
             <Alert variant="default" className="border-amber-200 bg-amber-50 text-amber-800">
               <AlertCircle className="h-4 w-4 text-amber-800!" />
-              <AlertTitle>Opslag van rapporten niet beschikbaar</AlertTitle>
+              <AlertTitle>Rapporten genereren kan nu niet</AlertTitle>
               <AlertDescription>
-                Het genereren en opslaan van rapporten vereist Google Cloud Storage (GCS_BUCKET_NAME
-                ontbreekt).
+                De opslag voor rapporten is niet ingesteld. Bestaande rapporten kunt u wel bekijken.
+                Neem contact op met Ondersteuning als dit zo blijft.
               </AlertDescription>
             </Alert>
           )}
-          {requestsNeedAttention && (
+          {/* Always first, so a new or changed request is found in the same place */}
+          {dataRequests.length > 0 && (
             <FarmDataRequests b_id_farm={b_id_farm} requests={dataRequests} />
           )}
           {reports.length === 0 ? (
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>Er zijn nog geen rapporten gegenereerd voor dit bedrijf.</EmptyTitle>
+                <EmptyTitle>Nog geen rapporten</EmptyTitle>
                 <EmptyContent>
-                  Hieronder kunt u een nieuw rapport genereren per teeltjaar.
+                  {farmWritePermission && isGcsConfigured
+                    ? "Genereer een rapport per teeltjaar, bijvoorbeeld het bemestingsplan."
+                    : "Voor dit bedrijf is nog geen rapport gegenereerd."}
                 </EmptyContent>
               </EmptyHeader>
               {farmWritePermission && isGcsConfigured && (
@@ -362,9 +368,6 @@ export default function ReportsPage() {
               limitedTypes={limitedTypes}
               reportTypeOptions={reportTypeOptions}
             />
-          )}
-          {dataRequests.length > 0 && !requestsNeedAttention && (
-            <FarmDataRequests b_id_farm={b_id_farm} requests={dataRequests} />
           )}
         </div>
         {/* for the PDF viewer dialog */}

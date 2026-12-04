@@ -165,3 +165,78 @@ export function describeCriteria(
   }
   return lines
 }
+
+/** The terms of a data request a farm agrees to when it takes part. */
+export type RequestTerms = {
+  b_report_type: string
+  b_request_years: number[]
+  b_request_deadline: Date | null
+  b_request_access_end: Date | null
+}
+
+/** One changed term: its label and the old and new value, in Dutch. */
+export type TermChange = { label: string; before: string; after: string }
+
+function sameDate(a: Date | null, b: Date | null): boolean {
+  return (a?.getTime() ?? null) === (b?.getTime() ?? null)
+}
+
+/**
+ * The terms that differ between two versions of a data request, such as the version a farm
+ * accepted and the request as it is now ("Was" and "Wordt").
+ *
+ * @param reportTypeLabel - Turns a report type into its Dutch name.
+ */
+export function describeTermChanges(
+  before: RequestTerms,
+  after: RequestTerms,
+  reportTypeLabel: (b_report_type: string) => string,
+): TermChange[] {
+  const changes: TermChange[] = []
+  if (before.b_report_type !== after.b_report_type) {
+    changes.push({
+      label: "Rapport",
+      before: reportTypeLabel(before.b_report_type),
+      after: reportTypeLabel(after.b_report_type),
+    })
+  }
+  if (formatYears(before.b_request_years) !== formatYears(after.b_request_years)) {
+    changes.push({
+      label: "Jaren",
+      before: formatYears(before.b_request_years),
+      after: formatYears(after.b_request_years),
+    })
+  }
+  if (!sameDate(before.b_request_deadline, after.b_request_deadline)) {
+    const show = (date: Date | null) => (date ? formatShortDate(date) : "Geen")
+    changes.push({
+      label: "Deadline",
+      before: show(before.b_request_deadline),
+      after: show(after.b_request_deadline),
+    })
+  }
+  if (!sameDate(before.b_request_access_end, after.b_request_access_end)) {
+    const show = (date: Date | null) => (date ? formatShortDate(date) : "Geen einddatum")
+    changes.push({
+      label: "Einde van de toegang",
+      before: show(before.b_request_access_end),
+      after: show(after.b_request_access_end),
+    })
+  }
+  return changes
+}
+
+/**
+ * Whether a change to a data request touches what taking part means for a farm: the report, the
+ * years, the deadline, the end of access or the purpose. Farms that take part are told about such
+ * a change; a new title or target group alone is not worth a message.
+ */
+export function consentTermsChanged(
+  before: RequestTerms & { b_request_purpose: string },
+  after: RequestTerms & { b_request_purpose: string },
+): boolean {
+  return (
+    before.b_request_purpose.trim() !== after.b_request_purpose.trim() ||
+    describeTermChanges(before, after, (type) => type).length > 0
+  )
+}

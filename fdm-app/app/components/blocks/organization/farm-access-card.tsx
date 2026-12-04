@@ -54,7 +54,7 @@ function GiveUpRoleButton({ farm }: { farm: FarmWithUnacceptedRole }) {
         <AlertDialogHeader>
           <AlertDialogTitle>{`Rol bij ${farmName} opgeven?`}</AlertDialogTitle>
           <AlertDialogDescription>
-            {`Je organisatie verliest de rol ${roleLabel(farm.role)} en ziet ${farmName} niet meer. Wil je later weer toegang, dan moet de eigenaar je organisatie opnieuw uitnodigen.`}
+            {`Uw organisatie verliest de rol ${roleLabel(farm.role)} en ziet ${farmName} niet meer. Wilt u later weer toegang, dan moet de eigenaar uw organisatie opnieuw uitnodigen.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -100,8 +100,8 @@ export function FarmAccessCard({
         <CardHeader>
           <CardTitle>Toegang van bedrijven</CardTitle>
           <CardDescription>
-            Kies welke rollen je organisatie aanneemt als een bedrijf je organisatie toegang geeft.
-            Bestaande rollen blijven staan als je hier iets uitzet.
+            Kies welke rollen uw organisatie aanneemt als een bedrijf uw organisatie toegang geeft.
+            Bestaande rollen blijven staan als u hier iets uitzet.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -119,7 +119,7 @@ export function FarmAccessCard({
           </AcceptedFarmRolesFields>
           {farmsWithUnacceptedRole.length > 0 ? (
             <div className="space-y-2">
-              <p className="text-sm font-medium">Bedrijven met een rol die je niet meer aanneemt</p>
+              <p className="text-sm font-medium">Bedrijven met een rol die u niet meer aanneemt</p>
               <ul className="divide-y rounded-md border">
                 {farmsWithUnacceptedRole.map((farm) => (
                   <li
@@ -140,7 +140,7 @@ export function FarmAccessCard({
                 ))}
               </ul>
               <p className="text-muted-foreground text-sm">
-                Geef de rol op, of vraag de eigenaar van het bedrijf om je organisatie een andere
+                Geef de rol op, of vraag de eigenaar van het bedrijf om uw organisatie een andere
                 rol te geven.
               </p>
             </div>

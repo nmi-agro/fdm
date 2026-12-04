@@ -31,6 +31,7 @@ export function RequestSummary({
   labels,
   regionNote,
   audience = "organization",
+  preview = false,
 }: {
   request: RequestForSummary
   /** Names of the cultivations and animal species of the request, by code. */
@@ -39,13 +40,26 @@ export function RequestSummary({
   regionNote?: string
   /** Who reads the summary; see {@link describeCriteria}. */
   audience?: "organization" | "farm"
+  /** Shown next to the request form, which already shows the region: leaves out the map. */
+  preview?: boolean
 }) {
   const criteria = describeCriteria(request, labels, audience)
   return (
-    <div className="space-y-5">
-      <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[12rem_1fr]">
+    // Labels sit beside their values when the summary has the room, and above them in a narrow
+    // column, whatever the width of the window
+    <div className="@container/summary space-y-5">
+      <dl className="grid text-sm @md/summary:grid-cols-[10rem_1fr] @md/summary:gap-x-6 @md/summary:gap-y-3 [&>dd]:mt-0.5 [&>dd]:mb-3 @md/summary:[&>dd]:my-0 [&>dd:last-of-type]:mb-0">
         <dt className="text-muted-foreground">Doel</dt>
-        <dd className="whitespace-pre-line">{request.b_request_purpose}</dd>
+        {/* Empty only in the preview of a request that is being written */}
+        {request.b_request_purpose ? (
+          <dd key="purpose" className="whitespace-pre-line">
+            {request.b_request_purpose}
+          </dd>
+        ) : (
+          <dd key="no-purpose" className="text-muted-foreground">
+            Nog geen doel ingevuld
+          </dd>
+        )}
         <dt className="text-muted-foreground">Rapport</dt>
         <dd>{getReportTypeLabel(request.b_report_type)}</dd>
         <dt className="text-muted-foreground">Jaren</dt>
@@ -72,7 +86,7 @@ export function RequestSummary({
         )}
       </dl>
       <ReportContents b_report_type={request.b_report_type} />
-      {request.b_request_region && (
+      {request.b_request_region && !preview && (
         <div className="space-y-2">
           <h3 className="text-sm font-medium">Gebied</h3>
           {regionNote && <p className="text-muted-foreground text-sm">{regionNote}</p>}

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { describeCriteria, isRequestOpen, toRegionGeometry } from "./util"
+import {
+  consentTermsChanged,
+  describeCriteria,
+  describeTermChanges,
+  isRequestOpen,
+  toRegionGeometry,
+} from "./util"
 
 const ring = [
   [5.6, 51.9],
@@ -116,5 +122,63 @@ describe("isRequestOpen", () => {
     expect(isRequestOpen({ b_request_access_end: null }, now)).toBe(true)
     expect(isRequestOpen({ b_request_access_end: new Date("2026-07-01") }, now)).toBe(true)
     expect(isRequestOpen({ b_request_access_end: new Date("2026-05-01") }, now)).toBe(false)
+  })
+})
+
+describe("describeTermChanges", () => {
+  const terms = {
+    b_report_type: "fertilizer_plan",
+    b_request_years: [2025, 2026],
+    b_request_deadline: new Date(2026, 3, 1),
+    b_request_access_end: null,
+  }
+  const label = (type: string) => (type === "fertilizer_plan" ? "Bemestingsplan" : type)
+
+  it("lists nothing when the terms are the same, in any order of years", () => {
+    expect(describeTermChanges(terms, { ...terms, b_request_years: [2026, 2025] }, label)).toEqual(
+      [],
+    )
+  })
+
+  it("lists each changed term with its old and new value", () => {
+    expect(
+      describeTermChanges(
+        terms,
+        {
+          ...terms,
+          b_request_years: [2026],
+          b_request_deadline: null,
+          b_request_access_end: new Date(2027, 0, 1),
+        },
+        label,
+      ),
+    ).toEqual([
+      { label: "Jaren", before: "2025, 2026", after: "2026" },
+      { label: "Deadline", before: "1 apr. 2026", after: "Geen" },
+      { label: "Einde van de toegang", before: "Geen einddatum", after: "1 jan. 2027" },
+    ])
+  })
+})
+
+describe("consentTermsChanged", () => {
+  const request = {
+    b_request_purpose: "Monitoring",
+    b_report_type: "fertilizer_plan",
+    b_request_years: [2026],
+    b_request_deadline: null,
+    b_request_access_end: null,
+  }
+
+  it("ignores a change that does not touch the terms or the purpose", () => {
+    expect(consentTermsChanged(request, { ...request, b_request_purpose: " Monitoring " })).toBe(
+      false,
+    )
+  })
+
+  it("notices a new purpose or a later end of access", () => {
+    expect(consentTermsChanged(request, { ...request, b_request_purpose: "Onderzoek" })).toBe(true)
+    expect(
+      consentTermsChanged(request, { ...request, b_request_access_end: new Date(2027, 0, 1) }),
+    ).toBe(true)
   })
 })

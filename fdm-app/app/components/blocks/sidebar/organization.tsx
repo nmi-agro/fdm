@@ -125,10 +125,12 @@ export function SidebarOrganization({
                 render={
                   <NavLink to={organizationLink}>
                     <Building />
-                    <span className="truncate">{organizationLinkDisplay}</span>
+                    <span className="min-w-0 truncate" title={organizationLinkDisplay}>
+                      {organizationLinkDisplay}
+                    </span>
                     {organization.isVerified ? <VerifiedMark /> : null}
                     {organizationRole && (
-                      <Badge key={organizationRole} variant="outline" className="ml-auto">
+                      <Badge key={organizationRole} variant="outline" className="ml-auto shrink-0">
                         {
                           {
                             owner: "Eigenaar",

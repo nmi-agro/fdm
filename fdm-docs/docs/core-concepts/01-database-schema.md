@@ -213,6 +213,10 @@ This schema holds the primary data related to farm operations.
 
 **Purpose**: A farm takes part in a data request by accepting one of its versions (`data_request_joining`: `b_id_request`, `b_id_farm`, `b_id_request_version`, `b_request_joined`, `b_joined_by`), and stops taking part, ended by the farm or the organization (`data_request_leaving`: `b_id_request`, `b_id_farm`, `b_request_leaved`, `b_leaved_by`). Accepting a newer version is another joining event. Both have `created` and `updated`, and the request, farm and date as primary key.
 
+#### **`dataRequestDeclining`**
+
+**Purpose**: The farm owner records that the farm does not take part in a data request (`data_request_declining`: `b_id_request`, `b_id_farm`, `b_request_declined`, `b_declined_by`, `created`, `updated`). Only the farm sees it; the farm can still join later. The request and farm form the primary key, so a farm declines a request once.
+
 #### **`farmGroups`**
 
 **Purpose**: A named grouping of farms within an organization. Groups organize overviews and act as a saved farm selection; they do not grant access to farms.

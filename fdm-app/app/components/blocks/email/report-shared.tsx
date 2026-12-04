@@ -42,7 +42,7 @@ export const ReportSharedEmail = ({
       appBaseUrl={appBaseUrl}
       senderName={senderName}
       logoFileName={logoFileName}
-      reasonText={`Je ontvangt deze e-mail omdat je eigenaar of beheerder bent van ${organizationName} in ${appName}.`}
+      reasonText={`U ontvangt deze e-mail omdat u eigenaar of beheerder bent van ${organizationName} in ${appName}.`}
       preview={previewText}
       showFooter={false}
     >
