@@ -208,7 +208,11 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
             Deze organisatie vraagt geen toegang tot je bedrijf, alleen rapporten.
           </p>
         ) : roleOptions.length < FARM_ROLES.length ? (
-          <p key="limited-roles" role="status" className="text-muted-foreground text-sm">
+          <p
+            key={`limited-roles-${roleOptions.map((option) => option.value).join("-")}`}
+            role="status"
+            className="text-muted-foreground text-sm"
+          >
             {`Deze organisatie neemt alleen de ${roleOptions.length > 1 ? "rollen" : "rol"} ${roleOptions.map((option) => option.label).join(" en ")} aan.`}
           </p>
         ) : (
