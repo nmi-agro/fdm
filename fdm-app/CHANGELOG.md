@@ -1,5 +1,11 @@
 # Changelog fdm-app
 
+## 0.42.5
+
+### Patch Changes
+
+- [#1043](https://github.com/nmi-agro/fdm/pull/1043) [`3b6c7c6`](https://github.com/nmi-agro/fdm/commit/3b6c7c684f26b86c116986ac75f6a136493b47ca) Thanks [@SvenVw](https://github.com/SvenVw)! - Fix the row menu on the fields overview, which showed the error page when opened. Dropdown menu labels are now placed inside a menu group, as Base UI requires; this also fixes the column pickers of the nutrient advice overview and the bulk fertilizer application table, and the sort and tag menus in the helpdesk.
+
 ## 0.42.4
 
 ### Patch Changes
