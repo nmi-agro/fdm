@@ -99,13 +99,13 @@ export function calculateNitrogenBalanceField(
         fixation: { total: 0, cultivations: [] },
         deposition: { total: 0 },
         mineralisation: { total: 0 },
-        grazing: { total: 0, planned: 0, grazings: [] },
+        grazing: { total: 0, grazings: [] },
       },
       removal: {
         total: 0,
         harvests: { total: 0, harvests: [] },
         residues: { total: 0, cultivations: [] },
-        grazing: { total: 0, planned: 0, grazings: [] },
+        grazing: { total: 0, grazings: [] },
       },
       emission: {
         total: 0,
@@ -119,7 +119,7 @@ export function calculateNitrogenBalanceField(
             other: { total: 0, applications: [] },
           },
           residues: { total: 0, cultivations: [] },
-          grazing: { total: 0, planned: 0, grazings: [] },
+          grazing: { total: 0, grazings: [] },
         },
         nitrate: { total: 0 },
         nitrous_oxide: convertDecimalToNumberRecursive(

@@ -134,7 +134,6 @@ describe("calculateNitrogenBalanceField with grazing", () => {
         animalCounts: [{ start: new Date("2025-01-01"), count: 50 }],
       },
     ],
-    today: new Date("2025-12-31"),
   }
   const input: NitrogenBalanceFieldInput = {
     fieldInput: {
@@ -201,16 +200,12 @@ describe("calculateNitrogenBalanceField with grazing", () => {
 
     expect(result.supply.grazing.total).toBe(Math.round(nExcreted))
     expect(result.removal.grazing.total).toBe(Math.round((-grassEaten * 28.6) / 1000))
-    // No CEC in the soil data: the national NH₃ factor of 4,0 % of the TAN (55 % of the N)
+    // The national NH₃ factor of 4,0 % of the TAN (55 % of the N), as for applied manure
     expect(result.emission.ammonia.grazing.total).toBe(Math.round(-nExcreted * 0.55 * 0.04))
     expect(result.emission.nitrous_oxide.grazing.total).toBeCloseTo(-nExcreted * 0.025, 3)
-    expect(result.supply.grazing.grazings[0]).toMatchObject({ id: "grazing1", planned: 0 })
+    expect(result.supply.grazing.grazings[0]).toMatchObject({ id: "grazing1" })
     expect(result.grazing?.incompleteRecords).toEqual([])
-    expect(result.grazing?.flags).toContainEqual({
-      l_id_grazing: "grazing1",
-      b_id: "field1",
-      code: "cec_missing",
-    })
+    expect(result.grazing?.flags).toEqual([])
 
     // The totals and the balance include the grazing terms (rounding of 1 allowed)
     expect(Math.abs(result.supply.total - without.supply.total - nExcreted)).toBeLessThanOrEqual(1)
@@ -222,9 +217,9 @@ describe("calculateNitrogenBalanceField with grazing", () => {
     )
   })
 
-  it("applies the working coefficient of 45 % to the supply with effective nitrogen", () => {
+  it("applies the agronomic working coefficient of cattle slurry to the supply with effective nitrogen", () => {
     const result = calculateNitrogenBalanceField({ ...withGrazing, useEffectiveNitrogen: true })
-    expect(result.supply.grazing.total).toBe(Math.round(nExcreted * 0.45))
+    expect(result.supply.grazing.total).toBe(Math.round(nExcreted * 0.6))
     // The nitrate leaching still uses the total nitrogen of the excreta
     const totalNitrogen = calculateNitrogenBalanceField(withGrazing)
     expect(result.emission.nitrate.total).toBe(totalNitrogen.emission.nitrate.total)
@@ -232,7 +227,7 @@ describe("calculateNitrogenBalanceField with grazing", () => {
 
   it("gives zero grazing terms and no grazing info without grazing input", () => {
     const result = calculateNitrogenBalanceField(input)
-    expect(result.supply.grazing).toEqual({ total: 0, planned: 0, grazings: [] })
+    expect(result.supply.grazing).toEqual({ total: 0, grazings: [] })
     expect(result.removal.grazing.total).toBe(0)
     expect(result.emission.ammonia.grazing.total).toBe(0)
     expect(result.emission.nitrous_oxide.grazing.total).toBe(0)

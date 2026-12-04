@@ -7,42 +7,20 @@ import {
 import type { GrazingBalanceGrazing, GrazingBalanceHerd } from "./types"
 
 /**
- * The grazing of a field, as the balances take it in their field input: the grazings on the field,
- * the herds of these grazings with their number of animals over time, and the current date.
+ * The grazing of a field, as the balances take it in their field input: the grazings on the field
+ * and the herds of these grazings with their number of animals over time.
  */
 export interface FieldGrazingInput {
   /** The grazings on the field that overlap the timeframe. */
   grazings: GrazingBalanceGrazing[]
   /** The herds of these grazings, with the number of animals over time. */
   herds: GrazingBalanceHerd[]
-  /**
-   * The current date (midnight UTC of the calendar day in the Netherlands): days after it count as
-   * planned. It is part of the input, so that a cached balance is recalculated on a new day.
-   */
-  today: Date
 }
 
 /**
  * The grazing of all fields of a farm; see {@link selectGrazingInputForField}.
  */
 export type FarmGrazingInput = FieldGrazingInput
-
-const dutchDayFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Europe/Amsterdam",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-})
-
-/**
- * The current calendar day in the Netherlands, as midnight UTC of that day.
- *
- * @param now - The current moment. Defaults to now.
- * @returns Midnight UTC of the current day in the Netherlands.
- */
-export function getGrazingToday(now: Date = new Date()): Date {
-  return new Date(`${dutchDayFormat.format(now)}T00:00:00.000Z`)
-}
 
 /**
  * Collects the grazings of a farm that overlap a timeframe, with the herds that grazed and their
@@ -56,7 +34,7 @@ export function getGrazingToday(now: Date = new Date()): Date {
  * @param timeframe - The timeframe of the balance. Without a start or end, no grazing is collected.
  * @param b_id - Optional field: collect only the grazings on this field, so that a field without
  *   grazing needs no queries for herds and animals.
- * @returns The grazings, herds and current date of the farm.
+ * @returns The grazings and herds of the farm.
  */
 export async function collectGrazingInputForFarm(
   fdm: FdmType,
@@ -65,9 +43,8 @@ export async function collectGrazingInputForFarm(
   timeframe: Timeframe,
   b_id?: string,
 ): Promise<FarmGrazingInput> {
-  const today = getGrazingToday()
   if (!timeframe.start || !timeframe.end) {
-    return { grazings: [], herds: [], today }
+    return { grazings: [], herds: [] }
   }
   const period = { start: timeframe.start, end: timeframe.end }
 
@@ -75,7 +52,7 @@ export async function collectGrazingInputForFarm(
     (await getGrazingForFarm(fdm, principal_id, b_id_farm, period)) ?? []
   ).filter((g) => b_id === undefined || g.b_id === b_id)
   if (grazingRows.length === 0) {
-    return { grazings: [], herds: [], today }
+    return { grazings: [], herds: [] }
   }
 
   const [herdRows, assignments] = await Promise.all([
@@ -105,7 +82,7 @@ export async function collectGrazingInputForFarm(
         .map((a) => ({ start: a.l_assigning_start, end: a.l_assigning_end, count: 1 })),
     }))
 
-  return { grazings, herds, today }
+  return { grazings, herds }
 }
 
 /**
@@ -126,6 +103,5 @@ export function selectGrazingInputForField(
   return {
     grazings,
     herds: farm.herds.filter((h) => herdIds.has(h.l_id_herd)),
-    today: farm.today,
   }
 }

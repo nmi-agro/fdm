@@ -617,7 +617,6 @@ describe("collectInputForNitrogenBalance", () => {
         animalCounts: [{ start: new Date("2023-01-01"), end: null, count: 1 }],
       },
     ])
-    expect(grazed?.grazing?.today).toBeInstanceOf(Date)
     // A field without grazing gets no grazing input
     expect(result.fields.find((f) => f.field.b_id === "field-2")).not.toHaveProperty("grazing")
     expect(mockedGetGrazingForFarm).toHaveBeenCalledWith(

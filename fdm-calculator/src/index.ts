@@ -365,19 +365,14 @@ export type {
   RestPeriodDetail as GrazingRestPeriodDetail,
 } from "./grazing/index"
 export {
-  calculateAmmoniaCecCorrection,
-  calculateAmmoniaFactorFromRation,
   calculateGrazingTerms,
-  getGrazingAmmoniaEmissionFactor,
   getGrazingDefaults,
   getGrazingRatesPerHour,
   GRAZING_ANIMAL_GROUP_BY_CATEGORY,
   GRAZING_DEFAULTS_BY_YEAR,
+  GRAZING_MANURE_COEFFICIENTS_BY_GROUP,
 } from "./balance/shared/grazing/index"
 export type {
-  GrazingAmmoniaFactor,
-  GrazingAmmoniaFactorInput,
-  GrazingAmmoniaFlag,
   GrazingAnimalGroup,
   GrazingBalanceField,
   GrazingBalanceGrazing,
@@ -385,17 +380,16 @@ export type {
   GrazingDefaults,
   GrazingFieldTerms,
   GrazingFlagCode,
-  GrazingGrassAnalysis,
   GrazingGrassCheck,
   GrazingGrassCultivation,
   GrazingGroupFactors,
+  GrazingManureCoefficients,
   GrazingRatesPerHour,
   GrazingSkipReason,
   GrazingTerm,
   GrazingTermItem,
   GrazingTermsInput,
   GrazingTermsResult,
-  HerdOverrides,
 } from "./balance/shared/grazing/index"
 export * from "./livestock-units/index"
 export type { FieldExclusionReason } from "./shared/field-exclusion"

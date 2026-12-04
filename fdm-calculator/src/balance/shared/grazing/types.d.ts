@@ -1,20 +1,4 @@
 import type Decimal from "decimal.js"
-import type { GrazingAmmoniaFlag } from "./ammonia"
-
-/**
- * Farm data of a herd that replaces the default WUM factors. All values are per animal; leave a
- * value out to use the default of the animal category.
- */
-export interface HerdOverrides {
-  /** Fresh grass eaten (kg DM per animal per hour on pasture). */
-  intake_kg_dm_h?: number | null
-  /** N excreted (g N per animal per hour on pasture). */
-  n_excretion_g_h?: number | null
-  /** P₂O₅ excreted (g P₂O₅ per animal per hour on pasture). */
-  p2o5_excretion_g_h?: number | null
-  /** Average N content of the ration in the grazing season (g N/kg DM), for the NH₃ factor. */
-  n_ration_g_kg_dm?: number | null
-}
 
 /**
  * A herd that grazes, with its animal category and the number of animals over time.
@@ -31,8 +15,6 @@ export interface GrazingBalanceHerd {
    * animal assignment with `count` 1 also works: an animal that moves on a day counts once.
    */
   animalCounts: { start: Date; end?: Date | null; count: number }[]
-  /** Farm data that replaces the defaults of the category. */
-  overrides?: HerdOverrides
 }
 
 /**
@@ -53,18 +35,6 @@ export interface GrazingBalanceGrazing {
   l_grazing_hours?: number | null
   /** Grazed area (ha) for the grass check; without it, or when it is not positive, the whole field. */
   l_grazing_area_grazed?: number | null
-}
-
-/**
- * An analysis of the harvested grass of the field's cultivation.
- */
-export interface GrazingGrassAnalysis {
-  /** Date of the sampling or harvest of the analysed grass. */
-  date: Date
-  /** N content (g N/kg DM). */
-  b_lu_n_harvestable?: number | null
-  /** P content (g P₂O₅/kg DM). */
-  b_lu_p_harvestable?: number | null
 }
 
 /**
@@ -93,19 +63,15 @@ export interface GrazingBalanceField {
   isGrassland: boolean
   /** Agricultural soil type; `veen` (peat) gets the N₂O emission factor of organic soils. */
   b_soiltype_agr?: string | null
-  /** Cation exchange capacity (mmol+/kg) for the NH₃ emission factor. */
-  a_cec_co?: number | null
   /** Catalogue N content of the grass (g N/kg DM). */
   b_lu_n_harvestable?: number | null
   /** Catalogue P content of the grass (g P₂O₅/kg DM). */
   b_lu_p_harvestable?: number | null
   /**
-   * Grassland cultivations of the field. Without an analysis, a grazing uses the catalogue content
-   * of the cultivation that applies at its start, before the field-level catalogue content.
+   * Grassland cultivations of the field. A grazing uses the catalogue content of the cultivation
+   * that applies at its start, before the field-level catalogue content.
    */
   grassCultivations?: GrazingGrassCultivation[]
-  /** Analyses of the grass of the cultivation; the most recent one before a grazing is used. */
-  grassAnalyses?: GrazingGrassAnalysis[]
   /**
    * Dates of the harvests of the cultivation; on the day of a harvest the grazing removal is
    * skipped, the other days of the grazing still count.
@@ -122,8 +88,6 @@ export interface GrazingTermsInput {
   grazings: GrazingBalanceGrazing[]
   /** Timeframe of the balance; only the days of a grazing inside it count. */
   timeFrame: { start: Date; end: Date }
-  /** Days after this date count as planned. Defaults to the current date. */
-  today?: Date
 }
 
 /** The contribution of one grazing to a term. */
@@ -132,16 +96,12 @@ export interface GrazingTermItem {
   l_id_grazing: string
   /** Total of the grazing, per hectare of field. */
   value: Decimal
-  /** Part of `value` that comes from planned days. */
-  planned: Decimal
 }
 
 /** One grazing term of a field. */
 export interface GrazingTerm {
   /** Total of the field, per hectare. */
   total: Decimal
-  /** Part of `total` that comes from planned days. */
-  planned: Decimal
   /** Contribution per grazing. */
   grazings: GrazingTermItem[]
 }
@@ -155,6 +115,11 @@ export interface GrazingFieldTerms {
   grassIntake: GrazingTerm
   /** N excreted on the field (kg N/ha). */
   nSupply: GrazingTerm
+  /**
+   * Effective N excreted on the field (kg N/ha): N excreted × the agronomic N working coefficient
+   * of the manure of the animal group, for the balance with effective nitrogen.
+   */
+  nSupplyEffective: GrazingTerm
   /** P₂O₅ excreted on the field (kg P₂O₅/ha). */
   p2o5Supply: GrazingTerm
   /** Total ammoniacal nitrogen excreted on the field (kg N/ha). */
@@ -163,7 +128,7 @@ export interface GrazingFieldTerms {
   ammoniaN: GrazingTerm
   /** N₂O emission (kg N₂O-N/ha). */
   nitrousOxideN: GrazingTerm
-  /** Effective organic matter from dung (kg EOM/ha). */
+  /** Effective organic matter from urine and dung (kg EOM/ha). */
   eom: GrazingTerm
   /** N removed with the grass eaten (kg N/ha). */
   nRemoval: GrazingTerm
@@ -187,16 +152,12 @@ export type GrazingSkipReason =
 /**
  * Data that a field or grazing result was calculated without.
  *
- * - `cec_missing`, `cec_above_zero_point`: see {@link GrazingAmmoniaFlag}.
- * - `n_content_missing`, `p_content_missing`: no N or P content of the grass; that removal is 0.
+ * - `n_content_missing`, `p_content_missing`: no N or P content of the grass; that removal is 0,
+ *   as for a harvest without N or P content, while the excreta still count.
  * - `removal_skipped_harvest`: a harvest was recorded on a day of the grazing; the grazing removal
  *   of that day is skipped to avoid double counting.
  */
-export type GrazingFlagCode =
-  | GrazingAmmoniaFlag
-  | "n_content_missing"
-  | "p_content_missing"
-  | "removal_skipped_harvest"
+export type GrazingFlagCode = "n_content_missing" | "p_content_missing" | "removal_skipped_harvest"
 
 /** A grass check that failed: the herd ate more than the estimated grass on offer. */
 export interface GrazingGrassCheck {
@@ -224,7 +185,5 @@ export interface GrazingTermsResult {
   defaultsUsed: {
     /** Years of the default tables that were used. */
     years: number[]
-    /** Herds for which at least one default replaced missing farm data. */
-    herds: string[]
   }
 }
