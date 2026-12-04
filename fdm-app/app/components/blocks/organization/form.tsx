@@ -24,9 +24,13 @@ import { Field, FieldError, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { Spinner } from "~/components/ui/spinner"
 import { Textarea } from "~/components/ui/textarea"
+import { AcceptedFarmRolesFields } from "./accepted-farm-roles-fields"
 import { OrganizationInfoSchema } from "./schema"
 
 const FormSchema = OrganizationInfoSchema.extend({ intent: z.literal("update_organization_info") })
+
+/** A new organization accepts the advisor and researcher roles unless the user changes it. */
+const DEFAULT_ACCEPTED_FARM_ROLES = ["advisor", "researcher"] as const
 
 /**
  * Builds a slug from the organization's name. It removes non-alphanumeric characters,
@@ -48,6 +52,7 @@ export function OrganizationSettingsForm({
   method = "POST",
   canModify,
   profilePictureField,
+  acceptedFarmRolesField = false,
 }: {
   className?: string
   organization?: ParsedOrganization
@@ -55,6 +60,8 @@ export function OrganizationSettingsForm({
   method?: HTMLFormMethod
   canModify: boolean
   profilePictureField: boolean
+  /** Show the farm roles the organization accepts (advisor and researcher checked); used when creating an organization. */
+  acceptedFarmRolesField?: boolean
 }) {
   const fetcher = useFetcher()
 
@@ -204,6 +211,13 @@ export function OrganizationSettingsForm({
                   </div>
                 </Field>
               )}
+              {acceptedFarmRolesField ? (
+                <AcceptedFarmRolesFields
+                  defaultRoles={DEFAULT_ACCEPTED_FARM_ROLES}
+                  defaultFarmRole="advisor"
+                  disabled={disabled}
+                />
+              ) : null}
             </fieldset>
           </CardContent>
           <CardFooter className="flex-row justify-end">

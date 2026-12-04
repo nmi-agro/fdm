@@ -3,7 +3,7 @@ title: Samenwerken
 description: Geef je adviseur, een collega of een organisatie toegang tot je bedrijf, kies de juiste rol en werk samen in organisaties.
 section: Samenwerken en account
 order: 1
-updated: 2026-11-23
+updated: 2026-12-01
 inApp:
   - Instellingen
   - Toegang
@@ -47,16 +47,32 @@ Een bedrijf heeft altijd minstens één eigenaar.
 
 De ander ziet de uitnodiging op **Mijn bedrijven** en klikt op **Accepteren**. Wil je iemand later een andere rol geven of de toegang intrekken? Dat doe je in dezelfde lijst.
 
+Een organisatie kan kiezen welke rollen ze aanneemt en welke rol standaard gekozen staat (zie [Welke rollen je organisatie aanneemt](#rollen-organisatie)). Kies je zo'n organisatie, dan staat haar standaardrol al gekozen. Rollen die ze niet aanneemt, staan grijs; beweeg erover om te zien waarom. Neemt de organisatie geen enkele rol aan, dan kun je haar niet uitnodigen en staat dat onder het zoekveld.
+
 ## Organisaties {#organisaties}
 
 Werk je met meerdere mensen aan meerdere bedrijven, bijvoorbeeld als adviesbureau, studieclub of overheid? Maak dan een organisatie aan. Je geeft een bedrijf dan toegang aan de hele organisatie in plaats van aan elke collega apart.
 
 1. Ga via je naam onderaan de zijbalk naar **Organisaties** en klik op **Nieuwe organisatie**.
 2. Vul de **Naam organisatie**, een **Organisatie ID** (alleen kleine letters, cijfers en streepjes) en een korte **Beschrijving** in. Een logo is optioneel.
-3. Klik op **Aanmaken**.
-4. Ga naar **Leden** en nodig collega's uit met hun e-mailadres en een rol: **Eigenaar**, **Beheerder** of **Lid**.
+3. Kies onder **Rollen die bedrijven je organisatie mogen geven** welke rollen je organisatie aanneemt, en bij **Standaardrol** welke rol al gekozen staat als een bedrijf je organisatie uitnodigt. Standaard staan **Adviseur** en **Onderzoeker** aan, **Eigenaar** uit, en is **Adviseur** de standaardrol; je kunt dit later aanpassen (zie [Welke rollen je organisatie aanneemt](#rollen-organisatie)).
+4. Klik op **Aanmaken**.
+5. Ga naar **Leden** en nodig collega's uit met hun e-mailadres en een rol: **Eigenaar**, **Beheerder** of **Lid**.
 
 Eigenaren en beheerders kunnen leden uitnodigen, rollen aanpassen en de instellingen wijzigen.
+
+## Welke rollen je organisatie aanneemt {#rollen-organisatie}
+
+Met een rol bij een bedrijf ziet je organisatie alle gegevens van dat bedrijf, en met **Adviseur** of **Eigenaar** kan ze ze ook wijzigen. Niet elke organisatie wil dat. Daarom kies je zelf welke rollen bedrijven je organisatie mogen geven.
+
+1. Kies in de zijbalk je organisatie en ga naar **Instellingen**.
+2. Zet onder **Toegang van bedrijven** de rollen aan die je organisatie aanneemt. Zet je ze allemaal uit, dan kunnen bedrijven je organisatie geen toegang meer geven.
+3. Kies bij **Standaardrol** de rol die al gekozen staat als een bedrijf je organisatie uitnodigt. Het bedrijf kan nog een andere rol kiezen die je organisatie aanneemt.
+4. Klik op **Opslaan**.
+
+Rollen die je organisatie al heeft, blijven staan. De bedrijven waar je organisatie een rol heeft die ze niet meer aanneemt, staan onder de rollen. Wil je zo'n rol niet houden, klik dan op **Rol opgeven**; je organisatie ziet het bedrijf daarna niet meer. Is je organisatie de enige eigenaar van het bedrijf, dan kan dat niet. Je kunt de eigenaar van het bedrijf ook vragen je organisatie een andere rol te geven. Een uitnodiging voor een rol die je organisatie niet meer aanneemt, kun je niet accepteren.
+
+Alleen eigenaren en beheerders van de organisatie kunnen dit aanpassen.
 
 ## Overzichten voor organisaties {#overzichten}
 

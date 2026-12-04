@@ -138,6 +138,7 @@ export {
   listPendingInvitationsForUser,
   listPrincipalsForFarm,
   removeFarm,
+  revokeOrganizationFromFarm,
   revokePrincipalFromFarm,
   updateFarm,
   updateRoleOfInvitationForFarm,
@@ -266,7 +267,7 @@ export {
   listOrganicCertifications,
   removeOrganicCertification,
 } from "./organic"
-export { listOrganizationRolesOfUser } from "./organization"
+export { listFarmsWithUnacceptedRole, listOrganizationRolesOfUser } from "./organization"
 export type { OrganicCertification } from "./organic.types"
 export {
   getPrincipal,

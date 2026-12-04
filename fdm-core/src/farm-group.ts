@@ -13,31 +13,9 @@ import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
 import { getFarms } from "./farm"
 import { createId } from "./id"
+import { assertOrganizationMember } from "./organization"
 
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
-
-/**
- * Throws when the principal is not a member of the organization.
- */
-async function assertOrganizationMember(
-  fdm: FdmType,
-  principal_id: string,
-  b_id_organization: string,
-): Promise<void> {
-  const member = await fdm
-    .select({ id: authNSchema.member.id })
-    .from(authNSchema.member)
-    .where(
-      and(
-        eq(authNSchema.member.organizationId, b_id_organization),
-        eq(authNSchema.member.userId, principal_id),
-      ),
-    )
-    .limit(1)
-  if (member.length === 0) {
-    throw new Error(PERMISSION_DENIED)
-  }
-}
 
 /**
  * Trims a group name and rejects empty names.

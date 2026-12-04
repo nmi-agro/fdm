@@ -3,6 +3,7 @@ import type { FdmType } from "./fdm.types"
 import type { Principal } from "./principal.types"
 import * as authNSchema from "./db/schema-authn"
 import { handleError } from "./error"
+import { ALL_FARM_ROLES, toAcceptedFarmRoles, toDefaultFarmRole } from "./organization"
 
 /**
  * Retrieves details of a principal (either a user or an organization) by ID.
@@ -73,19 +74,7 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
   try {
     return await fdm.transaction(async (tx) => {
       const principalIdsSet = new Set(principal_ids)
-      const result: Map<
-        string,
-        {
-          id: string
-          username: string
-          email: string | null
-          initials: string
-          displayUserName: string | null
-          image: string | null
-          type: "user" | "organization"
-          isVerified: boolean
-        }
-      > = new Map()
+      const result: Map<string, Principal> = new Map()
       // If principal is an user get the details of the user
       if (principalIdsSet.size === 0) return result
       const users = await tx
@@ -106,8 +95,8 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
 
       for (const user of users) {
         principalIdsSet.delete(user.id)
-        // Determine avatar initials
-        let initials = user.email
+        // Determine avatar initials; without a name, the first letter of the e-mail address
+        let initials = user.email.charAt(0)
         if (user.firstname && user.surname) {
           // Select only the first capital letter of firstname and surname
           initials = user.firstname.charAt(0).toUpperCase()
@@ -141,6 +130,8 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
           image: user.image,
           type: "user",
           isVerified: user.isVerified,
+          acceptedFarmRoles: [...ALL_FARM_ROLES],
+          defaultFarmRole: null,
         })
       }
 
@@ -153,6 +144,8 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
           slug: authNSchema.organization.slug,
           logo: authNSchema.organization.logo,
           metadata: authNSchema.organization.metadata,
+          acceptedFarmRoles: authNSchema.organization.acceptedFarmRoles,
+          defaultFarmRole: authNSchema.organization.defaultFarmRole,
         })
         .from(authNSchema.organization)
         .where(inArray(authNSchema.organization.id, [...principalIdsSet]))
@@ -160,6 +153,7 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
 
       for (const organization of organizations) {
         const metadata = organization.metadata ? JSON.parse(organization.metadata) : null
+        const acceptedFarmRoles = toAcceptedFarmRoles(organization.acceptedFarmRoles)
 
         result.set(organization.id, {
           id: organization.id,
@@ -170,6 +164,8 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
           image: organization.logo,
           type: "organization",
           isVerified: metadata ? metadata.isVerified : false,
+          acceptedFarmRoles,
+          defaultFarmRole: toDefaultFarmRole(organization.defaultFarmRole, acceptedFarmRoles),
         })
       }
 

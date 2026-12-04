@@ -6,3 +6,5 @@ gemini.md
 .claude/settings.local.json
 # Drafts for issues, PR descriptions and notes (see the fdm-issue-workflow skill)
 .drafts/
+# Screenshots, page snapshots and console logs of the Playwright MCP plugin (can hold personal data)
+.playwright-mcp/

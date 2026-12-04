@@ -59,6 +59,8 @@ Rather than granting roles directly, FDM uses an **invitation system** to share 
 2. **Notify** — The inviter can send an email to the recipient. In `fdm-app`, the `renderFarmInvitationEmail` and `sendEmail` helpers are available for this purpose.
 3. **Accept or decline** — The recipient calls `acceptInvitation` or `declineInvitation`. On acceptance, `grantRole` is called and the role becomes active.
 
+An organization can limit which farm roles it accepts. Creating, accepting or changing a farm role that the target organization does not accept fails; see [Accepted farm roles](./11-organizations.md#accepted-farm-roles).
+
 ### Email vs. Principal Targets
 
 Invitations support two target types:
