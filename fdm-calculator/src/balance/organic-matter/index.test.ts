@@ -129,7 +129,6 @@ describe("Organic Matter Balance Calculation", () => {
               animalCounts: [{ start: new Date("2023-01-01"), end: null, count: 50 }],
             },
           ],
-          today: new Date("2024-01-01"),
         },
       }
       const result = calculateOrganicMatterBalanceField({
@@ -152,7 +151,7 @@ describe("Organic Matter Balance Calculation", () => {
         incompleteRecords: [],
         flags: [],
         grassCheckWarnings: [],
-        defaultsUsed: { years: [2025], herds: ["herd1"] },
+        defaultsUsed: { years: [2025] },
       })
     })
 

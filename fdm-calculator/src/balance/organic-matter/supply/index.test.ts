@@ -58,8 +58,7 @@ describe("calculateOrganicMatterSupply", () => {
     // With the supply by grazing
     const grazing = {
       total: new Decimal(25),
-      planned: new Decimal(5),
-      grazings: [{ id: "grazing1", value: new Decimal(25), planned: new Decimal(5) }],
+      grazings: [{ id: "grazing1", value: new Decimal(25) }],
     }
     const withGrazing = calculateOrganicMatterSupply(
       mockCultivations,

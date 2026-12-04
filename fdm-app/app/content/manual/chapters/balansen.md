@@ -49,7 +49,7 @@ Bovenaan zie je het overschot naast een doel. Dat doel hangt af van je landgebru
 
 Onder **Percelen** zie je per perceel de balans tegenover het doel, zodat je snel ziet welke percelen eruit springen. Op de pagina van een perceel klap je onder **Posten** elke post open, tot op de afzonderlijke bemesting, oogst of beweiding. Zo zie je precies waar een overschot vandaan komt.
 
-Is een perceel beweid, dan staat in de grafiek een extra kleur voor beweiding: bij de aanvoer de mest bij beweiding (de mest die de dieren tijdens het weiden op het land laten vallen), bij de afvoer de grasopname bij beweiding (het gras dat ze eten) en bij de emissie de ammoniak uit die mest. Per beweiding zie je de periode en welk deel nog gepland is: de dagen na vandaag. Het lachgas uit beweiding zit in de lachgasemissie.
+Is een perceel beweid, dan staat in de grafiek een extra kleur voor beweiding: bij de aanvoer de mest bij beweiding (de mest die de dieren tijdens het weiden op het land laten vallen), bij de afvoer de grasopname bij beweiding (het gras dat ze eten) en bij de emissie de ammoniak uit die mest. Per beweiding zie je de periode. Beweidingen die nog moeten komen tellen mee, net als geplande bemestingen. Het lachgas uit beweiding zit in de lachgasemissie.
 
 Onder de posten van een beweid perceel staat waarop de beweiding is berekend: landelijke kengetallen per diercategorie. Dat geldt ook voor de fosfaat- en de organische-stofbalans. Telt een beweiding niet mee in de balans, dan staat dat er direct onder. Klap **Aandachtspunten beweiding** open om te zien wat er mist, bijvoorbeeld de uren buiten, de CEC in de bodemanalyse, het gehalte van het gras of de diercategorie van de koppel, en of de dieren meer gras aten dan er naar schatting stond. Daaronder staan links naar de pagina's waar je het aanvult, zoals de beweiding, de bodemanalyses of de koppels.
 
@@ -76,7 +76,7 @@ De balans zet de aanvoer af tegen de afvoer, in kg P₂O₅ per hectare:
 | Aanvoer | Kunstmest, dierlijke mest, compost, overige meststoffen, mest bij beweiding, mineralisatie uit de bodem en depositie |
 | Afvoer  | Wat je oogst, wat je aan gewasresten afvoert en de grasopname bij beweiding                                          |
 
-Is een perceel beweid, dan staat in de grafiek een extra kleur voor **Beweiding**: bij de aanvoer de mest die de dieren tijdens het weiden op het land laten vallen, bij de afvoer het gras dat ze eten. Per beweiding zie je de periode en welk deel nog gepland is: de dagen na vandaag.
+Is een perceel beweid, dan staat in de grafiek een extra kleur voor **Beweiding**: bij de aanvoer de mest die de dieren tijdens het weiden op het land laten vallen, bij de afvoer het gras dat ze eten. Per beweiding zie je de periode.
 
 Daarnaast schat {{appName}} de uitspoeling van fosfaat uit het overschot. Die telt, net als de nitraatuitspoeling bij stikstof, niet mee in de balans. De berekening van fosfaatverliezen is een eerste benadering en wordt nog verder ontwikkeld.
 

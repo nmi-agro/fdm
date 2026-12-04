@@ -51,11 +51,10 @@ export function calculateOrganicMatterSupplyByGrazing(
     herds: grazing.herds,
     grazings: grazing.grazings,
     timeFrame: fieldTimeFrame,
-    today: grazing.today,
   })
   return {
     supply: toGrazingBalanceTerm(result.fields[field.b_id]?.eom, 1),
-    // OM balance: the CEC, grass contents and grass check are not relevant
+    // OM balance: the grass contents and grass check are not relevant
     info: toGrazingBalanceInfo(result, [], false),
   }
 }

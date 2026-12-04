@@ -85,16 +85,16 @@ When crop residues (stems, leaves) are incorporated into the soil after harvest,
 
 #### 3.1.4. Grazing
 
-The dung of grazing animals adds organic matter to the field. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day and _h_ hours on pasture:
+The urine and dung of grazing animals add organic matter to the field. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day and _h_ hours on pasture:
 
 ```text
-EOM (kg EOM) = n * VS excretion per day (kg) * h / 24 * 0.45
+EOM (kg EOM) = n * VS excretion per day (kg) * h / 24 * HC
 per ha       = sum / area of the whole field (also when only a zone was grazed)
 ```
 
 - **VS excretion:** the volatile solids excreted per animal per day by animal group (WOT-technical report 283, tables B29.1 for cattle and 6.2 for the other animals), counted for the share of the day on pasture.
-- **Humification coefficient:** 0.45, the share of the organic matter in dung that remains in the soil after one year (De Wit & Vervuurt, 2023, WPR-OT 1044, table 22).
-- The animal groups, the selection of grazings and the planned days (`planned`) are the same as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). Grazings on a field without a grassland cultivation, or of an animal category without values, are skipped and listed in `grazing.incompleteRecords` of the field.
+- **Humification coefficient (HC):** the share of the organic matter that remains in the soil after one year, per animal group, as for applied manure: cattle 0.45 (fresh cattle feces, De Wit & Vervuurt, 2023, WPR-OT 1044, table 22), sheep 0.7 (sheep manure, table 22 and the BAAT catalogue) and horses and ponies 0.5 (horse manure, BAAT catalogue). The volatile solids include the organic matter of urine, which is a small part.
+- The animal groups and the selection of grazings are the same as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing); grazing days after the current date count, as future fertilizer applications do. Grazings on a field without a grassland cultivation, or of an animal category without values, are skipped and listed in `grazing.incompleteRecords` of the field.
 - Grass left on the field after grazing is not counted, as it is not after mowing: the grassland cultivations supply their `b_lu_eom` whether the grass is mown or grazed.
 
 ### 3.2. Organic Matter Degradation (kg OM / ha)
@@ -131,7 +131,7 @@ The final output (`OrganicMatterBalanceNumeric`) is a numeric representation of 
 - A list of `fields`, where each entry (`OrganicMatterBalanceFieldResult`) contains:
   - Field ID and area.
   - The field-specific `balance` (in kg/ha).
-  - A detailed breakdown of `supply` (total, and by fertilizers, cultivations, residues and grazing). The grazing supply has a breakdown per grazing (`grazings`, with `id`, `value` and `planned`).
+  - A detailed breakdown of `supply` (total, and by fertilizers, cultivations, residues and grazing). The grazing supply has a breakdown per grazing (`grazings`, with `id` and `value`).
   - `grazing`, only for a field with grazing: the skipped grazings and the defaults used.
   - A breakdown of `degradation` (total).
   - An `errorMessage` if the calculation for that field failed.

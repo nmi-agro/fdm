@@ -19,10 +19,8 @@ import type { GrazingFlagCode, GrazingGrassCheck, GrazingSkipReason } from "../s
 export type NitrogenGrazingTerm = {
   /** The total of all grazings on the field. */
   total: Decimal
-  /** The part of `total` that comes from planned (future) grazing days. */
-  planned: Decimal
-  /** The contribution per grazing (`id` is the grazing) and its planned part. */
-  grazings: { id: string; value: Decimal; planned: Decimal }[]
+  /** The contribution per grazing (`id` is the grazing). */
+  grazings: { id: string; value: Decimal }[]
 }
 
 /**
@@ -33,7 +31,7 @@ export type NitrogenGrazingInfo = {
   incompleteRecords: { l_id_grazing: string; reason: GrazingSkipReason }[]
   flags: { l_id_grazing: string; b_id: string; code: GrazingFlagCode }[]
   grassCheckWarnings: GrazingGrassCheck[]
-  defaultsUsed: { years: number[]; herds: string[] }
+  defaultsUsed: { years: number[] }
 }
 
 /**
@@ -729,8 +727,7 @@ export type NitrogenBalanceFieldInput = {
 // Numeric version of NitrogenGrazingTerm
 export type NitrogenGrazingTermNumeric = {
   total: number
-  planned: number
-  grazings: { id: string; value: number; planned: number }[]
+  grazings: { id: string; value: number }[]
 }
 
 // Numeric version of NitrogenSupplyFertilizers

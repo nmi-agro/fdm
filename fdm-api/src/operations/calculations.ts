@@ -162,17 +162,11 @@ const grazingTerm = (meaning: string, sign: "positive" | "negative", unit = "kg 
   z
     .object({
       total: z.number().describe(`${meaning}, as a ${sign} number (${unit}).`),
-      planned: z
-        .number()
-        .describe(
-          `Part of \`total\` from planned grazing days, after the current date (${unit}); 0 when all days have passed.`,
-        ),
       grazings: z
         .array(
           z.object({
             id: z.string().describe("Identifier of the grazing (`l_id_grazing`)."),
             value: z.number().describe(`Contribution of this grazing (${unit}).`),
-            planned: z.number().describe(`Part of \`value\` from planned grazing days (${unit}).`),
           }),
         )
         .describe("Contribution per grazing on the field."),
@@ -224,7 +218,7 @@ const NitrogenSupplyFieldSchema = z.object({
     .object({ total: nitrogenTotal("Nitrogen released by mineralisation of soil organic matter") })
     .describe("Nitrogen released by mineralisation of soil organic matter."),
   grazing: grazingTerm(
-    "Nitrogen excreted in urine and dung by grazing animals on the field; with `effective_nitrogen=true` multiplied by the working coefficient of 45 %",
+    "Nitrogen excreted in urine and dung by grazing animals on the field; with `effective_nitrogen=true` multiplied by the agronomic working coefficient of the matching manure (cattle slurry 0,6; sheep and horse manure 0,4)",
     "positive",
   ),
 })
@@ -372,7 +366,7 @@ const GrazingInfoSchema = z
           code: z
             .string()
             .describe(
-              "Missing or limiting data: `cec_missing`, `cec_above_zero_point`, `n_content_missing` or `removal_skipped_harvest`.",
+              "Missing or limiting data: `n_content_missing` (no N content of the grass; that removal is 0) or `removal_skipped_harvest` (a cut on a grazing day; the removal of that day is skipped).",
             ),
         }),
       )
@@ -392,9 +386,6 @@ const GrazingInfoSchema = z
     defaultsUsed: z
       .object({
         years: z.array(z.number()).describe("Years of the national default values that were used."),
-        herds: z
-          .array(z.string())
-          .describe("Herds (`l_id_herd`) for which national defaults replaced farm data."),
       })
       .describe("Which national default values were used."),
   })

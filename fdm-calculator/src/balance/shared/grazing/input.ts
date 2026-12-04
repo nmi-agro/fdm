@@ -8,32 +8,18 @@ import {
   getHarvestsForFarm,
   getHerdsForFarmInPeriod,
 } from "@nmi-agro/fdm-core"
-import { subYears } from "date-fns"
 import type { GrazingBalanceGrazing, GrazingBalanceHerd } from "./types"
-import { PHOSPHATE_HISTORY_YEARS } from "../../phosphate/long-term"
-import { farmDay } from "./index"
+import { farmDay, getEndOfDutchDay, getStartOfDutchDay } from "../../../shared/day"
 
 /**
- * The grazing of a field, as the balances take it in their field input: the grazings on the field,
- * the herds of these grazings with their number of animals over time, and the current date.
+ * The grazing of a field, as the balances take it in their field input: the grazings on the field
+ * and the herds of these grazings with their number of animals over time.
  */
 export interface FieldGrazingInput {
   /** The grazings on the field that overlap the timeframe. */
   grazings: GrazingBalanceGrazing[]
   /** The herds of these grazings, with the number of animals over time. */
   herds: GrazingBalanceHerd[]
-  /**
-   * The current date (midnight UTC of the calendar day in the Netherlands): days after it count as
-   * planned. It is part of the input, so that a cached balance is recalculated on a new day.
-   */
-  today: Date
-  /**
-   * Optional: the analysed grass contents of the grassland harvests of the field, from the
-   * timeframe and the {@link GRASS_ANALYSIS_LOOKBACK_YEARS} years before it. An analysis of an
-   * earlier year counts when management and weather are similar; the most recent one on or before
-   * the start of a grazing is used.
-   */
-  grassAnalyses?: GrazingFieldGrassAnalysis[]
   /**
    * Optional: the dates of the grassland harvests (cuts) of the field, through the end of the last
    * Dutch day of the timeframe. A cut on a grazing day skips the grazing removal of that day; these
@@ -48,23 +34,6 @@ export interface GrazingFieldGrassCut {
   /** Date of the harvest. */
   date: Date
 }
-
-/** The analysed grass contents of a grassland harvest of a field. */
-export interface GrazingFieldGrassAnalysis {
-  b_id: string
-  /** Date of the harvest. */
-  date: Date
-  /** N content of the grass (g N / kg DM). */
-  b_lu_n_harvestable: number | null
-  /** P content of the grass (g P₂O₅ / kg DM). */
-  b_lu_p_harvestable: number | null
-}
-
-/**
- * The number of years before the timeframe in which the input collection looks for grass analyses
- * of a grazed field, as for the long-term phosphate balance.
- */
-export const GRASS_ANALYSIS_LOOKBACK_YEARS = 4
 
 /**
  * The grazing of all fields of a farm; see {@link selectGrazingInputForField}.
@@ -91,61 +60,13 @@ export function grazingFrame(timeframe: Timeframe): { start: Date; end: Date } |
     : undefined
 }
 
-const dutchDayFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Europe/Amsterdam",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-})
-
-/**
- * The current calendar day in the Netherlands, as midnight UTC of that day.
- *
- * @param now - The current moment. Defaults to now.
- * @returns Midnight UTC of the current day in the Netherlands.
- */
-export function getGrazingToday(now: Date = new Date()): Date {
-  return new Date(`${dutchDayFormat.format(now)}T00:00:00.000Z`)
-}
-
-/**
- * The first moment of the calendar day in the Netherlands that contains `date`: the Dutch midnight
- * that starts it. `calculateGrazingTerms` counts whole Dutch days, so a grazing that ends on the
- * first day of a timeframe counts that day, also when it ends before the timeframe's own start.
- */
-export function getStartOfDutchDay(date: Date): Date {
-  const day = dutchDayFormat.format(date)
-  // Noon UTC of the calendar day before is always on the Dutch day before
-  const dayBefore = new Date(Date.parse(`${day}T12:00:00.000Z`) - 86_400_000)
-  return new Date(getEndOfDutchDay(dayBefore).getTime() + 1)
-}
-
-/**
- * The last moment of the calendar day in the Netherlands that contains `date`: 1 ms before the next
- * Dutch midnight. `calculateGrazingTerms` counts whole Dutch days, so the queries for its input
- * should include the whole last day of the timeframe.
- */
-export function getEndOfDutchDay(date: Date): Date {
-  const day = dutchDayFormat.format(date)
-  const nextUtcMidnight = Date.parse(`${day}T00:00:00.000Z`) + 86_400_000
-  // The Netherlands is 1 (winter) or 2 (summer) hours ahead of UTC
-  for (const offsetHours of [1, 2]) {
-    const nextDutchMidnight = nextUtcMidnight - offsetHours * 3_600_000
-    if (
-      dutchDayFormat.format(new Date(nextDutchMidnight)) !== day &&
-      dutchDayFormat.format(new Date(nextDutchMidnight - 1)) === day
-    ) {
-      return new Date(nextDutchMidnight - 1)
-    }
-  }
-  return new Date(nextUtcMidnight - 1)
-}
+// The Dutch calendar days of the queries are shared with the balances
+export { getEndOfDutchDay, getStartOfDutchDay }
 
 /**
  * Collects the grazings of a farm that overlap a timeframe, with the herds that grazed and their
  * number of animals over time (one period with count 1 per herd assignment of an animal), and the
- * grass analyses of the grazed fields from the timeframe and the
- * {@link GRASS_ANALYSIS_LOOKBACK_YEARS} years before it.
+ * dates of the grassland harvests (cuts) of the grazed fields.
  *
  * Call it inside the transaction of the balance input collection.
  *
@@ -155,7 +76,7 @@ export function getEndOfDutchDay(date: Date): Date {
  * @param timeframe - The timeframe of the balance. Without a start or end, no grazing is collected.
  * @param b_id - Optional field: collect only the grazings on this field, so that a field without
  *   grazing needs no queries for herds and animals.
- * @returns The grazings, herds and current date of the farm.
+ * @returns The grazings and herds of the farm.
  */
 export async function collectGrazingInputForFarm(
   fdm: FdmType,
@@ -164,9 +85,8 @@ export async function collectGrazingInputForFarm(
   timeframe: Timeframe,
   b_id?: string,
 ): Promise<FarmGrazingInput> {
-  const today = getGrazingToday()
   if (!timeframe.start || !timeframe.end) {
-    return { grazings: [], herds: [], today }
+    return { grazings: [], herds: [] }
   }
   // The queries include the whole first and last Dutch day of the timeframe, as the calculation does
   const period = {
@@ -178,21 +98,16 @@ export async function collectGrazingInputForFarm(
     (await getGrazingForFarm(fdm, principal_id, b_id_farm, period)) ?? []
   ).filter((g) => b_id === undefined || g.b_id === b_id)
   if (grazingRows.length === 0) {
-    return { grazings: [], herds: [], today }
+    return { grazings: [], herds: [] }
   }
 
-  // Grass analyses may come from earlier years: also look back before the timeframe
-  const analysisPeriod = {
-    start: subYears(period.start, GRASS_ANALYSIS_LOOKBACK_YEARS),
-    end: period.end,
-  }
   const grazedFieldIds = new Set(
     grazingRows.map((g) => g.b_id).filter((id): id is string => id != null),
   )
   const [herdRows, assignments, grassHarvests] = await Promise.all([
     getHerdsForFarmInPeriod(fdm, principal_id, b_id_farm, period),
     getAnimalAssignmentsForFarm(fdm, principal_id, b_id_farm, period),
-    readGrassHarvests(fdm, principal_id, b_id_farm, grazedFieldIds, analysisPeriod, b_id),
+    readGrassHarvests(fdm, principal_id, b_id_farm, grazedFieldIds, period, b_id),
   ])
 
   const grazings: GrazingBalanceGrazing[] = grazingRows.map((g) => ({
@@ -217,37 +132,22 @@ export async function collectGrazingInputForFarm(
         .map((a) => ({ start: a.l_assigning_start, end: a.l_assigning_end, count: 1 })),
     }))
 
-  // The analyses and cut dates of the harvests of the grassland cultivations of the grazed fields
-  const grassAnalyses: GrazingFieldGrassAnalysis[] = []
+  // The cut dates of the harvests of the grassland cultivations of the grazed fields
   const grassCutDates: GrazingFieldGrassCut[] = []
   for (const { b_id: fieldId, harvests } of grassHarvests) {
     for (const harvest of harvests) {
-      if (!harvest.b_lu_harvest_date) continue
-      grassCutDates.push({ b_id: fieldId, date: harvest.b_lu_harvest_date })
-      for (const analysis of harvest.harvestable?.harvestable_analyses ?? []) {
-        if (analysis.b_lu_n_harvestable == null && analysis.b_lu_p_harvestable == null) continue
-        grassAnalyses.push({
-          b_id: fieldId,
-          date: harvest.b_lu_harvest_date,
-          b_lu_n_harvestable: analysis.b_lu_n_harvestable ?? null,
-          b_lu_p_harvestable: analysis.b_lu_p_harvestable ?? null,
-        })
+      if (harvest.b_lu_harvest_date) {
+        grassCutDates.push({ b_id: fieldId, date: harvest.b_lu_harvest_date })
       }
     }
   }
 
-  return {
-    grazings,
-    herds,
-    today,
-    ...(grassAnalyses.length > 0 ? { grassAnalyses } : {}),
-    ...(grassCutDates.length > 0 ? { grassCutDates } : {}),
-  }
+  return { grazings, herds, ...(grassCutDates.length > 0 ? { grassCutDates } : {}) }
 }
 
 /**
  * Reads the harvests of the grassland cultivations of the grazed fields in a period, for their
- * grass analyses. For one field (`b_id`) it reads only that field and its grassland cultivations;
+ * cut dates. For one field (`b_id`) it reads only that field and its grassland cultivations;
  * for a farm it reads all cultivations and harvests of the farm once, which costs fewer queries than
  * reading per grazed field.
  */
@@ -288,9 +188,8 @@ async function readGrassHarvests(
  * @param farm - The grazing input of the farm.
  * @param b_id - The field.
  * @param timeFrame - Optional: only the part of this timeframe (for example one year of a longer
- *   collected period): the grazings and herd assignments that overlap it, and the grass analyses
- *   from it and the {@link GRASS_ANALYSIS_LOOKBACK_YEARS} years before it. The selection then equals
- *   a collection for the timeframe itself.
+ *   collected period): the grazings, herd assignments and cuts that overlap it. The selection then
+ *   equals a collection for the timeframe itself.
  * @returns The grazings on the field with their herds, or `undefined` when the field has no
  *   grazing, so that the field input stays as it was.
  */
@@ -333,13 +232,6 @@ export function selectGrazingInputForField(
           }
         : herd,
     )
-  const analysisStart = frame
-    ? subYears(new Date(frame.start), GRASS_ANALYSIS_LOOKBACK_YEARS).getTime()
-    : Number.NEGATIVE_INFINITY
-  const analysisEnd = frame ? frame.end : Number.POSITIVE_INFINITY
-  const grassAnalyses = farm.grassAnalyses?.filter(
-    (a) => a.b_id === b_id && a.date.getTime() >= analysisStart && a.date.getTime() <= analysisEnd,
-  )
   // Cuts only matter on grazing days, so only those within the (whole-day) timeframe
   const grassCutDates = farm.grassCutDates?.filter(
     (c) =>
@@ -349,45 +241,6 @@ export function selectGrazingInputForField(
   return {
     grazings,
     herds,
-    today: farm.today,
-    ...(grassAnalyses && grassAnalyses.length > 0 ? { grassAnalyses } : {}),
     ...(grassCutDates && grassCutDates.length > 0 ? { grassCutDates } : {}),
   }
-}
-
-/**
- * Collects the grazing input once for the nitrogen, phosphate and organic matter balances of a farm
- * or one of its fields. Pass it as `options.grazing` to their input collections when one request
- * calculates more than one of these balances, so that the grazings, herds, animals and grass
- * analyses are read once instead of once per balance. It covers the timeframe and the earlier years
- * of the long-term phosphate balance; each balance selects the part of its own timeframe.
- *
- * @param fdm - The FDM instance or transaction.
- * @param principal_id - The principal that collects the input.
- * @param b_id_farm - The farm.
- * @param timeframe - The timeframe of the balances.
- * @param b_id - Optional field: collect only the grazings on this field. Pass the result only to
- *   input collections of this field.
- * @param historyYears - The earlier years of the long-term phosphate balance (default 4).
- * @returns The grazing input of the farm or field.
- * @alpha
- */
-export async function collectGrazingInputForBalances(
-  fdm: FdmType,
-  principal_id: PrincipalId,
-  b_id_farm: string,
-  timeframe: Timeframe,
-  b_id?: string,
-  historyYears: number = PHOSPHATE_HISTORY_YEARS,
-): Promise<FarmGrazingInput> {
-  if (!timeframe.start || !timeframe.end) {
-    return { grazings: [], herds: [], today: getGrazingToday() }
-  }
-  return collectGrazingInputForFarm(
-    fdm,
-    principal_id,
-    b_id_farm,
-    { start: subYears(timeframe.start, Math.max(historyYears, 0)), end: timeframe.end },
-    b_id,
-  )
 }

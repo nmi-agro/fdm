@@ -617,7 +617,6 @@ describe("collectInputForNitrogenBalance", () => {
         animalCounts: [{ start: new Date("2023-01-01"), end: null, count: 1 }],
       },
     ])
-    expect(grazed?.grazing?.today).toBeInstanceOf(Date)
     // A field without grazing gets no grazing input
     expect(result.fields.find((f) => f.field.b_id === "field-2")).not.toHaveProperty("grazing")
     // The queries include the whole first and last day of the timeframe in the Netherlands
@@ -627,7 +626,7 @@ describe("collectInputForNitrogenBalance", () => {
     })
   })
 
-  it("should read the grass analyses of a single grazed field without reading the whole farm", async () => {
+  it("should read the grass cuts of a single grazed field without reading the whole farm", async () => {
     const { mockFieldsData, mockFertilizerDetailsData, mockCultivationDetailsData } =
       createMockData()
     const singleField = mockFieldsData[0]
@@ -643,9 +642,9 @@ describe("collectInputForNitrogenBalance", () => {
     mockedGetHarvestsForFarm.mockResolvedValue(new Map())
     mockedGetHarvests.mockResolvedValue([
       {
-        b_id_harvesting: "harvest-2021",
+        b_id_harvesting: "harvest-2023",
         b_lu: "grass-1",
-        b_lu_harvest_date: new Date("2021-06-01"),
+        b_lu_harvest_date: new Date("2023-06-01"),
         harvestable: { harvestable_analyses: [{ b_lu_n_harvestable: 31, b_lu_p_harvestable: 7 }] },
       },
     ] as any)
@@ -678,17 +677,13 @@ describe("collectInputForNitrogenBalance", () => {
       singleField.b_id,
     )
 
-    expect(result.fields[0].grazing?.grassAnalyses).toEqual([
-      {
-        b_id: singleField.b_id,
-        date: new Date("2021-06-01"),
-        b_lu_n_harvestable: 31,
-        b_lu_p_harvestable: 7,
-      },
+    expect(result.fields[0].grazing?.grassCutDates).toEqual([
+      { b_id: singleField.b_id, date: new Date("2023-06-01") },
     ])
-    // The harvests of the grassland cultivation of this field only, from 4 years back
+    // The harvests of the grassland cultivation of this field only, within the whole Dutch days of
+    // the timeframe: no grass analyses from earlier years
     expect(mockedGetHarvests).toHaveBeenCalledWith(mockFdm, principal_id, "grass-1", {
-      start: new Date("2018-12-31T23:00:00Z"),
+      start: new Date("2022-12-31T23:00:00Z"),
       end: new Date("2023-12-31T22:59:59.999Z"),
     })
     expect(mockedGetCultivationsForFarm).not.toHaveBeenCalled()
@@ -728,7 +723,6 @@ describe("collectInputForNitrogenBalance", () => {
           animalCounts: [{ start: new Date("2021-01-01"), end: null, count: 1 }],
         },
       ],
-      today: new Date("2024-01-15"),
     }
 
     const result = await collectInputForNitrogenBalance(
@@ -742,7 +736,6 @@ describe("collectInputForNitrogenBalance", () => {
 
     // Only the grazing of the timeframe of the balance
     expect(result.fields[0].grazing?.grazings.map((g) => g.l_id_grazing)).toEqual(["grazing-2023"])
-    expect(result.fields[0].grazing?.today).toEqual(shared.today)
     expect(mockedGetGrazingForFarm).not.toHaveBeenCalled()
     expect(mockedGetHerdsForFarmInPeriod).not.toHaveBeenCalled()
     expect(mockedGetAnimalAssignmentsForFarm).not.toHaveBeenCalled()
