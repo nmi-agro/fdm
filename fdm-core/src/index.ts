@@ -97,6 +97,29 @@ export {
   soilTypesOptions,
   visualImageTypeOptions,
 } from "./db/schema"
+export {
+  createDataRequest,
+  getDataRequest,
+  getDataRequestForFarm,
+  joinDataRequest,
+  leaveDataRequest,
+  listDataRequestParticipants,
+  listDataRequests,
+  listDataRequestsForFarm,
+  removeDataRequest,
+  submitReport,
+  updateDataRequest,
+} from "./data-request"
+export { checkEligibility } from "./data-request-eligibility"
+export type {
+  DataRequest,
+  DataRequestDefinition,
+  DataRequestEligibility,
+  DataRequestForFarm,
+  DataRequestOrganization,
+  DataRequestParticipant,
+  DataRequestParticipation,
+} from "./data-request.types"
 export { rateLimit } from "./db/schema-authn"
 export type {
   farmVerificationTypeInsert,
@@ -169,6 +192,7 @@ export { addReport, getReport, getReports, removeReport } from "./report"
 export type { Report, ReportToAdd, ReportWithOutput } from "./report.types"
 export {
   getSharingNotification,
+  isReportTypeAvailable,
   listReceivedReports,
   listReportSharings,
   replaceSharedReport,

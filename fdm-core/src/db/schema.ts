@@ -523,6 +523,7 @@ export const reportSharing = fdmSchema.table(
     b_report_year: integer().notNull(), // Calendar year, copied from the report
     b_report_date: timestamp({ withTimezone: true }).notNull(), // Date the report was generated, copied from the report
     b_shared_by: text().notNull(), // Principal id of the user who shared the report
+    b_id_request: text().references(() => dataRequests.b_id_request), // The data request the report was submitted for, if any
     b_sharing_date: timestamp({ withTimezone: true }).notNull().defaultNow(),
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),
@@ -541,6 +542,8 @@ export type reportSharingTypeInsert = typeof reportSharing.$inferInsert
 export const reportUnsharingReasonOptions = [
   { value: "withdrawn", label: "Ingetrokken" },
   { value: "replaced", label: "Vervangen" },
+  { value: "expired", label: "Verlopen" },
+  { value: "request_removed", label: "Uitvraag verwijderd" },
 ]
 export const reportUnsharingReasonEnum = fdmSchema.enum(
   "b_unsharing_reason",
@@ -548,7 +551,9 @@ export const reportUnsharingReasonEnum = fdmSchema.enum(
 )
 
 // Define report_unsharing table: a shared report is no longer shared, because the farm
-// withdrew it or replaced it with a newer report of the same type and year.
+// withdrew it, replaced it with a newer report of the same type and year, because the end
+// date of access of the data request it was submitted for passed, or because the organization
+// deleted that data request.
 export const reportUnsharing = fdmSchema.table("report_unsharing", {
   b_id_sharing: text()
     .primaryKey()
@@ -562,6 +567,152 @@ export const reportUnsharing = fdmSchema.table("report_unsharing", {
 
 export type reportUnsharingTypeSelect = typeof reportUnsharing.$inferSelect
 export type reportUnsharingTypeInsert = typeof reportUnsharing.$inferInsert
+
+// Define report_type_granting table: the platform operator lets an organization ask for and
+// receive a report type that is not for everyone. A report type with a grant that is not revoked
+// is limited to the organizations that hold one; a type without such a grant is for everyone.
+// `b_id_organization` is the organization principal id as plain text, as in report_sharing.
+export const reportTypeGranting = fdmSchema.table(
+  "report_type_granting",
+  {
+    b_id_granting: text().primaryKey(),
+    b_report_type: text().notNull(), // Report type id from the registry in fdm-reports
+    b_id_organization: text().notNull(),
+    b_granting_date: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    b_granted_by: text().notNull(), // Principal id of the platform operator who granted it
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("b_id_granting_idx").on(table.b_id_granting),
+    index("report_type_granting_type_idx").on(table.b_report_type),
+  ],
+)
+
+export type reportTypeGrantingTypeSelect = typeof reportTypeGranting.$inferSelect
+export type reportTypeGrantingTypeInsert = typeof reportTypeGranting.$inferInsert
+
+// Define report_type_revoking table: the platform operator ends a grant of a report type. The grant
+// stays as history. Deleting an organization leaves its grants as they are.
+export const reportTypeRevoking = fdmSchema.table("report_type_revoking", {
+  b_id_granting: text()
+    .primaryKey()
+    .references(() => reportTypeGranting.b_id_granting, { onDelete: "cascade" }),
+  b_revoking_date: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  b_revoked_by: text().notNull(), // Principal id of the platform operator who revoked it
+  created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updated: timestamp({ withTimezone: true }),
+})
+
+export type reportTypeRevokingTypeSelect = typeof reportTypeRevoking.$inferSelect
+export type reportTypeRevokingTypeInsert = typeof reportTypeRevoking.$inferInsert
+
+// Define data_requests table: an organization asks farms for a report ("uitvraag"). What it asks
+// is in its versions; a change makes a new version that a taking-part farm accepts again.
+export const dataRequests = fdmSchema.table(
+  "data_requests",
+  {
+    b_id_request: text().primaryKey(),
+    b_id_organization: text().notNull(),
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("b_id_request_idx").on(table.b_id_request),
+    index("data_requests_organization_idx").on(table.b_id_organization),
+  ],
+)
+
+export type dataRequestsTypeSelect = typeof dataRequests.$inferSelect
+export type dataRequestsTypeInsert = typeof dataRequests.$inferInsert
+
+// Define data_request_versions table: what a data request asks, as it was at one version.
+// Versions are never changed; the latest version is the current request. The target group
+// criteria are optional; a farm fits when it meets all criteria that are set.
+export const dataRequestVersions = fdmSchema.table(
+  "data_request_versions",
+  {
+    b_id_request_version: text().primaryKey(),
+    b_id_request: text()
+      .notNull()
+      .references(() => dataRequests.b_id_request, { onDelete: "cascade" }),
+    b_request_version: integer().notNull(), // 1 for the first version
+    b_request_title: text().notNull(),
+    b_request_purpose: text().notNull(), // What the organization uses the reports for
+    b_report_type: text().notNull(), // Report type id from the registry in fdm-reports
+    b_request_years: integer().array().notNull(), // Calendar years of the requested reports
+    b_request_deadline: timestamp({ withTimezone: true }), // Reports submitted later are marked "na de deadline"
+    b_request_access_end: timestamp({ withTimezone: true }), // After this moment the organization can no longer open the reports
+    b_request_region: geometry("b_request_region", { type: "MultiPolygon" }), // A farm fits when one of its fields intersects it
+    b_request_cultivations: text().array(), // b_lu_catalogue codes; a farm fits when it grows one of them
+    b_request_croprotations: text().array(), // b_lu_croprotation groups; a farm fits when it grows one of them
+    b_request_species: text().array(), // l_specie values; a farm fits when it has a herd of one of them
+    b_request_businessids: text().array(), // KvK numbers; only for admins of the organization
+    b_request_link_only: boolean().notNull().default(false), // Not listed for farms; reachable only through the invitation link
+    b_created_by: text().notNull(), // Principal id of the admin who made this version
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("b_id_request_version_idx").on(table.b_id_request_version),
+    uniqueIndex("data_request_version_number_idx").on(table.b_id_request, table.b_request_version),
+    index("b_request_region_idx").using("gist", table.b_request_region),
+  ],
+)
+
+export type dataRequestVersionsTypeSelect = typeof dataRequestVersions.$inferSelect
+export type dataRequestVersionsTypeInsert = typeof dataRequestVersions.$inferInsert
+
+// Define data_request_joining table: a farm takes part in a data request by accepting one of its
+// versions. Accepting a newer version is another joining event.
+export const dataRequestJoining = fdmSchema.table(
+  "data_request_joining",
+  {
+    b_id_request: text()
+      .notNull()
+      .references(() => dataRequests.b_id_request, { onDelete: "cascade" }),
+    b_id_farm: text()
+      .notNull()
+      .references(() => farms.b_id_farm, { onDelete: "cascade" }),
+    b_id_request_version: text()
+      .notNull()
+      .references(() => dataRequestVersions.b_id_request_version, { onDelete: "cascade" }),
+    b_request_joined: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    b_joined_by: text().notNull(), // Principal id of the farm owner who accepted
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.b_id_request, table.b_id_farm, table.b_request_joined] }),
+  ],
+)
+
+export type dataRequestJoiningTypeSelect = typeof dataRequestJoining.$inferSelect
+export type dataRequestJoiningTypeInsert = typeof dataRequestJoining.$inferInsert
+
+// Define data_request_leaving table: a farm stops taking part in a data request, ended by the farm
+// or by the organization. Reports already submitted stay shared until they are withdrawn.
+export const dataRequestLeaving = fdmSchema.table(
+  "data_request_leaving",
+  {
+    b_id_request: text()
+      .notNull()
+      .references(() => dataRequests.b_id_request, { onDelete: "cascade" }),
+    b_id_farm: text()
+      .notNull()
+      .references(() => farms.b_id_farm, { onDelete: "cascade" }),
+    b_request_leaved: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    b_leaved_by: text().notNull(), // Principal id of the user who ended the participation
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.b_id_request, table.b_id_farm, table.b_request_leaved] }),
+  ],
+)
+
+export type dataRequestLeavingTypeSelect = typeof dataRequestLeaving.$inferSelect
+export type dataRequestLeavingTypeInsert = typeof dataRequestLeaving.$inferInsert
 
 // Define cultivations table
 export const cultivations = fdmSchema.table(

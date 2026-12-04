@@ -15,7 +15,7 @@ import { getFarms } from "./farm"
 import { lockFarm } from "./farm-scope"
 import { createId } from "./id"
 import { assertOrganizationMember } from "./organization"
-import { getCurrentSharings } from "./report-sharing"
+import { endExpiredSharings, getCurrentSharings } from "./report-sharing-state"
 
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
 
@@ -170,7 +170,7 @@ async function getLinkOfFarm(
   tx: FdmType,
   b_id_organization: string,
   b_id_farm: string,
-): Promise<"role" | "report" | null> {
+): Promise<"role" | "report" | "participation" | null> {
   const organizationRole = await tx
     .select({ role_id: authZSchema.role.role_id })
     .from(authZSchema.role)
@@ -186,8 +186,68 @@ async function getLinkOfFarm(
   if (organizationRole.length > 0) {
     return "role"
   }
+  // A report whose end date of access passed no longer links the farm
+  await endExpiredSharings(tx, { b_id_farm, b_id_organization })
   const shared = await getCurrentSharings(tx, { b_id_farm, b_id_organization })
-  return shared.length > 0 ? "report" : null
+  if (shared.length > 0) {
+    return "report"
+  }
+  return (await takesPartInDataRequest(tx, b_id_organization, b_id_farm)) ? "participation" : null
+}
+
+/**
+ * Whether a farm takes part in a data request of an organization now: it joined one and did not
+ * leave it since.
+ */
+async function takesPartInDataRequest(
+  tx: FdmType,
+  b_id_organization: string,
+  b_id_farm: string,
+): Promise<boolean> {
+  const joinings = await tx
+    .select({
+      b_id_request: schema.dataRequestJoining.b_id_request,
+      b_request_joined: schema.dataRequestJoining.b_request_joined,
+    })
+    .from(schema.dataRequestJoining)
+    .innerJoin(
+      schema.dataRequests,
+      eq(schema.dataRequestJoining.b_id_request, schema.dataRequests.b_id_request),
+    )
+    .where(
+      and(
+        eq(schema.dataRequestJoining.b_id_farm, b_id_farm),
+        eq(schema.dataRequests.b_id_organization, b_id_organization),
+      ),
+    )
+  if (joinings.length === 0) return false
+  const leavings = await tx
+    .select({
+      b_id_request: schema.dataRequestLeaving.b_id_request,
+      b_request_leaved: schema.dataRequestLeaving.b_request_leaved,
+    })
+    .from(schema.dataRequestLeaving)
+    .where(
+      and(
+        eq(schema.dataRequestLeaving.b_id_farm, b_id_farm),
+        inArray(
+          schema.dataRequestLeaving.b_id_request,
+          joinings.map((joining: { b_id_request: string }) => joining.b_id_request),
+        ),
+      ),
+    )
+  const lastJoined = new Map<string, number>()
+  for (const joining of joinings) {
+    const time = joining.b_request_joined.getTime()
+    lastJoined.set(joining.b_id_request, Math.max(lastJoined.get(joining.b_id_request) ?? 0, time))
+  }
+  for (const leaving of leavings) {
+    const joined = lastJoined.get(leaving.b_id_request)
+    if (joined !== undefined && leaving.b_request_leaved.getTime() >= joined) {
+      lastJoined.delete(leaving.b_id_request)
+    }
+  }
+  return lastJoined.size > 0
 }
 
 /**

@@ -13,6 +13,7 @@ import { roles } from "./authorization"
 import * as authNSchema from "./db/schema-authn"
 import { handleError } from "./error"
 import { autoAcceptInvitationsForNewUser } from "./invitation"
+import { listFarmsOwnedOnlyByOrganization, revokeRolesOfOrganization } from "./organization"
 
 export type BetterAuth = FdmAuth
 
@@ -149,6 +150,14 @@ export function createFdmAuth(
                 required: false,
                 input: true,
               },
+              // Whether the platform operator verified the organization, which it needs to place
+              // data requests. Not accepted as input, so admins of the organization cannot set it.
+              isVerified: {
+                type: "boolean",
+                required: false,
+                defaultValue: false,
+                input: false,
+              },
             },
           },
         },
@@ -156,6 +165,19 @@ export function createFdmAuth(
           beforeUpdateOrganization: async ({ organization }) => {
             assertValidFarmRoleSettings(organization)
             return { data: organization }
+          },
+          beforeDeleteOrganization: async ({ organization }) => {
+            // Its members reach a farm through the organization; the farm needs another owner first
+            if ((await listFarmsOwnedOnlyByOrganization(fdm, organization.id)).length > 0) {
+              throw new APIError("BAD_REQUEST", {
+                message:
+                  "The organization is the only owner of a farm; give that farm another owner first",
+              })
+            }
+          },
+          afterDeleteOrganization: async ({ organization }) => {
+            // A deleted organization keeps no access to farms or shared reports
+            await revokeRolesOfOrganization(fdm, organization.id)
           },
           beforeCreateOrganization: async ({ organization }) => {
             // A new organization accepts advisor and researcher, not owner, unless it chooses otherwise.
@@ -170,8 +192,6 @@ export function createFdmAuth(
                 metadata: {
                   description: "",
                   ...organization.metadata,
-                  // isVerified is forced to be false and cannot be overridden
-                  isVerified: false,
                 },
               },
             }

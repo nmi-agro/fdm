@@ -1,0 +1,128 @@
+import type { MultiPolygon, Polygon } from "geojson"
+import type { ReceivedReport } from "./report-sharing.types"
+
+/**
+ * What an organization asks in a data request ("uitvraag"): one report type for one or more
+ * years, why, until when, and optionally which farms (the target group). A farm fits when it
+ * meets every criterion that is set.
+ */
+export interface DataRequestDefinition {
+  /** Title shown to farms. */
+  b_request_title: string
+  /** What the organization uses the reports for. */
+  b_request_purpose: string
+  /** The report type the farms are asked for, e.g. `"fertilizer_plan"`. */
+  b_report_type: string
+  /** The calendar years of the requested reports. */
+  b_request_years: number[]
+  /** Reports submitted after this moment are accepted and marked "na de deadline". */
+  b_request_deadline?: Date | null
+  /** After this moment the organization can no longer open the submitted reports. */
+  b_request_access_end?: Date | null
+  /** Region: a farm fits when one of its fields in a requested year intersects it (WGS84). */
+  b_request_region?: Polygon | MultiPolygon | null
+  /** Cultivations (`b_lu_catalogue`): a farm fits when it grows one of them in a requested year. */
+  b_request_cultivations?: string[] | null
+  /** Crop groups (`b_lu_croprotation`): a farm fits when it grows one of them in a requested year. */
+  b_request_croprotations?: string[] | null
+  /** Animal species (`l_specie`): a farm fits when it has a herd of one of them in a requested year. */
+  b_request_species?: string[] | null
+  /** KvK numbers: a farm fits when its `b_businessid_farm` is on the list. Only admins see it. */
+  b_request_businessids?: string[] | null
+  /**
+   * Only through the invitation link: the request is not listed for the farms that fit; a farm
+   * that opens the link and fits can take part. Default `false`.
+   */
+  b_request_link_only?: boolean
+}
+
+/** A data request as it is now: its latest version. */
+export interface DataRequest {
+  b_id_request: string
+  b_id_organization: string
+  b_id_request_version: string
+  /** Number of the latest version, 1 for the first. */
+  b_request_version: number
+  b_request_title: string
+  b_request_purpose: string
+  b_report_type: string
+  b_request_years: number[]
+  b_request_deadline: Date | null
+  b_request_access_end: Date | null
+  b_request_region: MultiPolygon | null
+  b_request_cultivations: string[] | null
+  b_request_croprotations: string[] | null
+  b_request_species: string[] | null
+  /** The KvK list; `null` for principals that are not an admin of the organization, and for farms. */
+  b_request_businessids: string[] | null
+  /** Whether farms reach the request only through the invitation link. */
+  b_request_link_only: boolean
+  /** When this version was made. */
+  b_version_date: Date
+}
+
+/** Whether a farm fits the target group of a data request, per criterion that is set. */
+export interface DataRequestEligibility {
+  /** Whether the farm meets every criterion that is set. */
+  fits: boolean
+  /** Fields of the farm in the requested years that intersect the region, of all its fields then. */
+  region?: { fits: boolean; matchingFields: number; totalFields: number }
+  cultivations?: { fits: boolean }
+  croprotations?: { fits: boolean }
+  species?: { fits: boolean }
+  businessids?: { fits: boolean }
+}
+
+/** How a farm takes part in a data request. */
+export interface DataRequestParticipation {
+  b_id_request: string
+  b_id_farm: string
+  /** Whether the farm takes part now (it joined and did not leave since). */
+  active: boolean
+  /** The version the farm accepted last. */
+  b_id_request_version: string
+  b_request_version: number
+  b_request_joined: Date
+  b_request_leaved: Date | null
+  /** Whether the request changed since the farm accepted it. The changed version applies once the farm accepts it; until then it submits under the version it accepted. */
+  changed: boolean
+}
+
+/** The organization that placed a data request, as a farm sees it. */
+export interface DataRequestOrganization {
+  b_id_organization: string
+  name: string
+  slug: string
+  /** Verified by the platform operator. */
+  isVerified: boolean
+}
+
+/** A data request as a farm sees it: without the KvK list. */
+export interface DataRequestForFarm {
+  request: DataRequest
+  organization: DataRequestOrganization
+  eligibility: DataRequestEligibility
+  /** How the farm takes part, or `null` when it never did. */
+  participation: DataRequestParticipation | null
+}
+
+/** A farm that takes part in a data request, as the organization sees it. */
+export interface DataRequestParticipant {
+  b_id_farm: string
+  b_name_farm: string | null
+  participation: DataRequestParticipation
+  /** The reports submitted for the request, including withdrawn, replaced and expired ones. */
+  submissions: (Pick<
+    ReceivedReport,
+    | "b_id_sharing"
+    | "b_report_year"
+    | "b_id_report"
+    | "b_report_date"
+    | "b_sharing_date"
+    | "b_unsharing_reason"
+    | "b_unsharing_date"
+  > & {
+    /** Submitted after the deadline of the version the farm had accepted then. */
+    afterDeadline: boolean
+  })[]
+}

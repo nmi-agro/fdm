@@ -6,9 +6,14 @@ import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import { handleError } from "./error"
 import { leaveGroupsWhenUnlinked } from "./farm-group"
-import { lockFarmOf } from "./farm-scope"
+import { lockFarm, lockFarmOf } from "./farm-scope"
 import { createId } from "./id"
 import { assertOrganizationMember } from "./organization"
+import {
+  endExpiredSharings,
+  getCurrentSharings,
+  getParticipationTerms,
+} from "./report-sharing-state"
 
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
 
@@ -16,53 +21,135 @@ const PERMISSION_DENIED = "Principal does not have permission to perform this ac
 type UnsharingReason = NonNullable<ReceivedReport["b_unsharing_reason"]>
 
 /**
- * Lists the sharings that are current (not withdrawn or replaced) and match the filter. A sharing
- * with an organization that no longer exists does not count.
- * Internal: callers check permissions first.
+ * Throws unless a farm may submit a report of this type and year for a data request of this
+ * organization: it takes part, the version it accepted asks for this type and year, and the end
+ * date of access has not passed. Internal.
  */
-export async function getCurrentSharings(
+async function assertSubmittable(
   tx: FdmType,
-  filter: {
-    b_id_report?: string
-    b_id_farm?: string
-    b_id_organization?: string
-    b_report_type?: string
-    b_report_year?: number
-  },
-) {
+  b_id_request: string,
+  report: { b_id_farm: string; b_report_type: string; b_report_year: number },
+  b_id_organization: string,
+): Promise<void> {
+  const terms = await getParticipationTerms(tx, b_id_request, report.b_id_farm)
+  if (!terms?.active || terms.b_id_organization !== b_id_organization) {
+    throw new Error("The farm does not take part in this data request")
+  }
+  if (
+    terms.accepted.b_report_type !== report.b_report_type ||
+    !terms.accepted.b_request_years.includes(report.b_report_year)
+  ) {
+    throw new Error("The data request does not ask for this report")
+  }
+  if (terms.accessEnd && terms.accessEnd.getTime() <= Date.now()) {
+    throw new Error("The end date of access of this data request has passed")
+  }
+}
+
+/**
+ * Ends, with reason `expired`, the current sharings of a data request whose end date of access has
+ * passed (see `ParticipationTerms`). Called on the read paths after their permission check, so no
+ * scheduled job is needed; only the sharings that the read concerns are checked. A farm that no
+ * longer has any link to the organization leaves its farm groups. Safe to run concurrently.
+ * Internal.
+ *
+ * @returns How many organization–farm pairs lost a sharing; 0 when nothing ended.
+ */
+export async function expireSharings(
+  fdm: FdmType,
+  filter: { b_id_report?: string; b_id_farm?: string; b_id_organization?: string },
+): Promise<number> {
+  return await fdm.transaction(async (tx: FdmType) => {
+    const ended = await endExpiredSharings(tx, filter)
+    for (const { b_id_organization, b_id_farm } of ended) {
+      await lockFarm(tx, b_id_farm)
+      await leaveGroupsWhenUnlinked(tx, b_id_organization, b_id_farm)
+    }
+    return ended.length
+  })
+}
+
+/**
+ * Throws when a report type is meant for some organizations only and this organization is not
+ * one of them. Internal.
+ */
+async function assertReportTypeAvailable(
+  tx: FdmType,
+  b_report_type: string,
+  b_id_organization: string,
+): Promise<void> {
+  if (!(await reportTypeIsAvailable(tx, b_report_type, b_id_organization))) {
+    throw new Error("This report type is not available to this organization")
+  }
+}
+
+/**
+ * The grants of report types to organizations that are not revoked. A report type with such a
+ * grant is limited to the organizations that hold one; once its last grant is revoked, it is
+ * available to every organization again. Internal.
+ */
+export async function getReportTypeGrants(
+  tx: FdmType,
+  b_report_type?: string,
+): Promise<{ b_report_type: string; b_id_organization: string }[]> {
   return await tx
     .select({
-      b_id_sharing: schema.reportSharing.b_id_sharing,
-      b_id_report: schema.reportSharing.b_id_report,
-      b_id_farm: schema.reportSharing.b_id_farm,
-      b_id_organization: schema.reportSharing.b_id_organization,
-      b_report_date: schema.reportSharing.b_report_date,
+      b_report_type: schema.reportTypeGranting.b_report_type,
+      b_id_organization: schema.reportTypeGranting.b_id_organization,
     })
-    .from(schema.reportSharing)
-    .innerJoin(
-      authNSchema.organization,
-      eq(schema.reportSharing.b_id_organization, authNSchema.organization.id),
-    )
+    .from(schema.reportTypeGranting)
     .leftJoin(
-      schema.reportUnsharing,
-      eq(schema.reportSharing.b_id_sharing, schema.reportUnsharing.b_id_sharing),
+      schema.reportTypeRevoking,
+      eq(schema.reportTypeGranting.b_id_granting, schema.reportTypeRevoking.b_id_granting),
     )
     .where(
       and(
-        isNull(schema.reportUnsharing.b_id_sharing),
-        filter.b_id_report ? eq(schema.reportSharing.b_id_report, filter.b_id_report) : undefined,
-        filter.b_id_farm ? eq(schema.reportSharing.b_id_farm, filter.b_id_farm) : undefined,
-        filter.b_id_organization
-          ? eq(schema.reportSharing.b_id_organization, filter.b_id_organization)
-          : undefined,
-        filter.b_report_type
-          ? eq(schema.reportSharing.b_report_type, filter.b_report_type)
-          : undefined,
-        filter.b_report_year !== undefined
-          ? eq(schema.reportSharing.b_report_year, filter.b_report_year)
-          : undefined,
+        isNull(schema.reportTypeRevoking.b_id_granting),
+        b_report_type ? eq(schema.reportTypeGranting.b_report_type, b_report_type) : undefined,
       ),
     )
+}
+
+/** Whether an organization may use a report type. Internal: callers check access first. */
+export async function reportTypeIsAvailable(
+  tx: FdmType,
+  b_report_type: string,
+  b_id_organization: string,
+): Promise<boolean> {
+  const grants = await getReportTypeGrants(tx, b_report_type)
+  return (
+    grants.length === 0 || grants.some((grant) => grant.b_id_organization === b_id_organization)
+  )
+}
+
+/**
+ * Whether an organization may ask for and receive a report type. A report type is available to
+ * every organization, unless the platform operator granted it to some organizations
+ * (`report_type_granting`): then only those may use it. Once every grant is revoked
+ * (`report_type_revoking`), the report type is available to every organization again.
+ *
+ * @param fdm The FDM instance providing the connection to the database.
+ * @param principal_id A member of the organization.
+ * @param b_report_type The report type, e.g. `"fertilizer_plan"`.
+ * @param b_id_organization The organization.
+ * @returns Whether the organization may use the report type.
+ */
+export async function isReportTypeAvailable(
+  fdm: FdmType,
+  principal_id: string,
+  b_report_type: string,
+  b_id_organization: string,
+): Promise<boolean> {
+  try {
+    await assertOrganizationMember(fdm, principal_id, b_id_organization)
+    return await reportTypeIsAvailable(fdm, b_report_type, b_id_organization)
+  } catch (err) {
+    throw handleError(err, "Exception for isReportTypeAvailable", {
+      principal_id,
+      b_report_type,
+      b_id_organization,
+    })
+  }
 }
 
 /**
@@ -119,6 +206,7 @@ async function shareInTransaction(
   principal_id: string,
   report: Awaited<ReturnType<typeof getReportWithFarm>>,
   b_id_organization: string,
+  b_id_request: string | null,
 ): Promise<{ b_id_sharing: string; replaced: boolean }> {
   const organization = await tx
     .select({ id: authNSchema.organization.id })
@@ -128,7 +216,12 @@ async function shareInTransaction(
   if (organization.length === 0) {
     throw new Error("Reports can only be shared with an organization")
   }
+  await assertReportTypeAvailable(tx, report.b_report_type, b_id_organization)
+  if (b_id_request) {
+    await assertSubmittable(tx, b_id_request, report, b_id_organization)
+  }
 
+  await expireSharings(tx, { b_id_farm: report.b_id_farm, b_id_organization })
   const held = await getCurrentSharings(tx, {
     b_id_farm: report.b_id_farm,
     b_id_organization,
@@ -156,6 +249,7 @@ async function shareInTransaction(
     b_report_year: report.b_report_year,
     b_report_date: report.b_report_date,
     b_shared_by: principal_id,
+    b_id_request,
   })
   return { b_id_sharing, replaced: held.length > 0 }
 }
@@ -169,12 +263,17 @@ async function shareInTransaction(
  *
  * An organization holds one current report per farm, report type and year: when it holds an
  * earlier report of the same type and year of this farm, that report is replaced (see
- * {@link replaceSharedReport}). When it holds a newer one, sharing is refused.
+ * {@link replaceSharedReport}). When it holds a newer one, sharing is refused. A report type that
+ * is meant for some organizations only (see {@link isReportTypeAvailable}) is only shared with
+ * those.
  *
  * @param fdm The FDM instance providing the connection to the database.
  * @param principal_id The user sharing the report. Needs the `share` action on the farm.
  * @param b_id_report The ID of the report.
  * @param b_id_organization The ID of the organization receiving the report.
+ * @param options `b_id_request`: the data request of this organization the report is submitted
+ *   for. The farm must take part in it, the version it accepted must ask for this type and year,
+ *   and its end date of access must not have passed; that end date then also ends the sharing.
  * @returns The ID of the sharing, and whether it replaced an earlier report.
  */
 export async function shareReport(
@@ -182,11 +281,18 @@ export async function shareReport(
   principal_id: string,
   b_id_report: schema.reportsTypeSelect["b_id_report"],
   b_id_organization: schema.reportSharingTypeInsert["b_id_organization"],
+  options: { b_id_request?: schema.reportSharingTypeInsert["b_id_request"] } = {},
 ): Promise<{ b_id_sharing: string; replaced: boolean }> {
   try {
     return await fdm.transaction(async (tx: FdmType) => {
       const report = await lockAndCheckShare(tx, principal_id, b_id_report, "shareReport")
-      return await shareInTransaction(tx, principal_id, report, b_id_organization)
+      return await shareInTransaction(
+        tx,
+        principal_id,
+        report,
+        b_id_organization,
+        options.b_id_request ?? null,
+      )
     })
   } catch (err) {
     throw handleError(err, "Exception for shareReport", {
@@ -218,28 +324,36 @@ export async function replaceSharedReport(
     return await fdm.transaction(async (tx: FdmType) => {
       const report = await lockAndCheckShare(tx, principal_id, b_id_report, "replaceSharedReport")
 
+      await expireSharings(tx, { b_id_farm: report.b_id_farm })
       const held = await getCurrentSharings(tx, {
         b_id_farm: report.b_id_farm,
         b_report_type: report.b_report_type,
         b_report_year: report.b_report_year,
       })
-      const organizations = [
-        ...new Set(
-          held
-            .filter((sharing) => sharing.b_report_date.getTime() < report.b_report_date.getTime())
-            .map((sharing) => sharing.b_id_organization),
-        ),
-      ]
-      if (organizations.length === 0) {
+      // Per organization, the data request of the earlier report: the newer one is submitted for
+      // it too, as long as the farm may still submit for it; otherwise it is shared on its own
+      const organizations = new Map<string, string | null>()
+      for (const sharing of held) {
+        if (sharing.b_report_date.getTime() < report.b_report_date.getTime()) {
+          const submittable =
+            sharing.b_id_request !== null &&
+            (await assertSubmittable(tx, sharing.b_id_request, report, sharing.b_id_organization)
+              .then(() => true)
+              .catch(() => false))
+          organizations.set(sharing.b_id_organization, submittable ? sharing.b_id_request : null)
+        }
+      }
+      if (organizations.size === 0) {
         throw new Error("No earlier report of this type and year is shared")
       }
       const sharings: { b_id_sharing: string; b_id_organization: string }[] = []
-      for (const b_id_organization of organizations) {
+      for (const [b_id_organization, b_id_request] of organizations) {
         const { b_id_sharing } = await shareInTransaction(
           tx,
           principal_id,
           report,
           b_id_organization,
+          b_id_request,
         )
         sharings.push({ b_id_sharing, b_id_organization })
       }
@@ -271,6 +385,7 @@ export async function withdrawReport(
     await fdm.transaction(async (tx: FdmType) => {
       const report = await lockAndCheckShare(tx, principal_id, b_id_report, "withdrawReport")
 
+      await expireSharings(tx, { b_id_report })
       const current = await getCurrentSharings(tx, { b_id_report, b_id_organization })
       if (current.length === 0) {
         throw new Error("Report is not shared with this organization")
@@ -380,6 +495,7 @@ export async function listReportSharings(
 ): Promise<ReportSharing[]> {
   try {
     await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "listReportSharings")
+    await expireSharings(fdm, { b_id_farm })
 
     const rows = await fdm
       .select({
@@ -436,6 +552,7 @@ export async function listReceivedReports(
 ): Promise<ReceivedReport[]> {
   try {
     await assertOrganizationMember(fdm, principal_id, b_id_organization)
+    await expireSharings(fdm, { b_id_organization })
 
     const rows = await fdm
       .select({
@@ -450,6 +567,7 @@ export async function listReceivedReports(
         b_sharing_date: schema.reportSharing.b_sharing_date,
         b_unsharing_reason: schema.reportUnsharing.b_unsharing_reason,
         b_unsharing_date: schema.reportUnsharing.b_unsharing_date,
+        b_id_request: schema.reportSharing.b_id_request,
       })
       .from(schema.reportSharing)
       .innerJoin(schema.farms, eq(schema.reportSharing.b_id_farm, schema.farms.b_id_farm))

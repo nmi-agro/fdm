@@ -52,6 +52,7 @@
     "@better-auth/core": "catalog:",
     "@nmi-agro/fdm-data": "workspace:*",
     "@opentelemetry/api": "^1.10.0",
+    "@turf/boolean-intersects": "^7.4.0",
     "@types/geojson": "^7946.0.16",
     "better-auth": "catalog:",
     "decimal.js": "^10.6.0",

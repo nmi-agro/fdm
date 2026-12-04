@@ -24,8 +24,6 @@ export interface ReportType<TInput, TOutput> {
   label: string
   /** What the report contains, in plain language. */
   description: string
-  /** Who may ask for and receive the report. For now every type is for everyone. */
-  audience: "everyone"
   /** Version of the JSON schema of the output, stored with each report. */
   schemaVersion: string
   /** Schema of the output; exported as JSON Schema by {@link getReportJsonSchema}. */

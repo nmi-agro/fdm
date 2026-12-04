@@ -8,7 +8,7 @@ Organizations provide a way to group and manage multiple farms and users under a
 
 The organization-related tables are part of the `fdm-authn` schema, which is based on the `better-auth` library. The main tables are:
 
-- **`organization`**: This table stores the basic information about an organization, including its `id`, `name`, `slug`, and `logo`, and the farm roles it accepts (`acceptedFarmRoles`, see [Accepted farm roles](#accepted-farm-roles)).
+- **`organization`**: This table stores the basic information about an organization, including its `id`, `name`, `slug`, and `logo`, the farm roles it accepts (`acceptedFarmRoles`, see [Accepted farm roles](#accepted-farm-roles)) and whether it is verified (`isVerified`, see [Data requests](#data-requests)).
 - **`member`**: This table links users to organizations. Each row represents a user's membership in an organization and includes their `userId`, `organizationId`, and `role` within that organization (e.g., 'admin', 'member').
 - **`invitation`**: This table is used to manage invitations for users to join an organization.
 
@@ -52,6 +52,30 @@ A farm owner can share a single report with an organization instead of giving it
 - A farm that only shared a report does not appear in the organization's farm lists, balances or maps, because those read live farm data through farm roles.
 - `addFarmToGroup` also accepts a farm of which the organization holds a current report. The group grants nothing on the farm. When the farm withdraws its last report and the organization has no role on it either, the farm leaves the organization's groups on that date, and periods that had not started yet are removed. Calculations over a group (also in the REST API) leave such farms out.
 - `getSharingNotification` gives the user who shared a report the e-mail addresses of the owners and admins of the organization, so the app can tell them.
+
+## Data requests
+
+A verified organization can ask farms for a report through a data request ("uitvraag"). The functions are in fdm-core (`createDataRequest`, `updateDataRequest`, `getDataRequest`, `listDataRequests`, `checkEligibility`, `listDataRequestsForFarm`, `getDataRequestForFarm`, `joinDataRequest`, `leaveDataRequest`, `submitReport`, `listDataRequestParticipants` and `removeDataRequest`); the tables are in the `fdm` schema (`data_requests`, `data_request_versions`, `data_request_joining`, `data_request_leaving`). The caller checks that the requested report type is registered in `@nmi-agro/fdm-reports`.
+
+- **Verified organizations.** `isVerified` is an additional field of the `organization` table that the create and update endpoints of the auth library do not accept as input, so admins of an organization cannot set it. Every organization starts unverified; the platform operator sets it in the database. Only owners and admins of a verified organization place or change a data request. Sharing a single report needs no verification, because the farmer picks the recipient.
+- **What a request asks.** One report type, one or more years, a title and a purpose, an optional deadline, an optional end date of access and an optional target group: a region (GeoJSON, a farm fits when one of its fields in a requested year intersects it), cultivations or crop groups, animal species and a list of KvK numbers. A farm fits when it meets every criterion that is set. The KvK list is only shown to owners and admins of the organization.
+- **One request per report type and year.** An organization has at most one data request per report type and year, so a farm submits one report per year to it. Placing or changing a request that would ask for a year another request of the organization already asks for is refused.
+- **Versions.** A change adds a version; earlier versions stay. A farm that takes part sees the request as changed; the new version applies to it once its owner accepts it, and until then it submits under the version it accepted. Reports already submitted stay shared.
+- **Finding requests.** A farm sees the open requests it fits; a request it does not fit is "not found", and the farm is not told which criterion it misses. The check reads the farm's own data on the server; the organization learns nothing about a farm until its owner accepts. A request marked "only through the invitation link" (`b_request_link_only`) is not listed for farms; a farm that opens the link and fits can take part.
+- **Deleting a request.** Owners and admins of the organization delete a request with its versions and participations (`removeDataRequest`). The reports submitted for it stop being shared, with reason `request_removed`: the organization keeps the entries without content and the farms keep their reports. Farms that nothing else links to the organization leave its groups.
+- **Taking part and submitting.** The farm owner accepts the request (`joinDataRequest`) and submits a report of a type and year the accepted version asks for (`submitReport`), which shares it with the organization (see [Shared reports](./10-authorization.md#shared-reports)) linked to the request; `shareReport` checks the link itself. A later submission of the same year replaces the earlier one; a submission after the deadline of the accepted version is accepted and marked as late. New farms can join until the end date of access. Either side can end the participation (`leaveDataRequest`); submitted reports stay shared until the farm withdraws them or the end date of access passes.
+- **End date of access.** After the end date of access, the members of the organization can no longer open the reports submitted for the request, and nothing can be submitted. It is the earlier of the end dates of the version the farm accepted and the latest version: a later end date applies once the farm accepts it. The read paths end such sharings with reason `expired`, so no scheduled job is needed. The organization keeps the entries without content.
+- **Farm groups.** A farm that takes part in a data request of the organization can be put in its groups too; when the participation ends and no report is shared any more, the farm leaves them.
+- **Report types for some organizations.** The platform operator limits a report type to some organizations by granting it to them in the database (`report_type_granting`), and ends a grant with a `report_type_revoking`. While a report type has a grant that is not revoked, only the organizations holding one can ask for the type or receive it (`isReportTypeAvailable`); a report type without such a grant is available to every organization, also once its last grant is revoked. When an organization is deleted, its roles end but its grants stay, so a limited report type does not open to every organization without the platform operator; an organization that is the only owner of a farm cannot be deleted until the farm has another owner. For example, with the ids filled in:
+
+  ```sql
+  -- Grant
+  INSERT INTO fdm.report_type_granting (b_id_granting, b_report_type, b_id_organization, b_granted_by)
+  VALUES ('<new id>', '<report type>', '<organization id>', '<user id of the operator>');
+  -- Revoke
+  INSERT INTO fdm.report_type_revoking (b_id_granting, b_revoked_by)
+  VALUES ('<id of the grant>', '<user id of the operator>');
+  ```
 
 ## User Management
 

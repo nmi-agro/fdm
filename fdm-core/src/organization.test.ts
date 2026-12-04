@@ -3,7 +3,11 @@ import { beforeAll, describe, expect, inject, it } from "vitest"
 import type { Role } from "./authorization.types"
 import type { FdmServerType } from "./fdm-server.types"
 import { createFdmAuth } from "./authentication"
+import { grantRole, revokePrincipal } from "./authorization"
+import { grantReportType } from "./data-request.test-helpers"
+import * as fdmSchema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
+import * as authZSchema from "./db/schema-authz"
 import {
   addFarm,
   grantRoleToFarm,
@@ -17,6 +21,7 @@ import { createId } from "./id"
 import { acceptInvitation } from "./invitation"
 import { listFarmsWithUnacceptedRole, listOrganizationRolesOfUser } from "./organization"
 import { getPrincipals } from "./principal"
+import { reportTypeIsAvailable } from "./report-sharing"
 
 describe("listOrganizationRolesOfUser", () => {
   let fdm: FdmServerType
@@ -386,6 +391,26 @@ describe("accepted farm roles of an organization", () => {
     ).toEqual(["advisor", "researcher"])
   })
 
+  it("starts every new organization unverified, whatever it sends", async () => {
+    const fdmAuth = createFdmAuth(fdm, undefined, undefined, undefined, true)
+    const creator = await createUser()
+    const id = createId().toLowerCase()
+
+    const organization = await fdmAuth.api.createOrganization({
+      body: {
+        name: `Self verified ${id}`,
+        slug: `self-verified-${id}`,
+        userId: creator,
+        isVerified: true,
+        metadata: { isVerified: true },
+      } as never,
+    })
+
+    expect((await getPrincipals(fdm, [organization.id])).get(organization.id)?.isVerified).toBe(
+      false,
+    )
+  })
+
   it("keeps the farm roles a new organization chooses and rejects unknown roles", async () => {
     const fdmAuth = createFdmAuth(fdm, undefined, undefined, undefined, true)
     const creator = await createUser()
@@ -444,6 +469,79 @@ describe("accepted farm roles of an organization", () => {
         },
       }),
     ).rejects.toThrow("defaultFarmRole must be one of the accepted farm roles")
+  })
+
+  /** An organization created by a signed-up user, with a session cookie to delete it as that user. */
+  const createDeletableOrganization = async () => {
+    const fdmAuth = createFdmAuth(fdm, undefined, undefined, undefined, true)
+    const id = createId().toLowerCase()
+    const signUp = await fdmAuth.api.signUpEmail({
+      body: {
+        name: `Deleter ${id}`,
+        email: `deleter-${id}@example.com`,
+        password: `pw-${id}-test`,
+      },
+      returnHeaders: true,
+    })
+    const creator = signUp.response.user.id
+    const organization = await fdmAuth.api.createOrganization({
+      body: {
+        name: `Deleted ${id}`,
+        slug: `deleted-${id}`,
+        userId: creator,
+        acceptedFarmRoles: ["owner", "advisor", "researcher"],
+      },
+    })
+    const cookie = (signUp.headers.get("set-cookie") ?? "").split(";")[0]
+    const deleteIt = () =>
+      fdmAuth.api.deleteOrganization({
+        headers: new Headers({ cookie }),
+        body: { organizationId: organization.id },
+      })
+    return { creator, organization, deleteIt }
+  }
+
+  it("refuses to delete an organization that is the only owner of a farm", async () => {
+    const { organization, deleteIt } = await createDeletableOrganization()
+    const owner = await createUser()
+    const farm = await createFarmOfUser(owner)
+    // The organization accepted an invitation as owner; then the user left the farm
+    await grantRole(fdm, "farm", "owner", farm, organization.id)
+    await revokePrincipal(fdm, "farm", farm, owner)
+
+    await expect(deleteIt()).rejects.toThrow("The organization is the only owner of a farm")
+    expect((await getPrincipals(fdm, [organization.id])).has(organization.id)).toBe(true)
+
+    // With another owner, it can be deleted
+    await grantRole(fdm, "farm", "owner", farm, owner)
+    await expect(deleteIt()).resolves.toBeDefined()
+  })
+
+  it("revokes the roles of an organization when it is deleted", async () => {
+    const { organization, deleteIt } = await createDeletableOrganization()
+    const owner = await createUser()
+    const farm = await createFarmOfUser(owner)
+    // The organization accepted an invitation to the farm; the test grants the role directly
+    await grantRole(fdm, "farm", "advisor", farm, organization.id)
+    const reportType = `restricted_${createId()}`
+    const b_id_granting = await grantReportType(fdm, reportType, organization.id)
+
+    await deleteIt()
+
+    // Revoked, not removed, so the history of who had access stays
+    const roles = await fdm
+      .select({ resource: authZSchema.role.resource, deleted: authZSchema.role.deleted })
+      .from(authZSchema.role)
+      .where(eq(authZSchema.role.principal_id, organization.id))
+    expect(roles.map((role) => role.resource)).toEqual(["farm"])
+    expect(roles[0]?.deleted).toBeInstanceOf(Date)
+    // The grant of the report type stays, so the type does not open to every organization
+    const revoking = await fdm
+      .select()
+      .from(fdmSchema.reportTypeRevoking)
+      .where(eq(fdmSchema.reportTypeRevoking.b_id_granting, b_id_granting))
+    expect(revoking).toEqual([])
+    await expect(reportTypeIsAvailable(fdm, reportType, createId())).resolves.toBe(false)
   })
 
   it("rejects listing the farms with an unaccepted role for a non-member", async () => {
