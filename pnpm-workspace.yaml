@@ -11,6 +11,7 @@ packages:
   - fdm-helpdesk
   - fdm-storage
   - fdm-reports
+  - fdm-portal-import
   - fdm-otel
 
 catalog:
@@ -61,6 +62,7 @@ allowBuilds:
   "@nmi-agro/fdm-rvo@file:fdm-rvo": true
   "@nmi-agro/fdm-storage@file:fdm-storage": true
   "@nmi-agro/fdm-reports@file:fdm-reports": true
+  "@nmi-agro/fdm-portal-import@file:fdm-portal-import": true
   "@nmi-agro/fdm-otel@file:fdm-otel": true
   "@sentry-internal/node-cpu-profiler": true
   "@sentry/cli": true
