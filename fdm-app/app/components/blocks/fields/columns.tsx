@@ -19,6 +19,7 @@ import { Checkbox } from "~/components/ui/checkbox"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
@@ -313,27 +314,29 @@ export function buildColumns(
                               Kopieer perceel id
                           </DropdownMenuItem>
                           <DropdownMenuSeparator /> */}
-              <DropdownMenuLabel>Gegevens</DropdownMenuLabel>
-              <DropdownMenuItem>
-                <NavLink to={`./${field.b_id}`}>Overzicht</NavLink>
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <NavLink to={`./${field.b_id}/cultivation`}>Gewassen</NavLink>
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <NavLink to={`./${field.b_id}/fertilizer`}>Bemesting</NavLink>
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <NavLink to={`./${field.b_id}/soil`}>Bodem</NavLink>
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <NavLink to={`./${field.b_id}/atlas`}>Kaart</NavLink>
-              </DropdownMenuItem>
-              {field.has_write_permission && (
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Gegevens</DropdownMenuLabel>
                 <DropdownMenuItem>
-                  <NavLink to={`./${field.b_id}/delete`}>Verwijderen</NavLink>
+                  <NavLink to={`./${field.b_id}`}>Overzicht</NavLink>
                 </DropdownMenuItem>
-              )}
+                <DropdownMenuItem>
+                  <NavLink to={`./${field.b_id}/cultivation`}>Gewassen</NavLink>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <NavLink to={`./${field.b_id}/fertilizer`}>Bemesting</NavLink>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <NavLink to={`./${field.b_id}/soil`}>Bodem</NavLink>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <NavLink to={`./${field.b_id}/atlas`}>Kaart</NavLink>
+                </DropdownMenuItem>
+                {field.has_write_permission && (
+                  <DropdownMenuItem>
+                    <NavLink to={`./${field.b_id}/delete`}>Verwijderen</NavLink>
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         )
