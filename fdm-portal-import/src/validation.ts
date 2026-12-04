@@ -560,7 +560,7 @@ export function validateImportedSoilAnalyses(steps: ImportFarmStep[]): ImportFar
  * {@link createFdmServer} of fdm-core.
  * @param principal_id - The user who imports the farm.
  * @param steps - The steps of the export.
- * @returns The validated steps, in the same order.
+ * @returns A copy of the validated steps array, in the same order.
  */
 export async function revalidateImportSteps(
   fdm: FdmType,
@@ -575,8 +575,10 @@ export async function revalidateImportSteps(
       getAnimalCategoriesFromCatalogues(fdm, ["rvo"]),
     ])
 
+    let result = [...steps]
+
     // First, so the cultivation check sees the end date that the harvests give.
-    let result = validateImportedHarvests(steps, cultivations)
+    result = validateImportedHarvests(steps, cultivations)
     result = validateImportedCultivations(result, cultivations)
     result = validateImportedFertilizerApplications(result, fertilizers)
     result = validateImportedMeasures(result, measures)

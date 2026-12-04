@@ -62,7 +62,7 @@ const application = (args: Partial<StepOf<"addFertilizerApplication">["arguments
   step("addFertilizerApplication", {
     p_app_id_source: "app1",
     b_id_source: "field1",
-    p_id_catalogue: "fert1",
+    p_id_catalogue: "BAAT002",
     p_app_amount_display: 10,
     ...args,
   })
@@ -429,23 +429,23 @@ describe("validateImportedHarvests", () => {
 
 describe("validateImportedFertilizerApplications", () => {
   const catalogue: ImportCatalogues["fertilizers"] = [
-    { p_id_catalogue: "fert1", p_app_amount_unit: "kg/ha", p_density: null },
-    { p_id_catalogue: "slurry", p_app_amount_unit: "m3/ha", p_density: 1.05 },
-    { p_id_catalogue: "liquid", p_app_amount_unit: "l/ha", p_density: null },
-    { p_id_catalogue: "ton", p_app_amount_unit: "ton/ha", p_density: null },
+    { p_id_catalogue: "fert_kg", p_app_amount_unit: "kg/ha", p_density: null },
+    { p_id_catalogue: "fert_m3", p_app_amount_unit: "m3/ha", p_density: 1.05 },
+    { p_id_catalogue: "fert_l", p_app_amount_unit: "l/ha", p_density: null },
+    { p_id_catalogue: "fert_ton", p_app_amount_unit: "ton/ha", p_density: null },
   ]
 
   it("should keep an application of a known fertilizer", () => {
     const steps = [
-      application(),
-      application({ p_id_catalogue: "slurry", p_app_amount_display: 30 }),
+      application({ p_id_catalogue: "fert_kg", p_app_amount_display: 50 }),
+      application({ p_id_catalogue: "fert_kg", p_app_amount_display: 30 }),
     ]
 
     expect(validateImportedFertilizerApplications(steps, catalogue)).toEqual(steps)
   })
 
   it("should accept exactly 100000 kg/ha", () => {
-    const steps = [application({ p_app_amount_display: 100000 })]
+    const steps = [application({ p_id_catalogue: "fert_kg", p_app_amount_display: 100000 })]
 
     expect(validateImportedFertilizerApplications(steps, catalogue)).toEqual(steps)
   })
@@ -471,7 +471,7 @@ describe("validateImportedFertilizerApplications", () => {
 
   it.each([[0], [-5], [null]])("should invalidate the amount %s", (amount) => {
     const [result] = validateImportedFertilizerApplications(
-      [application({ p_app_amount_display: amount })],
+      [application({ p_id_catalogue: "fert_kg", p_app_amount_display: amount })],
       catalogue,
     )
 
@@ -481,8 +481,8 @@ describe("validateImportedFertilizerApplications", () => {
 
   it("should invalidate a volume amount of a fertilizer without density", () => {
     const [result] = validateImportedFertilizerApplications(
-      [application({ p_id_catalogue: "liquid", p_app_amount_display: 100 })],
-      catalogue,
+      [application({ p_id_catalogue: "erroneous_fert_l", p_app_amount_display: 100 })],
+      [{ p_id_catalogue: "erroneous_fert_l", p_app_amount_unit: "l/ha", p_density: null }],
     )
 
     expect(result.status).toBe("invalid")
@@ -490,9 +490,9 @@ describe("validateImportedFertilizerApplications", () => {
   })
 
   it.each([
-    ["fert1", 250000],
-    ["ton", 250],
-    ["slurry", 200000],
+    ["fert_kg", 250000],
+    ["fert_ton", 250],
+    ["fert_m3", 200000],
   ])("should correct a too big amount of %s to the maximum", (fertilizer, amount) => {
     const [result] = validateImportedFertilizerApplications(
       [application({ p_id_catalogue: fertilizer, p_app_amount_display: amount })],
@@ -510,7 +510,7 @@ describe("validateImportedFertilizerApplications", () => {
 
   it("should set a too big kg/ha amount to exactly 100000", () => {
     const [result] = validateImportedFertilizerApplications(
-      [application({ p_app_amount_display: 100001 })],
+      [application({ p_id_catalogue: "fert_kg", p_app_amount_display: 100001 })],
       catalogue,
     )
 
@@ -534,7 +534,7 @@ describe("validateImportedFertilizerApplications", () => {
       [
         step(
           "addFertilizerApplication",
-          { p_id_catalogue: "fert1", p_app_amount_display: 200000 },
+          { p_id_catalogue: "fert_kg", p_app_amount_display: 200000 },
           { status: "invalid", warnings: ["missing_date"] },
         ),
       ],
@@ -778,6 +778,11 @@ describe("revalidateImportSteps", () => {
     await createFarmWithFertilizers(fdm, principal_id)
   })
 
+  it("should make a copy of the steps array", async () => {
+    const steps = [farm()]
+    expect(await revalidateImportSteps(fdm, principal_id, steps)).not.toBe(steps)
+  })
+
   it("should load the catalogues and keep a valid import as it is", async () => {
     const steps = [
       farm(),
@@ -896,12 +901,18 @@ describe("validators: shared guarantees", () => {
   const validators: [string, (steps: ImportFarmStep[]) => ImportFarmStep[], ImportFarmStep][] = [
     [
       "validateImportedCultivations",
-      (steps) => validateImportedCultivations(steps, []),
+      (steps) =>
+        validateImportedCultivations(steps, [
+          { b_lu_catalogue: "nl_265", b_lu_ya: null, b_lu_harvestable: "once" },
+        ]),
       cultivation(),
     ],
     [
       "validateImportedFertilizerApplications",
-      (steps) => validateImportedFertilizerApplications(steps, []),
+      (steps) =>
+        validateImportedFertilizerApplications(steps, [
+          { p_id_catalogue: "BAAT002", p_app_amount_unit: "kg/ha", p_density: null },
+        ]),
       application(),
     ],
     [
@@ -912,9 +923,21 @@ describe("validators: shared guarantees", () => {
         ]),
       cultivation(),
     ],
-    ["validateImportedMeasures", (steps) => validateImportedMeasures(steps, []), measure("m", "x")],
-    ["validateImportedHerds", (steps) => validateImportedHerds(steps, []), herd("rvo_999")],
-    ["validateImportedSoilAnalyses", validateImportedSoilAnalyses, soil({})],
+    [
+      "validateImportedMeasures",
+      (steps) => validateImportedMeasures(steps, [{ m_id: "bln_BM1", m_conflicts: null }]),
+      measure("m", "bln_BM1"),
+    ],
+    [
+      "validateImportedHerds",
+      (steps) => validateImportedHerds(steps, [{ l_id_category: "rvo_100" }]),
+      herd("rvo_100"),
+    ],
+    [
+      "validateImportedSoilAnalyses",
+      validateImportedSoilAnalyses,
+      soil(Object.fromEntries(REQUIRED_ESTIMATE_SOIL_PARAMETERS.map((k) => [k, 5]))),
+    ],
     ["validateImportStepLinkage", validateImportStepLinkage, cultivation()],
   ]
 
