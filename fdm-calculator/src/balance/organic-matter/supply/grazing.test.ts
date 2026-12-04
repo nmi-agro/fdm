@@ -39,7 +39,6 @@ describe("calculateOrganicMatterSupplyByGrazing", () => {
         animalCounts: [{ start: new Date("2025-01-01"), end: null, count: 20 }],
       },
     ],
-    today: new Date("2025-05-06"),
   }
   const fieldInput = {
     field: { b_id: "field1", b_area: 2, b_bufferstrip: false },
@@ -60,19 +59,16 @@ describe("calculateOrganicMatterSupplyByGrazing", () => {
     ],
   ])
 
-  it("should give the EOM of the dung per grazing, with the planned part", () => {
+  it("should give the EOM of urine and dung per grazing", () => {
     const result = calculateOrganicMatterSupplyByGrazing(fieldInput, details, timeFrame)
     const expected = calculateGrazingTerms({
       fields: [{ b_id: "field1", b_area: 2, isGrassland: true }],
       herds: grazing.herds,
       grazings: grazing.grazings,
       timeFrame,
-      today: grazing.today,
     }).fields.field1.eom
     expect(result?.supply.total.toNumber()).toBeGreaterThan(0)
     expect(result?.supply.total.toNumber()).toBeCloseTo(expected.total.toNumber(), 6)
-    expect(result?.supply.planned.toNumber()).toBeCloseTo(expected.planned.toNumber(), 6)
-    expect(result?.supply.planned.toNumber()).toBeGreaterThan(0)
     expect(result?.supply.grazings.map((g) => g.id)).toEqual(["grazing1"])
     expect(result?.info.incompleteRecords).toEqual([
       { l_id_grazing: "grazing2", reason: "no_defaults" },
@@ -128,7 +124,6 @@ describe("calculateOrganicMatterSupplyByGrazing", () => {
       herds: grazing.herds,
       grazings: grazing.grazings,
       timeFrame: { start: timeFrame.start, end: new Date("2025-05-05") },
-      today: grazing.today,
     }).fields.field1.eom.total.toNumber()
     expect(endsDuring?.supply.total.toNumber()).toBeCloseTo(upToFieldEnd, 6)
     expect(endsDuring?.supply.total.toNumber()).toBeLessThan(full?.supply.total.toNumber() ?? 0)

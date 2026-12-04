@@ -60,7 +60,6 @@ Accurate N balance calculation relies on comprehensive input data that captures 
 - **Grazing Data (per field):** Grazing animals eat grass on the field and drop urine and dung on it.
   - The grazings on the field that overlap the time frame (`herd_grazing`): herd, start and end date, and hours on pasture per day (`l_grazing_hours`).
   - The animal category of each herd (`l_id_category`) and the number of animals per day, from the herd assignments of the animals.
-  - The CEC of the soil (`a_cec_co`, mmol+ / kg) for the ammonia emission.
 - **Catalogue Data:** Standardized data from catalogues ensures consistency and provides default values for various crop and fertilizer characteristics, which are essential for modeling when specific field-level data is unavailable.
   - `FertilizerCatalogue` (`FertilizerDetail`):
     - Total N content (`p_n_rt`, g N / kg).
@@ -322,17 +321,17 @@ Grazing animals eat grass on the field and drop urine and dung on it. Per grazin
 N supply (kg N)     = n * h * N excretion per hour / 1000
 N removal (kg N)    = n * h * grass intake per hour (kg DM) * N content of the grass (g N / kg DM) / 1000 * -1
 TAN (kg N)          = N supply * TAN share of the animal group
-NH3-N (kg N)        = TAN * EF_field * -1
+NH3-N (kg N)        = TAN * EF_national * -1
 N2O-N (kg N)        = N supply * 0.025 (mineral soils) or 0.060 (peat, veen) * -1
 per ha              = sum / area of the whole field (also when only a zone was grazed)
 ```
 
 - **Excretion and grass intake per hour on pasture:** the national excretion on pasture per animal and the hours on pasture of the national calculation of manure and minerals (CBS, _Dierlijke mest en mineralen 2025_; Van Bruggen & Gosseling, 2019), per animal group: dairy cows, young stock under and over one year, suckler cows, sheep (per ewe with lambs), horses and ponies (donkeys use the pony values). The TAN share comes from WOT-technical report 283 (table B3.4). Other animal categories (meat lambs, rearing sheep, goats, bulls, veal calves) have no values and are skipped.
-- **N content of the grass:** the most recent analysis of a harvest of the grassland on or before the start of the grazing, otherwise the catalogue value (`b_lu_n_harvestable`) of the grassland cultivation at the start of the grazing. The input collection also collects the analyses of grassland harvests of the field from the four years before the timeframe (`grazing.grassAnalyses`), as grass is not analysed every year and an earlier analysis is representative when management and weather are similar.
-- **Ammonia emission factor:** `EF_field = max(0, EF_national / 1.51 * CEC correction)`. `EF_national` is the national factor of the balance year, 4.0 % of the TAN (WOT-technical report 283, table 2.6); when the N content of the herd's ration is known (`n_ration_g_kg_dm` in the herd overrides of `calculateGrazingTerms`; not yet collected for the balance), it is the result of NEMA equation 10.9: 4.0 % below 28 g N / kg DM, else `1.98e-5 * N_ration^3.664` %. The CEC correction is `(7.71 - 0.02793 * (CEC - 280)) / 7.71` (NEMA equation 10.8), with `a_cec_co` of the field; 1.51 is NEMA's national weighting of this correction over the soils of Dutch grassland, which is already part of `EF_national`. Without a CEC, `EF_national` is used. Above a CEC of about 556 mmol+ / kg the correction is 0 or less and the emission is 0. The field factor therefore depends on the CEC and on `EF_national`; weather and management are not included, and NEMA gives it an uncertainty of 100 %.
-- **Effective nitrogen:** with `useEffectiveNitrogen`, the supply by grazing is multiplied by 0.45, the working coefficient for manure of grazing animals produced on a farm with grazing (RVO, Tabel 9 Werkzame stikstof landbouwgrond). The nitrate leaching keeps using the total nitrogen.
+- **N content of the grass:** the catalogue value (`b_lu_n_harvestable`) of the grassland cultivation at the start of the grazing, as for a harvest without its own analysis. Without it, the removal by that grazing is 0 while the excreta still count, as for a harvest (flag `n_content_missing`). Grazed grass is younger than cut grass and often richer in N, so the removal by grazing may be underestimated.
+- **Ammonia emission factor:** `EF_national` is the national factor of the balance year, 4.0 % of the TAN (WOT-technical report 283, table 2.6), on every field. Like the national factors for applied manure (Section 3.3.2), it has no correction for soil, weather or management; NEMA gives it an uncertainty of 100 %.
+- **Effective nitrogen:** with `useEffectiveNitrogen`, the supply by grazing is multiplied by the agronomic working coefficient (`p_n_wc`) of the matching manure in the BAAT catalogue, as for applied manure: cattle slurry (0.6) for cattle, sheep manure (0.4) for sheep and horse manure (0.4) for horses and ponies. The catalogue has no product for urine and dung on pasture; slurry is the mix of the two. The legal working coefficients of RVO table 9 are for the norms only. The nitrate leaching keeps using the total nitrogen.
 - **No double counting:** on a day with a recorded harvest (cut) of the grassland, the removal of the grazing on that day is not counted, because the cut already removes that grass; the other days of the grazing and the excreta still count. Mowing and grazing often alternate within one grazing period.
-- **Planned grazing:** days after the current date count and are reported separately as `planned`.
+- **Future grazing:** days after the current date count, as future fertilizer applications do.
 - **Skipped grazings:** a grazing without a field gets no terms and appears in the `grazing.incompleteRecords` of no field, as the grazings are collected per field. Grazings on a field but without hours, on a field without grassland, or of an animal category without values get no terms and are listed in `grazing.incompleteRecords` of that field. The field also gets flags for missing data and a warning when the grass eaten exceeds the estimated grass on offer.
 
 ## 4. Field and Farm Level Balance
@@ -372,6 +371,6 @@ The final output (`NitrogenBalanceNumeric`) provides:
   - Supply breakdown (total, fertilizers by type, fixation, deposition, mineralization, grazing).
   - Removal breakdown (total, harvests, residues, grazing).
   - Emission breakdown (total, plus sub-components for ammonia, nitrate and nitrous oxide). The ammonia emission is split into fertilizers, crop residues and grazing. The nitrous oxide emission (`nitrous_oxide`) is split into fertilizers (by type and per application), crop residues, organic soils and grazing, with the CO₂-equivalent (`co2eq`).
-  - The grazing terms have a breakdown per grazing (`grazings`, with `id`, `value` and `planned`). A field with grazing also has `grazing`, with the skipped grazings, flags for missing data, grass-check warnings and the defaults used.
+  - The grazing terms have a breakdown per grazing (`grazings`, with `id` and `value`). A field with grazing also has `grazing`, with the skipped grazings, flags for missing data, grass-check warnings and the defaults used.
 
 All values are rounded to whole numbers, except the nitrous oxide emission and its CO₂-equivalent. These have three decimals in the field results, so that the farm average is not built from rounded values, and one decimal in the farm results. The total emission is the sum of its rounded parts, with the nitrous oxide emission rounded to one decimal.

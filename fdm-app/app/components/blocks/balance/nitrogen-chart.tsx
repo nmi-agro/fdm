@@ -424,14 +424,14 @@ function buildChartDataAndLegend({
 
     Object.assign(chartConfig, residueAmmoniaStyles)
 
-    // One segment per grazing, with its period and the planned part in the tooltip
+    // One segment per grazing, with its period in the tooltip
     const grazingsById = new Map(
       (fieldInput.grazing?.grazings ?? []).map((g) => [g.l_id_grazing, g]),
     )
     function addGrazings(
       dataKeyPrefix: string,
       label: string,
-      term: { grazings: { id: string; value: number; planned: number }[] } | undefined,
+      term: { grazings: { id: string; value: number }[] } | undefined,
       bar: BarDataType,
     ) {
       const items: string[] = []
@@ -440,11 +440,6 @@ function buildChartDataAndLegend({
         const dataKey = `${dataKeyPrefix}_${item.id}`
         const grazing = grazingsById.get(item.id)
         const detail = [grazing ? formatGrazingPeriod(grazing) : "onbekende beweiding"]
-        if (item.planned) {
-          detail.push(
-            `waarvan nog gepland: ${formatBalanceValue(Math.abs(item.planned))} kg N / ha`,
-          )
-        }
         chartData[dataKey] = Math.abs(item.value)
         chartConfig[dataKey] = { styleId: dataKeyPrefix, label, unit: "kg N / ha", detail }
         items.push(dataKey)

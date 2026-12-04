@@ -160,7 +160,7 @@ export function calculateOrganicMatterBalanceField(
         },
         cultivations: { total: 0, cultivations: [] },
         residues: { total: 0, cultivations: [] },
-        grazing: { total: 0, planned: 0, grazings: [] },
+        grazing: { total: 0, grazings: [] },
       },
       degradation: { total: 0 },
     } as OrganicMatterBalanceFieldNumeric

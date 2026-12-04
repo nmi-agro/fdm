@@ -1,7 +1,6 @@
 import type { GrazingBalanceInfo, GrazingBalanceTerm } from "../shared/grazing/types"
 import type { PhosphateCultivationDetail, PhosphateFieldInput } from "./types"
 import {
-  collectGrassAnalyses,
   collectGrassCutDates,
   createEmptyGrazingBalanceTerm,
   toGrazingBalanceInfo,
@@ -27,11 +26,9 @@ export interface PhosphateGrazing {
  * `calculateGrazingTerms`.
  *
  * The field is grassland when one of its cultivations has crop rotation `grass`. The P content of
- * the grass is the most recent analysis of a harvest of a grassland cultivation on or before the
- * start of a grazing, also from the years before the timeframe (`grazing.grassAnalyses`), else the
- * catalogue value of the grassland cultivation at the start of that grazing. Only harvests in the
- * timeframe are checked for double counting: a harvest of a grassland cultivation during a grazing skips the removal of that grazing,
- * so the grass is not counted twice.
+ * the grass is the catalogue value of the grassland cultivation at the start of a grazing, as for a
+ * harvest without its own analysis. On the day of a harvest (cut) of the grassland, the grazing
+ * removal of that day is skipped, so the grass is not counted twice.
  *
  * @param fieldInput - The field input, with `grazing` collected by the input collection.
  * @param cultivationDetails - Cultivation details by catalogue identifier.
@@ -74,8 +71,6 @@ export function calculatePhosphateGrazing(
           end: c.b_lu_end ? new Date(c.b_lu_end) : null,
           b_lu_p_harvestable: cultivationDetails.get(c.b_lu_catalogue)?.b_lu_p_harvestable ?? null,
         })),
-        // Analyses of the timeframe and, from the grazing input, of the years before it
-        grassAnalyses: collectGrassAnalyses(grassHarvests, grazing),
         // Also the cuts on the last Dutch day of the timeframe, from the grazing input
         harvestDates: collectGrassCutDates(grassHarvests, grazing),
       },
@@ -83,14 +78,13 @@ export function calculatePhosphateGrazing(
     herds: grazing.herds,
     grazings: grazing.grazings,
     timeFrame,
-    today: grazing.today,
   })
 
   const terms = result.fields[field.b_id]
   return {
     supply: toGrazingBalanceTerm(terms?.p2o5Supply, 1),
     removal: toGrazingBalanceTerm(terms?.p2o5Removal, -1),
-    // P balance: the CEC and the N content of the grass are not relevant
+    // P balance: the N content of the grass is not relevant
     info: toGrazingBalanceInfo(result, ["p_content_missing", "removal_skipped_harvest"], true),
   }
 }

@@ -137,7 +137,7 @@ function buildSegments(props: PhosphateBalanceChartProps): {
       detail: [cultivation?.b_lu_name ?? "Gewas onbekend"],
     })
   }
-  // One block per grazing, with its period and the planned part
+  // One block per grazing, with its period
   const grazingsById = new Map((fieldInput.grazing?.grazings ?? []).map((g) => [g.l_id_grazing, g]))
   const addGrazings = (
     bar: Segment[],
@@ -148,11 +148,6 @@ function buildSegments(props: PhosphateBalanceChartProps): {
     for (const item of term?.grazings ?? []) {
       const grazing = grazingsById.get(item.id)
       const detail = [grazing ? formatGrazingPeriod(grazing) : "onbekende beweiding"]
-      if (item.planned) {
-        detail.push(
-          `waarvan nog gepland: ${formatNumberNl(Math.abs(item.planned), 1)} ${PHOSPHATE_UNIT}`,
-        )
-      }
       add(bar, { key: `${prefix}_${item.id}`, term: "grazing", value: item.value, detail })
     }
   }

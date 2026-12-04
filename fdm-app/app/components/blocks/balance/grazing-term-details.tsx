@@ -5,12 +5,12 @@ import { formatGrazingPeriod } from "./grazing-period"
 /** A grazing term of a balance: the total and the contribution per grazing. */
 type GrazingTerm = {
   total: number
-  grazings: { id: string; value: number; planned: number }[]
+  grazings: { id: string; value: number }[]
 }
 
 /**
- * Accordion item of a grazing term in the balance details, with one line per grazing (its period,
- * value and planned part) that links to the grazing page of the field. Rendered only when a grazing
+ * Accordion item of a grazing term in the balance details, with one line per grazing (its period
+ * and value) that links to the grazing page of the field. Rendered only when a grazing
  * contributes, like the grazing segments of the charts, so arable fields and grazings outside the
  * balance period add no empty rows.
  *
@@ -58,9 +58,6 @@ export function GrazingTermDetails({
                     {grazing ? formatGrazingPeriod(grazing) : "Onbekende beweiding"}:{" "}
                     {formatValue(item.value)} {unit}
                   </span>
-                  {item.planned ? (
-                    <span>{` (waarvan ${formatValue(item.planned)} nog gepland)`}</span>
-                  ) : null}
                 </NavLink>
               </li>
             )

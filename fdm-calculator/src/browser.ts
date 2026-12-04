@@ -99,10 +99,7 @@ export {
 } from "./grazing/constants"
 export type { GrazingSystemKey } from "./grazing/constants"
 export {
-  calculateAmmoniaCecCorrection,
-  calculateAmmoniaFactorFromRation,
   calculateGrazingTerms,
-  getGrazingAmmoniaEmissionFactor,
   getGrazingDefaults,
   getGrazingRatesPerHour,
   GRAZING_ANIMAL_GROUP_BY_CATEGORY,
@@ -116,6 +113,5 @@ export type {
   GrazingTermItem,
   GrazingTermsInput,
   GrazingTermsResult,
-  HerdOverrides,
 } from "./balance/shared/grazing/index"
 export * from "./livestock-units/index"

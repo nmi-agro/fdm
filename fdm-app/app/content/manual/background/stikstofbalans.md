@@ -128,7 +128,7 @@ Kies je een kortere periode dan een jaar, dan wordt het doel naar rato verlaagd.
 
 ## Totale of werkzame stikstof {#werkzame-stikstof}
 
-Met de schakelaar _Totale stikstof_ / _Werkzame stikstof_ kies je hoe de bemesting meetelt. Bij werkzame stikstof wordt de stikstof uit elke meststof vermenigvuldigd met de werkingscoëfficiënt. Voor de mest die tijdens het weiden op het land komt is dat 45 %. De mineralisatie komt dan niet uit de tabel hierboven, maar wordt berekend met het MINIP-model uit je bodemanalyse (zie [Mineralisatie](/manual/background/mineralisatie)). De nitraatuitspoeling blijft gebaseerd op de balans met totale stikstof. Het doel is bedoeld voor de balans met totale stikstof en wordt bij werkzame stikstof daarom niet getoond.
+Met de schakelaar _Totale stikstof_ / _Werkzame stikstof_ kies je hoe de bemesting meetelt. Bij werkzame stikstof wordt de stikstof uit elke meststof vermenigvuldigd met de werkingscoëfficiënt. Voor de mest die tijdens het weiden op het land komt is dat de werkingscoëfficiënt van de vergelijkbare mestsoort: rundveedrijfmest (60 %) voor runderen, schapenmest en paardenmest (40 %) voor schapen, paarden en pony's. De mineralisatie komt dan niet uit de tabel hierboven, maar wordt berekend met het MINIP-model uit je bodemanalyse (zie [Mineralisatie](/manual/background/mineralisatie)). De nitraatuitspoeling blijft gebaseerd op de balans met totale stikstof. Het doel is bedoeld voor de balans met totale stikstof en wordt bij werkzame stikstof daarom niet getoond.
 
 ## Hoe lees je de uitkomst? {#uitkomst-lezen}
 
@@ -139,7 +139,7 @@ Met de schakelaar _Totale stikstof_ / _Werkzame stikstof_ kies je hoe de bemesti
 ## Beperkingen {#beperkingen}
 
 - Beweiding telt mee met landelijke kengetallen per diercategorie: de stikstof in de mest die tijdens het weiden op het land komt, de stikstof in het gras dat de dieren eten en de ammoniak en het lachgas uit die mest. De werkelijke opname en uitscheiding op je bedrijf kunnen daarvan afwijken. Lammeren tellen mee via hun moeders: de kengetallen per ooi bevatten haar lammeren. Diercategorieën zonder kengetallen, zoals geiten en opfok-, weide- en vleesschapen vanaf ongeveer 4 maanden, tellen niet mee.
-- De ammoniak uit beweiding verschilt alleen per perceel met de CEC uit de bodemanalyse; weer en beheer tellen niet mee. Deze schatting is erg onzeker.
+- De ammoniak uit beweiding is een landelijk gemiddelde (4 % van de ammoniumstikstof in de mest), net als bij uitgereden mest; bodem, weer en beheer tellen niet mee. Deze schatting is erg onzeker.
 - De lachgasemissie is een schatting met landelijk gemiddelde factoren en heeft een grote onzekerheid. Verschillen tussen kunstmestsoorten, remmers en het tijdstip van bemesten worden (nog) niet meegenomen.
 - De indirecte lachgasemissie telt (nog) niet mee: het lachgas dat elders ontstaat uit stikstof die als ammoniak is vervlogen of als nitraat is uitgespoeld.
 - Mineralisatie, depositie, fixatie en de uitspoelingsfracties zijn vaste of gemiddelde waarden. Het werkelijke jaar kan door weer en beheer flink afwijken.

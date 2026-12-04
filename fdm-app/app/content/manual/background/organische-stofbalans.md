@@ -55,7 +55,7 @@ Niet alle organische stof die je aanvoert blijft in de bodem. Een groot deel wor
 - Bemesting: aanvoer = hoeveelheid (kg/ha) × EOS-gehalte (g/kg) / 1000. Kunstmest bevat geen organische stof en telt dus niet mee.
 - Gewassen: elk gewas in de periode levert zijn vaste EOS-waarde per jaar.
 - Gewasresten: tellen mee als je hebt aangegeven dat ze op het land blijven, of als je dat niet hebt ingevuld, en als het gewas binnen de gekozen periode eindigt.
-- Beweiding: per weidedag de organische stof in de mest van de dieren (aantal dieren × landelijk kengetal per dier per dag × het deel van de dag dat ze buiten zijn), waarvan 45% na een jaar in de bodem over is. Dit telt alleen op grasland. Weidedagen na vandaag tellen mee als gepland. Gras dat na het weiden op het land blijft telt niet extra mee, net als na maaien: het grasland levert zijn vaste EOS-waarde.
+- Beweiding: per weidedag de organische stof in de mest van de dieren (aantal dieren × landelijk kengetal per dier per dag × het deel van de dag dat ze buiten zijn), waarvan na een jaar een deel in de bodem over is: 45 % voor runderen, 70 % voor schapen en 50 % voor paarden en pony's, net als bij hun mest. Dit telt alleen op grasland. Weidedagen die nog moeten komen tellen mee, net als geplande bemestingen. Gras dat na het weiden op het land blijft telt niet extra mee, net als na maaien: het grasland levert zijn vaste EOS-waarde.
 
 ### Afbraak {#afbraak}
 

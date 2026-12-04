@@ -88,13 +88,13 @@ export function calculatePhosphateBalanceField(
         },
         mineralization: { total: 0, track: "none", warnings: [] },
         deposition: { total: 0 },
-        grazing: { total: 0, planned: 0, grazings: [] },
+        grazing: { total: 0, grazings: [] },
       },
       removal: {
         total: 0,
         harvests: { total: 0, harvests: [] },
         residues: { total: 0, cultivations: [] },
-        grazing: { total: 0, planned: 0, grazings: [] },
+        grazing: { total: 0, grazings: [] },
       },
       leaching: { total: 0, risk: "unknown", fraction: 0, groundwater_factor: 0, factor: 0 },
       long_term: {

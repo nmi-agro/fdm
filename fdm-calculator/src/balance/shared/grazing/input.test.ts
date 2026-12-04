@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { collectGrassAnalyses, collectGrassCutDates } from "./balance"
-import {
-  getEndOfDutchDay,
-  getGrazingToday,
-  getStartOfDutchDay,
-  selectGrazingInputForField,
-} from "./input"
+import { collectGrassCutDates } from "./balance"
+import { getEndOfDutchDay, getStartOfDutchDay, selectGrazingInputForField } from "./input"
 
 describe("getEndOfDutchDay", () => {
   it("should give the last moment of the Dutch day in winter and in summer", () => {
@@ -36,51 +31,12 @@ describe("getEndOfDutchDay", () => {
   })
 })
 
-describe("getGrazingToday", () => {
-  it("should give the Dutch calendar day as midnight UTC", () => {
-    // 23:30 UTC on 31 May is already 1 June in the Netherlands
-    expect(getGrazingToday(new Date("2025-05-31T23:30:00.000Z")).toISOString()).toBe(
-      "2025-06-01T00:00:00.000Z",
-    )
-  })
-})
-
-describe("collectGrassAnalyses", () => {
-  it("should combine the analyses of the timeframe with those of the earlier years", () => {
-    const harvests = [
-      {
-        b_lu_harvest_date: new Date("2025-06-01"),
-        harvestable: { harvestable_analyses: [{ b_lu_n_harvestable: 32 }] },
-      },
-    ]
-    const grazing = {
-      grazings: [],
-      herds: [],
-      today: new Date("2025-07-01"),
-      grassAnalyses: [
-        {
-          b_id: "f1",
-          date: new Date("2023-06-01"),
-          b_lu_n_harvestable: 30,
-          b_lu_p_harvestable: 7,
-        },
-      ],
-    }
-    expect(collectGrassAnalyses(harvests, grazing)).toEqual([
-      { date: new Date("2025-06-01"), b_lu_n_harvestable: 32, b_lu_p_harvestable: null },
-      { date: new Date("2023-06-01"), b_lu_n_harvestable: 30, b_lu_p_harvestable: 7 },
-    ])
-    expect(collectGrassAnalyses(harvests, undefined)).toHaveLength(1)
-  })
-})
-
 describe("collectGrassCutDates", () => {
   it("should add the cuts of the grazing input to the harvests of the timeframe", () => {
     const harvests = [{ b_lu_harvest_date: new Date("2025-06-01") }]
     const grazing = {
       grazings: [],
       herds: [],
-      today: new Date("2025-12-31"),
       // A cut later on the last day than the timeframe's end at midnight UTC
       grassCutDates: [{ b_id: "f1", date: new Date("2025-12-31T15:00:00Z") }],
     }
@@ -109,7 +65,6 @@ describe("selectGrazingInputForField", () => {
       grazing("other", "f2", "2025-05-01", "2025-05-10"),
     ],
     herds: [{ l_id_herd: "herd1", l_id_category: "rvo_100", animalCounts: [] }],
-    today: new Date("2025-06-01"),
   }
 
   it("should select the grazings of the field that overlap the timeframe", () => {
@@ -135,27 +90,12 @@ describe("selectGrazingInputForField", () => {
           ],
         },
       ],
-      grassAnalyses: [
-        { b_id: "f1", date: new Date("2020-06-01"), b_lu_n_harvestable: 30, b_lu_p_harvestable: 7 },
-        { b_id: "f1", date: new Date("2021-06-01"), b_lu_n_harvestable: 31, b_lu_p_harvestable: 8 },
-        // On the last day of the timeframe, after midnight UTC
-        {
-          b_id: "f1",
-          date: new Date("2025-12-31T12:00:00Z"),
-          b_lu_n_harvestable: 32,
-          b_lu_p_harvestable: 9,
-        },
-        { b_id: "f2", date: new Date("2025-06-01"), b_lu_n_harvestable: 33, b_lu_p_harvestable: 9 },
-      ],
     }
     const year2025 = { start: new Date("2025-01-01"), end: new Date("2025-12-31") }
     const selected = selectGrazingInputForField(longer, "f1", year2025)
     // An assignment that ended before the timeframe, or on its first moment, does not overlap it
     expect(selected?.herds[0].animalCounts.map((c) => c.start)).toEqual([new Date("2024-06-01")])
-    // Analyses from the timeframe and the four years before it
-    expect(selected?.grassAnalyses?.map((a) => a.b_lu_n_harvestable)).toEqual([31, 32])
     // Without a timeframe, everything of the field is kept
-    expect(selectGrazingInputForField(longer, "f1")?.grassAnalyses).toHaveLength(3)
     expect(selectGrazingInputForField(longer, "f1")?.herds[0].animalCounts).toHaveLength(3)
   })
 

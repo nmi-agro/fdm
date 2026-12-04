@@ -67,7 +67,7 @@ Op veen onderschat de organische-stofbalans de afbraak sterk. Daar rekent {{appN
 
 Ontbreekt het organischestofgehalte, dan is de mineralisatie 0 en meldt de app dat. De depositie is een jaarwaarde die naar rato van het aantal dagen in de periode meetelt.
 
-Weiden er dieren op het perceel, dan telt het fosfaat in de mest die ze daar laten vallen mee als aanvoer. {{appName}} rekent per weidedag met het aantal dieren in de koppel, de uren buiten en een landelijk kengetal voor de uitscheiding per uur weiden per diercategorie. Dat zijn dezelfde kengetallen als in de [stikstofbalans](/manual/background/stikstofbalans). Weidedagen na vandaag tellen mee als gepland.
+Weiden er dieren op het perceel, dan telt het fosfaat in de mest die ze daar laten vallen mee als aanvoer. {{appName}} rekent per weidedag met het aantal dieren in de koppel, de uren buiten en een landelijk kengetal voor de uitscheiding per uur weiden per diercategorie. Dat zijn dezelfde kengetallen als in de [stikstofbalans](/manual/background/stikstofbalans). Weidedagen die nog moeten komen tellen mee, net als geplande bemestingen.
 
 ### Afvoer {#afvoer}
 
@@ -75,7 +75,7 @@ De afvoer via de oogst is opbrengst × fosfaatgehalte van het product. Heb je bi
 
 Gewasresten tellen alleen als afvoer mee als je hebt aangegeven dat je ze afvoert. De hoeveelheid gewasrest wordt dan geschat uit de opbrengst en de oogstindex van het gewas.
 
-Het gras dat dieren tijdens het weiden eten, telt als afvoer: opgenomen gras (landelijk kengetal per uur weiden) × fosfaatgehalte van het gras. Heb je bij een maaisnede van het grasland een fosfaatgehalte laten analyseren, dan gebruikt {{appName}} de meest recente analyse van vóór of op de eerste dag van de weideperiode, ook uit de vier jaren ervoor, anders de standaardwaarde van het gewas. Gras wordt niet elk jaar geanalyseerd; bij vergelijkbaar beheer en weer is een analyse van een eerder jaar bruikbaar. Registreer je tijdens een weideperiode een oogst van hetzelfde grasland, dan telt de opname van die weideperiode niet mee, zodat het gras niet dubbel telt.
+Het gras dat dieren tijdens het weiden eten, telt als afvoer: opgenomen gras (landelijk kengetal per uur weiden) × fosfaatgehalte van het gras. Voor het fosfaatgehalte van het gras gebruikt {{appName}} de standaardwaarde van het grasland, net als bij een oogst zonder eigen analyse. Registreer je op een weidedag een maaisnede van hetzelfde grasland, dan telt de opname van die dag niet mee, zodat het gras niet dubbel telt; de andere dagen van de weideperiode tellen wel mee.
 
 ### Uitspoeling {#uitspoeling}
 

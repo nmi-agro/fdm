@@ -137,7 +137,7 @@ Per grazing and per day of the grazing inside the time frame (see Section 3.1.4)
 P removal = − n * h * grass intake per hour (kg DM) * P content of the grass (g P₂O₅ / kg DM) / 1000
 ```
 
-divided by the area of the whole field. The P content of the grass is the most recent analysis of a harvest of the grassland on or before the start of the grazing, also from the four years before the timeframe (as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing)), otherwise the catalogue value (`b_lu_p_harvestable`) of a grassland cultivation: of the latest started grassland cultivation that covers the start of the grazing and has a P content, else of the first grassland cultivation of the field with a P content. Without any P content the removal is 0 and flagged (`p_content_missing`). On a day with a recorded harvest (cut) of the grassland, the removal of the grazing on that day is not counted (`removal_skipped_harvest`); the other days of the grazing and the excreta still count.
+divided by the area of the whole field. The P content of the grass is the catalogue value (`b_lu_p_harvestable`) of a grassland cultivation, as for a harvest without its own analysis (as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing)): of the latest started grassland cultivation that covers the start of the grazing and has a P content, else of the first grassland cultivation of the field with a P content. Without any P content the removal is 0 and flagged (`p_content_missing`). On a day with a recorded harvest (cut) of the grassland, the removal of the grazing on that day is not counted (`removal_skipped_harvest`); the other days of the grazing and the excreta still count.
 
 ### 3.3. Leaching (kg P₂O₅ / ha)
 
@@ -259,7 +259,7 @@ The farm output (`PhosphateBalance`) provides:
 
 The field output (`PhosphateBalanceField`) contains:
 
-- `balance`, `supply` (total, fertilizers per type with their applications, mineralisation with its track and notes, deposition, grazing) and `removal` (total, harvests, residues, grazing). The grazing terms have a breakdown per grazing (`grazings`, with `id`, `value` and `planned`).
+- `balance`, `supply` (total, fertilizers per type with their applications, mineralisation with its track and notes, deposition, grazing) and `removal` (total, harvests, residues, grazing). The grazing terms have a breakdown per grazing (`grazings`, with `id` and `value`).
 - `grazing`, only for a field with grazing: the skipped grazings, flags for a missing P content or a cut on a grazing day, grass-check warnings and the defaults used.
 - `leaching` (total, saturation class, fraction, groundwater factor and factor).
 - `long_term` (average balance, fertilizer supply and leaching per year, and the years included).
@@ -274,7 +274,7 @@ Values are not rounded by the calculator.
 - **Leaching depends on the surplus only.** P-saturated soils keep losing phosphate when the balance is negative, because losses are driven by the phosphate intensity of the soil (P-CaCl₂, PSD) and the connection to surface water (shallow groundwater, open trenches), not by the yearly surplus (van Doorn et al., 2026). These losses are not estimated. Open ditches and trenches, soil organic matter (which increases dissolved P) and land use are not taken into account.
 - **Draft parameters.** The leaching fractions, the groundwater factor, the peat mineralisation factors, the P-AL buffers and the fixation of 20 kg P₂O₅ / ha / year are provisional and have to be reviewed.
 - **Estimated soil data.** Where no soil analysis is available, the NMI estimates of P-ox, Fe-ox and Al-ox are used. Their uncertainty is not shown, and the PSD may be less reliable on peat, dalgrond, moerige klei and calcareous soils.
-- **Grazing with national values.** Excretion and grass intake per hour on pasture are national averages per animal group, not the values of the farm. The P content of the grass is the catalogue value unless a grass analysis is registered.
+- **Grazing with national values.** Excretion and grass intake per hour on pasture are national averages per animal group, not the values of the farm. The P content of the grass is the catalogue value of the grassland cultivation, as for a harvest without its own analysis.
 - **Not modelled:** the release of iron-bound phosphate when peat is rewetted (only flagged).
 - **Average repeated.** The projection repeats the long-term average balance (up to five years); it is an illustration of the direction and the time scale, not a prediction. Changes in soil data between years are not taken into account.
 

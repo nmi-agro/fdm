@@ -14,9 +14,12 @@
  * - Van der Most, M. et al. (2025). Emissies naar lucht uit de landbouw berekend met NEMA voor
  *   1990-2023. WOT-technical report 283 (section 2.3, section 2.12, tables 2.6, B3.4, B29.1, 6.2).
  * - Van der Zee, T.C. et al. (2024). Methodology for the calculation of emissions from agriculture
- *   using the National Emission Model for Agriculture (NEMA). RIVM report 2024-0015 (section 10.6.3,
- *   equations 10.8 and 10.9).
- * - De Wit, J. & A. Vervuurt (2023). WPR-OT 1044, table 22 (humification coefficient of dung).
+ *   using the National Emission Model for Agriculture (NEMA). RIVM report 2024-0015 (section 12.6.3
+ *   and annex 9).
+ * - De Wit, D. & W. Vervuurt (2023). Effect wijzigingen HC-waarde, C/N-org-ratio en OS-gehalte van
+ *   verschillende veelgebruikte mestsoorten. WPR-OT 1044, table 22 (humification coefficients).
+ * - The BAAT fertilizer catalogue of fdm-data (N working coefficient and humification coefficient
+ *   of the manure of each animal group), as used for applied manure in the balances.
  */
 
 /**
@@ -81,7 +84,10 @@ export interface GrazingDefaults {
   year: number
   /** Factors per group of grazing animals. */
   groups: Readonly<Record<GrazingAnimalGroup, GrazingGroupFactors>>
-  /** National emission factor for NH₃ from grazing, as a fraction of TAN. */
+  /**
+   * National emission factor for NH₃ from grazing, as a fraction of TAN. Used for every field, as
+   * the national factors per application method are for applied manure (no soil correction).
+   */
   efNh3National: number
 }
 
@@ -218,25 +224,68 @@ export function getGrazingRatesPerHour(factors: GrazingGroupFactors): GrazingRat
 }
 
 /**
- * Humification coefficient of dung: the share of the excreted organic matter that is left as
- * effective organic matter after one year (WPR-OT 1044, table 22).
+ * Coefficients of the manure of one group of grazing animals, taken from the values that FDM uses
+ * for applied manure, so that excreta on pasture and applied manure of the same animals are treated
+ * alike.
  */
-export const HUMIFICATION_COEFFICIENT_DUNG = 0.45
+export interface GrazingManureCoefficients {
+  /**
+   * The BAAT catalogue product (`p_id_catalogue`) of the manure of the group, the source of
+   * `nWorkingCoefficient`.
+   */
+  p_id_catalogue: string
+  /**
+   * Agronomic N working coefficient (`p_n_wc` of the catalogue product), used for the grazing supply
+   * in the balance with effective nitrogen, as `p_n_wc` is for applied manure.
+   */
+  nWorkingCoefficient: number
+  /**
+   * Humification coefficient: the share of the excreted organic matter (volatile solids) that is
+   * left as effective organic matter after one year.
+   */
+  humificationCoefficient: number
+}
 
 /**
- * N content of the ration (g N/kg DM) from which NEMA equation 10.9 raises the NH₃ emission factor.
+ * Manure coefficients per group of grazing animals.
+ *
+ * - N working coefficient: `p_n_wc` of the BAAT product of the group: cattle slurry
+ *   (`BAAT050`, 0,6), sheep manure (`BAAT053`, 0,4), horse manure (`BAAT045`, 0,4). There is no
+ *   product for urine and dung on pasture; slurry is the mix of the two. The legal coefficients of
+ *   RVO table 9 are for the norms only and are not used in the balance.
+ * - Humification coefficient: cattle 0,45 (fresh cattle feces, WPR-OT 1044 table 22); sheep 0,7
+ *   (sheep manure, WPR-OT 1044 table 22 and `p_hc` of `BAAT053`); horses and ponies 0,5 (`p_hc` of
+ *   horse manure, `BAAT045`). Applied to the volatile solids of urine and dung together; the
+ *   organic matter in urine is a small part.
  */
-export const NH3_N_RATION_THRESHOLD_G_KG_DM = 28
+export const GRAZING_MANURE_COEFFICIENTS_BY_GROUP: Readonly<
+  Record<GrazingAnimalGroup, GrazingManureCoefficients>
+> = {
+  dairy_cow: { p_id_catalogue: "BAAT050", nWorkingCoefficient: 0.6, humificationCoefficient: 0.45 },
+  young_stock_lt1: {
+    p_id_catalogue: "BAAT050",
+    nWorkingCoefficient: 0.6,
+    humificationCoefficient: 0.45,
+  },
+  young_stock_ge1: {
+    p_id_catalogue: "BAAT050",
+    nWorkingCoefficient: 0.6,
+    humificationCoefficient: 0.45,
+  },
+  suckler_cow: {
+    p_id_catalogue: "BAAT050",
+    nWorkingCoefficient: 0.6,
+    humificationCoefficient: 0.45,
+  },
+  sheep: { p_id_catalogue: "BAAT053", nWorkingCoefficient: 0.4, humificationCoefficient: 0.7 },
+  horse: { p_id_catalogue: "BAAT045", nWorkingCoefficient: 0.4, humificationCoefficient: 0.5 },
+  pony: { p_id_catalogue: "BAAT045", nWorkingCoefficient: 0.4, humificationCoefficient: 0.5 },
+}
 
 /**
- * Reference CEC (mmol+/kg) of the CEC correction: the soil of the grazing measurements of Bussink
- * (1996), where the correction is 1.
+ * Emission factors for the N excreted by grazing animals on pasture, applied to the gross N
+ * excreted (no deduction of NH₃), by soil: peat and mineral soils (NEMA, RIVM report 2024-0015,
+ * section 12.6.3 and annex 9). Peat is `b_soiltype_agr === "veen"`, as for the N₂O emission of
+ * applied fertilizers.
  */
-export const NH3_CEC_REFERENCE_MMOL_KG = 280
-
-/**
- * National soil weighting of the CEC correction in NEMA's emission factor for grazing: grassland
- * area on peat (15 %), sand (47 %) and clay and loess (39 %), with CEC corrections of 0,9, 1,8 and
- * 1,4 (NEMA section 10.6.3). The shares add up to 101 % and are normalised.
- */
-export const NH3_NATIONAL_SOIL_WEIGHTING = (0.15 * 0.9 + 0.47 * 1.8 + 0.39 * 1.4) / 1.01
+export const EF_N2O_GRAZING = { peat: 0.06, mineral: 0.025 } as const

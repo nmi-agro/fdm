@@ -596,7 +596,6 @@ describe("calculatePhosphateBalanceField with grazing", () => {
         animalCounts: [{ start: new Date("2020-01-01"), end: null, count: 50 }],
       },
     ],
-    today: new Date("2026-01-01"),
   })
   const grassDetails = [
     {
@@ -661,7 +660,6 @@ describe("calculatePhosphateBalanceField with grazing", () => {
     expect(supply).toBeGreaterThan(0)
     expect(result.supply.grazing.total).toBeCloseTo(supply, 2)
     expect(result.supply.grazing.grazings.map((g) => g.id)).toEqual(["grazing2025"])
-    expect(result.supply.grazing.planned).toBe(0)
     // Grass eaten × catalogue P content (6 g P2O5 / kg DM)
     expect(result.removal.grazing.total).toBeCloseTo((-intake * 6) / 1000, 2)
     expect(result.supply.total).toBeCloseTo(without.supply.total + supply, 1)
@@ -672,35 +670,10 @@ describe("calculatePhosphateBalanceField with grazing", () => {
     expect(result.long_term.balance).toBeCloseTo(result.balance, 1)
   })
 
-  it("should use a grass analysis from a year before the timeframe", () => {
-    const intake = shared.grassIntake.total.toNumber()
-    const result = calculate(
-      grassField(2025, {
-        ...grazingInput("grazing2025", "2025-05-01", "2025-05-10"),
-        grassAnalyses: [
-          {
-            b_id: "g1",
-            date: new Date("2023-06-01"),
-            b_lu_n_harvestable: 30,
-            b_lu_p_harvestable: 8,
-          },
-          // After the start of the grazing: not used
-          {
-            b_id: "g1",
-            date: new Date("2025-06-01"),
-            b_lu_n_harvestable: 30,
-            b_lu_p_harvestable: 9,
-          },
-        ],
-      }),
-    )
-    expect(result.removal.grazing.total).toBeCloseTo((-intake * 8) / 1000, 2)
-  })
-
   it("should give zero grazing terms and no grazing information without grazing input", () => {
     const result = calculate(grassField(2025))
-    expect(result.supply.grazing).toEqual({ total: 0, planned: 0, grazings: [] })
-    expect(result.removal.grazing).toEqual({ total: 0, planned: 0, grazings: [] })
+    expect(result.supply.grazing).toEqual({ total: 0, grazings: [] })
+    expect(result.removal.grazing).toEqual({ total: 0, grazings: [] })
     expect(result).not.toHaveProperty("grazing")
   })
 
