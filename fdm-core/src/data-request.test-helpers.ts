@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm"
 import { expect, inject } from "vitest"
 import type { FdmType } from "./fdm.types"
 import { createFdmAuth } from "./authentication"
+import * as fdmSchema from "./db/schema"
 import { addFarm } from "./farm"
 import { createFdmServer } from "./fdm-server"
 import { addField } from "./field"
@@ -37,6 +38,26 @@ export function createTestFdm(): FdmType {
     inject("password"),
     inject("database"),
   )
+}
+
+/**
+ * Grants a report type to an organization, as the platform operator does in the database, and
+ * returns the id of the grant. The grant limits the type for every test in the database, so
+ * tests grant a type of their own.
+ */
+export async function grantReportType(
+  fdm: FdmType,
+  b_report_type: string,
+  b_id_organization: string,
+): Promise<string> {
+  const b_id_granting = createId()
+  await fdm.insert(fdmSchema.reportTypeGranting).values({
+    b_id_granting,
+    b_report_type,
+    b_id_organization,
+    b_granted_by: "operator",
+  })
+  return b_id_granting
 }
 
 /** A square polygon of 0.01 degree with its south-west corner at the given point (WGS84). */

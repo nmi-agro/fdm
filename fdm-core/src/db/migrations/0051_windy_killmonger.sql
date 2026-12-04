@@ -49,12 +49,22 @@ CREATE TABLE "fdm"."data_requests" (
 	"updated" timestamp with time zone
 );
 --> statement-breakpoint
-CREATE TABLE "fdm"."report_type_audiences" (
+CREATE TABLE "fdm"."report_type_granting" (
+	"b_id_granting" text PRIMARY KEY NOT NULL,
 	"b_report_type" text NOT NULL,
 	"b_id_organization" text NOT NULL,
+	"b_granting_date" timestamp with time zone DEFAULT now() NOT NULL,
+	"b_granted_by" text NOT NULL,
 	"created" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated" timestamp with time zone,
-	CONSTRAINT "report_type_audiences_b_report_type_b_id_organization_pk" PRIMARY KEY("b_report_type","b_id_organization")
+	"updated" timestamp with time zone
+);
+--> statement-breakpoint
+CREATE TABLE "fdm"."report_type_revoking" (
+	"b_id_granting" text PRIMARY KEY NOT NULL,
+	"b_revoking_date" timestamp with time zone DEFAULT now() NOT NULL,
+	"b_revoked_by" text NOT NULL,
+	"created" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated" timestamp with time zone
 );
 --> statement-breakpoint
 ALTER TABLE "fdm"."report_sharing" ADD COLUMN "b_id_request" text;--> statement-breakpoint
@@ -65,9 +75,12 @@ ALTER TABLE "fdm"."data_request_joining" ADD CONSTRAINT "data_request_joining_b_
 ALTER TABLE "fdm"."data_request_leaving" ADD CONSTRAINT "data_request_leaving_b_id_request_data_requests_b_id_request_fk" FOREIGN KEY ("b_id_request") REFERENCES "fdm"."data_requests"("b_id_request") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "fdm"."data_request_leaving" ADD CONSTRAINT "data_request_leaving_b_id_farm_farms_b_id_farm_fk" FOREIGN KEY ("b_id_farm") REFERENCES "fdm"."farms"("b_id_farm") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "fdm"."data_request_versions" ADD CONSTRAINT "data_request_versions_b_id_request_data_requests_b_id_request_fk" FOREIGN KEY ("b_id_request") REFERENCES "fdm"."data_requests"("b_id_request") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "fdm"."report_type_revoking" ADD CONSTRAINT "report_type_revoking_b_id_granting_report_type_granting_b_id_granting_fk" FOREIGN KEY ("b_id_granting") REFERENCES "fdm"."report_type_granting"("b_id_granting") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "b_id_request_version_idx" ON "fdm"."data_request_versions" USING btree ("b_id_request_version");--> statement-breakpoint
 CREATE UNIQUE INDEX "data_request_version_number_idx" ON "fdm"."data_request_versions" USING btree ("b_id_request","b_request_version");--> statement-breakpoint
 CREATE INDEX "b_request_region_idx" ON "fdm"."data_request_versions" USING gist ("b_request_region");--> statement-breakpoint
 CREATE UNIQUE INDEX "b_id_request_idx" ON "fdm"."data_requests" USING btree ("b_id_request");--> statement-breakpoint
 CREATE INDEX "data_requests_organization_idx" ON "fdm"."data_requests" USING btree ("b_id_organization");--> statement-breakpoint
+CREATE UNIQUE INDEX "b_id_granting_idx" ON "fdm"."report_type_granting" USING btree ("b_id_granting");--> statement-breakpoint
+CREATE INDEX "report_type_granting_type_idx" ON "fdm"."report_type_granting" USING btree ("b_report_type");--> statement-breakpoint
 ALTER TABLE "fdm"."report_sharing" ADD CONSTRAINT "report_sharing_b_id_request_data_requests_b_id_request_fk" FOREIGN KEY ("b_id_request") REFERENCES "fdm"."data_requests"("b_id_request") ON DELETE no action ON UPDATE no action;

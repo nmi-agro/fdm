@@ -7,7 +7,13 @@ import {
   listDataRequests,
   updateDataRequest,
 } from "./data-request"
-import { createSeeder, createTestFdm, expectMessage, region } from "./data-request.test-helpers"
+import {
+  createSeeder,
+  createTestFdm,
+  expectMessage,
+  grantReportType,
+  region,
+} from "./data-request.test-helpers"
 import * as fdmSchema from "./db/schema"
 import { createId } from "./id"
 
@@ -104,20 +110,14 @@ describe("data requests", () => {
   })
 
   it("only asks for a report type the organization may use", async () => {
+    // A type of its own: the grant limits the type for the other tests in this database too
+    const restricted = `restricted_${createId()}`
     const other = await seed.createOrganization(owner)
-    await fdm
-      .insert(fdmSchema.reportTypeAudiences)
-      .values({ b_report_type: "fertilizer_plan", b_id_organization: other })
-    try {
-      await expectMessage(
-        createDataRequest(fdm, admin, organization, definition),
-        "This report type is not available to this organization",
-      )
-    } finally {
-      await fdm
-        .delete(fdmSchema.reportTypeAudiences)
-        .where(eq(fdmSchema.reportTypeAudiences.b_id_organization, other))
-    }
+    await grantReportType(fdm, restricted, other)
+    await expectMessage(
+      createDataRequest(fdm, admin, organization, { ...definition, b_report_type: restricted }),
+      "This report type is not available to this organization",
+    )
   })
 
   it("allows one request per organization, report type and year", async () => {

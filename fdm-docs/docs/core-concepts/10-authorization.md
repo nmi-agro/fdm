@@ -63,7 +63,8 @@ Roles are normally granted on a top-level resource such as a farm. Shared report
 - `removeReport` refuses a report that is shared now.
 - `grantRole` refuses the `recipient` role on any resource other than a report.
 - A report submitted for a data request ([Data requests](./11-organizations.md#data-requests)) is linked to it. After the end date of access of the request, `getReport` and the lists of sharings end the sharing with reason `expired` before they check access, so the organization can no longer read it.
-- A report type that the platform operator limited to some organizations (`report_type_audiences`) is only shared with those (`isReportTypeAvailable`).
+- A report type that the platform operator limited to some organizations (`report_type_granting`) is only shared with those (`isReportTypeAvailable`).
+- When an organization is deleted, its roles are revoked (marked `deleted`, not removed), so a deleted organization keeps no access. An organization that is the only owner of a farm cannot be deleted until the farm has another owner.
 
 The decision is recorded in `docs/adr/0001-roles-on-shared-reports.md` in the repository.
 

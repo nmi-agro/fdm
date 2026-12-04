@@ -124,6 +124,86 @@ export async function assertOrganizationMember(
 }
 
 /**
+ * Lists the farms of which an organization is the only owner. Deleting such an organization would
+ * leave the farm without anyone who can open it.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param organization_id - The organization.
+ * @returns The ids of the farms where no other principal holds the owner role.
+ * @internal Called by the `beforeDeleteOrganization` hook of the auth library.
+ */
+export async function listFarmsOwnedOnlyByOrganization(
+  fdm: FdmType,
+  organization_id: string,
+): Promise<string[]> {
+  try {
+    const ownerRole = and(
+      eq(authZSchema.role.resource, "farm"),
+      eq(authZSchema.role.role, "owner"),
+      isNull(authZSchema.role.deleted),
+    )
+    const owned: { b_id_farm: string }[] = await fdm
+      .select({ b_id_farm: authZSchema.role.resource_id })
+      .from(authZSchema.role)
+      .where(and(ownerRole, eq(authZSchema.role.principal_id, organization_id)))
+    if (owned.length === 0) return []
+
+    const owners: { b_id_farm: string; principal_id: string }[] = await fdm
+      .select({
+        b_id_farm: authZSchema.role.resource_id,
+        principal_id: authZSchema.role.principal_id,
+      })
+      .from(authZSchema.role)
+      .where(
+        and(
+          ownerRole,
+          inArray(
+            authZSchema.role.resource_id,
+            owned.map((farm) => farm.b_id_farm),
+          ),
+        ),
+      )
+    const sharedOwnership = new Set(
+      owners
+        .filter((owner) => owner.principal_id !== organization_id)
+        .map((owner) => owner.b_id_farm),
+    )
+    return [...new Set(owned.map((farm) => farm.b_id_farm))].filter(
+      (b_id_farm) => !sharedOwnership.has(b_id_farm),
+    )
+  } catch (err) {
+    throw handleError(err, "Exception for listFarmsOwnedOnlyByOrganization", { organization_id })
+  }
+}
+
+/**
+ * Revokes the roles a deleted organization still holds on farms and shared reports. The roles are
+ * marked as deleted, not removed, so the history of who had access stays. Its grants of report
+ * types are left alone: only the platform operator ends a grant, so deleting an organization never
+ * opens a limited report type to every organization.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param organization_id - The deleted organization.
+ * @internal Called by the `afterDeleteOrganization` hook of the auth library, which only runs
+ *   once a user who may delete the organization has deleted it.
+ */
+export async function revokeRolesOfOrganization(
+  fdm: FdmType,
+  organization_id: string,
+): Promise<void> {
+  try {
+    await fdm
+      .update(authZSchema.role)
+      .set({ deleted: new Date() })
+      .where(
+        and(eq(authZSchema.role.principal_id, organization_id), isNull(authZSchema.role.deleted)),
+      )
+  } catch (err) {
+    throw handleError(err, "Exception for revokeRolesOfOrganization", { organization_id })
+  }
+}
+
+/**
  * Returns the roles a user has in each organization the user is a member of, with one query.
  *
  * Use it instead of listing the members of every organization to find the user's own role.
