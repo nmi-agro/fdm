@@ -305,15 +305,6 @@ export function buildColumns(
               }
             />
             <DropdownMenuContent align="end">
-              {/* <DropdownMenuLabel>Acties</DropdownMenuLabel>
-                          <DropdownMenuItem
-                              onClick={() =>
-                                  navigator.clipboard.writeText(field.b_id)
-                              }
-                          >
-                              Kopieer perceel id
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator /> */}
               <DropdownMenuGroup>
                 <DropdownMenuLabel>Gegevens</DropdownMenuLabel>
                 <DropdownMenuItem>
