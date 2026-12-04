@@ -95,8 +95,8 @@ export async function getPrincipals(fdm: FdmType, principal_ids: string[]) {
 
       for (const user of users) {
         principalIdsSet.delete(user.id)
-        // Determine avatar initials
-        let initials = user.email
+        // Determine avatar initials; without a name, the first letter of the e-mail address
+        let initials = user.email.charAt(0)
         if (user.firstname && user.surname) {
           // Select only the first capital letter of firstname and surname
           initials = user.firstname.charAt(0).toUpperCase()
