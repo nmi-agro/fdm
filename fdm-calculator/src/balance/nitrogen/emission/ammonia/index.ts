@@ -4,6 +4,7 @@ import type {
   FieldInput,
   NitrogenEmissionAmmonia,
 } from "../../types"
+import { createEmptyNitrogenGrazingTerm } from "../../grazing"
 import { calculateNitrogenEmissionViaAmmoniaByFertilizers } from "./fertilizers"
 import { calculateNitrogenEmissionViaAmmoniaByResidues } from "./residues"
 
@@ -43,7 +44,8 @@ export function calculateNitrogenEmissionViaAmmonia(
     total: fertilizers.total.add(residues.total), // Ammonia total should include fertilizers total and residues total
     fertilizers: fertilizers,
     residues: residues,
-    grazing: undefined, // Grazing volatilization not yet implemented
+    // The grazing emission is added by the field calculation, which has the grazing input
+    grazing: createEmptyNitrogenGrazingTerm(),
   }
 
   return ammonia

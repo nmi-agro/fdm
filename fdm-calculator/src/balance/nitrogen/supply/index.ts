@@ -6,6 +6,7 @@ import type {
   NitrogenSupply,
   SoilAnalysisPicked,
 } from "../types"
+import { createEmptyNitrogenGrazingTerm } from "../grazing"
 import { calculateNitrogenSupplyByFertilizers } from "./fertilizers"
 import { calculateNitrogenFixation } from "./fixation"
 import { calculateNitrogenSupplyBySoilMineralization } from "./mineralization"
@@ -74,6 +75,8 @@ export function calculateNitrogenSupply(
       fixation: fixationSupply,
       deposition: depositionSupply,
       mineralisation: mineralisationSupply,
+      // The supply by grazing is added by the field calculation, which has the grazing input
+      grazing: createEmptyNitrogenGrazingTerm(),
     }
   } catch (error) {
     console.error("Error calculating nitrogen supply:", error)

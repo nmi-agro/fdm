@@ -92,7 +92,11 @@ function countAnimalsOnDay(periods: AnimalCountPeriod[], day: number): number {
   return count
 }
 
-/** The most recent analysed value on or before the start of the grazing, else the catalogue value. */
+/**
+ * The most recent analysed value on or before the start of the grazing, else the catalogue value
+ * of the grassland cultivation that applies at the start of the grazing (the latest started one),
+ * else the catalogue value of the field.
+ */
 function selectGrassContent(
   field: GrazingBalanceField,
   grazingStart: number,
@@ -101,7 +105,19 @@ function selectGrassContent(
   const analyses = (field.grassAnalyses ?? [])
     .filter((a) => a[key] != null && farmDay(a.date) <= grazingStart)
     .sort((a, b) => b.date.getTime() - a.date.getTime())
-  return analyses[0]?.[key] ?? field[key] ?? null
+  const cultivations = (field.grassCultivations ?? [])
+    .filter(
+      (c) =>
+        c[key] != null &&
+        (c.start == null || farmDay(c.start) <= grazingStart) &&
+        (c.end == null || grazingStart <= farmDay(c.end)),
+    )
+    .sort(
+      (a, b) =>
+        (b.start?.getTime() ?? Number.MIN_SAFE_INTEGER) -
+        (a.start?.getTime() ?? Number.MIN_SAFE_INTEGER),
+    )
+  return analyses[0]?.[key] ?? cultivations[0]?.[key] ?? field[key] ?? null
 }
 
 /**
@@ -122,14 +138,16 @@ function selectGrassContent(
  *
  * The rates per hour come from the WUM factors of the animal group (see `GRAZING_DEFAULTS_BY_YEAR`)
  * or from the herd's farm data (`overrides`). The grass content is the most recent analysis on or
- * before the start of the grazing, else the catalogue value. All terms are divided by the area of
+ * before the start of the grazing, else the catalogue value of the grassland cultivation at that
+ * start (else of the field). All terms are divided by the area of
  * the whole field, also when only a zone was grazed, because the balance is a field average.
  *
  * Days are calendar days in the Netherlands (Europe/Amsterdam): a date-only value (midnight UTC)
  * and a moment in Dutch time both count on their Dutch calendar day, so a timeframe from 1 January
  * 00:00 to 31 December 23:59:59.999 in Amsterdam covers exactly that year.
  *
- * Grazings without a field, without hours, on a field without grassland or of an animal category
+ * Grazings without a field, on a field without an area, without hours, on a field without grassland,
+ * of an unknown herd or of an animal category
  * without defaults get no terms and are listed in `incompleteRecords`. When a harvest of the field
  * is recorded during a grazing, the removal of that grazing is skipped to avoid double counting.
  *
@@ -160,8 +178,12 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
       result.incompleteRecords.push({ l_id_grazing: grazing.l_id_grazing, reason })
 
     const field = grazing.b_id ? fieldsById.get(grazing.b_id) : undefined
-    if (!field || !(field.b_area > 0)) {
+    if (!field) {
       skip("no_field")
+      continue
+    }
+    if (!(field.b_area > 0)) {
+      skip("no_area")
       continue
     }
     if (!grazing.l_grazing_hours || grazing.l_grazing_hours <= 0) {
@@ -177,9 +199,12 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
       skip("no_herd")
       continue
     }
-    const group = herd.l_id_category
-      ? GRAZING_ANIMAL_GROUP_BY_CATEGORY[herd.l_id_category]
-      : undefined
+    // Own keys only, so that a category such as `constructor` gets no inherited value
+    const group =
+      herd.l_id_category &&
+      Object.prototype.hasOwnProperty.call(GRAZING_ANIMAL_GROUP_BY_CATEGORY, herd.l_id_category)
+        ? GRAZING_ANIMAL_GROUP_BY_CATEGORY[herd.l_id_category]
+        : undefined
     if (!group) {
       skip("no_defaults")
       continue
@@ -360,6 +385,7 @@ export type {
   GrazingFlagCode,
   GrazingGrassAnalysis,
   GrazingGrassCheck,
+  GrazingGrassCultivation,
   GrazingSkipReason,
   GrazingTerm,
   GrazingTermItem,

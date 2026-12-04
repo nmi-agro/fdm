@@ -14,6 +14,8 @@ import { resolveSoilParameters } from "../shared/soil"
 import { calculateNitrogenEmission } from "./emission"
 import { calculateNitrogenEmissionViaNitrate } from "./emission/nitrate"
 import { createEmptyNitrousOxideEmission } from "./emission/nitrous-oxide"
+import { convertNitrousOxideToCo2Equivalent } from "./emission/nitrous-oxide/conversion"
+import { calculateNitrogenGrazing } from "./grazing"
 import { calculateNitrogenRemoval } from "./removal"
 import { calculateNitrogenSupply } from "./supply"
 import { calculateTargetForNitrogenBalance } from "./target"
@@ -97,11 +99,13 @@ export function calculateNitrogenBalanceField(
         fixation: { total: 0, cultivations: [] },
         deposition: { total: 0 },
         mineralisation: { total: 0 },
+        grazing: { total: 0, planned: 0, grazings: [] },
       },
       removal: {
         total: 0,
         harvests: { total: 0, harvests: [] },
         residues: { total: 0, cultivations: [] },
+        grazing: { total: 0, planned: 0, grazings: [] },
       },
       emission: {
         total: 0,
@@ -115,7 +119,7 @@ export function calculateNitrogenBalanceField(
             other: { total: 0, applications: [] },
           },
           residues: { total: 0, cultivations: [] },
-          grazing: undefined,
+          grazing: { total: 0, planned: 0, grazings: [] },
         },
         nitrate: { total: 0 },
         nitrous_oxide: convertDecimalToNumberRecursive(
@@ -187,6 +191,31 @@ export function calculateNitrogenBalanceField(
     fieldPeriod,
   )
 
+  // Add the grazing terms: N excreted on the field, N removed with the grass eaten, and the NH₃ and
+  // N₂O emission from urine and dung on pasture. A field without overlap with the timeframe gets
+  // none: its clamped period would still count as one grazing day
+  const fieldOverlapsTimeFrame = fieldPeriod.end.getTime() >= fieldPeriod.start.getTime()
+  const grazing = fieldOverlapsTimeFrame
+    ? calculateNitrogenGrazing(
+        fieldInput,
+        cultivationDetailsMap,
+        timeFrameField,
+        useEffectiveNitrogen,
+      )
+    : null
+  if (grazing) {
+    supply.grazing = grazing.supply
+    supply.total = supply.total.add(grazing.supply.total)
+    removal.grazing = grazing.removal
+    removal.total = removal.total.add(grazing.removal.total)
+    emission.ammonia.grazing = grazing.ammonia
+    emission.ammonia.total = emission.ammonia.total.add(grazing.ammonia.total)
+    emission.nitrous_oxide.grazing = grazing.nitrousOxide
+    emission.nitrous_oxide.total = emission.nitrous_oxide.total.add(grazing.nitrousOxide.total)
+    emission.nitrous_oxide.co2eq = convertNitrousOxideToCo2Equivalent(emission.nitrous_oxide.total)
+    emission.total = emission.total.add(grazing.ammonia.total).add(grazing.nitrousOxide.total)
+  }
+
   // Calculate the balance: supply, removal and the emission as ammonia and N₂O
   const gaseousEmission = emission.ammonia.total.add(emission.nitrous_oxide.total)
   const balance = supply.total.add(removal.total).add(gaseousEmission)
@@ -204,7 +233,9 @@ export function calculateNitrogenBalanceField(
         timeFrameField,
         false,
       )
-        .total.add(removal.total)
+        // The supply by grazing as total nitrogen
+        .total.add(grazing?.supplyTotalNitrogen ?? 0)
+        .add(removal.total)
         .add(gaseousEmission)
     : balance
 
@@ -233,6 +264,7 @@ export function calculateNitrogenBalanceField(
     removal: removal,
     emission: emission,
     target: target,
+    ...(grazing ? { grazing: grazing.info } : {}),
   }) as NitrogenBalanceFieldNumeric
   // The N₂O emission is small, so it keeps decimals instead of being rounded to a whole number
   balanceNumeric.emission.nitrous_oxide = convertDecimalToNumberRecursive(
@@ -293,6 +325,10 @@ export function calculateNitrogenBalancesFieldToFarm(
   let totalFarmRemoval = new Decimal(0)
   let totalFarmRemovalHarvest = new Decimal(0)
   let totalFarmRemovalResidue = new Decimal(0)
+  let totalFarmSupplyGrazing = new Decimal(0)
+  let totalFarmRemovalGrazing = new Decimal(0)
+  let totalFarmEmissionAmmoniaGrazing = new Decimal(0)
+  let totalFarmEmissionNitrousOxideGrazing = new Decimal(0)
 
   let totalFarmEmissionAmmonia = new Decimal(0)
   let totalFarmEmissionAmmoniaFertilizer = new Decimal(0)
@@ -340,8 +376,18 @@ export function calculateNitrogenBalancesFieldToFarm(
       )
     }
 
+    // Field results that were built without grazing terms count as 0
+    totalFarmSupplyGrazing = totalFarmSupplyGrazing.add(
+      new Decimal(fieldResult.balance.supply.grazing?.total ?? 0).times(fieldArea),
+    )
     totalFarmRemoval = totalFarmRemoval.add(
       new Decimal(fieldResult.balance.removal.total).times(fieldArea),
+    )
+    totalFarmRemovalGrazing = totalFarmRemovalGrazing.add(
+      new Decimal(fieldResult.balance.removal.grazing?.total ?? 0).times(fieldArea),
+    )
+    totalFarmEmissionAmmoniaGrazing = totalFarmEmissionAmmoniaGrazing.add(
+      new Decimal(fieldResult.balance.emission.ammonia.grazing?.total ?? 0).times(fieldArea),
     )
     totalFarmRemovalHarvest = totalFarmRemovalHarvest.add(
       new Decimal(fieldResult.balance.removal.harvests.total).times(fieldArea),
@@ -388,6 +434,9 @@ export function calculateNitrogenBalancesFieldToFarm(
     )
     totalFarmEmissionNitrousOxideSoil = totalFarmEmissionNitrousOxideSoil.add(
       new Decimal(nitrousOxide.soil.total).times(fieldArea),
+    )
+    totalFarmEmissionNitrousOxideGrazing = totalFarmEmissionNitrousOxideGrazing.add(
+      new Decimal(nitrousOxide.grazing?.total ?? 0).times(fieldArea),
     )
     // The CO₂-equivalents of the fields are averaged, so that small field emissions still count
     totalFarmEmissionNitrousOxideCo2eq = totalFarmEmissionNitrousOxideCo2eq.add(
@@ -463,6 +512,7 @@ export function calculateNitrogenBalancesFieldToFarm(
     },
     residues: average(totalFarmEmissionNitrousOxideResidue),
     soil: average(totalFarmEmissionNitrousOxideSoil),
+    grazing: average(totalFarmEmissionNitrousOxideGrazing),
     co2eq: average(totalFarmEmissionNitrousOxideCo2eq),
   }
 
@@ -485,16 +535,19 @@ export function calculateNitrogenBalancesFieldToFarm(
         ...totalFarmSupplyFertilizers,
         total: totalFarmSupplyFertilizersTotal,
       },
+      grazing: average(totalFarmSupplyGrazing),
     },
     removal: {
       total: avgFarmRemoval,
       harvests: avgFarmRemovalHarvest,
       residues: avgFarmRemovalResidue,
+      grazing: average(totalFarmRemovalGrazing),
     },
     emission: {
       ammonia: {
         total: avgFarmEmissionAmmonia,
         residues: avgFarmEmissionAmmoniaResidue,
+        grazing: average(totalFarmEmissionAmmoniaGrazing),
         fertilizers: {
           total: avgFarmEmissionAmmoniaFertilizer,
           ...ammoniaByFertilizerType,

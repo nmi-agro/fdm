@@ -1,4 +1,5 @@
 import type { CultivationDetail, FieldInput, NitrogenRemoval } from "../types"
+import { createEmptyNitrogenGrazingTerm } from "../grazing"
 import { calculateNitrogenRemovalByHarvests } from "./harvest"
 import { calculateNitrogenRemovalByResidue } from "./residue"
 
@@ -38,6 +39,8 @@ export function calculateNitrogenRemoval(
     total: totalValue,
     harvests: harvestsRemoval,
     residues: residuesRemoval,
+    // The removal by grazing is added by the field calculation, which has the grazing input
+    grazing: createEmptyNitrogenGrazingTerm(),
   }
 
   return removal
