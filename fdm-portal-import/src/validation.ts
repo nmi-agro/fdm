@@ -1,9 +1,9 @@
 import {
   type FdmType,
+  fdmSchema,
   fromKgPerHa,
   getAnimalCategoriesFromCatalogues,
   getCultivationsFromCatalogues,
-  getFertilizersFromCatalogues,
   getMeasuresFromCatalogue,
   P_APP_AMOUNT_MAX,
   toKgPerHa,
@@ -21,7 +21,9 @@ const InvalidBackendResponseError = makeError(
 
 /** Parses the response from the legacy portal export service with the schema. */
 export async function parseResponseBody<T>(schema: z.ZodType<T>, response: Response): Promise<T> {
-  if (response.headers.get("Content-Type") !== "application/json") {
+  // The media type is case-insensitive and may have parameters, such as `; charset=utf-8`.
+  const mediaType = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()
+  if (mediaType !== "application/json") {
     throw new InvalidBackendResponseError()
   }
 
@@ -76,9 +78,6 @@ export const REQUIRED_ESTIMATE_SOIL_PARAMETERS = [
 
 /** Source code of NMI BodemSchat estimates. */
 const ESTIMATE_SOIL_SOURCE = "nl-other-nmi"
-
-/** Years that a cultivation may span at most. Guards the year check against absurd dates. */
-const MAX_CULTIVATION_YEARS = 100
 
 /**
  * Returns a copy of the step with the status and warning applied. `invalid` outranks `corrected`,
@@ -142,12 +141,24 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
   const cultivations = new Map<string, StepStatus>()
   const herds = new Map<string, StepStatus>()
 
-  /** Checks the link to a parent; returns the warning when the parent is missing or invalid. */
+  /**
+   * Checks the link to a parent; returns the warning when the parent is missing or invalid. A link
+   * that an earlier pass already set to null and reported is not reported again, so that running
+   * this validation twice gives the same result.
+   */
   function check(
+    step: ImportFarmStep,
     parents: Map<string, StepStatus>,
     id: string | null,
     kind: string,
   ): string | undefined {
+    if (
+      id === null &&
+      step.status === "invalid" &&
+      step.warnings.some((w) => w === `unknown_${kind}` || w === `invalid_${kind}`)
+    ) {
+      return undefined
+    }
     const parent = id === null ? undefined : parents.get(id)
     if (parent === undefined) return `unknown_${kind}`
     if (parent === "invalid") return `invalid_${kind}`
@@ -164,13 +175,13 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
         farms.set(step.arguments.b_id_farm_source, step.status)
         break
       case "addField": {
-        const warning = check(farms, step.arguments.b_id_farm_source, "farm")
+        const warning = check(step, farms, step.arguments.b_id_farm_source, "farm")
         if (warning) next = withIssue(step, "invalid", warning)
         fields.set(step.arguments.b_id_source, next.status)
         break
       }
       case "addCultivation": {
-        const warning = check(fields, step.arguments.b_id_source, "field")
+        const warning = check(step, fields, step.arguments.b_id_source, "field")
         if (warning) {
           next = withIssue(
             { ...step, arguments: { ...step.arguments, b_id_source: null } },
@@ -182,7 +193,7 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
         break
       }
       case "addHarvest": {
-        const warning = check(cultivations, step.arguments.b_lu_id_source, "cultivation")
+        const warning = check(step, cultivations, step.arguments.b_lu_id_source, "cultivation")
         if (warning) {
           next = withIssue(
             { ...step, arguments: { ...step.arguments, b_lu_id_source: null } },
@@ -196,19 +207,19 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
       case "addFertilizerApplication":
       case "addMeasure":
       case "addSoilAnalysis": {
-        const warning = check(fields, step.arguments.b_id_source, "field")
+        const warning = check(step, fields, step.arguments.b_id_source, "field")
         if (warning) next = unlinkField(step, warning)
         break
       }
       case "createHerdWithAnimals": {
-        const warning = check(farms, step.arguments.b_id_farm_source, "farm")
+        const warning = check(step, farms, step.arguments.b_id_farm_source, "farm")
         if (warning) next = withIssue(step, "invalid", warning)
         herds.set(step.arguments.l_id_herd_source, next.status)
         break
       }
       case "addGrazing": {
         let grazing: typeof step = step
-        const fieldWarning = check(fields, step.arguments.b_id_source, "field")
+        const fieldWarning = check(step, fields, step.arguments.b_id_source, "field")
         if (fieldWarning) {
           grazing = withIssue(
             { ...grazing, arguments: { ...grazing.arguments, b_id_source: null } },
@@ -216,7 +227,7 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
             fieldWarning,
           )
         }
-        const herdWarning = check(herds, step.arguments.l_id_herd_source, "herd")
+        const herdWarning = check(step, herds, step.arguments.l_id_herd_source, "herd")
         if (herdWarning) {
           grazing = withIssue(
             { ...grazing, arguments: { ...grazing.arguments, l_id_herd_source: null } },
@@ -243,13 +254,13 @@ function yearOf(date: string): number {
 }
 
 /**
- * Validates that each cultivation exists in the catalogue, that its end date is not before its
- * start date and that the catalogue entry is available (`b_lu_ya`) in each year of the cultivation.
+ * Validates that each cultivation exists in the catalogue, that its end date is after its start
+ * date and that the catalogue entry is available (`b_lu_ya`) in each year of the cultivation.
  * An entry without `b_lu_ya` is available in every year.
  *
  * Entries with an unknown catalogue code become invalid and "unknown_cultivation" is added to their
- * warnings. Entries whose end date is before the start date become invalid and "invalid_end_date"
- * is added. Entries that are not available in each of their years become invalid and
+ * warnings. Entries whose end date is not after the start date become invalid and
+ * "invalid_end_date" is added. Entries that are not available in each of their years become invalid and
  * "cultivation_not_valid_in_year" is added.
  *
  * @param steps - Steps to validate.
@@ -272,20 +283,21 @@ export function validateImportedCultivations(
     let next = step
     if (b_lu_start === null) return next
 
-    if (b_lu_end !== null && b_lu_end < b_lu_start) {
+    // fdm-core requires the end date to be after the start date.
+    if (b_lu_end !== null && b_lu_end <= b_lu_start) {
       next = withIssue(next, "invalid", "invalid_end_date")
     }
 
     const startYear = yearOf(b_lu_start)
-    const endYear = b_lu_end !== null && b_lu_end >= b_lu_start ? yearOf(b_lu_end) : startYear
+    const endYear = b_lu_end !== null && b_lu_end > b_lu_start ? yearOf(b_lu_end) : startYear
     const years = entry.b_lu_ya
 
-    if (years && years.length > 0 && endYear - startYear < MAX_CULTIVATION_YEARS) {
-      for (let year = startYear; year <= endYear; year++) {
-        if (!years.includes(year)) {
-          next = withIssue(next, "invalid", "cultivation_not_valid_in_year")
-          break
-        }
+    if (years && years.length > 0) {
+      // Every year of the cultivation is listed when the distinct listed years within the period
+      // are as many as the years of the period. This does not iterate over the period.
+      const listed = new Set(years.filter((year) => year >= startYear && year <= endYear))
+      if (listed.size !== endYear - startYear + 1) {
+        next = withIssue(next, "invalid", "cultivation_not_valid_in_year")
       }
     }
 
@@ -305,12 +317,17 @@ export function validateImportedCultivations(
  * date, the cultivation becomes corrected and "cultivation_ended_by_harvest" is added to its
  * warnings. Cultivations that are invalid or have an unknown catalogue code are left as they are.
  *
+ * A harvest dated before the start date of its cultivation (of any kind) becomes invalid and
+ * "invalid_harvest_date" is added, because fdm-core refuses it. It does not count for the end date:
+ * when no other harvest of the cultivation counts, the end date is kept.
+ *
  * Run it before {@link validateImportedCultivations}, so the end date that this sets is checked
  * against the start date and the available years of the cultivation.
  *
  * @param steps - Steps to validate.
  * @param catalogue - Cultivation catalogue entries (the `brp` catalogue).
- * @returns The steps, with the cultivations that end on another date replaced by corrected copies.
+ * @returns The steps, with the cultivations that end on another date replaced by corrected copies
+ *   and the harvests before their cultivation by invalid copies.
  */
 export function validateImportedHarvests(
   steps: ImportFarmStep[],
@@ -320,29 +337,43 @@ export function validateImportedHarvests(
     catalogue.map((entry) => [entry.b_lu_catalogue, entry.b_lu_harvestable]),
   )
 
+  // Start date of each cultivation, by its id.
+  const starts = new Map<string, string | null>()
   // Position of each cultivation that is harvested once, by its id.
   const once = new Map<string, number>()
   // Date of the last harvest step per position of such a cultivation.
   const harvestDates = new Map<number, string>()
+  // Positions of the harvests dated before the start of their cultivation.
+  const tooEarly = new Set<number>()
 
   for (const [index, step] of steps.entries()) {
     if (step.status === "invalid") continue
 
     if (step.functionName === "addCultivation") {
-      const { b_lu_id_source, b_lu_catalogue } = step.arguments
+      const { b_lu_id_source, b_lu_catalogue, b_lu_start } = step.arguments
+      starts.set(b_lu_id_source, b_lu_start)
       if (b_lu_catalogue !== null && harvestable.get(b_lu_catalogue) === "once") {
         once.set(b_lu_id_source, index)
       }
     } else if (step.functionName === "addHarvest") {
       const { b_lu_id_source, b_lu_harvest_date } = step.arguments
-      const cultivation = b_lu_id_source === null ? undefined : once.get(b_lu_id_source)
-      if (cultivation !== undefined && b_lu_harvest_date !== null) {
-        harvestDates.set(cultivation, b_lu_harvest_date)
+      if (b_lu_id_source === null || b_lu_harvest_date === null) continue
+
+      // fdm-core refuses a harvest before the start of its cultivation.
+      const start = starts.get(b_lu_id_source)
+      if (start != null && b_lu_harvest_date < start) {
+        tooEarly.add(index)
+        continue
       }
+
+      const cultivation = once.get(b_lu_id_source)
+      if (cultivation !== undefined) harvestDates.set(cultivation, b_lu_harvest_date)
     }
   }
 
   return steps.map((step, index) => {
+    if (tooEarly.has(index)) return withIssue(step, "invalid", "invalid_harvest_date")
+
     const harvestDate = harvestDates.get(index)
     if (
       harvestDate === undefined ||
@@ -425,6 +456,15 @@ export function validateImportedFertilizerApplications(
 }
 
 /**
+ * The end date of a measure as fdm-core reads it: an end date on 1 January is the last day of the
+ * year before, so a measure that ends on 1 January doesn't overlap one that starts that day.
+ */
+function measureEnd(m_end: string): string {
+  if (m_end.slice(5) !== "01-01") return m_end
+  return `${String(yearOf(m_end) - 1).padStart(4, "0")}-12-31`
+}
+
+/**
  * Validates that each measure exists in the catalogue, that it has a start date that is not after
  * its end date, and that it doesn't conflict with measures on the same field.
  *
@@ -432,10 +472,12 @@ export function validateImportedFertilizerApplications(
  * warnings. Entries without a start date become invalid and "missing_start_date" is added. Entries
  * that end before they start become invalid and "invalid_end_date" is added.
  *
- * Entries that conflict with each other (one lists the other in `m_conflicts`) while both are
- * applied on a common day are both marked invalid and the warning "conflicting_measure" is added
- * to their warnings. An entry without end date is applied until the end of time. Measures that are
- * already invalid, or that have no field, don't take part.
+ * Entries that conflict with each other (one lists the other in `m_conflicts`, or both are the same
+ * measure) while both are applied on a common day are both marked invalid and the warning
+ * "conflicting_measure" is added to their warnings. An entry without end date is applied until the
+ * end of time. As in fdm-core, an end date on 1 January counts as 31 December of the year before.
+ * Measures that are already invalid, or that have no field, don't take part, so run
+ * {@link validateImportStepLinkage} first to leave out the measures of a missing or invalid field.
  *
  * @param steps - Steps to validate.
  * @param catalogue - Measure catalogue entries.
@@ -455,12 +497,13 @@ export function validateImportedMeasures(
     }
     if (m_start === null) {
       next = withIssue(next, "invalid", "missing_start_date")
-    } else if (m_end !== null && m_end < m_start) {
+    } else if (m_end !== null && measureEnd(m_end) < m_start) {
       next = withIssue(next, "invalid", "invalid_end_date")
     }
     return next
   })
 
+  /** A measure that can still conflict; `end` is already adjusted with {@link measureEnd}. */
   type Candidate = { id: string; start: string; end: string | null }
 
   // The measures per field that can still conflict, by position in the steps.
@@ -470,14 +513,21 @@ export function validateImportedMeasures(
     const { b_id_source, m_id_catalogue, m_start, m_end } = step.arguments
     if (b_id_source === null || m_id_catalogue === null || m_start === null) continue
     const candidates = perField.get(b_id_source) ?? new Map<number, Candidate>()
-    candidates.set(index, { id: m_id_catalogue, start: m_start, end: m_end })
+    candidates.set(index, {
+      id: m_id_catalogue,
+      start: m_start,
+      end: m_end === null ? null : measureEnd(m_end),
+    })
     perField.set(b_id_source, candidates)
   }
 
-  /** Whether two candidates conflict and are applied on a common day. */
+  /**
+   * Whether two candidates conflict and are applied on a common day. The same measure conflicts
+   * with itself, because fdm-core refuses the same measure twice on a field in overlapping periods.
+   */
   function conflict(x: Candidate, y: Candidate): boolean {
-    if (x.id === y.id) return false
     const listed =
+      x.id === y.id ||
       (byId.get(x.id)?.m_conflicts ?? []).includes(y.id) ||
       (byId.get(y.id)?.m_conflicts ?? []).includes(x.id)
     if (!listed) return false
@@ -546,41 +596,73 @@ export function validateImportedSoilAnalyses(steps: ImportFarmStep[]): ImportFar
   })
 }
 
+/** Fertilizer catalogue that the import enables on the new farm. */
+const IMPORT_FERTILIZER_CATALOGUE = "baat"
+
+/**
+ * Reads the fertilizers of the catalogue that the import enables on the new farm, with only the
+ * fields that {@link validateImportedFertilizerApplications} needs. The getters of fdm-core only
+ * return catalogues that are enabled on an existing farm of the principal, and the farm of the
+ * import doesn't exist yet.
+ */
+async function getImportFertilizerCatalogue(
+  fdm: FdmType,
+): Promise<ImportCatalogues["fertilizers"]> {
+  const { fertilizersCatalogue } = fdmSchema
+  const rows = await fdm
+    .select({
+      p_id_catalogue: fertilizersCatalogue.p_id_catalogue,
+      p_source: fertilizersCatalogue.p_source,
+      p_app_amount_unit: fertilizersCatalogue.p_app_amount_unit,
+      p_density: fertilizersCatalogue.p_density,
+    })
+    .from(fertilizersCatalogue)
+  return rows
+    .filter((row) => row.p_source === IMPORT_FERTILIZER_CATALOGUE)
+    .map(({ p_id_catalogue, p_app_amount_unit, p_density }) => ({
+      p_id_catalogue,
+      // The column is an enum of these units.
+      p_app_amount_unit:
+        p_app_amount_unit as ImportCatalogues["fertilizers"][number]["p_app_amount_unit"],
+      p_density,
+    }))
+}
+
 /**
  * Validates the steps of an export against the FDM catalogues, and the links between the steps.
  * Nothing is thrown for invalid data: the steps are marked `invalid` or `corrected`, with a
  * warning, so the user can review them.
  *
- * The fertilizer catalogue is only returned for catalogues that are enabled on a farm of the
- * principal. The farm of the import doesn't exist yet, so the `baat` catalogue must already be
- * enabled on another farm of the principal, or every application is reported as having an unknown
- * fertilizer.
+ * The fertilizers are checked against the whole `baat` catalogue, which the import enables on the
+ * new farm, also when the principal has no farm with that catalogue yet. Only the fields that the
+ * check needs are read from it.
  *
  * @param fdm - The FDM instance providing the connection to the database. The instance can be created with
  * {@link createFdmServer} of fdm-core.
- * @param principal_id - The user who imports the farm.
+ * @param _principal_id - The user who imports the farm. The checks only read catalogues, which are
+ *   the same for every principal, so they don't depend on it.
  * @param steps - The steps of the export.
  * @returns A copy of the validated steps array, in the same order.
  */
 export async function revalidateImportSteps(
   fdm: FdmType,
-  principal_id: string,
+  _principal_id: string,
   steps: ImportFarmStep[],
 ): Promise<ImportFarmStep[]> {
   try {
     const [cultivations, fertilizers, measures, animalCategories] = await Promise.all([
       getCultivationsFromCatalogues(fdm, ["brp"]),
-      getFertilizersFromCatalogues(fdm, principal_id, ["baat"]),
+      getImportFertilizerCatalogue(fdm),
       getMeasuresFromCatalogue(fdm),
       getAnimalCategoriesFromCatalogues(fdm, ["rvo"]),
     ])
 
-    let result = [...steps]
-
     // First, so the cultivation check sees the end date that the harvests give.
-    result = validateImportedHarvests(steps, cultivations)
+    let result = validateImportedHarvests(steps, cultivations)
     result = validateImportedCultivations(result, cultivations)
     result = validateImportedFertilizerApplications(result, fertilizers)
+    // Before the measures, so a measure of a missing, later or invalid field can't conflict.
+    result = validateImportStepLinkage(result)
     result = validateImportedMeasures(result, measures)
     result = validateImportedHerds(result, animalCategories)
     result = validateImportedSoilAnalyses(result)

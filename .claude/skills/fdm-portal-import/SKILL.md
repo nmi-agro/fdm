@@ -1,7 +1,7 @@
 ---
 name: fdm-portal-import
 description: Use when working on the fdm-portal-import package — the legacy portal farm import: looking up a legacy farm by email, fetching the export as a sequence of fdm-core calls, validating the steps against the FDM catalogues, running them with runImportSteps, the step and warning schemas, the error codes, or writing fdm-portal-import tests. Covers the data-minimisation rule (legacy farm ids and other unnecessary data never reach fdm-app, except in the helpdesk), the step status model, the single-transaction runner and the mocking pattern of its tests. Not for the fdm-core functions the steps call (see fdm-schema and the fdm-core conventions in AGENTS.md), the import screens in fdm-app (fdm-app-conventions), REST endpoints (fdm-api), or the fdm-rvo field import.
-version: 1.1.0
+version: 1.2.0
 user-invocable: true
 argument-hint: "[explain|add-step|review|test] [target]"
 license: MIT
@@ -60,19 +60,19 @@ A step is `{ functionName, status, warnings, arguments }`, one variant per fdm-c
 
 ## Validation (`src/validation.ts`)
 
-The validators are pure functions of `(steps, catalogue)`; `revalidateImportSteps` loads the catalogues and runs them. Order matters: the catalogue checks run first and `validateImportStepLinkage` runs **last**, so a step that failed a catalogue check invalidates the steps that belong to it.
+The validators are pure functions of `(steps, catalogue)`; `revalidateImportSteps` loads the catalogues and runs them. Order matters: the catalogue checks run first and `validateImportStepLinkage` runs **last**, so a step that failed a catalogue check invalidates the steps that belong to it. The linkage also runs once **before** `validateImportedMeasures`, so a measure of a missing, later or invalid field can't make another measure conflict; it is idempotent, so running it twice adds no warnings.
 
 | Validator | Marks invalid / corrected, with warning |
 |---|---|
-| `validateImportedCultivations` | unknown catalogue code `unknown_cultivation`; end before start `invalid_end_date`; a year outside `b_lu_ya` `cultivation_not_valid_in_year` |
-| `validateImportedHarvests` | a once-harvested cultivation with its own harvest step (not invalid, dated, after the cultivation; the last one counts) whose end date differs from the harvest date: *corrected* to the harvest date, `cultivation_ended_by_harvest`. Runs **first**, so `validateImportedCultivations` checks the years against that end date |
+| `validateImportedCultivations` | unknown catalogue code `unknown_cultivation`; end not after start (as `addCultivation` requires) `invalid_end_date`; a year outside `b_lu_ya` (checked without iterating over the period, so a very long period can't bypass it) `cultivation_not_valid_in_year` |
+| `validateImportedHarvests` | a once-harvested cultivation with its own harvest step (not invalid, dated, after the cultivation; the last one counts) whose end date differs from the harvest date: *corrected* to the harvest date, `cultivation_ended_by_harvest`. A harvest dated before the start of its cultivation (any kind): invalid, `invalid_harvest_date`, and it doesn't count for the end date. Runs **first**, so `validateImportedCultivations` checks the years against that end date |
 | `validateImportedFertilizerApplications` | unknown fertilizer `unknown_fertilizer`; amount missing, ≤ 0 or without density `invalid_amount`; more than the fdm-core maximum: *corrected* to the maximum, `invalid_amount` |
-| `validateImportedMeasures` | unknown measure `unknown_measure`; no start `missing_start_date`; end before start `invalid_end_date`; conflicting catalogue measures on the same field with overlapping periods `conflicting_measure` |
+| `validateImportedMeasures` | unknown measure `unknown_measure`; no start `missing_start_date`; end before start `invalid_end_date`; conflicting catalogue measures, or the same measure twice, on the same field with overlapping periods `conflicting_measure`. As in fdm-core, an end date on 1 January counts as 31 December of the year before |
 | `validateImportedHerds` | unknown category `unknown_cattle_type` |
 | `validateImportedSoilAnalyses` | an NMI BodemSchat estimate (`a_source` `nl-other-nmi`) without `REQUIRED_ESTIMATE_SOIL_PARAMETERS` `missing_soil_parameter` |
 | `validateImportStepLinkage` | a parent (farm, field, cultivation, herd) that is missing, later in the steps or invalid: the child becomes invalid, its parent id becomes `null`, and gets `unknown_*` / `invalid_*` |
 
-The fertilizer catalogue is only returned for catalogues enabled on a farm of the principal, and the new farm doesn't exist yet at validation time; read the TSDoc of `revalidateImportSteps` before changing how it loads fertilizers.
+The fdm-core fertilizer getters only return catalogues enabled on a farm of the principal, and the new farm doesn't exist yet at validation time. So `revalidateImportSteps` reads the `baat` catalogue itself (`getImportFertilizerCatalogue`): only that catalogue and only the fields the check needs. Read its TSDoc before changing how it loads fertilizers.
 
 ## Running the steps (`src/import.ts`)
 
@@ -96,11 +96,12 @@ Errors are `BaseError` subclasses from `makeError(status, code, description)` in
 
 ## Tests
 
-`cd fdm-portal-import && pnpm test` (needs PostgreSQL + PostGIS via `.env`, see `.env.example`; `src/setup-test.ts` migrates it). Type check with `pnpm exec tsc --noEmit`.
+`cd fdm-portal-import && pnpm test` (needs PostgreSQL + PostGIS via `.env`, see `.env.example`; `src/setup-test.ts` migrates it and fails when a migration was not applied, because `runMigration` only logs failures). Type check with `pnpm exec tsc --noEmit`.
 
 - The service client is mocked: `vi.mock("./legacy-service-client")` replaces `legacyExportServiceClient.request`, and responses are `Response.json(...)`. Use `Response` objects with a status and a content type to cover 404, other statuses, non-JSON and schema mismatches.
 - fdm-core is **real**; don't mock it. Tests run on the test database with the helpers of `src/test-utils.ts` (`createTestFdm`, `createTestUser`, `createTestOrganization`, `seedCatalogues`, `createFarmWithFertilizers`). `import.test.ts` asserts through the fdm-core getters and checks rollback by looking for the farm afterwards. `validation.test.ts` uses real catalogue codes (`nl_265`, `nl_2025`, `BAAT002`, `rvo_100`) and the synthetic `bln_TEST*` measures. The database is shared between test files, so give each test that needs a clean state its own user.
 - **Exceptions**: provoke a real failure where one exists (an unknown catalogue code, a harvest before the cultivation, a `null` required argument). Mock the database (`vi.spyOn(fdm, "transaction")`) only when no constraint can be violated, such as a failing lookup or connection.
+- `readme.test.ts` runs the README examples with the real fdm-core and a test user; only the service client is mocked. Keep the examples there in sync with the README.
 - Build steps with a small factory (`step("addCultivation", { … })`) with defaults, and override one argument per test.
 - Cover each validator for: the valid case, each warning, steps that are already `invalid`, other step types untouched, and that the input is not mutated.
 

@@ -1,27 +1,12 @@
-import {
-  type FdmType,
-  getAnimalCategoriesFromCatalogues,
-  getCultivationsFromCatalogues,
-  getFertilizersFromCatalogues,
-  getMeasuresFromCatalogue,
-  getPrincipals,
-} from "@nmi-agro/fdm-core"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import type { FdmType } from "@nmi-agro/fdm-core"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import * as api from "./index"
 import { legacyExportServiceClient } from "./legacy-service-client"
+import { createTestFdm, createTestUser } from "./test-utils"
 
 vi.mock("./legacy-service-client", async (importActual) => ({
   ...(await importActual<typeof import("./legacy-service-client")>()),
   legacyExportServiceClient: { request: vi.fn() },
-}))
-
-vi.mock("@nmi-agro/fdm-core", async (importActual) => ({
-  ...(await importActual<typeof import("@nmi-agro/fdm-core")>()),
-  getPrincipals: vi.fn(),
-  getAnimalCategoriesFromCatalogues: vi.fn(),
-  getCultivationsFromCatalogues: vi.fn(),
-  getFertilizersFromCatalogues: vi.fn(),
-  getMeasuresFromCatalogue: vi.fn(),
 }))
 
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (
@@ -35,13 +20,13 @@ async function runExample(code: string, fdm: FdmType, principal_id: string) {
   return run(fdm, principal_id, ...names.map((name) => api[name as keyof typeof api]))
 }
 
-const fdm = {} as FdmType
+let fdm: FdmType
+let principal_id: string
 
-function mockUser() {
-  vi.mocked(getPrincipals).mockResolvedValue(
-    new Map([["user-1", { id: "user-1", type: "user", email: "test@example.com" }]]) as never,
-  )
-}
+beforeAll(async () => {
+  fdm = createTestFdm()
+  principal_id = (await createTestUser(fdm)).principal_id
+})
 
 describe("examples in README.md", () => {
   beforeEach(() => {
@@ -68,7 +53,6 @@ describe("examples in README.md", () => {
     })
 
     it("falls through for a user with a legacy farm", async () => {
-      mockUser()
       vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
         Response.json({
           result: "found",
@@ -86,32 +70,37 @@ describe("examples in README.md", () => {
         }),
       )
 
-      await expect(runExample(example(), fdm, "user-1")).resolves.toBeUndefined()
+      await expect(runExample(example(), fdm, principal_id)).resolves.toBeUndefined()
     })
 
     it("returns a 404 response for a user without a legacy farm", async () => {
-      mockUser()
       vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
         Response.json({ result: "none" }),
       )
 
-      const response = (await runExample(example(), fdm, "user-1")) as Response
+      const response = (await runExample(example(), fdm, principal_id)) as Response
       expect(response).toBeInstanceOf(Response)
       expect(response.status).toBe(404)
       expect(await response.text()).toBe("This user has no legacy farm.")
     })
 
     it("returns the error response when the service responds 404", async () => {
-      mockUser()
       vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
         new Response(null, { status: 404 }),
       )
 
-      const response = (await runExample(example(), fdm, "user-1")) as Response
+      const response = (await runExample(example(), fdm, principal_id)) as Response
       expect(response).toBeInstanceOf(Response)
       // The package reports a missing legacy farm as 400, so that no not-found page is shown.
       expect(response.status).toBe(400)
       expect(await response.text()).toBe("Legacy farm not found.")
+    })
+
+    it("returns the error response for an unknown principal", async () => {
+      const response = (await runExample(example(), fdm, "unknown-principal")) as Response
+      expect(response).toBeInstanceOf(Response)
+      expect(response.status).toBe(400)
+      expect(legacyExportServiceClient.request).not.toHaveBeenCalled()
     })
   })
 
@@ -176,24 +165,18 @@ describe("examples in README.md", () => {
     })
 
     it("exports and revalidates the steps", async () => {
-      mockUser()
       vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(Response.json(exportData))
-      vi.mocked(getCultivationsFromCatalogues).mockResolvedValue([])
-      vi.mocked(getFertilizersFromCatalogues).mockResolvedValue([])
-      vi.mocked(getMeasuresFromCatalogue).mockResolvedValue([])
-      vi.mocked(getAnimalCategoriesFromCatalogues).mockResolvedValue([])
 
-      await expect(runExample(example(), fdm, "user-1")).resolves.toBeUndefined()
-      expect(getCultivationsFromCatalogues).toHaveBeenCalledWith(fdm, ["brp"])
+      await expect(runExample(example(), fdm, principal_id)).resolves.toBeUndefined()
+      expect(legacyExportServiceClient.request).toHaveBeenCalledTimes(1)
     })
 
     it("returns the error response when the export fails", async () => {
-      mockUser()
       vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
         new Response(null, { status: 500 }),
       )
 
-      const response = (await runExample(example(), fdm, "user-1")) as Response
+      const response = (await runExample(example(), fdm, principal_id)) as Response
       expect(response).toBeInstanceOf(Response)
       expect(response.status).toBe(500)
     })

@@ -132,6 +132,26 @@ describe("lookupLegacyFarmByEmail", () => {
     })
   })
 
+  it("should accept a JSON media type in another case and with parameters", async () => {
+    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
+      new Response(JSON.stringify(mockLookupFound), {
+        headers: { "Content-Type": "Application/JSON; charset=utf-8" },
+      }),
+    )
+
+    await expect(lookupLegacyFarmByEmail("test@example.com")).resolves.toEqual(mockLookupFound)
+  })
+
+  it("should throw invalid_backend_response without a content type", async () => {
+    const response = new Response(JSON.stringify(mockLookupFound))
+    response.headers.delete("Content-Type")
+    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(response)
+
+    await expect(lookupLegacyFarmByEmail("test@example.com")).rejects.toMatchObject({
+      code: "invalid_backend_response",
+    })
+  })
+
   it("should throw invalid_backend_response when the body is not valid JSON", async () => {
     vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
       new Response("{not json", { headers: { "Content-Type": "application/json" } }),

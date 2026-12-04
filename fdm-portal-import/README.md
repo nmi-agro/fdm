@@ -66,6 +66,12 @@ try {
 }
 ```
 
+`revalidateImportSteps` checks the steps against the FDM catalogues of this environment and the links between the steps. It does not throw for bad data: it marks steps `invalid` or `corrected` with a warning code, so the user can review them. Fertilizers are checked against the whole `baat` catalogue, also for a user who has no farm yet.
+
+#### 5. Running the Import
+
+After the user has reviewed the steps, `runImportSteps(fdm, principal_id, steps)` runs the `valid` and `corrected` steps in one database transaction: either the whole import is committed or nothing is. It returns the ids of the new farms (`b_id_farms`, in the order of their `addFarm` steps) and the outcome of each step. The catalogue steps enable their catalogue on every farm of the import.
+
 ### TypeDoc Generation
 
 To generate API documentation using TypeDoc, ensure your `tsconfig.json` and `typedoc.json` (if applicable) are configured correctly. The package introduction will be included from the JSDoc comment in `src/index.ts`.

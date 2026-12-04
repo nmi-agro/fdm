@@ -233,6 +233,22 @@ describe("validateImportStepLinkage", () => {
     expect(result.warnings).toEqual(["unknown_field"])
   })
 
+  it("should give the same result when it runs twice", () => {
+    const steps = [
+      farm(),
+      field("field1", { status: "invalid" }),
+      cultivation(),
+      harvest(),
+      measure("m1", "bln_BM1", "gone"),
+      herd("rvo_100", "herd2"),
+      grazing(),
+    ]
+
+    const once = validateImportStepLinkage(steps)
+
+    expect(validateImportStepLinkage(once)).toEqual(once)
+  })
+
   it("should not touch the steps without parents", () => {
     const steps = [
       step("enableCultivationCatalogue", null as never),
@@ -321,14 +337,34 @@ describe("validateImportedCultivations", () => {
     expect(validateImportedCultivations(steps, catalogue)).toEqual(steps)
   })
 
-  it("should invalidate an end date before the start date", () => {
+  it.each([
+    ["before", "2024-03-01"],
+    ["on", "2024-09-01"],
+  ])("should invalidate an end date %s the start date", (_when, b_lu_end) => {
     const [result] = validateImportedCultivations(
-      [cultivation({ b_lu_start: "2024-09-01", b_lu_end: "2024-03-01" })],
+      [cultivation({ b_lu_start: "2024-09-01", b_lu_end })],
       catalogue,
     )
 
     expect(result.status).toBe("invalid")
     expect(result.warnings).toEqual(["invalid_end_date"])
+  })
+
+  it("should check the years of a very long cultivation against an explicit list", () => {
+    const [result] = validateImportedCultivations(
+      [cultivation({ b_lu_start: "1800-03-01", b_lu_end: "2024-09-01" })],
+      catalogue,
+    )
+
+    expect(result.warnings).toEqual(["cultivation_not_valid_in_year"])
+  })
+
+  it("should accept a very long cultivation of an entry without a list of years", () => {
+    const steps = [
+      cultivation({ b_lu_catalogue: "nl_any", b_lu_start: "1800-03-01", b_lu_end: "2024-09-01" }),
+    ]
+
+    expect(validateImportedCultivations(steps, catalogue)).toEqual(steps)
   })
 
   it("should not mix up other steps", () => {
@@ -414,6 +450,52 @@ describe("validateImportedHarvests", () => {
 
     expect(endOf(result[0])).toBe("2024-09-01")
     expect(endOf(result[1])).toBe("2024-08-15")
+  })
+
+  it("should not change the steps it is given when it corrects an end date", () => {
+    const steps = [once(), harvest(august)]
+    const copy = structuredClone(steps)
+
+    const result = validateImportedHarvests(steps, catalogue)
+
+    expect(endOf(result[0])).toBe("2024-08-15")
+    expect(steps).toEqual(copy)
+    expect(endOf(steps[0])).toBe("2024-09-01")
+  })
+
+  it("should invalidate a harvest before the start of its cultivation and keep the end date", () => {
+    const steps = [once(), harvest({ b_lu_harvest_date: "2024-02-01" })]
+
+    const result = validateImportedHarvests(steps, catalogue)
+
+    expect(result[0]).toEqual(steps[0])
+    expect(result[1].status).toBe("invalid")
+    expect(result[1].warnings).toEqual(["invalid_harvest_date"])
+  })
+
+  it("should invalidate an early harvest of a cultivation harvested multiple times", () => {
+    const [, result] = validateImportedHarvests(
+      [
+        cultivation({ b_lu_catalogue: "nl_multiple" }),
+        harvest({ b_lu_harvest_date: "2024-02-01" }),
+      ],
+      catalogue,
+    )
+
+    expect(result.warnings).toEqual(["invalid_harvest_date"])
+  })
+
+  it("should end the cultivation on the last harvest that is not too early", () => {
+    const [result] = validateImportedHarvests(
+      [
+        once(),
+        harvest(august),
+        harvest({ b_id_harvesting_source: "h2", b_lu_harvest_date: "2024-01-01" }),
+      ],
+      catalogue,
+    )
+
+    expect(endOf(result)).toBe("2024-08-15")
   })
 
   it("should end the cultivation on the date of its last harvest", () => {
@@ -619,13 +701,31 @@ describe("validateImportedMeasures", () => {
   it("should treat conflicting measures that share one day as a conflict", () => {
     const result = validateImportedMeasures(
       [
-        measure("a", "bln_BM1", "field1", { m_start: "2023-01-01", m_end: "2024-01-01" }),
-        measure("b", "bln_BM2", "field1", { m_start: "2024-01-01", m_end: "2024-12-31" }),
+        measure("a", "bln_BM1", "field1", { m_start: "2023-01-01", m_end: "2024-06-01" }),
+        measure("b", "bln_BM2", "field1", { m_start: "2024-06-01", m_end: "2024-12-31" }),
       ],
       catalogue,
     )
 
     expect(result.map((s) => s.status)).toEqual(["invalid", "invalid"])
+  })
+
+  it("should read an end date on 1 January as the last day of the year before", () => {
+    const steps = [
+      measure("a", "bln_BM1", "field1", { m_start: "2023-01-01", m_end: "2024-01-01" }),
+      measure("b", "bln_BM2", "field1", { m_start: "2024-01-01", m_end: "2024-12-31" }),
+    ]
+
+    expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should invalidate a measure that starts and ends on 1 January", () => {
+    const [result] = validateImportedMeasures(
+      [measure("a", "bln_BM1", "field1", { m_start: "2024-01-01", m_end: "2024-01-01" })],
+      catalogue,
+    )
+
+    expect(result.warnings).toEqual(["invalid_end_date"])
   })
 
   it("should treat a measure without end date as applied until the end of time", () => {
@@ -696,8 +796,24 @@ describe("validateImportedMeasures", () => {
     expect(result[1].warnings).toEqual(["unknown_field"])
   })
 
-  it("should not treat two measures with the same catalogue id as a conflict", () => {
-    const steps = [measure("a", "bln_BM3"), measure("b", "bln_BM3")]
+  it("should invalidate the same measure twice on a field in overlapping periods", () => {
+    const result = validateImportedMeasures(
+      [measure("a", "bln_BM3"), measure("b", "bln_BM3")],
+      catalogue,
+    )
+
+    expect(result.map((s) => s.warnings)).toEqual([
+      ["conflicting_measure"],
+      ["conflicting_measure"],
+    ])
+  })
+
+  it("should keep the same measure on a field in periods that don't overlap", () => {
+    const steps = [
+      measure("a", "bln_BM3", "field1", { m_start: "2023-01-01", m_end: "2024-01-01" }),
+      measure("b", "bln_BM3", "field1", { m_start: "2024-01-01", m_end: null }),
+      measure("c", "bln_BM3", "field2"),
+    ]
 
     expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
   })
@@ -799,17 +915,37 @@ describe("revalidateImportSteps", () => {
     await expect(revalidateImportSteps(fdm, principal_id, steps)).resolves.toEqual(steps)
   })
 
-  it("should only know the fertilizers of the catalogues enabled for the principal", async () => {
+  it("should know the baat fertilizers for a principal without a farm", async () => {
+    const { principal_id: other } = await createTestUser(fdm)
+    const steps = [farm(), field(), application({ p_id_catalogue: "BAAT002" })]
+
+    await expect(revalidateImportSteps(fdm, other, steps)).resolves.toEqual(steps)
+  })
+
+  it("should still invalidate an unknown fertilizer for a principal without a farm", async () => {
     const { principal_id: other } = await createTestUser(fdm)
 
     const [, , result] = await revalidateImportSteps(fdm, other, [
       farm(),
       field(),
-      application({ p_id_catalogue: "BAAT002" }),
+      application({ p_id_catalogue: "nope" }),
     ])
 
-    expect(result.status).toBe("invalid")
     expect(result.warnings).toEqual(["unknown_fertilizer"])
+  })
+
+  it("should not let a measure of a field that comes later conflict", async () => {
+    const steps = [
+      farm(),
+      measure("m1", TEST_MEASURES[0].m_id),
+      field(),
+      measure("m2", TEST_MEASURES[1].m_id),
+    ]
+
+    const result = await revalidateImportSteps(fdm, principal_id, steps)
+
+    expect(result[1].warnings).toEqual(["unknown_field"])
+    expect(result[3]).toEqual(steps[3])
   })
 
   it("should invalidate the harvests of a cultivation that fails the catalogue check", async () => {

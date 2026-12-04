@@ -1,5 +1,7 @@
 import type { TestProject } from "vitest/node"
 import { runMigration } from "@nmi-agro/fdm-core"
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import postgres from "postgres"
 
 let migrationsRun = false
@@ -52,7 +54,22 @@ export default async function setup(project: TestProject) {
   })
 
   if (!migrationsRun) {
+    if (!existsSync(migrationsFolderPath)) {
+      throw new Error(`Migrations folder not found: ${migrationsFolderPath}`)
+    }
     await runMigration(client, migrationsFolderPath)
+    // `runMigration` logs a failed migration instead of throwing, so check that every migration of
+    // the journal was applied.
+    const journal = JSON.parse(
+      readFileSync(join(migrationsFolderPath, "meta", "_journal.json"), "utf8"),
+    ) as { entries: unknown[] }
+    const [{ applied }] = await client<{ applied: number }[]>`
+      select count(*)::int as applied from "fdm-migrations"."__drizzle_migrations"`
+    if (applied < journal.entries.length) {
+      throw new Error(
+        `Migration failed: ${applied} of ${journal.entries.length} migrations were applied`,
+      )
+    }
     migrationsRun = true
   }
 
