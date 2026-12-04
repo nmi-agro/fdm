@@ -34,6 +34,12 @@ For each **major** version bump:
 3. If the migration is mechanical and safe (renamed APIs, config keys, codemods available, etc.), perform it directly in this PR: update code, config, and (if needed) generate/adjust Drizzle migrations following the schema-change workflow documented in the `fdm-schema` skill.
 4. If the upgrade requires a decision only a maintainer can make — an ambiguous breaking change, a product/UX trade-off, a security posture change, or a migration too risky to automate safely — **do not apply that specific upgrade**. Leave it at its current version and record it in the "Decisions Needed" section of the PR body (see template below) with your reasoning and a recommendation.
 
+### Decisions already taken
+
+Do not list these again under "Decisions Needed"; mention them in one line under the summary, and revisit only when the stated condition changes:
+
+- `@luma.gl/core` and `@luma.gl/shadertools` stay on v9 (decided 2026-12). Revisit when a stable `@deck.gl/*` 10 and compatible `@developmentseed/deck.gl-*` packages are released.
+
 ## 3b. Read the changelogs of minor/patch bumps and adopt small wins
 
 For every patch/minor bump of a dependency that `fdm` uses directly (skip purely transitive or dev-tooling-only bumps unless something notable shows up), read its changelog between the current and the new version you actually install (not newer, still-maturing releases). Look in the installed package first (`node_modules/<pkg>/CHANGELOG.md`), then in the dependency's own GitHub repository (`CHANGELOG.md`, in-repo release notes, `.changeset/`), using the same access rules as in step 3. Do not guess when a changelog is unreachable: say in the PR which ones you could not read.
