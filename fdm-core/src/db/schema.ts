@@ -461,45 +461,50 @@ export const fertilizerPicking = fdmSchema.table("fertilizer_picking", {
 export type fertilizerPickingTypeSelect = typeof fertilizerPicking.$inferSelect
 export type fertilizerPickingTypeInsert = typeof fertilizerPicking.$inferInsert
 
-// Define fertilizer_plans table
-export const fertilizerPlans = fdmSchema.table(
-  "fertilizer_plans",
+// Define reports table: an immutable snapshot of one report type for one farm and year
+export const reports = fdmSchema.table(
+  "reports",
   {
-    p_id_plan: text().primaryKey(),
-    p_plan_year: integer().notNull(), // Calendar year, e.g. 2025, 2026
-    p_plan_file_path: text().notNull(), // GCS object key, e.g. "bemestingsplan/{p_id_plan}.pdf"
-    p_plan_hash: text().notNull(), // SHA-256 hash of calculation input snapshot at generation time
+    b_id_report: text().primaryKey(),
+    b_report_type: text().notNull(), // Report type id from the registry in fdm-reports, e.g. "fertilizer_plan"
+    b_report_year: integer().notNull(), // Calendar year, e.g. 2025, 2026
+    b_report_parameters: jsonb().$type<Record<string, unknown>>().notNull().default({}), // Parameters of the report type, e.g. { detail: "field" }
+    b_report_hash: text().notNull(), // SHA-256 hash of the collected input at generation time
+    b_report_input: jsonb().$type<unknown>(), // Collected input, never shown to recipients; null for plans made before reports were generalized
+    b_report_output: jsonb().$type<unknown>(), // Content of the report, the JSON rendition; null for plans made before reports were generalized
+    b_report_schema_version: text(), // Version of the JSON schema of b_report_output, e.g. "1.0.0"
+    b_report_file_path: text().notNull(), // Storage object key of the PDF, e.g. "bemestingsplan/{uuid}.pdf"
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),
   },
-  (table) => [uniqueIndex("p_id_plan_idx").on(table.p_id_plan)],
+  (table) => [uniqueIndex("b_id_report_idx").on(table.b_id_report)],
 )
 
-export type fertilizerPlansTypeSelect = typeof fertilizerPlans.$inferSelect
-export type fertilizerPlansTypeInsert = typeof fertilizerPlans.$inferInsert
+export type reportsTypeSelect = typeof reports.$inferSelect
+export type reportsTypeInsert = typeof reports.$inferInsert
 
-// Define fertilizer_plan_establishing table
-export const fertilizerPlanEstablishing = fdmSchema.table(
-  "fertilizer_plan_establishing",
+// Define report_establishing table: a farm generated a report
+export const reportEstablishing = fdmSchema.table(
+  "report_establishing",
   {
     b_id_farm: text()
       .notNull()
       .references(() => farms.b_id_farm, { onDelete: "cascade" }),
-    p_id_plan: text()
+    b_id_report: text()
       .notNull()
-      .references(() => fertilizerPlans.p_id_plan, { onDelete: "cascade" }),
-    p_plan_date: timestamp({ withTimezone: true }).notNull().defaultNow(), // Date when the plan was established/generated
+      .references(() => reports.b_id_report, { onDelete: "cascade" }),
+    b_report_date: timestamp({ withTimezone: true }).notNull().defaultNow(), // Date when the report was generated
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),
   },
   (table) => [
-    primaryKey({ columns: [table.b_id_farm, table.p_id_plan] }),
-    index("fertilizer_plan_establishing_farm_date_idx").on(table.b_id_farm, table.p_plan_date),
+    primaryKey({ columns: [table.b_id_farm, table.b_id_report] }),
+    index("report_establishing_farm_date_idx").on(table.b_id_farm, table.b_report_date),
   ],
 )
 
-export type fertilizerPlanEstablishingTypeSelect = typeof fertilizerPlanEstablishing.$inferSelect
-export type fertilizerPlanEstablishingTypeInsert = typeof fertilizerPlanEstablishing.$inferInsert
+export type reportEstablishingTypeSelect = typeof reportEstablishing.$inferSelect
+export type reportEstablishingTypeInsert = typeof reportEstablishing.$inferInsert
 
 // Define cultivations table
 export const cultivations = fdmSchema.table(

@@ -27,7 +27,7 @@ export const resources: Resource[] = [
   "field",
   "cultivation",
   "fertilizer_application",
-  "fertilizer_plan",
+  "report",
   "soil_analysis",
   "soil_image",
   "harvesting",
@@ -164,17 +164,17 @@ export const permissions: Permission[] = [
     action: ["read"],
   },
   {
-    resource: "fertilizer_plan",
+    resource: "report",
     role: "owner",
     action: ["read", "write", "list", "share"],
   },
   {
-    resource: "fertilizer_plan",
+    resource: "report",
     role: "advisor",
     action: ["read", "write", "list"],
   },
   {
-    resource: "fertilizer_plan",
+    resource: "report",
     role: "researcher",
     action: ["read"],
   },
@@ -1073,7 +1073,7 @@ async function getResourceChain(
       "cultivation",
       "harvesting",
       "fertilizer_application",
-      "fertilizer_plan",
+      "report",
       "soil_analysis",
       "soil_image",
       "barn",
@@ -1168,14 +1168,14 @@ async function getResourceChain(
         return []
       }
       chain.push(...buildBeadsFromRow(result[0]))
-    } else if (resource === "fertilizer_plan") {
+    } else if (resource === "report") {
       const result = await fdm
         .select({
-          farm: schema.fertilizerPlanEstablishing.b_id_farm,
-          fertilizer_plan: schema.fertilizerPlanEstablishing.p_id_plan,
+          farm: schema.reportEstablishing.b_id_farm,
+          report: schema.reportEstablishing.b_id_report,
         })
-        .from(schema.fertilizerPlanEstablishing)
-        .where(eq(schema.fertilizerPlanEstablishing.p_id_plan, resource_id))
+        .from(schema.reportEstablishing)
+        .where(eq(schema.reportEstablishing.b_id_report, resource_id))
         .limit(1)
       if (result.length === 0) {
         return []

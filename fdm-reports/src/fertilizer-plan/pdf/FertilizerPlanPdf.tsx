@@ -157,7 +157,7 @@ const FrontPage = ({ data }: { data: FertilizerPlanData }) => (
       </View>
 
       <View style={pdfStyles.frontFooter}>
-        <Text style={pdfStyles.frontFarmName}>{data.farm.name}</Text>
+        <Text style={pdfStyles.frontFarmName}>{data.farm.b_name_farm}</Text>
         <View style={{ marginTop: 10, opacity: 0.8 }}>
           <View
             style={{
@@ -165,7 +165,7 @@ const FrontPage = ({ data }: { data: FertilizerPlanData }) => (
               justifyContent: "space-between",
             }}
           >
-            <Text style={pdfStyles.frontInfo}>KvK: {data.farm.kvk || "-"}</Text>
+            <Text style={pdfStyles.frontInfo}>KvK: {data.farm.b_businessid_farm || "-"}</Text>
             <Text style={pdfStyles.frontInfo}>Oppervlakte: {data.totalArea.toFixed(1)} ha</Text>
           </View>
           <Text style={[pdfStyles.frontInfo, { marginTop: 20 }]}>
@@ -353,11 +353,11 @@ const TableOfContents = ({ data }: { data: FertilizerPlanData }) => (
         </Text>
       </View>
       {data.fields
-        .filter((f) => !f.isBufferstrip)
+        .filter((f) => !f.b_bufferstrip)
         .map((field, i) => (
           <Link
-            key={field.id}
-            src={`#field-${field.id}`}
+            key={field.b_id}
+            src={`#field-${field.b_id}`}
             style={{
               flexDirection: "row",
               justifyContent: "space-between",
@@ -367,11 +367,11 @@ const TableOfContents = ({ data }: { data: FertilizerPlanData }) => (
               color: "#020617",
             }}
           >
-            <Text style={{ fontSize: 9 }}>{field.name}</Text>
+            <Text style={{ fontSize: 9 }}>{field.b_name}</Text>
             <Text style={{ fontSize: 9 }}>{5 + i}</Text>
           </Link>
         ))}
-      {data.fields.some((f) => f.isBufferstrip) && (
+      {data.fields.some((f) => f.b_bufferstrip) && (
         <>
           <View
             style={{
@@ -403,7 +403,7 @@ const TableOfContents = ({ data }: { data: FertilizerPlanData }) => (
             }}
           >
             <Text>Bufferstroken</Text>
-            <Text>{4 + data.fields.filter((f) => !f.isBufferstrip).length + 1}</Text>
+            <Text>{4 + data.fields.filter((f) => !f.b_bufferstrip).length + 1}</Text>
           </Link>
         </>
       )}
@@ -441,7 +441,7 @@ const TableOfContents = ({ data }: { data: FertilizerPlanData }) => (
 )
 
 export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
-  <Document title={`Bemestingsplan ${data.year} - ${data.farm.name}`}>
+  <Document title={`Bemestingsplan ${data.year} - ${data.farm.b_name_farm}`}>
     {/* Page 1: Front Page */}
     <FrontPage data={data} />
 
@@ -473,11 +473,11 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
           <View style={pdfStyles.grid}>
             <View style={[pdfStyles.gridCol, { width: "40%" }]}>
               <Text style={pdfStyles.label}>Bedrijfsnaam</Text>
-              <Text style={pdfStyles.value}>{data.farm.name}</Text>
+              <Text style={pdfStyles.value}>{data.farm.b_name_farm}</Text>
             </View>
             <View style={[pdfStyles.gridCol, { width: "30%" }]}>
               <Text style={pdfStyles.label}>kvk nummer</Text>
-              <Text style={pdfStyles.value}>{data.farm.kvk || "-"}</Text>
+              <Text style={pdfStyles.value}>{data.farm.b_businessid_farm || "-"}</Text>
             </View>
             <View style={[pdfStyles.gridCol, { width: "30%" }]}>
               <Text style={pdfStyles.label}>totaal oppervlakte</Text>
@@ -607,14 +607,14 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
             <SectionHeader>Gewasoverzicht</SectionHeader>
             <PdfCard style={{ padding: 8 }}>
               {(() => {
-                const productiveFields = data.fields.filter((f) => !f.isBufferstrip)
-                const bufferFields = data.fields.filter((f) => f.isBufferstrip)
+                const productiveFields = data.fields.filter((f) => !f.b_bufferstrip)
+                const bufferFields = data.fields.filter((f) => f.b_bufferstrip)
 
                 const getCrops = (fields: typeof data.fields) => {
                   return fields.reduce(
                     (acc, f) => {
                       const crop = f.mainCrop || "Onbekend"
-                      acc[crop] = (acc[crop] || 0) + f.area
+                      acc[crop] = (acc[crop] || 0) + f.b_area
                       return acc
                     },
                     {} as Record<string, number>,
@@ -623,8 +623,8 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
 
                 const productiveCrops = getCrops(productiveFields)
                 const bufferCrops = getCrops(bufferFields)
-                const bufferTotal = bufferFields.reduce((sum, f) => sum + f.area, 0)
-                const farmTotal = data.fields.reduce((sum, f) => sum + f.area, 0)
+                const bufferTotal = bufferFields.reduce((sum, f) => sum + f.b_area, 0)
+                const farmTotal = data.fields.reduce((sum, f) => sum + f.b_area, 0)
 
                 const renderCropList = (
                   crops: Record<string, number>,
@@ -761,7 +761,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
               </View>
               {(() => {
                 const fertilizers = data.fields
-                  .filter((f) => !f.isBufferstrip)
+                  .filter((f) => !f.b_bufferstrip)
                   .reduce(
                     (acc, f) => {
                       f.applications.forEach((app) => {
@@ -782,12 +782,12 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
                           }
                         }
                         // app.quantity and app.quantity_display are per ha, so multiply by area
-                        acc[app.product].amount += app.quantity * f.area
-                        acc[app.product].amount_display += app.quantity_display * f.area
-                        acc[app.product].n += app.p_dose_n * f.area
-                        acc[app.product].nw += app.p_dose_nw * f.area
-                        acc[app.product].p += app.p_dose_p * f.area
-                        acc[app.product].k += app.p_dose_k * f.area
+                        acc[app.product].amount += app.quantity * f.b_area
+                        acc[app.product].amount_display += app.quantity_display * f.b_area
+                        acc[app.product].n += app.p_dose_n * f.b_area
+                        acc[app.product].nw += app.p_dose_nw * f.b_area
+                        acc[app.product].p += app.p_dose_p * f.b_area
+                        acc[app.product].k += app.p_dose_k * f.b_area
                       })
                       return acc
                     },
@@ -958,15 +958,15 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
           </View>
         </View>
         {data.fields
-          .filter((f) => !f.isBufferstrip)
+          .filter((f) => !f.b_bufferstrip)
           .map((field) => (
-            <View key={field.id} wrap={false} style={pdfStyles.tableRow}>
+            <View key={field.b_id} wrap={false} style={pdfStyles.tableRow}>
               <PdfTableCell weight={1.5}>
-                <Text style={{ fontWeight: "bold" }}>{field.name}</Text>
+                <Text style={{ fontWeight: "bold" }}>{field.b_name}</Text>
                 <Text style={{ fontSize: 7, color: "#64748b" }}>{field.mainCrop}</Text>
               </PdfTableCell>
               <PdfTableCell weight={0.6} style={{ textAlign: "right" }}>
-                <Text>{field.area.toFixed(2)}</Text>
+                <Text>{field.b_area.toFixed(2)}</Text>
               </PdfTableCell>
               <PdfTableCell style={{ textAlign: "right" }}>
                 <Text>
@@ -1006,18 +1006,18 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
 
     {/* Detailed Field Reports */}
     {data.fields
-      .filter((f) => !f.isBufferstrip)
+      .filter((f) => !f.b_bufferstrip)
       .map((field) => (
-        <Page key={field.id} size="A4" style={pdfStyles.page}>
+        <Page key={field.b_id} size="A4" style={pdfStyles.page}>
           <Text style={[pdfStyles.miniHeader, { opacity: 0.6 }]} fixed>
-            {field.name} ({field.area.toFixed(1)} ha)
+            {field.b_name} ({field.b_area.toFixed(1)} ha)
           </Text>
 
-          <View style={pdfStyles.header} id={`field-${field.id}`}>
+          <View style={pdfStyles.header} id={`field-${field.b_id}`}>
             <View>
-              <Text style={{ fontSize: 16, fontWeight: "bold" }}>{field.name}</Text>
+              <Text style={{ fontSize: 16, fontWeight: "bold" }}>{field.b_name}</Text>
               <Text style={{ color: "#64748b", fontSize: 10 }}>
-                {field.area.toFixed(1)} ha — {field.mainCrop}
+                {field.b_area.toFixed(1)} ha — {field.mainCrop}
               </Text>
             </View>
             {data.config.logo && <Image src={data.config.logo} style={{ width: 40 }} />}
@@ -1581,7 +1581,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
       ))}
 
     {/* Bufferstrips Section */}
-    {data.fields.some((f) => f.isBufferstrip) && (
+    {data.fields.some((f) => f.b_bufferstrip) && (
       <Page size="A4" style={pdfStyles.page} id="bufferstrips">
         <View style={pdfStyles.header}>
           <Text style={pdfStyles.title}>Bufferstroken</Text>
@@ -1619,14 +1619,14 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
               </PdfTableCell>
             </PdfTableHeader>
             {data.fields
-              .filter((f) => f.isBufferstrip)
+              .filter((f) => f.b_bufferstrip)
               .map((field) => (
-                <PdfTableRow key={field.id}>
+                <PdfTableRow key={field.b_id}>
                   <PdfTableCell weight={2}>
-                    <Text style={{ fontWeight: "bold" }}>{field.name}</Text>
+                    <Text style={{ fontWeight: "bold" }}>{field.b_name}</Text>
                   </PdfTableCell>
                   <PdfTableCell weight={1}>
-                    <Text>{field.area.toFixed(3)}</Text>
+                    <Text>{field.b_area.toFixed(3)}</Text>
                   </PdfTableCell>
                   <PdfTableCell weight={2}>
                     <Text>{field.mainCrop}</Text>

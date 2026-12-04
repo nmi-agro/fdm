@@ -1,0 +1,202 @@
+import type { FdmType, Report } from "@nmi-agro/fdm-core"
+import { addReport, removeReport } from "@nmi-agro/fdm-core"
+import { buildObjectKey, type FileStorage } from "@nmi-agro/fdm-storage"
+import { randomUUID } from "node:crypto"
+import { z } from "zod"
+import type { ReportBranding } from "./fertilizer-plan/types"
+import type { AnyReportType } from "./registry"
+import { fertilizerPlanReportType } from "./fertilizer-plan/index"
+
+/** The registered report types, by ID. */
+export const reportTypes: Readonly<Record<string, AnyReportType>> = {
+  [fertilizerPlanReportType.id]: fertilizerPlanReportType,
+}
+
+/**
+ * Returns a registered report type.
+ *
+ * @param b_report_type - The ID of the type, for example `"fertilizer_plan"`.
+ * @returns The report type.
+ * @throws {Error} When no type with this ID is registered.
+ */
+export function getReportType(b_report_type: string): AnyReportType {
+  // Own properties only, so names such as "constructor" are not mistaken for a type
+  if (!Object.hasOwn(reportTypes, b_report_type)) {
+    throw new Error(`Unknown report type: ${b_report_type}`)
+  }
+  return reportTypes[b_report_type]
+}
+
+/**
+ * Returns the JSON Schema of the content of a report type, with its version.
+ *
+ * @param b_report_type - The ID of the type.
+ * @returns The JSON Schema (draft 2020-12) and the schema version stored with each report.
+ */
+export function getReportJsonSchema(b_report_type: string): {
+  schemaVersion: string
+  jsonSchema: Record<string, unknown>
+} {
+  const type = getReportType(b_report_type)
+  return {
+    schemaVersion: type.schemaVersion,
+    jsonSchema: z.toJSONSchema(type.outputSchema) as Record<string, unknown>,
+  }
+}
+
+/** Input for {@link establishReport}. */
+export interface EstablishReportInput {
+  /** The FDM instance. */
+  fdm: FdmType
+  /** The principal generating the report. Needs write access to the farm. */
+  principal_id: string
+  /** The farm. */
+  b_id_farm: string
+  /** The report type, for example `"fertilizer_plan"`. */
+  b_report_type: string
+  /** Calendar year of the report. */
+  year: number
+  /** Storage for the PDF. */
+  storage: FileStorage
+  /** NMI API key, used for example for the nutrient advice. */
+  nmiApiKey: string | undefined
+  /** Name and images shown in the PDF. */
+  branding: ReportBranding
+}
+
+/**
+ * Generates a report for a farm and year: collects the input, calculates the content, checks it
+ * against the schema of the type, stores the PDF and saves the report with its input and output.
+ *
+ * The PDF is uploaded before the report is saved, so a saved report always has a file. When
+ * saving the report fails, the uploaded file is deleted again.
+ *
+ * @param input - Farm, report type, year, storage, NMI API key and branding.
+ * @returns The ID of the new report.
+ * @example
+ * ```ts
+ * const b_id_report = await establishReport({ fdm, principal_id, b_id_farm, b_report_type: "fertilizer_plan", year: 2026, storage, nmiApiKey, branding })
+ * ```
+ */
+export async function establishReport(input: EstablishReportInput): Promise<string> {
+  const { fdm, principal_id, b_id_farm, year, storage } = input
+  const type = getReportType(input.b_report_type)
+
+  const generatedAt = new Date()
+  const collected = await type.collectInput(fdm, principal_id, b_id_farm, year)
+  const hash = type.hashInput(collected)
+  const computed = await type.computeOutput(fdm, collected, { nmiApiKey: input.nmiApiKey })
+  // The content as it is stored (jsonb): undefined values drop out, non-finite numbers become null
+  const asStored: unknown = JSON.parse(JSON.stringify(computed))
+  // The JSON rendition must match its published schema; never save a report that does not
+  const checked = type.outputSchema.safeParse(asStored)
+  if (!checked.success) {
+    const fields = checked.error.issues.map((issue) => issue.path.join(".")).join(", ")
+    throw new Error(
+      `The content of the ${type.id} report does not match its schema ${type.schemaVersion} at: ${fields}`,
+    )
+  }
+  const output = checked.data
+  const pdf = await type.renderPdf(output, input.branding)
+
+  const objectKey = buildObjectKey(type.storagePrefix, randomUUID(), "pdf")
+  await storage.upload(objectKey, pdf, "application/pdf")
+  try {
+    return await addReport(
+      fdm,
+      principal_id,
+      b_id_farm,
+      {
+        b_report_type: type.id,
+        b_report_year: year,
+        b_report_parameters: {},
+        b_report_hash: hash,
+        b_report_input: type.pruneInput(collected),
+        b_report_output: output,
+        b_report_schema_version: type.schemaVersion,
+        b_report_file_path: objectKey,
+      },
+      generatedAt,
+    )
+  } catch (error) {
+    await storage.delete(objectKey).catch(() => {})
+    throw error
+  }
+}
+
+/**
+ * Removes a report and its PDF. The report is removed first; when the PDF cannot be deleted
+ * afterwards, the error is returned so the caller can report the leftover file.
+ *
+ * @param fdm - The FDM instance.
+ * @param principal_id - The principal removing the report. Needs write access to the report.
+ * @param report - The report, from `getReport` or `getReports`.
+ * @param storage - Storage that holds the PDF.
+ * @returns `undefined`, or the error of deleting the PDF.
+ */
+export async function removeReportWithFile(
+  fdm: FdmType,
+  principal_id: string,
+  report: Pick<Report, "b_id_report" | "b_report_file_path">,
+  storage: FileStorage,
+): Promise<unknown> {
+  await removeReport(fdm, principal_id, report.b_id_report)
+  if (!report.b_report_file_path) return undefined
+  try {
+    await storage.delete(report.b_report_file_path)
+    return undefined
+  } catch (error) {
+    return error
+  }
+}
+
+/**
+ * Whether a saved report still matches the current data of the farm.
+ *
+ * - `fresh`: the data the report is based on has not changed ("actueel").
+ * - `expired`: the data or the calculation method has changed since ("verouderd").
+ * - `unknown`: the current data could not be read, or the type is not registered.
+ */
+export type ReportStatus = "fresh" | "expired" | "unknown"
+
+/**
+ * Creates a function that returns the status of the saved reports of a farm. The current input
+ * of each type and year is collected once, and only when a report of it is checked, one after the
+ * other to limit the database load.
+ *
+ * @param fdm - The FDM instance.
+ * @param principal_id - The principal reading the reports. Needs read access to the farm.
+ * @param b_id_farm - The farm.
+ * @returns A function that returns the status of a report of this farm.
+ */
+export function createReportStatusChecker(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_farm: string,
+): (
+  report: Pick<Report, "b_report_type" | "b_report_year" | "b_report_hash">,
+) => Promise<ReportStatus> {
+  const hashes = new Map<string, Promise<string | undefined>>()
+  let previous: Promise<unknown> = Promise.resolve()
+
+  return async (report) => {
+    const key = `${report.b_report_type}:${report.b_report_year}`
+    let hash = hashes.get(key)
+    if (!hash) {
+      hash = previous.then(async () => {
+        try {
+          const type = getReportType(report.b_report_type)
+          const input = await type.collectInput(fdm, principal_id, b_id_farm, report.b_report_year)
+          return type.hashInput(input)
+        } catch {
+          return undefined
+        }
+      })
+      hashes.set(key, hash)
+      previous = hash
+    }
+    const current = await hash
+    if (current === undefined) return "unknown"
+    return current === report.b_report_hash ? "fresh" : "expired"
+  }
+}

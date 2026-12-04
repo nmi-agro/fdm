@@ -100,6 +100,36 @@ This schema holds the primary data related to farm operations.
 | **created** | `timestamp with time zone` | Not Null                                            | Timestamp when this record was created (default: now()).                                                                                                             |
 | **updated** | `timestamp with time zone` |                                                     | Timestamp when this record was last updated.                                                                                                                         |
 
+#### **`reports`**
+
+**Purpose**: An immutable snapshot of a farm for one year and one report type (for example the fertilizer plan), stored with the input it was calculated from and its content. The PDF is stored as a file; the content is the JSON rendition. Access is inherited from the farm through `report_establishing` (resource `report`).
+
+| Column                      | Type                       | Constraints | Description                                                                                                       |
+| --------------------------- | -------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| **b_id_report**             | `text`                     | Primary Key | Unique identifier of the report.                                                                                  |
+| **b_report_type**           | `text`                     | Not Null    | Report type from the registry in `fdm-reports`, e.g. `fertilizer_plan`.                                           |
+| **b_report_year**           | `integer`                  | Not Null    | Calendar year the report is about.                                                                                |
+| **b_report_parameters**     | `jsonb`                    | Not Null    | Parameters of the report type (default `{}`).                                                                     |
+| **b_report_hash**           | `text`                     | Not Null    | SHA-256 hash of the collected input; the report is up to date while the hash of the current input is the same.    |
+| **b_report_input**          | `jsonb`                    |             | The collected input, never shown to recipients. `null` for fertilizer plans made before reports were generalized. |
+| **b_report_output**         | `jsonb`                    |             | The content of the report, its JSON rendition. `null` for fertilizer plans made before reports were generalized.  |
+| **b_report_schema_version** | `text`                     |             | Version of the JSON schema of `b_report_output`.                                                                  |
+| **b_report_file_path**      | `text`                     | Not Null    | Storage object key of the PDF.                                                                                    |
+| **created**                 | `timestamp with time zone` | Not Null    | Timestamp when this record was created (default: now()).                                                          |
+| **updated**                 | `timestamp with time zone` |             | Timestamp when this record was last updated.                                                                      |
+
+#### **`reportEstablishing`**
+
+**Purpose**: Records that a farm generated a report, and when.
+
+| Column            | Type                       | Constraints                                                       | Description                                                 |
+| ----------------- | -------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------- |
+| **b_id_farm**     | `text`                     | Not Null, Foreign Key (references `farms.b_id_farm`, cascade)     | The farm the report is about.                               |
+| **b_id_report**   | `text`                     | Not Null, Foreign Key (references `reports.b_id_report`, cascade) | The report.                                                 |
+| **b_report_date** | `timestamp with time zone` | Not Null                                                          | When the data of the report was collected (default: now()). |
+| **created**       | `timestamp with time zone` | Not Null                                                          | Timestamp when this record was created (default: now()).    |
+| **updated**       | `timestamp with time zone` |                                                                   | Timestamp when this record was last updated.                |
+
 #### **`farmGroups`**
 
 **Purpose**: A named grouping of farms within an organization. Groups organize overviews and act as a saved farm selection; they do not grant access to farms.

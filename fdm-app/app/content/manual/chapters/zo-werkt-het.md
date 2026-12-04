@@ -3,7 +3,7 @@ title: Zo werkt {{appName}}
 description: Wat {{appName}} doet, voor wie het is en hoe je je weg vindt via de kalender, de zijbalk en het bedrijfsdashboard.
 section: Aan de slag
 order: 1
-updated: 2026-11-23
+updated: 2026-12-01
 routes:
   - farm.tsx
   - farm.$b_id_farm.tsx
@@ -27,13 +27,13 @@ Het idee is simpel. Jij vult in wat je weet: welke percelen je hebt, wat erop gr
 
 ## Van jouw gegevens naar inzicht
 
-| Wat je invult       | Wat je ervoor terugkrijgt                                                                     |
-| ------------------- | --------------------------------------------------------------------------------------------- |
-| Percelen            | [Stikstof-, organische-stof- en fosfaatbalans](/manual/balansen)                              |
-| Gewassen en oogsten | [Gebruiksruimte](/manual/gebruiksruimte) volgens de mestregels                                |
-| Bemestingen         | [Bemestingsadvies](/manual/bemestingsadvies) per perceel en nutriënt                          |
-| Bodemanalyses       | [Bodemkwaliteit](/manual/bodemkwaliteit) volgens BLN3                                         |
-| Maatregelen         | Een [bemestingsplan](/manual/bemestingsplan) als PDF, en kaarten in de [Atlas](/manual/atlas) |
+| Wat je invult       | Wat je ervoor terugkrijgt                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| Percelen            | [Stikstof-, organische-stof- en fosfaatbalans](/manual/balansen)                         |
+| Gewassen en oogsten | [Gebruiksruimte](/manual/gebruiksruimte) volgens de mestregels                           |
+| Bemestingen         | [Bemestingsadvies](/manual/bemestingsadvies) per perceel en nutriënt                     |
+| Bodemanalyses       | [Bodemkwaliteit](/manual/bodemkwaliteit) volgens BLN3                                    |
+| Maatregelen         | Een [bemestingsplan](/manual/rapporten) als PDF, en kaarten in de [Atlas](/manual/atlas) |
 
 Alle uitkomsten rekenen met dezelfde gegevens. Vul je één keer een bemesting in, dan zie je die terug in de balans, de gebruiksruimte, het advies en het bemestingsplan. Je hoeft niet eens op te slaan om dat te zien: terwijl je een bemesting invult, laat {{appName}} [direct het effect zien](/manual/bemesting#effect) op de gebruiksruimte, het bemestingsadvies en de stikstofbalans.
 

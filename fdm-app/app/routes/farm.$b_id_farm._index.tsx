@@ -659,7 +659,7 @@ export default function FarmDashboardIndex() {
                   </NavLink>
                   <Card>
                     <NavLink
-                      to="bemestingsplan"
+                      to="reports"
                       className="focus-visible:ring-ring w-full cursor-pointer rounded-xl text-left outline-hidden focus-visible:ring-[3px] disabled:cursor-not-allowed"
                     >
                       <CardHeader>
@@ -668,10 +668,10 @@ export default function FarmDashboardIndex() {
                             <File />
                           </div>
                           <div>
-                            <CardTitle>Bemestingsplan</CardTitle>
+                            <CardTitle>Rapporten</CardTitle>
                             <CardDescription>
-                              pdf's met gebruiksruimte en bemestingsadvies op bedrijfs- en
-                              perceelsniveau.
+                              Het bemestingsplan als PDF en JSON, met gebruiksruimte en
+                              bemestingsadvies op bedrijfs- en perceelsniveau.
                             </CardDescription>
                           </div>
                         </div>

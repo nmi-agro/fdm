@@ -1,8 +1,8 @@
-import { FertilizerPlan } from "@nmi-agro/fdm-core"
-import { ColumnDef } from "@tanstack/react-table"
+import type { Report } from "@nmi-agro/fdm-core"
+import type { ColumnDef } from "@tanstack/react-table"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
-import { Download, FileText, Trash2 } from "lucide-react"
+import { Braces, Download, FileText, Trash2 } from "lucide-react"
 import { Suspense, use } from "react"
 import { NavLink, useFetcher } from "react-router"
 import { DataTableColumnHeader } from "~/components/blocks/data-table/column-header"
@@ -20,41 +20,94 @@ import { Badge } from "~/components/ui/badge"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Spinner } from "~/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
-import { bemestingsplanTableFeatures } from "./table-features"
-import { getBemestingsplanDownloadName } from "./util"
+import { type ReportTableMeta, reportTableFeatures } from "./table-features"
+import { getReportDownloadName, getReportTypeLabel } from "./util"
 
-export type FertilizerPlanStatus = "fresh" | "expired" | "unknown"
-export type BemestingsplanRowData = FertilizerPlan & { status: Promise<FertilizerPlanStatus> }
+export type ReportStatus = "fresh" | "expired" | "unknown"
+export type ReportRowData = Report & { status: Promise<ReportStatus> }
 
-export interface BemestingsplanTableMeta {
-  b_id_farm: string
-  b_name_farm: string
-  canModify: boolean
-  deleting(p_id_plan: string): boolean
-  onDelete(p_id_plan: string): void
+type TableMeta = ReportTableMeta | undefined
+
+const iconButtonClass = "text-muted-foreground hover:text-foreground h-8 w-8"
+
+/** An icon link that downloads a file, or a disabled button while the row is being deleted. */
+function DownloadAction({
+  href,
+  label,
+  tooltip,
+  disabled,
+  icon,
+}: {
+  href: string
+  label: string
+  tooltip: string
+  disabled: boolean
+  icon: React.ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          disabled ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className={iconButtonClass}
+              disabled
+              aria-label={label}
+            >
+              {icon}
+            </Button>
+          ) : (
+            <a
+              href={href}
+              download
+              aria-label={label}
+              className={buttonVariants({
+                variant: "ghost",
+                size: "icon",
+                className: iconButtonClass,
+              })}
+              data-slot="button"
+            >
+              {icon}
+            </a>
+          )
+        }
+      />
+      <TooltipContent>{tooltip}</TooltipContent>
+    </Tooltip>
+  )
 }
-
-type TableMeta = BemestingsplanTableMeta | undefined
 
 export const columns = [
   {
-    accessorKey: "p_plan_year",
+    accessorKey: "b_report_type",
+    header({ column }) {
+      return <DataTableColumnHeader column={column} title="Rapport" />
+    },
+    cell({ row }) {
+      return <span className="font-medium">{getReportTypeLabel(row.original.b_report_type)}</span>
+    },
+  },
+  {
+    accessorKey: "b_report_year",
     header({ column }) {
       return <DataTableColumnHeader column={column} title="Teeltjaar" />
     },
     cell({ row }) {
-      return <span className="font-medium">{row.original.p_plan_year}</span>
+      return <span>{row.original.b_report_year}</span>
     },
   },
   {
-    accessorKey: "p_plan_date",
+    accessorKey: "b_report_date",
     header({ column }) {
-      return <DataTableColumnHeader column={column} title="Datum" />
+      return <DataTableColumnHeader column={column} title="Gegenereerd op" />
     },
     cell({ row }) {
       return (
         <span className="text-muted-foreground">
-          {format(row.original.p_plan_date, "PP", { locale: nl })}
+          {format(row.original.b_report_date, "PP", { locale: nl })}
         </span>
       )
     },
@@ -73,10 +126,13 @@ export const columns = [
           }
         >
           <StatusDisplay
-            year={row.original.p_plan_year}
+            reportType={row.original.b_report_type}
+            year={row.original.b_report_year}
             status={row.original.status}
             canModify={table.options.meta?.canModify ?? true}
-            disabled={(table.options.meta as TableMeta)?.deleting(row.original.p_id_plan) ?? false}
+            disabled={
+              (table.options.meta as TableMeta)?.deleting(row.original.b_id_report) ?? false
+            }
           />
         </Suspense>
       )
@@ -87,12 +143,14 @@ export const columns = [
     accessorFn() {},
     header: "Document",
     cell({ row, table }) {
-      const downloadName = getBemestingsplanDownloadName(
-        (table.options.meta as TableMeta)?.b_id_farm ?? "",
-        (table.options.meta as TableMeta)?.b_name_farm ?? null,
+      const meta = table.options.meta as TableMeta
+      const downloadName = getReportDownloadName(
+        meta?.b_id_farm ?? "",
+        meta?.b_name_farm ?? null,
         row.original,
+        "pdf",
       )
-      const isDeleting = (table.options.meta as TableMeta)?.deleting(row.original.p_id_plan)
+      const isDeleting = meta?.deleting(row.original.b_id_report)
       const contents = (
         <>
           <FileText className="text-muted-foreground mr-1.5 h-4 w-4 shrink-0" />
@@ -108,7 +166,7 @@ export const columns = [
           {contents}
         </span>
       ) : (
-        <NavLink to={`./${row.original.p_id_plan}`} className={className} data-slot="button">
+        <NavLink to={`./${row.original.b_id_report}`} className={className} data-slot="button">
           {contents}
         </NavLink>
       )
@@ -120,44 +178,27 @@ export const columns = [
     header: () => <div className="text-end">Acties</div>,
     cell({ row, table }) {
       const meta = table.options.meta as TableMeta
-      const isDeleting = meta?.deleting(row.original.p_id_plan)
-      const disabled = isDeleting
-      const downloadUrl = `/api/bemestingsplan/download/${row.original.p_id_plan}.pdf`
+      const isDeleting = meta?.deleting(row.original.b_id_report) ?? false
 
       return (
         <div className="flex items-center justify-end gap-1">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                isDeleting ? (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground hover:text-foreground h-8 w-8"
-                    disabled
-                    aria-label="PDF downloaden"
-                  >
-                    <Download className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                ) : (
-                  <a
-                    href={downloadUrl}
-                    download
-                    aria-label="PDF downloaden"
-                    className={buttonVariants({
-                      variant: "ghost",
-                      size: "icon",
-                      className: "text-muted-foreground hover:text-foreground h-8 w-8",
-                    })}
-                    data-slot="button"
-                  >
-                    <Download className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                )
-              }
+          <DownloadAction
+            href={`/api/report/download/${row.original.b_id_report}.pdf`}
+            label="PDF downloaden"
+            tooltip="PDF direct downloaden"
+            disabled={isDeleting}
+            icon={<Download className="h-4 w-4" aria-hidden="true" />}
+          />
+          {/* Reports generated before reports had a JSON rendition only have a PDF */}
+          {row.original.b_report_schema_version ? (
+            <DownloadAction
+              href={`/api/report/download/${row.original.b_id_report}.json`}
+              label="JSON downloaden"
+              tooltip="Gegevens als JSON downloaden"
+              disabled={isDeleting}
+              icon={<Braces className="h-4 w-4" aria-hidden="true" />}
             />
-            <TooltipContent>PDF direct downloaden</TooltipContent>
-          </Tooltip>
+          ) : null}
 
           {meta?.canModify && (
             <>
@@ -170,7 +211,7 @@ export const columns = [
                         render={
                           <Button
                             type="button"
-                            disabled={disabled}
+                            disabled={isDeleting}
                             variant="ghost"
                             size="icon"
                             className="text-muted-foreground hover:text-destructive h-8 w-8"
@@ -189,8 +230,7 @@ export const columns = [
                   <AlertDialogHeader>
                     <AlertDialogTitle>Weet u het zeker?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      U kunt later opnieuw een bemestingsplan genereren voor teeltjaar{" "}
-                      {row.original.p_plan_year}.
+                      {`U kunt dit rapport later opnieuw genereren voor teeltjaar ${row.original.b_report_year}.`}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -200,7 +240,7 @@ export const columns = [
                       variant="destructive"
                       disabled={isDeleting}
                       onClick={() => {
-                        meta?.onDelete(row.original.p_id_plan)
+                        meta?.onDelete(row.original.b_id_report)
                       }}
                     >
                       {isDeleting ? (
@@ -221,16 +261,18 @@ export const columns = [
       )
     },
   },
-] as const satisfies ColumnDef<typeof bemestingsplanTableFeatures, BemestingsplanRowData>[]
+] as const satisfies ColumnDef<typeof reportTableFeatures, ReportRowData>[]
 
 function StatusDisplay({
+  reportType,
   year,
   status,
   canModify,
   disabled,
 }: {
+  reportType: string
   year: number
-  status: Promise<FertilizerPlanStatus>
+  status: Promise<ReportStatus>
   canModify: boolean
   disabled: boolean
 }) {
@@ -273,12 +315,11 @@ function StatusDisplay({
                 onClick={() => {
                   void reestablishFetcher.submit(
                     new URLSearchParams([
-                      ["intent", "establish_plan"],
+                      ["intent", "establish_report"],
+                      ["b_report_type", reportType],
                       ["year", String(year)],
                     ]),
-                    {
-                      method: "POST",
-                    },
+                    { method: "POST" },
                   )
                 }}
               >
@@ -287,7 +328,7 @@ function StatusDisplay({
               </Button>
             }
           />
-          <TooltipContent>Een nieuw bemestingsplan voor teeltjaar {year} genereren</TooltipContent>
+          <TooltipContent>{`Dit rapport opnieuw genereren voor teeltjaar ${year}`}</TooltipContent>
         </Tooltip>
       )}
     </div>

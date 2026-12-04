@@ -1075,7 +1075,7 @@ describe("Authorization Functions", () => {
         "field",
         "cultivation",
         "fertilizer_application",
-        "fertilizer_plan",
+        "report",
         "soil_analysis",
         "soil_image",
         "harvesting",

@@ -165,14 +165,8 @@ export {
   updateFertilizerApplication,
   updateFertilizerFromCatalogue,
 } from "./fertilizer"
-export {
-  addFertilizerPlan,
-  getFertilizerPlan,
-  getFertilizerPlans,
-  removeFertilizerPlan,
-  updateFertilizerPlanFilePath,
-} from "./fertilizer-plan"
-export type { FertilizerPlan, FoundFertilizerPlan } from "./fertilizer-plan.types"
+export { addReport, getReport, getReports, removeReport } from "./report"
+export type { Report, ReportToAdd, ReportWithOutput } from "./report.types"
 export type {
   BaseFertilizerApplication,
   Fertilizer,
