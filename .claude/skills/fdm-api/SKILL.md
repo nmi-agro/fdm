@@ -1,7 +1,7 @@
 ---
 name: fdm-api
 description: Use when working on the FDM REST API in the fdm-api package — adding or changing endpoints, writing Zod/OpenAPI route definitions, wiring route handlers to fdm-core services, shaping request and response payloads, handling API errors, pagination, timeframes, authentication by API key, rate limiting, or writing fdm-api tests. Covers the Hono + @hono/zod-openapi structure, the injectable services pattern, RFC 9457 problem details, and the API's serialization and delete conventions. Not for the fdm-core data model or schema (see the fdm-schema skill), fdm-app UI routes and loaders (see fdm-app-conventions), or agronomic calculation logic in fdm-calculator.
-version: 1.1.0
+version: 1.2.1
 user-invocable: true
 argument-hint: "[explain|add-endpoint|add-resource|review|test] [target]"
 license: MIT
@@ -93,6 +93,7 @@ export const getFarm = defineOperation({
 - The schemas and the `<Resource>Services` interface live in the operations file and are exported; the route imports them.
 - Export new operations from `src/operations/index.ts`.
 - Binary, multipart and file-download endpoints, imports, invitations and reports have no operation; their logic stays in the route handler, and their routes still declare an `operationId`.
+- **Tracing and metrics are built in**: `defineOperation` runs `run` in an `operation <name>` span, sets the operation and farm on the request span and records `fdm.operation.duration` per operation and outcome (`@nmi-agro/fdm-otel`). Don't add spans, metrics or timing around operations by hand.
 - **`run` expects validated input**: it does not apply `operation.input` itself. REST validates through the route schemas; another service must parse with `operation.input` (or let its framework do so) before calling `run`.
 
 ## Defining a route

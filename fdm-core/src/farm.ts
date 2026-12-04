@@ -17,6 +17,7 @@ import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
+import { lockFarm } from "./farm-scope"
 import { removeField } from "./field"
 import { createId } from "./id"
 import { createInvitation, listPendingInvitationsForPrincipal } from "./invitation"
@@ -558,6 +559,8 @@ export async function revokeOrganizationFromFarm(
 ): Promise<void> {
   try {
     return await fdm.transaction(async (tx) => {
+      // Serializes changes to the owners, so two revocations cannot both leave the farm ownerless
+      await lockFarm(tx, b_id_farm)
       await assertOrganizationMember(tx, principal_id, organization_id, ["owner", "admin"])
       await revokePrincipal(tx, "farm", b_id_farm, organization_id)
 

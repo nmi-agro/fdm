@@ -14,6 +14,7 @@ coverage:
           - fdm-api
           - fdm-storage
           - fdm-reports
+          - fdm-otel
           - fdm-helpdesk
       # fdm-app: the patch coverage is reported, but does not fail a pull request while the
       # app's test coverage is being built up.
