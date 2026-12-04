@@ -5,8 +5,11 @@ import type {
   GrazingBalanceHerd,
   GrazingTermsInput,
 } from "./types"
-import { getGrazingAmmoniaEmissionFactor } from "./ammonia"
-import { GRAZING_DEFAULTS_BY_YEAR, getGrazingRatesPerHour } from "./constants"
+import {
+  GRAZING_DEFAULTS_BY_YEAR,
+  GRAZING_MANURE_COEFFICIENTS_BY_GROUP,
+  getGrazingRatesPerHour,
+} from "./constants"
 import { calculateGrazingTerms } from "./index"
 
 // Synthetic farm: two grassland fields and one arable field
@@ -15,7 +18,6 @@ const fieldA: GrazingBalanceField = {
   b_area: 2,
   isGrassland: true,
   b_soiltype_agr: "dekzand",
-  a_cec_co: 280,
   b_lu_n_harvestable: 28.6,
   b_lu_p_harvestable: 2.5,
 }
@@ -24,7 +26,6 @@ const fieldPeat: GrazingBalanceField = {
   b_area: 1,
   isGrassland: true,
   b_soiltype_agr: "veen",
-  a_cec_co: 300,
   b_lu_n_harvestable: 28.6,
   b_lu_p_harvestable: 2.5,
 }
@@ -55,7 +56,6 @@ function input(overrides: Partial<GrazingTermsInput> = {}): GrazingTermsInput {
     herds: [dairyHerd],
     grazings: [grazingA],
     timeFrame: { start: new Date("2025-01-01"), end: new Date("2025-12-31") },
-    today: new Date("2025-12-31"),
     ...overrides,
   }
 }
@@ -67,11 +67,14 @@ describe("calculateGrazingTerms", () => {
     const animalHours = 10 * 8 * 3
     const nExcreted = (animalHours * dairyRates.nExcretionG) / 1000
     const intake = animalHours * dairyRates.grassIntakeKgDm
-    const ef = getGrazingAmmoniaEmissionFactor({ year: 2025, a_cec_co: 280 }).factor.toNumber()
+    // The national NH₃ factor, without a soil correction
+    const ef = 0.04
 
     expect(terms.grassIntake.total.toNumber()).toBeCloseTo(intake / 2, 6)
     expect(terms.nSupply.total.toNumber()).toBeCloseTo(nExcreted / 2, 6)
     expect(terms.nSupply.total.toNumber()).toBeCloseTo(2.05, 2)
+    // Effective N with the agronomic working coefficient of cattle slurry
+    expect(terms.nSupplyEffective.total.toNumber()).toBeCloseTo((nExcreted * 0.6) / 2, 6)
     expect(terms.p2o5Supply.total.toNumber()).toBeCloseTo(
       (animalHours * dairyRates.p2o5ExcretionG) / 1000 / 2,
       6,
@@ -79,14 +82,14 @@ describe("calculateGrazingTerms", () => {
     expect(terms.tan.total.toNumber()).toBeCloseTo((nExcreted * 0.55) / 2, 6)
     expect(terms.ammoniaN.total.toNumber()).toBeCloseTo((nExcreted * 0.55 * ef) / 2, 6)
     expect(terms.nitrousOxideN.total.toNumber()).toBeCloseTo((nExcreted * 0.025) / 2, 6)
-    // EOM = 10 cows × 4,75 kg VS × 8/24 × 0,45 × 3 days / 2 ha
+    // EOM = 10 cows × 4,75 kg VS × 8/24 × 0,45 (cattle feces) × 3 days / 2 ha
     expect(terms.eom.total.toNumber()).toBeCloseTo(10.6875, 6)
     expect(terms.nRemoval.total.toNumber()).toBeCloseTo((intake * 28.6) / 1000 / 2, 6)
     expect(terms.p2o5Removal.total.toNumber()).toBeCloseTo((intake * 2.5) / 1000 / 2, 6)
     expect(terms.nSupply.grazings).toHaveLength(1)
     expect(terms.nSupply.grazings[0].l_id_grazing).toBe("grazing-a")
     expect(result.incompleteRecords).toEqual([])
-    expect(result.defaultsUsed).toEqual({ years: [2025], herds: ["herd-dairy"] })
+    expect(result.defaultsUsed).toEqual({ years: [2025] })
   })
 
   it("only counts the days of a grazing inside the timeframe", () => {
@@ -155,13 +158,6 @@ describe("calculateGrazingTerms", () => {
     expect(result.fields["field-a"].nRemoval.total.toNumber()).toBeGreaterThan(0)
   })
 
-  it("marks the days after today as planned", () => {
-    const result = calculateGrazingTerms(input({ today: new Date("2025-05-02") }))
-    const term = result.fields["field-a"].nSupply
-    expect(term.planned.toNumber()).toBeCloseTo(term.total.toNumber() / 3, 6)
-    expect(term.grazings[0].planned.toNumber()).toBeCloseTo(term.total.toNumber() / 3, 6)
-  })
-
   it("skips and reports grazings without the data they need", () => {
     const sheepHerd: GrazingBalanceHerd = {
       l_id_herd: "herd-rearing-sheep",
@@ -190,30 +186,27 @@ describe("calculateGrazingTerms", () => {
     expect(result.fields).toEqual({})
   })
 
-  it("uses the farm data of a herd instead of the defaults", () => {
-    const herd: GrazingBalanceHerd = {
-      ...dairyHerd,
-      overrides: {
-        intake_kg_dm_h: 1,
-        n_excretion_g_h: 20,
-        p2o5_excretion_g_h: 6,
-        n_ration_g_kg_dm: 30,
-      },
+  it("uses the working and humification coefficients of the manure of the animal group", () => {
+    const horses: GrazingBalanceHerd = {
+      l_id_herd: "herd-horses",
+      l_id_category: "rvo_943",
+      animalCounts: [{ start: new Date("2025-01-01"), count: 2 }],
     }
-    const result = calculateGrazingTerms(input({ herds: [herd] }))
+    const result = calculateGrazingTerms(
+      input({ herds: [horses], grazings: [{ ...grazingA, l_id_herd: "herd-horses" }] }),
+    )
     const terms = result.fields["field-a"]
-    expect(terms.grassIntake.total.toNumber()).toBeCloseTo(240 / 2, 6)
-    expect(terms.nSupply.total.toNumber()).toBeCloseTo((240 * 20) / 1000 / 2, 6)
-    expect(terms.p2o5Supply.total.toNumber()).toBeCloseTo((240 * 6) / 1000 / 2, 6)
-    const ef = getGrazingAmmoniaEmissionFactor({
-      year: 2025,
-      a_cec_co: 280,
-      n_ration_g_kg_dm: 30,
-    }).factor.toNumber()
-    expect(terms.ammoniaN.total.toNumber()).toBeCloseTo((240 * 0.02 * 0.55 * ef) / 2, 6)
-    expect(result.defaultsUsed.herds).toEqual([])
-    // The TAN share still comes from the 2025 defaults
-    expect(result.defaultsUsed.years).toEqual([2025])
+    const horse = GRAZING_DEFAULTS_BY_YEAR[2025].groups.horse
+    expect(terms.nSupplyEffective.total.toNumber()).toBeCloseTo(
+      terms.nSupply.total.toNumber() * 0.4,
+      6,
+    )
+    // EOM = 2 horses × VS × 8/24 × 0,5 (horse manure) × 3 days / 2 ha
+    expect(terms.eom.total.toNumber()).toBeCloseTo(
+      (2 * horse.vsKgPerDay * (8 / 24) * 0.5 * 3) / 2,
+      6,
+    )
+    expect(GRAZING_MANURE_COEFFICIENTS_BY_GROUP.horse.humificationCoefficient).toBe(0.5)
   })
 
   it("treats a field id such as constructor as an ordinary field", () => {
@@ -248,23 +241,6 @@ describe("calculateGrazingTerms", () => {
     })
   })
 
-  it("uses the most recent grass analysis on or before the start of the grazing", () => {
-    const field: GrazingBalanceField = {
-      ...fieldA,
-      grassAnalyses: [
-        { date: new Date("2025-04-15"), b_lu_n_harvestable: 32 },
-        { date: new Date("2025-03-01"), b_lu_n_harvestable: 25 },
-        { date: new Date("2025-06-01"), b_lu_n_harvestable: 35 },
-      ],
-    }
-    const result = calculateGrazingTerms(input({ fields: [field] }))
-    const terms = result.fields["field-a"]
-    const intake = terms.grassIntake.total.toNumber()
-    expect(terms.nRemoval.total.toNumber()).toBeCloseTo((intake * 32) / 1000, 6)
-    // No P in the analyses: the catalogue value
-    expect(terms.p2o5Removal.total.toNumber()).toBeCloseTo((intake * 2.5) / 1000, 6)
-  })
-
   it("flags a missing P content and sets that removal to 0", () => {
     const field = { ...fieldA, b_lu_p_harvestable: null }
     const result = calculateGrazingTerms(input({ fields: [field] }))
@@ -276,10 +252,9 @@ describe("calculateGrazingTerms", () => {
     })
   })
 
-  it("uses the N₂O emission factor of peat and flags a missing CEC", () => {
-    const peat = { ...fieldPeat, a_cec_co: null }
+  it("uses the N₂O emission factor of peat and the national NH₃ factor on every soil", () => {
     const result = calculateGrazingTerms(
-      input({ fields: [peat], grazings: [{ ...grazingA, b_id: "field-peat" }] }),
+      input({ fields: [fieldPeat], grazings: [{ ...grazingA, b_id: "field-peat" }] }),
     )
     const terms = result.fields["field-peat"]
     expect(terms.nitrousOxideN.total.toNumber()).toBeCloseTo(
@@ -287,11 +262,7 @@ describe("calculateGrazingTerms", () => {
       6,
     )
     expect(terms.ammoniaN.total.toNumber()).toBeCloseTo(terms.tan.total.toNumber() * 0.04, 6)
-    expect(result.flags).toContainEqual({
-      l_id_grazing: "grazing-a",
-      b_id: "field-peat",
-      code: "cec_missing",
-    })
+    expect(result.flags).toEqual([])
   })
 
   it("warns when the grass eaten exceeds the estimated grass on offer", () => {
@@ -334,6 +305,6 @@ describe("calculateGrazingTerms", () => {
   it("returns no terms without grazings", () => {
     const result = calculateGrazingTerms(input({ grazings: [] }))
     expect(result.fields).toEqual({})
-    expect(result.defaultsUsed).toEqual({ years: [], herds: [] })
+    expect(result.defaultsUsed).toEqual({ years: [] })
   })
 })

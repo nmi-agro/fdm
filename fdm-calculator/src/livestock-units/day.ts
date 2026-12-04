@@ -5,23 +5,8 @@
 
 const MS_PER_DAY = 86_400_000
 
-const formatters = new Map<string, Intl.DateTimeFormat>()
-
-/** The calendar day (`YYYY-MM-DD`) of a moment in a time zone. */
-export function toDayKey(date: Date, timeZone: string): string {
-  let formatter = formatters.get(timeZone)
-  if (!formatter) {
-    // en-CA formats as YYYY-MM-DD
-    formatter = new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-    formatters.set(timeZone, formatter)
-  }
-  return formatter.format(date)
-}
+// The calendar day of a moment in a time zone is shared with the balances
+export { toDayKey } from "../shared/day"
 
 function parseDayKey(day: string): [number, number, number] {
   const [y, m, d] = day.split("-").map(Number)
