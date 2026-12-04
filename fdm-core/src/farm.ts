@@ -458,6 +458,8 @@ export async function updateRoleOfPrincipalAtFarm(
 ): Promise<void> {
   try {
     return await fdm.transaction(async (tx) => {
+      // Serializes changes to the owners, so two changes cannot both leave the farm ownerless
+      await lockFarm(tx, b_id_farm)
       await checkPermission(
         tx,
         "farm",
@@ -512,6 +514,8 @@ export async function revokePrincipalFromFarm(
 ): Promise<void> {
   try {
     return await fdm.transaction(async (tx) => {
+      // Serializes changes to the owners, so two revocations cannot both leave the farm ownerless
+      await lockFarm(tx, b_id_farm)
       await checkPermission(tx, "farm", "share", b_id_farm, principal_id, "revokePrincipalFromFarm")
       const targetDetails = await identifyPrincipal(tx, target)
       if (!targetDetails) {
