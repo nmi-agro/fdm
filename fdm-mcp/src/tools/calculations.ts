@@ -32,7 +32,7 @@ export const calculationTools: McpTool[] = [
     {
       name: "calculate_nitrogen_balance",
       title: "Calculate the nitrogen balance",
-      description: `Calculates the nitrogen balance in kg N/ha: supply (fertilizers, fixation, deposition, mineralization), removal (harvests, crop residues) and emission (ammonia, nitrate, direct nitrous oxide with its CO2-equivalent). The balance is supply plus removal plus the ammonia and nitrous oxide emission; nitrate leaching is calculated from it and is not part of it. ${SCOPE_ORDER} For a field or farm give the period with \`start\` and \`end\` (YYYY-MM-DD); for a group or organization give the \`year\` (optionally only some farms with \`b_id_farm\`).`,
+      description: `Calculates the nitrogen balance in kg N/ha: supply (fertilizers, fixation, deposition, mineralization, excreta of grazing animals), removal (harvests, crop residues, grass eaten by grazing animals) and emission (ammonia, nitrate, direct nitrous oxide with its CO2-equivalent, including those from grazing). Grazing terms are national estimates per grazing day; a field result with grazing lists in \`grazing\` the skipped grazings and missing data. A field result without \`grazing\` had no grazing, or was calculated before grazing was part of the balance, so it does not prove that the field was not grazed. The balance is supply plus removal plus the ammonia and nitrous oxide emission; nitrate leaching is calculated from it and is not part of it. ${SCOPE_ORDER} For a field or farm give the period with \`start\` and \`end\` (YYYY-MM-DD); for a group or organization give the \`year\` (optionally only some farms with \`b_id_farm\`).`,
     },
     [
       {
@@ -49,7 +49,7 @@ export const calculationTools: McpTool[] = [
     {
       name: "calculate_organic_matter_balance",
       title: "Calculate the organic matter balance",
-      description: `Calculates the effective organic matter balance in kg EOM/ha/year: supply from fertilizers, crop residues and cover crops, and degradation. ${SCOPE_ORDER} For a field or farm give the period with \`start\` and \`end\` (YYYY-MM-DD); for a group or organization give the \`year\` (optionally only some farms with \`b_id_farm\`).`,
+      description: `Calculates the effective organic matter balance in kg EOM/ha/year: supply from fertilizers, crop residues, cover crops and the dung of grazing animals, and degradation. The supply by grazing is a national estimate per grazing day; a field result with grazing lists in \`grazing\` the skipped grazings and the defaults used. A field result without \`grazing\` had no grazing, or was calculated before grazing was part of the balance, so it does not prove that the field was not grazed. ${SCOPE_ORDER} For a field or farm give the period with \`start\` and \`end\` (YYYY-MM-DD); for a group or organization give the \`year\` (optionally only some farms with \`b_id_farm\`).`,
     },
     [
       {
