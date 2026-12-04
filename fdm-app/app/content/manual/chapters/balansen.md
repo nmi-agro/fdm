@@ -49,7 +49,7 @@ Bovenaan zie je het overschot naast een doel. Dat doel hangt af van je landgebru
 
 Onder **Percelen** zie je per perceel de balans tegenover het doel, zodat je snel ziet welke percelen eruit springen. Op de pagina van een perceel klap je onder **Posten** elke post open, tot op de afzonderlijke bemesting, oogst of beweiding. Zo zie je precies waar een overschot vandaan komt.
 
-Is een perceel beweid, dan staat in de grafiek een extra kleur voor beweiding: bij de aanvoer de mest bij beweiding (de mest die de dieren tijdens het weiden op het land laten vallen), bij de afvoer de grasopname bij beweiding (het gras dat ze eten) en bij de emissie de ammoniak uit die mest. Per beweiding zie je de periode en welk deel nog gepland is: de dagen na vandaag. Het lachgas uit beweiding zit in de lachgasemissie.
+Is een perceel beweid, dan staat in de grafiek een extra kleur voor beweiding: bij de aanvoer de mest bij beweiding (de mest die de dieren tijdens het weiden op het land laten vallen), bij de afvoer de grasopname bij beweiding (het gras dat ze eten) en bij de emissie de ammoniak uit die mest. Per beweiding zie je de periode. Beweidingen die nog moeten komen tellen mee, net als geplande bemestingen. Het lachgas uit beweiding zit in de lachgasemissie.
 
 Hoe de posten en het doel worden bepaald, lees je in [Stikstofbalans](/manual/background/stikstofbalans).
 

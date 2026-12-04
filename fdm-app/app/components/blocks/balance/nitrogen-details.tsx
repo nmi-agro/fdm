@@ -75,9 +75,6 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
                       {grazing ? formatGrazingPeriod(grazing) : "Onbekende beweiding"}:{" "}
                       {formatBalanceValue(item.value)} kg N / ha
                     </span>
-                    {item.planned ? (
-                      <span>{` (waarvan ${formatBalanceValue(item.planned)} nog gepland)`}</span>
-                    ) : null}
                   </NavLink>
                 </li>
               )
