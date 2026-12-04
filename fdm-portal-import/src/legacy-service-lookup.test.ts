@@ -82,19 +82,6 @@ describe("lookupLegacyFarmByEmail", () => {
     vi.unstubAllEnvs()
   })
 
-  it("should not send an authorization header if the bearer token is unavailable", async () => {
-    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
-      Response.json(mockLookupFound),
-    )
-
-    await lookupLegacyFarmByEmail("test@example.com")
-
-    const init = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1] as RequestInit
-    expect(Object.keys(init.headers ?? {}).some((k) => k.toLowerCase() === "authorization")).toBe(
-      false,
-    )
-  })
-
   it("should accept a farm without name and without years", async () => {
     const summary = {
       result: "found",

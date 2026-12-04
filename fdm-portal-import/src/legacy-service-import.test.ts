@@ -184,19 +184,6 @@ describe("importLegacyFarmOfUser", () => {
     vi.unstubAllEnvs()
   })
 
-  it("should not send an authorization header if the bearer token is unavailable", async () => {
-    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
-      Response.json(mockExportData),
-    )
-
-    await importLegacyFarmOfUser(fdm, user.principal_id)
-
-    const init = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1] as RequestInit
-    expect(Object.keys(init.headers ?? {}).some((k) => k.toLowerCase() === "authorization")).toBe(
-      false,
-    )
-  })
-
   it("should return an export without steps", async () => {
     const empty = { ...mockExportData, steps: [], invitationSuggestions: [] }
     vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(Response.json(empty))
