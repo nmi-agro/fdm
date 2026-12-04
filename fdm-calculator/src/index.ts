@@ -362,6 +362,38 @@ export type {
   MonthlyDistributionEntry as GrazingMonthlyDistributionEntry,
   RestPeriodDetail as GrazingRestPeriodDetail,
 } from "./grazing/index"
+export {
+  calculateAmmoniaCecCorrection,
+  calculateAmmoniaFactorFromRation,
+  calculateGrazingTerms,
+  getGrazingAmmoniaEmissionFactor,
+  getGrazingDefaults,
+  getGrazingRatesPerHour,
+  GRAZING_ANIMAL_GROUP_BY_CATEGORY,
+  GRAZING_DEFAULTS_BY_YEAR,
+} from "./balance/shared/grazing/index"
+export type {
+  GrazingAmmoniaFactor,
+  GrazingAmmoniaFactorInput,
+  GrazingAmmoniaFlag,
+  GrazingAnimalGroup,
+  GrazingBalanceField,
+  GrazingBalanceGrazing,
+  GrazingBalanceHerd,
+  GrazingDefaults,
+  GrazingFieldTerms,
+  GrazingFlagCode,
+  GrazingGrassAnalysis,
+  GrazingGrassCheck,
+  GrazingGroupFactors,
+  GrazingRatesPerHour,
+  GrazingSkipReason,
+  GrazingTerm,
+  GrazingTermItem,
+  GrazingTermsInput,
+  GrazingTermsResult,
+  HerdOverrides,
+} from "./balance/shared/grazing/index"
 export * from "./livestock-units/index"
 export type { FieldExclusionReason } from "./shared/field-exclusion"
 export { getFieldExclusionReason, LANDSCAPE_ELEMENT_BRP_CODES } from "./shared/field-exclusion"

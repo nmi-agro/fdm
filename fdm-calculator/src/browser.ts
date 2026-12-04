@@ -98,4 +98,22 @@ export {
   NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM,
 } from "./grazing/constants"
 export type { GrazingSystemKey } from "./grazing/constants"
+export {
+  calculateAmmoniaCecCorrection,
+  calculateAmmoniaFactorFromRation,
+  calculateGrazingTerms,
+  getGrazingAmmoniaEmissionFactor,
+  getGrazingDefaults,
+  getGrazingRatesPerHour,
+  GRAZING_ANIMAL_GROUP_BY_CATEGORY,
+  GRAZING_DEFAULTS_BY_YEAR,
+} from "./balance/shared/grazing/index"
+export type {
+  GrazingFieldTerms,
+  GrazingTerm,
+  GrazingTermItem,
+  GrazingTermsInput,
+  GrazingTermsResult,
+  HerdOverrides,
+} from "./balance/shared/grazing/index"
 export * from "./livestock-units/index"
