@@ -22,7 +22,10 @@ export type ReportWithOutput = Omit<
   b_report_date: Date | null
 }
 
-/** What a new report consists of, see {@link addReport}. */
+/**
+ * What a new report consists of, see {@link addReport}. A new report always has its content and
+ * the schema version of that content; only reports made before reports existed lack them.
+ */
 export type ReportToAdd = Pick<
   schema.reportsTypeInsert,
   | "b_report_type"
@@ -30,7 +33,8 @@ export type ReportToAdd = Pick<
   | "b_report_parameters"
   | "b_report_hash"
   | "b_report_input"
-  | "b_report_output"
-  | "b_report_schema_version"
   | "b_report_file_path"
->
+> & {
+  b_report_output: NonNullable<schema.reportsTypeInsert["b_report_output"]>
+  b_report_schema_version: NonNullable<schema.reportsTypeInsert["b_report_schema_version"]>
+}

@@ -119,7 +119,7 @@ A farm's plan of fertilizer applications for a year. Also the name of the report
 ### Reports
 
 **Report** (_Rapport_):
-An immutable snapshot of a farm for one year and one report type, as it was on the day it was generated. It is stored with the input it was calculated from and its content, and is available as PDF and JSON. It turns _Verouderd_ when the farm's data changes; it is never updated.
+An immutable snapshot of a farm for one year and one report type, as it was on the day it was generated. It is stored with the input it was calculated from and its content, and is available as PDF and JSON. Fertilizer plans made before reports existed have no stored input or content and are available as PDF only. It turns _Verouderd_ when the farm's data changes; it is never updated.
 _Avoid_: export, document, plan (for the report itself)
 
 **Report type** (_Soort rapport_):
