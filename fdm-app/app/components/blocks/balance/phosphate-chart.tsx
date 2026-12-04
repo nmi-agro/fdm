@@ -15,6 +15,7 @@ import {
   BalanceRowTick,
   toBalanceRows,
 } from "./balance-chart-parts"
+import { formatGrazingPeriod } from "./grazing-period"
 import { formatNumberNl, PHOSPHATE_UNIT } from "./phosphate-format"
 
 /** Colors and labels of the terms, the same as in the nitrogen balance chart. */
@@ -27,6 +28,8 @@ const TERMS = {
   other: { label: "Overige meststoffen", color: "var(--color-gray-600)" },
   harvests: { label: "Oogst", color: "var(--color-teal-600)" },
   residues: { label: "Gewasresten", color: "var(--color-emerald-600)" },
+  // Supply (manure dropped on pasture) and removal (grass eaten) share one legend item
+  grazing: { label: "Beweiding", color: "var(--color-orange-500)" },
 } as const
 
 type Term = keyof typeof TERMS
@@ -67,8 +70,15 @@ function buildSegments(props: PhosphateBalanceChartProps): {
     for (const type of FERTILIZER_TYPES) {
       add(supply, { key: type, term: type, value: terms.supply[type], detail: [] })
     }
+    add(supply, { key: "grazing", term: "grazing", value: terms.supply.grazing, detail: [] })
     add(removal, { key: "harvests", term: "harvests", value: terms.removal.harvests, detail: [] })
     add(removal, { key: "residues", term: "residues", value: terms.removal.residues, detail: [] })
+    add(removal, {
+      key: "removalGrazing",
+      term: "grazing",
+      value: terms.removal.grazing,
+      detail: [],
+    })
     return { supply, removal }
   }
 
@@ -127,6 +137,27 @@ function buildSegments(props: PhosphateBalanceChartProps): {
       detail: [cultivation?.b_lu_name ?? "Gewas onbekend"],
     })
   }
+  // One block per grazing, with its period and the planned part
+  const grazingsById = new Map((fieldInput.grazing?.grazings ?? []).map((g) => [g.l_id_grazing, g]))
+  const addGrazings = (
+    bar: Segment[],
+    prefix: string,
+    term: PhosphateBalanceField["supply"]["grazing"] | undefined,
+  ) => {
+    // Cached results from before the grazing terms have no grazing
+    for (const item of term?.grazings ?? []) {
+      const grazing = grazingsById.get(item.id)
+      const detail = [grazing ? formatGrazingPeriod(grazing) : "onbekende beweiding"]
+      if (item.planned) {
+        detail.push(
+          `waarvan nog gepland: ${formatNumberNl(Math.abs(item.planned), 1)} ${PHOSPHATE_UNIT}`,
+        )
+      }
+      add(bar, { key: `${prefix}_${item.id}`, term: "grazing", value: item.value, detail })
+    }
+  }
+  addGrazings(supply, "grazing", balance.supply.grazing)
+  addGrazings(removal, "removalGrazing", balance.removal.grazing)
   return { supply, removal }
 }
 
@@ -136,9 +167,10 @@ type PhosphateBalanceChartProps =
 
 /**
  * Stacked bar chart of the phosphate balance (kg P₂O₅ / ha), like the nitrogen balance chart:
- * the supply bar shows deposition, mineralisation and the fertilizers per type (on field level per
- * application), the removal bar shows the harvests and the removed crop residues. Leaching is not
- * part of the balance and therefore not shown.
+ * the supply bar shows deposition, mineralisation, the fertilizers per type (on field level per
+ * application) and the manure dropped during grazing, the removal bar shows the harvests, the
+ * removed crop residues and the grass eaten by grazing animals (on field level per grazing).
+ * Leaching is not part of the balance and therefore not shown.
  */
 export function PhosphateBalanceChart(props: PhosphateBalanceChartProps): JSX.Element {
   const [focus, setFocus] = useState<string | undefined>()

@@ -7,6 +7,12 @@ import type {
   SoilAnalysis,
 } from "@nmi-agro/fdm-core"
 import type { Decimal } from "decimal.js"
+import type { FieldGrazingInput } from "../shared/grazing/input"
+import type {
+  GrazingBalanceInfo,
+  GrazingBalanceTerm,
+  GrazingBalanceTermNumeric,
+} from "../shared/grazing/types"
 
 /**
  * Represents the organic matter supply from various fertilizer applications, categorized by type.
@@ -117,6 +123,10 @@ export type OrganicMatterSupply = {
    * The organic matter supplied from crop residues.
    */
   residues: OrganicMatterSupplyResidues
+  /**
+   * The effective organic matter supplied by the dung of grazing animals, with the part per grazing.
+   */
+  grazing: GrazingBalanceTerm
 }
 
 /**
@@ -143,6 +153,8 @@ export type OrganicMatterBalanceField = {
   supply: OrganicMatterSupply
   /** The total organic matter degradation from the field. */
   degradation: OrganicMatterDegradation
+  /** What the grazing supply was calculated without; only for a field with grazing input. */
+  grazing?: GrazingBalanceInfo
 }
 
 /**
@@ -197,11 +209,16 @@ export type SoilAnalysisPicked = Pick<
 export type FieldInput = {
   /** The core details of the field. */
   field: Pick<Field, "b_id" | "b_centroid" | "b_area" | "b_start" | "b_end" | "b_bufferstrip">
-  /** The list of cultivations that took place on the field. */
-  cultivations: Pick<
+  /**
+   * The list of cultivations that took place on the field. `b_lu_croprotation`, when present,
+   * overrides the crop rotation of the catalogue for the grassland check of grazing, as in the
+   * nitrogen and phosphate balances.
+   */
+  cultivations: (Pick<
     Cultivation,
     "b_lu" | "b_lu_name" | "b_lu_start" | "b_lu_end" | "b_lu_catalogue" | "m_cropresidue"
-  >[]
+  > &
+    Partial<Pick<Cultivation, "b_lu_croprotation">>)[]
   /**
    * The current soil data of the field, as returned by `getCurrentSoilData` in fdm-core: the
    * current value per soil parameter. Uses `a_som_loi`, `a_density_sa` and `b_soiltype_agr`;
@@ -210,6 +227,11 @@ export type FieldInput = {
   currentSoilData: CurrentSoilData
   /** The list of fertilizer applications on the field. */
   fertilizerApplications: BaseFertilizerApplication[]
+  /**
+   * Optional grazings on the field that overlap the timeframe, with their herds (see
+   * `collectGrazingInputForFarm`). Without it, the supply by grazing is 0.
+   */
+  grazing?: FieldGrazingInput
 }
 
 /**
@@ -306,6 +328,7 @@ export type OrganicMatterSupplyNumeric = {
   fertilizers: OrganicMatterSupplyFertilizersNumeric
   cultivations: OrganicMatterSupplyCultivationsNumeric
   residues: OrganicMatterSupplyResiduesNumeric
+  grazing: GrazingBalanceTermNumeric
 }
 
 /** Numeric version of `OrganicMatterDegradation`. */
@@ -319,6 +342,7 @@ export type OrganicMatterBalanceFieldNumeric = {
   balance: number
   supply: OrganicMatterSupplyNumeric
   degradation: OrganicMatterDegradationNumeric
+  grazing?: GrazingBalanceInfo
 }
 
 /** Numeric version of `OrganicMatterBalanceFieldResult`. */

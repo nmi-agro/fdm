@@ -98,6 +98,64 @@ describe("Organic Matter Balance Calculation", () => {
       )
     })
 
+    it("should pass the supply by grazing and report what it was calculated without", () => {
+      vi.spyOn(supply, "calculateOrganicMatterSupply").mockReturnValue({
+        total: new Decimal(500),
+      } as any)
+      vi.spyOn(degradation, "calculateOrganicMatterDegradation").mockReturnValue({
+        total: new Decimal(-200),
+      })
+      const fieldInput = {
+        field: mockField,
+        cultivations: [{ b_lu: "grass1", b_lu_catalogue: "nl_265" }] as FieldInput["cultivations"],
+        fertilizerApplications: mockFertilizerApplications,
+        currentSoilData: mockCurrentSoilData,
+        grazing: {
+          grazings: [
+            {
+              l_id_grazing: "grazing1",
+              l_id_herd: "herd1",
+              b_id: "field1",
+              l_grazing_start: new Date("2023-05-01"),
+              l_grazing_end: new Date("2023-05-10"),
+              l_grazing_hours: 8,
+              l_grazing_area_grazed: null,
+            },
+          ],
+          herds: [
+            {
+              l_id_herd: "herd1",
+              l_id_category: "rvo_100",
+              animalCounts: [{ start: new Date("2023-01-01"), end: null, count: 50 }],
+            },
+          ],
+          today: new Date("2024-01-01"),
+        },
+      }
+      const result = calculateOrganicMatterBalanceField({
+        fieldInput,
+        fertilizerDetails: [],
+        cultivationDetails: [
+          {
+            b_lu_catalogue: "nl_265",
+            b_lu_croprotation: "grass",
+            b_lu_eom: 3975,
+            b_lu_eom_residue: 0,
+          },
+        ],
+        timeFrame,
+      })
+      const grazingSupply = vi.mocked(supply.calculateOrganicMatterSupply).mock.lastCall?.[5]
+      expect(grazingSupply?.total.toNumber()).toBeGreaterThan(0)
+      expect(grazingSupply?.grazings.map((g) => g.id)).toEqual(["grazing1"])
+      expect(result.grazing).toEqual({
+        incompleteRecords: [],
+        flags: [],
+        grassCheckWarnings: [],
+        defaultsUsed: { years: [2025], herds: ["herd1"] },
+      })
+    })
+
     it("should return zero balance for buffer strips", () => {
       const result = calculateOrganicMatterBalanceField({
         fieldInput: {

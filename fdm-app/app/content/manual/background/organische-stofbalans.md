@@ -6,7 +6,7 @@ order: 2
 inApp:
   - Balans
   - Organische stof
-lastReviewed: 2026-11-05
+lastReviewed: 2026-12-01
 routes: []
 watch:
   - fdm-calculator/src/balance/organic-matter/**
@@ -24,7 +24,7 @@ related:
   - bemesting
 ---
 
-De organische-stofbalans laat zien of het organischestofgehalte van je bodem op peil blijft. Organische stof breekt elk jaar voor een deel af; met mest, compost, gewassen en gewasresten vul je dat weer aan. Een gezond organischestofgehalte zorgt voor een goede bodemstructuur, houdt water en nutriënten vast en voedt het bodemleven.
+De organische-stofbalans laat zien of het organischestofgehalte van je bodem op peil blijft. Organische stof breekt elk jaar voor een deel af; met mest, compost, gewassen, gewasresten en de mest van weidende dieren vul je dat weer aan. Een gezond organischestofgehalte zorgt voor een goede bodemstructuur, houdt water en nutriënten vast en voedt het bodemleven.
 
 ## Wat is de organische-stofbalans? {#wat-is-het}
 
@@ -36,12 +36,13 @@ Is de balans positief, dan bouw je organische stof op. Is hij negatief, dan neem
 
 ## Welke gegevens tellen mee? {#invoer}
 
-| Onderdeel   | Waar komt het getal vandaan?                                                                                                      |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Bemesting   | Hoeveelheid × gehalte effectieve organische stof (EOS) van de meststof, apart voor dierlijke mest, compost en overige meststoffen |
-| Gewassen    | Een vaste EOS-waarde per jaar per gewas, voor wortels en wortelresten                                                             |
-| Gewasresten | Een vaste EOS-waarde per gewas, als de resten op het land blijven                                                                 |
-| Afbraak     | Organischestofgehalte en dichtheid uit je bodemanalyse, en of het perceel grasland of bouwland is                                 |
+| Onderdeel          | Waar komt het getal vandaan?                                                                                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Bemesting          | Hoeveelheid × gehalte effectieve organische stof (EOS) van de meststof, apart voor dierlijke mest, compost en overige meststoffen |
+| Gewassen           | Een vaste EOS-waarde per jaar per gewas, voor wortels en wortelresten                                                             |
+| Gewasresten        | Een vaste EOS-waarde per gewas, als de resten op het land blijven                                                                 |
+| Mest bij beweiding | De mest die tijdens het weiden op het land komt, met landelijke kengetallen per diercategorie                                     |
+| Afbraak            | Organischestofgehalte en dichtheid uit je bodemanalyse, en of het perceel grasland of bouwland is                                 |
 
 Ontbreekt de dichtheid in je bodemanalyse, dan schat {{appName}} die uit het organischestofgehalte en het bodemtype.
 
@@ -54,6 +55,7 @@ Niet alle organische stof die je aanvoert blijft in de bodem. Een groot deel wor
 - Bemesting: aanvoer = hoeveelheid (kg/ha) × EOS-gehalte (g/kg) / 1000. Kunstmest bevat geen organische stof en telt dus niet mee.
 - Gewassen: elk gewas in de periode levert zijn vaste EOS-waarde per jaar.
 - Gewasresten: tellen mee als je hebt aangegeven dat ze op het land blijven, of als je dat niet hebt ingevuld, en als het gewas binnen de gekozen periode eindigt.
+- Beweiding: per weidedag de organische stof in de mest van de dieren (aantal dieren × landelijk kengetal per dier per dag × het deel van de dag dat ze buiten zijn), waarvan 45% na een jaar in de bodem over is. Dit telt alleen op grasland. Weidedagen na vandaag tellen mee als gepland. Gras dat na het weiden op het land blijft telt niet extra mee, net als na maaien: het grasland levert zijn vaste EOS-waarde.
 
 ### Afbraak {#afbraak}
 
@@ -79,6 +81,7 @@ Kijk bij de posten welke bijdrage het grootst is. Vaak maken gewasresten en het 
 
 - De afbraak is een vereenvoudigde rekenregel met een vaste temperatuur. Weer, grondbewerking en bodemleven kunnen de werkelijke afbraak flink beïnvloeden.
 - Gewassen leveren altijd hun volledige jaarwaarde, ook als ze maar een deel van het jaar op het perceel staan.
+- Beweiding telt mee met landelijke kengetallen per diercategorie. De werkelijke mestproductie op je bedrijf kan daarvan afwijken. Diercategorieën zonder kengetallen, zoals geiten, tellen niet mee.
 - Aanvoer en afbraak hebben een andere tijdschaal: de EOS-waarde gaat over één jaar, terwijl organische stof in de bodem over vele jaren verandert. Zie de balans als een trend, niet als een exacte voorspelling van je gehalte.
 - Ontbreken het organischestofgehalte of de dichtheid en kunnen ze niet worden geschat, dan rekent {{appName}} geen afbraak.
 

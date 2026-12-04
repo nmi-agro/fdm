@@ -17,6 +17,13 @@ import {
 } from "@nmi-agro/fdm-core"
 import type { FieldInput, OrganicMatterBalanceInput } from "./types"
 import { handleInputCollectionError } from "../shared/errors"
+import {
+  collectGrazingInputForFarm,
+  type FarmGrazingInput,
+  type GrazingInputOptions,
+  grazingFrame,
+  selectGrazingInputForField,
+} from "../shared/grazing/input"
 
 /**
  * Collects all necessary input data from an FDM instance to calculate the organic matter balance of a single farm.
@@ -38,6 +45,7 @@ import { handleInputCollectionError } from "../shared/errors"
  * @param b_id_farm - The unique identifier for the farm.
  * @param timeframe - The time period (start and end dates) for which to collect the data.
  * @param b_id - Optional. If provided, the data collection will be limited to this specific field ID. Otherwise, data for all fields in the farm will be collected.
+ * @param sharedGrazing - Optional grazing input collected by `collectGrazingInputForBalances`; without it, the grazing input is collected here.
  * @returns A promise that resolves with a single `OrganicMatterBalanceInput` object containing all the structured data for the calculation.
  * @throws {Error} Throws an error if any of the database queries fail or if a specified field is not found.
  *
@@ -49,6 +57,7 @@ async function collectInputForOrganicMatterBalanceForFarm(
   b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
   timeframe: Timeframe,
   b_id?: fdmSchema.fieldsTypeSelect["b_id"],
+  sharedGrazing?: FarmGrazingInput,
 ): Promise<FieldInput[]> {
   try {
     // All data fetching is wrapped in a single database transaction to ensure consistency.
@@ -79,30 +88,46 @@ async function collectInputForOrganicMatterBalanceForFarm(
           field.b_id,
           timeframe,
         )
+        const grazing = sharedGrazing
+          ? selectGrazingInputForField(sharedGrazing, field.b_id, grazingFrame(timeframe))
+          : selectGrazingInputForField(
+              await collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe, field.b_id),
+              field.b_id,
+            )
         return [
           {
             field,
             cultivations,
             fertilizerApplications,
             currentSoilData,
+            ...(grazing ? { grazing } : {}),
           },
         ]
       }
 
       // Farm-level path: fetch all data per farm in parallel
-      const [cultivationsByField, soilByField, fertAppsByField] = await Promise.all([
+      const [cultivationsByField, soilByField, fertAppsByField, farmGrazing] = await Promise.all([
         getCultivationsForFarm(tx, principal_id, b_id_farm, timeframe),
         getCurrentSoilDataForFarm(tx, principal_id, b_id_farm, timeframe),
         getFertilizerApplicationsForFarm(tx, principal_id, b_id_farm, timeframe),
+        sharedGrazing ?? collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe),
       ])
 
       // Assemble per-field results from the Maps (pure in-memory, no queries)
-      return farmFields.map((field) => ({
-        field,
-        cultivations: cultivationsByField.get(field.b_id) ?? [],
-        fertilizerApplications: fertAppsByField.get(field.b_id) ?? [],
-        currentSoilData: soilByField.get(field.b_id) ?? [],
-      }))
+      return farmFields.map((field) => {
+        const grazing = selectGrazingInputForField(
+          farmGrazing,
+          field.b_id,
+          sharedGrazing ? grazingFrame(timeframe) : undefined,
+        )
+        return {
+          field,
+          cultivations: cultivationsByField.get(field.b_id) ?? [],
+          fertilizerApplications: fertAppsByField.get(field.b_id) ?? [],
+          currentSoilData: soilByField.get(field.b_id) ?? [],
+          ...(grazing ? { grazing } : {}),
+        }
+      })
     })
   } catch (error) {
     throw handleOrganicMatterBalanceInputCollectionError(error, b_id_farm)
@@ -265,6 +290,8 @@ export async function collectInputForOrganicMatterBalanceForFarms(
  * @param b_id_farm - The unique identifier for the farm.
  * @param timeframe - The time period (start and end dates) for which to collect the data.
  * @param b_id - Optional. If provided, the data collection will be limited to this specific field ID. Otherwise, data for all fields in the farm will be collected.
+ * @param options - `grazing`: the grazing input from `collectGrazingInputForBalances`, when the
+ *   request also calculates another balance; without it, the grazing input is collected here.
  * @returns A promise that resolves with a single `OrganicMatterBalanceInput` object containing all the structured data for the calculation.
  * @throws {Error} Throws an error if any of the database queries fail or if a specified field is not found.
  *
@@ -276,6 +303,7 @@ export async function collectInputForOrganicMatterBalance(
   b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
   timeframe: Timeframe,
   b_id?: fdmSchema.fieldsTypeSelect["b_id"],
+  options: GrazingInputOptions = {},
 ) {
   try {
     return await fdm.transaction(async (tx: FdmType) => {
@@ -287,6 +315,7 @@ export async function collectInputForOrganicMatterBalance(
         b_id_farm,
         timeframe,
         b_id,
+        options.grazing,
       )
       return {
         b_id_farm,

@@ -20,18 +20,23 @@ export const PHOSPHATE_HISTORY_YEARS = 4
  * harvest in that year, with the default yield and phosphate content of the catalogue. A crop that is
  * harvested once counts in the year it ends (or starts, without an end date); a crop that is
  * harvested several times (grassland) counts in every year it is on the field.
+ *
+ * `grassEstimated` tells whether a grassland cultivation got the default removal. That default is
+ * taken as the yield of the whole year, so the grass eaten by grazing animals is not counted a
+ * second time.
  */
 function estimateDefaultRemoval(
   fieldInput: PhosphateFieldInput,
   details: Map<string, PhosphateCultivationDetail>,
   timeFrame: { start: Date; end: Date },
   missing: string[],
-): Decimal {
+): { total: Decimal; grassEstimated: boolean } {
   const inFrame = (date: Date | null | undefined) =>
     !!date &&
     new Date(date).getTime() >= timeFrame.start.getTime() &&
     new Date(date).getTime() <= timeFrame.end.getTime()
   let total = new Decimal(0)
+  let grassEstimated = false
   for (const cultivation of fieldInput.cultivations) {
     const detail = details.get(cultivation.b_lu_catalogue)
     if (!detail) {
@@ -55,8 +60,11 @@ function estimateDefaultRemoval(
     total = total.add(
       new Decimal(detail.b_lu_yield).times(detail.b_lu_p_harvestable).dividedBy(1000).times(-1),
     )
+    if ((cultivation.b_lu_croprotation ?? detail.b_lu_croprotation) === "grass") {
+      grassEstimated = true
+    }
   }
-  return total
+  return { total, grassEstimated }
 }
 
 /**
@@ -130,6 +138,8 @@ function withCultivationHistory(
         })),
         harvests: [],
         fertilizerApplications: past?.fieldInput.fertilizerApplications ?? [],
+        // The grazings of that year, not of the selected year
+        grazing: past?.fieldInput.grazing,
         cultivation_history: undefined,
       },
     })
@@ -177,7 +187,8 @@ export function calculatePhosphateLongTermBalance(
       rest: perYear(
         current.removal.total
           .add(current.supply.mineralization.total)
-          .add(current.supply.deposition.total),
+          .add(current.supply.deposition.total)
+          .add(current.supply.grazing.total),
         timeFrame,
       ),
       fertilizers: perYear(current.supply.fertilizers.total, timeFrame),
@@ -195,12 +206,12 @@ export function calculatePhosphateLongTermBalance(
   for (const past of pastYears) {
     if (past.fieldInput.cultivations.length === 0) continue
     const year = yearOfTimeFrame(past.timeFrame)
-    // Only years with registered data count: a crop (e.g. from the BRP history) alone would give an
-    // average of estimated removal and borrowed fertilisation
-    if (
-      past.fieldInput.fertilizerApplications.length === 0 &&
-      past.fieldInput.harvests.length === 0
-    ) {
+    // Only years with registered data (fertilisation, harvests or counted grazing) count: a crop
+    // (e.g. from the BRP history) alone would give an average of estimated removal and borrowed
+    // fertilisation
+    const hasFertilizationOrHarvest =
+      past.fieldInput.fertilizerApplications.length > 0 || past.fieldInput.harvests.length > 0
+    if (!hasFertilizationOrHarvest && (past.fieldInput.grazing?.grazings.length ?? 0) === 0) {
       yearsWithoutData.push(year)
       continue
     }
@@ -224,6 +235,12 @@ export function calculatePhosphateLongTermBalance(
       threshold,
       [],
     )
+    // A grazing counts as data only when it gets terms: one of a herd without defaults, without
+    // hours or on an arable crop does not
+    if (!hasFertilizationOrHarvest && pastTerms.supply.grazing.total.isZero()) {
+      yearsWithoutData.push(year)
+      continue
+    }
     const missingBefore = missingDefaults.length
     const defaultRemoval = estimateDefaultRemoval(
       pastInput,
@@ -231,17 +248,24 @@ export function calculatePhosphateLongTermBalance(
       past.timeFrame,
       missingDefaults,
     )
-    if (!defaultRemoval.isZero()) estimatedRemovalYears.push(year)
+    if (!defaultRemoval.total.isZero()) estimatedRemovalYears.push(year)
     for (let i = missingBefore; i < missingDefaults.length; i++) {
       missingDefaults[i] = `${missingDefaults[i]} (${year})`
     }
+    // The default removal of grassland includes the grass eaten by grazing animals
+    const grazingRemoval = defaultRemoval.grassEstimated
+      ? new Decimal(0)
+      : pastTerms.removal.grazing.total
     years.push({
       year,
       rest: perYear(
         pastTerms.removal.total
-          .add(defaultRemoval)
+          .sub(pastTerms.removal.grazing.total)
+          .add(grazingRemoval)
+          .add(defaultRemoval.total)
           .add(pastTerms.supply.mineralization.total)
-          .add(pastTerms.supply.deposition.total),
+          .add(pastTerms.supply.deposition.total)
+          .add(pastTerms.supply.grazing.total),
         past.timeFrame,
       ),
       fertilizers: perYear(pastTerms.supply.fertilizers.total, past.timeFrame),
@@ -262,8 +286,8 @@ export function calculatePhosphateLongTermBalance(
   if (yearsWithoutData.length > 0) {
     warnings.push(
       years.length === 1
-        ? `Voor ${formatYears(yearsWithoutData)} zijn geen bemesting en oogst geregistreerd: de trend gebruikt alleen de balans van ${currentYear}. Voeg de bemesting en oogsten van eerdere jaren toe voor een gemiddelde balans over de vruchtwisseling.`
-        : `Voor ${formatYears(yearsWithoutData)} zijn geen bemesting en oogst geregistreerd: deze jaren tellen niet mee in de gemiddelde balans. Voeg de bemesting en oogsten van die jaren toe voor een betere balans op lange termijn.`,
+        ? `Voor ${formatYears(yearsWithoutData)} zijn geen gegevens geregistreerd die meetellen in de balans (bemesting, oogst of beweiding met berekende aanvoer): de trend gebruikt alleen de balans van ${currentYear}. Voeg de bemesting en oogsten van eerdere jaren toe voor een gemiddelde balans over de vruchtwisseling.`
+        : `Voor ${formatYears(yearsWithoutData)} zijn geen gegevens geregistreerd die meetellen in de balans (bemesting, oogst of beweiding met berekende aanvoer): deze jaren tellen niet mee in de gemiddelde balans. Voeg de bemesting en oogsten van die jaren toe voor een betere balans op lange termijn.`,
     )
   }
   const unfertilized = years.filter((y) => !y.hasFertilizers).map((y) => y.year)

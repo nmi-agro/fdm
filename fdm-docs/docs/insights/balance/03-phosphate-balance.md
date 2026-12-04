@@ -25,8 +25,8 @@ P Balance (kg P₂O₅ / ha) = P Supply + P Removal
 
 Where:
 
-- **P Supply:** phosphate from fertilizers, mineralisation of soil organic matter and atmospheric deposition (positive).
-- **P Removal:** phosphate in the harvested products and in crop residues that are removed from the field. It is returned as a negative number, so the balance is the sum of both terms.
+- **P Supply:** phosphate from fertilizers, mineralisation of soil organic matter, atmospheric deposition and the excreta of grazing animals (positive).
+- **P Removal:** phosphate in the harvested products, in crop residues that are removed from the field and in the grass eaten by grazing animals. It is returned as a negative number, so the balance is the sum of both terms.
 
 Leaching is estimated separately from the surplus and is **not** subtracted from the balance (as for nitrate in the nitrogen balance). Surface runoff and erosion are not estimated (see [Limitations](#6-limitations)). All phosphate is counted at 100% (no working coefficients: these belong to fertilizer advice, not to a balance).
 
@@ -48,6 +48,7 @@ The calculations are performed for a user-defined **Time Frame**, normally one c
   - Organic matter (`a_som_loi`, %), bulk density (`a_density_sa`, g / cm³) and sampling depth (`a_depth_upper`, `a_depth_lower`, cm).
   - Values estimated by NMI BodemSchat (`a_source = nl-other-nmi`) are used when no measurement is available. They are treated as estimates in the app.
 - **Fertilizer Application Data (per field):** application amount (`p_app_amount`, kg / ha) and fertilizer (`p_id_catalogue`).
+- **Grazing Data (per field, optional):** the grazings on the field (`grazing`: start, end, hours on pasture and herd), the animal category of each herd and its number of animals over time. The input collection collects them for the time frame and the earlier years; a field without grazing has no `grazing`.
 - **Catalogue Data:**
   - Fertilizers: phosphate content (`p_p_rt`, g P₂O₅ / kg) and type (`p_type`: mineral, manure, compost or other).
   - Cultivations: default yield (`b_lu_yield`), harvest index (`b_lu_hi`), whether the crop is harvested (`b_lu_harvestable`) and the phosphate contents of the harvested product and the residues (`b_lu_p_harvestable`, `b_lu_p_residue`, g P₂O₅ / kg DM). The phosphate contents come from the BRP cultivation catalogue of fdm-data (see [Cultivations](../../core-concepts/04-cultivations.md)).
@@ -96,10 +97,13 @@ Both tracks are scaled to the length of the time frame (days / 365).
 
 A fixed deposition of 0.7 kg P₂O₅ / ha / year, scaled to the length of the time frame.
 
-#### 3.1.4. Not Included
+#### 3.1.4. Grazing
+
+Grazing animals drop urine and dung on the field and eat its grass. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day and _h_ hours on pasture, the supply is `n * h * P₂O₅ excretion per hour / 1000` (kg P₂O₅), divided by the area of the whole field; the removal is in Section 3.2.3. The excretion and grass intake per hour on pasture, the animal groups and the skipped grazings are the same as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). All phosphate in the excreta counts, as for fertilizers. Days after the current date count and are reported separately as `planned`.
+
+#### 3.1.5. Not Included
 
 - Biological fixation does not exist for phosphorus.
-- Excreta of grazing animals are not included (out of scope for this version).
 
 ### 3.2. Phosphate Removal (kg P₂O₅ / ha)
 
@@ -124,6 +128,16 @@ P removal = − yield / b_lu_hi × (1 − b_lu_hi) × b_lu_p_residue / 1000
 ```
 
 where `yield` is the average yield of the harvests of the cultivation, or the catalogue default without harvests.
+
+#### 3.2.3. Grass Eaten by Grazing Animals
+
+Per grazing and per day of the grazing inside the time frame (see Section 3.1.4):
+
+```text
+P removal = − n * h * grass intake per hour (kg DM) * P content of the grass (g P₂O₅ / kg DM) / 1000
+```
+
+divided by the area of the whole field. The P content of the grass is the most recent analysis of a harvest of the grassland on or before the start of the grazing, also from the four years before the timeframe (as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing)), otherwise the catalogue value (`b_lu_p_harvestable`) of a grassland cultivation: of the latest started grassland cultivation that covers the start of the grazing and has a P content, else of the first grassland cultivation of the field with a P content. Without any P content the removal is 0 and flagged (`p_content_missing`). On a day with a recorded harvest (cut) of the grassland, the removal of the grazing on that day is not counted (`removal_skipped_harvest`); the other days of the grazing and the excreta still count.
 
 ### 3.3. Leaching (kg P₂O₅ / ha)
 
@@ -180,8 +194,8 @@ The projection shows what happens to the soil if the long-term average balance i
 **Long-term average balance.** The balance is averaged over the selected year and up to four years before it, so a crop rotation (for example potatoes in one year and cereals in the next) is taken into account:
 
 - **Years:** the selected year and every earlier year with a cultivation on the field. Registered cultivations are collected with the input (`history`; `collectInputForPhosphateBalance` collects four earlier years by default, `historyYears: 4`). For years without registered cultivations, the crop history of the field (`cultivation_history`: the BRP crops from the NMI soil estimates, added by the input collection when it gets an `nmiApiKey`) is used, and when that has no crop for the year either, the main cultivation of the selected year. When an earlier year has no crop or no fertilizer applications, a warning says that the long-term balance is only indicative.
-- **Only years with data:** an earlier year counts only when it has registered fertilizer applications or harvests; a crop alone (e.g. from the BRP history) is not enough. Without any such year, the trend uses the balance of the selected year only, and a warning asks the user to add the fertilisation and harvests of the earlier years. The app then shows the balance of the year instead of an average.
-- **Removal, mineralisation and deposition** are averaged over these years. In earlier years, a crop without a registered harvest gets the default yield and phosphate content of the cultivation catalogue: once for a crop that is harvested once, every year for grassland. When no default is known, or the crop has no catalogue details (e.g. from a catalogue that is no longer enabled; its harvests are then left out), the app names the crop and asks the user to add the harvest.
+- **Only years with data:** an earlier year counts only when it has registered fertilizer applications or harvests, or a grazing that gives a supply (more than 0). A grazing without hours on pasture, on a field without grassland, or of an animal category without defaults gives no supply and does not make the year count. A crop alone (e.g. from the BRP history) is not enough. Without any such year, the trend uses the balance of the selected year only, and a warning asks the user to add the fertilisation and harvests of the earlier years. The app then shows the balance of the year instead of an average.
+- **Removal, mineralisation, deposition and grazing** are averaged over these years; the grazings of each earlier year are collected with the input. In earlier years, a crop without a registered harvest gets the default yield and phosphate content of the cultivation catalogue: once for a crop that is harvested once, every year for grassland. For grassland this default is taken as the yield of the whole year, so the grass eaten by grazing animals in that year is not counted again; their excreta still count. When no default is known, or the crop has no catalogue details (e.g. from a catalogue that is no longer enabled; its harvests are then left out), the app names the crop and asks the user to add the harvest.
 - **Fertilizer supply** is averaged over the years with registered fertilizer applications (the selected year always counts), because missing applications in earlier years usually mean "not registered" rather than "not fertilized". The app asks the user to add the fertilizer applications of those years.
 - The leaching of the average balance and the average balance itself (`long_term`) are used for the projection. The earlier years use the same soil data and parameters as the selected year, but their own land use (grassland or arable land) for the mineralisation.
 
@@ -238,14 +252,15 @@ When the PSD is above the threshold while P-AL is not high (≤ 45), the environ
 
 The farm output (`PhosphateBalance`) provides:
 
-- `balance`, `supply`, `removal`, `leaching` and `long_term_balance` (kg P₂O₅ / ha, area-weighted), and `terms` with the supply per fertilizer type, mineralisation and deposition, and the removal by harvests and residues.
+- `balance`, `supply`, `removal`, `leaching` and `long_term_balance` (kg P₂O₅ / ha, area-weighted), and `terms` with the supply per fertilizer type, mineralisation, deposition and grazing, and the removal by harvests, residues and grazing.
 - `status_area`: the area (ha) and number of fields per verdict of `assessPhosphateStatus`, without buffer strips.
 - `fields`: per field the ID, area, buffer strip flag and either the `balance` (`PhosphateBalanceField`), an `exclusion` (buffer strip, nature or landscape element; no balance) or an `errorMessage`.
 - `hasErrors`, `fieldErrorMessages`, and `errorMessage` when no balance could be calculated at all (e.g. `No fields in input`).
 
 The field output (`PhosphateBalanceField`) contains:
 
-- `balance`, `supply` (total, fertilizers per type with their applications, mineralisation with its track and notes, deposition) and `removal` (total, harvests, residues).
+- `balance`, `supply` (total, fertilizers per type with their applications, mineralisation with its track and notes, deposition, grazing) and `removal` (total, harvests, residues, grazing). The grazing terms have a breakdown per grazing (`grazings`, with `id`, `value` and `planned`).
+- `grazing`, only for a field with grazing: the skipped grazings, flags for a missing P content or a cut on a grazing day, grass-check warnings and the defaults used.
 - `leaching` (total, saturation class, fraction, groundwater factor and factor).
 - `long_term` (average balance, fertilizer supply and leaching per year, and the years included).
 - `saturation` (source, PSC, PSD, P-ox, P-AL, soil-type note and warnings) and `projection` (effective balance, fixation, depth, bulk density, P-AL track and PSD track with threshold and year class).
@@ -259,7 +274,8 @@ Values are not rounded by the calculator.
 - **Leaching depends on the surplus only.** P-saturated soils keep losing phosphate when the balance is negative, because losses are driven by the phosphate intensity of the soil (P-CaCl₂, PSD) and the connection to surface water (shallow groundwater, open trenches), not by the yearly surplus (van Doorn et al., 2026). These losses are not estimated. Open ditches and trenches, soil organic matter (which increases dissolved P) and land use are not taken into account.
 - **Draft parameters.** The leaching fractions, the groundwater factor, the peat mineralisation factors, the P-AL buffers and the fixation of 20 kg P₂O₅ / ha / year are provisional and have to be reviewed.
 - **Estimated soil data.** Where no soil analysis is available, the NMI estimates of P-ox, Fe-ox and Al-ox are used. Their uncertainty is not shown, and the PSD may be less reliable on peat, dalgrond, moerige klei and calcareous soils.
-- **Not modelled:** excreta of grazing animals, and the release of iron-bound phosphate when peat is rewetted (only flagged).
+- **Grazing with national values.** Excretion and grass intake per hour on pasture are national averages per animal group, not the values of the farm. The P content of the grass is the catalogue value unless a grass analysis is registered.
+- **Not modelled:** the release of iron-bound phosphate when peat is rewetted (only flagged).
 - **Average repeated.** The projection repeats the long-term average balance (up to five years); it is an illustration of the direction and the time scale, not a prediction. Changes in soil data between years are not taken into account.
 
 ## 7. References

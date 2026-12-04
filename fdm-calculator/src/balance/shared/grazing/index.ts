@@ -49,9 +49,13 @@ const farmDayFormat = new Intl.DateTimeFormat("en-CA", {
 /**
  * The calendar day in the Netherlands of a moment, as midnight UTC of that day in ms. Date-only
  * values (midnight UTC) and moments in Dutch time, such as a timeframe from 1 January 00:00 to
- * 31 December 23:59:59.999 in Amsterdam, both land on the intended day.
+ * 31 December 23:59:59.999 in Amsterdam, both land on the intended day. The balances use it to check
+ * whether a field and a timeframe share a grazing day, as `calculateGrazingTerms` counts these days.
+ *
+ * @param date - The moment.
+ * @returns Midnight UTC of the Dutch calendar day, in ms.
  */
-function farmDay(date: Date): number {
+export function farmDay(date: Date): number {
   return Date.parse(`${farmDayFormat.format(date)}T00:00:00.000Z`)
 }
 
@@ -381,6 +385,9 @@ export type {
   GrazingBalanceField,
   GrazingBalanceGrazing,
   GrazingBalanceHerd,
+  GrazingBalanceInfo,
+  GrazingBalanceTerm,
+  GrazingBalanceTermNumeric,
   GrazingFieldTerms,
   GrazingFlagCode,
   GrazingGrassAnalysis,

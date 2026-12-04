@@ -382,6 +382,9 @@ export type {
   GrazingBalanceField,
   GrazingBalanceGrazing,
   GrazingBalanceHerd,
+  GrazingBalanceInfo,
+  GrazingBalanceTerm,
+  GrazingBalanceTermNumeric,
   GrazingDefaults,
   GrazingFieldTerms,
   GrazingFlagCode,
@@ -397,6 +400,8 @@ export type {
   GrazingTermsResult,
   HerdOverrides,
 } from "./balance/shared/grazing/index"
+export { collectGrazingInputForBalances } from "./balance/shared/grazing/input"
+export type { FarmGrazingInput, GrazingInputOptions } from "./balance/shared/grazing/input"
 export * from "./livestock-units/index"
 export type { FieldExclusionReason } from "./shared/field-exclusion"
 export { getFieldExclusionReason, LANDSCAPE_ELEMENT_BRP_CODES } from "./shared/field-exclusion"

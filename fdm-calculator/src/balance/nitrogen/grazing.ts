@@ -1,11 +1,18 @@
-import Decimal from "decimal.js"
-import type { GrazingGrassAnalysis, GrazingTerm } from "../shared/grazing/types"
+import type Decimal from "decimal.js"
+import type { GrazingGrassAnalysis } from "../shared/grazing/types"
 import type {
   CultivationDetail,
   FieldInput,
   NitrogenGrazingInfo,
   NitrogenGrazingTerm,
 } from "./types"
+import {
+  collectGrassAnalyses,
+  collectGrassCutDates,
+  createEmptyGrazingBalanceTerm,
+  toGrazingBalanceInfo,
+  toGrazingBalanceTerm,
+} from "../shared/grazing/balance"
 import { calculateGrazingTerms } from "../shared/grazing/index"
 
 /**
@@ -23,7 +30,7 @@ export const GRAZING_N_WORKING_COEFFICIENT = 0.45
  * @returns A grazing term with total 0 and no grazings.
  */
 export function createEmptyNitrogenGrazingTerm(): NitrogenGrazingTerm {
-  return { total: new Decimal(0), planned: new Decimal(0), grazings: [] }
+  return createEmptyGrazingBalanceTerm()
 }
 
 /**
@@ -44,19 +51,6 @@ export interface NitrogenGrazing {
   info: NitrogenGrazingInfo
 }
 
-/** Converts a grazing term of the grazing calculation into a nitrogen balance term. */
-function toNitrogenTerm(term: GrazingTerm, factor: Decimal.Value): NitrogenGrazingTerm {
-  return {
-    total: term.total.times(factor),
-    planned: term.planned.times(factor),
-    grazings: term.grazings.map((item) => ({
-      id: item.l_id_grazing,
-      value: item.value.times(factor),
-      planned: item.planned.times(factor),
-    })),
-  }
-}
-
 /**
  * Calculates the grazing terms of the nitrogen balance of a field: the N excreted by grazing
  * animals on the field (supply), the N removed with the grass they ate (removal) and the NH₃ and
@@ -64,8 +58,8 @@ function toNitrogenTerm(term: GrazingTerm, factor: Decimal.Value): NitrogenGrazi
  *
  * The field is grassland when one of its cultivations has crop rotation `grass`. The N content of
  * the grass is the most recent analysis of a harvest of a grassland cultivation on or before the
- * start of a grazing, else the catalogue value of the grassland cultivation at the start of that
- * grazing. The CEC
+ * start of a grazing, also from the years before the timeframe (`grazing.grassAnalyses`), else the
+ * catalogue value of the grassland cultivation at the start of that grazing. The CEC
  * (`a_cec_co`) and soil type come from the current soil data. Harvest dates of the grassland
  * cultivations prevent double counting of removal.
  *
@@ -105,12 +99,8 @@ export function calculateNitrogenGrazing(
     (h): h is typeof h & { b_lu_harvest_date: Date } =>
       grassCultivationIds.has(h.b_lu) && h.b_lu_harvest_date != null,
   )
-  const grassAnalyses: GrazingGrassAnalysis[] = grassHarvests.flatMap((harvest) =>
-    harvest.harvestable.harvestable_analyses.map((analysis) => ({
-      date: harvest.b_lu_harvest_date,
-      b_lu_n_harvestable: analysis.b_lu_n_harvestable,
-    })),
-  )
+  // Analyses of the timeframe and, from the grazing input, of the years before it
+  const grassAnalyses: GrazingGrassAnalysis[] = collectGrassAnalyses(grassHarvests, grazing)
   const soilValue = (parameter: string) =>
     currentSoilData.find((item) => item.parameter === parameter)?.value
   const a_cec_co = soilValue("a_cec_co")
@@ -128,7 +118,8 @@ export function calculateNitrogenGrazing(
         b_lu_n_harvestable: grassDetail?.b_lu_n_harvestable ?? null,
         grassCultivations: grassCultivationContents,
         grassAnalyses,
-        harvestDates: grassHarvests.map((h) => h.b_lu_harvest_date),
+        // Also the cuts on the last Dutch day of the timeframe, from the grazing input
+        harvestDates: collectGrassCutDates(grassHarvests, grazing),
       },
     ],
     herds: grazing.herds,
@@ -139,7 +130,7 @@ export function calculateNitrogenGrazing(
 
   const terms = result.fields[field.b_id]
   const term = (key: "nSupply" | "nRemoval" | "ammoniaN" | "nitrousOxideN", factor: number) =>
-    terms ? toNitrogenTerm(terms[key], factor) : createEmptyNitrogenGrazingTerm()
+    toGrazingBalanceTerm(terms?.[key], factor)
 
   const supplyTotalNitrogen = term("nSupply", 1)
   return {
@@ -150,12 +141,11 @@ export function calculateNitrogenGrazing(
     removal: term("nRemoval", -1),
     ammonia: term("ammoniaN", -1),
     nitrousOxide: term("nitrousOxideN", -1),
-    info: {
-      incompleteRecords: result.incompleteRecords,
-      // N balance: the missing P content of the grass is not relevant
-      flags: result.flags.filter((flag) => flag.code !== "p_content_missing"),
-      grassCheckWarnings: result.grassCheckWarnings,
-      defaultsUsed: result.defaultsUsed,
-    },
+    // N balance: the missing P content of the grass is not relevant
+    info: toGrazingBalanceInfo(
+      result,
+      ["cec_missing", "cec_above_zero_point", "n_content_missing", "removal_skipped_harvest"],
+      true,
+    ),
   }
 }

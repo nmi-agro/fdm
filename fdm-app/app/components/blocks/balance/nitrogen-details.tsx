@@ -23,7 +23,7 @@ import {
   AccordionTrigger,
 } from "~/components/ui/accordion"
 import { formatBalanceValue } from "~/lib/format"
-import { formatGrazingPeriod } from "./grazing-period"
+import { GrazingTermDetails } from "./grazing-term-details"
 
 interface NitrogenBalanceDetailsProps {
   balanceData: NitrogenBalanceFieldNumeric
@@ -43,50 +43,23 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
   fieldInput,
 }) => {
   const calendar = useCalendarStore((state) => state.calendar)
-  const grazingsById = new Map(
-    (fieldInput.grazing?.grazings ?? []).map((grazing) => [grazing.l_id_grazing, grazing]),
-  )
 
-  /**
-   * A grazing term with one line per grazing, linked to the grazing page of the field. Shown only
-   * when a grazing contributes, like the grazing segments of the chart, so arable fields and
-   * grazings outside the balance period add no empty rows.
-   */
+  /** A grazing term with one line per grazing, linked to the grazing page of the field. */
   const renderGrazing = (
     term: NitrogenGrazingTermNumeric | undefined,
     sectionKey: string,
     title: string,
-  ) => {
-    if (!term || term.grazings.every((item) => item.value === 0)) return null
-    return (
-      <AccordionItem value={sectionKey}>
-        <AccordionTrigger>
-          {title}: {formatBalanceValue(term.total)} kg N / ha
-        </AccordionTrigger>
-        <AccordionContent>
-          <ul className="ml-6 list-outside list-disc space-y-1">
-            {term.grazings.map((item) => {
-              if (item.value === 0) return null
-              const grazing = grazingsById.get(item.id)
-              return (
-                <li key={item.id} className="text-muted-foreground text-sm">
-                  <NavLink to={`../../${calendar}/field/${fieldInput.field.b_id}/grazing`}>
-                    <span>
-                      {grazing ? formatGrazingPeriod(grazing) : "Onbekende beweiding"}:{" "}
-                      {formatBalanceValue(item.value)} kg N / ha
-                    </span>
-                    {item.planned ? (
-                      <span>{` (waarvan ${formatBalanceValue(item.planned)} nog gepland)`}</span>
-                    ) : null}
-                  </NavLink>
-                </li>
-              )
-            })}
-          </ul>
-        </AccordionContent>
-      </AccordionItem>
-    )
-  }
+  ) => (
+    <GrazingTermDetails
+      term={term}
+      sectionKey={sectionKey}
+      title={title}
+      unit="kg N / ha"
+      grazings={fieldInput.grazing?.grazings ?? []}
+      href={`../../${calendar}/field/${fieldInput.field.b_id}/grazing`}
+      formatValue={formatBalanceValue}
+    />
+  )
 
   const renderSupply = (supply: NitrogenSupplyNumeric, fieldInput: FieldInput) => {
     const sectionKey = "supply"

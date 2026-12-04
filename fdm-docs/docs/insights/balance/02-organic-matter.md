@@ -17,7 +17,7 @@ OM Balance (kg OM / ha) = Effective OM Supply + OM Degradation
 
 Where:
 
-- **Effective OM Supply (EOM):** The portion of applied organic matter that is expected to remain in the soil after one year of decomposition. This includes inputs from fertilizers, cultivations, and residues.
+- **Effective OM Supply (EOM):** The portion of applied organic matter that is expected to remain in the soil after one year of decomposition. This includes inputs from fertilizers, cultivations, residues and the dung of grazing animals.
 - **OM Degradation:** The amount of existing soil organic matter that is lost through decomposition over the same period. This is a **negative** value.
 
 A positive balance indicates that management practices are contributing to an increase in soil organic matter, while a negative balance suggests a decline. The calculations are performed for a user-defined **Time Frame**.
@@ -40,6 +40,7 @@ An accurate organic matter balance requires data that captures the key managemen
 - **Fertilizer Application Data (per field):** Application of organic fertilizers is a direct input of organic matter.
   - Application amount (`p_app_amount`, kg / ha).
   - Link to fertilizer type via `p_id_catalogue`.
+- **Grazing Data (per field, optional):** the grazings on the field (`grazing`: start, end, hours on pasture and herd), the animal category of each herd and its number of animals over time. A field without grazing has no `grazing`.
 - **Catalogue Data:** Standardized values from catalogues provide the necessary parameters for different types of cultivations and fertilizers.
   - `FertilizerCatalogue` (`FertilizerDetail`):
     - Effective Organic Matter content (`p_eom`, g EOM / kg product).
@@ -53,7 +54,7 @@ An accurate organic matter balance requires data that captures the key managemen
 
 ### 3.1. Effective Organic Matter (EOM) Supply (kg EOM / ha)
 
-The EOM supply represents the total amount of organic matter added to the soil that is expected to persist for more than a year. It is the sum of contributions from fertilizers, cultivations, and crop residues.
+The EOM supply represents the total amount of organic matter added to the soil that is expected to persist for more than a year. It is the sum of contributions from fertilizers, cultivations, crop residues and grazing.
 
 #### 3.1.1. Fertilizers
 
@@ -81,6 +82,20 @@ When crop residues (stems, leaves) are incorporated into the soil after harvest,
 - **Condition:** This supply is only counted if the `m_cropresidue` flag for a cultivation is `true` AND the cultivation's end date (`b_lu_end`) falls within the calculation `Timeframe`.
 - **Source:** The `b_lu_eom_residue` value (kg EOM / ha / year) is taken from the `CultivationCatalogue`.
 - This represents the estimated EOM contribution from the residues of that specific crop type.
+
+#### 3.1.4. Grazing
+
+The dung of grazing animals adds organic matter to the field. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day and _h_ hours on pasture:
+
+```text
+EOM (kg EOM) = n * VS excretion per day (kg) * h / 24 * 0.45
+per ha       = sum / area of the whole field (also when only a zone was grazed)
+```
+
+- **VS excretion:** the volatile solids excreted per animal per day by animal group (WOT-technical report 283, tables B29.1 for cattle and 6.2 for the other animals), counted for the share of the day on pasture.
+- **Humification coefficient:** 0.45, the share of the organic matter in dung that remains in the soil after one year (De Wit & Vervuurt, 2023, WPR-OT 1044, table 22).
+- The animal groups, the selection of grazings and the planned days (`planned`) are the same as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). Grazings on a field without a grassland cultivation, or of an animal category without values, are skipped and listed in `grazing.incompleteRecords` of the field.
+- Grass left on the field after grazing is not counted, as it is not after mowing: the grassland cultivations supply their `b_lu_eom` whether the grass is mown or grazed.
 
 ### 3.2. Organic Matter Degradation (kg OM / ha)
 
@@ -116,7 +131,8 @@ The final output (`OrganicMatterBalanceNumeric`) is a numeric representation of 
 - A list of `fields`, where each entry (`OrganicMatterBalanceFieldResult`) contains:
   - Field ID and area.
   - The field-specific `balance` (in kg/ha).
-  - A detailed breakdown of `supply` (total, and by fertilizers, cultivations, and residues).
+  - A detailed breakdown of `supply` (total, and by fertilizers, cultivations, residues and grazing). The grazing supply has a breakdown per grazing (`grazings`, with `id`, `value` and `planned`).
+  - `grazing`, only for a field with grazing: the skipped grazings and the defaults used.
   - A breakdown of `degradation` (total).
   - An `errorMessage` if the calculation for that field failed.
 

@@ -620,12 +620,132 @@ describe("collectInputForNitrogenBalance", () => {
     expect(grazed?.grazing?.today).toBeInstanceOf(Date)
     // A field without grazing gets no grazing input
     expect(result.fields.find((f) => f.field.b_id === "field-2")).not.toHaveProperty("grazing")
-    expect(mockedGetGrazingForFarm).toHaveBeenCalledWith(
+    // The queries include the whole first and last day of the timeframe in the Netherlands
+    expect(mockedGetGrazingForFarm).toHaveBeenCalledWith(mockFdm, principal_id, b_id_farm, {
+      start: new Date("2022-12-31T23:00:00Z"),
+      end: new Date("2023-12-31T22:59:59.999Z"),
+    })
+  })
+
+  it("should read the grass analyses of a single grazed field without reading the whole farm", async () => {
+    const { mockFieldsData, mockFertilizerDetailsData, mockCultivationDetailsData } =
+      createMockData()
+    const singleField = mockFieldsData[0]
+    const grass = {
+      b_lu: "grass-1",
+      b_lu_catalogue: "nl_265",
+      b_lu_croprotation: "grass",
+      b_lu_start: new Date("2018-01-01"),
+      b_lu_end: null,
+    }
+    mockedGetField.mockResolvedValue(singleField)
+    mockedGetCultivations.mockResolvedValue([grass] as any)
+    mockedGetHarvestsForFarm.mockResolvedValue(new Map())
+    mockedGetHarvests.mockResolvedValue([
+      {
+        b_id_harvesting: "harvest-2021",
+        b_lu: "grass-1",
+        b_lu_harvest_date: new Date("2021-06-01"),
+        harvestable: { harvestable_analyses: [{ b_lu_n_harvestable: 31, b_lu_p_harvestable: 7 }] },
+      },
+    ] as any)
+    mockedGetCurrentSoilData.mockResolvedValue(mockCurrentSoilData)
+    mockedGetFertilizerApplications.mockResolvedValue([])
+    mockedGetFertilizersFromCatalogue.mockResolvedValue(mockFertilizerDetailsData as any)
+    mockedGetCultivationsFromCatalogue.mockResolvedValue(mockCultivationDetailsData as any)
+    mockedCalculateAllFieldsNitrogenSupplyByDeposition.mockResolvedValue(new Map())
+    mockedGetGrazingForFarm.mockResolvedValue([
+      {
+        l_id_grazing: "grazing-1",
+        l_id_herd: "herd-1",
+        b_id: singleField.b_id,
+        l_grazing_start: new Date("2023-05-01"),
+        l_grazing_end: new Date("2023-05-10"),
+        l_grazing_hours: 8,
+        l_grazing_area_grazed: null,
+      },
+    ] as any)
+    mockedGetHerdsForFarmInPeriod.mockResolvedValue([
+      { l_id_herd: "herd-1", l_id_category: "rvo_100" },
+    ] as any)
+    mockedGetAnimalAssignmentsForFarm.mockResolvedValue([])
+
+    const result = await collectInputForNitrogenBalance(
       mockFdm,
       principal_id,
       b_id_farm,
       timeframe,
+      singleField.b_id,
     )
+
+    expect(result.fields[0].grazing?.grassAnalyses).toEqual([
+      {
+        b_id: singleField.b_id,
+        date: new Date("2021-06-01"),
+        b_lu_n_harvestable: 31,
+        b_lu_p_harvestable: 7,
+      },
+    ])
+    // The harvests of the grassland cultivation of this field only, from 4 years back
+    expect(mockedGetHarvests).toHaveBeenCalledWith(mockFdm, principal_id, "grass-1", {
+      start: new Date("2018-12-31T23:00:00Z"),
+      end: new Date("2023-12-31T22:59:59.999Z"),
+    })
+    expect(mockedGetCultivationsForFarm).not.toHaveBeenCalled()
+  })
+
+  it("should take the grazing from a shared grazing input without reading it again", async () => {
+    const { mockFieldsData, mockFertilizerDetailsData, mockCultivationDetailsData } =
+      createMockData()
+    const singleField = mockFieldsData[0]
+    mockedGetField.mockResolvedValue(singleField)
+    mockedGetCultivations.mockResolvedValue([])
+    mockedGetHarvestsForFarm.mockResolvedValue(new Map())
+    mockedGetCurrentSoilData.mockResolvedValue(mockCurrentSoilData)
+    mockedGetFertilizerApplications.mockResolvedValue([])
+    mockedGetFertilizersFromCatalogue.mockResolvedValue(mockFertilizerDetailsData as any)
+    mockedGetCultivationsFromCatalogue.mockResolvedValue(mockCultivationDetailsData as any)
+    mockedCalculateAllFieldsNitrogenSupplyByDeposition.mockResolvedValue(new Map())
+    const grazing = (l_id_grazing: string, start: string, end: string) => ({
+      l_id_grazing,
+      l_id_herd: "herd-1",
+      b_id: singleField.b_id,
+      l_grazing_start: new Date(start),
+      l_grazing_end: new Date(end),
+      l_grazing_hours: 8,
+      l_grazing_area_grazed: null,
+    })
+    // Collected for the timeframe and the earlier years of the long-term phosphate balance
+    const shared = {
+      grazings: [
+        grazing("grazing-2022", "2022-05-01", "2022-05-10"),
+        grazing("grazing-2023", "2023-05-01", "2023-05-10"),
+      ],
+      herds: [
+        {
+          l_id_herd: "herd-1",
+          l_id_category: "rvo_100",
+          animalCounts: [{ start: new Date("2021-01-01"), end: null, count: 1 }],
+        },
+      ],
+      today: new Date("2024-01-15"),
+    }
+
+    const result = await collectInputForNitrogenBalance(
+      mockFdm,
+      principal_id,
+      b_id_farm,
+      timeframe,
+      singleField.b_id,
+      { grazing: shared },
+    )
+
+    // Only the grazing of the timeframe of the balance
+    expect(result.fields[0].grazing?.grazings.map((g) => g.l_id_grazing)).toEqual(["grazing-2023"])
+    expect(result.fields[0].grazing?.today).toEqual(shared.today)
+    expect(mockedGetGrazingForFarm).not.toHaveBeenCalled()
+    expect(mockedGetHerdsForFarmInPeriod).not.toHaveBeenCalled()
+    expect(mockedGetAnimalAssignmentsForFarm).not.toHaveBeenCalled()
   })
 })
 
