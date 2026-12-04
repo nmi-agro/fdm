@@ -77,10 +77,10 @@ The fertilizer catalogue is only returned for catalogues enabled on a farm of th
 ## Running the steps (`src/import.ts`)
 
 - **One transaction.** `runImportSteps` opens `fdm.transaction` and passes the transaction handle to every fdm-core call; fdm-core functions that open a transaction themselves become savepoints. Either everything is committed or nothing is.
-- **Missing parent → skip.** A step whose farm, field, cultivation or herd was not imported is skipped (`missing_parent`); so is an `invalid` step (`invalid`). Result: `{ b_id_farm, results[] }` with `imported` or `skipped` per step.
+- **Missing parent → skip.** A step whose farm, field, cultivation or herd was not imported is skipped (`missing_parent`); so is an `invalid` step (`invalid`). Result: `{ b_id_farms, results[] }` (the steps may add several farms) with `imported` or `skipped` per step.
 - **Any other error → abort.** It is rethrown as `Exception for runImportSteps: step N (functionName) failed, nothing was imported` with the original error as `cause`, and the database rolls back. Steps without a farm also throw.
 - **Ids are mapped.** The runner keeps maps from the obfuscated ids to the ids fdm-core creates. They live for one call only.
-- **Gaps it bridges:** the catalogue steps enable `brp`, `baat`, `bln` and `rvo` on the farm added last; a fertilizer application first picks its fertilizer once per farm (`addFertilizer(..., null, null)`); a harvest of a once-harvested cultivation first removes the harvest(s) it already has (`removeHarvest`, which clears the end date), so the default harvest that `addCultivation` adds on the end date doesn't make `addHarvest` fail; dates `YYYY-MM-DD` are read as midnight UTC (as in fdm-api).
+- **Gaps it bridges:** the catalogue steps enable `brp`, `baat`, `bln` and `rvo` on every farm of the import, wherever the step sits relative to the `addFarm` steps; a fertilizer application first picks its fertilizer once per farm (`addFertilizer(..., null, null)`); a harvest of a once-harvested cultivation first removes the harvest(s) it already has (`removeHarvest`, which clears the end date), so the default harvest that `addCultivation` adds on the end date doesn't make `addHarvest` fail; dates `YYYY-MM-DD` are read as midnight UTC (as in fdm-api).
 - The runner calls fdm-core with the principal, so fdm-core's permission checks apply; the user becomes owner through `addFarm`.
 
 ## Errors

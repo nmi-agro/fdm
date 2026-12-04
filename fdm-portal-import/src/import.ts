@@ -47,8 +47,8 @@ export type ImportStepResult = {
 
 /** Outcome of {@link runImportSteps}. */
 export type RunImportStepsResult = {
-  /** Id of the new FDM farm. */
-  b_id_farm: string
+  /** Ids of the new FDM farms, in the order of their `addFarm` steps. */
+  b_id_farms: string[]
   /** One entry per given step, in the same order. */
   results: ImportStepResult[]
 }
@@ -96,8 +96,8 @@ function withoutNulls<T extends Record<string, unknown>>(record: T): Partial<T> 
  * Not every argument that fdm-core needs is in the steps:
  *
  * - The catalogue steps have no arguments. They enable the `brp` cultivation, `baat`
- *   fertilizer, `bln` measure and `rvo` animal category catalogues on the farm that was added
- *   last.
+ *   fertilizer, `bln` measure and `rvo` animal category catalogues on every farm of the import,
+ *   wherever the step is placed relative to the `addFarm` steps.
  * - A fertilizer application picks its fertilizer once per farm, without amount or date, then
  *   applies it.
  * - A harvest of a cultivation that is harvested once first removes the harvest that fdm-core
@@ -110,7 +110,7 @@ function withoutNulls<T extends Record<string, unknown>>(record: T): Partial<T> 
  * @param principal_id - The user who imports the farm. The user becomes the owner of the farm.
  * @param steps - The import steps after the user has verified them. Their ids only need to be
  *   consistent within these steps.
- * @returns The id of the new farm and the outcome of each step.
+ * @returns The ids of the new farms and the outcome of each step.
  * @throws If a step fails or the steps do not add a farm. The error names the step. Nothing has
  *   been imported then.
  */
@@ -140,12 +140,22 @@ async function runImportStepsInTransaction(
   const cultivations = new Map<string, string>()
   const herds = new Map<string, { l_id_herd: string }>()
   const fertilizers = new Map<string, string>()
-  let currentFarm: string | undefined
+  /** Ids of the new farms, in the order they were added. */
+  const farmIds: string[] = []
+  /** The catalogue steps that were run, each of which applies to every farm of the import. */
+  const catalogues = new Map<ImportFarmStep["functionName"], (b_id_farm: string) => Promise<void>>()
 
-  /** The farm of the catalogue steps, which have no arguments. */
-  function lastFarm(): string {
-    if (currentFarm === undefined) throw new MissingParentError("The farm was not imported.")
-    return currentFarm
+  /**
+   * Runs a catalogue step, which has no arguments, for the farms added so far. Farms added later
+   * get the catalogue when they are added. A catalogue step given twice only runs once.
+   */
+  async function enableForAllFarms(
+    functionName: ImportFarmStep["functionName"],
+    enable: (b_id_farm: string) => Promise<void>,
+  ): Promise<void> {
+    if (catalogues.has(functionName)) return
+    catalogues.set(functionName, enable)
+    for (const b_id_farm of farmIds) await enable(b_id_farm)
   }
 
   async function run(step: ImportFarmStep): Promise<void> {
@@ -161,7 +171,8 @@ async function runImportStepsInTransaction(
           a.b_postalcode_farm,
         )
         farms.set(a.b_id_farm_source, b_id_farm)
-        currentFarm = b_id_farm
+        farmIds.push(b_id_farm)
+        for (const enable of catalogues.values()) await enable(b_id_farm)
         return
       }
       case "addDerogation": {
@@ -175,20 +186,23 @@ async function runImportStepsInTransaction(
         return
       }
       case "enableCultivationCatalogue":
-        await enableCultivationCatalogue(fdm, principal_id, lastFarm(), CULTIVATION_CATALOGUE)
+        await enableForAllFarms(step.functionName, (b_id_farm) =>
+          enableCultivationCatalogue(fdm, principal_id, b_id_farm, CULTIVATION_CATALOGUE),
+        )
         return
       case "enableFertilizerCatalogue":
-        await enableFertilizerCatalogue(fdm, principal_id, lastFarm(), FERTILIZER_CATALOGUE)
+        await enableForAllFarms(step.functionName, (b_id_farm) =>
+          enableFertilizerCatalogue(fdm, principal_id, b_id_farm, FERTILIZER_CATALOGUE),
+        )
         return
       case "enableMeasureCatalogue":
-        await enableMeasureCatalogue(fdm, principal_id, lastFarm(), MEASURE_CATALOGUE)
+        await enableForAllFarms(step.functionName, (b_id_farm) =>
+          enableMeasureCatalogue(fdm, principal_id, b_id_farm, MEASURE_CATALOGUE),
+        )
         return
       case "enableAnimalCategoryCatalogue":
-        await enableAnimalCategoryCatalogue(
-          fdm,
-          principal_id,
-          lastFarm(),
-          ANIMAL_CATEGORY_CATALOGUE,
+        await enableForAllFarms(step.functionName, (b_id_farm) =>
+          enableAnimalCategoryCatalogue(fdm, principal_id, b_id_farm, ANIMAL_CATEGORY_CATALOGUE),
         )
         return
       case "addField": {
@@ -372,13 +386,12 @@ async function runImportStepsInTransaction(
     }
   }
 
-  const b_id_farm = currentFarm
-  if (b_id_farm === undefined) {
+  if (farmIds.length === 0) {
     throw handleError(
       new Error("The steps do not add a farm."),
       "Exception for runImportSteps: no farm was imported",
     )
   }
 
-  return { b_id_farm, results }
+  return { b_id_farms: farmIds, results }
 }

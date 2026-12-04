@@ -145,7 +145,7 @@ describe("runImportSteps: harvests", () => {
       harvestStep({ properties: potatoHarvest }),
     ])
 
-    const [lu] = await cultivationsOf(result.b_id_farm)
+    const [lu] = await cultivationsOf(result.b_id_farms[0])
     const harvests = await getHarvests(fdm, principal_id, lu.b_lu)
     expect(harvests).toHaveLength(1)
     expect(harvests[0].b_lu_harvest_date).toEqual(new Date("2024-08-15"))
@@ -161,7 +161,7 @@ describe("runImportSteps: harvests", () => {
       harvestStep({ properties: potatoHarvest }),
     ])
 
-    const [lu] = await cultivationsOf(result.b_id_farm)
+    const [lu] = await cultivationsOf(result.b_id_farms[0])
     expect(await getHarvests(fdm, principal_id, lu.b_lu)).toHaveLength(1)
   })
 
@@ -174,7 +174,7 @@ describe("runImportSteps: harvests", () => {
       harvestStep({ b_id_harvesting_source: "h2", b_lu_harvest_date: "2024-08-15" }),
     ])
 
-    const [lu] = await cultivationsOf(result.b_id_farm)
+    const [lu] = await cultivationsOf(result.b_id_farms[0])
     expect(await getHarvests(fdm, principal_id, lu.b_lu)).toHaveLength(2)
   })
 
@@ -202,10 +202,10 @@ describe("runImportSteps", () => {
     const result = await runImportSteps(fdm, principal_id, [farm()])
 
     expect(result).toEqual({
-      b_id_farm: expect.any(String),
+      b_id_farms: [expect.any(String)],
       results: [{ index: 0, functionName: "addFarm", outcome: "imported" }],
     })
-    expect(await getFarm(fdm, principal_id, result.b_id_farm)).toMatchObject({
+    expect(await getFarm(fdm, principal_id, result.b_id_farms[0])).toMatchObject({
       b_name_farm: "Farm",
       b_businessid_farm: "kvk",
       b_address_farm: "Weg 1",
@@ -232,7 +232,7 @@ describe("runImportSteps", () => {
       "imported",
       "imported",
     ])
-    const fields = await getFields(fdm, principal_id, result.b_id_farm)
+    const fields = await getFields(fdm, principal_id, result.b_id_farms[0])
     expect(fields).toHaveLength(1)
     expect(fields[0]).toMatchObject({
       b_name: "Field",
@@ -262,12 +262,12 @@ describe("runImportSteps", () => {
       cultivation({ b_lu_end: null }),
     ])
 
-    const fields = await getFields(fdm, principal_id, result.b_id_farm)
+    const fields = await getFields(fdm, principal_id, result.b_id_farms[0])
     expect(fields.length).toBeGreaterThanOrEqual(1)
     const f = fields[0]
     // fdm-core ends a field 1 ms before the given end of the year
     expect(f.b_end).toEqual(new Date("2024-12-31T22:59:59.999Z"))
-    expect(await cultivationsOf(result.b_id_farm)).toHaveLength(1)
+    expect(await cultivationsOf(result.b_id_farms[0])).toHaveLength(1)
   })
 
   it("should add the derogation to the farm", async () => {
@@ -276,7 +276,7 @@ describe("runImportSteps", () => {
       step("addDerogation", { b_id_farm_source: "farm1", b_derogation_year: 2024 }),
     ])
 
-    expect(await listDerogations(fdm, principal_id, result.b_id_farm)).toMatchObject([
+    expect(await listDerogations(fdm, principal_id, result.b_id_farms[0])).toMatchObject([
       { b_derogation_year: 2024 },
     ])
   })
@@ -290,20 +290,47 @@ describe("runImportSteps", () => {
       step("enableAnimalCategoryCatalogue", null),
     ])
 
-    const { b_id_farm } = result
+    const [b_id_farm] = result.b_id_farms
     expect(await getEnabledCultivationCatalogues(fdm, principal_id, b_id_farm)).toContain("brp")
     expect(await getEnabledFertilizerCatalogues(fdm, principal_id, b_id_farm)).toContain("baat")
     expect(await getEnabledMeasureCatalogues(fdm, principal_id, b_id_farm)).toContain("bln")
     expect(await getEnabledAnimalCategoryCatalogues(fdm, principal_id, b_id_farm)).toContain("rvo")
   })
 
-  it("should skip a catalogue step that comes before the farm", async () => {
+  it("should import several farms and run the catalogue steps for each of them once", async () => {
+    const farm2 = step("addFarm", {
+      b_id_farm_source: "farm2",
+      b_name_farm: "Farm 2",
+      b_businessid_farm: null,
+      b_address_farm: null,
+      b_postalcode_farm: null,
+    })
+    const result = await runImportSteps(fdm, principal_id, [
+      farm(),
+      step("enableCultivationCatalogue", null),
+      farm2,
+      step("enableCultivationCatalogue", null),
+      step("enableFertilizerCatalogue", null),
+    ])
+
+    expect(result.b_id_farms).toHaveLength(2)
+    expect(result.results.every((r) => r.outcome === "imported")).toBe(true)
+    for (const b_id_farm of result.b_id_farms) {
+      expect(await getEnabledCultivationCatalogues(fdm, principal_id, b_id_farm)).toContain("brp")
+      expect(await getEnabledFertilizerCatalogues(fdm, principal_id, b_id_farm)).toContain("baat")
+    }
+  })
+
+  it("should apply a catalogue step that comes before the farm to that farm", async () => {
     const result = await runImportSteps(fdm, principal_id, [
       step("enableCultivationCatalogue", null),
       farm(),
     ])
 
-    expect(result.results[0]).toMatchObject({ outcome: "skipped", reason: "missing_parent" })
+    expect(result.results[0]).toMatchObject({ outcome: "imported" })
+    expect(
+      await getEnabledCultivationCatalogues(fdm, principal_id, result.b_id_farms[0]),
+    ).toContain("brp")
   })
 
   it("should pick a fertilizer once per farm and apply it with the picked id", async () => {
@@ -316,9 +343,9 @@ describe("runImportSteps", () => {
       application({ p_app_id_source: "a3", p_id_catalogue: "BAAT003" }),
     ])
 
-    const fertilizers = await getFertilizers(fdm, principal_id, result.b_id_farm)
+    const fertilizers = await getFertilizers(fdm, principal_id, result.b_id_farms[0])
     expect(fertilizers.map((f) => f.p_id_catalogue).sort()).toEqual(["BAAT002", "BAAT003"])
-    const [f] = await getFields(fdm, principal_id, result.b_id_farm)
+    const [f] = await getFields(fdm, principal_id, result.b_id_farms[0])
     const applications = await getFertilizerApplications(fdm, principal_id, f.b_id)
     expect(applications).toHaveLength(3)
     expect(applications.map((a) => a.p_app_amount)).toContain(20)
@@ -343,7 +370,7 @@ describe("runImportSteps", () => {
       measure("m2", TEST_MEASURES[2].m_id, "2024-01-01", null),
     ])
 
-    const [f] = await getFields(fdm, principal_id, result.b_id_farm)
+    const [f] = await getFields(fdm, principal_id, result.b_id_farms[0])
     const measures = await getMeasures(fdm, principal_id, f.b_id)
     expect(measures).toHaveLength(2)
     expect(measures.find((m) => m.m_id === TEST_MEASURES[0].m_id)).toMatchObject({
@@ -394,7 +421,7 @@ describe("runImportSteps", () => {
       }),
     ])
 
-    const [f] = await getFields(fdm, principal_id, result.b_id_farm)
+    const [f] = await getFields(fdm, principal_id, result.b_id_farms[0])
     const [analysis] = await getSoilAnalyses(fdm, principal_id, f.b_id)
     expect(analysis).toMatchObject({
       a_source: "nl-other-nmi",
@@ -429,7 +456,7 @@ describe("runImportSteps", () => {
     ])
 
     expect(result.results.map((r) => r.outcome)).toEqual(Array(5).fill("imported"))
-    const herds = await getHerdsForFarm(fdm, principal_id, result.b_id_farm)
+    const herds = await getHerdsForFarm(fdm, principal_id, result.b_id_farms[0])
     expect(herds).toHaveLength(1)
     expect(herds[0]).toMatchObject({ l_herd_name: "100 Koeien", l_id_category: "rvo_100" })
   })
@@ -441,7 +468,7 @@ describe("runImportSteps", () => {
       cultivation({}, { status: "invalid" }),
     ])
 
-    expect(await cultivationsOf(result.b_id_farm)).toEqual([])
+    expect(await cultivationsOf(result.b_id_farms[0])).toEqual([])
     expect(result.results[2]).toEqual({
       index: 2,
       functionName: "addCultivation",
@@ -457,7 +484,7 @@ describe("runImportSteps", () => {
       cultivation({}, { status: "corrected", warnings: ["invalid_end_date"] }),
     ])
 
-    expect(await cultivationsOf(result.b_id_farm)).toHaveLength(1)
+    expect(await cultivationsOf(result.b_id_farms[0])).toHaveLength(1)
     expect(result.results[2].outcome).toBe("imported")
   })
 
@@ -469,8 +496,8 @@ describe("runImportSteps", () => {
       application(),
     ])
 
-    expect(await getFields(fdm, principal_id, result.b_id_farm)).toEqual([])
-    expect(await getFertilizers(fdm, principal_id, result.b_id_farm)).toEqual([])
+    expect(await getFields(fdm, principal_id, result.b_id_farms[0])).toEqual([])
+    expect(await getFertilizers(fdm, principal_id, result.b_id_farms[0])).toEqual([])
     expect(result.results.map((r) => [r.outcome, r.reason])).toEqual([
       ["imported", undefined],
       ["skipped", "invalid"],
@@ -518,12 +545,14 @@ describe("runImportSteps", () => {
     ])
 
     expect(result.results[2]).toMatchObject({ outcome: "skipped", reason: "missing_parent" })
-    expect(await cultivationsOf(result.b_id_farm)).toEqual([])
+    expect(await cultivationsOf(result.b_id_farms[0])).toEqual([])
   })
 
   it("should make the importing user the owner, so other users cannot see the farm", async () => {
     const user = await createTestUser(fdm)
-    const { b_id_farm } = await runImportSteps(fdm, user.principal_id, [farm()])
+    const {
+      b_id_farms: [b_id_farm],
+    } = await runImportSteps(fdm, user.principal_id, [farm()])
 
     expect((await getFarms(fdm, user.principal_id)).map((f) => f.b_id_farm)).toEqual([b_id_farm])
     expect((await getFarms(fdm, principal_id)).map((f) => f.b_id_farm)).not.toContain(b_id_farm)
