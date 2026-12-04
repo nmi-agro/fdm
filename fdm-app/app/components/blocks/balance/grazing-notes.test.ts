@@ -13,14 +13,13 @@ describe("getGrazingNotes", () => {
   const info = {
     incompleteRecords: [{ l_id_grazing: "g2", reason: "no_hours" as const }],
     flags: [
-      { l_id_grazing: "g1", b_id: "f1", code: "cec_missing" as const },
       { l_id_grazing: "g1", b_id: "f1", code: "p_content_missing" as const },
       { l_id_grazing: "g1", b_id: "f1", code: "removal_skipped_harvest" as const },
     ],
     grassCheckWarnings: [
       { l_id_grazing: "g1", b_id: "f1", grassIntakeKgDm: 3200.4, grassOnOfferKgDm: 2100 },
     ],
-    defaultsUsed: { years: [2025], herds: ["herd1"] },
+    defaultsUsed: { years: [2025] },
   }
   const texts = (notes: ReturnType<typeof getGrazingNotes>) =>
     notes?.attention.map((note) => note.text)
@@ -28,15 +27,13 @@ describe("getGrazingNotes", () => {
   it("should list the skipped grazings, the flags of the balance and the grass check", () => {
     const notes = getGrazingNotes(info, grazings, "nitrogen")
     expect(texts(notes)).toEqual([
-      // A note of the field (its soil analysis) comes first, without a grazing
-      "Geen CEC in de bodemanalyse: de ammoniakemissie uit beweiding is berekend met de landelijke emissiefactor. Vul de CEC aan bij de bodemanalyse.",
       "Beweiding vanaf 1 jun. 2025 telt niet mee: er zijn geen uren buiten ingevuld.",
       "Beweiding 1 – 10 mei 2025: op een dag van deze beweiding is ook een maaisnede van dit grasland geregistreerd. Om dubbeltelling te voorkomen telt op die dag alleen de maaisnede mee, niet de grasopname.",
       "Beweiding 1 – 10 mei 2025: de dieren aten meer gras (3.200 kg ds) dan er naar schatting stond (2.100 kg ds). Controleer het aantal dieren, de uren buiten en de beweide oppervlakte.",
     ])
     expect(notes?.skipped).toBe(1)
     // The pages to resolve them, each once in the order of the notes
-    expect(notes?.targets).toEqual(["soil", "grazing"])
+    expect(notes?.targets).toEqual(["grazing"])
     expect(notes?.basis).toBe(
       "De mest en de grasopname bij beweiding zijn berekend met landelijke kengetallen per diercategorie van het CBS (2025).",
     )
@@ -44,7 +41,6 @@ describe("getGrazingNotes", () => {
 
   it("should only show the flags and checks that matter for the balance", () => {
     const phosphate = getGrazingNotes(info, grazings, "phosphate")
-    expect(texts(phosphate)?.some((note) => note.includes("CEC"))).toBe(false)
     expect(texts(phosphate)?.some((note) => note.includes("fosfaatgehalte"))).toBe(true)
     expect(phosphate?.targets).toEqual(["grazing", "cultivation"])
     const organicMatter = getGrazingNotes(info, grazings, "organic-matter")
@@ -54,25 +50,6 @@ describe("getGrazingNotes", () => {
     expect(organicMatter?.basis).toBe(
       "De mest bij beweiding is berekend met landelijke kengetallen per diercategorie van het CBS (2025).",
     )
-  })
-
-  it("should show a note of the field once, also with several grazings", () => {
-    const notes = getGrazingNotes(
-      {
-        ...info,
-        incompleteRecords: [],
-        grassCheckWarnings: [],
-        flags: ["g1", "g2"].map((id) => ({
-          l_id_grazing: id,
-          b_id: "f1",
-          code: "cec_missing" as const,
-        })),
-      },
-      grazings,
-      "nitrogen",
-    )
-    expect(notes?.attention).toHaveLength(1)
-    expect(notes?.skipped).toBe(0)
   })
 
   it("should keep one note per grazing, also when two grazings have the same period", () => {

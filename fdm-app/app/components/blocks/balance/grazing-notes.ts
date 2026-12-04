@@ -75,25 +75,13 @@ const FLAGS: Record<
   string,
   { text: string; target?: GrazingNoteTarget; balances: GrazingNotesBalance[]; field?: boolean }
 > = {
-  cec_missing: {
-    text: "Geen CEC in de bodemanalyse: de ammoniakemissie uit beweiding is berekend met de landelijke emissiefactor. Vul de CEC aan bij de bodemanalyse.",
-    target: "soil",
-    balances: ["nitrogen"],
-    field: true,
-  },
-  cec_above_zero_point: {
-    text: "De CEC is zeer hoog (boven ca. 556 mmol+/kg), daarom is de ammoniakemissie uit beweiding op 0 gezet. Controleer of de CEC klopt.",
-    target: "soil",
-    balances: ["nitrogen"],
-    field: true,
-  },
   n_content_missing: {
-    text: "het stikstofgehalte van het gras is niet bekend, dus de grasopname telt niet mee. Vul het gehalte aan bij een oogst van het grasland",
+    text: "het grasland heeft geen standaardwaarde voor het stikstofgehalte van het gras, dus de grasopname telt niet mee. Controleer het gewas van het grasland",
     target: "cultivation",
     balances: ["nitrogen"],
   },
   p_content_missing: {
-    text: "het fosfaatgehalte van het gras is niet bekend, dus de grasopname telt niet mee. Vul het gehalte aan bij een oogst van het grasland",
+    text: "het grasland heeft geen standaardwaarde voor het fosfaatgehalte van het gras, dus de grasopname telt niet mee. Controleer het gewas van het grasland",
     target: "cultivation",
     balances: ["phosphate"],
   },
