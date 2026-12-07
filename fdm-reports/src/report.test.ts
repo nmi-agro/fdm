@@ -24,6 +24,7 @@ const {
   establishReport,
   getReportJsonSchema,
   getReportType,
+  isReportYear,
   removeReportWithFile,
 } = await import("./report")
 const { pruneFertilizerPlanInput, renderFertilizerPlanPdf } =
@@ -92,6 +93,17 @@ describe("getReportType and getReportJsonSchema", () => {
   })
 })
 
+describe("isReportYear", () => {
+  it("accepts the years from 2020 up to and including next year", () => {
+    const nextYear = new Date().getFullYear() + 1
+    expect(isReportYear(2020)).toBe(true)
+    expect(isReportYear(nextYear)).toBe(true)
+    expect(isReportYear(2019)).toBe(false)
+    expect(isReportYear(nextYear + 1)).toBe(false)
+    expect(isReportYear(2024.5)).toBe(false)
+  })
+})
+
 describe("establishReport", () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -142,6 +154,16 @@ describe("establishReport", () => {
       nmiApiKey: "key",
     })
   }, 30_000)
+
+  it("generates no report for a year outside the supported range", async () => {
+    const storage = createMemoryStorage()
+
+    await expect(establishReport({ ...input(storage), year: 2019 })).rejects.toThrow(
+      "No report can be generated for the year 2019",
+    )
+    expect(data.collectFertilizerPlanInput).not.toHaveBeenCalled()
+    expect(storage.keys()).toEqual([])
+  })
 
   it("saves nothing when the content does not match the schema of the type", async () => {
     data.computeFertilizerPlanData.mockResolvedValue({ ...planReport, fields: "not a list" })

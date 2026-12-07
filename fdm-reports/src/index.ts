@@ -34,6 +34,7 @@ export {
   establishReport,
   getReportJsonSchema,
   getReportType,
+  isReportYear,
   removeReportWithFile,
   reportTypes,
 } from "./report"
