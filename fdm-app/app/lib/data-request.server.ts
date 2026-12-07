@@ -4,6 +4,7 @@ import {
   type DataRequestNotification,
   fdmSchema,
   getCultivationsFromCatalogues,
+  getDataRequest,
   getDataRequestNotification,
   getPrincipal,
   getReport,
@@ -11,17 +12,21 @@ import {
   listDataRequestParticipants,
   listDataRequestsForFarm,
 } from "@nmi-agro/fdm-core"
+import { createTicket, updateTicketSubjectAndPriorityUnchecked } from "@nmi-agro/fdm-helpdesk"
 import { reportTypes } from "@nmi-agro/fdm-reports"
 import { data } from "react-router"
 import { dataWithWarning } from "remix-toast"
 import { z } from "zod"
 import type { DataRequestUpdateKind } from "~/components/blocks/email/data-request-update"
+import { buildApprovalTicket } from "~/components/blocks/data-requests/util"
+import { getReportTypeLabel } from "~/components/blocks/reports/util"
 import { auth } from "~/lib/auth.server"
 import { renderDataRequestUpdateEmail, sendEmail } from "~/lib/email.server"
 import { reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { formText } from "~/lib/form"
 import { getOrganizationForGroups } from "~/lib/organization-groups.server"
+import { assignNewTicket } from "~/lib/support.server"
 
 /**
  * The organization of a data request page, the role of the user in it and whether the platform
@@ -216,6 +221,31 @@ export async function parseDataRequestForm(formData: FormData): Promise<DataRequ
 }
 
 /**
+ * Reads the form of an approved data request, of which only the title and "only through the
+ * invitation link" change.
+ *
+ * @throws A toast response when the title is not valid; the action returns it as it is.
+ */
+export async function parseApprovedDataRequestForm(
+  formData: FormData,
+): Promise<Pick<DataRequestDefinition, "b_request_title" | "b_request_link_only">> {
+  const parsed = DefinitionSchema.pick({
+    b_request_title: true,
+    b_request_link_only: true,
+  }).safeParse({
+    b_request_title: formText(formData, "b_request_title"),
+    b_request_link_only: formText(formData, "b_request_link_only") === "true",
+  })
+  if (!parsed.success) {
+    throw await dataWithWarning(
+      null,
+      parsed.error.issues[0]?.message ?? "Controleer de gegevens van de uitvraag.",
+    )
+  }
+  return parsed.data
+}
+
+/**
  * The reports currently submitted to a data request, with their content, for the bulk download of
  * the organization. Reports generated before reports had a JSON rendition have `data: null`.
  *
@@ -247,20 +277,16 @@ export async function getSubmittedReportsForDownload(principal_id: string, b_id_
 
 /**
  * How many data requests ask for the attention of a farm: open requests it fits but has not
- * answered, and requests it takes part in that changed since it accepted them. Shown as a count at
- * "Rapporten"; a failure counts as none, so the sidebar never breaks on it.
+ * answered. Shown as a count at "Rapporten"; a failure counts as none, so the sidebar never breaks
+ * on it.
  */
 export async function countRequestsNeedingAttention(
   principal_id: string,
   b_id_farm: string,
 ): Promise<number> {
   try {
-    const { participating, open } = await listDataRequestsForFarm(fdm, principal_id, b_id_farm)
-    return (
-      open.length +
-      participating.filter((entry) => entry.participation?.active && entry.participation.changed)
-        .length
-    )
+    const { open } = await listDataRequestsForFarm(fdm, principal_id, b_id_farm)
+    return open.length
   } catch (error) {
     reportError(error, { scope: "loader" }, { b_id_farm })
     return 0
@@ -268,9 +294,49 @@ export async function countRequestsNeedingAttention(
 }
 
 /**
- * The farms to tell about a change to a data request, with the e-mail addresses of their owners.
- * Read it before deleting the request, then pass it to {@link notifyDataRequestFarms}. A failure
- * is reported, not thrown: the change itself goes ahead.
+ * Asks the platform operator to approve a data request: opens a helpdesk ticket for the admin who
+ * placed or changed it, with what the request asks, and assigns the ticket to an agent. The
+ * operator answers in the ticket. A failure is reported, not thrown: the request is saved either
+ * way and waits for approval.
+ *
+ * @param principal_id - The admin who placed or changed the request; the ticket is theirs.
+ * @param requesterName - The name of that admin, for the e-mail to the agent.
+ * @param b_id_request - The request, as it is now.
+ * @param resubmitted - Whether the request was changed after a rejection.
+ * @returns Whether the ticket was opened.
+ */
+export async function requestApproval(
+  principal_id: string,
+  requesterName: string,
+  organization: { id: string; name: string },
+  b_id_request: string,
+  resubmitted: boolean,
+): Promise<boolean> {
+  try {
+    const request = await getDataRequest(fdm, principal_id, b_id_request)
+    const labels = await getRequestLabels([request])
+    const { subject, body } = buildApprovalTicket(
+      request,
+      organization,
+      getReportTypeLabel(request.b_report_type),
+      labels,
+      resubmitted,
+    )
+    const ticket_id = await createTicket(fdm, principal_id, body)
+    await updateTicketSubjectAndPriorityUnchecked(fdm, ticket_id, subject)
+    await assignNewTicket(ticket_id, requesterName)
+    return true
+  } catch (error) {
+    reportError(error, { scope: "action" }, { b_id_request })
+    return false
+  }
+}
+
+/**
+ * The farms to tell about a data request that ends or is deleted, or about an ended participation,
+ * with the e-mail addresses of their owners. Read it before ending or deleting the request, then
+ * pass it to {@link notifyDataRequestFarms}. A failure is reported, not thrown: the change itself
+ * goes ahead.
  *
  * @param b_id_farm - Only this farm, when the organization ends its participation.
  */
@@ -288,7 +354,7 @@ export async function getDataRequestFarmsToNotify(
 }
 
 /**
- * E-mails the owners of the farms in a notification that the organization changed or deleted the
+ * E-mails the owners of the farms in a notification that the organization ended or deleted the
  * data request, or ended their participation. A message that cannot be sent is reported, not thrown.
  */
 export async function notifyDataRequestFarms(

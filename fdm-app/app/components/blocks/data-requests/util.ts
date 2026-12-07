@@ -86,14 +86,17 @@ export function formatShortDate(date: Date): string {
 }
 
 /**
- * Whether farms can still join a data request and submit reports: its end date of access has not
- * passed.
+ * Whether farms can still join a data request and submit reports: the platform operator approved
+ * it, the organization did not end it, and its end date of access has not passed.
  */
 export function isRequestOpen(
-  request: { b_request_access_end: Date | null },
+  request: { b_request_status: string; b_request_access_end: Date | null },
   now = new Date(),
 ): boolean {
-  return request.b_request_access_end === null || request.b_request_access_end > now
+  return (
+    request.b_request_status === "approved" &&
+    (request.b_request_access_end === null || request.b_request_access_end > now)
+  )
 }
 
 /** The years of a request as "2025, 2026". */
@@ -166,77 +169,66 @@ export function describeCriteria(
   return lines
 }
 
-/** The terms of a data request a farm agrees to when it takes part. */
-export type RequestTerms = {
-  b_report_type: string
-  b_request_years: number[]
-  b_request_deadline: Date | null
-  b_request_access_end: Date | null
-}
-
-/** One changed term: its label and the old and new value, in Dutch. */
-export type TermChange = { label: string; before: string; after: string }
-
-function sameDate(a: Date | null, b: Date | null): boolean {
-  return (a?.getTime() ?? null) === (b?.getTime() ?? null)
-}
+/** The helpdesk ticket keeps its subject to this many characters. */
+const MAX_TICKET_SUBJECT_LENGTH = 100
 
 /**
- * The terms that differ between two versions of a data request, such as the version a farm
- * accepted and the request as it is now ("Was" and "Wordt").
+ * The helpdesk ticket that asks the platform operator to approve a data request: a subject and a
+ * message with what the request asks. The KvK list is only counted, never listed, because it names
+ * businesses. The operator approves or rejects the request in the database, as the documentation
+ * of data requests describes, and answers the organization in the ticket.
  *
- * @param reportTypeLabel - Turns a report type into its Dutch name.
+ * @param reportTypeLabel - The Dutch name of the requested report type.
+ * @param labels - The names of cultivations and animal species, by code.
+ * @param resubmitted - Whether the organization changed the request after a rejection.
  */
-export function describeTermChanges(
-  before: RequestTerms,
-  after: RequestTerms,
-  reportTypeLabel: (b_report_type: string) => string,
-): TermChange[] {
-  const changes: TermChange[] = []
-  if (before.b_report_type !== after.b_report_type) {
-    changes.push({
-      label: "Rapport",
-      before: reportTypeLabel(before.b_report_type),
-      after: reportTypeLabel(after.b_report_type),
-    })
+export function buildApprovalTicket(
+  request: {
+    b_id_request: string
+    b_request_title: string
+    b_request_purpose: string
+    b_request_years: number[]
+    b_request_deadline: Date | null
+    b_request_access_end: Date | null
+    b_request_region: unknown
+    b_request_cultivations: string[] | null
+    b_request_croprotations: string[] | null
+    b_request_species: string[] | null
+    b_request_businessids: string[] | null
+    b_request_link_only: boolean
+  },
+  organization: { id: string; name: string },
+  reportTypeLabel: string,
+  labels: { cultivations: Record<string, string>; species: Record<string, string> },
+  resubmitted: boolean,
+): { subject: string; body: string } {
+  const subject = `Uitvraag ter goedkeuring: ${request.b_request_title}`
+  const lines = [
+    resubmitted
+      ? `${organization.name} heeft de uitvraag na afwijzing gewijzigd en opnieuw ter goedkeuring aangeboden.`
+      : `${organization.name} heeft een uitvraag geplaatst en vraagt om goedkeuring.`,
+    "",
+    `Titel: ${request.b_request_title}`,
+    `Doel: ${request.b_request_purpose}`,
+    `Rapport: ${reportTypeLabel}`,
+    `Jaren: ${formatYears(request.b_request_years)}`,
+    `Deadline: ${request.b_request_deadline ? formatShortDate(request.b_request_deadline) : "Geen"}`,
+    `Einde van de toegang: ${
+      request.b_request_access_end
+        ? formatShortDate(request.b_request_access_end)
+        : "Geen einddatum"
+    }`,
+    "Doelgroep:",
+    ...describeCriteria(request, labels).map((line) => `- ${line}`),
+    "",
+    `Organisatie: ${organization.name} (${organization.id})`,
+    `Uitvraag: ${request.b_id_request}`,
+  ]
+  return {
+    subject:
+      subject.length > MAX_TICKET_SUBJECT_LENGTH
+        ? `${subject.slice(0, MAX_TICKET_SUBJECT_LENGTH - 1)}…`
+        : subject,
+    body: lines.join("\n"),
   }
-  if (formatYears(before.b_request_years) !== formatYears(after.b_request_years)) {
-    changes.push({
-      label: "Jaren",
-      before: formatYears(before.b_request_years),
-      after: formatYears(after.b_request_years),
-    })
-  }
-  if (!sameDate(before.b_request_deadline, after.b_request_deadline)) {
-    const show = (date: Date | null) => (date ? formatShortDate(date) : "Geen")
-    changes.push({
-      label: "Deadline",
-      before: show(before.b_request_deadline),
-      after: show(after.b_request_deadline),
-    })
-  }
-  if (!sameDate(before.b_request_access_end, after.b_request_access_end)) {
-    const show = (date: Date | null) => (date ? formatShortDate(date) : "Geen einddatum")
-    changes.push({
-      label: "Einde van de toegang",
-      before: show(before.b_request_access_end),
-      after: show(after.b_request_access_end),
-    })
-  }
-  return changes
-}
-
-/**
- * Whether a change to a data request touches what taking part means for a farm: the report, the
- * years, the deadline, the end of access or the purpose. Farms that take part are told about such
- * a change; a new title or target group alone is not worth a message.
- */
-export function consentTermsChanged(
-  before: RequestTerms & { b_request_purpose: string },
-  after: RequestTerms & { b_request_purpose: string },
-): boolean {
-  return (
-    before.b_request_purpose.trim() !== after.b_request_purpose.trim() ||
-    describeTermChanges(before, after, (type) => type).length > 0
-  )
 }

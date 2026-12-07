@@ -1,11 +1,13 @@
 /**
  * Data requests ("uitvragen") from both sides: an admin of a verified organization places a
- * request (`organization.$slug.requests.*`), a farm finds it, joins and submits a report
+ * request (`organization.$slug.requests.*`), which opens a helpdesk ticket and waits for approval
+ * by the platform operator; a farm then finds it, joins and submits a report
  * (`farm.$b_id_farm.reports`, `farm.requests.$b_id_request`, `farm.$b_id_farm.requests.*`), and
- * the organization sees the farm and downloads the submitted report.
+ * the organization sees the farm, downloads the submitted report and ends the request.
  */
 import { addReport, createFdmAuth } from "@nmi-agro/fdm-core"
-import { sql } from "drizzle-orm"
+import { schemaHelpdesk } from "@nmi-agro/fdm-helpdesk"
+import { and, eq, like, sql } from "drizzle-orm"
 import { randomUUID } from "node:crypto"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { auth } from "~/lib/auth.server"
@@ -23,6 +25,10 @@ import {
   action as requestAction,
   loader as requestLoader,
 } from "~/routes/organization.$slug.requests.$b_id_request._index"
+import {
+  action as editRequestAction,
+  loader as editRequestLoader,
+} from "~/routes/organization.$slug.requests.$b_id_request.edit"
 import { loader as requestsLoader } from "~/routes/organization.$slug.requests._index"
 import {
   action as newRequestAction,
@@ -38,11 +44,51 @@ import {
 } from "../helpers"
 import { signInAs } from "../session"
 
-// The e-mails to farm owners are recorded instead of sent
+// The e-mails to farm owners and helpdesk agents are recorded instead of sent
 vi.mock("~/lib/email.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/email.server")>()),
   sendEmail: vi.fn(async () => {}),
+  sendHelpdeskNewMessageEmail: vi.fn(async () => {}),
 }))
+
+/** Approves a pending request, as the platform operator does with the documented SQL. */
+async function approve(id: string) {
+  await fdm.execute(
+    sql`UPDATE fdm.data_requests SET b_request_status = 'approved' WHERE b_id_request = ${id} AND b_request_status = 'pending'`,
+  )
+}
+
+/** Rejects a pending request with a reason, as the platform operator does. */
+async function reject(id: string, reason: string) {
+  await fdm.execute(
+    sql`UPDATE fdm.data_requests SET b_request_status = 'rejected', b_request_rejecting_reason = ${reason} WHERE b_id_request = ${id} AND b_request_status = 'pending'`,
+  )
+}
+
+/** The subjects of the approval tickets the admin opened for a request title. */
+async function approvalTickets(requester_id: string, title: string): Promise<string[]> {
+  const rows: { subject: string | null }[] = await fdm
+    .select({ subject: schemaHelpdesk.tickets.subject })
+    .from(schemaHelpdesk.tickets)
+    .where(
+      and(
+        eq(schemaHelpdesk.tickets.requester_id, requester_id),
+        like(schemaHelpdesk.tickets.subject, `Uitvraag ter goedkeuring: ${title}%`),
+      ),
+    )
+  return rows.map((row) => row.subject ?? "")
+}
+
+/** The fields of a complete request form. */
+function requestForm(title: string, year: number, extra: [string, string][] = []) {
+  return [
+    ["b_request_title", title],
+    ["b_request_purpose", "Monitoring van de bemesting."],
+    ["b_report_type", "fertilizer_plan"],
+    ["b_request_years", String(year)],
+    ...extra,
+  ] as [string, string][]
+}
 
 // These routes type their arguments with the generated route types
 const loaderArgs = (...args: Parameters<typeof baseLoaderArgs>) => baseLoaderArgs(...args) as never
@@ -128,7 +174,7 @@ describe("placing a data request", () => {
     expect(form.status).toBe(403)
   })
 
-  it("lets an admin of a verified organization place a request", async () => {
+  it("lets an admin of a verified organization place a request, which waits for approval", async () => {
     // Verified by the platform operator
     await fdm.execute(
       sql`UPDATE "fdm-authn"."organization" SET is_verified = true WHERE id = ${organization.id}`,
@@ -163,10 +209,32 @@ describe("placing a data request", () => {
     )
     // Quotes in the title are kept
     expect(data).toMatchObject({
-      request: { b_request_title: `Bemestingsplannen "Schoon Water" ${YEAR}` },
+      request: {
+        b_request_title: `Bemestingsplannen "Schoon Water" ${YEAR}`,
+        b_request_status: "pending",
+      },
       participants: [],
       invitationUrl: `${TEST_ORIGIN}/farm/requests/${b_id_request}`,
     })
+    // The platform operator gets a ticket to review it
+    await expect(
+      approvalTickets(admin.user.id, `Bemestingsplannen "Schoon Water" ${YEAR}`),
+    ).resolves.toHaveLength(1)
+  })
+
+  it("hides a pending request from farms", async () => {
+    signInAs(farmer.user)
+    const reports = await runRoute(() =>
+      farmReportsLoader(
+        loaderArgs(`/farm/${farmer.ids.farm}/reports`, { b_id_farm: farmer.ids.farm }),
+      ),
+    )
+    expect(
+      (reports.data as { dataRequests: { b_id_request: string }[] }).dataRequests.map(
+        (entry) => entry.b_id_request,
+      ),
+    ).not.toContain(b_id_request)
+    await approve(b_id_request)
   })
 
   it("refuses a form without years", async () => {
@@ -210,11 +278,15 @@ describe("taking part as a farm", () => {
   it("lets the farm owner decline the request, which then no longer counts as new", async () => {
     signInAs(farmer.user)
     const params = { b_id_farm: farmer.ids.farm, b_id_request }
+    // Approved requests of earlier test files are open to this farm too
+    const before = await countRequestsNeedingAttention(farmer.user.id, farmer.ids.farm)
     const declined = await runRoute(() =>
       farmRequestAction(actionArgs(farmRequestPath(), params, { intent: "decline" })),
     )
     expect(declined.status).toBe(200)
-    await expect(countRequestsNeedingAttention(farmer.user.id, farmer.ids.farm)).resolves.toBe(0)
+    await expect(countRequestsNeedingAttention(farmer.user.id, farmer.ids.farm)).resolves.toBe(
+      before - 1,
+    )
 
     const reports = await runRoute(() =>
       farmReportsLoader(
@@ -307,6 +379,121 @@ describe("taking part as a farm", () => {
   })
 })
 
+describe("approval, changes and ending a request", () => {
+  const title = `Rapporten na afwijzing ${randomUUID().slice(0, 8)}`
+  let rejected: string
+
+  it("offers a rejected request for approval again when the admin changes it", async () => {
+    signInAs(admin.user)
+    const placed = await runRoute(() =>
+      newRequestAction(
+        formArgs(
+          `${requestsPath()}/new`,
+          { slug: organization.slug },
+          requestForm(title, YEAR + 2),
+        ),
+      ),
+    )
+    rejected = placed.location?.match(/\/requests\/([^/]+)$/)?.[1] ?? ""
+    await reject(rejected, "Beschrijf het doel concreter.")
+
+    const params = { slug: organization.slug, b_id_request: rejected }
+    const page = await runRoute(() =>
+      requestLoader(loaderArgs(`${requestsPath()}/${rejected}`, params)),
+    )
+    expect(page.data).toMatchObject({
+      request: {
+        b_request_status: "rejected",
+        b_request_rejecting_reason: "Beschrijf het doel concreter.",
+      },
+    })
+
+    const changed = await runRoute(() =>
+      editRequestAction(
+        formArgs(`${requestsPath()}/${rejected}/edit`, params, requestForm(title, YEAR + 2)),
+      ),
+    )
+    expect(changed.status).toBe(302)
+    const after = await runRoute(() =>
+      requestLoader(loaderArgs(`${requestsPath()}/${rejected}`, params)),
+    )
+    expect(after.data).toMatchObject({
+      request: { b_request_status: "pending", b_request_rejecting_reason: null },
+    })
+    // A second ticket for the operator
+    await expect(approvalTickets(admin.user.id, title)).resolves.toHaveLength(2)
+  })
+
+  it("changes only the title and link-only of an approved request", async () => {
+    await approve(rejected)
+    signInAs(admin.user)
+    const params = { slug: organization.slug, b_id_request: rejected }
+    const form = await runRoute(() =>
+      editRequestLoader(loaderArgs(`${requestsPath()}/${rejected}/edit`, params)),
+    )
+    expect(form.status).toBe(200)
+
+    // Other years in the form are ignored: farms agreed to what the request asks
+    const changed = await runRoute(() =>
+      editRequestAction(
+        formArgs(
+          `${requestsPath()}/${rejected}/edit`,
+          params,
+          requestForm(`${title} (nieuw)`, YEAR + 3),
+        ),
+      ),
+    )
+    expect(changed.status).toBe(302)
+    const after = await runRoute(() =>
+      requestLoader(loaderArgs(`${requestsPath()}/${rejected}`, params)),
+    )
+    expect(after.data).toMatchObject({
+      request: {
+        b_request_title: `${title} (nieuw)`,
+        b_request_years: [YEAR + 2],
+        b_request_status: "approved",
+      },
+    })
+  })
+
+  it("ends a request: the farms that take part hear of it and can no longer submit", async () => {
+    signInAs(admin.user)
+    vi.mocked(sendEmail).mockClear()
+    const params = { slug: organization.slug, b_id_request }
+    const ended = await runRoute(() =>
+      requestAction(
+        actionArgs(`${requestsPath()}/${b_id_request}`, params, { intent: "end_request" }),
+      ),
+    )
+    expect(ended.status).toBe(200)
+    expect(vi.mocked(sendEmail).mock.calls.map(([email]) => [email.To, email.Tag])).toEqual([
+      [farmer.user.email, "data-request-closed"],
+    ])
+    // An ended request cannot change any more
+    const edit = await runRoute(() =>
+      editRequestLoader(loaderArgs(`${requestsPath()}/${b_id_request}/edit`, params)),
+    )
+    expect(edit.status).toBe(403)
+
+    signInAs(farmer.user)
+    const farmParams = { b_id_farm: farmer.ids.farm, b_id_request }
+    const farmPath = `/farm/${farmer.ids.farm}/requests/${b_id_request}`
+    const { data } = await runRoute(() => farmRequestLoader(loaderArgs(farmPath, farmParams)))
+    expect(data).toMatchObject({
+      request: { b_request_status: "ended" },
+      participation: { active: false },
+      years: [{ year: YEAR, submitted: { b_id_report } }],
+    })
+    const submit = await runRoute(() =>
+      farmRequestAction(
+        actionArgs(farmPath, farmParams, { intent: "submit", year: String(YEAR), b_id_report }),
+      ),
+    )
+    // Refused by fdm-core; the page offers no submit buttons for an ended request
+    expect(submit.status).not.toBe(200)
+  })
+})
+
 describe("a request only through the link, and deleting a request", () => {
   const listedRequests = async () => {
     signInAs(farmer.user)
@@ -335,6 +522,7 @@ describe("a request only through the link, and deleting a request", () => {
     )
     expect(placed.status).toBe(302)
     const linkOnly = placed.location?.match(/\/requests\/([^/]+)$/)?.[1] ?? ""
+    await approve(linkOnly)
 
     expect(await listedRequests()).not.toContain(linkOnly)
     const invitation = await runRoute(() =>

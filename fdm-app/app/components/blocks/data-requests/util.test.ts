@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest"
-import {
-  consentTermsChanged,
-  describeCriteria,
-  describeTermChanges,
-  isRequestOpen,
-  toRegionGeometry,
-} from "./util"
+import { getRequestStage } from "./approval-status"
+import { buildApprovalTicket, describeCriteria, isRequestOpen, toRegionGeometry } from "./util"
 
 const ring = [
   [5.6, 51.9],
@@ -117,68 +112,83 @@ describe("describeCriteria", () => {
 })
 
 describe("isRequestOpen", () => {
-  it("is open until the end date of access", () => {
-    const now = new Date("2026-06-01")
-    expect(isRequestOpen({ b_request_access_end: null }, now)).toBe(true)
-    expect(isRequestOpen({ b_request_access_end: new Date("2026-07-01") }, now)).toBe(true)
-    expect(isRequestOpen({ b_request_access_end: new Date("2026-05-01") }, now)).toBe(false)
-  })
-})
+  const now = new Date("2026-06-01")
 
-describe("describeTermChanges", () => {
-  const terms = {
-    b_report_type: "fertilizer_plan",
-    b_request_years: [2025, 2026],
-    b_request_deadline: new Date(2026, 3, 1),
-    b_request_access_end: null,
-  }
-  const label = (type: string) => (type === "fertilizer_plan" ? "Bemestingsplan" : type)
-
-  it("lists nothing when the terms are the same, in any order of years", () => {
-    expect(describeTermChanges(terms, { ...terms, b_request_years: [2026, 2025] }, label)).toEqual(
-      [],
+  it("is open once approved, until the end date of access", () => {
+    const approved = { b_request_status: "approved" }
+    expect(isRequestOpen({ ...approved, b_request_access_end: null }, now)).toBe(true)
+    expect(isRequestOpen({ ...approved, b_request_access_end: new Date("2026-07-01") }, now)).toBe(
+      true,
     )
-  })
-
-  it("lists each changed term with its old and new value", () => {
-    expect(
-      describeTermChanges(
-        terms,
-        {
-          ...terms,
-          b_request_years: [2026],
-          b_request_deadline: null,
-          b_request_access_end: new Date(2027, 0, 1),
-        },
-        label,
-      ),
-    ).toEqual([
-      { label: "Jaren", before: "2025, 2026", after: "2026" },
-      { label: "Deadline", before: "1 apr. 2026", after: "Geen" },
-      { label: "Einde van de toegang", before: "Geen einddatum", after: "1 jan. 2027" },
-    ])
-  })
-})
-
-describe("consentTermsChanged", () => {
-  const request = {
-    b_request_purpose: "Monitoring",
-    b_report_type: "fertilizer_plan",
-    b_request_years: [2026],
-    b_request_deadline: null,
-    b_request_access_end: null,
-  }
-
-  it("ignores a change that does not touch the terms or the purpose", () => {
-    expect(consentTermsChanged(request, { ...request, b_request_purpose: " Monitoring " })).toBe(
+    expect(isRequestOpen({ ...approved, b_request_access_end: new Date("2026-05-01") }, now)).toBe(
       false,
     )
   })
 
-  it("notices a new purpose or a later end of access", () => {
-    expect(consentTermsChanged(request, { ...request, b_request_purpose: "Onderzoek" })).toBe(true)
+  it("is not open while it waits for approval, after a rejection or once ended", () => {
+    for (const b_request_status of ["pending", "rejected", "ended"]) {
+      expect(isRequestOpen({ b_request_status, b_request_access_end: null }, now)).toBe(false)
+    }
+  })
+})
+
+describe("getRequestStage", () => {
+  const now = new Date("2026-06-01")
+
+  it("tells an open request from one whose access ended", () => {
+    const approved = { b_request_status: "approved" }
+    expect(getRequestStage({ ...approved, b_request_access_end: null }, now)).toBe("open")
     expect(
-      consentTermsChanged(request, { ...request, b_request_access_end: new Date(2027, 0, 1) }),
-    ).toBe(true)
+      getRequestStage({ ...approved, b_request_access_end: new Date("2026-05-01") }, now),
+    ).toBe("closed")
+    expect(getRequestStage({ b_request_status: "ended", b_request_access_end: null }, now)).toBe(
+      "ended",
+    )
+    expect(getRequestStage({ b_request_status: "pending", b_request_access_end: null }, now)).toBe(
+      "pending",
+    )
+  })
+})
+
+describe("buildApprovalTicket", () => {
+  const request = {
+    b_id_request: "req1",
+    b_request_title: "Bemestingsplannen",
+    b_request_purpose: "Monitoring",
+    b_request_years: [2026, 2025],
+    b_request_deadline: new Date(2027, 2, 1),
+    b_request_access_end: null,
+    b_request_region: null,
+    b_request_cultivations: null,
+    b_request_croprotations: null,
+    b_request_species: null,
+    b_request_businessids: ["12345678", "87654321"],
+    b_request_link_only: false,
+  }
+  const organization = { id: "org1", name: "Waterschap Test" }
+  const labels = { cultivations: {}, species: {} }
+
+  it("names the request in the subject and lists what it asks, without the KvK numbers", () => {
+    const ticket = buildApprovalTicket(request, organization, "Bemestingsplan", labels, false)
+    expect(ticket.subject).toBe("Uitvraag ter goedkeuring: Bemestingsplannen")
+    expect(ticket.body).toContain("Waterschap Test heeft een uitvraag geplaatst")
+    expect(ticket.body).toContain("Rapport: Bemestingsplan")
+    expect(ticket.body).toContain("Jaren: 2025, 2026")
+    expect(ticket.body).toContain("Deadline: 1 mrt. 2027")
+    expect(ticket.body).toContain("Bedrijven met een van 2 KvK-nummers")
+    expect(ticket.body).toContain("Uitvraag: req1")
+    expect(ticket.body).not.toContain("12345678")
+  })
+
+  it("says when the request is offered again after a rejection, and keeps the subject short", () => {
+    const ticket = buildApprovalTicket(
+      { ...request, b_request_title: "x".repeat(200) },
+      organization,
+      "Bemestingsplan",
+      labels,
+      true,
+    )
+    expect(ticket.body).toContain("na afwijzing gewijzigd en opnieuw ter goedkeuring aangeboden")
+    expect(ticket.subject.length).toBeLessThanOrEqual(100)
   })
 })

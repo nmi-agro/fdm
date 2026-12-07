@@ -427,7 +427,7 @@ export async function renderReportSharedEmail(
 
 /**
  * Renders the e-mail to an owner of a farm about a data request the farm takes part in: the
- * organization changed or deleted it, or ended the participation of the farm.
+ * organization ended or deleted it, or ended the participation of the farm.
  *
  * @param targetEmail - An owner of the farm.
  * @param kind - What happened.
@@ -464,7 +464,7 @@ export async function renderDataRequestUpdateEmail(
     { pretty: true },
   )
   const subjects: Record<DataRequestUpdateKind, string> = {
-    changed: `${notification.organization_name} heeft de uitvraag "${notification.b_request_title}" gewijzigd`,
+    closed: `${notification.organization_name} heeft de uitvraag "${notification.b_request_title}" beëindigd`,
     removed: `${notification.organization_name} heeft de uitvraag "${notification.b_request_title}" verwijderd`,
     ended: `Deelname van ${farmName} aan "${notification.b_request_title}" beëindigd`,
   }

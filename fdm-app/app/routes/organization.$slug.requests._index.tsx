@@ -2,8 +2,12 @@ import { listDataRequestParticipants, listDataRequests } from "@nmi-agro/fdm-cor
 import { LifeBuoy, Pencil, Plus } from "lucide-react"
 import { Link, NavLink, useLoaderData } from "react-router"
 import type { HelpHandle } from "~/lib/manual/help-targets"
+import {
+  getRequestStage,
+  RequestStageBadge,
+} from "~/components/blocks/data-requests/approval-status"
 import { RemoveRequestDialog } from "~/components/blocks/data-requests/remove-request-dialog"
-import { formatShortDate, formatYears, isRequestOpen } from "~/components/blocks/data-requests/util"
+import { formatShortDate, formatYears } from "~/components/blocks/data-requests/util"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { VerifiedMark } from "~/components/blocks/organization/organization-name"
 import { getReportTypeLabel } from "~/components/blocks/reports/util"
@@ -93,7 +97,7 @@ export default function OrganizationDataRequests() {
     <div>
       <FarmTitle
         title={`Uitvragen van ${organization.name}`}
-        description="Met een uitvraag vraagt u bedrijven om een rapport. Een bedrijf beslist zelf of het deelneemt en welk rapport het indient; uw organisatie krijgt geen toegang tot het bedrijf."
+        description="Met een uitvraag vraagt u bedrijven om een rapport. Elke uitvraag wordt eerst goedgekeurd. Een bedrijf beslist zelf of het deelneemt en welk rapport het indient; uw organisatie krijgt geen toegang tot het bedrijf."
         action={
           canCreate
             ? {
@@ -201,16 +205,12 @@ export default function OrganizationDataRequests() {
                       </TableCell>
                       <TableCell className="text-end tabular-nums">{request.reports}</TableCell>
                       <TableCell>
-                        {isRequestOpen(request) ? (
-                          <Badge variant="outline">Open</Badge>
-                        ) : (
-                          <span className="text-muted-foreground text-sm">Gesloten</span>
-                        )}
+                        <RequestStageBadge stage={getRequestStage(request)} />
                       </TableCell>
                       {organization.isAdmin && (
                         <TableCell>
                           <div className="flex items-center justify-end gap-1">
-                            {canCreate && isRequestOpen(request) && (
+                            {canCreate && request.b_request_status !== "ended" && (
                               <Tooltip>
                                 <TooltipTrigger
                                   render={

@@ -57,8 +57,8 @@ function toLabels(options: Option[]): Record<string, string> {
 
 /**
  * The form of a new or changed data request ("uitvraag"): what is asked, why, until when, and which
- * farms it is meant for. Next to it, on wide screens, a preview shows what farms will see. Changing
- * a request makes a new version that farms accept again.
+ * farms it is meant for. Next to it, on wide screens, a preview shows what farms will see. Only a
+ * request that is not approved yet changes here; an approved one uses `ApprovedRequestForm`.
  */
 export function DataRequestForm({
   request,
@@ -340,7 +340,13 @@ export function DataRequestForm({
           </Button>
           <Button type="submit" disabled={isSubmitting || years.length === 0}>
             {isSubmitting && <Spinner />}
-            <span>{request ? "Wijziging opslaan" : "Uitvraag plaatsen"}</span>
+            <span>
+              {!request
+                ? "Uitvraag plaatsen"
+                : request.b_request_status === "rejected"
+                  ? "Opslaan en opnieuw aanbieden"
+                  : "Wijziging opslaan"}
+            </span>
           </Button>
         </div>
       </div>

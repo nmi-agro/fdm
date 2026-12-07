@@ -1,19 +1,25 @@
 import {
   type DataRequestParticipant,
+  endDataRequest,
   fdmSchema,
   getDataRequest,
   leaveDataRequest,
   listDataRequestParticipants,
   removeDataRequest,
 } from "@nmi-agro/fdm-core"
-import { Braces, Pencil } from "lucide-react"
+import { Braces, CircleStop, Pencil } from "lucide-react"
 import { data, Link, NavLink, useFetcher, useLoaderData } from "react-router"
 import { dataWithSuccess, redirectWithSuccess } from "remix-toast"
 import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
+import {
+  ApprovalAlert,
+  getRequestStage,
+  RequestStageBadge,
+} from "~/components/blocks/data-requests/approval-status"
 import { RemoveRequestDialog } from "~/components/blocks/data-requests/remove-request-dialog"
 import { RequestSummary } from "~/components/blocks/data-requests/request-summary"
-import { formatShortDate, isRequestOpen } from "~/components/blocks/data-requests/util"
+import { formatShortDate } from "~/components/blocks/data-requests/util"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { getReceivedReportStatus } from "~/components/blocks/reports/util"
 import { CopyButton } from "~/components/custom/copy-button"
@@ -112,6 +118,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
 const ActionSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("end_participation"), b_id_farm: z.string().min(1) }),
+  z.object({ intent: z.literal("end_request") }),
   z.object({ intent: z.literal("remove_request") }),
 ])
 
@@ -138,6 +145,19 @@ export async function action({ request, params }: Route.ActionArgs) {
         "De uitvraag is verwijderd. De deelnemende bedrijven krijgen hiervan een e-mail.",
       )
     }
+    if (formValues.intent === "end_request") {
+      // Read before ending: afterwards no farm takes part any more
+      const notification = await getDataRequestFarmsToNotify(
+        session.principal_id,
+        params.b_id_request,
+      )
+      await endDataRequest(fdm, session.principal_id, params.b_id_request)
+      await notifyDataRequestFarms(notification, "closed")
+      return dataWithSuccess(
+        null,
+        "De uitvraag is beëindigd. De deelnemende bedrijven krijgen hiervan een e-mail. Ingediende rapporten blijven gedeeld tot het bedrijf ze intrekt of de toegang eindigt.",
+      )
+    }
     await leaveDataRequest(fdm, session.principal_id, params.b_id_request, formValues.b_id_farm)
     await notifyDataRequestFarms(
       await getDataRequestFarmsToNotify(
@@ -161,7 +181,8 @@ export default function OrganizationDataRequest() {
   const { organization, request, participants, labels, reasonOptions, invitationUrl } =
     useLoaderData<typeof loader>()
   const canEdit = organization.isAdmin && organization.isVerified
-  const open = isRequestOpen(request)
+  const stage = getRequestStage(request)
+  const open = stage === "open"
   const hasSubmissions = participants.some((participant) =>
     participant.submissions.some((submission) => submission.b_unsharing_reason === null),
   )
@@ -171,10 +192,11 @@ export default function OrganizationDataRequest() {
       <FarmTitle
         title={request.b_request_title}
         wrapTitle
-        description={`Uitvraag van ${organization.name}, versie ${request.b_request_version} van ${formatShortDate(request.b_version_date)}.`}
+        description={`Uitvraag van ${organization.name}, geplaatst op ${formatShortDate(request.created)}.`}
         rightNode={
           <div className="flex flex-wrap items-center gap-2">
-            {canEdit && open && (
+            <RequestStageBadge stage={stage} />
+            {canEdit && stage !== "ended" && (
               <Button
                 variant="outline"
                 nativeButton={false}
@@ -188,16 +210,35 @@ export default function OrganizationDataRequest() {
                 <span>Wijzigen</span>
               </Button>
             )}
+            {organization.isAdmin && open && (
+              <EndRequestButton
+                title={request.b_request_title}
+                activeFarms={
+                  participants.filter((participant) => participant.participation.active).length
+                }
+              />
+            )}
             {organization.isAdmin && (
               <RemoveRequestDialog
                 slug={organization.slug}
                 b_id_request={request.b_id_request}
                 title={request.b_request_title}
+                canEnd={open}
               />
             )}
           </div>
         }
       />
+      {(stage === "pending" || stage === "rejected") && (
+        <div className="px-4 pb-6 md:px-8">
+          <ApprovalAlert
+            stage={stage}
+            reason={request.b_request_rejecting_reason}
+            canEdit={canEdit}
+            editTo={`/organization/${organization.slug}/requests/${request.b_id_request}/edit`}
+          />
+        </div>
+      )}
       {/* The link and the farms that take part come first: that is the work on this page; what
           the request asks is there to look up */}
       <div className="grid gap-6 px-4 pb-6 md:px-8 md:pb-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
@@ -206,9 +247,16 @@ export default function OrganizationDataRequest() {
             <CardHeader>
               <CardTitle>Uitnodigingslink</CardTitle>
               <CardDescription>
-                {open
-                  ? "Stuur deze link naar de bedrijven. Een bedrijf dat bij de doelgroep hoort, ziet de uitvraag ook zelf bij zijn rapporten."
-                  : "De toegang is geëindigd: bedrijven kunnen niet meer deelnemen."}
+                {
+                  {
+                    open: "Stuur deze link naar de bedrijven. Een bedrijf dat bij de doelgroep hoort, ziet de uitvraag ook zelf bij zijn rapporten.",
+                    pending: "De link komt beschikbaar zodra de uitvraag is goedgekeurd.",
+                    rejected: "De link komt beschikbaar zodra de uitvraag is goedgekeurd.",
+                    closed:
+                      "De toegang is geëindigd: bedrijven kunnen niet meer deelnemen en uw organisatie opent de ingediende rapporten niet meer.",
+                    ended: "De uitvraag is beëindigd: bedrijven kunnen niet meer deelnemen.",
+                  }[stage]
+                }
               </CardDescription>
             </CardHeader>
             {open && (
@@ -307,14 +355,7 @@ function ParticipantsTable({
               </TableCell>
               <TableCell className="text-sm">
                 {participant.participation.active ? (
-                  <span className="flex flex-col">
-                    <span>Sinds {formatShortDate(participant.participation.b_request_joined)}</span>
-                    {participant.participation.changed && (
-                      <span className="text-muted-foreground">
-                        Werkt met versie {participant.participation.b_request_version}
-                      </span>
-                    )}
-                  </span>
+                  <span>Sinds {formatShortDate(participant.participation.b_request_joined)}</span>
                 ) : (
                   <span className="text-muted-foreground">
                     {`Beëindigd${
@@ -367,6 +408,51 @@ function ParticipantsTable({
         </TableBody>
       </Table>
     </div>
+  )
+}
+
+/**
+ * "Beëindigen" for an open request, confirmed first because the farms that take part are told by
+ * e-mail and it cannot be undone.
+ */
+function EndRequestButton({ title, activeFarms }: { title: string; activeFarms: number }) {
+  const fetcher = useFetcher()
+  const isSubmitting = fetcher.state !== "idle"
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger
+        render={
+          <Button type="button" variant="outline" disabled={isSubmitting}>
+            {isSubmitting ? <Spinner /> : <CircleStop aria-hidden="true" />}
+            <span>Beëindigen</span>
+          </Button>
+        }
+      />
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{`Uitvraag "${title}" beëindigen?`}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {`Bedrijven kunnen daarna niet meer deelnemen of rapporten indienen. ${
+              activeFarms === 0
+                ? "Er nemen nog geen bedrijven deel."
+                : activeFarms === 1
+                  ? "De eigenaren van het deelnemende bedrijf krijgen een e-mail."
+                  : `De eigenaren van de ${activeFarms} deelnemende bedrijven krijgen een e-mail.`
+            } Ingediende rapporten blijven gedeeld tot het bedrijf ze intrekt of de toegang eindigt. Dit kunt u niet ongedaan maken.`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={isSubmitting}>Annuleren</AlertDialogCancel>
+          <fetcher.Form method="post">
+            <input type="hidden" name="intent" value="end_request" />
+            <Button type="submit" variant="destructive" disabled={isSubmitting} className="w-full">
+              {isSubmitting && <Spinner />}
+              <span>Uitvraag beëindigen</span>
+            </Button>
+          </fetcher.Form>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 

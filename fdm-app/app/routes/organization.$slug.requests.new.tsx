@@ -1,6 +1,6 @@
 import { createDataRequest } from "@nmi-agro/fdm-core"
 import { useLoaderData } from "react-router"
-import { redirectWithSuccess } from "remix-toast"
+import { redirectWithSuccess, redirectWithWarning } from "remix-toast"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { DataRequestForm } from "~/components/blocks/data-requests/request-form"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
@@ -13,6 +13,7 @@ import {
   getRequestableReportTypes,
   getSpeciesOptions,
   parseDataRequestForm,
+  requestApproval,
 } from "~/lib/data-request.server"
 import { handleActionError, handleLoaderError, isToastResponse } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
@@ -59,9 +60,23 @@ export async function action({ request, params }: Route.ActionArgs) {
       organization.id,
       definition,
     )
+    const to = `/organization/${organization.slug}/requests/${b_id_request}`
+    const asked = await requestApproval(
+      session.principal_id,
+      session.user.displayUsername ?? session.user.name ?? "Een gebruiker",
+      organization,
+      b_id_request,
+      false,
+    )
+    if (!asked) {
+      return redirectWithWarning(
+        to,
+        "De uitvraag is opgeslagen, maar het verzoek om goedkeuring is niet verstuurd. Neem contact op via Ondersteuning.",
+      )
+    }
     return redirectWithSuccess(
-      `/organization/${organization.slug}/requests/${b_id_request}`,
-      "De uitvraag is geplaatst. Deel de uitnodigingslink met de bedrijven.",
+      to,
+      "De uitvraag wacht op goedkeuring. U hoort via Ondersteuning wanneer bedrijven haar kunnen zien.",
     )
   } catch (error) {
     if (isToastResponse(error)) return error
@@ -77,7 +92,7 @@ export default function NewDataRequest() {
     <div>
       <FarmTitle
         title="Nieuwe uitvraag"
-        description="Vraag bedrijven om een rapport. Bedrijven die bij de doelgroep horen, zien de uitvraag bij hun rapporten en kunnen deelnemen."
+        description="Vraag bedrijven om een rapport. Na goedkeuring zien bedrijven die bij de doelgroep horen de uitvraag bij hun rapporten en kunnen ze deelnemen."
       />
       <div className="px-4 pb-6 md:px-8 md:pb-8">
         <div className="max-w-3xl xl:max-w-6xl">

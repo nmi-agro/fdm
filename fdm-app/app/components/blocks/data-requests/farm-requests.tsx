@@ -12,6 +12,8 @@ export type FarmDataRequest = {
   b_report_type: string
   b_request_years: number[]
   b_request_deadline: Date | null
+  /** `ended` when the organization ended the request. */
+  b_request_status: string
   organization: DataRequestOrganization
   participation: DataRequestParticipation | null
   /** When the farm said it does not take part, or `null`. */
@@ -22,19 +24,23 @@ export type FarmDataRequest = {
 function ParticipationStatus({
   participation,
   declined,
+  ended,
 }: {
   participation: DataRequestParticipation | null
   declined: boolean
+  /** The organization ended the request. */
+  ended: boolean
 }) {
   if (!participation && declined) {
     return <span className="text-muted-foreground text-sm">U neemt niet deel</span>
   }
-  // The two states that ask the farm to act share one quiet emphasis
   if (!participation) return <Badge variant="secondary">Nieuw</Badge>
+  if (ended && !participation.b_request_leaved) {
+    return <span className="text-muted-foreground text-sm">Uitvraag beëindigd</span>
+  }
   if (!participation.active) {
     return <span className="text-muted-foreground text-sm">Deelname beëindigd</span>
   }
-  if (participation.changed) return <Badge variant="secondary">Gewijzigd</Badge>
   return <Badge variant="outline">U neemt deel</Badge>
 }
 
@@ -105,6 +111,7 @@ export function FarmDataRequests({
                 <ParticipationStatus
                   participation={request.participation}
                   declined={request.b_request_declined !== null}
+                  ended={request.b_request_status === "ended"}
                 />
               </span>
               <ChevronRight className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden="true" />

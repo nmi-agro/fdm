@@ -1,6 +1,5 @@
 import {
   checkPermission,
-  type DataRequestForFarm,
   declineDataRequest,
   getDataRequestForFarm,
   getFarm,
@@ -13,24 +12,17 @@ import {
   withdrawReport,
 } from "@nmi-agro/fdm-core"
 import { createReportStatusChecker, establishReport } from "@nmi-agro/fdm-reports"
-import { AlertCircle } from "lucide-react"
 import { data, Link, NavLink, useFetcher, useLoaderData } from "react-router"
 import { dataWithError, dataWithSuccess } from "remix-toast"
 import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { RequestOrganization } from "~/components/blocks/data-requests/farm-requests"
 import { RequestSummary } from "~/components/blocks/data-requests/request-summary"
-import {
-  describeTermChanges,
-  formatShortDate,
-  isRequestOpen,
-  type TermChange,
-} from "~/components/blocks/data-requests/util"
+import { formatShortDate, isRequestOpen } from "~/components/blocks/data-requests/util"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
 import { getReportTypeLabel, REPORT_TYPE_CONTENTS } from "~/components/blocks/reports/util"
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { BreadcrumbItem, BreadcrumbLink, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
@@ -61,23 +53,12 @@ export const meta: Route.MetaFunction = ({ loaderData }) => {
   ]
 }
 
-/**
- * The report type and years the farm submits under: those of the version it accepted while it
- * takes part (a change applies once it accepts it), otherwise those of the request as it is now.
- */
-function submitTerms(entry: DataRequestForFarm): {
-  b_report_type: string
-  b_request_years: number[]
-} {
-  return entry.participation?.active ? entry.participation.accepted : entry.request
-}
-
 export async function loader({ request, params }: Route.LoaderArgs) {
   try {
     const { b_id_farm, b_id_request } = params
     const session = await getSession(request)
     const entry = await getDataRequestForFarm(fdm, session.principal_id, b_id_request, b_id_farm)
-    const terms = submitTerms(entry)
+    const terms = entry.request
     const [farm, farms, reports, sharings, labels, farmSharePermission, farmWritePermission] =
       await Promise.all([
         getFarm(fdm, session.principal_id, b_id_farm),
@@ -204,9 +185,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       await joinDataRequest(fdm, session.principal_id, b_id_request, b_id_farm)
       return dataWithSuccess(
         null,
-        entry.participation?.active
-          ? "U werkt nu met de gewijzigde uitvraag."
-          : `Uw bedrijf neemt deel. ${entry.organization.name} ziet nu de naam van uw bedrijf, en de rapporten die u indient.`,
+        `Uw bedrijf neemt deel. ${entry.organization.name} ziet nu de naam van uw bedrijf, en de rapporten die u indient.`,
       )
     }
 
@@ -237,7 +216,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
 
     if (formValues.intent === "submit") {
-      const terms = submitTerms(entry)
+      const terms = entry.request
       if (!terms.b_request_years.includes(formValues.year)) {
         return dataWithError(null, "De uitvraag vraagt geen rapport van dit jaar.")
       }
@@ -294,6 +273,10 @@ export default function FarmDataRequestPage() {
   const { b_id_farm, farmOptions, request, organization, participation } = loaderData
   const active = participation?.active ?? false
   const open = isRequestOpen(request)
+  const ended = request.b_request_status === "ended"
+  // A farm that took part until the organization ended the request still sees what it submitted
+  const showSubmissions =
+    active || (ended && participation !== null && !participation.b_request_leaved)
 
   return (
     <>
@@ -316,14 +299,6 @@ export default function FarmDataRequestPage() {
         />
         {/* Aligned with the title above */}
         <div className="space-y-6 px-4 pb-6 md:px-8 md:pb-8">
-          {/* A change waiting to be accepted leads, above what the request asks */}
-          {participation?.changed && active && (
-            <ChangedAlert
-              changes={describeTermChanges(participation.accepted, request, getReportTypeLabel)}
-              isOwner={loaderData.farmSharePermission}
-              missedCriteria={loaderData.fits ? null : loaderData.missedCriteria}
-            />
-          )}
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
             <Card>
               <CardHeader>
@@ -343,16 +318,21 @@ export default function FarmDataRequestPage() {
               </CardContent>
             </Card>
             <div className="space-y-6">
-              {active && participation ? (
+              {showSubmissions && participation ? (
                 <SubmissionsCard
                   b_id_farm={b_id_farm}
                   years={loaderData.years}
                   joined={participation.b_request_joined}
-                  canSubmit={loaderData.farmSharePermission && open}
+                  canSubmit={loaderData.farmSharePermission && open && active}
+                  // After the organization ends the request, submitted reports stay shared until
+                  // the farm withdraws them, so withdrawing stays possible here
+                  canWithdraw={loaderData.farmSharePermission && (open || ended)}
                   closedReason={
-                    loaderData.farmSharePermission
-                      ? "De uitvraag is gesloten: u kunt niets meer indienen."
-                      : "Alleen de eigenaar van het bedrijf dient rapporten in of trekt ze in."
+                    !loaderData.farmSharePermission
+                      ? "Alleen de eigenaar van het bedrijf dient rapporten in of trekt ze in."
+                      : ended
+                        ? `${organization.name} heeft de uitvraag beëindigd: u kunt niets meer indienen. Ingediende rapporten blijven gedeeld tot u ze intrekt of de toegang eindigt.`
+                        : "De uitvraag is gesloten: u kunt niets meer indienen."
                   }
                   canGenerate={loaderData.canGenerate}
                   b_report_type={loaderData.submitReportType}
@@ -362,6 +342,7 @@ export default function FarmDataRequestPage() {
                   organizationName={organization.name}
                   isOwner={loaderData.farmSharePermission}
                   open={open}
+                  ended={ended}
                   missedCriteria={loaderData.fits ? null : loaderData.missedCriteria}
                   leaved={participation?.b_request_leaved ?? null}
                   declined={participation ? null : loaderData.declined}
@@ -415,86 +396,11 @@ function notFitting(missedCriteria: string[]): string {
     : "Uw bedrijf hoort niet bij de doelgroep van deze uitvraag."
 }
 
-/**
- * A request that changed since the farm accepted it: what changed in the terms ("Was" and
- * "Wordt"), and accepting the change, or why the farm cannot.
- */
-function ChangedAlert({
-  changes,
-  isOwner,
-  missedCriteria,
-}: {
-  changes: TermChange[]
-  isOwner: boolean
-  /** Why the farm no longer fits after the change; `null` when it fits. */
-  missedCriteria: string[] | null
-}) {
-  return (
-    <Alert className="border-amber-200 bg-amber-50 text-amber-900">
-      <AlertCircle className="h-4 w-4 text-amber-900!" />
-      <AlertTitle>De uitvraag is gewijzigd</AlertTitle>
-      <AlertDescription className="space-y-3">
-        {changes.length > 0 ? (
-          // On a phone each change stacks, with "Was" and "Wordt" in the text instead of columns
-          <table className="w-full text-left text-sm max-sm:block">
-            <caption className="sr-only">Wat er is gewijzigd</caption>
-            <thead className="max-sm:hidden">
-              <tr className="text-amber-900/80">
-                <th scope="col" className="py-1 pr-3 font-medium">
-                  <span className="sr-only">Onderdeel</span>
-                </th>
-                <th scope="col" className="py-1 pr-3 font-medium">
-                  Was
-                </th>
-                <th scope="col" className="py-1 font-medium">
-                  Wordt
-                </th>
-              </tr>
-            </thead>
-            <tbody className="max-sm:block">
-              {changes.map((change) => (
-                <tr
-                  key={change.label}
-                  className="border-t border-amber-200 align-top max-sm:block max-sm:space-y-0.5 max-sm:py-2"
-                >
-                  <th scope="row" className="py-1.5 pr-3 font-medium max-sm:block max-sm:p-0">
-                    {change.label}
-                  </th>
-                  <td className="py-1.5 pr-3 max-sm:block max-sm:p-0">
-                    <span className="sm:hidden">Was: </span>
-                    <span>{change.before}</span>
-                  </td>
-                  <td className="py-1.5 font-medium max-sm:block max-sm:p-0">
-                    <span className="font-normal sm:hidden">Wordt: </span>
-                    <span>{change.after}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p>
-            Het rapport, de jaren, de deadline en het einde van de toegang bleven gelijk. Lees het
-            doel en de doelgroep na bij &quot;Wat wordt gevraagd&quot;.
-          </p>
-        )}
-        <p>Tot u de wijziging accepteert, dient u in volgens de versie die u eerder accepteerde.</p>
-        {missedCriteria !== null ? (
-          <p>{`${notFitting(missedCriteria)} Daarom kunt u de wijziging niet accepteren.`}</p>
-        ) : isOwner ? (
-          <IntentButton intent="join" label="Wijziging accepteren" />
-        ) : (
-          <p>Alleen de eigenaar van het bedrijf kan de wijziging accepteren.</p>
-        )}
-      </AlertDescription>
-    </Alert>
-  )
-}
-
 function JoinCard({
   organizationName,
   isOwner,
   open,
+  ended,
   missedCriteria,
   leaved,
   declined,
@@ -503,6 +409,8 @@ function JoinCard({
   organizationName: string
   isOwner: boolean
   open: boolean
+  /** The organization ended the request. */
+  ended: boolean
   /** Why the farm does not fit the target group; `null` when it fits. */
   missedCriteria: string[] | null
   leaved: Date | null
@@ -513,13 +421,15 @@ function JoinCard({
 }) {
   // The first reason that applies: a closed request, a farm outside the target group, or a user
   // who is not the owner
-  const reason = !open
-    ? "De uitvraag is gesloten: deelnemen kan niet meer."
-    : missedCriteria !== null
-      ? `${notFitting(missedCriteria)} Daarom kunt u niet deelnemen.`
-      : !isOwner
-        ? "Alleen de eigenaar van het bedrijf kan deelnemen. Vraag de eigenaar om deel te nemen."
-        : null
+  const reason = ended
+    ? `${organizationName} heeft de uitvraag beëindigd: deelnemen kan niet meer.`
+    : !open
+      ? "De uitvraag is gesloten: deelnemen kan niet meer."
+      : missedCriteria !== null
+        ? `${notFitting(missedCriteria)} Daarom kunt u niet deelnemen.`
+        : !isOwner
+          ? "Alleen de eigenaar van het bedrijf kan deelnemen. Vraag de eigenaar om deel te nemen."
+          : null
   return (
     <Card>
       <CardHeader>
@@ -564,6 +474,7 @@ function SubmissionsCard({
   years,
   joined,
   canSubmit,
+  canWithdraw,
   closedReason,
   canGenerate,
   b_report_type,
@@ -572,6 +483,7 @@ function SubmissionsCard({
   years: YearRow[]
   joined: Date
   canSubmit: boolean
+  canWithdraw: boolean
   /** Why nothing can be submitted, shown when `canSubmit` is false. */
   closedReason: string
   canGenerate: boolean
@@ -608,7 +520,9 @@ function SubmissionsCard({
                   <span>Nog niet ingediend</span>
                 )}
               </span>
-              {canSubmit && <YearActions row={row} canGenerate={canGenerate} />}
+              {(canSubmit || (canWithdraw && row.submitted)) && (
+                <YearActions row={row} canGenerate={canGenerate} canSubmit={canSubmit} />
+              )}
             </li>
           ))}
         </ul>
@@ -624,14 +538,23 @@ function SubmissionsCard({
 
 /**
  * The action of a year: submit the latest report when it is up to date and not yet submitted,
- * otherwise generate a new report and submit that; withdraw a submitted report.
+ * otherwise generate a new report and submit that; withdraw a submitted report. Without
+ * `canSubmit` only withdrawing is offered.
  */
-function YearActions({ row, canGenerate }: { row: YearRow; canGenerate: boolean }) {
+function YearActions({
+  row,
+  canGenerate,
+  canSubmit,
+}: {
+  row: YearRow
+  canGenerate: boolean
+  canSubmit: boolean
+}) {
   const latestIsFresh = row.latest?.status === "fresh"
   const latestSubmitted = row.submitted?.isLatest ?? false
   return (
     <span className="flex flex-wrap items-center gap-2">
-      {latestIsFresh && !latestSubmitted && row.latest ? (
+      {!canSubmit ? null : latestIsFresh && !latestSubmitted && row.latest ? (
         <IntentButton
           intent="submit"
           label={row.submitted ? "Opnieuw indienen" : "Indienen"}

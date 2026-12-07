@@ -3,7 +3,7 @@ title: Rapporten
 description: Maak een rapport van je bedrijf per teeltjaar, zoals het bemestingsplan, deel het met een organisatie zonder toegang te geven, of dien het in bij een uitvraag.
 section: Resultaten
 order: 5
-updated: 2026-12-03
+updated: 2026-12-07
 aliases:
   - bemestingsplan
 inApp:
@@ -93,7 +93,7 @@ De naam van het bedrijf is geen link: je organisatie heeft alleen het rapport, n
 
 ## Uitvragen {#uitvragen}
 
-Met een uitvraag vraagt een organisatie bedrijven om een rapport, bijvoorbeeld het bemestingsplan van 2026 voor een project in een waterwingebied. Hoort je bedrijf bij de doelgroep, dan staat de uitvraag onder **Uitvragen** op de pagina Rapporten van je bedrijf. Je kunt ook een uitnodigingslink van de organisatie krijgen. Een uitvraag die niet bij je bedrijf past, zie je niet. Vragen uitvragen je aandacht, bijvoorbeeld een nieuwe uitvraag of een wijziging, dan staat bij **Rapporten** in de zijbalk en op het bedrijfsdashboard hoeveel.
+Met een uitvraag vraagt een organisatie bedrijven om een rapport, bijvoorbeeld het bemestingsplan van 2026 voor een project in een waterwingebied. Hoort je bedrijf bij de doelgroep, dan staat de uitvraag onder **Uitvragen** op de pagina Rapporten van je bedrijf. Je kunt ook een uitnodigingslink van de organisatie krijgen. Een uitvraag die niet bij je bedrijf past, zie je niet. Staan er nieuwe uitvragen voor je klaar, dan staat bij **Rapporten** in de zijbalk en op het bedrijfsdashboard hoeveel.
 
 Open de uitvraag om te zien wie het vraagt, waarvoor, welk rapport en welke gegevens daarin staan, voor welke jaren, en tot wanneer de organisatie de rapporten mag openen. Heeft de organisatie een logo, dan staat dat voor de naam; een zwart vinkje achter de naam betekent dat de organisatie geverifieerd is.
 
@@ -105,16 +105,16 @@ Met **Intrekken** haal je een ingediend rapport terug. Met **Deelname beëindige
 
 Wil je niet meedoen, klik dan op **Niet deelnemen**. De organisatie ziet dat niet: je bedrijf blijft voor haar onzichtbaar. De uitvraag telt dan niet meer mee bij **Rapporten** in de zijbalk en staat onderaan de lijst, met "U neemt niet deel". Zolang de uitvraag open is, kun je later alsnog op **Deelnemen** klikken.
 
-Wijzigt de organisatie de uitvraag, dan zie je bij de uitvraag wat er was en wat het wordt. Tot je op **Wijziging accepteren** klikt, dien je in volgens de versie die je eerder accepteerde. Een rapport dat na de deadline binnenkomt, neemt de organisatie nog aan; ze ziet dat het later kwam.
+Een rapport dat na de deadline binnenkomt, neemt de organisatie nog aan; ze ziet dat het later kwam. Wat een uitvraag vraagt, verandert niet meer zodra bedrijven haar zien. Beëindigt de organisatie de uitvraag, dan staat er "Uitvraag beëindigd" en kun je niets meer indienen. Ingediende rapporten blijven gedeeld tot je ze intrekt of de toegang van de organisatie eindigt.
 
-Als eigenaar krijg je een e-mail als de organisatie het doel, het rapport, de jaren of de datums wijzigt van een uitvraag waaraan je deelneemt, als ze de uitvraag verwijdert en als ze je deelname beëindigt.
+Als eigenaar krijg je een e-mail als de organisatie een uitvraag waaraan je deelneemt beëindigt of verwijdert, en als ze je deelname beëindigt.
 
 ## Uitvragen van je organisatie {#uitvragen-organisatie}
 
 Kies je organisatie in de zijbalk en ga naar **Uitvragen**. Alleen beheerders van een geverifieerde organisatie plaatsen een uitvraag. Is je organisatie nog niet geverifieerd, klik dan op **Verificatie aanvragen**; dat opent een bericht aan Ondersteuning.
 
 1. Klik op **Nieuwe uitvraag**.
-2. Vul de titel en het doel in, kies het soort rapport en de jaren. Per soort rapport en jaar heeft je organisatie één uitvraag.
+2. Vul de titel en het doel in, kies het soort rapport en de jaren. Per soort rapport en jaar heeft je organisatie één uitvraag die open is of op goedkeuring wacht.
 3. Kies eventueel een deadline en het einde van de toegang. Na dat einde kan je organisatie de rapporten niet meer openen.
 4. Is de uitvraag niet voor alle bedrijven, klik dan op **Doelgroep beperken** en kies een gebied (met **Bestand kiezen** een GeoJSON-bestand in WGS84), gewassen, gewasgroepen, diersoorten of een lijst met KvK-nummers.
 5. Wil je dat de uitvraag niet bij de rapporten van bedrijven staat, vink dan **Alleen via de uitnodigingslink** aan. Bedrijven komen er dan alleen via de link die je ze stuurt.
@@ -122,13 +122,17 @@ Kies je organisatie in de zijbalk en ga naar **Uitvragen**. Alleen beheerders va
 
 Op een breed scherm zie je naast het formulier hoe bedrijven de uitvraag zien.
 
+Een nieuwe uitvraag staat eerst op **In afwachting van goedkeuring**: de beheerder van het platform bekijkt haar voordat bedrijven haar zien. Daarvoor opent de uitvraag een bericht bij Ondersteuning, en daar krijg je ook het antwoord. Na goedkeuring staat de uitvraag op **Open**. Wordt ze **Afgewezen**, dan zie je bij de uitvraag waarom. Pas haar dan aan met **Wijzigen** en sla op: ze wacht dan opnieuw op goedkeuring.
+
 De uitnodigingslink is voor alle bedrijven dezelfde. Stuurt een bedrijf hem door, dan kan een ander bedrijf dat bij de doelgroep hoort ook deelnemen. Wil je alleen bepaalde bedrijven, vul dan de KvK-nummers in.
 
 Op de pagina van de uitvraag kopieer je de **Uitnodigingslink** om naar bedrijven te sturen. Daar zie je ook welke bedrijven deelnemen en welke rapporten ze hebben ingediend; een rapport dat te laat kwam, staat erbij als **Na de deadline**. Met **Alle rapporten downloaden (JSON)** download je de ingediende rapporten in één bestand. Bij **Rapporten** filter je de ontvangen rapporten per **Uitvraag**. In de lijst bij **Uitvragen** zie je per uitvraag hoeveel **Bedrijven** deelnemen en hoeveel **Rapporten** zijn ingediend; een uitvraag die alleen via de link te vinden is, staat er met **Alleen via link**.
 
 Met **Deelname beëindigen** stop je de deelname van een bedrijf, na een bevestiging. De eigenaar van het bedrijf krijgt een e-mail.
 
-Met **Wijzigen** pas je een uitvraag aan. Dat wordt een nieuwe versie: bedrijven die al deelnemen, werken ermee zodra ze de wijziging accepteren. Wijzig je het doel, het rapport, de jaren of de datums, dan krijgen de eigenaren van die bedrijven een e-mail.
+Met **Wijzigen** pas je een uitvraag aan. Zolang ze op goedkeuring wacht of is afgewezen, kun je alles wijzigen. Na goedkeuring wijzig je alleen de titel en of ze alleen via de uitnodigingslink te vinden is; zo verandert niet wat bedrijven al zagen. Wil je iets anders vragen, beëindig de uitvraag dan en plaats een nieuwe.
+
+Met **Beëindigen** sluit je een open uitvraag, na een bevestiging. Bedrijven kunnen dan niet meer deelnemen of indienen, en de eigenaren van de bedrijven die deelnemen krijgen een e-mail. Je organisatie opent de ingediende rapporten nog tot het einde van de toegang. Een beëindigde uitvraag kun je niet meer wijzigen of heropenen.
 
 Met **Verwijderen** haal je een uitvraag weg, met de deelnames van de bedrijven. Je organisatie kan de ingediende rapporten daarna niet meer openen; bij **Rapporten** blijven ze staan als "Uitvraag verwijderd", zonder inhoud. De bedrijven houden hun rapporten en hun eigenaren krijgen een e-mail. Dit kun je niet ongedaan maken.
 

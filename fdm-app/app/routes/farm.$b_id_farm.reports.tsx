@@ -140,6 +140,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         b_request_years: entry.request.b_request_years,
         b_request_deadline: entry.request.b_request_deadline,
         b_request_access_end: entry.request.b_request_access_end,
+        b_request_status: entry.request.b_request_status,
         organization: entry.organization,
         participation: entry.participation,
         b_request_declined: entry.b_request_declined,

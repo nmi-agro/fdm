@@ -17,18 +17,21 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip
 /**
  * "Verwijderen" for a data request of an organization, with a confirmation. Posts to the page of
  * the request, which deletes it and goes back to the list. `compact` shows an icon button for a
- * table row; otherwise a button with a label.
+ * table row; otherwise a button with a label. `canEnd` points to "Beëindigen" for an open
+ * request, which keeps the submitted reports.
  */
 export function RemoveRequestDialog({
   slug,
   b_id_request,
   title,
   compact = false,
+  canEnd = false,
 }: {
   slug: string
   b_id_request: string
   title: string
   compact?: boolean
+  canEnd?: boolean
 }) {
   const fetcher = useFetcher()
   const isDeleting = fetcher.state !== "idle"
@@ -76,6 +79,12 @@ export function RemoveRequestDialog({
             rapporten daarna niet meer openen; ze blijven bij Rapporten staan als "Uitvraag
             verwijderd", zonder inhoud. De bedrijven houden hun rapporten en de eigenaren van de
             deelnemende bedrijven krijgen een e-mail. Dit kunt u niet ongedaan maken.
+            {canEnd && (
+              <span className="mt-2 block">
+                Wilt u alleen stoppen? Kies dan Beëindigen: uw organisatie houdt de ingediende
+                rapporten tot de toegang eindigt.
+              </span>
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -1,8 +1,11 @@
 import { Button, Heading, Section, Text } from "react-email"
 import BaseEmailLayout from "./layout"
 
-/** What happened to a data request the farm takes part in. */
-export type DataRequestUpdateKind = "changed" | "removed" | "ended"
+/**
+ * What happened to a data request the farm takes part in: the organization ended the request
+ * (`closed`) or deleted it (`removed`), or ended the participation of the farm (`ended`).
+ */
+export type DataRequestUpdateKind = "closed" | "removed" | "ended"
 
 interface DataRequestUpdateEmailProps {
   kind: DataRequestUpdateKind
@@ -18,13 +21,13 @@ interface DataRequestUpdateEmailProps {
 }
 
 const HEADINGS: Record<DataRequestUpdateKind, string> = {
-  changed: "Uitvraag gewijzigd",
+  closed: "Uitvraag beëindigd",
   removed: "Uitvraag verwijderd",
   ended: "Deelname beëindigd",
 }
 
 /**
- * The e-mail to the owners of a farm when the organization changes or deletes a data request the
+ * The e-mail to the owners of a farm when the organization ends or deletes a data request the
  * farm takes part in, or ends the participation of the farm.
  */
 export const DataRequestUpdateEmail = ({
@@ -40,13 +43,13 @@ export const DataRequestUpdateEmail = ({
 }: DataRequestUpdateEmailProps) => {
   "use no memo"
   const summary = {
-    changed: `${organizationName} heeft de uitvraag "${requestTitle}" gewijzigd.`,
+    closed: `${organizationName} heeft de uitvraag "${requestTitle}" beëindigd.`,
     removed: `${organizationName} heeft de uitvraag "${requestTitle}" verwijderd.`,
     ended: `${organizationName} heeft de deelname van ${farmName} aan de uitvraag "${requestTitle}" beëindigd.`,
   }[kind]
   const consequence = {
-    changed:
-      "Tot u de wijziging accepteert, dient u in volgens de versie die u eerder accepteerde. Op de pagina van de uitvraag ziet u wat er is gewijzigd.",
+    closed:
+      "U kunt geen rapporten meer indienen. Ingediende rapporten blijven gedeeld tot u ze intrekt of de toegang eindigt.",
     removed:
       "De organisatie kan de rapporten die u voor deze uitvraag indiende niet meer openen. Uw rapporten blijven bij uw bedrijf.",
     ended:
