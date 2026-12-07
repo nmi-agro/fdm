@@ -54,13 +54,28 @@ const geometrySchema = z.custom<Polygon | MultiPolygon>(
 )
 const codesSchema = z.array(z.string().trim().min(1)).min(1).nullable().optional()
 
+/** The first year a data request may ask for, as for reports. */
+const FIRST_REQUEST_YEAR = 2020
+
+/**
+ * A year a data request may ask for: from 2020 up to and including next year, the years a farm
+ * can make a report of. The upper bound is read when the year is checked, so it moves with the
+ * calendar.
+ */
+const requestYearSchema = z
+  .int()
+  .min(FIRST_REQUEST_YEAR)
+  .refine((year) => year <= new Date().getFullYear() + 1, {
+    message: "A data request asks for years up to and including next year",
+  })
+
 /** The rules a data request definition must meet. */
 const definitionSchema = z
   .object({
     b_request_title: z.string().trim().min(1),
     b_request_purpose: z.string().trim().min(1),
     b_report_type: z.string().min(1),
-    b_request_years: z.array(z.int().min(2000).max(2100)).min(1),
+    b_request_years: z.array(requestYearSchema).min(1),
     b_request_deadline: z.date().nullable().optional(),
     b_request_access_end: z.date().nullable().optional(),
     b_request_region: geometrySchema.nullable().optional(),
