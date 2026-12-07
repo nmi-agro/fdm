@@ -626,7 +626,7 @@ describe("collectInputForNitrogenBalance", () => {
     })
   })
 
-  it("should read the grass cuts of a single grazed field without reading the whole farm", async () => {
+  it("should collect the grazing of a single grazed field without reading the whole farm", async () => {
     const { mockFieldsData, mockFertilizerDetailsData, mockCultivationDetailsData } =
       createMockData()
     const singleField = mockFieldsData[0]
@@ -677,15 +677,8 @@ describe("collectInputForNitrogenBalance", () => {
       singleField.b_id,
     )
 
-    expect(result.fields[0].grazing?.grassCutDates).toEqual([
-      { b_id: singleField.b_id, date: new Date("2023-06-01") },
-    ])
-    // The harvests of the grassland cultivation of this field only, within the whole Dutch days of
-    // the timeframe: no grass analyses from earlier years
-    expect(mockedGetHarvests).toHaveBeenCalledWith(mockFdm, principal_id, "grass-1", {
-      start: new Date("2022-12-31T23:00:00Z"),
-      end: new Date("2023-12-31T22:59:59.999Z"),
-    })
+    expect(result.fields[0].grazing?.grazings.map((g) => g.l_id_grazing)).toEqual(["grazing-1"])
+    expect(result.fields[0].grazing).not.toHaveProperty("grassCutDates")
     expect(mockedGetCultivationsForFarm).not.toHaveBeenCalled()
   })
 

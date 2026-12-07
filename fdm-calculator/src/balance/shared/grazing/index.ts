@@ -136,8 +136,8 @@ function selectGrassContent(
  *
  * Grazings without a field, on a field without an area, without hours, on a field without grassland,
  * of an unknown herd or of an animal category without defaults get no terms and are listed in
- * `incompleteRecords`. On a day with a recorded harvest (cut) of the field, the removal of that day
- * is skipped to avoid double counting; the other days of the grazing still count.
+ * `incompleteRecords`. The removal counts on every day of the grazing, also on a day with a
+ * recorded harvest (cut) of the field.
  *
  * @param input - Fields, herds, grazings and timeframe.
  * @returns The terms per field (per hectare, positive values) with the contribution per grazing,
@@ -209,10 +209,6 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
     const manure = GRAZING_MANURE_COEFFICIENTS_BY_GROUP[group]
     const nContent = selectGrassContent(field, grazingStart, "b_lu_n_harvestable")
     const pContent = selectGrassContent(field, grazingStart, "b_lu_p_harvestable")
-    // On the day of a cut the grass is harvested, so the grazing removal of that day is skipped;
-    // the other days of the grazing still count
-    const cutDays = new Set((field.harvestDates ?? []).map((date) => farmDay(date)))
-    let removalSkipped = false
     const efN2O = field.b_soiltype_agr === "veen" ? EF_N2O_GRAZING.peat : EF_N2O_GRAZING.mineral
     const animalCountPeriods = toAnimalCountPeriods(herd)
 
@@ -243,10 +239,8 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
         .times(factors.vsKgPerDay)
         .times(hours / 24)
         .times(manure.humificationCoefficient)
-      const isCutDay = cutDays.has(day)
-      if (isCutDay) removalSkipped = true
-      const nRemoval = isCutDay ? new Decimal(0) : intake.times(nContent ?? 0).div(1000)
-      const p2o5Removal = isCutDay ? new Decimal(0) : intake.times(pContent ?? 0).div(1000)
+      const nRemoval = intake.times(nContent ?? 0).div(1000)
+      const p2o5Removal = intake.times(pContent ?? 0).div(1000)
 
       const values: Record<TermKey, Decimal> = {
         grassIntake: intake,
@@ -265,7 +259,6 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
     }
 
     if (days === 0) continue
-    if (removalSkipped) flag("removal_skipped_harvest")
     if (nContent == null) flag("n_content_missing")
     if (pContent == null) flag("p_content_missing")
 
@@ -318,11 +311,16 @@ function checkGrass(
 }
 
 export {
+  getGrassIntakePerHour,
   getGrazingDefaults,
   getGrazingRatesPerHour,
   EF_N2O_GRAZING,
   GRAZING_ANIMAL_GROUP_BY_CATEGORY,
   GRAZING_DEFAULTS_BY_YEAR,
+  GRAZING_FIGURES_BY_YEAR,
+  hoursOnPastureDairy,
+  hoursOnPastureDayAndNight,
+  resolveGrazingDefaults,
   GRAZING_MANURE_COEFFICIENTS_BY_GROUP,
 } from "./constants"
 export type {
@@ -331,6 +329,7 @@ export type {
   GrazingGroupFactors,
   GrazingManureCoefficients,
   GrazingRatesPerHour,
+  GrazingYearFigures,
 } from "./constants"
 export type {
   GrazingBalanceField,

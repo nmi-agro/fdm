@@ -108,64 +108,8 @@ describe("collectInputForPhosphateBalance", () => {
         l_assigning_end: null,
       },
     ] as never)
-    // The grass cuts are read over the same window as the grazings: a grassland harvest of 2023 on
-    // f1 and an arable cultivation. From the start of the first Dutch day: 1 January 2021 00:00 in
-    // Amsterdam is 23:00 UTC before
-    const analysisStart = new Date("2020-12-31T23:00:00Z").getTime()
-    vi.mocked(fdmCore.getCultivationsForFarm).mockImplementation((async (
-      _fdm: unknown,
-      _principal: unknown,
-      _farm: unknown,
-      period?: { start?: Date },
-    ) =>
-      period?.start?.getTime() === analysisStart
-        ? new Map([
-            [
-              "f1",
-              [
-                { b_id: "f1", b_lu: "grass", b_lu_croprotation: "grass" },
-                { b_id: "f1", b_lu: "maize", b_lu_croprotation: "maize" },
-              ],
-            ],
-          ])
-        : new Map([["f1", [cultivation("f1", "c1", "nl_265")]]])) as never)
-    vi.mocked(fdmCore.getHarvestsForFarm).mockImplementation((async (
-      _fdm: unknown,
-      _principal: unknown,
-      _farm: unknown,
-      period?: { start?: Date },
-    ) =>
-      period?.start?.getTime() === analysisStart
-        ? new Map([
-            [
-              "grass",
-              [
-                {
-                  b_lu_harvest_date: new Date("2023-06-01"),
-                  harvestable: {
-                    harvestable_analyses: [{ b_lu_n_harvestable: 30, b_lu_p_harvestable: 7 }],
-                  },
-                },
-              ],
-            ],
-            [
-              "maize",
-              [
-                {
-                  b_lu_harvest_date: new Date("2023-10-01"),
-                  harvestable: { harvestable_analyses: [{ b_lu_p_harvestable: 5 }] },
-                },
-              ],
-            ],
-          ])
-        : new Map([["c1", [{ b_id_harvesting: "h1", b_lu: "c1" }]]])) as never)
     const input = await collectInputForPhosphateBalance(fdm, principal, "farm", timeframe)
-    // Only the cut of the grassland, in its own year; no grass analyses are read
     expect(input.fields[0].grazing).not.toHaveProperty("grassCutDates")
-    expect(
-      input.history?.find((y) => y.timeFrame.start.getFullYear() === 2023)?.fields[0].grazing
-        ?.grassCutDates,
-    ).toEqual([{ b_id: "f1", date: new Date("2023-06-01") }])
     // One collection over the timeframe and its 4 earlier years
     expect(fdmCore.getGrazingForFarm).toHaveBeenCalledTimes(1)
     // Including the whole first and last day of the timeframe in the Netherlands, for all three

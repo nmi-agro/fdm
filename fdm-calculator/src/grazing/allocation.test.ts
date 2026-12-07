@@ -4,7 +4,7 @@ import {
   calculatePlatformArea,
   estimateGrassIntake,
 } from "./allocation"
-import { GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY } from "./constants"
+import { GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY, GRASS_INTAKE_KG_DM_PER_HOUR } from "./constants"
 
 describe("calculateGrazingAllocationArea", () => {
   it("calculates the area for one day with the default grass on offer and regrowth", () => {
@@ -66,7 +66,7 @@ describe("estimateGrassIntake", () => {
       expect(result.grassAvailableKgDmPerDay).toBe(available)
       expect(result.grassIntakeKgDmPerAnimal).toBe(intake)
       expect(result.supplementationKgDmPerAnimal).toBe(supplementation)
-      expect(result.minGrazingHoursPerDay).toBe(intake)
+      expect(result.minGrazingHoursPerDay).toBeCloseTo(intake / GRASS_INTAKE_KG_DM_PER_HOUR, 1)
     },
   )
 

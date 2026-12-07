@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest"
-import { collectGrassCutDates } from "./balance"
 import { getEndOfDutchDay, getStartOfDutchDay, selectGrazingInputForField } from "./input"
 
 describe("getEndOfDutchDay", () => {
@@ -28,23 +27,6 @@ describe("getEndOfDutchDay", () => {
     expect(getEndOfDutchDay(new Date("2025-10-26T10:00:00.000Z")).toISOString()).toBe(
       "2025-10-26T22:59:59.999Z",
     )
-  })
-})
-
-describe("collectGrassCutDates", () => {
-  it("should add the cuts of the grazing input to the harvests of the timeframe", () => {
-    const harvests = [{ b_lu_harvest_date: new Date("2025-06-01") }]
-    const grazing = {
-      grazings: [],
-      herds: [],
-      // A cut later on the last day than the timeframe's end at midnight UTC
-      grassCutDates: [{ b_id: "f1", date: new Date("2025-12-31T15:00:00Z") }],
-    }
-    expect(collectGrassCutDates(harvests, grazing)).toEqual([
-      new Date("2025-06-01"),
-      new Date("2025-12-31T15:00:00Z"),
-    ])
-    expect(collectGrassCutDates(harvests, undefined)).toEqual([new Date("2025-06-01")])
   })
 })
 
@@ -113,22 +95,6 @@ describe("selectGrazingInputForField", () => {
     expect(
       selectGrazingInputForField(edges, "f1", year2025)?.grazings.map((g) => g.l_id_grazing),
     ).toEqual(["firstDay"])
-  })
-
-  it("should keep the grass cuts of the field within the whole days of the timeframe", () => {
-    const year2025 = { start: new Date("2025-01-01"), end: new Date("2025-12-31") }
-    const withCuts = {
-      ...farm,
-      grassCutDates: [
-        { b_id: "f1", date: new Date("2024-06-01") },
-        // Later on the last day than the timeframe's end at midnight UTC
-        { b_id: "f1", date: new Date("2025-12-31T15:00:00Z") },
-        { b_id: "f2", date: new Date("2025-06-01") },
-      ],
-    }
-    expect(selectGrazingInputForField(withCuts, "f1", year2025)?.grassCutDates).toEqual([
-      { b_id: "f1", date: new Date("2025-12-31T15:00:00Z") },
-    ])
   })
 })
 

@@ -137,7 +137,7 @@ Per grazing and per day of the grazing inside the time frame (see Section 3.1.4)
 P removal = − n * h * grass intake per hour (kg DM) * P content of the grass (g P₂O₅ / kg DM) / 1000
 ```
 
-divided by the area of the whole field. The P content of the grass is the catalogue value (`b_lu_p_harvestable`) of a grassland cultivation, as for a harvest without its own analysis (as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing)): of the latest started grassland cultivation that covers the start of the grazing and has a P content, else of the first grassland cultivation of the field with a P content. Without any P content the removal is 0 and flagged (`p_content_missing`). On a day with a recorded harvest (cut) of the grassland, the removal of the grazing on that day is not counted (`removal_skipped_harvest`); the other days of the grazing and the excreta still count.
+divided by the area of the whole field. The P content of the grass is the catalogue value (`b_lu_p_harvestable`) of a grassland cultivation, as for a harvest without its own analysis (as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing)): of the latest started grassland cultivation that covers the start of the grazing and has a P content, else of the first grassland cultivation of the field with a P content. Without any P content the removal is 0 and flagged (`p_content_missing`). The removal counts on every grazing day, also on a day with a recorded harvest (cut) of the grassland.
 
 ### 3.3. Leaching (kg P₂O₅ / ha)
 
@@ -260,7 +260,7 @@ The farm output (`PhosphateBalance`) provides:
 The field output (`PhosphateBalanceField`) contains:
 
 - `balance`, `supply` (total, fertilizers per type with their applications, mineralisation with its track and notes, deposition, grazing) and `removal` (total, harvests, residues, grazing). The grazing terms have a breakdown per grazing (`grazings`, with `id` and `value`).
-- `grazing`, only for a field with grazing: the skipped grazings, flags for a missing P content or a cut on a grazing day, grass-check warnings and the defaults used.
+- `grazing`, only for a field with grazing: the skipped grazings, flags for a missing P content, grass-check warnings and the defaults used.
 - `leaching` (total, saturation class, fraction, groundwater factor and factor).
 - `long_term` (average balance, fertilizer supply and leaching per year, and the years included).
 - `saturation` (source, PSC, PSD, P-ox, P-AL, soil-type note and warnings) and `projection` (effective balance, fixation, depth, bulk density, P-AL track and PSD track with threshold and year class).

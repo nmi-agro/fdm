@@ -11,6 +11,8 @@
  * Values that are not stated in these sources are marked as assumptions.
  */
 
+import { getGrassIntakePerHour } from "../balance/shared/grazing/constants"
+
 /**
  * Weidemelk criteria: at least 120 days of grazing with at least 6 hours per day for the dairy
  * cows (category RVO 100). This constant is the number of days.
@@ -177,12 +179,18 @@ export const GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY = {
 export type GrassGrowthSeason = keyof typeof GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY
 
 /**
- * Minimum number of grazing hours per kg DM grass intake: tune the grazing hours to the intake from
- * the pasture.
- * Source: Stichting Weidegang, "Nieuw Nederlands Weiden - Eenvoudig, goed weiden"
- * ("minimaal 1 uur per kg droge stof").
+ * Fresh grass a dairy cow eats per hour on pasture (kg DM/h). The same rate as the nitrogen,
+ * phosphate and organic matter balances use for dairy cows (see `getGrassIntakePerHour`), from the
+ * most recent year of their defaults: in 2025, 651 kg DM per cow over 866 hours on pasture, or
+ * 0,75 kg DM per hour (CBS, Dierlijke mest en mineralen 2025, tables 3.3.2 and 3.3.3). It is the
+ * national average, so it includes the cows that get supplemented in the barn.
+ *
+ * At this rate a cow eats 12 kg DM grass on a day with 16 hours on pasture, the hours that CBS
+ * counts for day-and-night grazing; the 15 kg DM of {@link NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM} would
+ * take 20 hours. It replaces the rule of thumb of Nieuw Nederlands Weiden of at least 1 grazing hour
+ * per kg DM, so that the planner and the balances give the same grass intake for the same hours.
  */
-export const GRAZING_HOURS_PER_KG_DM_MIN = 1
+export const GRASS_INTAKE_KG_DM_PER_HOUR = getGrassIntakePerHour(Number.MAX_SAFE_INTEGER)
 
 /**
  * Sward height (cm) at in-grazing (inscharen) and out-grazing (uitscharen) per grazing system.
