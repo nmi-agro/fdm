@@ -143,25 +143,99 @@ describe("soil aggregation", () => {
     expect(aggregate("a_som_loi", analyses)?.value).toBeCloseTo(3)
   })
 
-  it("leaves another zone intact when it was sampled within one month", () => {
+  it("combines zones sampled in different years", () => {
     const analyses = [
-      analysis("W1", "2024-03-31", { a_p_al: 40 }),
-      analysis("E1", "2024-02-29", { a_p_al: 20 }),
+      analysis("W1", "2025-03-15", { a_p_al: 40 }),
+      analysis("E1", "2023-09-01", { a_p_al: 20 }),
+    ]
+    const p = aggregate("a_p_al", analyses)
+    expect(p?.sources.map((s) => s.a_id)).toEqual(["W1", "E1"])
+    expect(p?.value).toBeCloseTo(30)
+    expect(p?.is_aggregated).toBe(true)
+    expect(p?.has_coverage_warning).toBe(false)
+  })
+
+  it("combines a zone sampled exactly four years before the newest zone", () => {
+    const analyses = [
+      analysis("W1", "2025-03-31", { a_p_al: 40 }),
+      analysis("E1", "2021-03-31", { a_p_al: 20 }),
     ]
     const p = aggregate("a_p_al", analyses)
     expect(p?.sources.map((s) => s.a_id)).toEqual(["W1", "E1"])
   })
 
-  it("does not combine zones sampled more than one month apart", () => {
+  it("does not combine a zone sampled more than four years before the newest zone", () => {
     const analyses = [
-      analysis("W1", "2024-03-31", { a_p_al: 40 }),
-      analysis("E1", "2024-02-28", { a_p_al: 20 }),
+      analysis("W1", "2025-03-31", { a_p_al: 40 }),
+      analysis("E1", "2021-03-30", { a_p_al: 20 }),
     ]
     const p = aggregate("a_p_al", analyses)
     expect(p?.value).toBe(40)
     expect(p?.is_aggregated).toBe(false)
     expect(p?.coverage).toBe(0.5)
     expect(p?.has_coverage_warning).toBe(true)
+  })
+
+  it("counts four years back from a leap day to 28 February", () => {
+    const analyses = [
+      analysis("W1", "2028-02-29", { a_p_al: 40 }),
+      analysis("E1", "2024-02-28", { a_p_al: 20 }),
+    ]
+    expect(aggregate("a_p_al", analyses)?.is_aggregated).toBe(false)
+    const fromLeapDay = [
+      analysis("W1", "2024-02-29", { a_p_al: 40 }),
+      analysis("E1", "2020-02-28", { a_p_al: 20 }),
+    ]
+    expect(aggregate("a_p_al", fromLeapDay)?.is_aggregated).toBe(false)
+    const withinSpan = [
+      analysis("W1", "2025-02-28", { a_p_al: 40 }),
+      analysis("E1", "2021-02-28", { a_p_al: 20 }),
+    ]
+    expect(aggregate("a_p_al", withinSpan)?.is_aggregated).toBe(true)
+  })
+
+  it("uses only the most recent analysis of a zone that was sampled in several years", () => {
+    const analyses = [
+      analysis("W2", "2025-03-01", { a_p_al: 60 }),
+      analysis("E1", "2024-03-01", { a_p_al: 20 }),
+      analysis("W1", "2022-03-01", { a_p_al: 40 }),
+    ]
+    const p = aggregate("a_p_al", analyses)
+    expect(p?.sources.map((s) => s.a_id)).toEqual(["W2", "E1"])
+    expect(p?.value).toBeCloseTo(40)
+    expect(p?.coverage).toBe(1)
+  })
+
+  it("combines four parts of a field sampled in two years into one area-weighted value", () => {
+    // Synthetic field of 100 m² with four parts: the upper two sampled in 2024, the lower two in 2025
+    const zoneArea = new Map([
+      ["NW", 30],
+      ["NE", 20],
+      ["SW", 25],
+      ["SE", 25],
+    ])
+    const fourParts: ZoneAreas = {
+      field_area: 100,
+      zone_area: zoneArea,
+      intersection: (a, b) => (a === b ? (zoneArea.get(a) ?? 0) : 0),
+    }
+    const analyses = [
+      analysis("SW", "2025-04-02", { a_p_al: 30, a_p_cc: 2.0 }),
+      analysis("SE", "2025-04-01", { a_p_al: 50, a_p_cc: 4.0 }),
+      analysis("NW", "2024-03-12", { a_p_al: 20, a_p_cc: 1.0 }),
+      analysis("NE", "2024-03-11", { a_p_al: 40, a_p_cc: 3.0 }),
+    ]
+    const p_al = aggregate("a_p_al", analyses, fourParts)
+    expect(p_al?.sources.map((s) => s.a_id)).toEqual(["SW", "SE", "NW", "NE"])
+    // 0.25 * 30 + 0.25 * 50 + 0.3 * 20 + 0.2 * 40
+    expect(p_al?.value).toBeCloseTo(34)
+    expect(p_al?.coverage).toBe(1)
+    expect(p_al?.has_coverage_warning).toBe(false)
+
+    const p_cc = aggregate("a_p_cc", analyses, fourParts)
+    // 0.25 * 2 + 0.25 * 4 + 0.3 * 1 + 0.2 * 3
+    expect(p_cc?.value).toBeCloseTo(2.4)
+    expect(p_cc?.has_coverage_warning).toBe(false)
   })
 
   it("ignores an older whole-field analysis when the newest analysis has a zone", () => {
