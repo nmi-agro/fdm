@@ -1,11 +1,7 @@
-import type { Cultivation, FdmType, Harvest, PrincipalId, Timeframe } from "@nmi-agro/fdm-core"
+import type { FdmType, PrincipalId, Timeframe } from "@nmi-agro/fdm-core"
 import {
   getAnimalAssignmentsForFarm,
-  getCultivations,
-  getCultivationsForFarm,
   getGrazingForFarm,
-  getHarvests,
-  getHarvestsForFarm,
   getHerdsForFarmInPeriod,
 } from "@nmi-agro/fdm-core"
 import type { GrazingBalanceGrazing, GrazingBalanceHerd } from "./types"
@@ -20,19 +16,6 @@ export interface FieldGrazingInput {
   grazings: GrazingBalanceGrazing[]
   /** The herds of these grazings, with the number of animals over time. */
   herds: GrazingBalanceHerd[]
-  /**
-   * Optional: the dates of the grassland harvests (cuts) of the field, through the end of the last
-   * Dutch day of the timeframe. A cut on a grazing day skips the grazing removal of that day; these
-   * dates also cover a cut later on the last day when the timeframe ends at its midnight.
-   */
-  grassCutDates?: GrazingFieldGrassCut[]
-}
-
-/** A grassland harvest (cut) of a field. */
-export interface GrazingFieldGrassCut {
-  b_id: string
-  /** Date of the harvest. */
-  date: Date
 }
 
 /**
@@ -65,8 +48,7 @@ export { getEndOfDutchDay, getStartOfDutchDay }
 
 /**
  * Collects the grazings of a farm that overlap a timeframe, with the herds that grazed and their
- * number of animals over time (one period with count 1 per herd assignment of an animal), and the
- * dates of the grassland harvests (cuts) of the grazed fields.
+ * number of animals over time (one period with count 1 per herd assignment of an animal).
  *
  * Call it inside the transaction of the balance input collection.
  *
@@ -101,13 +83,9 @@ export async function collectGrazingInputForFarm(
     return { grazings: [], herds: [] }
   }
 
-  const grazedFieldIds = new Set(
-    grazingRows.map((g) => g.b_id).filter((id): id is string => id != null),
-  )
-  const [herdRows, assignments, grassHarvests] = await Promise.all([
+  const [herdRows, assignments] = await Promise.all([
     getHerdsForFarmInPeriod(fdm, principal_id, b_id_farm, period),
     getAnimalAssignmentsForFarm(fdm, principal_id, b_id_farm, period),
-    readGrassHarvests(fdm, principal_id, b_id_farm, grazedFieldIds, period, b_id),
   ])
 
   const grazings: GrazingBalanceGrazing[] = grazingRows.map((g) => ({
@@ -132,54 +110,7 @@ export async function collectGrazingInputForFarm(
         .map((a) => ({ start: a.l_assigning_start, end: a.l_assigning_end, count: 1 })),
     }))
 
-  // The cut dates of the harvests of the grassland cultivations of the grazed fields
-  const grassCutDates: GrazingFieldGrassCut[] = []
-  for (const { b_id: fieldId, harvests } of grassHarvests) {
-    for (const harvest of harvests) {
-      if (harvest.b_lu_harvest_date) {
-        grassCutDates.push({ b_id: fieldId, date: harvest.b_lu_harvest_date })
-      }
-    }
-  }
-
-  return { grazings, herds, ...(grassCutDates.length > 0 ? { grassCutDates } : {}) }
-}
-
-/**
- * Reads the harvests of the grassland cultivations of the grazed fields in a period, for their
- * cut dates. For one field (`b_id`) it reads only that field and its grassland cultivations;
- * for a farm it reads all cultivations and harvests of the farm once, which costs fewer queries than
- * reading per grazed field.
- */
-async function readGrassHarvests(
-  fdm: FdmType,
-  principal_id: PrincipalId,
-  b_id_farm: string,
-  grazedFieldIds: Set<string>,
-  period: { start: Date; end: Date },
-  b_id?: string,
-): Promise<{ b_id: string; harvests: Harvest[] }[]> {
-  if (grazedFieldIds.size === 0) return []
-  const isGrass = (cultivation: Cultivation) => cultivation.b_lu_croprotation === "grass"
-
-  if (b_id !== undefined) {
-    const cultivations = (await getCultivations(fdm, principal_id, b_id, period)).filter(isGrass)
-    const harvests = await Promise.all(
-      cultivations.map((cultivation) => getHarvests(fdm, principal_id, cultivation.b_lu, period)),
-    )
-    return [{ b_id, harvests: harvests.flat() }]
-  }
-
-  const [cultivationsByField, harvestsByCultivation] = await Promise.all([
-    getCultivationsForFarm(fdm, principal_id, b_id_farm, period),
-    getHarvestsForFarm(fdm, principal_id, b_id_farm, period),
-  ])
-  return [...grazedFieldIds].map((fieldId) => ({
-    b_id: fieldId,
-    harvests: (cultivationsByField.get(fieldId) ?? [])
-      .filter(isGrass)
-      .flatMap((cultivation) => harvestsByCultivation.get(cultivation.b_lu) ?? []),
-  }))
+  return { grazings, herds }
 }
 
 /**
@@ -188,7 +119,7 @@ async function readGrassHarvests(
  * @param farm - The grazing input of the farm.
  * @param b_id - The field.
  * @param timeFrame - Optional: only the part of this timeframe (for example one year of a longer
- *   collected period): the grazings, herd assignments and cuts that overlap it. The selection then
+ *   collected period): the grazings and herd assignments that overlap it. The selection then
  *   equals a collection for the timeframe itself.
  * @returns The grazings on the field with their herds, or `undefined` when the field has no
  *   grazing, so that the field input stays as it was.
@@ -232,15 +163,5 @@ export function selectGrazingInputForField(
           }
         : herd,
     )
-  // Cuts only matter on grazing days, so only those within the (whole-day) timeframe
-  const grassCutDates = farm.grassCutDates?.filter(
-    (c) =>
-      c.b_id === b_id &&
-      (!frame || (c.date.getTime() >= frame.start && c.date.getTime() <= frame.end)),
-  )
-  return {
-    grazings,
-    herds,
-    ...(grassCutDates && grassCutDates.length > 0 ? { grassCutDates } : {}),
-  }
+  return { grazings, herds }
 }

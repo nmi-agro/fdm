@@ -6,7 +6,6 @@ import type {
   NitrogenGrazingTerm,
 } from "./types"
 import {
-  collectGrassCutDates,
   createEmptyGrazingBalanceTerm,
   toGrazingBalanceInfo,
   toGrazingBalanceTerm,
@@ -50,8 +49,8 @@ export interface NitrogenGrazing {
  *
  * The field is grassland when one of its cultivations has crop rotation `grass`. The N content of
  * the grass is the catalogue value of the grassland cultivation at the start of a grazing, as for a
- * harvest without its own analysis. The soil type comes from the current soil data. On the day of a
- * harvest (cut) of the grassland, the grazing removal of that day is skipped.
+ * harvest without its own analysis. The soil type comes from the current soil data. The removal
+ * counts on every grazing day, also on a day with a cut of the grassland.
  *
  * @param fieldInput - The field input, with `grazing` collected by the input collection.
  * @param cultivationDetailsMap - Cultivation details by catalogue identifier.
@@ -67,7 +66,7 @@ export function calculateNitrogenGrazing(
   timeFrame: { start: Date; end: Date },
   useEffectiveNitrogen = false,
 ): NitrogenGrazing | null {
-  const { field, cultivations, harvests, currentSoilData, grazing } = fieldInput
+  const { field, cultivations, currentSoilData, grazing } = fieldInput
   if (!grazing || grazing.grazings.length === 0) return null
 
   const grassCultivations = cultivations.filter(
@@ -84,12 +83,6 @@ export function calculateNitrogenGrazing(
   const grassDetail = grassCultivations
     .map((c) => cultivationDetailsMap.get(c.b_lu_catalogue))
     .find((detail) => detail !== undefined)
-  const grassCultivationIds = new Set(grassCultivations.map((c) => c.b_lu))
-  // Harvests without a date can be placed neither before a grazing nor within it
-  const grassHarvests = harvests.filter(
-    (h): h is typeof h & { b_lu_harvest_date: Date } =>
-      grassCultivationIds.has(h.b_lu) && h.b_lu_harvest_date != null,
-  )
   const soilValue = (parameter: string) =>
     currentSoilData.find((item) => item.parameter === parameter)?.value
   const b_soiltype_agr = soilValue("b_soiltype_agr")
@@ -104,8 +97,6 @@ export function calculateNitrogenGrazing(
         // Fallback for a grazing outside the period of every grassland cultivation
         b_lu_n_harvestable: grassDetail?.b_lu_n_harvestable ?? null,
         grassCultivations: grassCultivationContents,
-        // Also the cuts on the last Dutch day of the timeframe, from the grazing input
-        harvestDates: collectGrassCutDates(grassHarvests, grazing),
       },
     ],
     herds: grazing.herds,
@@ -127,6 +118,6 @@ export function calculateNitrogenGrazing(
     ammonia: term("ammoniaN", -1),
     nitrousOxide: term("nitrousOxideN", -1),
     // N balance: the missing P content of the grass is not relevant
-    info: toGrazingBalanceInfo(result, ["n_content_missing", "removal_skipped_harvest"], true),
+    info: toGrazingBalanceInfo(result, ["n_content_missing"], true),
   }
 }

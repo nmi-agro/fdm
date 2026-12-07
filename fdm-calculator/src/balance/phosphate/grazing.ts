@@ -1,7 +1,6 @@
 import type { GrazingBalanceInfo, GrazingBalanceTerm } from "../shared/grazing/types"
 import type { PhosphateCultivationDetail, PhosphateFieldInput } from "./types"
 import {
-  collectGrassCutDates,
   createEmptyGrazingBalanceTerm,
   toGrazingBalanceInfo,
   toGrazingBalanceTerm,
@@ -27,8 +26,8 @@ export interface PhosphateGrazing {
  *
  * The field is grassland when one of its cultivations has crop rotation `grass`. The P content of
  * the grass is the catalogue value of the grassland cultivation at the start of a grazing, as for a
- * harvest without its own analysis. On the day of a harvest (cut) of the grassland, the grazing
- * removal of that day is skipped, so the grass is not counted twice.
+ * harvest without its own analysis. The removal counts on every grazing day, also on a day with a
+ * cut of the grassland.
  *
  * @param fieldInput - The field input, with `grazing` collected by the input collection.
  * @param cultivationDetails - Cultivation details by catalogue identifier.
@@ -40,19 +39,13 @@ export function calculatePhosphateGrazing(
   cultivationDetails: Map<string, PhosphateCultivationDetail>,
   timeFrame: { start: Date; end: Date },
 ): PhosphateGrazing | null {
-  const { field, cultivations, harvests, grazing } = fieldInput
+  const { field, cultivations, grazing } = fieldInput
   if (!grazing || grazing.grazings.length === 0) return null
 
   const grassCultivations = cultivations.filter(
     (c) =>
       (c.b_lu_croprotation ?? cultivationDetails.get(c.b_lu_catalogue)?.b_lu_croprotation) ===
       "grass",
-  )
-  const grassCultivationIds = new Set(grassCultivations.map((c) => c.b_lu))
-  // Harvests without a date can be placed neither before a grazing nor within it
-  const grassHarvests = harvests.filter(
-    (h): h is typeof h & { b_lu_harvest_date: Date } =>
-      grassCultivationIds.has(h.b_lu) && h.b_lu_harvest_date != null,
   )
 
   const result = calculateGrazingTerms({
@@ -71,8 +64,6 @@ export function calculatePhosphateGrazing(
           end: c.b_lu_end ? new Date(c.b_lu_end) : null,
           b_lu_p_harvestable: cultivationDetails.get(c.b_lu_catalogue)?.b_lu_p_harvestable ?? null,
         })),
-        // Also the cuts on the last Dutch day of the timeframe, from the grazing input
-        harvestDates: collectGrassCutDates(grassHarvests, grazing),
       },
     ],
     herds: grazing.herds,
@@ -85,7 +76,7 @@ export function calculatePhosphateGrazing(
     supply: toGrazingBalanceTerm(terms?.p2o5Supply, 1),
     removal: toGrazingBalanceTerm(terms?.p2o5Removal, -1),
     // P balance: the N content of the grass is not relevant
-    info: toGrazingBalanceInfo(result, ["p_content_missing", "removal_skipped_harvest"], true),
+    info: toGrazingBalanceInfo(result, ["p_content_missing"], true),
   }
 }
 
