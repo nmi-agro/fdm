@@ -1,7 +1,7 @@
 ---
 name: fdm-app-conventions
 description: Use when writing or changing code in the fdm-app package — adding or editing routes, loaders and actions, server/client module boundaries, session handling and permission checks in the UI, error handling with handleLoaderError and handleActionError, forms and toasts, Zustand stores, component placement under app/components, or integrations with external services. Covers React Router v8 framework mode, flat file-based routing, the .server.ts/.client.ts split, help links to the user manual, and the conventions that keep this large, lightly tested package consistent. Not for visual or UX design decisions (see the impeccable skill and DESIGN.md), the fdm-core data model (see fdm-schema), or REST endpoint design (see fdm-api).
-version: 1.4.0
+version: 1.5.1
 user-invocable: true
 argument-hint: "[explain|add-route|add-component|add-store|review] [target]"
 license: MIT
@@ -100,6 +100,7 @@ Server-only modules end in `.server.ts` (29 of them) and client-only modules in 
 - Database access, secrets, and `serverConfig` are reachable only from `.server.ts` files and from loaders/actions. `app/lib/fdm.server.tsx` holds the single Drizzle connection; never construct another.
 - `~/lib/config.server` is server-only; the browser-safe subset is `~/lib/clientConfig` from `~/lib/config`.
 - External integrations live in `app/integrations/*.server.ts` and are called from loaders and actions, never from a component.
+- Tracing: every request, loader, action and middleware already gets a span from the React Router instrumentation in `entry.server.tsx`, which also records the request duration and query count per route as metrics. Don't wrap routes by hand. To time a block of server work, use `withSpan` from `@nmi-agro/fdm-otel`, with attributes from `ATTR` (ids, counts, codes; never user input).
 - A component may not import a value from a `.server` module, directly or transitively. If a component needs server data, the route loader fetches it and passes it down. `import type` from a `.server` module is fine: types are erased from the client bundle, and components use it for the shape of loader data.
 
 ## Components

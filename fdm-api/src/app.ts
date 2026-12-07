@@ -29,6 +29,7 @@ import { registerOrganicCertificationRoutes } from "./routes/organic-certificati
 import { registerSoilAnalysisRoutes } from "./routes/soil-analyses"
 import { registerSoilAnalysisImportRoutes } from "./routes/soil-analysis-import"
 import { registerSoilImageRoutes } from "./routes/soil-images"
+import { requestTelemetry } from "./telemetry"
 
 /**
  * Reads the API changelog (markdown) that is shown as a separate page in the API reference.
@@ -88,6 +89,7 @@ export function buildApp(
   app.onError(createErrorHandler(appUrl))
   app.notFound(createNotFoundHandler(appUrl))
 
+  app.use("*", ...requestTelemetry())
   app.use(
     "*",
     cors({
