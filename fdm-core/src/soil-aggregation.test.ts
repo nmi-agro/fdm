@@ -176,22 +176,31 @@ describe("soil aggregation", () => {
     expect(p?.has_coverage_warning).toBe(true)
   })
 
-  it("counts four years back from a leap day to 28 February", () => {
+  it("starts the window on the same leap day four years earlier", () => {
     const analyses = [
       analysis("W1", "2028-02-29", { a_p_al: 40 }),
       analysis("E1", "2024-02-28", { a_p_al: 20 }),
     ]
     expect(aggregate("a_p_al", analyses)?.is_aggregated).toBe(false)
-    const fromLeapDay = [
-      analysis("W1", "2024-02-29", { a_p_al: 40 }),
-      analysis("E1", "2020-02-28", { a_p_al: 20 }),
+    const onLeapDay = [
+      analysis("W1", "2028-02-29", { a_p_al: 40 }),
+      analysis("E1", "2024-02-29", { a_p_al: 20 }),
     ]
-    expect(aggregate("a_p_al", fromLeapDay)?.is_aggregated).toBe(false)
-    const withinSpan = [
-      analysis("W1", "2025-02-28", { a_p_al: 40 }),
-      analysis("E1", "2021-02-28", { a_p_al: 20 }),
+    expect(aggregate("a_p_al", onLeapDay)?.is_aggregated).toBe(true)
+  })
+
+  it("starts the window on 28 February when four years back is not a leap year", () => {
+    // 2100 is not a leap year
+    const analyses = [
+      analysis("W1", "2104-02-29", { a_p_al: 40 }),
+      analysis("E1", "2100-02-28", { a_p_al: 20 }),
     ]
-    expect(aggregate("a_p_al", withinSpan)?.is_aggregated).toBe(true)
+    expect(aggregate("a_p_al", analyses)?.is_aggregated).toBe(true)
+    const beforeWindow = [
+      analysis("W1", "2104-02-29", { a_p_al: 40 }),
+      analysis("E1", "2100-02-27", { a_p_al: 20 }),
+    ]
+    expect(aggregate("a_p_al", beforeWindow)?.is_aggregated).toBe(false)
   })
 
   it("uses only the most recent analysis of a zone that was sampled in several years", () => {
