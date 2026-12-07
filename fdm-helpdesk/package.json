@@ -44,7 +44,7 @@
   "dependencies": {
     "drizzle-orm": "catalog:",
     "nanoid": "catalog:",
-    "postgres": "^4.1.1",
+    "postgres": "^4.2.0",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -60,5 +60,5 @@
   "engines": {
     "node": ">=26.0.0"
   },
-  "packageManager": "pnpm@12.23.0"
+  "packageManager": "pnpm@12.26.0"
 }
