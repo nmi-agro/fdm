@@ -128,6 +128,16 @@ describe("reports", () => {
     expect((await create(app, { b_report_year: 2026 })).status).toBe(400)
   })
 
+  it("returns 400 for a year outside 2020 up to and including next year", async () => {
+    const { app, services } = setup()
+    const nextYear = new Date().getFullYear() + 1
+    for (const year of [2019, nextYear + 1]) {
+      const res = await create(app, { b_report_type: "fertilizer_plan", b_report_year: year })
+      expect(res.status).toBe(400)
+    }
+    expect(services.establishReport).not.toHaveBeenCalled()
+  })
+
   it("returns 403 without write access", async () => {
     const { app } = setup({
       establishReport: vi.fn().mockRejectedValue(new Error("Permission denied")),

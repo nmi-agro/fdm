@@ -8,7 +8,7 @@ import type {
 } from "@nmi-agro/fdm-reports"
 import type { FileStorage } from "@nmi-agro/fdm-storage"
 import { createRoute, z } from "@hono/zod-openapi"
-import { reportTypes } from "@nmi-agro/fdm-reports"
+import { isReportYear, reportTypes } from "@nmi-agro/fdm-reports"
 import { FileNotFoundError } from "@nmi-agro/fdm-storage"
 import type { ApiEnv, ApiPrincipalContext } from "../types"
 import { ApiError, getErrorMessages } from "../error"
@@ -79,7 +79,11 @@ const ReportSchema = z
 const CreateReportBodySchema = z
   .object({
     b_report_type: ReportTypeSchema,
-    b_report_year: z.number().int().min(2000).max(2100).describe("Calendar year of the report."),
+    b_report_year: z
+      .number()
+      .int()
+      .min(2020)
+      .describe("Calendar year of the report, from 2020 up to and including next year."),
   })
   .openapi("CreateReport")
 
@@ -297,6 +301,13 @@ export function registerReportRoutes(
     const { b_report_type, b_report_year } = c.req.valid("json") as z.infer<
       typeof CreateReportBodySchema
     >
+    if (!isReportYear(b_report_year)) {
+      throw new ApiError(
+        400,
+        "validation-failed",
+        "b_report_year must be from 2020 up to and including next year.",
+      )
+    }
     const storage = requireStorage(services.getStorage)
     const b_id_report = await services.establishReport({
       fdm,
