@@ -1225,11 +1225,10 @@ function GrazingPlanAssistent() {
                                 })}{" "}
                                 kg ds per weide-uur, tot {NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM} kg ds per
                                 dag (landelijk kengetal voor melkkoeien van het CBS, ook gebruikt in
-                                de balansen). Grasaanbod: 1.700 kg ds/ha bij
-                                inscharen plus {GROWTH_DURING_GRAZING_KG_DM_HA_DAY} kg ds/ha
-                                bijgroei per weidedag (Handboek Melkveehouderij). Pas de waarden aan
-                                voor je eigen bedrijf. Percelen zonder perceelsgrens krijgen het
-                                percentage.
+                                de balansen). Grasaanbod: 1.700 kg ds/ha bij inscharen plus{" "}
+                                {GROWTH_DURING_GRAZING_KG_DM_HA_DAY} kg ds/ha bijgroei per weidedag
+                                (Handboek Melkveehouderij). Pas de waarden aan voor je eigen
+                                bedrijf. Percelen zonder perceelsgrens krijgen het percentage.
                               </p>
                             </div>
                           )}

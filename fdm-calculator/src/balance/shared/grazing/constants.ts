@@ -278,17 +278,15 @@ export function resolveGrazingDefaults(
     const groups = {} as Record<GrazingAnimalGroup, GrazingGroupFactors>
     for (const group of GRAZING_ANIMAL_GROUPS) {
       const factors = { ...previous?.groups[group], ...entry.groups?.[group] }
-      if (
-        !(
-          factors.hoursOnPasture != null &&
-          factors.nOnPastureKg != null &&
-          factors.p2o5OnPastureKg != null &&
-          factors.grassIntakeKgDm != null &&
-          factors.grassIntakeHours != null &&
-          factors.tanShare != null &&
-          factors.vsKgPerDay != null
-        )
-      ) {
+      if (!(
+        factors.hoursOnPasture != null &&
+        factors.nOnPastureKg != null &&
+        factors.p2o5OnPastureKg != null &&
+        factors.grassIntakeKgDm != null &&
+        factors.grassIntakeHours != null &&
+        factors.tanShare != null &&
+        factors.vsKgPerDay != null
+      )) {
         throw new Error(`Grazing defaults of ${year} miss factors of ${group}`)
       }
       groups[group] = factors as GrazingGroupFactors

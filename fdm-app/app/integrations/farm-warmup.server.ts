@@ -8,11 +8,11 @@
  * usually find their results in the cache.
  */
 import { getFields } from "@nmi-agro/fdm-core"
+import { ATTR, type Span, withSpan } from "@nmi-agro/fdm-otel"
 import { getTimeframe } from "~/lib/calendar"
 import { reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { startFarmNutrientAdviceCalculation } from "~/lib/nutrient-advice.server"
-import { withTiming } from "~/lib/timing.server"
 import {
   collectFarmMeasureInputs,
   getIndicatorsForFarm,
@@ -21,9 +21,6 @@ import {
 } from "./bln3.server"
 import { getNitrogenBalanceForFarm, getOrganicMatterBalanceForFarm } from "./calculator"
 import { calculateFarmNorms, collectFarmNormsContext, isNormsCalendar } from "./farm-norms.server"
-
-/** Name of the PostHog event that records how long a warm-up took. */
-const TIMING_EVENT = "farm_calculations_warmup"
 
 /** The arguments of {@link warmFarmCalculations}. */
 export interface WarmFarmCalculationsArgs {
@@ -70,11 +67,10 @@ export function warmFarmCalculations(args: WarmFarmCalculationsArgs): Promise<vo
   const existing = running.get(key)
   if (existing) return existing
 
-  const warmup = withTiming(
-    args.principal_id,
-    TIMING_EVENT,
-    { b_id_farm: args.b_id_farm, calendar: args.calendar },
-    () => runWarmup(args),
+  const warmup = withSpan(
+    "farm calculations warm-up",
+    { [ATTR.FARM_ID]: args.b_id_farm, [ATTR.CALENDAR]: args.calendar },
+    (span) => runWarmup(args, span),
   )
     .catch((error: unknown) => {
       reportError(error, { scope: "farm-warmup" }, { b_id_farm: args.b_id_farm })
@@ -84,9 +80,13 @@ export function warmFarmCalculations(args: WarmFarmCalculationsArgs): Promise<vo
   return warmup
 }
 
-async function runWarmup({ principal_id, b_id_farm, calendar }: WarmFarmCalculationsArgs) {
+async function runWarmup(
+  { principal_id, b_id_farm, calendar }: WarmFarmCalculationsArgs,
+  span: Span,
+) {
   const timeframe = getTimeframe({ calendar })
   const fields = await getFields(fdm, principal_id, b_id_farm, timeframe)
+  span.setAttribute(ATTR.FIELD_COUNT, fields.length)
   if (fields.length === 0) return
 
   const step = async (name: string, run: () => Promise<unknown>) => {

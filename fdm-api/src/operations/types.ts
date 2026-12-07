@@ -1,7 +1,29 @@
 import type { z } from "@hono/zod-openapi"
 import type { FdmType } from "@nmi-agro/fdm-core"
+import {
+  ATTR,
+  createHistogram,
+  errorTypeOf,
+  getTracer,
+  outcomeOfStatus,
+  principalAttributes,
+  REQUEST_DURATION_BUCKETS,
+  recordError,
+  setRequestAttributes,
+} from "@nmi-agro/fdm-otel"
 import type { RateBucket } from "../rate-limit"
 import type { ApiPrincipalContext } from "../types"
+import { errorStatus } from "../error"
+
+/**
+ * Duration of operations, per operation and outcome, in fdm-api and in the fdm-mcp tools that run
+ * them; also of calls whose trace is not sampled.
+ */
+const operationDuration = createHistogram("fdm.operation.duration", {
+  description: "Duration of fdm-api operations",
+  unit: "s",
+  buckets: REQUEST_DURATION_BUCKETS,
+})
 
 /**
  * Everything an operation needs to run on behalf of an authenticated principal.
@@ -65,8 +87,18 @@ export interface Operation<I extends z.ZodType, O extends z.ZodType, S = unknown
 /**
  * Declares an operation with full type inference for its input, output and services.
  *
+ * `run` is wrapped in an OpenTelemetry span named `operation <name>`, with the operation, the
+ * channel (`api` or `mcp`), the principal, the farm (when the input has `b_id_farm`) and the
+ * outcome. The operation and farm are also set on the request span, which gets its outcome from
+ * the response status (see `requestTelemetry`). Only these
+ * attributes are recorded, never the input or the result. While tracing is off, the span is a
+ * no-op.
+ *
+ * Each run also records the metric `fdm.operation.duration` with the operation and outcome only:
+ * no principal or farm.
+ *
  * @param operation - The operation definition.
- * @returns The same definition, typed.
+ * @returns The definition, typed, with a traced `run`.
  * @example
  * ```ts
  * export const getFarm = defineOperation({
@@ -82,5 +114,50 @@ export interface Operation<I extends z.ZodType, O extends z.ZodType, S = unknown
 export function defineOperation<I extends z.ZodType, O extends z.ZodType, S>(
   operation: Operation<I, O, S>,
 ): Operation<I, O, S> {
-  return operation
+  const { name, run } = operation
+  return {
+    ...operation,
+    run: (ctx, input) => {
+      const farmId = (input as { b_id_farm?: unknown } | undefined)?.b_id_farm
+      const b_id_farm = typeof farmId === "string" ? farmId : undefined
+      setRequestAttributes({ [ATTR.OPERATION]: name, [ATTR.FARM_ID]: b_id_farm })
+      return getTracer().startActiveSpan(
+        `operation ${name}`,
+        {
+          attributes: {
+            [ATTR.OPERATION]: name,
+            [ATTR.CHANNEL]: ctx.principal.channel,
+            ...principalAttributes(ctx.principal.userId),
+            [ATTR.FARM_ID]: b_id_farm,
+          },
+        },
+        async (span) => {
+          const started = performance.now()
+          const recordOutcome = (outcome: string, errorType?: string) =>
+            operationDuration.record((performance.now() - started) / 1000, {
+              [ATTR.OPERATION]: name,
+              [ATTR.OUTCOME]: outcome,
+              "error.type": errorType,
+            })
+          try {
+            const result = await run(ctx, input)
+            span.setAttribute(ATTR.OUTCOME, "ok")
+            recordOutcome("ok")
+            return result
+          } catch (error) {
+            // A client error such as a missing farm or a permission denial is an outcome, not a
+            // failure of the service. The status is the one the response gets.
+            const status = errorStatus(error)
+            span.setAttribute(ATTR.OUTCOME, outcomeOfStatus(status))
+            if (status >= 500) recordError(span, error)
+            else span.setAttribute("http.response.status_code", status)
+            recordOutcome(outcomeOfStatus(status), status >= 500 ? errorTypeOf(error) : undefined)
+            throw error
+          } finally {
+            span.end()
+          }
+        },
+      )
+    },
+  }
 }

@@ -498,5 +498,6 @@ export {
   type ErrorLogOptions,
 } from "./error"
 export { consumeRateLimit, RATE_LIMITS, type RateBucket, type RateLimitResult } from "./rate-limit"
+export { requestTelemetry } from "./telemetry"
 export type { FileStorage } from "@nmi-agro/fdm-storage"
 export type { ReportBranding } from "@nmi-agro/fdm-reports"
