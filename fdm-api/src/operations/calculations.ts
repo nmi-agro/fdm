@@ -365,7 +365,7 @@ const NitrogenGrazingInfoSchema = z
           code: z
             .string()
             .describe(
-              "Missing or limiting data: `n_content_missing` (no N content of the grass; that removal is 0) or `removal_skipped_harvest` (a cut on a grazing day; the removal of that day is skipped).",
+              "Missing data: `n_content_missing` (no N content of the grass in the catalogue of the grassland cultivation; that removal is 0).",
             ),
         }),
       )

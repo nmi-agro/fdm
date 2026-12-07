@@ -35,25 +35,46 @@ export type GrazingAnimalGroup =
   | "pony"
 
 /**
- * The group of grazing animals for each RVO animal category (`l_id_category`).
+ * The group of grazing animals for each RVO animal category (`l_id_category`). It lists the same
+ * grazing animals as the livestock units of RVO (`NL_RVO_CATEGORIES`: cattle and water buffalo,
+ * sheep and goats, horses, ponies and donkeys, and deer); a test keeps the two lists in step.
  *
- * Categories without a group get no grazing terms and are reported as incomplete records:
- * - `rvo_551` (meat lambs): the lambs are included in the excretion per ewe (`rvo_550`).
- * - `rvo_552` (rearing ewes, grazing and meat sheep from about 4 months): no WUM value per animal.
- * - breeding bulls, veal calves, beef bulls and goats: no grazing in the WUM calculation.
- *
- * Donkeys (`rvo_961`) use the pony factors, the closest category in size.
+ * `null` means that the WUM calculation has no grazing factors for the category: its grazings get
+ * no terms and are reported as incomplete records.
  */
-export const GRAZING_ANIMAL_GROUP_BY_CATEGORY: Readonly<Record<string, GrazingAnimalGroup>> = {
-  rvo_100: "dairy_cow",
-  rvo_101: "young_stock_lt1",
-  rvo_102: "young_stock_ge1",
-  rvo_120: "suckler_cow",
-  rvo_550: "sheep",
-  rvo_943: "horse",
-  rvo_941: "pony",
-  rvo_961: "pony",
-}
+export const GRAZING_ANIMAL_GROUP_BY_CATEGORY: Readonly<Record<string, GrazingAnimalGroup | null>> =
+  {
+    // Cattle
+    rvo_100: "dairy_cow", // dairy and suckling cows
+    rvo_101: "young_stock_lt1", // young stock under 1 year
+    rvo_102: "young_stock_ge1", // female young stock from 1 year
+    rvo_104: null, // breeding bulls: no grazing in the WUM calculation
+    rvo_112: null, // white veal calves: housed
+    rvo_115: null, // starter calves for rosé veal: housed
+    rvo_116: null, // rosé veal calves: housed
+    rvo_117: null, // rosé veal calves: housed
+    rvo_120: "suckler_cow", // grazing and suckler cows
+    rvo_122: null, // beef bulls: no grazing in the WUM calculation
+    rvo_991: null, // water buffalo cows: no WUM factors
+    rvo_992: null, // water buffalo young stock: no WUM factors
+    // Sheep and goats
+    rvo_550: "sheep", // ewes, including their lambs (WUM excretion per ewe)
+    rvo_551: null, // meat lambs: included in the excretion per ewe (rvo_550)
+    rvo_552: null, // rearing ewes, grazing and meat sheep from about 4 months: no WUM value per animal
+    rvo_600: null, // goats: no grazing in the WUM calculation
+    rvo_601: null,
+    rvo_602: null,
+    // Horses, ponies and donkeys
+    rvo_943: "horse",
+    rvo_941: "pony",
+    rvo_961: "pony", // donkeys: the pony factors, the closest category in size
+    // Deer: no WUM factors
+    rvo_971: null,
+    rvo_973: null,
+    rvo_974: null,
+    rvo_981: null,
+    rvo_982: null,
+  }
 
 /**
  * WUM factors of one group of grazing animals, per animal. The rates per hour on pasture are the
@@ -91,12 +112,56 @@ export interface GrazingDefaults {
   efNh3National: number
 }
 
-/** Dairy cows: 155 grazing days; 10 % day-and-night grazing (16 h) and 57 % limited grazing (7 h). */
-const DAIRY_HOURS_ON_PASTURE_2025 = 155 * (0.1 * 16 + 0.57 * 7)
+/**
+ * The published figures of one year: only the values that changed since the year before. A value
+ * that is not listed keeps the value of the most recent earlier year. The first year lists all
+ * values.
+ */
+export interface GrazingYearFigures {
+  /** Factors per group of grazing animals; per group only the factors that changed. */
+  groups?: { readonly [G in GrazingAnimalGroup]?: Partial<GrazingGroupFactors> }
+  /** National NH₃ emission factor from grazing, as a fraction of TAN. */
+  efNh3National?: number
+}
 
 /**
- * Defaults per year. Add a new year when CBS and WOT publish new figures; the calculation uses the
- * most recent year that is not after the year of the balance.
+ * Hours on pasture per year of animals that are on pasture day and night on each grazing day, as
+ * the WUM calculation assumes for young stock, suckler cows and sheep (24 h per grazing day, WOT 283
+ * section 2.3).
+ *
+ * @param grazingDays - Grazing days per year.
+ * @returns The hours on pasture per year.
+ */
+export function hoursOnPastureDayAndNight(grazingDays: number): number {
+  return grazingDays * 24
+}
+
+/**
+ * Hours on pasture per year of dairy cows, from the grazing days and the share of cows and hours
+ * per day of each grazing system (CBS table 3.3.3). Cows that are kept indoors count 0 hours.
+ *
+ * @param grazingDays - Grazing days per year.
+ * @param systems - Share of the cows (fraction) and hours on pasture per day for each grazing system.
+ * @returns The hours on pasture per cow per year.
+ */
+export function hoursOnPastureDairy(
+  grazingDays: number,
+  systems: readonly { share: number; hoursPerDay: number }[],
+): number {
+  return grazingDays * systems.reduce((sum, s) => sum + s.share * s.hoursPerDay, 0)
+}
+
+/** Dairy cows in 2025: 155 grazing days; 10 % day and night (16 h), 57 % limited grazing (7 h). */
+const DAIRY_HOURS_ON_PASTURE_2025 = hoursOnPastureDairy(155, [
+  { share: 0.1, hoursPerDay: 16 },
+  { share: 0.57, hoursPerDay: 7 },
+])
+
+/**
+ * The published figures per year. To add a year when CBS and WOT publish new figures, add an entry
+ * with only the values that changed, for example
+ * `2026: { groups: { dairy_cow: { nOnPastureKg: …, grassIntakeKgDm: … } } }`. The calculation uses
+ * the most recent year that is not after the year of the balance (see {@link getGrazingDefaults}).
  *
  * 2025 values:
  * - N and P₂O₅ on pasture: CBS 2025, table 3.3.1 ("weideperiode").
@@ -110,9 +175,8 @@ const DAIRY_HOURS_ON_PASTURE_2025 = 155 * (0.1 * 16 + 0.57 * 7)
  * - TAN share: WOT 283 table B3.4 (2023). Volatile solids: WOT 283 tables B29.1 and 6.2.
  * - NH₃ emission factor: WOT 283 table 2.6 (4,0 % of TAN, 2021–2023).
  */
-export const GRAZING_DEFAULTS_BY_YEAR: Readonly<Record<number, GrazingDefaults>> = {
+export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures>> = {
   2025: {
-    year: 2025,
     groups: {
       dairy_cow: {
         hoursOnPasture: DAIRY_HOURS_ON_PASTURE_2025,
@@ -124,38 +188,39 @@ export const GRAZING_DEFAULTS_BY_YEAR: Readonly<Record<number, GrazingDefaults>>
         vsKgPerDay: 4.75,
       },
       young_stock_lt1: {
-        hoursOnPasture: 30 * 24,
+        hoursOnPasture: hoursOnPastureDayAndNight(30),
         nOnPastureKg: 3.5,
         p2o5OnPastureKg: 0.8,
         grassIntakeKgDm: 114,
-        grassIntakeHours: 30 * 24,
+        grassIntakeHours: hoursOnPastureDayAndNight(30),
         tanShare: 0.6,
         vsKgPerDay: 0.96,
       },
       young_stock_ge1: {
-        hoursOnPasture: 70 * 24,
+        hoursOnPasture: hoursOnPastureDayAndNight(70),
         nOnPastureKg: 14.3,
         p2o5OnPastureKg: 4.0,
+        // The grass intake of Van Bruggen & Gosseling 2019 (B5.10) belongs to 85 grazing days
         grassIntakeKgDm: 700,
-        grassIntakeHours: 85 * 24,
+        grassIntakeHours: hoursOnPastureDayAndNight(85),
         tanShare: 0.62,
         vsKgPerDay: 2.0,
       },
       suckler_cow: {
-        hoursOnPasture: 200 * 24,
+        hoursOnPasture: hoursOnPastureDayAndNight(200),
         nOnPastureKg: 48.1,
         p2o5OnPastureKg: 14.7,
         grassIntakeKgDm: 1991,
-        grassIntakeHours: 200 * 24,
+        grassIntakeHours: hoursOnPastureDayAndNight(200),
         tanShare: 0.63,
         vsKgPerDay: 2.35,
       },
       sheep: {
-        hoursOnPasture: 330 * 24,
+        hoursOnPasture: hoursOnPastureDayAndNight(330),
         nOnPastureKg: 12.7,
         p2o5OnPastureKg: 3.9,
         grassIntakeKgDm: 550,
-        grassIntakeHours: 330 * 24,
+        grassIntakeHours: hoursOnPastureDayAndNight(330),
         tanShare: 0.75,
         vsKgPerDay: 0.4,
       },
@@ -181,6 +246,68 @@ export const GRAZING_DEFAULTS_BY_YEAR: Readonly<Record<number, GrazingDefaults>>
     efNh3National: 0.04,
   },
 }
+
+const GRAZING_ANIMAL_GROUPS: readonly GrazingAnimalGroup[] = [
+  "dairy_cow",
+  "young_stock_lt1",
+  "young_stock_ge1",
+  "suckler_cow",
+  "sheep",
+  "horse",
+  "pony",
+]
+
+/**
+ * Builds the complete defaults of every year in `figures`: each year takes the values it lists and
+ * keeps the other values of the year before.
+ *
+ * @param figures - The published figures per year (see {@link GRAZING_FIGURES_BY_YEAR}).
+ * @returns The complete defaults per year.
+ * @throws {Error} If the first year does not list every value.
+ */
+export function resolveGrazingDefaults(
+  figures: Readonly<Record<number, GrazingYearFigures>>,
+): Record<number, GrazingDefaults> {
+  const resolved: Record<number, GrazingDefaults> = {}
+  let previous: GrazingDefaults | undefined
+  const years = Object.keys(figures)
+    .map(Number)
+    .sort((a, b) => a - b)
+  for (const year of years) {
+    const entry = figures[year]
+    const groups = {} as Record<GrazingAnimalGroup, GrazingGroupFactors>
+    for (const group of GRAZING_ANIMAL_GROUPS) {
+      const factors = { ...previous?.groups[group], ...entry.groups?.[group] }
+      if (
+        !(
+          factors.hoursOnPasture != null &&
+          factors.nOnPastureKg != null &&
+          factors.p2o5OnPastureKg != null &&
+          factors.grassIntakeKgDm != null &&
+          factors.grassIntakeHours != null &&
+          factors.tanShare != null &&
+          factors.vsKgPerDay != null
+        )
+      ) {
+        throw new Error(`Grazing defaults of ${year} miss factors of ${group}`)
+      }
+      groups[group] = factors as GrazingGroupFactors
+    }
+    const efNh3National = entry.efNh3National ?? previous?.efNh3National
+    if (efNh3National == null) {
+      throw new Error(`Grazing defaults of ${year} miss the NH₃ emission factor`)
+    }
+    previous = { year, groups, efNh3National }
+    resolved[year] = previous
+  }
+  return resolved
+}
+
+/**
+ * The complete defaults per year, built from {@link GRAZING_FIGURES_BY_YEAR}.
+ */
+export const GRAZING_DEFAULTS_BY_YEAR: Readonly<Record<number, GrazingDefaults>> =
+  resolveGrazingDefaults(GRAZING_FIGURES_BY_YEAR)
 
 /**
  * Returns the defaults of the most recent year that is not after `year`; for a year before the
@@ -224,6 +351,23 @@ export function getGrazingRatesPerHour(factors: GrazingGroupFactors): GrazingRat
 }
 
 /**
+ * Fresh grass eaten per animal per hour on pasture (kg DM) of a group in a year, from the defaults
+ * of that year (see {@link getGrazingDefaults}). The balances count the grass eaten with this rate,
+ * and the grazing planner uses the rate of dairy cows, so that both give the same intake for the
+ * same grazing hours.
+ *
+ * @param year - The year.
+ * @param group - The group of grazing animals; dairy cows by default.
+ * @returns The grass intake (kg DM per animal per hour on pasture).
+ */
+export function getGrassIntakePerHour(
+  year: number,
+  group: GrazingAnimalGroup = "dairy_cow",
+): number {
+  return getGrazingRatesPerHour(getGrazingDefaults(year).groups[group]).grassIntakeKgDm
+}
+
+/**
  * Coefficients of the manure of one group of grazing animals, taken from the values that FDM uses
  * for applied manure, so that excreta on pasture and applied manure of the same animals are treated
  * alike.
@@ -253,10 +397,12 @@ export interface GrazingManureCoefficients {
  *   (`BAAT050`, 0,6), sheep manure (`BAAT053`, 0,4), horse manure (`BAAT045`, 0,4). There is no
  *   product for urine and dung on pasture; slurry is the mix of the two. The legal coefficients of
  *   RVO table 9 are for the norms only and are not used in the balance.
- * - Humification coefficient: cattle 0,45 (fresh cattle feces, WPR-OT 1044 table 22); sheep 0,7
- *   (sheep manure, WPR-OT 1044 table 22 and `p_hc` of `BAAT053`); horses and ponies 0,5 (`p_hc` of
- *   horse manure, `BAAT045`). Applied to the volatile solids of urine and dung together; the
- *   organic matter in urine is a small part.
+ * - Humification coefficient: all cattle groups (dairy cows, young stock, suckler cows) 0,45 (fresh
+ *   cattle feces, WPR-OT 1044 table 22, the only value there for excreta that are not stored; not
+ *   the 0,57 of stored slurry, `p_hc` of `BAAT050`); sheep 0,7 (sheep manure, WPR-OT 1044 table 22
+ *   and `p_hc` of `BAAT053`); horses, ponies and donkeys 0,5 (`p_hc` of horse manure, `BAAT045`;
+ *   WPR-OT 1044 gives no value for horses). Applied to the volatile solids of urine and dung
+ *   together; the organic matter in urine is a small part.
  */
 export const GRAZING_MANURE_COEFFICIENTS_BY_GROUP: Readonly<
   Record<GrazingAnimalGroup, GrazingManureCoefficients>
