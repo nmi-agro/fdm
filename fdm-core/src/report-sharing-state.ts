@@ -10,61 +10,41 @@ import { revokePrincipal } from "./authorization"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 
-/** What a version of a data request asks, as far as sharing needs it. */
-type RequestVersionTerms = {
-  b_id_request_version: string
-  b_report_type: string
-  b_request_years: number[]
-  b_request_deadline: Date | null
-  b_request_access_end: Date | null
-}
-
 /** How a farm takes part in a data request, as far as sharing needs it. */
 export type ParticipationTerms = {
   b_id_organization: string
-  /** Whether the farm takes part now: it joined and did not leave since. */
+  /** Whether the farm takes part now: it joined, did not leave since, and the request did not end. */
   active: boolean
-  /** The version the farm accepted last; it governs what the farm submits. */
-  accepted: RequestVersionTerms
-  /** The latest version of the request. */
-  latest: RequestVersionTerms
-  /**
-   * When the organization can no longer open the reports: the earlier of the end dates of the
-   * accepted and the latest version. A later end date only applies once the farm accepts it.
-   */
+  /** Whether the organization ended the request ("Beëindigen"). */
+  ended: boolean
+  /** What the request asks; it cannot change once farms can take part. */
+  b_report_type: string
+  b_request_years: number[]
+  b_request_deadline: Date | null
+  /** When the organization can no longer open the reports submitted for the request. */
   accessEnd: Date | null
 }
 
 /**
  * Reads the terms under which a farm takes part, or took part, in a data request, or `null` when
- * it never joined it.
+ * it never joined it. A farm only joins an approved request, whose terms are fixed.
  */
 export async function getParticipationTerms(
   tx: FdmType,
   b_id_request: string,
   b_id_farm: string,
 ): Promise<ParticipationTerms | null> {
-  const versionColumns = {
-    b_id_request_version: schema.dataRequestVersions.b_id_request_version,
-    b_report_type: schema.dataRequestVersions.b_report_type,
-    b_request_years: schema.dataRequestVersions.b_request_years,
-    b_request_deadline: schema.dataRequestVersions.b_request_deadline,
-    b_request_access_end: schema.dataRequestVersions.b_request_access_end,
-  }
   const joined = await tx
     .select({
-      ...versionColumns,
       b_id_organization: schema.dataRequests.b_id_organization,
+      b_report_type: schema.dataRequests.b_report_type,
+      b_request_years: schema.dataRequests.b_request_years,
+      b_request_deadline: schema.dataRequests.b_request_deadline,
+      b_request_access_end: schema.dataRequests.b_request_access_end,
+      b_request_status: schema.dataRequests.b_request_status,
       b_request_joined: schema.dataRequestJoining.b_request_joined,
     })
     .from(schema.dataRequestJoining)
-    .innerJoin(
-      schema.dataRequestVersions,
-      eq(
-        schema.dataRequestJoining.b_id_request_version,
-        schema.dataRequestVersions.b_id_request_version,
-      ),
-    )
     .innerJoin(
       schema.dataRequests,
       eq(schema.dataRequestJoining.b_id_request, schema.dataRequests.b_id_request),
@@ -90,23 +70,14 @@ export async function getParticipationTerms(
     )
     .orderBy(desc(schema.dataRequestLeaving.b_request_leaved))
     .limit(1)
-  const [latest] = await tx
-    .select(versionColumns)
-    .from(schema.dataRequestVersions)
-    .where(eq(schema.dataRequestVersions.b_id_request, b_id_request))
-    .orderBy(desc(schema.dataRequestVersions.b_request_version))
-    .limit(1)
 
-  const { b_id_organization, b_request_joined, ...accepted } = joined[0]
-  const ends = [accepted.b_request_access_end, latest.b_request_access_end].filter(
-    (end): end is Date => end !== null,
-  )
+  const { b_request_joined, b_request_status, b_request_access_end, ...terms } = joined[0]
+  const ended = b_request_status === "ended"
   return {
-    b_id_organization,
-    active: left.length === 0 || left[0].b_request_leaved < b_request_joined,
-    accepted,
-    latest,
-    accessEnd: ends.length > 0 ? new Date(Math.min(...ends.map((end) => end.getTime()))) : null,
+    ...terms,
+    active: !ended && (left.length === 0 || left[0].b_request_leaved < b_request_joined),
+    ended,
+    accessEnd: b_request_access_end,
   }
 }
 

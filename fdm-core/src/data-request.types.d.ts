@@ -36,13 +36,23 @@ export interface DataRequestDefinition {
   b_request_link_only?: boolean
 }
 
-/** A data request as it is now: its latest version. */
+/**
+ * Where a data request stands. The platform operator approves (`approved`) or rejects (`rejected`)
+ * a `pending` request; farms only see approved requests. The organization can end an approved
+ * request (`ended`).
+ */
+export type DataRequestStatus = "pending" | "approved" | "rejected" | "ended"
+
+/**
+ * A change to a data request, see `updateDataRequest`. A field that is left out stays as it is.
+ * Before approval everything can change; after approval only the title and `b_request_link_only`.
+ */
+export type DataRequestUpdate = Partial<DataRequestDefinition>
+
+/** A data request. */
 export interface DataRequest {
   b_id_request: string
   b_id_organization: string
-  b_id_request_version: string
-  /** Number of the latest version, 1 for the first. */
-  b_request_version: number
   b_request_title: string
   b_request_purpose: string
   b_report_type: string
@@ -57,8 +67,11 @@ export interface DataRequest {
   b_request_businessids: string[] | null
   /** Whether farms reach the request only through the invitation link. */
   b_request_link_only: boolean
-  /** When this version was made. */
-  b_version_date: Date
+  b_request_status: DataRequestStatus
+  /** Why the platform operator rejected the request; only for members of its organization. */
+  b_request_rejecting_reason: string | null
+  /** When the request was placed. */
+  created: Date
 }
 
 /** Whether a farm fits the target group of a data request, per criterion that is set. */
@@ -77,22 +90,10 @@ export interface DataRequestEligibility {
 export interface DataRequestParticipation {
   b_id_request: string
   b_id_farm: string
-  /** Whether the farm takes part now (it joined and did not leave since). */
+  /** Whether the farm takes part now: it joined, did not leave since, and the request did not end. */
   active: boolean
-  /** The version the farm accepted last. */
-  b_id_request_version: string
-  b_request_version: number
   b_request_joined: Date
   b_request_leaved: Date | null
-  /** Whether the request changed since the farm accepted it. The changed version applies once the farm accepts it; until then it submits under the version it accepted. */
-  changed: boolean
-  /** What the version the farm accepted last asks for: the farm submits under these terms. */
-  accepted: {
-    b_report_type: string
-    b_request_years: number[]
-    b_request_deadline: Date | null
-    b_request_access_end: Date | null
-  }
 }
 
 /** The organization that placed a data request, as a farm sees it. */
@@ -106,7 +107,7 @@ export interface DataRequestOrganization {
   logo: string | null
 }
 
-/** A data request as a farm sees it: without the KvK list. */
+/** A data request as a farm sees it: without the KvK list and the reason of a rejection. */
 export interface DataRequestForFarm {
   request: DataRequest
   organization: DataRequestOrganization
@@ -121,9 +122,9 @@ export interface DataRequestForFarm {
 }
 
 /**
- * Who an organization tells about a change to a data request: the farms concerned, each with the
- * e-mail addresses of its owners. Meant for sending messages; the organization does not see the
- * addresses.
+ * Who an organization tells about an ended or deleted data request or an ended participation: the
+ * farms concerned, each with the e-mail addresses of its owners. Meant for sending messages; the
+ * organization does not see the addresses.
  */
 export interface DataRequestNotification {
   b_id_request: string
@@ -154,7 +155,7 @@ export interface DataRequestParticipant {
     | "b_unsharing_reason"
     | "b_unsharing_date"
   > & {
-    /** Submitted after the deadline of the version the farm had accepted then. */
+    /** Submitted after the deadline of the request. */
     afterDeadline: boolean
   })[]
 }

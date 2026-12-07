@@ -22,8 +22,8 @@ type UnsharingReason = NonNullable<ReceivedReport["b_unsharing_reason"]>
 
 /**
  * Throws unless a farm may submit a report of this type and year for a data request of this
- * organization: it takes part, the version it accepted asks for this type and year, and the end
- * date of access has not passed. Internal.
+ * organization: it takes part, the request did not end, it asks for this type and year, and the
+ * end date of access has not passed. Internal.
  */
 async function assertSubmittable(
   tx: FdmType,
@@ -32,12 +32,15 @@ async function assertSubmittable(
   b_id_organization: string,
 ): Promise<void> {
   const terms = await getParticipationTerms(tx, b_id_request, report.b_id_farm)
+  if (terms?.ended && terms.b_id_organization === b_id_organization) {
+    throw new Error("This data request has ended")
+  }
   if (!terms?.active || terms.b_id_organization !== b_id_organization) {
     throw new Error("The farm does not take part in this data request")
   }
   if (
-    terms.accepted.b_report_type !== report.b_report_type ||
-    !terms.accepted.b_request_years.includes(report.b_report_year)
+    terms.b_report_type !== report.b_report_type ||
+    !terms.b_request_years.includes(report.b_report_year)
   ) {
     throw new Error("The data request does not ask for this report")
   }
@@ -272,8 +275,9 @@ async function shareInTransaction(
  * @param b_id_report The ID of the report.
  * @param b_id_organization The ID of the organization receiving the report.
  * @param options `b_id_request`: the data request of this organization the report is submitted
- *   for. The farm must take part in it, the version it accepted must ask for this type and year,
- *   and its end date of access must not have passed; that end date then also ends the sharing.
+ *   for. The farm must take part in it, the request must not have ended and must ask for this type
+ *   and year, and its end date of access must not have passed; that end date then also ends the
+ *   sharing.
  * @returns The ID of the sharing, and whether it replaced an earlier report.
  */
 export async function shareReport(

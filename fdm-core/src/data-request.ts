@@ -1,5 +1,5 @@
 import type { MultiPolygon, Polygon } from "geojson"
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
+import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 import type {
   DataRequest,
@@ -9,6 +9,8 @@ import type {
   DataRequestOrganization,
   DataRequestParticipant,
   DataRequestParticipation,
+  DataRequestStatus,
+  DataRequestUpdate,
 } from "./data-request.types"
 import type { FdmType } from "./fdm.types"
 import { checkPermission, revokePrincipal } from "./authorization"
@@ -115,6 +117,14 @@ async function getOrganizationRoles(
   return rows.map((row: { role: string }) => row.role)
 }
 
+/** Throws unless the platform operator verified the organization. */
+async function assertVerified(tx: FdmType, b_id_organization: string): Promise<void> {
+  const organization = (await getPrincipals(tx, [b_id_organization])).get(b_id_organization)
+  if (!organization?.isVerified) {
+    throw new Error("Only verified organizations can place data requests")
+  }
+}
+
 /**
  * Validates a definition and throws unless the user may place it for the organization: an owner
  * or admin of an organization the platform operator verified, asking for a report type it may use.
@@ -128,10 +138,7 @@ async function parseAndAuthorize(
 ) {
   await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES)
   const parsed = parseDefinition(definition)
-  const organization = (await getPrincipals(tx, [b_id_organization])).get(b_id_organization)
-  if (!organization?.isVerified) {
-    throw new Error("Only verified organizations can place data requests")
-  }
+  await assertVerified(tx, b_id_organization)
   if (!(await reportTypeIsAvailable(tx, parsed.b_report_type, b_id_organization))) {
     throw new Error("This report type is not available to this organization")
   }
@@ -140,8 +147,10 @@ async function parseAndAuthorize(
 
 /**
  * Throws when another data request of the organization asks for the same report type in one of
- * these years: an organization has one data request per report type and year. The caller holds
- * the lock of the organization's requests (see {@link lockRequestsOfOrganization}).
+ * these years: an organization has one data request per report type and year. Requests that wait
+ * for approval and approved requests that are still open count; rejected, ended and closed ones
+ * do not. The caller holds the lock of the organization's requests (see
+ * {@link lockRequestsOfOrganization}).
  */
 async function assertYearsAvailable(
   tx: FdmType,
@@ -150,9 +159,10 @@ async function assertYearsAvailable(
   b_request_years: number[],
   b_id_request?: string,
 ): Promise<void> {
-  const others = await getLatestVersions(tx, { b_id_organization }, { withBusinessIds: false })
+  const others = await getRequests(tx, { b_id_organization }, { withBusinessIds: false })
   for (const other of others) {
     if (other.b_id_request === b_id_request || other.b_report_type !== b_report_type) continue
+    if (other.b_request_status !== "pending" && !isOpen(other)) continue
     const year = b_request_years.find((y) => other.b_request_years.includes(y))
     if (year !== undefined) {
       throw new Error(`The organization already has a data request for this report type in ${year}`)
@@ -170,18 +180,9 @@ async function lockRequestsOfOrganization(tx: FdmType, b_id_organization: string
   )
 }
 
-/** Inserts a version of a data request. */
-async function insertVersion(
-  tx: FdmType,
-  principal_id: string,
-  b_id_request: string,
-  b_request_version: number,
-  definition: ReturnType<typeof parseDefinition>,
-): Promise<void> {
-  await tx.insert(schema.dataRequestVersions).values({
-    b_id_request_version: createId(),
-    b_id_request,
-    b_request_version,
+/** The columns of a data request that hold what it asks. */
+function termsOf(definition: ReturnType<typeof parseDefinition>) {
+  return {
     b_request_title: definition.b_request_title,
     b_request_purpose: definition.b_request_purpose,
     b_report_type: definition.b_report_type,
@@ -194,8 +195,7 @@ async function insertVersion(
     b_request_species: definition.b_request_species ?? null,
     b_request_businessids: definition.b_request_businessids ?? null,
     b_request_link_only: definition.b_request_link_only ?? false,
-    b_created_by: principal_id,
-  })
+  }
 }
 
 /** The organization of a data request. A missing request gives the same error as a denied one. */
@@ -211,24 +211,46 @@ async function getOrganizationOfRequest(tx: FdmType, b_id_request: string): Prom
   return found[0].b_id_organization
 }
 
-/** Reads the latest version of data requests. Internal: callers check access first. */
-async function getLatestVersions(
+/** A data request as stored, in the form the functions return it. */
+function toDataRequest(
+  row: schema.dataRequestsTypeSelect,
+  options: { withBusinessIds: boolean },
+): DataRequest {
+  return {
+    b_id_request: row.b_id_request,
+    b_id_organization: row.b_id_organization,
+    b_request_title: row.b_request_title,
+    b_request_purpose: row.b_request_purpose,
+    b_report_type: row.b_report_type,
+    b_request_years: row.b_request_years,
+    b_request_deadline: row.b_request_deadline,
+    b_request_access_end: row.b_request_access_end,
+    b_request_region: (row.b_request_region as MultiPolygon | null) ?? null,
+    b_request_cultivations: row.b_request_cultivations,
+    b_request_croprotations: row.b_request_croprotations,
+    b_request_species: row.b_request_species,
+    b_request_businessids: options.withBusinessIds ? row.b_request_businessids : null,
+    b_request_link_only: row.b_request_link_only,
+    b_request_status: row.b_request_status as DataRequestStatus,
+    b_request_rejecting_reason: row.b_request_rejecting_reason,
+    created: row.created,
+  }
+}
+
+/**
+ * Reads data requests. With `approvedOnly`, only the requests the platform operator approved
+ * (including those ended since), which are the only ones farms may see. Internal: callers check
+ * access first.
+ */
+async function getRequests(
   tx: FdmType,
   filter: { b_id_requests?: string[]; b_id_organization?: string },
-  options: { withBusinessIds: boolean },
+  options: { withBusinessIds: boolean; approvedOnly?: boolean },
 ): Promise<DataRequest[]> {
   if (filter.b_id_requests && filter.b_id_requests.length === 0) return []
-  const rows = await tx
-    .select({
-      b_id_request: schema.dataRequests.b_id_request,
-      b_id_organization: schema.dataRequests.b_id_organization,
-      version: schema.dataRequestVersions,
-    })
+  const rows: schema.dataRequestsTypeSelect[] = await tx
+    .select()
     .from(schema.dataRequests)
-    .innerJoin(
-      schema.dataRequestVersions,
-      eq(schema.dataRequests.b_id_request, schema.dataRequestVersions.b_id_request),
-    )
     .where(
       and(
         filter.b_id_requests
@@ -237,38 +259,17 @@ async function getLatestVersions(
         filter.b_id_organization
           ? eq(schema.dataRequests.b_id_organization, filter.b_id_organization)
           : undefined,
+        options.approvedOnly
+          ? inArray(schema.dataRequests.b_request_status, ["approved", "ended"])
+          : undefined,
       ),
     )
-    .orderBy(desc(schema.dataRequestVersions.b_request_version))
-
-  const latest = new Map<string, DataRequest>()
-  for (const { b_id_request, b_id_organization, version } of rows) {
-    if (latest.has(b_id_request)) continue
-    latest.set(b_id_request, {
-      b_id_request,
-      b_id_organization,
-      b_id_request_version: version.b_id_request_version,
-      b_request_version: version.b_request_version,
-      b_request_title: version.b_request_title,
-      b_request_purpose: version.b_request_purpose,
-      b_report_type: version.b_report_type,
-      b_request_years: version.b_request_years,
-      b_request_deadline: version.b_request_deadline,
-      b_request_access_end: version.b_request_access_end,
-      b_request_region: (version.b_request_region as MultiPolygon | null) ?? null,
-      b_request_cultivations: version.b_request_cultivations,
-      b_request_croprotations: version.b_request_croprotations,
-      b_request_species: version.b_request_species,
-      b_request_businessids: options.withBusinessIds ? version.b_request_businessids : null,
-      b_request_link_only: version.b_request_link_only,
-      b_version_date: version.created,
-    })
-  }
-  return [...latest.values()]
+  return rows.map((row) => toDataRequest(row, options))
 }
 
 /**
- * Places a data request ("uitvraag"): an organization asks farms for a report.
+ * Places a data request ("uitvraag"): an organization asks farms for a report. The request waits
+ * for approval by the platform operator (`pending`); farms only see it once it is approved.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - The user placing the request. Must be an owner or admin of the organization.
@@ -294,8 +295,12 @@ export async function createDataRequest(
         parsed.b_request_years,
       )
       const b_id_request = createId()
-      await tx.insert(schema.dataRequests).values({ b_id_request, b_id_organization })
-      await insertVersion(tx, principal_id, b_id_request, 1, parsed)
+      await tx.insert(schema.dataRequests).values({
+        b_id_request,
+        b_id_organization,
+        ...termsOf(parsed),
+        b_created_by: principal_id,
+      })
       return b_id_request
     })
   } catch (err) {
@@ -303,28 +308,79 @@ export async function createDataRequest(
   }
 }
 
+/** The fields that may change after the platform operator approved a request. */
+const CHANGEABLE_AFTER_APPROVAL = new Set(["b_request_title", "b_request_link_only"])
+
 /**
- * Changes a data request by adding a new version. Earlier versions stay as they were. A farm that
- * takes part keeps submitting under the version it accepted until it accepts the new one; reports
- * already submitted stay shared.
+ * Changes a data request. What may change depends on its status:
+ *
+ * - `pending` or `rejected`: everything. The request is changed in place and waits for approval
+ *   (again); a rejected request becomes `pending` and its reason is cleared.
+ * - `approved`: only the title and whether farms reach it only through the invitation link. What
+ *   farms consented to stays as it was; to ask something else, end the request
+ *   ({@link endDataRequest}) and place a new one.
+ * - `ended`: nothing.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - The user changing the request. Must be an owner or admin of its organization.
  * @param b_id_request - The data request.
- * @param definition - The new definition, see {@link DataRequestDefinition}.
+ * @param changes - The fields to change, see {@link DataRequestUpdate}. A field that is left out
+ *   (`undefined`) stays as it is; `null` clears an optional field.
+ * @returns The status of the request before the change, so the caller can tell whether it was
+ *   offered for approval again.
  */
 export async function updateDataRequest(
   fdm: FdmType,
   principal_id: string,
   b_id_request: string,
-  definition: DataRequestDefinition,
-): Promise<void> {
+  changes: DataRequestUpdate,
+): Promise<DataRequestStatus> {
   try {
-    await fdm.transaction(async (tx: FdmType) => {
+    return await fdm.transaction(async (tx: FdmType) => {
       const b_id_organization = await getOrganizationOfRequest(tx, b_id_request)
-      const parsed = await parseAndAuthorize(tx, principal_id, b_id_organization, definition)
-      // Also makes two changes at the same time get consecutive version numbers
+      await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES)
       await lockRequestsOfOrganization(tx, b_id_organization)
+      // Locks the row, so an approval by the platform operator waits for this change or the other way around
+      const [row] = await tx
+        .select()
+        .from(schema.dataRequests)
+        .where(eq(schema.dataRequests.b_id_request, b_id_request))
+        .for("update")
+      const current = toDataRequest(row, { withBusinessIds: true })
+      const given = Object.fromEntries(
+        Object.entries(changes).filter(([, value]) => value !== undefined),
+      ) as DataRequestUpdate
+
+      if (current.b_request_status === "ended") {
+        throw new Error("An ended data request cannot change")
+      }
+      if (current.b_request_status === "approved") {
+        const fixed = Object.keys(given).filter((key) => !CHANGEABLE_AFTER_APPROVAL.has(key))
+        if (fixed.length > 0) {
+          throw new Error(
+            `An approved data request only changes its title and link-only, not: ${fixed.join(", ")}`,
+          )
+        }
+        await assertVerified(tx, b_id_organization)
+        const title = given.b_request_title?.trim()
+        if (title !== undefined && title.length === 0) {
+          throw new Error("Invalid data request: b_request_title: the title is empty")
+        }
+        await tx
+          .update(schema.dataRequests)
+          .set({
+            b_request_title: title ?? current.b_request_title,
+            b_request_link_only: given.b_request_link_only ?? current.b_request_link_only,
+            updated: new Date(),
+          })
+          .where(eq(schema.dataRequests.b_id_request, b_id_request))
+        return current.b_request_status
+      }
+
+      const parsed = await parseAndAuthorize(tx, principal_id, b_id_organization, {
+        ...current,
+        ...given,
+      })
       await assertYearsAvailable(
         tx,
         b_id_organization,
@@ -332,19 +388,16 @@ export async function updateDataRequest(
         parsed.b_request_years,
         b_id_request,
       )
-      const latest = await tx
-        .select({ b_request_version: schema.dataRequestVersions.b_request_version })
-        .from(schema.dataRequestVersions)
-        .where(eq(schema.dataRequestVersions.b_id_request, b_id_request))
-        .orderBy(desc(schema.dataRequestVersions.b_request_version))
-        .limit(1)
-      await insertVersion(
-        tx,
-        principal_id,
-        b_id_request,
-        (latest[0]?.b_request_version ?? 0) + 1,
-        parsed,
-      )
+      await tx
+        .update(schema.dataRequests)
+        .set({
+          ...termsOf(parsed),
+          b_request_status: "pending",
+          b_request_rejecting_reason: null,
+          updated: new Date(),
+        })
+        .where(eq(schema.dataRequests.b_id_request, b_id_request))
+      return current.b_request_status
     })
   } catch (err) {
     throw handleError(err, "Exception for updateDataRequest", { principal_id, b_id_request })
@@ -352,10 +405,63 @@ export async function updateDataRequest(
 }
 
 /**
- * Deletes a data request ("Uitvraag verwijderen") with its versions and the participations of
- * farms. The reports submitted for it are no longer shared: the organization keeps the entries in
- * its received reports, without content and with reason `request_removed`, and the farms keep
- * their reports. Farms that nothing else links to the organization leave its farm groups.
+ * Ends an approved data request ("Beëindigen"), for example to ask farms something else with a new
+ * request. Farms can no longer take part or submit reports, and the participations end. The reports
+ * already submitted stay with the organization until the end date of access of the request, if it
+ * has one. Farms that nothing else links to the organization leave its farm groups. Another request
+ * for the same report type and years can then be placed.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param principal_id - The user ending the request. Must be an owner or admin of its organization.
+ * @param b_id_request - The data request. It must be approved and not ended yet.
+ */
+export async function endDataRequest(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_request: string,
+): Promise<void> {
+  try {
+    await fdm.transaction(async (tx: FdmType) => {
+      const b_id_organization = await getOrganizationOfRequest(tx, b_id_request)
+      await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES)
+
+      const joined = await tx
+        .selectDistinct({ b_id_farm: schema.dataRequestJoining.b_id_farm })
+        .from(schema.dataRequestJoining)
+        .where(eq(schema.dataRequestJoining.b_id_request, b_id_request))
+      // Locked in a fixed order, so two writes that lock the same farms cannot deadlock
+      const farms = joined.map((row: { b_id_farm: string }) => row.b_id_farm).sort()
+      for (const b_id_farm of farms) {
+        await lockFarm(tx, b_id_farm)
+      }
+
+      const [row] = await tx
+        .select({ b_request_status: schema.dataRequests.b_request_status })
+        .from(schema.dataRequests)
+        .where(eq(schema.dataRequests.b_id_request, b_id_request))
+        .for("update")
+      if (row.b_request_status !== "approved") {
+        throw new Error("Only an approved data request can be ended")
+      }
+      await tx
+        .update(schema.dataRequests)
+        .set({ b_request_status: "ended", updated: new Date() })
+        .where(eq(schema.dataRequests.b_id_request, b_id_request))
+
+      for (const b_id_farm of farms) {
+        await leaveGroupsWhenUnlinked(tx, b_id_organization, b_id_farm)
+      }
+    })
+  } catch (err) {
+    throw handleError(err, "Exception for endDataRequest", { principal_id, b_id_request })
+  }
+}
+
+/**
+ * Deletes a data request ("Uitvraag verwijderen") with the participations of farms. The reports
+ * submitted for it are no longer shared: the organization keeps the entries in its received
+ * reports, without content and with reason `request_removed`, and the farms keep their reports.
+ * Farms that nothing else links to the organization leave its farm groups.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - The user deleting the request. Must be an owner or admin of its organization.
@@ -401,7 +507,7 @@ export async function removeDataRequest(
         .update(schema.reportSharing)
         .set({ b_id_request: null, updated: new Date() })
         .where(eq(schema.reportSharing.b_id_request, b_id_request))
-      // The versions, joinings and leavings go with it
+      // The joinings and leavings go with it
       await tx.delete(schema.dataRequests).where(eq(schema.dataRequests.b_id_request, b_id_request))
 
       for (const b_id_farm of farms) {
@@ -414,13 +520,13 @@ export async function removeDataRequest(
 }
 
 /**
- * Gets a data request as it is now, for a member of its organization. The KvK list is only
+ * Gets a data request with its status, for a member of its organization. The KvK list is only
  * included for owners and admins of the organization.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - A member of the organization of the request.
  * @param b_id_request - The data request.
- * @returns The latest version of the request.
+ * @returns The request.
  */
 export async function getDataRequest(
   fdm: FdmType,
@@ -431,7 +537,7 @@ export async function getDataRequest(
     const b_id_organization = await getOrganizationOfRequest(fdm, b_id_request)
     await assertOrganizationMember(fdm, principal_id, b_id_organization)
     const roles = await getOrganizationRoles(fdm, principal_id, b_id_organization)
-    const [request] = await getLatestVersions(
+    const [request] = await getRequests(
       fdm,
       { b_id_requests: [b_id_request] },
       { withBusinessIds: roles.some((role) => ADMIN_ROLES.includes(role)) },
@@ -443,13 +549,13 @@ export async function getDataRequest(
 }
 
 /**
- * Lists the data requests of an organization as they are now, newest first, for its members. The
- * KvK lists are only included for owners and admins of the organization.
+ * Lists the data requests of an organization with their status, newest first, for its members.
+ * The KvK lists are only included for owners and admins of the organization.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - A member of the organization.
  * @param b_id_organization - The organization.
- * @returns The latest version of each request.
+ * @returns The requests.
  */
 export async function listDataRequests(
   fdm: FdmType,
@@ -459,12 +565,12 @@ export async function listDataRequests(
   try {
     await assertOrganizationMember(fdm, principal_id, b_id_organization)
     const roles = await getOrganizationRoles(fdm, principal_id, b_id_organization)
-    const requests = await getLatestVersions(
+    const requests = await getRequests(
       fdm,
       { b_id_organization },
       { withBusinessIds: roles.some((role) => ADMIN_ROLES.includes(role)) },
     )
-    return requests.sort((a, b) => b.b_version_date.getTime() - a.b_version_date.getTime())
+    return requests.sort((a, b) => b.created.getTime() - a.created.getTime())
   } catch (err) {
     throw handleError(err, "Exception for listDataRequests", { principal_id, b_id_organization })
   }
@@ -474,40 +580,39 @@ export async function listDataRequests(
 // Taking part in a data request
 // ---------------------------------------------------------------------------------------------
 
-/** A version a farm accepted, with its terms. */
+/** A farm accepting a data request. */
 type Joining = {
   b_id_request: string
   b_id_farm: string
-  b_id_request_version: string
-  b_request_version: number
   b_request_joined: Date
-  b_report_type: string
-  b_request_years: number[]
-  b_request_deadline: Date | null
-  b_request_access_end: Date | null
-}
-
-/** Whether new farms can still join: the end date of access of the request has not passed. */
-function isOpen(request: DataRequest, now = new Date()): boolean {
-  return !request.b_request_access_end || request.b_request_access_end > now
-}
-
-/** Hides the KvK list, which only admins of the organization may see. */
-function forFarm(request: DataRequest): DataRequest {
-  return { ...request, b_request_businessids: null }
+  b_request_status: string
 }
 
 /**
- * Reads how farms take part in data requests, with every version each farm accepted. Internal:
- * callers check access first.
- *
- * @param latest - The data requests as they are now, to tell whether a request changed since.
+ * Whether farms can take part and submit: the platform operator approved the request, the
+ * organization did not end it, and its end date of access has not passed.
+ */
+function isOpen(request: DataRequest, now = new Date()): boolean {
+  return (
+    request.b_request_status === "approved" &&
+    (!request.b_request_access_end || request.b_request_access_end > now)
+  )
+}
+
+/** Hides the KvK list and the reason of a rejection, which only the organization may see. */
+function forFarm(request: DataRequest): DataRequest {
+  return { ...request, b_request_businessids: null, b_request_rejecting_reason: null }
+}
+
+/**
+ * Reads how farms take part in data requests: the last time each farm joined and whether it left
+ * since. A participation in a request that ended is not active. Internal: callers check access
+ * first.
  */
 async function getParticipations(
   tx: FdmType,
   filter: { b_id_request?: string; b_id_farm?: string },
-  latest: Map<string, DataRequest>,
-): Promise<(DataRequestParticipation & { joinings: Joining[] })[]> {
+): Promise<DataRequestParticipation[]> {
   const where = (table: typeof schema.dataRequestJoining | typeof schema.dataRequestLeaving) =>
     and(
       filter.b_id_request ? eq(table.b_id_request, filter.b_id_request) : undefined,
@@ -517,21 +622,13 @@ async function getParticipations(
     .select({
       b_id_request: schema.dataRequestJoining.b_id_request,
       b_id_farm: schema.dataRequestJoining.b_id_farm,
-      b_id_request_version: schema.dataRequestJoining.b_id_request_version,
       b_request_joined: schema.dataRequestJoining.b_request_joined,
-      b_request_version: schema.dataRequestVersions.b_request_version,
-      b_report_type: schema.dataRequestVersions.b_report_type,
-      b_request_years: schema.dataRequestVersions.b_request_years,
-      b_request_deadline: schema.dataRequestVersions.b_request_deadline,
-      b_request_access_end: schema.dataRequestVersions.b_request_access_end,
+      b_request_status: schema.dataRequests.b_request_status,
     })
     .from(schema.dataRequestJoining)
     .innerJoin(
-      schema.dataRequestVersions,
-      eq(
-        schema.dataRequestJoining.b_id_request_version,
-        schema.dataRequestVersions.b_id_request_version,
-      ),
+      schema.dataRequests,
+      eq(schema.dataRequestJoining.b_id_request, schema.dataRequests.b_id_request),
     )
     .where(where(schema.dataRequestJoining))
   const leavings: { b_id_request: string; b_id_farm: string; b_request_leaved: Date }[] = await tx
@@ -563,29 +660,11 @@ async function getParticipations(
     return {
       b_id_request: last.b_id_request,
       b_id_farm: last.b_id_farm,
-      active: leaved === undefined,
-      b_id_request_version: last.b_id_request_version,
-      b_request_version: last.b_request_version,
+      active: leaved === undefined && last.b_request_status !== "ended",
       b_request_joined: last.b_request_joined,
       b_request_leaved: leaved ?? null,
-      changed: latest.get(last.b_id_request)?.b_id_request_version !== last.b_id_request_version,
-      accepted: {
-        b_report_type: last.b_report_type,
-        b_request_years: last.b_request_years,
-        b_request_deadline: last.b_request_deadline,
-        b_request_access_end: last.b_request_access_end,
-      },
-      joinings: ofFarm,
     }
   })
-}
-
-/** Leaves out the version history, which is not part of the public participation. */
-function toParticipation({
-  joinings: _joinings,
-  ...participation
-}: DataRequestParticipation & { joinings: Joining[] }): DataRequestParticipation {
-  return participation
 }
 
 /** Names, verification and logos of organizations, as a farm may see them. */
@@ -635,18 +714,15 @@ async function readDataRequestForFarm(
   b_id_request: string,
   b_id_farm: string,
 ): Promise<DataRequestForFarm> {
-  const [request] = await getLatestVersions(
+  // A request that the platform operator did not approve does not exist for farms
+  const [request] = await getRequests(
     tx,
     { b_id_requests: [b_id_request] },
-    { withBusinessIds: true },
+    { withBusinessIds: true, approvedOnly: true },
   )
   if (!request) throw new Error(NOT_FOUND)
 
-  const [found] = await getParticipations(
-    tx,
-    { b_id_request, b_id_farm },
-    new Map([[b_id_request, request]]),
-  )
+  const [found] = await getParticipations(tx, { b_id_request, b_id_farm })
   const eligibility = await checkEligibility(tx, principal_id, b_id_farm, request)
   if (!found && (!isOpen(request) || !eligibility.fits)) {
     throw new Error(NOT_FOUND)
@@ -660,17 +736,18 @@ async function readDataRequestForFarm(
     request: forFarm(request),
     organization,
     eligibility,
-    participation: found ? toParticipation(found) : null,
+    participation: found ?? null,
     b_request_declined: declinings.get(b_id_request) ?? null,
   }
 }
 
 /**
  * Lists the data requests of a farm: the ones it takes part in or took part in, and the open
- * requests it fits ("Uitvragen voor uw bedrijf"). A request the farm does not fit is left out; the
- * farm is not told which criterion it misses. An open request that is only for farms with the
- * invitation link is left out too, until the farm takes part. An open request the farm declined
- * ("Niet deelnemen") is listed apart, under `declined`.
+ * requests it fits ("Uitvragen voor uw bedrijf"). Only requests the platform operator approved are
+ * listed. A request the farm does not fit is left out; the farm is not told which criterion it
+ * misses. An open request that is only for farms with the invitation link is left out too, until
+ * the farm takes part. An open request the farm declined ("Niet deelnemen") is listed apart, under
+ * `declined`.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - A user who may read the farm.
@@ -691,9 +768,8 @@ export async function listDataRequestsForFarm(
   try {
     await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "listDataRequestsForFarm")
 
-    const all = await getLatestVersions(fdm, {}, { withBusinessIds: true })
-    const latest = new Map(all.map((request) => [request.b_id_request, request]))
-    const participations = await getParticipations(fdm, { b_id_farm }, latest)
+    const all = await getRequests(fdm, {}, { withBusinessIds: true, approvedOnly: true })
+    const participations = await getParticipations(fdm, { b_id_farm })
     const declinings = await getDeclinings(fdm, b_id_farm)
     const organizations = await getOrganizations(
       fdm,
@@ -715,7 +791,7 @@ export async function listDataRequestsForFarm(
           eligibility: found.active
             ? await checkEligibility(fdm, principal_id, b_id_farm, request)
             : { fits: false },
-          participation: toParticipation(found),
+          participation: found,
           b_request_declined,
         })
         continue
@@ -743,8 +819,9 @@ export async function listDataRequestsForFarm(
 
 /**
  * Gets a data request for the consent screen of a farm: what it asks, the organization, whether
- * the farm fits and how it takes part. A request that the farm never took part in and that is
- * closed or does not fit the farm is "not found", so the farm learns nothing about it.
+ * the farm fits and how it takes part. A request that the platform operator did not approve, and a
+ * request that the farm never took part in and that is closed or does not fit the farm, is "not
+ * found", so the farm learns nothing about it.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - A user who may read the farm.
@@ -779,8 +856,7 @@ export async function getDataRequestForFarm(
  * @param principal_id - A user who may read the farm.
  * @param b_id_farm - The farm.
  * @returns `limited`: the report types limited to some organizations; `requested`: those of them
- *   that the version accepted by the farm of a data request it takes part in asks for, as long as
- *   the end of access of that request has not passed.
+ *   that an open data request asks for in which the farm takes part.
  */
 export async function getLimitedReportTypesForFarm(
   fdm: FdmType,
@@ -799,28 +875,19 @@ export async function getLimitedReportTypesForFarm(
     const grants = await getReportTypeGrants(fdm)
     const limited = [...new Set(grants.map((grant) => grant.b_report_type))]
 
-    // Only requests the farm can still submit to: it takes part, and neither the accepted nor the
-    // latest version has reached its end of access
-    const active = (await getParticipations(fdm, { b_id_farm }, new Map())).filter(
+    // Only requests the farm can still submit to: it takes part, and the request is open
+    const active = (await getParticipations(fdm, { b_id_farm })).filter(
       (participation) => participation.active,
     )
-    const latest = new Map(
-      (
-        await getLatestVersions(
-          fdm,
-          { b_id_requests: active.map((participation) => participation.b_id_request) },
-          { withBusinessIds: false },
-        )
-      ).map((request) => [request.b_id_request, request]),
+    const requests = await getRequests(
+      fdm,
+      { b_id_requests: active.map((participation) => participation.b_id_request) },
+      { withBusinessIds: false, approvedOnly: true },
     )
     const now = new Date()
-    const types = active
-      .filter((participation) => {
-        const request = latest.get(participation.b_id_request)
-        const acceptedEnd = participation.accepted.b_request_access_end
-        return request && isOpen(request, now) && (!acceptedEnd || acceptedEnd > now)
-      })
-      .map((participation) => participation.accepted.b_report_type)
+    const types = requests
+      .filter((request) => isOpen(request, now))
+      .map((request) => request.b_report_type)
     const requested = [...new Set(types)].filter((type) => limited.includes(type))
     return { limited, requested }
   } catch (err) {
@@ -832,14 +899,14 @@ export async function getLimitedReportTypesForFarm(
 }
 
 /**
- * Lets a farm take part in a data request by accepting its current version ("Deelnemen"). When the
- * request changed since the farm accepted it, this accepts the new version.
+ * Lets a farm take part in a data request by accepting it ("Deelnemen"). A farm that left can take
+ * part again while the request is open.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - The user accepting. Needs the `share` action on the farm (the owner).
- * @param b_id_request - The data request.
+ * @param b_id_request - The data request. It must be approved and open.
  * @param b_id_farm - The farm.
- * @throws When the request is closed, the farm does not fit, or it already accepted this version.
+ * @throws When the request is closed or ended, the farm does not fit, or it already takes part.
  */
 export async function joinDataRequest(
   fdm: FdmType,
@@ -857,7 +924,7 @@ export async function joinDataRequest(
         b_id_request,
         b_id_farm,
       )
-      if (participation?.active && !participation.changed) {
+      if (participation?.active) {
         throw new Error("The farm already takes part in this data request")
       }
       if (!isOpen(request)) {
@@ -865,14 +932,11 @@ export async function joinDataRequest(
       }
       if (!eligibility.fits) {
         // A farm that took part may know it no longer fits; others learn nothing
-        throw new Error(
-          participation ? "The farm does not fit the changed data request" : NOT_FOUND,
-        )
+        throw new Error(participation ? "The farm does not fit the data request" : NOT_FOUND)
       }
       await tx.insert(schema.dataRequestJoining).values({
         b_id_request,
         b_id_farm,
-        b_id_request_version: request.b_id_request_version,
         b_joined_by: principal_id,
       })
     })
@@ -966,16 +1030,7 @@ export async function leaveDataRequest(
       if (!byFarm) {
         await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES)
       }
-      const [request] = await getLatestVersions(
-        tx,
-        { b_id_requests: [b_id_request] },
-        { withBusinessIds: false },
-      )
-      const [participation] = await getParticipations(
-        tx,
-        { b_id_request, b_id_farm },
-        new Map([[b_id_request, request]]),
-      )
+      const [participation] = await getParticipations(tx, { b_id_request, b_id_farm })
       if (!participation?.active) {
         throw new Error("The farm does not take part in this data request")
       }
@@ -997,16 +1052,16 @@ export async function leaveDataRequest(
 
 /**
  * Submits a report of a farm for a data request it takes part in ("Indienen"): shares the report
- * with the organization of the request. The version the farm accepted applies: a changed request
- * applies once the farm accepts it. A report of the same type and year submitted earlier is
+ * with the organization of the request. A report of the same type and year submitted earlier is
  * replaced ("Opnieuw indienen"), so the organization has one current report per year. A report
- * submitted after the deadline is accepted and marked as late.
+ * submitted after the deadline is accepted and marked as late. A request that ended takes no
+ * reports.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - The farm owner (`share` on the farm).
  * @param b_id_request - The data request.
  * @param b_id_farm - The farm.
- * @param b_id_report - A report of the farm of a type and year the accepted version asks for.
+ * @param b_id_report - A report of the farm of a type and year the request asks for.
  * @returns The sharing, whether it replaced an earlier report, and whether it came after the deadline.
  */
 export async function submitReport(
@@ -1026,6 +1081,9 @@ export async function submitReport(
         b_id_request,
         b_id_farm,
       )
+      if (participation && request.b_request_status === "ended") {
+        throw new Error("This data request has ended")
+      }
       if (!participation?.active) {
         throw new Error("The farm does not take part in this data request")
       }
@@ -1034,20 +1092,14 @@ export async function submitReport(
         throw new Error("The report is not a report of this farm")
       }
 
-      // shareReport checks that the accepted version asks for this report and that access has not ended
+      // shareReport checks that the request asks for this report and that access has not ended
       const shared = await shareReport(tx, principal_id, b_id_report, request.b_id_organization, {
         b_id_request,
       })
-      const [accepted] = await tx
-        .select({ b_request_deadline: schema.dataRequestVersions.b_request_deadline })
-        .from(schema.dataRequestVersions)
-        .where(
-          eq(schema.dataRequestVersions.b_id_request_version, participation.b_id_request_version),
-        )
       return {
         ...shared,
         afterDeadline:
-          accepted?.b_request_deadline != null && new Date() > accepted.b_request_deadline,
+          request.b_request_deadline !== null && new Date() > request.b_request_deadline,
       }
     })
   } catch (err) {
@@ -1077,16 +1129,12 @@ export async function listDataRequestParticipants(
   try {
     const b_id_organization = await getOrganizationOfRequest(fdm, b_id_request)
     await assertOrganizationMember(fdm, principal_id, b_id_organization)
-    const [request] = await getLatestVersions(
+    const [request] = await getRequests(
       fdm,
       { b_id_requests: [b_id_request] },
       { withBusinessIds: false },
     )
-    const participations = await getParticipations(
-      fdm,
-      { b_id_request },
-      new Map([[b_id_request, request]]),
-    )
+    const participations = await getParticipations(fdm, { b_id_request })
     if (participations.length === 0) return []
 
     const farms = await fdm
@@ -1111,27 +1159,21 @@ export async function listDataRequestParticipants(
     return participations.map((participation) => ({
       b_id_farm: participation.b_id_farm,
       b_name_farm: names.get(participation.b_id_farm) ?? null,
-      participation: toParticipation(participation),
+      participation,
       submissions: received
         .filter((entry) => entry.b_id_farm === participation.b_id_farm)
-        .map((entry) => {
-          // The deadline of the version the farm had accepted when it submitted
-          const inForce = participation.joinings
-            .filter((joining) => joining.b_request_joined <= entry.b_sharing_date)
-            .at(-1)
-          return {
-            b_id_sharing: entry.b_id_sharing,
-            b_report_year: entry.b_report_year,
-            b_id_report: entry.b_id_report,
-            b_report_date: entry.b_report_date,
-            b_sharing_date: entry.b_sharing_date,
-            b_unsharing_reason: entry.b_unsharing_reason,
-            b_unsharing_date: entry.b_unsharing_date,
-            afterDeadline:
-              inForce?.b_request_deadline != null &&
-              entry.b_sharing_date > inForce.b_request_deadline,
-          }
-        }),
+        .map((entry) => ({
+          b_id_sharing: entry.b_id_sharing,
+          b_report_year: entry.b_report_year,
+          b_id_report: entry.b_id_report,
+          b_report_date: entry.b_report_date,
+          b_sharing_date: entry.b_sharing_date,
+          b_unsharing_reason: entry.b_unsharing_reason,
+          b_unsharing_date: entry.b_unsharing_date,
+          afterDeadline:
+            request.b_request_deadline !== null &&
+            entry.b_sharing_date > request.b_request_deadline,
+        })),
     }))
   } catch (err) {
     throw handleError(err, "Exception for listDataRequestParticipants", {
@@ -1142,15 +1184,16 @@ export async function listDataRequestParticipants(
 }
 
 /**
- * Who an organization tells when it changes or deletes a data request, or ends the participation of
- * a farm: the farms concerned, each with the e-mail addresses of its owners. A farm owned by an
+ * Who an organization tells when it ends or deletes a data request, or ends the participation of a
+ * farm: the farms concerned, each with the e-mail addresses of its owners. A farm owned by an
  * organization is reached through the owners and admins of that organization.
  *
  * The addresses are personal data. A farm is told when it joins that the organization gets the
  * addresses of its owners for messages about the request, so use them for those messages only: do
  * not list them, store them elsewhere or return them through an API or other tool.
  *
- * Call it before deleting the request: afterwards the request and its participations are gone.
+ * Call it before ending or deleting the request: afterwards no farm takes part any more, or the
+ * request and its participations are gone.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - An owner or admin of the organization of the request.
@@ -1169,16 +1212,12 @@ export async function getDataRequestNotification(
   try {
     const b_id_organization = await getOrganizationOfRequest(fdm, b_id_request)
     await assertOrganizationMember(fdm, principal_id, b_id_organization, ADMIN_ROLES)
-    const [request] = await getLatestVersions(
+    const [request] = await getRequests(
       fdm,
       { b_id_requests: [b_id_request] },
       { withBusinessIds: false },
     )
-    const participations = await getParticipations(
-      fdm,
-      { b_id_request, b_id_farm },
-      new Map([[b_id_request, request]]),
-    )
+    const participations = await getParticipations(fdm, { b_id_request, b_id_farm })
 
     const farmIds = new Set<string>()
     if (b_id_farm) {
