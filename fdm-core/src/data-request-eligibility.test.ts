@@ -5,6 +5,7 @@ import { addCultivation } from "./cultivation"
 import { createDataRequest, getDataRequestForFarm, listDataRequestsForFarm } from "./data-request"
 import { checkEligibility } from "./data-request-eligibility"
 import {
+  approveDataRequest,
   createSeeder,
   createTestFdm,
   expectMessage,
@@ -61,13 +62,14 @@ describe("eligibility for a data request", () => {
     // A farm far away, without crops or animals
     notFitting = (await seed.createFarm(other, [square(6.5, 52.5)], "87654321")).b_id_farm
 
-    await createDataRequest(fdm, admin, organization, {
+    const b_id_request = await createDataRequest(fdm, admin, organization, {
       ...base,
       b_request_title: `For the region ${organization}`,
       b_request_region: region(5.6, 51.9),
       b_request_croprotations: ["grass"],
       b_request_species: ["cattle"],
     })
+    await approveDataRequest(fdm, b_id_request)
   })
 
   it("counts the fields of the farm in the region", async () => {

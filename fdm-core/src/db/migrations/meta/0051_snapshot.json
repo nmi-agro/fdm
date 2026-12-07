@@ -1,5 +1,5 @@
 {
-  "id": "e3cceed9-c93e-4386-a621-f5fbea084527",
+  "id": "e7126255-c60d-4fd0-91ce-a806bac269a6",
   "prevId": "b5a786ab-aaa3-48fb-8d81-b260a980bf14",
   "version": "7",
   "dialect": "postgresql",
@@ -55,8 +55,12 @@
           "tableFrom": "animal_arriving",
           "tableTo": "animals",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_animal"],
-          "columnsTo": ["l_id_animal"],
+          "columnsFrom": [
+            "l_id_animal"
+          ],
+          "columnsTo": [
+            "l_id_animal"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -65,8 +69,12 @@
           "tableFrom": "animal_arriving",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -74,7 +82,10 @@
       "compositePrimaryKeys": {
         "animal_arriving_l_id_animal_b_id_farm_pk": {
           "name": "animal_arriving_l_id_animal_b_id_farm_pk",
-          "columns": ["l_id_animal", "b_id_farm"]
+          "columns": [
+            "l_id_animal",
+            "b_id_farm"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -131,8 +142,12 @@
           "tableFrom": "animal_assigning",
           "tableTo": "animals",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_animal"],
-          "columnsTo": ["l_id_animal"],
+          "columnsFrom": [
+            "l_id_animal"
+          ],
+          "columnsTo": [
+            "l_id_animal"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -141,8 +156,12 @@
           "tableFrom": "animal_assigning",
           "tableTo": "herds",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_herd"],
-          "columnsTo": ["l_id_herd"],
+          "columnsFrom": [
+            "l_id_herd"
+          ],
+          "columnsTo": [
+            "l_id_herd"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -150,7 +169,11 @@
       "compositePrimaryKeys": {
         "animal_assigning_l_id_animal_l_id_herd_l_assigning_start_pk": {
           "name": "animal_assigning_l_id_animal_l_id_herd_l_assigning_start_pk",
-          "columns": ["l_id_animal", "l_id_herd", "l_assigning_start"]
+          "columns": [
+            "l_id_animal",
+            "l_id_herd",
+            "l_assigning_start"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -290,8 +313,12 @@
           "tableFrom": "animal_category_catalogue_selecting",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -299,7 +326,10 @@
       "compositePrimaryKeys": {
         "animal_category_catalogue_selecting_b_id_farm_l_category_source_pk": {
           "name": "animal_category_catalogue_selecting_b_id_farm_l_category_source_pk",
-          "columns": ["b_id_farm", "l_category_source"]
+          "columns": [
+            "b_id_farm",
+            "l_category_source"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -362,8 +392,12 @@
           "tableFrom": "animal_feeding",
           "tableTo": "animals",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_animal"],
-          "columnsTo": ["l_id_animal"],
+          "columnsFrom": [
+            "l_id_animal"
+          ],
+          "columnsTo": [
+            "l_id_animal"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -372,8 +406,12 @@
           "tableFrom": "animal_feeding",
           "tableTo": "feed_batches",
           "schemaTo": "fdm",
-          "columnsFrom": ["f_id_batch"],
-          "columnsTo": ["f_id_batch"],
+          "columnsFrom": [
+            "f_id_batch"
+          ],
+          "columnsTo": [
+            "f_id_batch"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -381,7 +419,11 @@
       "compositePrimaryKeys": {
         "animal_feeding_l_id_animal_f_id_batch_f_feeding_start_pk": {
           "name": "animal_feeding_l_id_animal_f_id_batch_f_feeding_start_pk",
-          "columns": ["l_id_animal", "f_id_batch", "f_feeding_start"]
+          "columns": [
+            "l_id_animal",
+            "f_id_batch",
+            "f_feeding_start"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -433,8 +475,12 @@
           "tableFrom": "animal_leaving",
           "tableTo": "animals",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_animal"],
-          "columnsTo": ["l_id_animal"],
+          "columnsFrom": [
+            "l_id_animal"
+          ],
+          "columnsTo": [
+            "l_id_animal"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -500,8 +546,12 @@
           "tableFrom": "animal_milking",
           "tableTo": "animals",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_animal"],
-          "columnsTo": ["l_id_animal"],
+          "columnsFrom": [
+            "l_id_animal"
+          ],
+          "columnsTo": [
+            "l_id_animal"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -510,8 +560,12 @@
           "tableFrom": "animal_milking",
           "tableTo": "milk_tanks",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_milktank"],
-          "columnsTo": ["l_id_milktank"],
+          "columnsFrom": [
+            "l_id_milktank"
+          ],
+          "columnsTo": [
+            "l_id_milktank"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -519,7 +573,11 @@
       "compositePrimaryKeys": {
         "animal_milking_l_id_animal_l_id_milktank_l_milking_start_pk": {
           "name": "animal_milking_l_id_animal_l_id_milktank_l_milking_start_pk",
-          "columns": ["l_id_animal", "l_id_milktank", "l_milking_start"]
+          "columns": [
+            "l_id_animal",
+            "l_id_milktank",
+            "l_milking_start"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -663,8 +721,12 @@
           "tableFrom": "barn_constructing",
           "tableTo": "barns",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_barn"],
-          "columnsTo": ["b_id_barn"],
+          "columnsFrom": [
+            "b_id_barn"
+          ],
+          "columnsTo": [
+            "b_id_barn"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -673,8 +735,12 @@
           "tableFrom": "barn_constructing",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -682,7 +748,10 @@
       "compositePrimaryKeys": {
         "barn_constructing_b_id_barn_b_id_farm_pk": {
           "name": "barn_constructing_b_id_barn_b_id_farm_pk",
-          "columns": ["b_id_barn", "b_id_farm"]
+          "columns": [
+            "b_id_barn",
+            "b_id_farm"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -727,8 +796,12 @@
           "tableFrom": "barn_decommissioning",
           "tableTo": "barns",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_barn"],
-          "columnsTo": ["b_id_barn"],
+          "columnsFrom": [
+            "b_id_barn"
+          ],
+          "columnsTo": [
+            "b_id_barn"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -857,8 +930,12 @@
           "tableFrom": "cultivation_catalogue_selecting",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -866,7 +943,10 @@
       "compositePrimaryKeys": {
         "cultivation_catalogue_selecting_b_id_farm_b_lu_source_pk": {
           "name": "cultivation_catalogue_selecting_b_id_farm_b_lu_source_pk",
-          "columns": ["b_id_farm", "b_lu_source"]
+          "columns": [
+            "b_id_farm",
+            "b_lu_source"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -917,8 +997,12 @@
           "tableFrom": "cultivation_ending",
           "tableTo": "cultivations",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_lu"],
-          "columnsTo": ["b_lu"],
+          "columnsFrom": [
+            "b_lu"
+          ],
+          "columnsTo": [
+            "b_lu"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -978,8 +1062,12 @@
           "tableFrom": "cultivation_harvesting",
           "tableTo": "harvestables",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_harvestable"],
-          "columnsTo": ["b_id_harvestable"],
+          "columnsFrom": [
+            "b_id_harvestable"
+          ],
+          "columnsTo": [
+            "b_id_harvestable"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -988,8 +1076,12 @@
           "tableFrom": "cultivation_harvesting",
           "tableTo": "cultivations",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_lu"],
-          "columnsTo": ["b_lu"],
+          "columnsFrom": [
+            "b_lu"
+          ],
+          "columnsTo": [
+            "b_lu"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1055,8 +1147,12 @@
           "tableFrom": "cultivation_starting",
           "tableTo": "fields",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id"],
-          "columnsTo": ["b_id"],
+          "columnsFrom": [
+            "b_id"
+          ],
+          "columnsTo": [
+            "b_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1065,8 +1161,12 @@
           "tableFrom": "cultivation_starting",
           "tableTo": "cultivations",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_lu"],
-          "columnsTo": ["b_lu"],
+          "columnsFrom": [
+            "b_lu"
+          ],
+          "columnsTo": [
+            "b_lu"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1074,7 +1174,10 @@
       "compositePrimaryKeys": {
         "cultivation_starting_b_id_b_lu_pk": {
           "name": "cultivation_starting_b_id_b_lu_pk",
-          "columns": ["b_id", "b_lu"]
+          "columns": [
+            "b_id",
+            "b_lu"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1141,8 +1244,12 @@
           "tableFrom": "cultivations",
           "tableTo": "cultivations_catalogue",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_lu_catalogue"],
-          "columnsTo": ["b_lu_catalogue"],
+          "columnsFrom": [
+            "b_lu_catalogue"
+          ],
+          "columnsTo": [
+            "b_lu_catalogue"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1388,12 +1495,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "b_id_request_version": {
-          "name": "b_id_request_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "b_request_joined": {
           "name": "b_request_joined",
           "type": "timestamp with time zone",
@@ -1428,8 +1529,12 @@
           "tableFrom": "data_request_joining",
           "tableTo": "data_requests",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_request"],
-          "columnsTo": ["b_id_request"],
+          "columnsFrom": [
+            "b_id_request"
+          ],
+          "columnsTo": [
+            "b_id_request"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1438,18 +1543,12 @@
           "tableFrom": "data_request_joining",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "data_request_joining_b_id_request_version_data_request_versions_b_id_request_version_fk": {
-          "name": "data_request_joining_b_id_request_version_data_request_versions_b_id_request_version_fk",
-          "tableFrom": "data_request_joining",
-          "tableTo": "data_request_versions",
-          "schemaTo": "fdm",
-          "columnsFrom": ["b_id_request_version"],
-          "columnsTo": ["b_id_request_version"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1457,7 +1556,11 @@
       "compositePrimaryKeys": {
         "data_request_joining_b_id_request_b_id_farm_b_request_joined_pk": {
           "name": "data_request_joining_b_id_request_b_id_farm_b_request_joined_pk",
-          "columns": ["b_id_request", "b_id_farm", "b_request_joined"]
+          "columns": [
+            "b_id_request",
+            "b_id_farm",
+            "b_request_joined"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1515,8 +1618,12 @@
           "tableFrom": "data_request_leaving",
           "tableTo": "data_requests",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_request"],
-          "columnsTo": ["b_id_request"],
+          "columnsFrom": [
+            "b_id_request"
+          ],
+          "columnsTo": [
+            "b_id_request"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1525,8 +1632,12 @@
           "tableFrom": "data_request_leaving",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1534,7 +1645,11 @@
       "compositePrimaryKeys": {
         "data_request_leaving_b_id_request_b_id_farm_b_request_leaved_pk": {
           "name": "data_request_leaving_b_id_request_b_id_farm_b_request_leaved_pk",
-          "columns": ["b_id_request", "b_id_farm", "b_request_leaved"]
+          "columns": [
+            "b_id_request",
+            "b_id_farm",
+            "b_request_leaved"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1542,25 +1657,19 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "fdm.data_request_versions": {
-      "name": "data_request_versions",
+    "fdm.data_requests": {
+      "name": "data_requests",
       "schema": "fdm",
       "columns": {
-        "b_id_request_version": {
-          "name": "b_id_request_version",
+        "b_id_request": {
+          "name": "b_id_request",
           "type": "text",
           "primaryKey": true,
           "notNull": true
         },
-        "b_id_request": {
-          "name": "b_id_request",
+        "b_id_organization": {
+          "name": "b_id_organization",
           "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "b_request_version": {
-          "name": "b_request_version",
-          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -1637,109 +1746,22 @@
           "notNull": true,
           "default": false
         },
-        "b_created_by": {
-          "name": "b_created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created": {
-          "name": "created",
-          "type": "timestamp with time zone",
+        "b_request_status": {
+          "name": "b_request_status",
+          "type": "b_request_status",
+          "typeSchema": "fdm",
           "primaryKey": false,
           "notNull": true,
-          "default": "now()"
+          "default": "'pending'"
         },
-        "updated": {
-          "name": "updated",
-          "type": "timestamp with time zone",
+        "b_request_rejecting_reason": {
+          "name": "b_request_rejecting_reason",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
-        }
-      },
-      "indexes": {
-        "b_id_request_version_idx": {
-          "name": "b_id_request_version_idx",
-          "columns": [
-            {
-              "expression": "b_id_request_version",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         },
-        "data_request_version_number_idx": {
-          "name": "data_request_version_number_idx",
-          "columns": [
-            {
-              "expression": "b_id_request",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "b_request_version",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "b_request_region_idx": {
-          "name": "b_request_region_idx",
-          "columns": [
-            {
-              "expression": "b_request_region",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gist",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "data_request_versions_b_id_request_data_requests_b_id_request_fk": {
-          "name": "data_request_versions_b_id_request_data_requests_b_id_request_fk",
-          "tableFrom": "data_request_versions",
-          "tableTo": "data_requests",
-          "schemaTo": "fdm",
-          "columnsFrom": ["b_id_request"],
-          "columnsTo": ["b_id_request"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "fdm.data_requests": {
-      "name": "data_requests",
-      "schema": "fdm",
-      "columns": {
-        "b_id_request": {
-          "name": "b_id_request",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "b_id_organization": {
-          "name": "b_id_organization",
+        "b_created_by": {
+          "name": "b_created_by",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -1787,6 +1809,21 @@
           "isUnique": false,
           "concurrently": false,
           "method": "btree",
+          "with": {}
+        },
+        "b_request_region_idx": {
+          "name": "b_request_region_idx",
+          "columns": [
+            {
+              "expression": "b_request_region",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gist",
           "with": {}
         }
       },
@@ -1850,8 +1887,12 @@
           "tableFrom": "derogation_applying",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1860,8 +1901,12 @@
           "tableFrom": "derogation_applying",
           "tableTo": "derogations",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_derogation"],
-          "columnsTo": ["b_id_derogation"],
+          "columnsFrom": [
+            "b_id_derogation"
+          ],
+          "columnsTo": [
+            "b_id_derogation"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1869,7 +1914,10 @@
       "compositePrimaryKeys": {
         "derogation_applying_pk": {
           "name": "derogation_applying_pk",
-          "columns": ["b_id_farm", "b_id_derogation"]
+          "columns": [
+            "b_id_farm",
+            "b_id_derogation"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1958,8 +2006,12 @@
           "tableFrom": "farm_group_joining",
           "tableTo": "farm_groups",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_group"],
-          "columnsTo": ["b_id_group"],
+          "columnsFrom": [
+            "b_id_group"
+          ],
+          "columnsTo": [
+            "b_id_group"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1968,8 +2020,12 @@
           "tableFrom": "farm_group_joining",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1977,7 +2033,11 @@
       "compositePrimaryKeys": {
         "farm_group_joining_b_id_group_b_id_farm_b_group_joined_pk": {
           "name": "farm_group_joining_b_id_group_b_id_farm_b_group_joined_pk",
-          "columns": ["b_id_group", "b_id_farm", "b_group_joined"]
+          "columns": [
+            "b_id_group",
+            "b_id_farm",
+            "b_group_joined"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2028,8 +2088,12 @@
           "tableFrom": "farm_group_leaving",
           "tableTo": "farm_groups",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_group"],
-          "columnsTo": ["b_id_group"],
+          "columnsFrom": [
+            "b_id_group"
+          ],
+          "columnsTo": [
+            "b_id_group"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2038,8 +2102,12 @@
           "tableFrom": "farm_group_leaving",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2047,7 +2115,11 @@
       "compositePrimaryKeys": {
         "farm_group_leaving_b_id_group_b_id_farm_b_group_leaved_pk": {
           "name": "farm_group_leaving_b_id_group_b_id_farm_b_group_leaved_pk",
-          "columns": ["b_id_group", "b_id_farm", "b_group_leaved"]
+          "columns": [
+            "b_id_group",
+            "b_id_farm",
+            "b_group_leaved"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2352,8 +2424,12 @@
           "tableFrom": "feed_batches",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2362,8 +2438,12 @@
           "tableFrom": "feed_batches",
           "tableTo": "feeds_catalogue",
           "schemaTo": "fdm",
-          "columnsFrom": ["f_id_catalogue"],
-          "columnsTo": ["f_id_catalogue"],
+          "columnsFrom": [
+            "f_id_catalogue"
+          ],
+          "columnsTo": [
+            "f_id_catalogue"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2411,8 +2491,12 @@
           "tableFrom": "feed_catalogue_enabling",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2420,7 +2504,10 @@
       "compositePrimaryKeys": {
         "feed_catalogue_enabling_b_id_farm_f_source_pk": {
           "name": "feed_catalogue_enabling_b_id_farm_f_source_pk",
-          "columns": ["b_id_farm", "f_source"]
+          "columns": [
+            "b_id_farm",
+            "f_source"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2471,8 +2558,12 @@
           "tableFrom": "feed_sampling",
           "tableTo": "feed_batches",
           "schemaTo": "fdm",
-          "columnsFrom": ["f_id_batch"],
-          "columnsTo": ["f_id_batch"],
+          "columnsFrom": [
+            "f_id_batch"
+          ],
+          "columnsTo": [
+            "f_id_batch"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2481,8 +2572,12 @@
           "tableFrom": "feed_sampling",
           "tableTo": "feed_analyses",
           "schemaTo": "fdm",
-          "columnsFrom": ["f_id_feed_analysis"],
-          "columnsTo": ["f_id_feed_analysis"],
+          "columnsFrom": [
+            "f_id_feed_analysis"
+          ],
+          "columnsTo": [
+            "f_id_feed_analysis"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2490,7 +2585,10 @@
       "compositePrimaryKeys": {
         "feed_sampling_f_id_batch_f_id_feed_analysis_pk": {
           "name": "feed_sampling_f_id_batch_f_id_feed_analysis_pk",
-          "columns": ["f_id_batch", "f_id_feed_analysis"]
+          "columns": [
+            "f_id_batch",
+            "f_id_feed_analysis"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2643,8 +2741,12 @@
           "tableFrom": "fertilizer_acquiring",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2653,8 +2755,12 @@
           "tableFrom": "fertilizer_acquiring",
           "tableTo": "fertilizers",
           "schemaTo": "fdm",
-          "columnsFrom": ["p_id"],
-          "columnsTo": ["p_id"],
+          "columnsFrom": [
+            "p_id"
+          ],
+          "columnsTo": [
+            "p_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2663,8 +2769,12 @@
           "tableFrom": "fertilizer_acquiring",
           "tableTo": "manure_pits",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_manurepit"],
-          "columnsTo": ["b_id_manurepit"],
+          "columnsFrom": [
+            "b_id_manurepit"
+          ],
+          "columnsTo": [
+            "b_id_manurepit"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2753,8 +2863,12 @@
           "tableFrom": "fertilizer_applying",
           "tableTo": "fields",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id"],
-          "columnsTo": ["b_id"],
+          "columnsFrom": [
+            "b_id"
+          ],
+          "columnsTo": [
+            "b_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2763,8 +2877,12 @@
           "tableFrom": "fertilizer_applying",
           "tableTo": "fertilizers",
           "schemaTo": "fdm",
-          "columnsFrom": ["p_id"],
-          "columnsTo": ["p_id"],
+          "columnsFrom": [
+            "p_id"
+          ],
+          "columnsTo": [
+            "p_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2812,8 +2930,12 @@
           "tableFrom": "fertilizer_catalogue_enabling",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2821,7 +2943,10 @@
       "compositePrimaryKeys": {
         "fertilizer_catalogue_enabling_b_id_farm_p_source_pk": {
           "name": "fertilizer_catalogue_enabling_b_id_farm_p_source_pk",
-          "columns": ["b_id_farm", "p_source"]
+          "columns": [
+            "b_id_farm",
+            "p_source"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2872,8 +2997,12 @@
           "tableFrom": "fertilizer_picking",
           "tableTo": "fertilizers",
           "schemaTo": "fdm",
-          "columnsFrom": ["p_id"],
-          "columnsTo": ["p_id"],
+          "columnsFrom": [
+            "p_id"
+          ],
+          "columnsTo": [
+            "p_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2882,8 +3011,12 @@
           "tableFrom": "fertilizer_picking",
           "tableTo": "fertilizers_catalogue",
           "schemaTo": "fdm",
-          "columnsFrom": ["p_id_catalogue"],
-          "columnsTo": ["p_id_catalogue"],
+          "columnsFrom": [
+            "p_id_catalogue"
+          ],
+          "columnsTo": [
+            "p_id_catalogue"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3385,8 +3518,12 @@
           "tableFrom": "field_acquiring",
           "tableTo": "fields",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id"],
-          "columnsTo": ["b_id"],
+          "columnsFrom": [
+            "b_id"
+          ],
+          "columnsTo": [
+            "b_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3395,8 +3532,12 @@
           "tableFrom": "field_acquiring",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3404,7 +3545,10 @@
       "compositePrimaryKeys": {
         "field_acquiring_b_id_b_id_farm_pk": {
           "name": "field_acquiring_b_id_b_id_farm_pk",
-          "columns": ["b_id", "b_id_farm"]
+          "columns": [
+            "b_id",
+            "b_id_farm"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -3449,8 +3593,12 @@
           "tableFrom": "field_discarding",
           "tableTo": "fields",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id"],
-          "columnsTo": ["b_id"],
+          "columnsFrom": [
+            "b_id"
+          ],
+          "columnsTo": [
+            "b_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3724,8 +3872,12 @@
           "tableFrom": "harvestable_sampling",
           "tableTo": "harvestables",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_harvestable"],
-          "columnsTo": ["b_id_harvestable"],
+          "columnsFrom": [
+            "b_id_harvestable"
+          ],
+          "columnsTo": [
+            "b_id_harvestable"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3734,8 +3886,12 @@
           "tableFrom": "harvestable_sampling",
           "tableTo": "harvestable_analyses",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_harvestable_analysis"],
-          "columnsTo": ["b_id_harvestable_analysis"],
+          "columnsFrom": [
+            "b_id_harvestable_analysis"
+          ],
+          "columnsTo": [
+            "b_id_harvestable_analysis"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3743,7 +3899,10 @@
       "compositePrimaryKeys": {
         "harvestable_sampling_pk": {
           "name": "harvestable_sampling_pk",
-          "columns": ["b_id_harvestable", "b_id_harvestable_analysis"]
+          "columns": [
+            "b_id_harvestable",
+            "b_id_harvestable_analysis"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -3836,8 +3995,12 @@
           "tableFrom": "herd_ending",
           "tableTo": "herds",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_herd"],
-          "columnsTo": ["l_id_herd"],
+          "columnsFrom": [
+            "l_id_herd"
+          ],
+          "columnsTo": [
+            "l_id_herd"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3925,8 +4088,12 @@
           "tableFrom": "herd_excreting",
           "tableTo": "herds",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_herd"],
-          "columnsTo": ["l_id_herd"],
+          "columnsFrom": [
+            "l_id_herd"
+          ],
+          "columnsTo": [
+            "l_id_herd"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3935,8 +4102,12 @@
           "tableFrom": "herd_excreting",
           "tableTo": "manure_pits",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_manurepit"],
-          "columnsTo": ["b_id_manurepit"],
+          "columnsFrom": [
+            "b_id_manurepit"
+          ],
+          "columnsTo": [
+            "b_id_manurepit"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4002,8 +4173,12 @@
           "tableFrom": "herd_feeding",
           "tableTo": "feed_batches",
           "schemaTo": "fdm",
-          "columnsFrom": ["f_id_batch"],
-          "columnsTo": ["f_id_batch"],
+          "columnsFrom": [
+            "f_id_batch"
+          ],
+          "columnsTo": [
+            "f_id_batch"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4012,8 +4187,12 @@
           "tableFrom": "herd_feeding",
           "tableTo": "herds",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_herd"],
-          "columnsTo": ["l_id_herd"],
+          "columnsFrom": [
+            "l_id_herd"
+          ],
+          "columnsTo": [
+            "l_id_herd"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4021,7 +4200,11 @@
       "compositePrimaryKeys": {
         "herd_feeding_f_id_batch_l_id_herd_f_feeding_start_pk": {
           "name": "herd_feeding_f_id_batch_l_id_herd_f_feeding_start_pk",
-          "columns": ["f_id_batch", "l_id_herd", "f_feeding_start"]
+          "columns": [
+            "f_id_batch",
+            "l_id_herd",
+            "f_feeding_start"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4148,8 +4331,12 @@
           "tableFrom": "herd_grazing",
           "tableTo": "fields",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id"],
-          "columnsTo": ["b_id"],
+          "columnsFrom": [
+            "b_id"
+          ],
+          "columnsTo": [
+            "b_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4158,8 +4345,12 @@
           "tableFrom": "herd_grazing",
           "tableTo": "herds",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_herd"],
-          "columnsTo": ["l_id_herd"],
+          "columnsFrom": [
+            "l_id_herd"
+          ],
+          "columnsTo": [
+            "l_id_herd"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4219,8 +4410,12 @@
           "tableFrom": "herd_housing",
           "tableTo": "herds",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_herd"],
-          "columnsTo": ["l_id_herd"],
+          "columnsFrom": [
+            "l_id_herd"
+          ],
+          "columnsTo": [
+            "l_id_herd"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4229,8 +4424,12 @@
           "tableFrom": "herd_housing",
           "tableTo": "barns",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_barn"],
-          "columnsTo": ["b_id_barn"],
+          "columnsFrom": [
+            "b_id_barn"
+          ],
+          "columnsTo": [
+            "b_id_barn"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4238,7 +4437,11 @@
       "compositePrimaryKeys": {
         "herd_housing_l_id_herd_b_id_barn_b_housing_start_pk": {
           "name": "herd_housing_l_id_herd_b_id_barn_b_housing_start_pk",
-          "columns": ["l_id_herd", "b_id_barn", "b_housing_start"]
+          "columns": [
+            "l_id_herd",
+            "b_id_barn",
+            "b_housing_start"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4301,8 +4504,12 @@
           "tableFrom": "herd_milking",
           "tableTo": "herds",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_herd"],
-          "columnsTo": ["l_id_herd"],
+          "columnsFrom": [
+            "l_id_herd"
+          ],
+          "columnsTo": [
+            "l_id_herd"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4311,8 +4518,12 @@
           "tableFrom": "herd_milking",
           "tableTo": "milk_tanks",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_milktank"],
-          "columnsTo": ["l_id_milktank"],
+          "columnsFrom": [
+            "l_id_milktank"
+          ],
+          "columnsTo": [
+            "l_id_milktank"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4320,7 +4531,11 @@
       "compositePrimaryKeys": {
         "herd_milking_l_id_herd_l_id_milktank_l_milking_start_pk": {
           "name": "herd_milking_l_id_herd_l_id_milktank_l_milking_start_pk",
-          "columns": ["l_id_herd", "l_id_milktank", "l_milking_start"]
+          "columns": [
+            "l_id_herd",
+            "l_id_milktank",
+            "l_milking_start"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4371,8 +4586,12 @@
           "tableFrom": "herd_starting",
           "tableTo": "herds",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_herd"],
-          "columnsTo": ["l_id_herd"],
+          "columnsFrom": [
+            "l_id_herd"
+          ],
+          "columnsTo": [
+            "l_id_herd"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4381,8 +4600,12 @@
           "tableFrom": "herd_starting",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4390,7 +4613,10 @@
       "compositePrimaryKeys": {
         "herd_starting_l_id_herd_b_id_farm_pk": {
           "name": "herd_starting_l_id_herd_b_id_farm_pk",
-          "columns": ["l_id_herd", "b_id_farm"]
+          "columns": [
+            "l_id_herd",
+            "b_id_farm"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4457,8 +4683,12 @@
           "tableFrom": "herds",
           "tableTo": "animal_categories_catalogue",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_category"],
-          "columnsTo": ["l_id_category"],
+          "columnsFrom": [
+            "l_id_category"
+          ],
+          "columnsTo": [
+            "l_id_category"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4512,8 +4742,12 @@
           "tableFrom": "intending_grazing",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4521,7 +4755,10 @@
       "compositePrimaryKeys": {
         "intending_grazing_b_id_farm_b_grazing_intention_year_pk": {
           "name": "intending_grazing_b_id_farm_b_grazing_intention_year_pk",
-          "columns": ["b_id_farm", "b_grazing_intention_year"]
+          "columns": [
+            "b_id_farm",
+            "b_grazing_intention_year"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4698,8 +4935,12 @@
           "tableFrom": "manure_disposing",
           "tableTo": "manure_pits",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_manurepit"],
-          "columnsTo": ["b_id_manurepit"],
+          "columnsFrom": [
+            "b_id_manurepit"
+          ],
+          "columnsTo": [
+            "b_id_manurepit"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4708,8 +4949,12 @@
           "tableFrom": "manure_disposing",
           "tableTo": "manure_deliveries",
           "schemaTo": "fdm",
-          "columnsFrom": ["p_id_delivery"],
-          "columnsTo": ["p_id_delivery"],
+          "columnsFrom": [
+            "p_id_delivery"
+          ],
+          "columnsTo": [
+            "p_id_delivery"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4717,7 +4962,10 @@
       "compositePrimaryKeys": {
         "manure_disposing_b_id_manurepit_p_id_delivery_pk": {
           "name": "manure_disposing_b_id_manurepit_p_id_delivery_pk",
-          "columns": ["b_id_manurepit", "p_id_delivery"]
+          "columns": [
+            "b_id_manurepit",
+            "p_id_delivery"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4790,8 +5038,12 @@
           "tableFrom": "manure_pits",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4845,8 +5097,12 @@
           "tableFrom": "manure_sampling",
           "tableTo": "manure_deliveries",
           "schemaTo": "fdm",
-          "columnsFrom": ["p_id_delivery"],
-          "columnsTo": ["p_id_delivery"],
+          "columnsFrom": [
+            "p_id_delivery"
+          ],
+          "columnsTo": [
+            "p_id_delivery"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4855,8 +5111,12 @@
           "tableFrom": "manure_sampling",
           "tableTo": "manure_analyses",
           "schemaTo": "fdm",
-          "columnsFrom": ["p_id_analysis"],
-          "columnsTo": ["p_id_analysis"],
+          "columnsFrom": [
+            "p_id_analysis"
+          ],
+          "columnsTo": [
+            "p_id_analysis"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4864,7 +5124,10 @@
       "compositePrimaryKeys": {
         "manure_sampling_p_id_delivery_p_id_analysis_pk": {
           "name": "manure_sampling_p_id_delivery_p_id_analysis_pk",
-          "columns": ["p_id_delivery", "p_id_analysis"]
+          "columns": [
+            "p_id_delivery",
+            "p_id_analysis"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4921,8 +5184,12 @@
           "tableFrom": "measure_adopting",
           "tableTo": "fields",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id"],
-          "columnsTo": ["b_id"],
+          "columnsFrom": [
+            "b_id"
+          ],
+          "columnsTo": [
+            "b_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4931,8 +5198,12 @@
           "tableFrom": "measure_adopting",
           "tableTo": "measures",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_measure"],
-          "columnsTo": ["b_id_measure"],
+          "columnsFrom": [
+            "b_id_measure"
+          ],
+          "columnsTo": [
+            "b_id_measure"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4940,7 +5211,10 @@
       "compositePrimaryKeys": {
         "measure_adopting_b_id_b_id_measure_pk": {
           "name": "measure_adopting_b_id_b_id_measure_pk",
-          "columns": ["b_id", "b_id_measure"]
+          "columns": [
+            "b_id",
+            "b_id_measure"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4985,8 +5259,12 @@
           "tableFrom": "measure_catalogue_enabling",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4994,7 +5272,10 @@
       "compositePrimaryKeys": {
         "measure_catalogue_enabling_b_id_farm_m_source_pk": {
           "name": "measure_catalogue_enabling_b_id_farm_m_source_pk",
-          "columns": ["b_id_farm", "m_source"]
+          "columns": [
+            "b_id_farm",
+            "m_source"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -5055,8 +5336,12 @@
           "tableFrom": "measures",
           "tableTo": "measures_catalogue",
           "schemaTo": "fdm",
-          "columnsFrom": ["m_id"],
-          "columnsTo": ["m_id"],
+          "columnsFrom": [
+            "m_id"
+          ],
+          "columnsTo": [
+            "m_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5390,8 +5675,12 @@
           "tableFrom": "milk_delivering",
           "tableTo": "milk_tanks",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_milktank"],
-          "columnsTo": ["l_id_milktank"],
+          "columnsFrom": [
+            "l_id_milktank"
+          ],
+          "columnsTo": [
+            "l_id_milktank"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5400,8 +5689,12 @@
           "tableFrom": "milk_delivering",
           "tableTo": "milk_deliveries",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_milkdelivery"],
-          "columnsTo": ["l_id_milkdelivery"],
+          "columnsFrom": [
+            "l_id_milkdelivery"
+          ],
+          "columnsTo": [
+            "l_id_milkdelivery"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5409,7 +5702,10 @@
       "compositePrimaryKeys": {
         "milk_delivering_l_id_milktank_l_id_milkdelivery_pk": {
           "name": "milk_delivering_l_id_milktank_l_id_milkdelivery_pk",
-          "columns": ["l_id_milktank", "l_id_milkdelivery"]
+          "columns": [
+            "l_id_milktank",
+            "l_id_milkdelivery"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -5460,8 +5756,12 @@
           "tableFrom": "milk_sampling",
           "tableTo": "milk_deliveries",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_milkdelivery"],
-          "columnsTo": ["l_id_milkdelivery"],
+          "columnsFrom": [
+            "l_id_milkdelivery"
+          ],
+          "columnsTo": [
+            "l_id_milkdelivery"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5470,8 +5770,12 @@
           "tableFrom": "milk_sampling",
           "tableTo": "milk_analyses",
           "schemaTo": "fdm",
-          "columnsFrom": ["l_id_milkanalysis"],
-          "columnsTo": ["l_id_milkanalysis"],
+          "columnsFrom": [
+            "l_id_milkanalysis"
+          ],
+          "columnsTo": [
+            "l_id_milkanalysis"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5479,7 +5783,10 @@
       "compositePrimaryKeys": {
         "milk_sampling_l_id_milkdelivery_l_id_milkanalysis_pk": {
           "name": "milk_sampling_l_id_milkdelivery_l_id_milkanalysis_pk",
-          "columns": ["l_id_milkdelivery", "l_id_milkanalysis"]
+          "columns": [
+            "l_id_milkdelivery",
+            "l_id_milkanalysis"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -5546,8 +5853,12 @@
           "tableFrom": "milk_tanks",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5667,8 +5978,12 @@
           "tableFrom": "organic_certifications_holding",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5677,8 +5992,12 @@
           "tableFrom": "organic_certifications_holding",
           "tableTo": "organic_certifications",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_organic"],
-          "columnsTo": ["b_id_organic"],
+          "columnsFrom": [
+            "b_id_organic"
+          ],
+          "columnsTo": [
+            "b_id_organic"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5686,7 +6005,10 @@
       "compositePrimaryKeys": {
         "organic_certifications_holding_b_id_farm_b_id_organic_pk": {
           "name": "organic_certifications_holding_b_id_farm_b_id_organic_pk",
-          "columns": ["b_id_farm", "b_id_organic"]
+          "columns": [
+            "b_id_farm",
+            "b_id_organic"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -5760,8 +6082,12 @@
           "tableFrom": "report_establishing",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5770,8 +6096,12 @@
           "tableFrom": "report_establishing",
           "tableTo": "reports",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_report"],
-          "columnsTo": ["b_id_report"],
+          "columnsFrom": [
+            "b_id_report"
+          ],
+          "columnsTo": [
+            "b_id_report"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5779,7 +6109,10 @@
       "compositePrimaryKeys": {
         "report_establishing_b_id_farm_b_id_report_pk": {
           "name": "report_establishing_b_id_farm_b_id_report_pk",
-          "columns": ["b_id_farm", "b_id_report"]
+          "columns": [
+            "b_id_farm",
+            "b_id_report"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -5934,8 +6267,12 @@
           "tableFrom": "report_sharing",
           "tableTo": "reports",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_report"],
-          "columnsTo": ["b_id_report"],
+          "columnsFrom": [
+            "b_id_report"
+          ],
+          "columnsTo": [
+            "b_id_report"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -5944,8 +6281,12 @@
           "tableFrom": "report_sharing",
           "tableTo": "farms",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_farm"],
-          "columnsTo": ["b_id_farm"],
+          "columnsFrom": [
+            "b_id_farm"
+          ],
+          "columnsTo": [
+            "b_id_farm"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5954,8 +6295,12 @@
           "tableFrom": "report_sharing",
           "tableTo": "data_requests",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_request"],
-          "columnsTo": ["b_id_request"],
+          "columnsFrom": [
+            "b_id_request"
+          ],
+          "columnsTo": [
+            "b_id_request"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6098,8 +6443,12 @@
           "tableFrom": "report_type_revoking",
           "tableTo": "report_type_granting",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_granting"],
-          "columnsTo": ["b_id_granting"],
+          "columnsFrom": [
+            "b_id_granting"
+          ],
+          "columnsTo": [
+            "b_id_granting"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6161,8 +6510,12 @@
           "tableFrom": "report_unsharing",
           "tableTo": "report_sharing",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_sharing"],
-          "columnsTo": ["b_id_sharing"],
+          "columnsFrom": [
+            "b_id_sharing"
+          ],
+          "columnsTo": [
+            "b_id_sharing"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6679,8 +7032,12 @@
           "tableFrom": "soil_image",
           "tableTo": "soil_sampling",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id_sampling"],
-          "columnsTo": ["b_id_sampling"],
+          "columnsFrom": [
+            "b_id_sampling"
+          ],
+          "columnsTo": [
+            "b_id_sampling"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6777,8 +7134,12 @@
           "tableFrom": "soil_image_annotating",
           "tableTo": "soil_image",
           "schemaTo": "fdm",
-          "columnsFrom": ["a_id_image"],
-          "columnsTo": ["a_id_image"],
+          "columnsFrom": [
+            "a_id_image"
+          ],
+          "columnsTo": [
+            "a_id_image"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6915,8 +7276,12 @@
           "tableFrom": "soil_sampling",
           "tableTo": "fields",
           "schemaTo": "fdm",
-          "columnsFrom": ["b_id"],
-          "columnsTo": ["b_id"],
+          "columnsFrom": [
+            "b_id"
+          ],
+          "columnsTo": [
+            "b_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6925,8 +7290,12 @@
           "tableFrom": "soil_sampling",
           "tableTo": "soil_analysis",
           "schemaTo": "fdm",
-          "columnsFrom": ["a_id"],
-          "columnsTo": ["a_id"],
+          "columnsFrom": [
+            "a_id"
+          ],
+          "columnsTo": [
+            "a_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -7044,8 +7413,12 @@
           "tableFrom": "account",
           "tableTo": "user",
           "schemaTo": "fdm-authn",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7346,8 +7719,12 @@
           "tableFrom": "invitation",
           "tableTo": "organization",
           "schemaTo": "fdm-authn",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7356,8 +7733,12 @@
           "tableFrom": "invitation",
           "tableTo": "user",
           "schemaTo": "fdm-authn",
-          "columnsFrom": ["inviter_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "inviter_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7442,8 +7823,12 @@
           "tableFrom": "member",
           "tableTo": "organization",
           "schemaTo": "fdm-authn",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7452,8 +7837,12 @@
           "tableFrom": "member",
           "tableTo": "user",
           "schemaTo": "fdm-authn",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7531,7 +7920,9 @@
         "organization_slug_unique": {
           "name": "organization_slug_unique",
           "nullsNotDistinct": false,
-          "columns": ["slug"]
+          "columns": [
+            "slug"
+          ]
         }
       },
       "policies": {},
@@ -7574,7 +7965,9 @@
         "rate_limit_key_unique": {
           "name": "rate_limit_key_unique",
           "nullsNotDistinct": false,
-          "columns": ["key"]
+          "columns": [
+            "key"
+          ]
         }
       },
       "policies": {},
@@ -7664,8 +8057,12 @@
           "tableFrom": "session",
           "tableTo": "user",
           "schemaTo": "fdm-authn",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7675,7 +8072,9 @@
         "session_token_unique": {
           "name": "session_token_unique",
           "nullsNotDistinct": false,
-          "columns": ["token"]
+          "columns": [
+            "token"
+          ]
         }
       },
       "policies": {},
@@ -7776,12 +8175,16 @@
         "user_email_unique": {
           "name": "user_email_unique",
           "nullsNotDistinct": false,
-          "columns": ["email"]
+          "columns": [
+            "email"
+          ]
         },
         "user_username_unique": {
           "name": "user_username_unique",
           "nullsNotDistinct": false,
-          "columns": ["username"]
+          "columns": [
+            "username"
+          ]
         }
       },
       "policies": {},
@@ -8510,7 +8913,10 @@
     "fdm.l_sex": {
       "name": "l_sex",
       "schema": "fdm",
-      "values": ["female", "male"]
+      "values": [
+        "female",
+        "male"
+      ]
     },
     "fdm.l_specie": {
       "name": "l_specie",
@@ -8531,7 +8937,12 @@
     "fdm.a_image_annotation_type": {
       "name": "a_image_annotation_type",
       "schema": "fdm",
-      "values": ["pin", "circle", "arrow", "freehand"]
+      "values": [
+        "pin",
+        "circle",
+        "arrow",
+        "freehand"
+      ]
     },
     "fdm.p_app_method": {
       "name": "p_app_method",
@@ -8552,7 +8963,11 @@
     "fdm.l_arriving_method": {
       "name": "l_arriving_method",
       "schema": "fdm",
-      "values": ["born", "purchased", "imported"]
+      "values": [
+        "born",
+        "purchased",
+        "imported"
+      ]
     },
     "fdm.a_image_annotation_bcs": {
       "name": "a_image_annotation_bcs",
@@ -8569,10 +8984,23 @@
         "a_rt_bcs"
       ]
     },
+    "fdm.b_request_status": {
+      "name": "b_request_status",
+      "schema": "fdm",
+      "values": [
+        "pending",
+        "approved",
+        "rejected",
+        "ended"
+      ]
+    },
     "fdm.f_batch_origin": {
       "name": "f_batch_origin",
       "schema": "fdm",
-      "values": ["own_land", "purchased"]
+      "values": [
+        "own_land",
+        "purchased"
+      ]
     },
     "fdm.b_gwl_class": {
       "name": "b_gwl_class",
@@ -8614,22 +9042,44 @@
     "fdm.b_lu_harvestcat": {
       "name": "b_lu_harvestcat",
       "schema": "fdm",
-      "values": ["HC010", "HC020", "HC031", "HC040", "HC041", "HC042", "HC050"]
+      "values": [
+        "HC010",
+        "HC020",
+        "HC031",
+        "HC040",
+        "HC041",
+        "HC042",
+        "HC050"
+      ]
     },
     "fdm.b_lu_harvestable": {
       "name": "b_lu_harvestable",
       "schema": "fdm",
-      "values": ["none", "once", "multiple"]
+      "values": [
+        "none",
+        "once",
+        "multiple"
+      ]
     },
     "fdm.l_leaving_method": {
       "name": "l_leaving_method",
       "schema": "fdm",
-      "values": ["died", "sold", "slaughtered", "exported"]
+      "values": [
+        "died",
+        "sold",
+        "slaughtered",
+        "exported"
+      ]
     },
     "fdm.b_unsharing_reason": {
       "name": "b_unsharing_reason",
       "schema": "fdm",
-      "values": ["withdrawn", "replaced", "expired", "request_removed"]
+      "values": [
+        "withdrawn",
+        "replaced",
+        "expired",
+        "request_removed"
+      ]
     },
     "fdm.b_lu_croprotation": {
       "name": "b_lu_croprotation",
@@ -8683,12 +9133,20 @@
     "fdm.m_stage_applicability": {
       "name": "m_stage_applicability",
       "schema": "fdm",
-      "values": ["farm", "field"]
+      "values": [
+        "farm",
+        "field"
+      ]
     },
     "fdm.p_app_amount_unit": {
       "name": "p_app_amount_unit",
       "schema": "fdm",
-      "values": ["kg/ha", "l/ha", "m3/ha", "ton/ha"]
+      "values": [
+        "kg/ha",
+        "l/ha",
+        "m3/ha",
+        "ton/ha"
+      ]
     },
     "fdm.p_type_rvo": {
       "name": "p_type_rvo",
@@ -8762,7 +9220,14 @@
     "fdm.a_image_type": {
       "name": "a_image_type",
       "schema": "fdm",
-      "values": ["profile", "surface", "roots", "earthworms", "structure", "other"]
+      "values": [
+        "profile",
+        "surface",
+        "roots",
+        "earthworms",
+        "structure",
+        "other"
+      ]
     }
   },
   "schemas": {

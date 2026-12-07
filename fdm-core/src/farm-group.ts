@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm"
 import type { FarmGroup, FarmGroupMembership } from "./farm-group.types"
 import type { FdmType } from "./fdm.types"
 import {
@@ -196,8 +196,8 @@ async function getLinkOfFarm(
 }
 
 /**
- * Whether a farm takes part in a data request of an organization now: it joined one and did not
- * leave it since.
+ * Whether a farm takes part in a data request of an organization now: it joined one that did not
+ * end, and did not leave it since.
  */
 async function takesPartInDataRequest(
   tx: FdmType,
@@ -218,6 +218,7 @@ async function takesPartInDataRequest(
       and(
         eq(schema.dataRequestJoining.b_id_farm, b_id_farm),
         eq(schema.dataRequests.b_id_organization, b_id_organization),
+        ne(schema.dataRequests.b_request_status, "ended"),
       ),
     )
   if (joinings.length === 0) return false

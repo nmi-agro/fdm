@@ -607,36 +607,27 @@ export const reportTypeRevoking = fdmSchema.table("report_type_revoking", {
 export type reportTypeRevokingTypeSelect = typeof reportTypeRevoking.$inferSelect
 export type reportTypeRevokingTypeInsert = typeof reportTypeRevoking.$inferInsert
 
-// Define data_requests table: an organization asks farms for a report ("uitvraag"). What it asks
-// is in its versions; a change makes a new version that a taking-part farm accepts again.
+export const dataRequestStatusOptions = [
+  { value: "pending", label: "In afwachting van goedkeuring" },
+  { value: "approved", label: "Goedgekeurd" },
+  { value: "rejected", label: "Afgewezen" },
+  { value: "ended", label: "Beëindigd" },
+]
+export const dataRequestStatusEnum = fdmSchema.enum(
+  "b_request_status",
+  dataRequestStatusOptions.map((x) => x.value) as [string, ...string[]],
+)
+
+// Define data_requests table: an organization asks farms for a report ("uitvraag"). The platform
+// operator approves or rejects a request before farms see it, by setting its status in the
+// database. Until then the organization changes it freely; once approved, only its title and
+// whether it is listed change, and the organization can end it. The target group criteria are
+// optional; a farm fits when it meets all criteria that are set.
 export const dataRequests = fdmSchema.table(
   "data_requests",
   {
     b_id_request: text().primaryKey(),
     b_id_organization: text().notNull(),
-    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
-    updated: timestamp({ withTimezone: true }),
-  },
-  (table) => [
-    uniqueIndex("b_id_request_idx").on(table.b_id_request),
-    index("data_requests_organization_idx").on(table.b_id_organization),
-  ],
-)
-
-export type dataRequestsTypeSelect = typeof dataRequests.$inferSelect
-export type dataRequestsTypeInsert = typeof dataRequests.$inferInsert
-
-// Define data_request_versions table: what a data request asks, as it was at one version.
-// Versions are never changed; the latest version is the current request. The target group
-// criteria are optional; a farm fits when it meets all criteria that are set.
-export const dataRequestVersions = fdmSchema.table(
-  "data_request_versions",
-  {
-    b_id_request_version: text().primaryKey(),
-    b_id_request: text()
-      .notNull()
-      .references(() => dataRequests.b_id_request, { onDelete: "cascade" }),
-    b_request_version: integer().notNull(), // 1 for the first version
     b_request_title: text().notNull(),
     b_request_purpose: text().notNull(), // What the organization uses the reports for
     b_report_type: text().notNull(), // Report type id from the registry in fdm-reports
@@ -649,22 +640,24 @@ export const dataRequestVersions = fdmSchema.table(
     b_request_species: text().array(), // l_specie values; a farm fits when it has a herd of one of them
     b_request_businessids: text().array(), // KvK numbers; only for admins of the organization
     b_request_link_only: boolean().notNull().default(false), // Not listed for farms; reachable only through the invitation link
-    b_created_by: text().notNull(), // Principal id of the admin who made this version
+    b_request_status: dataRequestStatusEnum().notNull().default("pending"),
+    b_request_rejecting_reason: text(), // Why the operator rejected it; shown to the organization, null unless rejected
+    b_created_by: text().notNull(), // Principal id of the admin who placed it
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),
   },
   (table) => [
-    uniqueIndex("b_id_request_version_idx").on(table.b_id_request_version),
-    uniqueIndex("data_request_version_number_idx").on(table.b_id_request, table.b_request_version),
+    uniqueIndex("b_id_request_idx").on(table.b_id_request),
+    index("data_requests_organization_idx").on(table.b_id_organization),
     index("b_request_region_idx").using("gist", table.b_request_region),
   ],
 )
 
-export type dataRequestVersionsTypeSelect = typeof dataRequestVersions.$inferSelect
-export type dataRequestVersionsTypeInsert = typeof dataRequestVersions.$inferInsert
+export type dataRequestsTypeSelect = typeof dataRequests.$inferSelect
+export type dataRequestsTypeInsert = typeof dataRequests.$inferInsert
 
-// Define data_request_joining table: a farm takes part in a data request by accepting one of its
-// versions. Accepting a newer version is another joining event.
+// Define data_request_joining table: a farm takes part in a data request when its owner accepts
+// it. A farm that left can join again, which is another joining event.
 export const dataRequestJoining = fdmSchema.table(
   "data_request_joining",
   {
@@ -674,9 +667,6 @@ export const dataRequestJoining = fdmSchema.table(
     b_id_farm: text()
       .notNull()
       .references(() => farms.b_id_farm, { onDelete: "cascade" }),
-    b_id_request_version: text()
-      .notNull()
-      .references(() => dataRequestVersions.b_id_request_version, { onDelete: "cascade" }),
     b_request_joined: timestamp({ withTimezone: true }).notNull().defaultNow(),
     b_joined_by: text().notNull(), // Principal id of the farm owner who accepted
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),

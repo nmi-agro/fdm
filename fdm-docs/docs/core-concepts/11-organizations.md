@@ -55,16 +55,18 @@ A farm owner can share a single report with an organization instead of giving it
 
 ## Data requests
 
-A verified organization can ask farms for a report through a data request ("uitvraag"). The functions are in fdm-core (`createDataRequest`, `updateDataRequest`, `getDataRequest`, `listDataRequests`, `checkEligibility`, `listDataRequestsForFarm`, `getDataRequestForFarm`, `joinDataRequest`, `leaveDataRequest`, `submitReport`, `listDataRequestParticipants` and `removeDataRequest`); the tables are in the `fdm` schema (`data_requests`, `data_request_versions`, `data_request_joining`, `data_request_leaving`). The caller checks that the requested report type is registered in `@nmi-agro/fdm-reports`.
+A verified organization can ask farms for a report through a data request ("uitvraag"). The functions are in fdm-core (`createDataRequest`, `updateDataRequest`, `getDataRequest`, `listDataRequests`, `checkEligibility`, `listDataRequestsForFarm`, `getDataRequestForFarm`, `joinDataRequest`, `leaveDataRequest`, `submitReport`, `listDataRequestParticipants`, `endDataRequest` and `removeDataRequest`); the tables are in the `fdm` schema (`data_requests`, `data_request_joining`, `data_request_leaving`). The caller checks that the requested report type is registered in `@nmi-agro/fdm-reports`.
 
 - **Verified organizations.** `isVerified` is an additional field of the `organization` table that the create and update endpoints of the auth library do not accept as input, so admins of an organization cannot set it. Every organization starts unverified; the platform operator sets it in the database. Only owners and admins of a verified organization place or change a data request. Sharing a single report needs no verification, because the farmer picks the recipient.
 - **What a request asks.** One report type, one or more years, a title and a purpose, an optional deadline, an optional end date of access and an optional target group: a region (GeoJSON, a farm fits when one of its fields in a requested year intersects it), cultivations or crop groups, animal species and a list of KvK numbers. A farm fits when it meets every criterion that is set. The KvK list is only shown to owners and admins of the organization.
-- **One request per report type and year.** An organization has at most one data request per report type and year, so a farm submits one report per year to it. Placing or changing a request that would ask for a year another request of the organization already asks for is refused.
-- **Versions.** A change adds a version; earlier versions stay. A farm that takes part sees the request as changed; the new version applies to it once its owner accepts it, and until then it submits under the version it accepted. Reports already submitted stay shared.
-- **Finding requests.** A farm sees the open requests it fits; a request it does not fit is "not found", and the farm is not told which criterion it misses. The check reads the farm's own data on the server; the organization learns nothing about a farm until its owner accepts. A request marked "only through the invitation link" (`b_request_link_only`) is not listed for farms; a farm that opens the link and fits can take part.
-- **Deleting a request.** Owners and admins of the organization delete a request with its versions and participations (`removeDataRequest`). The reports submitted for it stop being shared, with reason `request_removed`: the organization keeps the entries without content and the farms keep their reports. Farms that nothing else links to the organization leave its groups.
-- **Taking part and submitting.** The farm owner accepts the request (`joinDataRequest`) and submits a report of a type and year the accepted version asks for (`submitReport`), which shares it with the organization (see [Shared reports](./10-authorization.md#shared-reports)) linked to the request; `shareReport` checks the link itself. A later submission of the same year replaces the earlier one; a submission after the deadline of the accepted version is accepted and marked as late. New farms can join until the end date of access. Either side can end the participation (`leaveDataRequest`); submitted reports stay shared until the farm withdraws them or the end date of access passes.
-- **End date of access.** After the end date of access, the members of the organization can no longer open the reports submitted for the request, and nothing can be submitted. It is the earlier of the end dates of the version the farm accepted and the latest version: a later end date applies once the farm accepts it. The read paths end such sharings with reason `expired`, so no scheduled job is needed. The organization keeps the entries without content.
+- **One request per report type and year.** An organization has at most one data request per report type and year at a time, so a farm submits one report per year to it. Placing or changing a request that would ask for a year another request of the organization already asks for is refused. Requests that are rejected, ended or past their end date of access do not count.
+- **Approval.** A new request waits for approval by the platform operator (`b_request_status` is `pending`); farms do not see it until it is `approved`. The operator can also reject it with a reason (`rejected`), which the members of the organization see. Who approved or rejected a request, and when, is not stored with it but kept with the review, for example in a helpdesk ticket. The operator approves or rejects in the database (see [Reviewing data requests](#reviewing-data-requests)).
+- **Changing a request.** What an owner or admin can change with `updateDataRequest` depends on the status. A `pending` request changes in place and keeps waiting. A `rejected` request changes in place and waits for approval again; its reason is cleared. An `approved` request only changes its title and whether it is reached only through the invitation link, so what farms agreed to stays as it was. An `ended` request does not change.
+- **Ending a request.** To ask something else, an owner or admin ends an approved request (`endDataRequest`, "Beëindigen") and places a new one. Farms can then no longer take part or submit, and the participations end. The reports already submitted stay readable for the organization until the end date of access, as when a request passes it. A new request may ask for the same report type and years; a report submitted to it replaces the one submitted to the ended request.
+- **Finding requests.** A farm sees the open requests it fits: approved, and before the end date of access; a request it does not fit is "not found", and the farm is not told which criterion it misses. The check reads the farm's own data on the server; the organization learns nothing about a farm until its owner accepts. A request marked "only through the invitation link" (`b_request_link_only`) is not listed for farms; a farm that opens the link and fits can take part.
+- **Deleting a request.** Owners and admins of the organization delete a request with its participations (`removeDataRequest`). The reports submitted for it stop being shared, with reason `request_removed`: the organization keeps the entries without content and the farms keep their reports. Farms that nothing else links to the organization leave its groups.
+- **Taking part and submitting.** The farm owner accepts the request (`joinDataRequest`) and submits a report of a type and year the request asks for (`submitReport`), which shares it with the organization (see [Shared reports](./10-authorization.md#shared-reports)) linked to the request; `shareReport` checks the link itself. A later submission of the same year replaces the earlier one; a submission after the deadline is accepted and marked as late. New farms can join until the end date of access. Either side can end the participation (`leaveDataRequest`); submitted reports stay shared until the farm withdraws them or the end date of access passes.
+- **End date of access.** After the end date of access, the members of the organization can no longer open the reports submitted for the request, and nothing can be submitted. The read paths end such sharings with reason `expired`, so no scheduled job is needed. The organization keeps the entries without content.
 - **Farm groups.** A farm that takes part in a data request of the organization can be put in its groups too; when the participation ends and no report is shared any more, the farm leaves them.
 - **Report types for some organizations.** The platform operator limits a report type to some organizations by granting it to them in the database (`report_type_granting`), and ends a grant with a `report_type_revoking`. While a report type has a grant that is not revoked, only the organizations holding one can ask for the type or receive it (`isReportTypeAvailable`); a report type without such a grant is available to every organization, also once its last grant is revoked. When an organization is deleted, its roles end but its grants stay, so a limited report type does not open to every organization without the platform operator; an organization that is the only owner of a farm cannot be deleted until the farm has another owner. For example, with the ids filled in:
 
@@ -76,6 +78,42 @@ A verified organization can ask farms for a report through a data request ("uitv
   INSERT INTO fdm.report_type_revoking (b_id_granting, b_revoked_by)
   VALUES ('<id of the grant>', '<user id of the operator>');
   ```
+
+  A report type definition lives in code (`@nmi-agro/fdm-reports`); the database keeps only grants for it. For a report type meant for some organizations only, insert its grant before the release that adds the type, so it is never available to every organization.
+
+### Reviewing data requests
+
+The platform operator reviews the requests that wait for approval in the database. List them with only the columns needed for the review; the KvK list names businesses, so show only its length:
+
+```sql
+SELECT b_id_request, b_id_organization, b_request_title, b_request_purpose, b_report_type,
+       b_request_years, b_request_deadline, b_request_access_end,
+       b_request_region IS NOT NULL AS has_region, b_request_cultivations, b_request_croprotations,
+       b_request_species, cardinality(b_request_businessids) AS businessids, b_request_link_only,
+       created, updated
+FROM fdm.data_requests
+WHERE b_request_status = 'pending'
+ORDER BY created;
+```
+
+Approve in one transaction that locks the request while you read it, so an admin cannot change it between reading and approving. The update only applies while the request is still `pending`:
+
+```sql
+BEGIN;
+SELECT b_request_title, b_request_purpose, b_report_type, b_request_years, b_request_status
+FROM fdm.data_requests WHERE b_id_request = '<request id>' FOR UPDATE;
+UPDATE fdm.data_requests SET b_request_status = 'approved', updated = now()
+WHERE b_id_request = '<request id>' AND b_request_status = 'pending';
+COMMIT;
+```
+
+Reject with a reason, which the owners, admins and members of the organization see:
+
+```sql
+UPDATE fdm.data_requests
+SET b_request_status = 'rejected', b_request_rejecting_reason = '<reason>', updated = now()
+WHERE b_id_request = '<request id>' AND b_request_status = 'pending';
+```
 
 ## User Management
 

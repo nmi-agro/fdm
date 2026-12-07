@@ -510,26 +510,23 @@ describe("report sharing", () => {
   })
 
   describe("reports submitted for a data request", () => {
-    /** A data request of the organization with one version, which the farm accepted. */
+    /** An approved data request of the organization, which the farm joined. */
     async function createRequest(b_request_access_end: Date | null) {
       const b_id_request = createId()
-      const b_id_request_version = createId()
-      await fdm.insert(schema.dataRequests).values({ b_id_request, b_id_organization })
-      await fdm.insert(schema.dataRequestVersions).values({
-        b_id_request_version,
+      await fdm.insert(schema.dataRequests).values({
         b_id_request,
-        b_request_version: 1,
+        b_id_organization,
         b_request_title: "Test request",
         b_request_purpose: "Testing",
         b_report_type: "fertilizer_plan",
         b_request_years: [year, year + 1],
         b_request_access_end,
+        b_request_status: "approved",
         b_created_by: member_id,
       })
       await fdm.insert(schema.dataRequestJoining).values({
         b_id_request,
         b_id_farm,
-        b_id_request_version,
         b_joined_by: owner_id,
       })
       return b_id_request
@@ -574,9 +571,9 @@ describe("report sharing", () => {
       await shareReport(fdm, owner_id, expired, b_id_organization, { b_id_request: ended })
       // The end date of access passes
       await fdm
-        .update(schema.dataRequestVersions)
+        .update(schema.dataRequests)
         .set({ b_request_access_end: new Date(Date.now() - 1000) })
-        .where(eq(schema.dataRequestVersions.b_id_request, ended))
+        .where(eq(schema.dataRequests.b_id_request, ended))
 
       await expect(getReport(fdm, member_id, readable)).resolves.toBeDefined()
       await expect(getReport(fdm, member_id, expired)).rejects.toThrow(DENIED)

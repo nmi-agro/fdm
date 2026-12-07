@@ -99,6 +99,7 @@ export {
 } from "./db/schema"
 export {
   createDataRequest,
+  endDataRequest,
   getDataRequest,
   getDataRequestForFarm,
   joinDataRequest,
@@ -119,6 +120,8 @@ export type {
   DataRequestOrganization,
   DataRequestParticipant,
   DataRequestParticipation,
+  DataRequestStatus,
+  DataRequestUpdate,
 } from "./data-request.types"
 export { rateLimit } from "./db/schema-authn"
 export type {

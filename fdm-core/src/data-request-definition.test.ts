@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { FdmType } from "./fdm.types"
 import {
@@ -13,8 +12,8 @@ import {
   expectMessage,
   grantReportType,
   region,
+  rejectDataRequest,
 } from "./data-request.test-helpers"
-import * as fdmSchema from "./db/schema"
 import { createId } from "./id"
 
 const DENIED = "Principal does not have permission to perform this action"
@@ -57,7 +56,7 @@ describe("data requests", () => {
     expect(request).toMatchObject({
       b_id_request,
       b_id_organization: organization,
-      b_request_version: 1,
+      b_request_status: "pending",
       b_request_title: definition.b_request_title,
       b_report_type: "fertilizer_plan",
       b_request_years: [2026],
@@ -74,26 +73,23 @@ describe("data requests", () => {
     ).toContain(b_id_request)
   })
 
-  it("keeps earlier versions when a request changes", async () => {
+  it("changes a pending request in place", async () => {
     // Other years than the other tests, which share the organization
     const b_id_request = await createDataRequest(fdm, owner, organization, {
       ...definition,
       b_request_years: [2030],
     })
 
-    await updateDataRequest(fdm, admin, b_id_request, {
-      ...definition,
-      b_request_years: [2030, 2031],
-    })
+    await expect(
+      updateDataRequest(fdm, admin, b_id_request, { b_request_years: [2030, 2031] }),
+    ).resolves.toBe("pending")
 
     const request = await getDataRequest(fdm, member, b_id_request)
-    expect(request.b_request_version).toBe(2)
-    expect(request.b_request_years).toEqual([2030, 2031])
-    const versions = await fdm
-      .select({ version: fdmSchema.dataRequestVersions.b_request_version })
-      .from(fdmSchema.dataRequestVersions)
-      .where(eq(fdmSchema.dataRequestVersions.b_id_request, b_id_request))
-    expect(versions.map((v: { version: number }) => v.version).sort()).toEqual([1, 2])
+    expect(request).toMatchObject({
+      b_request_status: "pending",
+      b_request_title: definition.b_request_title,
+      b_request_years: [2030, 2031],
+    })
   })
 
   it("is only for admins of verified organizations", async () => {
@@ -141,7 +137,12 @@ describe("data requests", () => {
     )
     await expect(
       updateDataRequest(fdm, owner, first, { ...definition, b_request_years: [2025, 2026] }),
-    ).resolves.toBeUndefined()
+    ).resolves.toBe("pending")
+    // A rejected request no longer holds its years
+    await rejectDataRequest(fdm, first, "Niet duidelijk")
+    await expect(
+      createDataRequest(fdm, owner, own, { ...definition, b_request_years: [2026] }),
+    ).resolves.toBeDefined()
     // Another organization may ask for the same type and year
     const other = await seed.createOrganization(owner)
     await expect(
