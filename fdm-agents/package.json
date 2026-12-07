@@ -34,14 +34,14 @@
   },
   "dependencies": {
     "@langchain/core": "^1.5.1",
-    "@langchain/google": "^0.2.17",
-    "@langchain/langgraph": "^1.7.5",
+    "@langchain/google": "^0.2.18",
+    "@langchain/langgraph": "^1.7.7",
     "@nmi-agro/fdm-calculator": "workspace:^",
     "@nmi-agro/fdm-core": "workspace:^",
     "@nmi-agro/fdm-data": "workspace:^",
-    "@posthog/ai": "^8.22.2",
-    "langchain": "^1.6.8",
-    "posthog-node": "^6.1.0",
+    "@posthog/ai": "^8.23.2",
+    "langchain": "^1.6.9",
+    "posthog-node": "^6.3.0",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -51,13 +51,14 @@
     "@better-auth/api-key": "catalog:",
     "@better-auth/core": "catalog:",
     "@nmi-agro/fdm-data": "workspace:*",
+    "@opentelemetry/api": "^1.10.0",
     "@types/geojson": "^7946.0.16",
     "better-auth": "catalog:",
     "decimal.js": "^10.6.0",
     "drizzle-orm": "catalog:",
     "jose": "catalog:",
     "nanoid": "catalog:",
-    "postgres": "^4.1.1",
+    "postgres": "^4.2.0",
     "safe-stable-stringify": "^3.0.1",
     "unique-username-generator": "^1.5.1",
     "validator": "^13.15.35",
@@ -66,12 +67,15 @@
   "devDependencies": {
     "@dotenvx/dotenvx": "catalog:",
     "@nmi-agro/fdm-data": "workspace:^0.26.1",
+    "@opentelemetry/context-async-hooks": "^3.1.2",
+    "@opentelemetry/sdk-metrics": "^3.1.2",
+    "@opentelemetry/sdk-trace": "^3.1.2",
     "@types/node": "catalog:",
-    "@types/validator": "^13.15.10",
+    "@types/validator": "^13.15.11",
     "@vitest/coverage-v8": "catalog:",
     "drizzle-kit": "catalog:",
     "fs-extra": "^11.4.1",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "tsdown": "catalog:",
     "typedoc": "catalog:",
     "typedoc-plugin-missing-exports": "catalog:",
@@ -81,5 +85,5 @@
   "engines": {
     "node": ">=26.0.0"
   },
-  "packageManager": "pnpm@12.23.0"
+  "packageManager": "pnpm@12.26.0"
 }

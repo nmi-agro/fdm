@@ -11,19 +11,20 @@ packages:
   - fdm-helpdesk
   - fdm-storage
   - fdm-reports
+  - fdm-otel
 
 catalog:
-  "@better-auth/api-key": 1.7.28
-  "@better-auth/core": 1.7.28
+  "@better-auth/api-key": 1.7.29
+  "@better-auth/core": 1.7.29
   "@types/node": ^26.6.11
   "@dotenvx/dotenvx": ^2.38.2
-  jose: ^6.2.18
+  jose: ^6.2.19
   "@vitest/coverage-v8": 5.1.2
-  better-auth: 1.7.28
+  better-auth: 1.7.29
   drizzle-kit: ^0.31.11
   drizzle-orm: ^0.45.4
   nanoid: ^6.0.2
-  tsdown: 0.23.7
+  tsdown: 0.23.8
   typedoc: ^0.28.20
   typedoc-plugin-missing-exports: ^4.1.4
   typescript: ^7.0.2
@@ -60,6 +61,7 @@ allowBuilds:
   "@nmi-agro/fdm-rvo@file:fdm-rvo": true
   "@nmi-agro/fdm-storage@file:fdm-storage": true
   "@nmi-agro/fdm-reports@file:fdm-reports": true
+  "@nmi-agro/fdm-otel@file:fdm-otel": true
   "@sentry-internal/node-cpu-profiler": true
   "@sentry/cli": true
   "@sentry/node-cpu-profiler": true
