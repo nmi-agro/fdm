@@ -75,7 +75,7 @@ De afvoer via de oogst is opbrengst × fosfaatgehalte van het product. Heb je bi
 
 Gewasresten tellen alleen als afvoer mee als je hebt aangegeven dat je ze afvoert. De hoeveelheid gewasrest wordt dan geschat uit de opbrengst en de oogstindex van het gewas.
 
-Het gras dat dieren tijdens het weiden eten, telt als afvoer: opgenomen gras (landelijk kengetal per uur weiden) × fosfaatgehalte van het gras. Voor het fosfaatgehalte van het gras gebruikt {{appName}} de standaardwaarde van het grasland, net als bij een oogst zonder eigen analyse. Registreer je op een weidedag een maaisnede van hetzelfde grasland, dan telt de opname van die dag niet mee, zodat het gras niet dubbel telt; de andere dagen van de weideperiode tellen wel mee.
+Het gras dat dieren tijdens het weiden eten, telt als afvoer: opgenomen gras (landelijk kengetal per uur weiden) × fosfaatgehalte van het gras. Voor het fosfaatgehalte van het gras gebruikt {{appName}} de standaardwaarde van het grasland, net als bij een oogst zonder eigen analyse. De opname telt op elke weidedag mee, ook op een dag waarop je een maaisnede van hetzelfde grasland registreert: de dieren eten die dag ook gras, en de maaisnede telt apart als oogst.
 
 ### Uitspoeling {#uitspoeling}
 

@@ -85,10 +85,6 @@ const FLAGS: Record<
     target: "cultivation",
     balances: ["phosphate"],
   },
-  removal_skipped_harvest: {
-    text: "op een dag van deze beweiding is ook een maaisnede van dit grasland geregistreerd. Om dubbeltelling te voorkomen telt op die dag alleen de maaisnede mee, niet de grasopname",
-    balances: ["nitrogen", "phosphate"],
-  },
 }
 
 const formatKg = (value: number) =>

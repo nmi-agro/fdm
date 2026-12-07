@@ -1,7 +1,7 @@
 import type { MultiPolygon } from "geojson"
 import {
   calculateGrazingAllocationArea,
-  GRAZING_HOURS_PER_KG_DM_MIN,
+  GRASS_INTAKE_KG_DM_PER_HOUR,
   GROWTH_DURING_GRAZING_KG_DM_HA_DAY,
   INSCHAREN_DRY_MATTER_TARGET_KG_HA,
   NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM,
@@ -592,10 +592,10 @@ function StripBuilder({
   days: number
   onStrip: (strip: Area) => void
 }) {
-  // Nieuw Nederlands Weiden: at least 1 grazing hour per kg DM, so the hours cap the grass intake
+  // The grass intake per hour on pasture of the balances, so the hours cap the grass intake
   const defaultIntake = Math.min(
     NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM,
-    hoursPerDay / GRAZING_HOURS_PER_KG_DM_MIN,
+    hoursPerDay * GRASS_INTAKE_KG_DM_PER_HOUR,
   )
   const [direction, setDirection] = useState("90")
   // Follow the herd and the grazing hours of the dialog until the user types a value of their own
@@ -741,9 +741,11 @@ function StripBuilder({
       )}
       <p className="text-muted-foreground text-xs">
         De strook sluit aan op de stroken van de afgelopen {STRIP_ROTATION_DAYS} dagen (grijs). De
-        grasopname is maximaal 1 kg ds per weide-uur (Nieuw Nederlands Weiden: minimaal 1 weide-uur
-        per kg ds). Het grasaanbod is 1.700 kg ds/ha bij inscharen plus{" "}
-        {GROWTH_DURING_GRAZING_KG_DM_HA_DAY} kg ds/ha bijgroei per weidedag (Handboek
+        grasopname is{" "}
+        {GRASS_INTAKE_KG_DM_PER_HOUR.toLocaleString("nl-NL", { maximumFractionDigits: 2 })} kg ds
+        per weide-uur, tot {NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM} kg ds per dag (landelijk kengetal voor
+        melkkoeien van het CBS, ook gebruikt in de balansen). Het grasaanbod is 1.700 kg ds/ha bij
+        inscharen plus {GROWTH_DURING_GRAZING_KG_DM_HA_DAY} kg ds/ha bijgroei per weidedag (Handboek
         Melkveehouderij). Pas de waarden aan voor je eigen bedrijf.
       </p>
     </div>

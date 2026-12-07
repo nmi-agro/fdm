@@ -66,16 +66,16 @@ oppervlakte (ha) = aantal dieren × grasopname per dier per dag × aantal dagen 
 
 De richtwaarden die {{appName}} invult, kun je per keer aanpassen:
 
-| Waarde                | Richtwaarde                                  | Bron                                                                                                                            |
-| --------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Aanbod bij inscharen  | 1.700 kg ds/ha                               | Handboek Melkveehouderij §3.10.2 (omweiden) en tabel 3.8 (weidesnede)                                                           |
-| Bijgroei per weidedag | 45 kg ds/ha                                  | Handboek Melkveehouderij §3.9.2: de bijgroei tijdens beweiden is ongeveer de helft van de normale groei (45 kg bij 300 kg N/ha) |
-| Grasopname per dier   | maximaal 1 kg ds per weide-uur, tot 15 kg ds | Nieuw Nederlands Weiden: minimaal 1 weide-uur per kg ds opname; totale opname uit ruwvoer 15 kg ds per dag                      |
+| Waarde                | Richtwaarde                            | Bron                                                                                                                                                                                                                   |
+| --------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aanbod bij inscharen  | 1.700 kg ds/ha                         | Handboek Melkveehouderij §3.10.2 (omweiden) en tabel 3.8 (weidesnede)                                                                                                                                                  |
+| Bijgroei per weidedag | 45 kg ds/ha                            | Handboek Melkveehouderij §3.9.2: de bijgroei tijdens beweiden is ongeveer de helft van de normale groei (45 kg bij 300 kg N/ha)                                                                                        |
+| Grasopname per dier   | 0,75 kg ds per weide-uur, tot 15 kg ds | CBS, Dierlijke mest en mineralen 2025 (tabellen 3.3.2 en 3.3.3): 651 kg ds per melkkoe over 866 weide-uren, hetzelfde kengetal als in de balansen; Nieuw Nederlands Weiden: totale opname uit ruwvoer 15 kg ds per dag |
 
 Aannames:
 
 - Alle gras in het aanbod wordt opgegeten. Gras dat achterblijft bij uitscharen is niet afgetrokken; vul een lager aanbod in als je daarmee wilt rekenen.
-- De grasopname is een bovengrens bij het aantal weide-uren. Bij dag en nacht weiden en voldoende groei kan een koe meer opnemen; in het voorbeeld van Nieuw Nederlands Weiden is dat 13,3 kg ds per dag bij een groei van 80 kg ds/ha per dag.
+- De grasopname per weide-uur is een landelijk gemiddelde, inclusief koeien die op stal worden bijgevoerd. Bij 16 uur weiden, wat het CBS rekent voor dag en nacht weiden, is dat 12 kg ds per dag; de 15 kg ds zou 20 uur weiden vragen. Neemt een koe op jouw bedrijf meer gras op, vul dan een hogere grasopname in; in het voorbeeld van Nieuw Nederlands Weiden is dat 13,3 kg ds per dag bij een groei van 80 kg ds/ha per dag.
 
 Een nieuwe strook sluit aan op de stroken die de afgelopen 28 dagen op het perceel zijn beweid. Het Handboek adviseert een perceel na maximaal 28 groeidagen weer in te scharen (§3.9.2); een strook die langer geleden is beweid, is weer vrij.
 

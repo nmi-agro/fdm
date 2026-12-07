@@ -12,10 +12,7 @@ describe("getGrazingNotes", () => {
   ]
   const info = {
     incompleteRecords: [{ l_id_grazing: "g2", reason: "no_hours" as const }],
-    flags: [
-      { l_id_grazing: "g1", b_id: "f1", code: "p_content_missing" as const },
-      { l_id_grazing: "g1", b_id: "f1", code: "removal_skipped_harvest" as const },
-    ],
+    flags: [{ l_id_grazing: "g1", b_id: "f1", code: "p_content_missing" as const }],
     grassCheckWarnings: [
       { l_id_grazing: "g1", b_id: "f1", grassIntakeKgDm: 3200.4, grassOnOfferKgDm: 2100 },
     ],
@@ -28,7 +25,6 @@ describe("getGrazingNotes", () => {
     const notes = getGrazingNotes(info, grazings, "nitrogen")
     expect(texts(notes)).toEqual([
       "Beweiding vanaf 1 jun. 2025 telt niet mee: er zijn geen uren buiten ingevuld.",
-      "Beweiding 1 – 10 mei 2025: op een dag van deze beweiding is ook een maaisnede van dit grasland geregistreerd. Om dubbeltelling te voorkomen telt op die dag alleen de maaisnede mee, niet de grasopname.",
       "Beweiding 1 – 10 mei 2025: de dieren aten meer gras (3.200 kg ds) dan er naar schatting stond (2.100 kg ds). Controleer het aantal dieren, de uren buiten en de beweide oppervlakte.",
     ])
     expect(notes?.skipped).toBe(1)
