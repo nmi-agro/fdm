@@ -106,7 +106,8 @@ function formArgs(path: string, params: Record<string, string>, form: [string, s
   } as never
 }
 
-const YEAR = 2032
+// Requests ask for years from 2020 up to and including next year; this file uses YEAR to YEAR + 3
+const YEAR = 2022
 
 let farmer: SeededUser
 let admin: SeededUser

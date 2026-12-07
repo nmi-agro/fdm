@@ -21,6 +21,7 @@ import type { DataRequestUpdateKind } from "~/components/blocks/email/data-reque
 import { buildApprovalTicket } from "~/components/blocks/data-requests/util"
 import { getReportTypeLabel } from "~/components/blocks/reports/util"
 import { auth } from "~/lib/auth.server"
+import { isSupportedYear } from "~/lib/calendar"
 import { renderDataRequestUpdateEmail, sendEmail } from "~/lib/email.server"
 import { reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
@@ -151,7 +152,8 @@ const DefinitionSchema = z.object({
     error: "Kies een soort rapport.",
   }),
   b_request_years: z
-    .array(z.coerce.number(yearError).int(yearError).min(2000, yearError).max(2100, yearError))
+    // The years of the calendar, as for reports
+    .array(z.coerce.number(yearError).refine(isSupportedYear, yearError))
     .min(1, { error: "Kies ten minste één jaar." }),
   b_request_deadline: dateSchema,
   b_request_access_end: dateSchema,
