@@ -53,11 +53,6 @@ export interface GrazingBalanceField {
   b_lu_n_harvestable?: number | null
   /** Catalogue P content of the grass (g P₂O₅/kg DM). */
   b_lu_p_harvestable?: number | null
-  /**
-   * Dates of the harvests of the cultivation; on the day of a harvest the grazing removal is
-   * skipped, the other days of the grazing still count.
-   */
-  harvestDates?: Date[]
 }
 
 /**
@@ -127,10 +122,8 @@ export type GrazingSkipReason = "no_field" | "no_hours" | "no_grassland" | "no_h
  *
  * - `n_content_missing`, `p_content_missing`: no N or P content of the grass; that removal is 0,
  *   as for a harvest without N or P content, while the excreta still count.
- * - `removal_skipped_harvest`: a harvest was recorded on a day of the grazing; the grazing removal
- *   of that day is skipped to avoid double counting.
  */
-export type GrazingFlagCode = "n_content_missing" | "p_content_missing" | "removal_skipped_harvest"
+export type GrazingFlagCode = "n_content_missing" | "p_content_missing"
 
 /** A grass check that failed: the herd ate more than the estimated grass on offer. */
 export interface GrazingGrassCheck {

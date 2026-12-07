@@ -148,8 +148,6 @@ describe("calculateGrazingTerms", () => {
             l_grazing_end: new Date("2025-01-02"),
           },
         ],
-        // A harvest at 00:30 on 3 January in Amsterdam is after the grazing
-        fields: [{ ...fieldA, harvestDates: [new Date("2025-01-02T23:30:00.000Z")] }],
       }),
     )
     // Only 1 and 2 January count, not 31 December 2024
@@ -219,26 +217,13 @@ describe("calculateGrazingTerms", () => {
     expect(terms.nSupply.total.toNumber()).toBeGreaterThan(0)
   })
 
-  it("skips the removal of the harvest day only, not the excreta", () => {
-    const withoutCut = calculateGrazingTerms(input()).fields["field-a"]
-    // The grazing runs from 1 to 3 May; the cut on 2 May leaves 2 of its 3 days of removal
-    const field = { ...fieldA, harvestDates: [new Date("2025-05-02")] }
-    const result = calculateGrazingTerms(input({ fields: [field] }))
+  it("counts the removal on every day of the grazing, also on a day with a cut", () => {
+    // The grazing runs from 1 to 3 May; a cut on 2 May does not change the grass eaten
+    const result = calculateGrazingTerms(input())
     const terms = result.fields["field-a"]
-    expect(terms.nRemoval.total.toNumber()).toBeCloseTo(
-      (withoutCut.nRemoval.total.toNumber() * 2) / 3,
-      6,
-    )
-    expect(terms.p2o5Removal.total.toNumber()).toBeCloseTo(
-      (withoutCut.p2o5Removal.total.toNumber() * 2) / 3,
-      6,
-    )
-    expect(terms.nSupply.total.toNumber()).toBeCloseTo(withoutCut.nSupply.total.toNumber(), 6)
-    expect(result.flags).toContainEqual({
-      l_id_grazing: "grazing-a",
-      b_id: "field-a",
-      code: "removal_skipped_harvest",
-    })
+    const intake = 10 * 8 * 3 * dairyRates.grassIntakeKgDm
+    expect(terms.nRemoval.total.toNumber()).toBeCloseTo((intake * 28.6) / 1000 / 2, 6)
+    expect(result.flags).toEqual([])
   })
 
   it("flags a missing P content and sets that removal to 0", () => {

@@ -1,11 +1,15 @@
 import { getFertilizersCatalogue } from "@nmi-agro/fdm-data"
 import { describe, expect, it } from "vitest"
+import { NL_RVO_CATEGORIES } from "../../../livestock-units/nl-rvo/categories"
 import {
   GRAZING_ANIMAL_GROUP_BY_CATEGORY,
   GRAZING_DEFAULTS_BY_YEAR,
+  GRAZING_FIGURES_BY_YEAR,
   GRAZING_MANURE_COEFFICIENTS_BY_GROUP,
+  getGrassIntakePerHour,
   getGrazingDefaults,
   getGrazingRatesPerHour,
+  resolveGrazingDefaults,
 } from "./constants"
 
 const defaults2025 = GRAZING_DEFAULTS_BY_YEAR[2025]
@@ -60,10 +64,28 @@ describe("GRAZING_DEFAULTS_BY_YEAR", () => {
     expect(Math.abs(horsesAndPonies / 1000 / 91 - 1)).toBeLessThan(0.1)
   })
 
-  it("has no defaults for meat lambs, rearing sheep, goats and bulls", () => {
-    for (const category of ["rvo_551", "rvo_552", "rvo_600", "rvo_104", "rvo_122"]) {
-      expect(GRAZING_ANIMAL_GROUP_BY_CATEGORY[category]).toBeUndefined()
+  it("gives the hours on pasture of dairy cows from the grazing systems of CBS table 3.3.3", () => {
+    // 155 days × (10 % × 16 h + 57 % × 7 h)
+    expect(defaults2025.groups.dairy_cow.hoursOnPasture).toBeCloseTo(866.45, 2)
+  })
+})
+
+describe("GRAZING_ANIMAL_GROUP_BY_CATEGORY", () => {
+  const grazingClasses = new Set(["sheep_and_goats", "equidae", "deer"])
+
+  it("lists the same grazing animals as the RVO categories of the livestock units", () => {
+    const rvoGrazing = Object.entries(NL_RVO_CATEGORIES)
+      .filter(([, c]) => c.kind === "cattle" || grazingClasses.has(c.class))
+      .map(([id]) => id)
+      .sort()
+    expect(Object.keys(GRAZING_ANIMAL_GROUP_BY_CATEGORY).sort()).toEqual(rvoGrazing)
+  })
+
+  it("has no defaults for meat lambs, rearing sheep, goats, bulls, veal calves and deer", () => {
+    for (const category of ["rvo_551", "rvo_552", "rvo_600", "rvo_104", "rvo_122", "rvo_112"]) {
+      expect(GRAZING_ANIMAL_GROUP_BY_CATEGORY[category]).toBeNull()
     }
+    expect(GRAZING_ANIMAL_GROUP_BY_CATEGORY.rvo_971).toBeNull()
     expect(GRAZING_ANIMAL_GROUP_BY_CATEGORY.rvo_961).toBe("pony")
   })
 })
@@ -85,6 +107,33 @@ describe("GRAZING_MANURE_COEFFICIENTS_BY_GROUP", () => {
     expect(GRAZING_MANURE_COEFFICIENTS_BY_GROUP.pony.humificationCoefficient).toBe(hc("BAAT045"))
     // Cattle: fresh feces (WPR-OT 1044 table 22), not the slurry value of the catalogue
     expect(GRAZING_MANURE_COEFFICIENTS_BY_GROUP.dairy_cow.humificationCoefficient).toBe(0.45)
+  })
+})
+
+describe("resolveGrazingDefaults", () => {
+  it("keeps the values of the year before that a new year does not list", () => {
+    const resolved = resolveGrazingDefaults({
+      ...GRAZING_FIGURES_BY_YEAR,
+      2026: { groups: { dairy_cow: { nOnPastureKg: 15 } }, efNh3National: 0.035 },
+    })
+    expect(resolved[2026].groups.dairy_cow.nOnPastureKg).toBe(15)
+    expect(resolved[2026].groups.dairy_cow.grassIntakeKgDm).toBe(651)
+    expect(resolved[2026].groups.sheep).toEqual(resolved[2025].groups.sheep)
+    expect(resolved[2026].efNh3National).toBe(0.035)
+    expect(resolved[2025].groups.dairy_cow.nOnPastureKg).toBe(14.8)
+  })
+
+  it("throws when the first year misses a value", () => {
+    expect(() => resolveGrazingDefaults({ 2025: { efNh3National: 0.04 } })).toThrow(
+      /miss factors of dairy_cow/,
+    )
+  })
+})
+
+describe("getGrassIntakePerHour", () => {
+  it("gives the grass intake per hour of the defaults of the year", () => {
+    expect(getGrassIntakePerHour(2025)).toBeCloseTo(651 / 866.45, 6)
+    expect(getGrassIntakePerHour(2025, "sheep")).toBeCloseTo(550 / (330 * 24), 6)
   })
 })
 
