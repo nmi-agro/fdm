@@ -18,9 +18,10 @@ export const SOIL_ZONE_COVERED_FRACTION = 0.9
 export const SOIL_ZONE_MIN_COVERAGE = 0.95
 
 /**
- * Maximum number of calendar years between the newest zone analysis and the other zone analyses
- * that are combined with it. A soil analysis stays valid for four years, so zones sampled in
- * different years within this span together describe the field.
+ * Maximum number of calendar years between the newest zone analysis with a value for a parameter
+ * and the other zone analyses that are combined with it, so that zones sampled in different years
+ * together describe the field. The span counts back from that newest analysis, not from the current
+ * date or a norm year; it does not check whether an analysis is still valid.
  */
 export const SOIL_ZONE_MAX_DATE_SPAN_YEARS = 4
 

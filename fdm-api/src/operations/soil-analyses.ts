@@ -443,8 +443,8 @@ export const listFarmSoilAnalyses = defineOperation({
 })
 
 /**
- * Returns the current value of each soil parameter of a field. Sampling zones sampled at most four
- * years before the newest zone analysis are combined by area.
+ * Returns the current value of each soil parameter of a field. Per parameter, sampling zones sampled
+ * at most four years before the newest zone analysis with a value are combined by area.
  */
 export const getFieldCurrentSoilData = defineOperation({
   name: "getFieldCurrentSoilData",
