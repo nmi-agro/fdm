@@ -44,6 +44,20 @@ export function getReportJsonSchema(b_report_type: string): {
   }
 }
 
+/** The first year a report can be generated for. */
+const FIRST_REPORT_YEAR = 2020
+
+/**
+ * Checks whether a report can be generated for a year: from 2020 up to and including next year.
+ * A report about a later year would hold no data yet.
+ *
+ * @param year - The calendar year.
+ * @returns `true` when a report can be generated for the year.
+ */
+export function isReportYear(year: number): boolean {
+  return Number.isInteger(year) && year >= FIRST_REPORT_YEAR && year <= new Date().getFullYear() + 1
+}
+
 /** Input for {@link establishReport}. */
 export interface EstablishReportInput {
   /** The FDM instance. */
@@ -54,7 +68,7 @@ export interface EstablishReportInput {
   b_id_farm: string
   /** The report type, for example `"fertilizer_plan"`. */
   b_report_type: string
-  /** Calendar year of the report. */
+  /** Calendar year of the report, see {@link isReportYear}. */
   year: number
   /** Storage for the PDF. */
   storage: FileStorage
@@ -81,6 +95,9 @@ export interface EstablishReportInput {
 export async function establishReport(input: EstablishReportInput): Promise<string> {
   const { fdm, principal_id, b_id_farm, year, storage } = input
   const type = getReportType(input.b_report_type)
+  if (!isReportYear(year)) {
+    throw new Error(`No report can be generated for the year ${year}`)
+  }
 
   const generatedAt = new Date()
   const collected = await type.collectInput(fdm, principal_id, b_id_farm, year)

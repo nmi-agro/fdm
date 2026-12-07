@@ -13,6 +13,7 @@ import {
 import {
   createReportStatusChecker,
   establishReport,
+  isReportYear,
   removeReportWithFile,
   reportTypes,
 } from "@nmi-agro/fdm-reports"
@@ -128,7 +129,7 @@ const ActionSchema = z.discriminatedUnion("intent", [
       .string()
       .min(1)
       .transform((x) => Number.parseInt(x, 10))
-      .pipe(z.int()),
+      .pipe(z.int().refine(isReportYear, { error: "Kies een teeltjaar uit de lijst" })),
   }),
   z.object({ intent: z.literal("delete_report"), b_id_report: z.string().min(1) }),
   z.object({
