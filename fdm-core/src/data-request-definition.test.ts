@@ -77,18 +77,18 @@ describe("data requests", () => {
     // Other years than the other tests, which share the organization
     const b_id_request = await createDataRequest(fdm, owner, organization, {
       ...definition,
-      b_request_years: [2030],
+      b_request_years: [2022],
     })
 
     await expect(
-      updateDataRequest(fdm, admin, b_id_request, { b_request_years: [2030, 2031] }),
+      updateDataRequest(fdm, admin, b_id_request, { b_request_years: [2022, 2023] }),
     ).resolves.toBe("pending")
 
     const request = await getDataRequest(fdm, member, b_id_request)
     expect(request).toMatchObject({
       b_request_status: "pending",
       b_request_title: definition.b_request_title,
-      b_request_years: [2030, 2031],
+      b_request_years: [2022, 2023],
     })
   })
 
@@ -159,6 +159,14 @@ describe("data requests", () => {
       createDataRequest(fdm, admin, organization, { ...definition, b_request_title: " " }),
       "Invalid data request",
     )
+    // Years from 2020 up to and including next year, as for reports
+    const nextYear = new Date().getFullYear() + 1
+    for (const year of [2019, nextYear + 1]) {
+      await expectMessage(
+        createDataRequest(fdm, admin, organization, { ...definition, b_request_years: [year] }),
+        "Invalid data request",
+      )
+    }
     await expect(getDataRequest(fdm, member, createId())).rejects.toThrow(DENIED)
   })
 })

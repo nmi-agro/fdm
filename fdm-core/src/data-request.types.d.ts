@@ -13,7 +13,7 @@ export interface DataRequestDefinition {
   b_request_purpose: string
   /** The report type the farms are asked for, e.g. `"fertilizer_plan"`. */
   b_report_type: string
-  /** The calendar years of the requested reports. */
+  /** The calendar years of the requested reports, from 2020 up to and including next year. */
   b_request_years: number[]
   /** Reports submitted after this moment are accepted and marked "na de deadline". */
   b_request_deadline?: Date | null
