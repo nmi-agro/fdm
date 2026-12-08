@@ -1018,11 +1018,12 @@ function currentSoilDataFilter(base: SQL, timeframe?: Timeframe): SQL | undefine
  * For each parameter, the most recent analysis with a value decides:
  *
  * - If it represents the whole field (no sampling zone), its value is used.
- * - If it represents a sampling zone, the zone analyses sampled within one calendar month of it are
- *   combined. Older whole-field analyses are then ignored. Within a zone the most recent value is
- *   used; across zones numeric parameters take the area-weighted mean and categorical parameters
- *   the value with the largest area. When the zones cover less than 95% of the field,
- *   `has_coverage_warning` is set.
+ * - If it represents a sampling zone, the zone analyses sampled at most four years before it are
+ *   combined, so zones sampled in different years together describe the field. Older whole-field
+ *   analyses are then ignored. Within a zone the most recent value is used, also when the zone was
+ *   sampled in several years; across zones numeric parameters take the area-weighted mean and
+ *   categorical parameters the value with the largest area. When the zones cover less than 95% of
+ *   the field, `has_coverage_warning` is set.
  *
  * Each item lists the contributing analyses in `sources`; `is_aggregated` is `true` when the value
  * combines several zones. For fields without sampling zones each item has exactly one source.
