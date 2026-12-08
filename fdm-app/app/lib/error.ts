@@ -598,10 +598,7 @@ export async function handleActionError(error: unknown) {
       "Report is not shared with this organization",
       "Dit rapport is niet (meer) gedeeld met deze organisatie.",
     ],
-    [
-      "No earlier report of this type and year is shared",
-      "Er is geen eerder rapport van dit soort en teeltjaar gedeeld.",
-    ],
+    ["Report not found", "Dit rapport bestaat niet (meer)."],
   ]
   for (const [message, dutch] of reportSharingMessages) {
     if (containsErrorMessage(error, message)) {
@@ -628,11 +625,32 @@ export async function handleActionError(error: unknown) {
       "The end date of access must be after the deadline",
       "Het einde van de toegang moet na de deadline liggen.",
     ],
+    ["A KvK number has 8 digits", "Een KvK-nummer bestaat uit 8 cijfers."],
+    [
+      "Only the matching fields needs a region or crop criterion",
+      "Alleen passende percelen kiest u met een gebied, gewassen of gewasgroepen.",
+    ],
+    ["A data request asks for years up to and including next year", "Kies geldige jaren."],
+    ["b_request_title: the title is empty", "Vul een titel in."],
+    [
+      "An approved data request only changes",
+      "Van een goedgekeurde uitvraag kunt u alleen de titel en de uitnodigingslink wijzigen.",
+    ],
+    ["An ended data request cannot change", "Een beëindigde uitvraag kunt u niet meer wijzigen."],
+    [
+      "Only an approved data request can be ended",
+      "Alleen een goedgekeurde uitvraag kan worden beëindigd.",
+    ],
     ["The farm already takes part in this data request", "Dit bedrijf neemt al deel."],
     ["The farm does not take part in this data request", "Dit bedrijf neemt niet (meer) deel."],
     [
-      "The farm does not fit the changed data request",
-      "Dit bedrijf hoort niet meer bij de doelgroep van de gewijzigde uitvraag.",
+      "The farm takes or took part in this data request",
+      "Dit bedrijf neemt of nam deel aan deze uitvraag.",
+    ],
+    ["The farm does not fit the data request", "Dit bedrijf hoort niet bij de doelgroep."],
+    [
+      "This data request has ended",
+      "Deze uitvraag is beëindigd; er kan niets meer worden ingediend.",
     ],
     ["This data request is closed", "Deze uitvraag is gesloten: de toegang is geëindigd."],
     [
@@ -643,11 +661,22 @@ export async function handleActionError(error: unknown) {
       "The data request does not ask for this report",
       "De uitvraag vraagt niet om dit rapport. Accepteer eerst de gewijzigde uitvraag.",
     ],
+    [
+      "The data request asks for a report of only the matching fields",
+      "De uitvraag vraagt om een rapport van alleen de passende percelen. Maak het rapport bij de uitvraag.",
+    ],
+    [
+      "The data request asks for a report of the whole farm",
+      "De uitvraag vraagt om een rapport van het hele bedrijf.",
+    ],
     ["The report is not a report of this farm", "Dit rapport hoort niet bij dit bedrijf."],
+    // Last: the specific validation messages above name what is wrong
+    ["Invalid data request", "Controleer de gegevens van de uitvraag."],
   ]
   for (const [message, dutch] of dataRequestMessages) {
     if (containsErrorMessage(error, message)) {
-      return dataWithWarning(null, dutch)
+      // Refused, not saved: a 400 with the reason as toast
+      return dataWithWarning(null, dutch, { status: 400 })
     }
   }
 

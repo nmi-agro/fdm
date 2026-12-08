@@ -1,10 +1,12 @@
 import type { MultiPolygon, Polygon } from "geojson"
 import {
+  checkPermission,
   type DataRequestDefinition,
   type DataRequestNotification,
   fdmSchema,
   getCultivationsFromCatalogues,
   getDataRequest,
+  getDataRequestForFarm,
   getDataRequestNotification,
   getPrincipal,
   getReport,
@@ -23,7 +25,7 @@ import { getReportTypeLabel } from "~/components/blocks/reports/util"
 import { auth } from "~/lib/auth.server"
 import { isSupportedYear } from "~/lib/calendar"
 import { renderDataRequestUpdateEmail, sendEmail } from "~/lib/email.server"
-import { reportError } from "~/lib/error"
+import { containsErrorMessage, reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { formText } from "~/lib/form"
 import { getOrganizationForGroups } from "~/lib/organization-groups.server"
@@ -164,13 +166,15 @@ const DefinitionSchema = z.object({
   b_request_businessids: z
     .array(z.string().regex(/^\d{8}$/, { error: "Een KvK-nummer bestaat uit 8 cijfers." }))
     .nullable(),
+  b_request_matching_fields_only: z.boolean(),
   b_request_link_only: z.boolean(),
 })
 
 /**
  * Reads the form of a new or changed data request. The form submits dates as `YYYY-MM-DD`, list
  * fields as repeated entries, the KvK numbers as text with one number per line or separated by
- * commas, the region as a GeoJSON geometry, and "only through the invitation link" as `true`.
+ * commas, the region as a GeoJSON geometry, and "only the matching fields" and "only through the
+ * invitation link" as `true`.
  *
  * @throws A toast response with the message of the first field that is not valid; the action
  *   returns it as it is (see `isToastResponse`).
@@ -194,9 +198,11 @@ export async function parseDataRequestForm(formData: FormData): Promise<DataRequ
       regionValue = "invalid"
     }
   }
+  // One number per line or separated by commas; spaces and dots within a number are left out, as
+  // fdm-core does
   const businessids = formText(formData, "b_request_businessids")
-    .split(/[\s,;]+/)
-    .map((value) => value.trim())
+    .split(/[\n,;]+/)
+    .map((value) => value.replace(/[\s.]/g, ""))
     .filter((value) => value.length > 0)
 
   const parsed = DefinitionSchema.safeParse({
@@ -211,6 +217,7 @@ export async function parseDataRequestForm(formData: FormData): Promise<DataRequ
     b_request_croprotations: list("b_request_croprotations"),
     b_request_species: list("b_request_species"),
     b_request_businessids: businessids.length > 0 ? [...new Set(businessids)] : null,
+    b_request_matching_fields_only: formText(formData, "b_request_matching_fields_only") === "true",
     b_request_link_only: formText(formData, "b_request_link_only") === "true",
   })
   if (!parsed.success) {
@@ -304,7 +311,8 @@ export async function countRequestsNeedingAttention(
  * @param principal_id - The admin who placed or changed the request; the ticket is theirs.
  * @param requesterName - The name of that admin, for the e-mail to the agent.
  * @param b_id_request - The request, as it is now.
- * @param resubmitted - Whether the request was changed after a rejection.
+ * @param occasion - A new request, a request changed after a rejection, or a pending request that
+ *   changed; see `buildApprovalTicket`.
  * @returns Whether the ticket was opened.
  */
 export async function requestApproval(
@@ -312,7 +320,7 @@ export async function requestApproval(
   requesterName: string,
   organization: { id: string; name: string },
   b_id_request: string,
-  resubmitted: boolean,
+  occasion: "placed" | "resubmitted" | "changed",
 ): Promise<boolean> {
   try {
     const request = await getDataRequest(fdm, principal_id, b_id_request)
@@ -322,7 +330,7 @@ export async function requestApproval(
       organization,
       getReportTypeLabel(request.b_report_type),
       labels,
-      resubmitted,
+      occasion,
     )
     const ticket_id = await createTicket(fdm, principal_id, body)
     await updateTicketSubjectAndPriorityUnchecked(fdm, ticket_id, subject)
@@ -332,6 +340,46 @@ export async function requestApproval(
     reportError(error, { scope: "action" }, { b_id_request })
     return false
   }
+}
+
+/**
+ * The farms of a user that a data request is open to: the farms the user owns, because only the
+ * owner can take part, for which the request can be viewed (the farm fits it or took part in it).
+ *
+ * @param farms - The farms of the user, as `getFarms` returns them.
+ * @returns The farms with their view of the request, and whether the user owns any farm at all.
+ */
+export async function getFarmsThatFitRequest<Farm extends { b_id_farm: string }>(
+  principal_id: string,
+  b_id_request: string,
+  farms: Farm[],
+): Promise<{
+  candidates: { farm: Farm; entry: Awaited<ReturnType<typeof getDataRequestForFarm>> }[]
+  ownsAFarm: boolean
+}> {
+  const candidates = []
+  let ownsAFarm = false
+  for (const farm of farms) {
+    const isOwner = await checkPermission(
+      fdm,
+      "farm",
+      "share",
+      farm.b_id_farm,
+      principal_id,
+      "getFarmsThatFitRequest",
+      false,
+    )
+    if (!isOwner) continue
+    ownsAFarm = true
+    try {
+      const entry = await getDataRequestForFarm(fdm, principal_id, b_id_request, farm.b_id_farm)
+      candidates.push({ farm, entry })
+    } catch (error) {
+      // The request is not for this farm; other errors are real errors
+      if (!containsErrorMessage(error, "Data request not found")) throw error
+    }
+  }
+  return { candidates, ownsAFarm }
 }
 
 /**

@@ -145,7 +145,7 @@ The platform operator checks a data request before farms see it, and approves or
 **Target group** (_Doelgroep_):
 The farms a data request is meant for, by region, cultivation, animal species or KvK number. A farm that does not fit never sees the request. The KvK check uses the KvK number the farm entered itself.
 
-**Matching fields** (_Percelen die aan de doelgroep voldoen_):
+**Matching fields** (_Passende percelen_):
 The fields of a farm that meet the region and crop criteria of a data request in a year. A request can ask for a report of only these fields; the farm totals in it stay those of the whole farm.
 
 **Participation** (_Deelname_):

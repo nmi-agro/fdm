@@ -100,28 +100,27 @@ export async function action({ request, params }: Route.ActionArgs) {
       params.b_id_request,
       await parseDataRequestForm(formData),
     )
-    // A rejected request waits for approval again: the platform operator gets a new ticket. A
-    // pending one is not reviewed yet, so the open ticket covers the change.
-    if (before === "rejected") {
-      const asked = await requestApproval(
-        session.principal_id,
-        session.user.displayUsername ?? session.user.name ?? "Een gebruiker",
-        organization,
-        params.b_id_request,
-        true,
-      )
-      if (!asked) {
-        return redirectWithWarning(
-          to,
-          "De uitvraag is gewijzigd, maar het verzoek om goedkeuring is niet verstuurd. Neem contact op via Ondersteuning.",
-        )
-      }
-      return redirectWithSuccess(
+    // The platform operator reviews the request as it is now: a rejected request waits for approval
+    // again, and a pending one gets a ticket with the changed terms
+    const asked = await requestApproval(
+      session.principal_id,
+      session.user.displayUsername ?? session.user.name ?? "Een gebruiker",
+      organization,
+      params.b_id_request,
+      before === "rejected" ? "resubmitted" : "changed",
+    )
+    if (!asked) {
+      return redirectWithWarning(
         to,
-        "De uitvraag is gewijzigd en wacht opnieuw op goedkeuring. U hoort via Ondersteuning wanneer bedrijven haar kunnen zien.",
+        "De uitvraag is gewijzigd, maar het verzoek om goedkeuring is niet verstuurd. Neem contact op via Ondersteuning.",
       )
     }
-    return redirectWithSuccess(to, "De uitvraag is gewijzigd en wacht op goedkeuring.")
+    return redirectWithSuccess(
+      to,
+      before === "rejected"
+        ? "De uitvraag is gewijzigd en wacht opnieuw op goedkeuring. U hoort via Ondersteuning wanneer bedrijven haar kunnen zien."
+        : "De uitvraag is gewijzigd en wacht op goedkeuring.",
+    )
   } catch (error) {
     if (isToastResponse(error)) return error
     return handleActionError(error)

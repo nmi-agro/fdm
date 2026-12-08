@@ -76,7 +76,8 @@ async function approvalTickets(requester_id: string, title: string): Promise<str
     .where(
       and(
         eq(schemaHelpdesk.tickets.requester_id, requester_id),
-        like(schemaHelpdesk.tickets.subject, `Uitvraag ter goedkeuring: ${title}%`),
+        // Also "Uitvraag gewijzigd, ter goedkeuring: …"
+        like(schemaHelpdesk.tickets.subject, `Uitvraag%ter goedkeuring: ${title}%`),
       ),
     )
   return rows.map((row) => row.subject ?? "")
@@ -109,8 +110,10 @@ function formArgs(path: string, params: Record<string, string>, form: [string, s
   } as never
 }
 
-// Requests ask for years from 2020 up to and including next year; this file uses YEAR to YEAR + 3
+// Requests ask for years from 2020 up to and including next year; this file uses YEAR - 1 to
+// YEAR + 3 and the current year, the year of the seeded farm data
 const YEAR = 2022
+const CURRENT_YEAR = new Date().getFullYear()
 
 let farmer: SeededUser
 let admin: SeededUser
@@ -558,5 +561,167 @@ describe("a request only through the link, and deleting a request", () => {
     )
     expect(gone.status).toBe(403)
     expect(await listedRequests()).not.toContain(b_id_request)
+  })
+})
+
+describe("the target group: a KvK list and only the matching fields", () => {
+  /** Places a request through the form and returns its id. */
+  const place = async (form: [string, string][]) => {
+    signInAs(admin.user)
+    const placed = await runRoute(() =>
+      newRequestAction(formArgs(`${requestsPath()}/new`, { slug: organization.slug }, form)),
+    )
+    expect(placed.status).toBe(302)
+    return placed.location?.match(/\/requests\/([^/]+)$/)?.[1] ?? ""
+  }
+
+  it("opens a request with a KvK list only to a farm with one of its KvK numbers", async () => {
+    const listed = await seedUserWithFarm("kvk")
+    // Synthetic KvK number, entered by the farm itself under its details
+    await fdm
+      .update(fdmSchema.farms)
+      .set({ b_businessid_farm: "12345678" })
+      .where(eq(fdmSchema.farms.b_id_farm, listed.ids.farm))
+    // Spaces within a number are left out
+    const id = await place(
+      requestForm("Alleen bekende bedrijven", YEAR - 1, [["b_request_businessids", "1234 5678"]]),
+    )
+    await approve(id)
+
+    signInAs(listed.user)
+    const opened = await runRoute(() =>
+      invitationLoader(loaderArgs(`/farm/requests/${id}`, { b_id_request: id })),
+    )
+    expect(opened).toMatchObject({
+      status: 302,
+      location: `/farm/${listed.ids.farm}/requests/${id}`,
+    })
+
+    // The farmer's farm has no KvK number, so the request is not for it
+    signInAs(farmer.user)
+    const explained = await runRoute(() =>
+      invitationLoader(loaderArgs(`/farm/requests/${id}`, { b_id_request: id })),
+    )
+    expect(explained.data).toMatchObject({ kind: "none", ownsAFarm: true })
+    const farmPage = await runRoute(() =>
+      farmRequestLoader(
+        loaderArgs(`/farm/${farmer.ids.farm}/requests/${id}`, {
+          b_id_farm: farmer.ids.farm,
+          b_id_request: id,
+        }),
+      ),
+    )
+    expect(farmPage.status).toBe(404)
+  })
+
+  it("refuses only the matching fields without a region or crops", async () => {
+    signInAs(admin.user)
+    const refused = await runRoute(() =>
+      newRequestAction(
+        formArgs(
+          `${requestsPath()}/new`,
+          { slug: organization.slug },
+          requestForm("Percelen zonder doelgroep", CURRENT_YEAR, [
+            ["b_request_matching_fields_only", "true"],
+          ]),
+        ),
+      ),
+    )
+    expect(refused.status).toBe(400)
+  })
+
+  it("asks for a report of only the matching fields and accepts only such a report", async () => {
+    const title = `Alleen tarwepercelen ${randomUUID().slice(0, 8)}`
+    // Placed for the whole farm, then changed to the matching fields while it waits for approval
+    const id = await place(requestForm(title, CURRENT_YEAR, [["b_request_cultivations", "nl_233"]]))
+    const params = { slug: organization.slug, b_id_request: id }
+    const changed = await runRoute(() =>
+      editRequestAction(
+        formArgs(
+          `${requestsPath()}/${id}/edit`,
+          params,
+          requestForm(title, CURRENT_YEAR, [
+            ["b_request_cultivations", "nl_233"],
+            ["b_request_matching_fields_only", "true"],
+          ]),
+        ),
+      ),
+    )
+    expect(changed.status).toBe(302)
+    // The operator gets a ticket with the changed terms
+    await expect(approvalTickets(admin.user.id, title)).resolves.toEqual(
+      expect.arrayContaining([
+        `Uitvraag ter goedkeuring: ${title}`,
+        `Uitvraag gewijzigd, ter goedkeuring: ${title}`,
+      ]),
+    )
+    await approve(id)
+
+    const report = (b_report_parameters: Record<string, unknown>) =>
+      addReport(fdm, farmer.user.id, farmer.ids.farm, {
+        b_report_type: "fertilizer_plan",
+        b_report_year: CURRENT_YEAR,
+        b_report_parameters,
+        b_report_hash: `hash-${randomUUID()}`,
+        b_report_input: {},
+        b_report_output: { schemaVersion: "1.1.0", year: CURRENT_YEAR },
+        b_report_schema_version: "1.1.0",
+        b_report_file_path: `reports/test-${randomUUID()}.pdf`,
+      })
+    const matching = await report({ b_id_request: id })
+    // Newer, but of the whole farm
+    const wholeFarm = await report({})
+
+    signInAs(farmer.user)
+    const farmParams = { b_id_farm: farmer.ids.farm, b_id_request: id }
+    const farmPath = `/farm/${farmer.ids.farm}/requests/${id}`
+    const joined = await runRoute(() =>
+      farmRequestAction(actionArgs(farmPath, farmParams, { intent: "join" })),
+    )
+    expect(joined.status).toBe(200)
+    const { data } = await runRoute(() => farmRequestLoader(loaderArgs(farmPath, farmParams)))
+    expect(data).toMatchObject({
+      request: { b_request_matching_fields_only: true },
+      // Of the two seeded fields, only the wheat field grows the requested crop
+      scopeNote: `In ${CURRENT_YEAR}: 1 van de 2 percelen van uw bedrijf.`,
+      years: [{ year: CURRENT_YEAR, latest: { b_id_report: matching } }],
+    })
+    // On Rapporten the report names the request it was made for
+    const reportsPage = await runRoute(() =>
+      farmReportsLoader(
+        loaderArgs(`/farm/${farmer.ids.farm}/reports`, { b_id_farm: farmer.ids.farm }),
+      ),
+    )
+    const rows = (
+      reportsPage.data as {
+        reports: { b_id_report: string; forRequest: { b_request_title: string | null } | null }[]
+      }
+    ).reports
+    expect(rows.find((row) => row.b_id_report === matching)?.forRequest).toEqual({
+      b_id_request: id,
+      b_request_title: title,
+    })
+    expect(rows.find((row) => row.b_id_report === wholeFarm)?.forRequest).toBeNull()
+
+    const submitWholeFarm = await runRoute(() =>
+      farmRequestAction(
+        actionArgs(farmPath, farmParams, {
+          intent: "submit",
+          year: String(CURRENT_YEAR),
+          b_id_report: wholeFarm,
+        }),
+      ),
+    )
+    expect(submitWholeFarm.status).toBe(400)
+    const submitMatching = await runRoute(() =>
+      farmRequestAction(
+        actionArgs(farmPath, farmParams, {
+          intent: "submit",
+          year: String(CURRENT_YEAR),
+          b_id_report: matching,
+        }),
+      ),
+    )
+    expect(submitMatching.status).toBe(200)
   })
 })

@@ -35,6 +35,11 @@ export type ReportRowData = Report & {
   status: Promise<ReportStatus>
   /** The organizations the report is submitted to now, through their data requests. */
   sharedWith: SharedWith[]
+  /**
+   * The data request a report of only the matching fields was made for; its title is `null` when
+   * the farm can no longer see the request. `null` for a report of the whole farm.
+   */
+  forRequest: { b_id_request: string; b_request_title: string | null } | null
 }
 
 type TableMeta = ReportTableMeta | undefined
@@ -104,7 +109,21 @@ export const columns = [
       return <DataTableColumnHeader column={column} title="Rapport" />
     },
     cell({ row }) {
-      return <span className="font-medium">{getReportTypeLabel(row.original.b_report_type)}</span>
+      const { forRequest } = row.original
+      return (
+        <div className="max-w-64">
+          <span className="block font-medium">
+            {getReportTypeLabel(row.original.b_report_type)}
+          </span>
+          {forRequest && (
+            <span className="text-muted-foreground block text-xs wrap-break-word">
+              {forRequest.b_request_title
+                ? `Alleen passende percelen, voor de uitvraag "${forRequest.b_request_title}"`
+                : "Alleen passende percelen, voor een uitvraag"}
+            </span>
+          )}
+        </div>
+      )
     },
   },
   {
@@ -145,6 +164,12 @@ export const columns = [
           <StatusDisplay
             reportType={row.original.b_report_type}
             year={row.original.b_report_year}
+            requestPath={
+              row.original.forRequest?.b_request_title
+                ? `/farm/${(table.options.meta as TableMeta)?.b_id_farm ?? ""}/requests/${row.original.forRequest.b_id_request}`
+                : null
+            }
+            isForRequest={row.original.forRequest !== null}
             status={row.original.status}
             canModify={table.options.meta?.canModify ?? true}
             disabled={
@@ -313,12 +338,18 @@ export const columns = [
 function StatusDisplay({
   reportType,
   year,
+  requestPath,
+  isForRequest,
   status,
   canModify,
   disabled,
 }: {
   reportType: string
   year: number
+  /** The page of the data request a report of only the matching fields was made for. */
+  requestPath: string | null
+  /** The report was made for a data request, so a new version is made there, not here. */
+  isForRequest: boolean
   status: Promise<ReportStatus>
   canModify: boolean
   disabled: boolean
@@ -351,7 +382,27 @@ function StatusDisplay({
       >
         {statusCode === "expired" ? "Verouderd" : "Onbekend"}
       </Badge>
-      {canModify && (
+      {canModify && isForRequest && requestPath && (
+        // Generating here would make a report of the whole farm; the request page makes one of
+        // its matching fields
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={disabled}
+                nativeButton={false}
+                render={<NavLink to={requestPath} />}
+              >
+                <span>Actualiseren</span>
+              </Button>
+            }
+          />
+          <TooltipContent>Een nieuwe versie maakt u bij de uitvraag</TooltipContent>
+        </Tooltip>
+      )}
+      {canModify && !isForRequest && (
         <Tooltip>
           <TooltipTrigger
             render={
@@ -394,27 +445,36 @@ function SubmittedToCell({
   sharedWith: SharedWith[]
 }) {
   if (sharedWith.length === 0) return <span className="text-muted-foreground">—</span>
+  // One organization per line, so long names or several organizations do not widen the table
   return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <ul className="space-y-1">
       {sharedWith.map((organization) => {
         const name = (
           <OrganizationName
             name={organization.organization_name}
             isVerified={organization.organization_is_verified}
+            className="max-w-48"
           />
         )
-        return organization.b_id_request ? (
-          <NavLink
-            key={organization.b_id_organization}
-            to={`/farm/${b_id_farm}/requests/${organization.b_id_request}`}
-            className="hover:underline"
-          >
-            {name}
-          </NavLink>
-        ) : (
-          <span key={organization.b_id_organization}>{name}</span>
+        return (
+          <li key={organization.b_id_organization} title={organization.organization_name}>
+            {organization.b_id_request ? (
+              <NavLink
+                to={`/farm/${b_id_farm}/requests/${organization.b_id_request}`}
+                className="decoration-muted-foreground/50 hover:decoration-foreground focus-visible:ring-ring/50 inline-flex max-w-full rounded-sm underline underline-offset-4 outline-none focus-visible:ring-[3px]"
+              >
+                {name}
+                <span className="sr-only">, uitvraag openen</span>
+              </NavLink>
+            ) : (
+              <span className="inline-flex max-w-full flex-wrap items-center gap-x-1.5">
+                {name}
+                <span className="text-muted-foreground text-xs">uitvraag verwijderd</span>
+              </span>
+            )}
+          </li>
         )
       })}
-    </span>
+    </ul>
   )
 }

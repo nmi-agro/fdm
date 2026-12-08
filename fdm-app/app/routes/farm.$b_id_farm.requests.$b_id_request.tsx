@@ -4,6 +4,8 @@ import {
   getDataRequestForFarm,
   getFarm,
   getFarms,
+  getFields,
+  getMatchingFieldIds,
   getReports,
   joinDataRequest,
   leaveDataRequest,
@@ -18,7 +20,11 @@ import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { RequestOrganization } from "~/components/blocks/data-requests/farm-requests"
 import { RequestSummary } from "~/components/blocks/data-requests/request-summary"
-import { formatShortDate, isRequestOpen } from "~/components/blocks/data-requests/util"
+import {
+  describeMatchingFields,
+  formatShortDate,
+  isRequestOpen,
+} from "~/components/blocks/data-requests/util"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
@@ -30,8 +36,9 @@ import { Spinner } from "~/components/ui/spinner"
 import { gcsStorage, isGcsConfigured } from "~/integrations/gcs.server"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import { getSession } from "~/lib/auth.server"
+import { getTimeframeForYears } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
-import { getRequestLabels } from "~/lib/data-request.server"
+import { getFarmsThatFitRequest, getRequestLabels } from "~/lib/data-request.server"
 import { handleActionError, handleLoaderError, isToastResponse } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
@@ -59,35 +66,51 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const session = await getSession(request)
     const entry = await getDataRequestForFarm(fdm, session.principal_id, b_id_request, b_id_farm)
     const terms = entry.request
-    const [farm, farms, reports, sharings, labels, farmSharePermission, farmWritePermission] =
-      await Promise.all([
-        getFarm(fdm, session.principal_id, b_id_farm),
-        getFarms(fdm, session.principal_id),
-        // Newest first per year
-        getReports(fdm, session.principal_id, b_id_farm, {
-          b_report_type: terms.b_report_type,
-        }),
-        listReportSharings(fdm, session.principal_id, b_id_farm),
-        getRequestLabels([entry.request]),
-        checkPermission(
-          fdm,
-          "farm",
-          "share",
-          b_id_farm,
-          session.principal_id,
-          "routes/farm.$b_id_farm.requests.$b_id_request",
-          false,
-        ),
-        checkPermission(
-          fdm,
-          "farm",
-          "write",
-          b_id_farm,
-          session.principal_id,
-          "routes/farm.$b_id_farm.requests.$b_id_request",
-          false,
-        ),
-      ])
+    const [
+      farm,
+      fitting,
+      reportsOfType,
+      sharings,
+      labels,
+      farmSharePermission,
+      farmWritePermission,
+    ] = await Promise.all([
+      getFarm(fdm, session.principal_id, b_id_farm),
+      getFarms(fdm, session.principal_id).then((farms) =>
+        getFarmsThatFitRequest(session.principal_id, b_id_request, farms),
+      ),
+      // Newest first per year
+      getReports(fdm, session.principal_id, b_id_farm, {
+        b_report_type: terms.b_report_type,
+      }),
+      listReportSharings(fdm, session.principal_id, b_id_farm),
+      getRequestLabels([entry.request]),
+      checkPermission(
+        fdm,
+        "farm",
+        "share",
+        b_id_farm,
+        session.principal_id,
+        "routes/farm.$b_id_farm.requests.$b_id_request",
+        false,
+      ),
+      checkPermission(
+        fdm,
+        "farm",
+        "write",
+        b_id_farm,
+        session.principal_id,
+        "routes/farm.$b_id_farm.requests.$b_id_request",
+        false,
+      ),
+    ])
+    // Only reports of the scope the request asks for can be submitted: made for this request when
+    // it asks for the matching fields only, of the whole farm otherwise
+    const reports = reportsOfType.filter(
+      (report) =>
+        report.b_report_parameters.b_id_request ===
+        (terms.b_request_matching_fields_only ? b_id_request : undefined),
+    )
 
     // Per requested year: the report submitted now, and the latest report of the farm with its status
     const checkStatus = createReportStatusChecker(fdm, session.principal_id, b_id_farm)
@@ -123,6 +146,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         }),
     )
 
+    // For a report of only the matching fields: how many fields of the farm that is, in the newest
+    // requested year
+    let scopeNote: string | undefined
+    if (terms.b_request_matching_fields_only) {
+      const year = Math.max(...terms.b_request_years)
+      const [matching, fields] = await Promise.all([
+        getMatchingFieldIds(fdm, session.principal_id, b_id_farm, terms, year),
+        getFields(fdm, session.principal_id, b_id_farm, getTimeframeForYears(year, year)),
+      ])
+      scopeNote = `In ${year}: ${matching.length} van de ${fields.length} percelen van uw bedrijf.`
+    }
+
     const region = entry.eligibility.region
     // Why the farm no longer fits, for the criteria a farm may see (never the KvK list)
     const missedCriteria = [
@@ -140,7 +175,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return {
       b_id_farm,
       b_name_farm: farm.b_name_farm,
-      farmOptions: farms.map((f) => ({ b_id_farm: f.b_id_farm, b_name_farm: f.b_name_farm })),
+      // Switching farms stays on this request, so only farms it is open to are offered
+      farmOptions: [
+        ...(fitting.candidates.some(({ farm: f }) => f.b_id_farm === b_id_farm)
+          ? []
+          : [{ b_id_farm, b_name_farm: farm.b_name_farm }]),
+        ...fitting.candidates.map(({ farm: f }) => ({
+          b_id_farm: f.b_id_farm,
+          b_name_farm: f.b_name_farm,
+        })),
+      ],
       request: entry.request,
       organization: entry.organization,
       participation: entry.participation,
@@ -150,6 +194,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       regionNote: region
         ? `${region.matchingFields} van de ${region.totalFields} percelen van uw bedrijf in de gevraagde jaren liggen in het gebied.`
         : undefined,
+      scopeNote,
       labels,
       years,
       submitReportType: terms.b_report_type,
@@ -237,6 +282,8 @@ export async function action({ request, params }: Route.ActionArgs) {
           storage: gcsStorage,
           nmiApiKey: getNmiApiKey(),
           branding: await getReportBranding(),
+          // A report of only the matching fields is made for this request
+          b_id_request: terms.b_request_matching_fields_only ? b_id_request : undefined,
         })
       }
       const result = await submitReport(
@@ -313,6 +360,7 @@ export default function FarmDataRequestPage() {
                   request={request}
                   labels={loaderData.labels}
                   regionNote={loaderData.regionNote}
+                  scopeNote={loaderData.scopeNote}
                   audience="farm"
                 />
               </CardContent>
@@ -336,6 +384,7 @@ export default function FarmDataRequestPage() {
                   }
                   canGenerate={loaderData.canGenerate}
                   b_report_type={loaderData.submitReportType}
+                  matchingFieldsOnly={request.b_request_matching_fields_only}
                 />
               ) : (
                 <JoinCard
@@ -347,6 +396,9 @@ export default function FarmDataRequestPage() {
                   leaved={participation?.b_request_leaved ?? null}
                   declined={participation ? null : loaderData.declined}
                   reportNamesFarm={reportNamesFarm(request.b_report_type)}
+                  matchingFields={
+                    request.b_request_matching_fields_only ? describeMatchingFields(request) : null
+                  }
                 />
               )}
             </div>
@@ -405,9 +457,15 @@ function JoinCard({
   leaved,
   declined,
   reportNamesFarm,
+  matchingFields,
 }: {
   organizationName: string
   isOwner: boolean
+  /**
+   * For a report of only the fields that meet the region and crop criteria: those fields, as
+   * "de percelen die …"; `null` for a report of the whole farm.
+   */
+  matchingFields: string | null
   open: boolean
   /** The organization ended the request. */
   ended: boolean
@@ -444,7 +502,7 @@ function JoinCard({
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="max-w-prose">
-          {`Neemt u deel, dan krijgt ${organizationName} de naam van uw bedrijf en het e-mailadres van de eigenaren, voor berichten over deze uitvraag. Daarna dient u per jaar een rapport in${reportNamesFarm ? ", met de naam en het KvK-nummer van uw bedrijf" : ""}. Verder krijgt de organisatie alleen die rapporten, zoals ze waren toen u ze maakte, en geen toegang tot uw bedrijf. U kunt een rapport intrekken en uw deelname beëindigen wanneer u wilt.`}
+          {`Neemt u deel, dan krijgt ${organizationName} de naam van uw bedrijf en het e-mailadres van de eigenaren, voor berichten over deze uitvraag. Daarna dient u per jaar een rapport in${reportNamesFarm ? ", met de naam en het KvK-nummer van uw bedrijf" : ""}.${matchingFields ? ` Dat rapport bevat alleen ${matchingFields}, maar de totalen van het bedrijf gaan over al uw percelen.` : ""} Verder krijgt de organisatie alleen die rapporten, zoals ze waren toen u ze maakte, en geen toegang tot uw bedrijf. U kunt een rapport intrekken en uw deelname beëindigen wanneer u wilt.`}
         </p>
         {reason === null ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -478,9 +536,12 @@ function SubmissionsCard({
   closedReason,
   canGenerate,
   b_report_type,
+  matchingFieldsOnly,
 }: {
   b_id_farm: string
   years: YearRow[]
+  /** Only reports made for this request, of the matching fields, count. */
+  matchingFieldsOnly: boolean
   joined: Date
   canSubmit: boolean
   canWithdraw: boolean
@@ -494,7 +555,7 @@ function SubmissionsCard({
       <CardHeader>
         <CardTitle>Uw rapporten voor deze uitvraag</CardTitle>
         <CardDescription>
-          {`Uw bedrijf neemt deel sinds ${formatShortDate(joined)}. Per jaar dient u één ${getReportTypeLabel(b_report_type).toLowerCase()} in. Dient u opnieuw in, dan vervangt het nieuwe rapport het eerdere.${canSubmit && canGenerate ? ' Met "Genereren en indienen" maakt u eerst een nieuw rapport van uw gegevens van nu; dat kan een minuut duren.' : ""}`}
+          {`Uw bedrijf neemt deel sinds ${formatShortDate(joined)}. Per jaar dient u één ${getReportTypeLabel(b_report_type).toLowerCase()} in. Dient u opnieuw in, dan vervangt het nieuwe rapport het eerdere.${matchingFieldsOnly ? " Hier telt alleen een rapport dat u voor deze uitvraag maakt, met alleen de passende percelen; rapporten van uw hele bedrijf staan hier daarom niet." : ""}${canSubmit && canGenerate ? ' Met "Genereren en indienen" maakt u eerst een nieuw rapport van uw gegevens van nu; dat kan een minuut duren.' : ""}`}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { getRequestStage } from "./approval-status"
-import { buildApprovalTicket, describeCriteria, isRequestOpen, toRegionGeometry } from "./util"
+import {
+  buildApprovalTicket,
+  describeCriteria,
+  describeMatchingFields,
+  isRequestOpen,
+  toRegionGeometry,
+} from "./util"
 
 const ring = [
   [5.6, 51.9],
@@ -163,16 +169,18 @@ describe("buildApprovalTicket", () => {
     b_request_croprotations: null,
     b_request_species: null,
     b_request_businessids: ["12345678", "87654321"],
+    b_request_matching_fields_only: false,
     b_request_link_only: false,
   }
   const organization = { id: "org1", name: "Waterschap Test" }
   const labels = { cultivations: {}, species: {} }
 
   it("names the request in the subject and lists what it asks, without the KvK numbers", () => {
-    const ticket = buildApprovalTicket(request, organization, "Bemestingsplan", labels, false)
+    const ticket = buildApprovalTicket(request, organization, "Bemestingsplan", labels, "placed")
     expect(ticket.subject).toBe("Uitvraag ter goedkeuring: Bemestingsplannen")
     expect(ticket.body).toContain("Waterschap Test heeft een uitvraag geplaatst")
     expect(ticket.body).toContain("Rapport: Bemestingsplan")
+    expect(ticket.body).toContain("Percelen: Alle percelen van het bedrijf")
     expect(ticket.body).toContain("Jaren: 2025, 2026")
     expect(ticket.body).toContain("Deadline: 1 mrt. 2027")
     expect(ticket.body).toContain("Bedrijven met een van 2 KvK-nummers")
@@ -186,9 +194,43 @@ describe("buildApprovalTicket", () => {
       organization,
       "Bemestingsplan",
       labels,
-      true,
+      "resubmitted",
     )
     expect(ticket.body).toContain("na afwijzing gewijzigd en opnieuw ter goedkeuring aangeboden")
     expect(ticket.subject.length).toBeLessThanOrEqual(100)
+  })
+
+  it("marks a change to a pending request and names the scope of only the matching fields", () => {
+    const ticket = buildApprovalTicket(
+      { ...request, b_request_cultivations: ["nl_233"], b_request_matching_fields_only: true },
+      organization,
+      "Bemestingsplan",
+      labels,
+      "changed",
+    )
+    expect(ticket.subject).toBe("Uitvraag gewijzigd, ter goedkeuring: Bemestingsplannen")
+    expect(ticket.body).toContain("gewijzigd voordat die is beoordeeld")
+    expect(ticket.body).toContain(
+      "Percelen: Alleen de percelen die een van de gevraagde gewassen telen. Totalen van het bedrijf gaan over alle percelen.",
+    )
+  })
+})
+
+describe("describeMatchingFields", () => {
+  it("joins the criteria that are set with 'en', because a field meets all of them", () => {
+    expect(
+      describeMatchingFields({
+        b_request_region: { type: "Polygon", coordinates: [] },
+        b_request_cultivations: ["nl_233"],
+        b_request_croprotations: null,
+      }),
+    ).toBe("de percelen die in het gebied liggen en een van de gevraagde gewassen telen")
+    expect(
+      describeMatchingFields({
+        b_request_region: null,
+        b_request_cultivations: [],
+        b_request_croprotations: ["cereal"],
+      }),
+    ).toBe("de percelen die een gewas uit de gevraagde gewasgroepen telen")
   })
 })

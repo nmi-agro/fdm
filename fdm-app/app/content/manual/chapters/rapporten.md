@@ -84,13 +84,15 @@ De naam van het bedrijf is geen link: je organisatie heeft alleen het rapport, n
 
 Met een uitvraag vraagt een organisatie bedrijven om een rapport, bijvoorbeeld het bemestingsplan van 2026 voor een project in een waterwingebied. Hoort je bedrijf bij de doelgroep, dan staat de uitvraag onder **Uitvragen** op de pagina Rapporten van je bedrijf. Je kunt ook een uitnodigingslink van de organisatie krijgen. Een uitvraag die niet bij je bedrijf past, zie je niet. Staan er nieuwe uitvragen voor je klaar, dan staat bij **Rapporten** in de zijbalk en op het bedrijfsdashboard hoeveel.
 
-Open de uitvraag om te zien wie het vraagt, waarvoor, welk rapport en welke gegevens daarin staan, voor welke jaren, en tot wanneer de organisatie de rapporten mag openen. Heeft de organisatie een logo, dan staat dat voor de naam; een zwart vinkje achter de naam betekent dat de organisatie geverifieerd is.
+Open de uitvraag om te zien wie het vraagt, waarvoor, welk rapport en welke gegevens daarin staan, over welke percelen, voor welke jaren, en tot wanneer de organisatie de rapporten mag openen. Heeft de organisatie een logo, dan staat dat voor de naam; een zwart vinkje achter de naam betekent dat de organisatie geverifieerd is.
 
 1. Klik op **Deelnemen**. De organisatie krijgt vanaf dan de naam van je bedrijf en het e-mailadres van de eigenaren, voor berichten over de uitvraag. Verder krijgt ze alleen de rapporten die je indient.
 2. Klik per jaar op **Genereren en indienen**. Heb je al een actueel rapport van dat jaar, dan heet de knop **Indienen**.
 3. Verander je daarna iets aan je gegevens, maak dan een nieuwe versie en klik op **Opnieuw indienen**. Het nieuwe rapport vervangt het eerdere bij de organisatie.
 
 Met **Intrekken** haal je een ingediend rapport terug. Met **Deelname beëindigen** stop je met de uitvraag; ingediende rapporten blijven gedeeld tot je ze intrekt of de toegang van de organisatie eindigt. Alleen de eigenaar van het bedrijf kan deelnemen en indienen. Kun je niet deelnemen, dan staat bij de uitvraag waarom, bijvoorbeeld omdat je bedrijf niet meer bij de doelgroep hoort.
+
+Vraagt de organisatie alleen de passende percelen, dan staat bij **Percelen** welke dat zijn, bijvoorbeeld de percelen die in het gebied liggen, en hoeveel van je percelen dat zijn. Het rapport dat je bij de uitvraag maakt, bevat dan alleen die percelen; de totalen van het bedrijf gaan wel over al je percelen. Zo'n rapport maak je met **Genereren en indienen** bij de uitvraag; een rapport van je hele bedrijf kun je daar niet indienen. Bij Rapporten staat onder de naam van zo'n rapport voor welke uitvraag het is. **Actualiseren** brengt je dan naar de uitvraag, waar je een nieuwe versie maakt en indient.
 
 Wil je niet meedoen, klik dan op **Niet deelnemen**. De organisatie ziet dat niet: je bedrijf blijft voor haar onzichtbaar. De uitvraag telt dan niet meer mee bij **Rapporten** in de zijbalk en staat onderaan de lijst, met "U neemt niet deel". Zolang de uitvraag open is, kun je later alsnog op **Deelnemen** klikken.
 
@@ -105,15 +107,15 @@ Kies je organisatie in de zijbalk en ga naar **Uitvragen**. Alleen beheerders va
 1. Klik op **Nieuwe uitvraag**.
 2. Vul de titel en het doel in, kies het soort rapport en de jaren. Per soort rapport en jaar heeft je organisatie één uitvraag die open is of op goedkeuring wacht.
 3. Kies eventueel een deadline en het einde van de toegang. Na dat einde kan je organisatie de rapporten niet meer openen.
-4. Is de uitvraag niet voor alle bedrijven, klik dan op **Doelgroep beperken** en kies een gebied (met **Bestand kiezen** een GeoJSON-bestand in WGS84), gewassen, gewasgroepen, diersoorten of een lijst met KvK-nummers.
+4. Is de uitvraag niet voor alle bedrijven, klik dan op **Doelgroep beperken** en kies een gebied (met **Bestand kiezen** een GeoJSON-bestand in WGS84), gewassen, gewasgroepen, diersoorten of een lijst met KvK-nummers. Kies je een gebied, gewassen of gewasgroepen, dan kies je onderaan bij **Welke percelen?** of het rapport over **Alle percelen van het bedrijf** gaat of over **Alleen passende percelen**: de percelen die zelf aan het gebied, de gewassen en de gewasgroepen voldoen die je kiest. Totalen van het bedrijf gaan altijd over alle percelen.
 5. Wil je dat de uitvraag niet bij de rapporten van bedrijven staat, vink dan **Alleen via de uitnodigingslink** aan. Bedrijven komen er dan alleen via de link die je ze stuurt.
 6. Klik op **Uitvraag plaatsen**.
 
 Op een breed scherm zie je naast het formulier hoe bedrijven de uitvraag zien.
 
-Een nieuwe uitvraag staat eerst op **In afwachting van goedkeuring**: de beheerder van het platform bekijkt haar voordat bedrijven haar zien. Daarvoor opent de uitvraag een bericht bij Ondersteuning, en daar krijg je ook het antwoord. Na goedkeuring staat de uitvraag op **Open**. Wordt ze **Afgewezen**, dan zie je bij de uitvraag waarom. Pas haar dan aan met **Wijzigen** en sla op: ze wacht dan opnieuw op goedkeuring.
+Een nieuwe uitvraag staat eerst op **In afwachting van goedkeuring**: de beheerder van het platform bekijkt haar voordat bedrijven haar zien. Daarvoor opent de uitvraag een bericht bij Ondersteuning, en daar krijg je ook het antwoord. Na goedkeuring staat de uitvraag op **Open**. Wordt ze **Afgewezen**, dan zie je bij de uitvraag waarom. Pas haar dan aan met **Wijzigen** en sla op: ze wacht dan opnieuw op goedkeuring. Wijzig je een uitvraag die nog op goedkeuring wacht, dan krijgt de beheerder een nieuw bericht met de gewijzigde uitvraag.
 
-De uitnodigingslink is voor alle bedrijven dezelfde. Stuurt een bedrijf hem door, dan kan een ander bedrijf dat bij de doelgroep hoort ook deelnemen. Wil je alleen bepaalde bedrijven, vul dan de KvK-nummers in.
+De uitnodigingslink is voor alle bedrijven dezelfde. Stuurt een bedrijf hem door, dan kan een ander bedrijf dat bij de doelgroep hoort ook deelnemen. Wil je alleen bepaalde bedrijven, vul dan de KvK-nummers in. Een bedrijf hoort erbij als het KvK-nummer dat het zelf bij zijn gegevens invulde in de lijst staat; een bedrijf zonder KvK-nummer hoort er niet bij.
 
 Op de pagina van de uitvraag kopieer je de **Uitnodigingslink** om naar bedrijven te sturen. Daar zie je ook welke bedrijven deelnemen en welke rapporten ze hebben ingediend; een rapport dat te laat kwam, staat erbij als **Na de deadline**. Met **Alle rapporten downloaden (JSON)** download je de ingediende rapporten in één bestand. Bij **Rapporten** filter je de ontvangen rapporten per **Uitvraag**. In de lijst bij **Uitvragen** zie je per uitvraag hoeveel **Bedrijven** deelnemen en hoeveel **Rapporten** zijn ingediend; een uitvraag die alleen via de link te vinden is, staat er met **Alleen via link**.
 

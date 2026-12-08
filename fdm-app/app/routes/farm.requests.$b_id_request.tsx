@@ -1,4 +1,4 @@
-import { checkPermission, getDataRequestForFarm, getFarms } from "@nmi-agro/fdm-core"
+import { getFarms } from "@nmi-agro/fdm-core"
 import { ChevronRight } from "lucide-react"
 import { MetaFunction, NavLink, redirect, useLoaderData } from "react-router"
 import type { HelpHandle } from "~/lib/manual/help-targets"
@@ -10,7 +10,8 @@ import { PageContainer } from "~/components/custom/page-container"
 import { Button } from "~/components/ui/button"
 import { getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
-import { containsErrorMessage, handleLoaderError } from "~/lib/error"
+import { getFarmsThatFitRequest } from "~/lib/data-request.server"
+import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import type { Route } from "./+types/farm.requests.$b_id_request"
 
@@ -33,33 +34,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   try {
     const session = await getSession(request)
     const farms = await getFarms(fdm, session.principal_id)
-    const candidates = []
-    let ownsAFarm = false
-    for (const farm of farms) {
-      const isOwner = await checkPermission(
-        fdm,
-        "farm",
-        "share",
-        farm.b_id_farm,
-        session.principal_id,
-        "routes/farm.requests.$b_id_request",
-        false,
-      )
-      if (!isOwner) continue
-      ownsAFarm = true
-      try {
-        const entry = await getDataRequestForFarm(
-          fdm,
-          session.principal_id,
-          params.b_id_request,
-          farm.b_id_farm,
-        )
-        candidates.push({ farm, entry })
-      } catch (error) {
-        // The request is not for this farm; other errors are real errors
-        if (!containsErrorMessage(error, "Data request not found")) throw error
-      }
-    }
+    const { candidates, ownsAFarm } = await getFarmsThatFitRequest(
+      session.principal_id,
+      params.b_id_request,
+      farms,
+    )
 
     const farmOptions = farms.map((farm) => ({
       b_id_farm: farm.b_id_farm,

@@ -83,11 +83,24 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
     const checkStatus = createReportStatusChecker(fdm, session.principal_id, b_id_farm)
     const sharingsPerReport = getSharingsPerReport(sharings)
-    const reportsExtended = reports.map((report) => ({
-      ...report,
-      status: checkStatus(report),
-      sharedWith: sharingsPerReport.get(report.b_id_report) ?? [],
-    }))
+    const requestTitles = new Map(
+      [...dataRequests.participating, ...dataRequests.open, ...dataRequests.declined].map(
+        (entry) => [entry.request.b_id_request, entry.request.b_request_title],
+      ),
+    )
+    const reportsExtended = reports.map((report) => {
+      // A report of only the matching fields is made for one data request
+      const b_id_request = report.b_report_parameters.b_id_request
+      return {
+        ...report,
+        status: checkStatus(report),
+        sharedWith: sharingsPerReport.get(report.b_id_report) ?? [],
+        forRequest:
+          typeof b_id_request === "string"
+            ? { b_id_request, b_request_title: requestTitles.get(b_id_request) ?? null }
+            : null,
+      }
+    })
 
     const farmOptions = farms.map((farm) => {
       return {

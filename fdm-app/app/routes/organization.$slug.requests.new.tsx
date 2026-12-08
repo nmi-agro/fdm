@@ -66,7 +66,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       session.user.displayUsername ?? session.user.name ?? "Een gebruiker",
       organization,
       b_id_request,
-      false,
+      "placed",
     )
     if (!asked) {
       return redirectWithWarning(

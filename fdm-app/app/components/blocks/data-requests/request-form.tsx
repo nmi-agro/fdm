@@ -19,6 +19,7 @@ import {
   FieldSet,
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
+import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group"
 import {
   Select,
   SelectContent,
@@ -28,10 +29,11 @@ import {
 } from "~/components/ui/select"
 import { Spinner } from "~/components/ui/spinner"
 import { Textarea } from "~/components/ui/textarea"
+import { CROPROTATION_LABELS } from "~/lib/measure-labels"
 import { MultiSelectField } from "./multi-select-field"
 import { RegionField } from "./region-field"
 import { RequestSummary } from "./request-summary"
-import { CROPROTATION_LABELS } from "./util"
+import { describeMatchingFields } from "./util"
 
 type Option = { value: string; label: string }
 
@@ -101,6 +103,26 @@ export function DataRequestForm({
   const [croprotations, setCroprotations] = useState(request?.b_request_croprotations ?? [])
   const [species, setSpecies] = useState(request?.b_request_species ?? [])
   const [linkOnly, setLinkOnly] = useState(request?.b_request_link_only ?? false)
+  const [matchingFieldsOnly, setMatchingFieldsOnly] = useState(
+    request?.b_request_matching_fields_only ?? false,
+  )
+  // Only fields can match the region and crop criteria; without them the report covers every field
+  const hasFieldCriteria = Boolean(region || cultivations.length || croprotations.length)
+  // When the last region or crop criterion goes, so does the choice: added again, it starts from
+  // the whole farm instead of silently bringing back an earlier choice
+  const changeFieldCriteria = (next: {
+    region?: Polygon | MultiPolygon | null
+    cultivations?: string[]
+    croprotations?: string[]
+  }) => {
+    const criteria = { region, cultivations, croprotations, ...next }
+    if (next.region !== undefined) setRegion(next.region)
+    if (next.cultivations) setCultivations(next.cultivations)
+    if (next.croprotations) setCroprotations(next.croprotations)
+    if (!criteria.region && !criteria.cultivations.length && !criteria.croprotations.length) {
+      setMatchingFieldsOnly(false)
+    }
+  }
   // Years that the request asks for but that are no longer in the calendar stay selectable
   const allYears = [...new Set([...yearOptions, ...years])].sort().reverse()
   const hasCriteria = Boolean(
@@ -266,7 +288,7 @@ export function DataRequestForm({
                     </FieldDescription>
                     <RegionField
                       defaultRegion={request?.b_request_region ?? null}
-                      onChange={setRegion}
+                      onChange={(next) => changeFieldCriteria({ region: next })}
                     />
                     <MultiSelectField
                       name="b_request_cultivations"
@@ -275,7 +297,7 @@ export function DataRequestForm({
                       placeholder="Zoek een gewas"
                       options={cultivationOptions}
                       defaultValues={request?.b_request_cultivations ?? null}
-                      onChange={setCultivations}
+                      onChange={(next) => changeFieldCriteria({ cultivations: next })}
                     />
                     <MultiSelectField
                       name="b_request_croprotations"
@@ -284,7 +306,7 @@ export function DataRequestForm({
                       placeholder="Zoek een gewasgroep"
                       options={CROPROTATION_OPTIONS}
                       defaultValues={request?.b_request_croprotations ?? null}
-                      onChange={setCroprotations}
+                      onChange={(next) => changeFieldCriteria({ croprotations: next })}
                     />
                     <MultiSelectField
                       name="b_request_species"
@@ -305,10 +327,58 @@ export function DataRequestForm({
                         placeholder="Eén KvK-nummer per regel"
                       />
                       <FieldDescription className="max-w-prose">
-                        Alleen beheerders van uw organisatie zien deze lijst. Bedrijven zien niet
-                        dat de uitvraag een lijst gebruikt.
+                        Alleen beheerders van uw organisatie zien deze lijst; bedrijven zien niet
+                        dat de uitvraag een lijst gebruikt. Een bedrijf hoort erbij als het
+                        KvK-nummer dat het zelf bij zijn gegevens invulde, in de lijst staat.
                       </FieldDescription>
                     </Field>
+                    {/* What the report contains, after the criteria it refers to */}
+                    {hasFieldCriteria && (
+                      <FieldSet>
+                        <FieldLegend id="scope-legend" variant="label">
+                          Welke percelen?
+                        </FieldLegend>
+                        <RadioGroup
+                          aria-labelledby="scope-legend"
+                          value={matchingFieldsOnly ? "matching" : "farm"}
+                          onValueChange={(value) => setMatchingFieldsOnly(value === "matching")}
+                        >
+                          <Field orientation="horizontal">
+                            <RadioGroupItem value="farm" id="scope-farm" />
+                            <FieldLabel htmlFor="scope-farm" className="font-normal">
+                              Alle percelen van het bedrijf
+                            </FieldLabel>
+                          </Field>
+                          <Field orientation="horizontal">
+                            <RadioGroupItem
+                              value="matching"
+                              id="scope-matching"
+                              aria-describedby="scope-matching-description"
+                            />
+                            <FieldContent>
+                              <FieldLabel htmlFor="scope-matching" className="font-normal">
+                                Alleen passende percelen
+                              </FieldLabel>
+                              <FieldDescription
+                                id="scope-matching-description"
+                                className="max-w-prose"
+                              >
+                                {`Het rapport bevat dan alleen ${describeMatchingFields({
+                                  b_request_region: region,
+                                  b_request_cultivations: cultivations,
+                                  b_request_croprotations: croprotations,
+                                })}. Totalen van het bedrijf gaan wel over alle percelen.`}
+                              </FieldDescription>
+                            </FieldContent>
+                          </Field>
+                        </RadioGroup>
+                      </FieldSet>
+                    )}
+                    <input
+                      type="hidden"
+                      name="b_request_matching_fields_only"
+                      value={String(hasFieldCriteria && matchingFieldsOnly)}
+                    />
                   </FieldGroup>
                 </CollapsibleContent>
               </Collapsible>
@@ -384,6 +454,7 @@ export function DataRequestForm({
                 b_request_croprotations: croprotations,
                 b_request_species: species,
                 b_request_businessids: null,
+                b_request_matching_fields_only: hasFieldCriteria && matchingFieldsOnly,
                 b_request_link_only: linkOnly,
               }}
               labels={{

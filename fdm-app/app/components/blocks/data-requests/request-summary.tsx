@@ -2,7 +2,7 @@ import type { MultiPolygon, Polygon } from "geojson"
 import { lazy, Suspense } from "react"
 import { ReportContents } from "~/components/blocks/reports/report-contents"
 import { getReportTypeLabel } from "~/components/blocks/reports/util"
-import { describeCriteria, formatShortDate, formatYears } from "./util"
+import { describeCriteria, describeScope, formatShortDate, formatYears } from "./util"
 
 const RegionMap = lazy(() => import("./region-map"))
 
@@ -18,6 +18,7 @@ export type RequestForSummary = {
   b_request_croprotations: string[] | null
   b_request_species: string[] | null
   b_request_businessids: string[] | null
+  b_request_matching_fields_only: boolean
   b_request_link_only: boolean
 }
 
@@ -30,6 +31,7 @@ export function RequestSummary({
   request,
   labels,
   regionNote,
+  scopeNote,
   audience = "organization",
   preview = false,
 }: {
@@ -38,6 +40,8 @@ export function RequestSummary({
   labels: { cultivations: Record<string, string>; species: Record<string, string> }
   /** A line under the region, such as how many fields of the farm lie in it. */
   regionNote?: string
+  /** A line under the fields the report covers, such as how many fields of the farm that is. */
+  scopeNote?: string
   /** Who reads the summary; see {@link describeCriteria}. */
   audience?: "organization" | "farm"
   /** Shown next to the request form, which already shows the region: leaves out the map. */
@@ -84,6 +88,12 @@ export function RequestSummary({
             </dd>
           </>
         )}
+        {/* After the target group, which names the region and crops it refers to */}
+        <dt className="text-muted-foreground">Percelen</dt>
+        <dd>
+          <span className="block">{describeScope(request)}</span>
+          {scopeNote && <span className="text-muted-foreground block">{scopeNote}</span>}
+        </dd>
       </dl>
       <ReportContents b_report_type={request.b_report_type} />
       {request.b_request_region && !preview && (

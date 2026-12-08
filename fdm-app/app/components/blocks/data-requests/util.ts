@@ -1,6 +1,7 @@
 import type { MultiPolygon, Polygon } from "geojson"
 import { formatDate } from "date-fns"
 import { nl } from "date-fns/locale"
+import { CROPROTATION_LABELS } from "~/lib/measure-labels"
 
 /**
  * The region of a data request from an uploaded GeoJSON file: a Polygon or MultiPolygon, as a
@@ -62,22 +63,6 @@ export function toRegionGeometry(
         ? { type: "Polygon", coordinates: polygons[0] }
         : { type: "MultiPolygon", coordinates: polygons },
   }
-}
-
-/** Dutch names of the crop groups (`b_lu_croprotation`) a data request can ask for. */
-export const CROPROTATION_LABELS: Record<string, string> = {
-  grass: "Grasland",
-  clover: "Klaver",
-  alfalfa: "Luzerne",
-  maize: "Maïs",
-  cereal: "Granen",
-  potato: "Aardappel",
-  starch: "Zetmeelaardappel",
-  sugarbeet: "Suikerbiet",
-  rapeseed: "Koolzaad",
-  catchcrop: "Vanggewas",
-  nature: "Natuur",
-  other: "Overig",
 }
 
 /** Formats a date as "2 apr. 2026". */
@@ -169,6 +154,40 @@ export function describeCriteria(
   return lines
 }
 
+/**
+ * The fields that match a request of only the matching fields, as "de percelen die …": a field
+ * meets every field-level criterion that is set, so the parts are joined with "en".
+ */
+export function describeMatchingFields(request: {
+  b_request_region: unknown
+  b_request_cultivations: string[] | null
+  b_request_croprotations: string[] | null
+}): string {
+  const parts = [
+    request.b_request_region ? "in het gebied liggen" : null,
+    request.b_request_cultivations?.length ? "een van de gevraagde gewassen telen" : null,
+    request.b_request_croprotations?.length
+      ? "een gewas uit de gevraagde gewasgroepen telen"
+      : null,
+  ].filter((part): part is string => part !== null)
+  return `de percelen die ${parts.join(" en ")}`
+}
+
+/**
+ * Which fields a report for a data request covers: every field of the farm, or only the fields that
+ * meet the region and crop criteria. Farm totals always cover the whole farm.
+ */
+export function describeScope(request: {
+  b_request_region: unknown
+  b_request_cultivations: string[] | null
+  b_request_croprotations: string[] | null
+  b_request_matching_fields_only: boolean
+}): string {
+  return request.b_request_matching_fields_only
+    ? `Alleen ${describeMatchingFields(request)}. Totalen van het bedrijf gaan over alle percelen.`
+    : "Alle percelen van het bedrijf"
+}
+
 /** The helpdesk ticket keeps its subject to this many characters. */
 const MAX_TICKET_SUBJECT_LENGTH = 100
 
@@ -180,7 +199,8 @@ const MAX_TICKET_SUBJECT_LENGTH = 100
  *
  * @param reportTypeLabel - The Dutch name of the requested report type.
  * @param labels - The names of cultivations and animal species, by code.
- * @param resubmitted - Whether the organization changed the request after a rejection.
+ * @param occasion - Why approval is asked: a new request, a request changed after a rejection, or a
+ *   pending request that changed before the operator reviewed it.
  */
 export function buildApprovalTicket(
   request: {
@@ -195,22 +215,30 @@ export function buildApprovalTicket(
     b_request_croprotations: string[] | null
     b_request_species: string[] | null
     b_request_businessids: string[] | null
+    b_request_matching_fields_only: boolean
     b_request_link_only: boolean
   },
   organization: { id: string; name: string },
   reportTypeLabel: string,
   labels: { cultivations: Record<string, string>; species: Record<string, string> },
-  resubmitted: boolean,
+  occasion: "placed" | "resubmitted" | "changed",
 ): { subject: string; body: string } {
-  const subject = `Uitvraag ter goedkeuring: ${request.b_request_title}`
+  const subject =
+    occasion === "changed"
+      ? `Uitvraag gewijzigd, ter goedkeuring: ${request.b_request_title}`
+      : `Uitvraag ter goedkeuring: ${request.b_request_title}`
+  const intro = {
+    placed: `${organization.name} heeft een uitvraag geplaatst en vraagt om goedkeuring.`,
+    resubmitted: `${organization.name} heeft de uitvraag na afwijzing gewijzigd en opnieuw ter goedkeuring aangeboden.`,
+    changed: `${organization.name} heeft de uitvraag gewijzigd voordat die is beoordeeld. Beoordeel deze versie; eerdere tickets over deze uitvraag zijn achterhaald.`,
+  }[occasion]
   const lines = [
-    resubmitted
-      ? `${organization.name} heeft de uitvraag na afwijzing gewijzigd en opnieuw ter goedkeuring aangeboden.`
-      : `${organization.name} heeft een uitvraag geplaatst en vraagt om goedkeuring.`,
+    intro,
     "",
     `Titel: ${request.b_request_title}`,
     `Doel: ${request.b_request_purpose}`,
     `Rapport: ${reportTypeLabel}`,
+    `Percelen: ${describeScope(request)}`,
     `Jaren: ${formatYears(request.b_request_years)}`,
     `Deadline: ${request.b_request_deadline ? formatShortDate(request.b_request_deadline) : "Geen"}`,
     `Einde van de toegang: ${

@@ -158,19 +158,22 @@ export async function action({ request, params }: Route.ActionArgs) {
         "De uitvraag is beëindigd. De deelnemende bedrijven krijgen hiervan een e-mail. Ingediende rapporten blijven gedeeld tot het bedrijf ze intrekt of de toegang eindigt.",
       )
     }
-    await leaveDataRequest(fdm, session.principal_id, params.b_id_request, formValues.b_id_farm)
-    await notifyDataRequestFarms(
-      await getDataRequestFarmsToNotify(
-        session.principal_id,
-        params.b_id_request,
-        formValues.b_id_farm,
-      ),
-      "ended",
-    )
-    return dataWithSuccess(
-      null,
-      "De deelname is beëindigd en het bedrijf krijgt hiervan een e-mail. Ingediende rapporten blijven gedeeld tot het bedrijf ze intrekt of de toegang eindigt.",
-    )
+    if (formValues.intent === "end_participation") {
+      await leaveDataRequest(fdm, session.principal_id, params.b_id_request, formValues.b_id_farm)
+      await notifyDataRequestFarms(
+        await getDataRequestFarmsToNotify(
+          session.principal_id,
+          params.b_id_request,
+          formValues.b_id_farm,
+        ),
+        "ended",
+      )
+      return dataWithSuccess(
+        null,
+        "De deelname is beëindigd en het bedrijf krijgt hiervan een e-mail. Ingediende rapporten blijven gedeeld tot het bedrijf ze intrekt of de toegang eindigt.",
+      )
+    }
+    throw data("Ongeldige actie", { status: 400 })
   } catch (error) {
     if (isToastResponse(error)) return error
     return handleActionError(error)
