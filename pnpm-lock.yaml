@@ -1353,8 +1353,8 @@ importers:
         specifier: workspace:^
         version: link:../fdm-core
       '@nmi-agro/rvo-connector':
-        specifier: ^2.4.1
-        version: 2.4.1(geotiff@3.0.5)
+        specifier: ^2.4.2
+        version: 2.4.2(geotiff@3.0.5)
       '@turf/area':
         specifier: ^7.5.1
         version: 7.5.1
@@ -4199,8 +4199,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@nmi-agro/rvo-connector@2.4.1':
-    resolution: {integrity: sha512-SCT5khGlrDlMozLnb3xC5BYrA7BAtJQ7P/xdqwGjw+npg4LhJVCvG//PVT5VfxEmw3iqzvEE2atnOdfXNnmVyA==}
+  '@nmi-agro/rvo-connector@2.4.2':
+    resolution: {integrity: sha512-qc+lTd9V4AuzgEifhPNFPeIdN6RogmfxD0H56gDfXJdG5OxfDC5VSlye36sv2WoRm6lPvC993bxmhi7RjhBq0g==}
     engines: {node: '>=24'}
 
   '@noble/ciphers@2.4.0':
@@ -16408,7 +16408,7 @@ snapshots:
   '@next/swc-win32-x64-msvc@16.4.6':
     optional: true
 
-  '@nmi-agro/rvo-connector@2.4.1(geotiff@3.0.5)':
+  '@nmi-agro/rvo-connector@2.4.2(geotiff@3.0.5)':
     dependencies:
       jsonwebtoken: 9.0.3
       proj4: 2.23.0(geotiff@3.0.5)

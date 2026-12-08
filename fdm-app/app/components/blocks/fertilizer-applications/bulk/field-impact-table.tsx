@@ -9,6 +9,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -346,33 +347,37 @@ export function FieldImpactTable({
               }
             />
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Kolommen tonen</DropdownMenuLabel>
-              {BASE_COLUMNS.slice(0, -1).map((key) => (
-                <DropdownMenuCheckboxItem
-                  key={key}
-                  checked={isShown(key)}
-                  closeOnClick={false}
-                  onCheckedChange={(checked) => toggleColumn(key, checked === true)}
-                >
-                  {COLUMN_LABELS[key]}
-                </DropdownMenuCheckboxItem>
-              ))}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Kolommen tonen</DropdownMenuLabel>
+                {BASE_COLUMNS.slice(0, -1).map((key) => (
+                  <DropdownMenuCheckboxItem
+                    key={key}
+                    checked={isShown(key)}
+                    closeOnClick={false}
+                    onCheckedChange={(checked) => toggleColumn(key, checked === true)}
+                  >
+                    {COLUMN_LABELS[key]}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuGroup>
               {normKeys.length > 0 && (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
-                    Gebruiksnormen (per perceel indicatief)
-                  </DropdownMenuLabel>
-                  {normKeys.map((key) => (
-                    <DropdownMenuCheckboxItem
-                      key={key}
-                      checked={isShown(key)}
-                      closeOnClick={false}
-                      onCheckedChange={(checked) => toggleColumn(key, checked === true)}
-                    >
-                      {NORM_HEADERS[key].full}
-                    </DropdownMenuCheckboxItem>
-                  ))}
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
+                      Gebruiksnormen (per perceel indicatief)
+                    </DropdownMenuLabel>
+                    {normKeys.map((key) => (
+                      <DropdownMenuCheckboxItem
+                        key={key}
+                        checked={isShown(key)}
+                        closeOnClick={false}
+                        onCheckedChange={(checked) => toggleColumn(key, checked === true)}
+                      >
+                        {NORM_HEADERS[key].full}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuGroup>
                 </>
               )}
               <DropdownMenuSeparator />
