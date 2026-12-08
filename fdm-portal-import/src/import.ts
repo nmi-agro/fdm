@@ -16,6 +16,8 @@ import {
   enableMeasureCatalogue,
   type FdmType,
   getCultivation,
+  getCultivationsFromCatalogues,
+  getDefaultsForHarvestParameters,
   getHarvests,
   removeHarvest,
 } from "@nmi-agro/fdm-core"
@@ -87,10 +89,10 @@ function created<T>(map: Map<string, T>, id: string | null, kind: string): T {
   return value
 }
 
-/** Drops the entries that are `null`, so fdm-core falls back on its defaults. */
+/** Drops the entries that are `null` or `undefined`, so fdm-core falls back on its defaults. */
 function withoutNulls<T extends Record<string, unknown>>(record: T): Partial<T> {
   return Object.fromEntries(
-    Object.entries(record).filter(([, value]) => value !== null),
+    Object.entries(record).filter(([, value]) => value !== null && value !== undefined),
   ) as Partial<T>
 }
 
@@ -116,6 +118,9 @@ function withoutNulls<T extends Record<string, unknown>>(record: T): Partial<T> 
  * - A harvest of a cultivation that is harvested once first removes the harvest that fdm-core
  *   added on the end date of the cultivation, or an earlier harvest step. The cultivation then
  *   ends on the date of this harvest.
+ * - A harvest parameter that the step leaves `null` gets the default of its cultivation in the
+ *   `brp` catalogue, as fdm-core's `getDefaultsForHarvestParameters` derives it from the
+ *   catalogue's yield and dry matter content.
  * - Dates in `YYYY-MM-DD` format are read as midnight UTC.
  *
  * @param fdm - The FDM instance providing the connection to the database. The instance can be
@@ -186,6 +191,25 @@ async function runImportStepsInTransaction(
     if (step.status !== "invalid" && step.functionName in enablers) {
       catalogues.add(step.functionName as keyof typeof enablers)
     }
+  }
+
+  /** The cultivation catalogue, read once on the first harvest. */
+  let cultivationCatalogue: Awaited<ReturnType<typeof getCultivationsFromCatalogues>> | undefined
+  /** Default harvest parameters per cultivation in the catalogue. */
+  const harvestDefaultsByCultivation = new Map<
+    string,
+    ReturnType<typeof getDefaultsForHarvestParameters>
+  >()
+
+  /** Returns the default harvest parameters of a cultivation in the catalogue. */
+  async function harvestDefaults(b_lu_catalogue: string) {
+    let defaults = harvestDefaultsByCultivation.get(b_lu_catalogue)
+    if (!defaults) {
+      cultivationCatalogue ??= await getCultivationsFromCatalogues(fdm, [CULTIVATION_CATALOGUE])
+      defaults = getDefaultsForHarvestParameters(b_lu_catalogue, cultivationCatalogue)
+      harvestDefaultsByCultivation.set(b_lu_catalogue, defaults)
+    }
+    return defaults
   }
 
   async function run(step: ImportFarmStep): Promise<string | undefined> {
@@ -262,7 +286,7 @@ async function runImportStepsInTransaction(
         // fdm-core adds a harvest on the end date of a cultivation that is harvested once, and
         // refuses a second one. Remove it, which clears the end date, so this harvest replaces
         // it and ends the cultivation on its own date.
-        const { b_lu_harvestable } = await getCultivation(fdm, principal_id, b_lu)
+        const { b_lu_harvestable, b_lu_catalogue } = await getCultivation(fdm, principal_id, b_lu)
         if (b_lu_harvestable === "once") {
           for (const harvest of await getHarvests(fdm, principal_id, b_lu)) {
             await removeHarvest(fdm, principal_id, harvest.b_id_harvesting)
@@ -274,7 +298,10 @@ async function runImportStepsInTransaction(
           principal_id,
           b_lu,
           new Date(required(a.b_lu_harvest_date, "b_lu_harvest_date")),
-          withoutNulls(a.properties),
+          {
+            ...(await harvestDefaults(b_lu_catalogue)),
+            ...withoutNulls(a.properties),
+          },
         )
       }
       case "addFertilizerApplication": {
