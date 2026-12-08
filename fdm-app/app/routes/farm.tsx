@@ -17,6 +17,7 @@ import { useEffect } from "react"
 import { Outlet, redirect, useLoaderData, useMatches, useParams } from "react-router"
 import { SidebarApps } from "~/components/blocks/sidebar/apps"
 import { SidebarFarm, SidebarLabs } from "~/components/blocks/sidebar/farm"
+import { PortalImportAnnouncement } from "~/components/blocks/sidebar/portal-import-announcement"
 import { SidebarSupport } from "~/components/blocks/sidebar/support"
 import { SidebarTitle } from "~/components/blocks/sidebar/title"
 import { SidebarUser } from "~/components/blocks/sidebar/user"
@@ -28,6 +29,7 @@ import { clientConfig } from "~/lib/config"
 import { containsErrorMessage, handleLoaderError, PERMISSION_DENIED_MESSAGE } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { buildFieldOptions } from "~/lib/hoofdteelt.server"
+import { isPortalImportConfigured } from "~/lib/portal-import.server"
 import { useCalendarStore } from "~/store/calendar"
 import { useFarmStore } from "~/store/farm"
 import { useSelectedFieldStore } from "~/store/selected-field"
@@ -153,6 +155,7 @@ export async function loader({ params, request, url }: LoaderFunctionArgs) {
       farmWritePermission: farmWritePermission,
       fieldOptions: fieldOptions,
       hasHerds: hasHerds,
+      isPortalImportConfigured: isPortalImportConfigured(),
     }
   } catch (error) {
     // If getSession throws (e.g., invalid token), it might result in a 401
@@ -216,6 +219,9 @@ function FarmShell({
       <Sidebar>
         <SidebarTitle />
         <SidebarContent>
+          <PortalImportAnnouncement
+            isPortalImportConfigured={loaderData.isPortalImportConfigured}
+          />
           <SidebarFarm
             farm={loaderData.farm}
             farms={loaderData.farmOptions}

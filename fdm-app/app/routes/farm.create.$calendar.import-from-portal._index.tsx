@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { data, redirect, useLoaderData } from "react-router"
 import z from "zod"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
@@ -11,6 +12,7 @@ import {
   PORTAL_IMPORT_SUPPORT_INTENTS,
 } from "~/lib/portal-import-support"
 import { assertPortalImportConfigured, lookupLegacyFarmOfUser } from "~/lib/portal-import.server"
+import { usePortalImportSeenStore } from "~/store/portal-import-seen"
 import { Route } from "./+types/farm.create.$calendar.import-from-portal._index"
 
 const IntentSchema = z.enum(PORTAL_IMPORT_SUPPORT_INTENTS)
@@ -58,6 +60,13 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function ImportFromPortalLookupPage() {
   const loaderData = useLoaderData<typeof loader>()
+  const markAnnouncementAsSeen = usePortalImportSeenStore((state) => state.markAsSeen)
+
+  // The user found the import, so the sidebar no longer needs to announce it.
+  useEffect(() => {
+    markAnnouncementAsSeen()
+  }, [markAnnouncementAsSeen])
+
   return (
     <>
       <FarmTitle
