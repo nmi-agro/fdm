@@ -80,9 +80,9 @@ function LookupResultInner({ calendar, result: resultPromise }: LookupResultProp
     return (
       <Empty>
         <EmptyHeader>
-          <EmptyTitle>Het lijkt erop dat je geen bedrijven in het portaal had staan.</EmptyTitle>
+          <EmptyTitle>Het lijkt erop dat u geen bedrijven in het portaal had staan.</EmptyTitle>
           <EmptyDescription>
-            Probeer in te loggen met een ander emailadres, of neem contack op met de ondersteuning.
+            Probeer in te loggen met een ander e-mailadres, of neem contact op met de ondersteuning.
           </EmptyDescription>
         </EmptyHeader>
         <Form method="POST">
@@ -110,7 +110,7 @@ function LookupResultInner({ calendar, result: resultPromise }: LookupResultProp
             )}
           </EmptyTitle>
           <EmptyDescription>
-            Probeer in te loggen met een ander emailadres, of neem contack op met de ondersteuning.
+            Probeer in te loggen met een ander e-mailadres, of neem contact op met de ondersteuning.
           </EmptyDescription>
         </EmptyHeader>
         <Form method="POST">

@@ -85,7 +85,7 @@ export async function importLegacyFarmOfUser(
       }),
     }
   } catch (err) {
-    handleActionError(err)
+    void handleActionError(err)
     return {
       result: "error",
       error: getErrorMessage(err),
@@ -94,6 +94,39 @@ export async function importLegacyFarmOfUser(
 }
 
 export type AppRunImportStepsResponse = { result: "success"; b_id_farm: string } | ErrorResult
+
+/** Progress of {@link runImportSteps}: the import steps first, then the soil estimates per field. */
+export interface PortalImportProgress {
+  phase: "import" | "estimates"
+  completed: number
+  total: number
+}
+
+/**
+ * Counts the fields that will get NMI BodemSchat estimates: fields without an NMI soil analysis
+ * of their own, and none when there is no NMI API key.
+ */
+function countFieldsNeedingEstimates(steps: service.ImportFarmStep[], hasApiKey: boolean) {
+  if (!hasApiKey) return 0
+  const fieldsWithEstimates = new Set<string>()
+  for (const step of steps) {
+    if (
+      step.status !== "invalid" &&
+      step.functionName === "addSoilAnalysis" &&
+      step.arguments.a_source === "nl-other-nmi" &&
+      step.arguments.b_id_source
+    ) {
+      fieldsWithEstimates.add(step.arguments.b_id_source)
+    }
+  }
+  return steps.filter(
+    (step) =>
+      step.status !== "invalid" &&
+      step.functionName === "addField" &&
+      !fieldsWithEstimates.has(step.arguments.b_id_source),
+  ).length
+}
+
 /**
  * Runs the imported steps.
  *
@@ -101,14 +134,20 @@ export type AppRunImportStepsResponse = { result: "success"; b_id_farm: string }
  * @param fdm FDM instance to add the farm to.
  * @param principal_id ID of the principal importing this farm.
  * @param steps Steps to import the farm, as returned from the NMI Portal farm export service.
+ * @param onProgress Optional. Called after each import step and each field's soil estimate, with
+ *   one total for both phases.
  * @returns the b_id_farm and result "success" on success. Result "error" and the error message on failure.
  */
 export async function runImportSteps(
   fdm: FdmType,
   principal_id: string,
   steps: service.ImportFarmStep[],
+  onProgress?: (progress: PortalImportProgress) => void,
 ): Promise<AppRunImportStepsResponse> {
   try {
+    const nmiApiKey = getNmiApiKey()
+    const expectedEstimates = countFieldsNeedingEstimates(steps, Boolean(nmiApiKey))
+
     // Corrected steps MUST have the same ordering and length as steps
     // Inject harvest parameter defaults
     const harvestAnalysisDefaults = new Map<string, HarvestParametersDefault>()
@@ -151,7 +190,14 @@ export async function runImportSteps(
       }
     }
 
-    const analysis = await service.runImportSteps(fdm, principal_id, correctedSteps)
+    const analysis = await service.runImportSteps(
+      fdm,
+      principal_id,
+      correctedSteps,
+      ({ completed, total }) =>
+        onProgress?.({ phase: "import", completed, total: total + expectedEstimates }),
+    )
+    const importTotal = analysis.results.filter((r) => r.reason !== "invalid").length
 
     const fieldSourceIdToIdMap = new Map<string, string>()
     for (const result of analysis.results) {
@@ -192,8 +238,15 @@ export async function runImportSteps(
         !fieldsWithEstimatesSet.has(s.resource_id),
     )
 
-    const nmiApiKey = getNmiApiKey()
     if (nmiApiKey && fieldStepsRequiringSoilEstimates.length > 0) {
+      // Fields skipped during the import need no estimate, so the total can be lower than expected.
+      const total = importTotal + fieldStepsRequiringSoilEstimates.length
+      let completed = importTotal
+      const reportEstimate = () => {
+        completed++
+        onProgress?.({ phase: "estimates", completed, total })
+      }
+
       const fields = new Map(
         await getFields(fdm, principal_id, analysis.b_id_farms[0]).then((fs) =>
           fs.map((f) => [f.b_id, f]),
@@ -228,14 +281,16 @@ export async function runImportSteps(
                 estimatesResponse,
               )
             } catch (err) {
-              handleActionError(err)
+              void handleActionError(err)
+            } finally {
+              reportEstimate()
             }
           }),
         )
 
         for (const result of batchResults) {
           if (result.status === "rejected") {
-            handleActionError(result.reason)
+            void handleActionError(result.reason)
           }
         }
       }
@@ -246,7 +301,7 @@ export async function runImportSteps(
       b_id_farm: analysis.b_id_farms[0],
     }
   } catch (err) {
-    handleActionError(err)
+    void handleActionError(err)
     return {
       result: "error",
       error: getErrorMessage(err),

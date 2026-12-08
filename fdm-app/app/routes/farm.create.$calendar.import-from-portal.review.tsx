@@ -1,87 +1,152 @@
-import { useEffect, useRef } from "react"
-import { data, redirect, useActionData, useSubmit } from "react-router"
-import { Spinner } from "~/components/ui/spinner"
-import { getSession } from "~/lib/auth.server"
-import { handleActionError } from "~/lib/error"
-import { fdm } from "~/lib/fdm.server"
+import { useEffect, useRef, useState } from "react"
+import { NavLink, useBeforeUnload, useBlocker, useNavigate, useParams } from "react-router"
+import { runPortalImport } from "~/components/blocks/portal-import/run-import"
 import {
-  autofixImportFarmSteps,
-  importLegacyFarmOfUser,
-  runImportSteps,
-} from "~/lib/portal-import.server"
-import { Empty, EmptyTitle, EmptyDescription, EmptyHeader } from "../components/ui/empty"
-import { Route } from "./+types/farm.create.$calendar.import-from-portal.review"
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "~/components/ui/alert-dialog"
+import { buttonVariants } from "~/components/ui/button"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "~/components/ui/empty"
+import { Progress } from "~/components/ui/progress"
+import { Spinner } from "~/components/ui/spinner"
 
-export async function action({ params, request }: Route.ActionArgs) {
-  try {
-    const session = await getSession(request)
-    const importResult = await importLegacyFarmOfUser(fdm, session.principal_id)
+type ImportState =
+  | { status: "export" }
+  | { status: "running"; completed: number; total: number }
+  | { status: "error"; error: string }
 
-    if (importResult.result === "error") {
-      return data(importResult, 500)
-    }
-
-    const { steps } = importResult.data
-
-    const b_id_farm_source: string | undefined = (
-      steps.find((s) => s.functionName === "addFarm" && s.status !== "invalid")?.arguments as any
-    )?.b_id_farm_source
-
-    if (typeof b_id_farm_source === "undefined") {
-      console.log("ERROR No farm was exported")
-      return data({ result: "error", error: "No farm was exported." }, 500)
-    }
-
-    const finalSteps = autofixImportFarmSteps(b_id_farm_source, steps)
-
-    // Import the farm
-    const runImportStepsResult = await runImportSteps(fdm, session.principal_id, finalSteps)
-
-    if (runImportStepsResult.result === "error") {
-      throw runImportStepsResult
-    }
-
-    const { b_id_farm } = runImportStepsResult
-
-    return redirect(`/farm/create/${b_id_farm}/${params.calendar}/fields`)
-  } catch (err) {
-    return handleActionError(err)
-  }
+/** Text for screen readers: only the phase and every quarter, not every percent. */
+function announcement(state: ImportState, percentage: number | null) {
+  if (state.status === "error") return ""
+  if (state.status === "export" || percentage === null)
+    return "Bedrijf wordt opgehaald uit NMI Portal."
+  return `Importeren: ${Math.floor(percentage / 25) * 25}% klaar.`
 }
 
-export default function PortalImportWizard() {
-  const submit = useSubmit()
-  const actionData = useActionData<typeof action>()
+export default function PortalImportProgressPage() {
+  const { calendar } = useParams()
+  const navigate = useNavigate()
+  const [state, setState] = useState<ImportState>({ status: "export" })
 
+  // Set when the import is done, so the navigation to the new farm is not blocked.
+  const finished = useRef(false)
+  const active = state.status !== "error"
+
+  // Reloading this page would start the import again and add the farm twice.
+  useBeforeUnload(
+    (event) => {
+      if (active && !finished.current) event.preventDefault()
+    },
+    { capture: true },
+  )
+  const blocker = useBlocker(() => active && !finished.current)
+
+  // The import must run once, also when React runs effects twice in development.
   const alreadyRequested = useRef(false)
   useEffect(() => {
-    if (!alreadyRequested.current) {
-      alreadyRequested.current = true
+    if (alreadyRequested.current) return
+    alreadyRequested.current = true
 
-      submit({}, { method: "POST" })
-    }
-  }, [submit])
+    void runPortalImport((event) => {
+      if (event.type === "export") {
+        setState({ status: "export" })
+      } else if (event.type === "progress") {
+        setState({ status: "running", completed: event.completed, total: event.total })
+      } else if (event.type === "error") {
+        setState({ status: "error", error: event.error })
+      } else {
+        finished.current = true
+        void navigate(`/farm/create/${event.b_id_farm}/${calendar}/fields`, { replace: true })
+      }
+    })
+  }, [calendar, navigate])
 
-  if ((actionData as typeof actionData & { warning: string })?.warning) return null
-  else if (actionData && (actionData as any).result === "error") {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle key="error">Er is iets misgegaan.</EmptyTitle>
-          <EmptyDescription>{(actionData as any).error}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    )
-  } else {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle key="loading">
-            <Spinner />
-            Bezig met importeren...
-          </EmptyTitle>
-        </EmptyHeader>
-      </Empty>
-    )
-  }
+  const percentage =
+    state.status === "running" && state.total > 0
+      ? Math.min(100, Math.round((state.completed / state.total) * 100))
+      : null
+
+  return (
+    <>
+      <p className="sr-only" aria-live="polite">
+        {announcement(state, percentage)}
+      </p>
+
+      {state.status === "error" ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>Het importeren is niet gelukt</EmptyTitle>
+            <EmptyDescription role="alert">{state.error}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <NavLink
+              to={`/farm/create/${calendar}/import-from-portal`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Terug
+            </NavLink>
+          </EmptyContent>
+        </Empty>
+      ) : (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle className="flex items-center gap-2">
+              <Spinner aria-hidden="true" className="motion-reduce:animate-none" />
+              {percentage === null ? "Bedrijf ophalen uit NMI Portal…" : "Bedrijf importeren…"}
+            </EmptyTitle>
+            <EmptyDescription>
+              Bij een groot bedrijf kan dit enkele minuten duren. Houd deze pagina open tot het
+              importeren klaar is.
+            </EmptyDescription>
+          </EmptyHeader>
+          {percentage !== null && (
+            <EmptyContent className="w-full max-w-md">
+              <Progress
+                value={percentage}
+                aria-label="Voortgang van het importeren"
+                className="h-2 w-full"
+              />
+              <p className="text-muted-foreground text-sm tabular-nums">{percentage}%</p>
+            </EmptyContent>
+          )}
+        </Empty>
+      )}
+
+      <AlertDialog open={blocker.state === "blocked"}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Het importeren is nog bezig</AlertDialogTitle>
+            <AlertDialogDescription>
+              Als u deze pagina verlaat, gaat het importeren door, maar ziet u niet wanneer het
+              klaar is. Open deze pagina daarna niet opnieuw: dan wordt het bedrijf nog een keer
+              geïmporteerd. U vindt het bedrijf later bij uw bedrijven.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => blocker.reset?.()}>
+              Op deze pagina blijven
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => blocker.proceed?.()}
+              className={buttonVariants({ variant: "destructive" })}
+            >
+              Pagina verlaten
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  )
 }
