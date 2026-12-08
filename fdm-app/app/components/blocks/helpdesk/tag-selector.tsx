@@ -6,6 +6,7 @@ import { Button } from "~/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
@@ -93,7 +94,9 @@ export function TagSelector({
                   </DropdownMenuItem>
                 ))}
               {!canCreateTag && availableTags.length === 0 && (
-                <DropdownMenuLabel>Geen tags beschikbaar</DropdownMenuLabel>
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Geen tags beschikbaar</DropdownMenuLabel>
+                </DropdownMenuGroup>
               )}
             </DropdownMenuContent>
           </DropdownMenu>

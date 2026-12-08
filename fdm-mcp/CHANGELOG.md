@@ -1,5 +1,12 @@
 # @nmi-agro/fdm-mcp
 
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @nmi-agro/fdm-api@0.5.3
+
 ## 0.1.3
 
 ### Patch Changes
