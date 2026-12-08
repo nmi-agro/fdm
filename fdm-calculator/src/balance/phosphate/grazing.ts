@@ -76,7 +76,7 @@ export function calculatePhosphateGrazing(
     supply: toGrazingBalanceTerm(terms?.p2o5Supply, 1),
     removal: toGrazingBalanceTerm(terms?.p2o5Removal, -1),
     // P balance: the N content of the grass is not relevant
-    info: toGrazingBalanceInfo(result, ["p_content_missing"], true),
+    info: toGrazingBalanceInfo(result, ["p_content_missing"]),
   }
 }
 

@@ -54,7 +54,8 @@ export function calculateOrganicMatterSupplyByGrazing(
   })
   return {
     supply: toGrazingBalanceTerm(result.fields[field.b_id]?.eom, 1),
-    // OM balance: the grass contents and grass check are not relevant
-    info: toGrazingBalanceInfo(result, [], false),
+    // OM balance: the grass contents are not relevant; the grass check is, as an overestimated
+    // number of animals, hours or area also overestimates the excreta
+    info: toGrazingBalanceInfo(result, []),
   }
 }

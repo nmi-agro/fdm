@@ -61,21 +61,23 @@ describe("calculateOrganicMatterSupplyByGrazing", () => {
 
   it("should give the EOM of urine and dung per grazing", () => {
     const result = calculateOrganicMatterSupplyByGrazing(fieldInput, details, timeFrame)
-    const expected = calculateGrazingTerms({
+    const terms = calculateGrazingTerms({
       fields: [{ b_id: "field1", b_area: 2, isGrassland: true }],
       herds: grazing.herds,
       grazings: grazing.grazings,
       timeFrame,
-    }).fields.field1.eom
+    })
+    const expected = terms.fields.field1.eom
     expect(result?.supply.total.toNumber()).toBeGreaterThan(0)
     expect(result?.supply.total.toNumber()).toBeCloseTo(expected.total.toNumber(), 6)
     expect(result?.supply.grazings.map((g) => g.id)).toEqual(["grazing1"])
     expect(result?.info.incompleteRecords).toEqual([
       { l_id_grazing: "grazing2", reason: "no_defaults" },
     ])
-    // The flags and grass check are about NH₃ and grass contents, not about organic matter
+    // The flags are about grass contents, not about organic matter; the grass check also matters
+    // here, as too many animals, hours or too little area also overestimate the excreta
     expect(result?.info.flags).toEqual([])
-    expect(result?.info.grassCheckWarnings).toEqual([])
+    expect(result?.info.grassCheckWarnings).toEqual(terms.grassCheckWarnings)
   })
 
   it("should skip the grazings on a field without grassland", () => {
@@ -109,6 +111,26 @@ describe("calculateOrganicMatterSupplyByGrazing", () => {
     const result = calculateOrganicMatterSupplyByGrazing(ownGrass, arable, timeFrame)
     expect(result?.supply.total.toNumber()).toBeGreaterThan(0)
     expect(result?.info.incompleteRecords.map((r) => r.reason)).not.toContain("no_grassland")
+  })
+
+  it("should pass the grass check on, as too many animals also overestimate the excreta", () => {
+    // 200 cows at 16 h for 10 days eat about 24.000 kg DM, far more than the 2 ha offer
+    const crowded = {
+      ...fieldInput,
+      grazing: {
+        ...grazing,
+        grazings: [{ ...grazing.grazings[0], l_grazing_hours: 16 }],
+        herds: [
+          {
+            ...grazing.herds[0],
+            animalCounts: [{ ...grazing.herds[0].animalCounts[0], count: 200 }],
+          },
+        ],
+      },
+    } as unknown as FieldInput
+    const result = calculateOrganicMatterSupplyByGrazing(crowded, details, timeFrame)
+    expect(result?.info.grassCheckWarnings).toHaveLength(1)
+    expect(result?.info.grassCheckWarnings[0].l_id_grazing).toBe("grazing1")
   })
 
   it("should only count the grazing days within the period of the field", () => {
