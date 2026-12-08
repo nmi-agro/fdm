@@ -1,4 +1,10 @@
-import { type FdmType, P_APP_AMOUNT_MAX, toKgPerHa } from "@nmi-agro/fdm-core"
+import {
+  type FdmType,
+  getCultivationsFromCatalogues,
+  getDefaultsForHarvestParameters,
+  P_APP_AMOUNT_MAX,
+  toKgPerHa,
+} from "@nmi-agro/fdm-core"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 import type { ImportFarmStep } from "./schemas"
 import {
@@ -935,7 +941,7 @@ describe("revalidateImportSteps", () => {
       farm(),
       field(),
       cultivation(),
-      harvest(),
+      harvest({ properties: { b_lu_yield: 12000, b_lu_cp: 180 } as never }),
       application({ p_id_catalogue: "BAAT002" }),
       measure("m1", TEST_MEASURES[2].m_id),
       soil(completeEstimate),
@@ -1005,6 +1011,40 @@ describe("revalidateImportSteps", () => {
       "cultivation_not_valid_in_year",
     ])
     expect(result[3].warnings).toEqual(["invalid_cultivation"])
+  })
+
+  it("should fill in missing harvest parameters with the defaults of the catalogue", async () => {
+    const steps = [
+      farm(),
+      field(),
+      cultivation(),
+      harvest({ properties: { b_lu_yield: null, b_lu_cp: 180 } as never }),
+    ]
+
+    const result = await revalidateImportSteps(fdm, principal_id, steps)
+
+    const defaults = getDefaultsForHarvestParameters(
+      "nl_265",
+      await getCultivationsFromCatalogues(fdm, ["brp"]),
+    )
+    expect(defaults).toHaveProperty("b_lu_yield", expect.any(Number))
+    expect(result[3]).toEqual({
+      ...steps[3],
+      arguments: { ...steps[3].arguments, properties: { ...defaults, b_lu_cp: 180 } },
+    })
+  })
+
+  it("should not fill in the harvest parameters of a harvest that won't be imported", async () => {
+    const steps = [
+      farm(),
+      field(),
+      cultivation({ b_lu_catalogue: "nl_0" }),
+      harvest({ properties: { b_lu_yield: null } as never }),
+    ]
+
+    const result = await revalidateImportSteps(fdm, principal_id, steps)
+
+    expect((result[3] as StepOf<"addHarvest">).arguments.properties).toEqual({ b_lu_yield: null })
   })
 
   it("should flag measures that conflict according to the catalogue", async () => {

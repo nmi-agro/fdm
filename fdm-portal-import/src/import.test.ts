@@ -1,8 +1,6 @@
 import {
   type FdmType,
   getCultivations,
-  getCultivationsFromCatalogues,
-  getDefaultsForHarvestParameters,
   getEnabledAnimalCategoryCatalogues,
   getEnabledCultivationCatalogues,
   getEnabledFertilizerCatalogues,
@@ -179,27 +177,6 @@ describe("runImportSteps: harvests", () => {
 
     const [lu] = await cultivationsOf(result.b_id_farms[0])
     expect(await getHarvests(fdm, principal_id, lu.b_lu)).toHaveLength(2)
-  })
-
-  it("should fill in missing harvest parameters with the defaults of the catalogue", async () => {
-    const result = await runImportSteps(fdm, principal_id, [
-      farm(),
-      field(),
-      cultivation(),
-      harvestStep({ properties: { b_lu_yield: null, b_lu_cp: 180 } as never }),
-    ])
-
-    const defaults = getDefaultsForHarvestParameters(
-      "nl_265",
-      await getCultivationsFromCatalogues(fdm, ["brp"]),
-    )
-    expect(defaults).toHaveProperty("b_lu_yield", expect.any(Number))
-    const [lu] = await cultivationsOf(result.b_id_farms[0])
-    const [harvest] = await getHarvests(fdm, principal_id, lu.b_lu)
-    expect(harvest.harvestable.harvestable_analyses[0]).toMatchObject({
-      ...defaults,
-      b_lu_cp: 180,
-    })
   })
 
   it("should abort and roll back when fdm-core rejects the harvest", async () => {

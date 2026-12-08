@@ -4,6 +4,7 @@ import {
   fromKgPerHa,
   getAnimalCategoriesFromCatalogues,
   getCultivationsFromCatalogues,
+  getDefaultsForHarvestParameters,
   getMeasuresFromCatalogue,
   P_APP_AMOUNT_MAX,
   toKgPerHa,
@@ -410,6 +411,73 @@ export function validateImportedHarvests(
 }
 
 /**
+ * Fills in the harvest parameters that a harvest leaves `null` with the defaults of its
+ * cultivation in the catalogue, as fdm-core's `getDefaultsForHarvestParameters` derives them from
+ * the catalogue's yield and dry matter content. A parameter that the harvest has is kept.
+ *
+ * Only harvests that are not invalid and whose cultivation comes earlier in the steps, is not
+ * invalid and has a catalogue code in the catalogue are filled in; the others are left as they
+ * are. The status and warnings of a harvest don't change: the defaults are what fdm-app also
+ * proposes for a new harvest. Run {@link validateImportStepLinkage} and
+ * {@link validateImportedCultivations} first, so harvests that won't be imported are skipped.
+ *
+ * @param steps - Steps to fill in.
+ * @param catalogue - Cultivation catalogue entries (the `brp` catalogue).
+ * @returns The steps, with the harvests that got a default replaced by filled-in copies.
+ */
+export function fillImportedHarvestDefaults(
+  steps: ImportFarmStep[],
+  catalogue: Parameters<typeof getDefaultsForHarvestParameters>[1],
+): ImportFarmStep[] {
+  const known = new Set(catalogue.map((entry) => entry.b_lu_catalogue))
+  // Catalogue code of each cultivation that is not invalid, by its id.
+  const codes = new Map<string, string>()
+  // Default harvest parameters per catalogue code, computed once per code.
+  const defaultsByCode = new Map<string, Record<string, number>>()
+
+  return steps.map((step) => {
+    if (step.status === "invalid") return step
+
+    if (step.functionName === "addCultivation") {
+      const { b_lu_id_source, b_lu_catalogue } = step.arguments
+      if (b_lu_catalogue !== null && known.has(b_lu_catalogue)) {
+        codes.set(b_lu_id_source, b_lu_catalogue)
+      }
+      return step
+    }
+    if (step.functionName !== "addHarvest") return step
+
+    const code =
+      step.arguments.b_lu_id_source === null ? undefined : codes.get(step.arguments.b_lu_id_source)
+    if (code === undefined) return step
+
+    let defaults = defaultsByCode.get(code)
+    if (!defaults) {
+      defaults = getDefaultsForHarvestParameters(code, catalogue) as Record<string, number>
+      defaultsByCode.set(code, defaults)
+    }
+
+    const properties: Record<string, number | null> = { ...step.arguments.properties }
+    let filled = false
+    for (const [parameter, value] of Object.entries(defaults)) {
+      if (properties[parameter] == null && value != null) {
+        properties[parameter] = value
+        filled = true
+      }
+    }
+    if (!filled) return step
+
+    return {
+      ...step,
+      arguments: {
+        ...step.arguments,
+        properties: properties as StepOf<"addHarvest">["arguments"]["properties"],
+      },
+    }
+  })
+}
+
+/**
  * Validates that each fertilizer exists in the catalogue and the displayed application amount,
  * when converted to kg/ha, is at most 100000 kg/ha (the maximum that fdm-core accepts) and
  * greater than 0.
@@ -649,7 +717,8 @@ async function getImportFertilizerCatalogue(
 /**
  * Validates the steps of an export against the FDM catalogues, and the links between the steps.
  * Nothing is thrown for invalid data: the steps are marked `invalid` or `corrected`, with a
- * warning, so the user can review them.
+ * warning, so the user can review them. A harvest parameter that a harvest leaves `null` gets the
+ * default of its cultivation in the `brp` catalogue (see {@link fillImportedHarvestDefaults}).
  *
  * The fertilizers are checked against the whole `baat` catalogue, which the import enables on the
  * new farm, also when the principal has no farm with that catalogue yet. Only the fields that the
@@ -685,8 +754,11 @@ export async function revalidateImportSteps(
     result = validateImportedHerds(result, animalCategories)
     result = validateImportedSoilAnalyses(result)
 
-    // Last, so that a parent that was invalidated above invalidates its children.
-    return validateImportStepLinkage(result)
+    // So that a parent that was invalidated above invalidates its children.
+    result = validateImportStepLinkage(result)
+
+    // Last, so only the harvests that will be imported get the defaults.
+    return fillImportedHarvestDefaults(result, cultivations)
   } catch (err) {
     throw handleError(err, "Exception for revalidateImportSteps")
   }
