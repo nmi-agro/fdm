@@ -1,9 +1,9 @@
 import {
   type FdmType,
-  fdmSchema,
   fromKgPerHa,
   getAnimalCategoriesFromCatalogues,
   getCultivationsFromCatalogues,
+  getFertilizersFromPublicCatalogues,
   getMeasuresFromCatalogue,
   P_APP_AMOUNT_MAX,
   toKgPerHa,
@@ -614,46 +614,13 @@ export function validateImportedSoilAnalyses(steps: ImportFarmStep[]): ImportFar
   })
 }
 
-/** Fertilizer catalogue that the import enables on the new farm. */
-const IMPORT_FERTILIZER_CATALOGUE = "baat"
-
-/**
- * Reads the fertilizers of the catalogue that the import enables on the new farm, with only the
- * fields that {@link validateImportedFertilizerApplications} needs. The getters of fdm-core only
- * return catalogues that are enabled on an existing farm of the principal, and the farm of the
- * import doesn't exist yet.
- */
-async function getImportFertilizerCatalogue(
-  fdm: FdmType,
-): Promise<ImportCatalogues["fertilizers"]> {
-  const { fertilizersCatalogue } = fdmSchema
-  const rows = await fdm
-    .select({
-      p_id_catalogue: fertilizersCatalogue.p_id_catalogue,
-      p_source: fertilizersCatalogue.p_source,
-      p_app_amount_unit: fertilizersCatalogue.p_app_amount_unit,
-      p_density: fertilizersCatalogue.p_density,
-    })
-    .from(fertilizersCatalogue)
-  return rows
-    .filter((row) => row.p_source === IMPORT_FERTILIZER_CATALOGUE)
-    .map(({ p_id_catalogue, p_app_amount_unit, p_density }) => ({
-      p_id_catalogue,
-      // The column is an enum of these units.
-      p_app_amount_unit:
-        p_app_amount_unit as ImportCatalogues["fertilizers"][number]["p_app_amount_unit"],
-      p_density,
-    }))
-}
-
 /**
  * Validates the steps of an export against the FDM catalogues, and the links between the steps.
  * Nothing is thrown for invalid data: the steps are marked `invalid` or `corrected`, with a
  * warning, so the user can review them.
  *
  * The fertilizers are checked against the whole `baat` catalogue, which the import enables on the
- * new farm, also when the principal has no farm with that catalogue yet. Only the fields that the
- * check needs are read from it.
+ * new farm, also when the principal has no farm with that catalogue yet.
  *
  * @param fdm - The FDM instance providing the connection to the database. The instance can be created with
  * {@link createFdmServer} of fdm-core.
@@ -670,7 +637,8 @@ export async function revalidateImportSteps(
   try {
     const [cultivations, fertilizers, measures, animalCategories] = await Promise.all([
       getCultivationsFromCatalogues(fdm, ["brp"]),
-      getImportFertilizerCatalogue(fdm),
+      // The import enables this catalogue on the new farm, which doesn't exist yet.
+      getFertilizersFromPublicCatalogues(fdm, ["baat"]),
       getMeasuresFromCatalogue(fdm),
       getAnimalCategoriesFromCatalogues(fdm, ["rvo"]),
     ])

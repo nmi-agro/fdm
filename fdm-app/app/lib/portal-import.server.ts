@@ -1,9 +1,30 @@
 import { addSoilAnalysis, type FdmType, getFarm, getFields } from "@nmi-agro/fdm-core"
 import * as service from "@nmi-agro/fdm-portal-import"
+import { data } from "react-router"
 import { getNmiApiKey, getSoilParameterEstimatesForGeometry } from "~/integrations/nmi.server"
+import { serverConfig } from "./config.server"
 import { handleActionError, handleLoaderError } from "./error"
 
 const TIMEOUT_MS = 30000
+
+/**
+ * Whether the farm import from the NMI Portal is available in this environment.
+ *
+ * @returns True when `LEGACY_SERVICE_BASE_URL` is set.
+ */
+export function isPortalImportConfigured(): boolean {
+  return serverConfig.integrations.portal_import !== undefined
+}
+
+/**
+ * Throws a 404 response when the farm import from the NMI Portal is not configured, so its routes
+ * don't exist in that environment.
+ */
+export function assertPortalImportConfigured() {
+  if (!isPortalImportConfigured()) {
+    throw data("Pagina niet gevonden", { status: 404, statusText: "Not Found" })
+  }
+}
 
 function getErrorMessage(err: unknown) {
   if (err instanceof Error) {
@@ -120,8 +141,26 @@ function countFieldsNeedingEstimates(steps: service.ImportFarmStep[], hasApiKey:
 }
 
 /**
+ * Records at the NMI Portal that the user's legacy farm was imported into the given farm, so it is
+ * not offered for import again. The import is already committed then, so a failure is reported
+ * but not thrown.
+ */
+async function claimImportedFarm(fdm: FdmType, principal_id: string, b_id_farm: string) {
+  try {
+    await service.claimLegacyFarmOfUser(fdm, principal_id, b_id_farm, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+  } catch (err) {
+    // Expected when the user chose to import a duplicate: the first farm keeps the claim.
+    if (err instanceof service.ClaimConflictError) return
+    void handleActionError(err)
+  }
+}
+
+/**
  * Runs the imported steps.
  *
+ * After the import, the legacy farm is claimed for the new farm, so it is not offered again.
  * NMI BodemSchat estimates are added to the fields without an NMI soil analysis. Each can
  * fail; the other fields still get their estimates then.
  *
@@ -150,6 +189,8 @@ export async function runImportSteps(
         onProgress?.({ phase: "import", completed, total: total + expectedEstimates }),
     )
     const importTotal = analysis.results.filter((r) => r.reason !== "invalid").length
+
+    await claimImportedFarm(fdm, principal_id, analysis.b_id_farms[0])
 
     const fieldSourceIdToIdMap = new Map<string, string>()
     for (const result of analysis.results) {

@@ -75,7 +75,7 @@ export async function importLegacyFarmOfUser(
 async function importLegacyFarm(email: string, principal_id: string, options: ImportFarmOptions) {
   const response = await legacyExportServiceClient.request(
     endpoint("/farms/export"),
-    authorized({
+    await authorized({
       method: "POST",
       headers: {
         "Content-Type": "application/json",

@@ -3,7 +3,7 @@ title: Een bedrijf aanmaken
 description: Zet stap voor stap een bedrijf op, haal je percelen op via RVO en eHerkenning, een shapefile of de kaart, en upload je bodemanalyses.
 section: Aan de slag
 order: 3
-updated: 2026-12-01
+updated: 2026-12-08
 inApp:
   - Mijn bedrijven
   - Nieuw bedrijf
@@ -46,6 +46,16 @@ Voor je percelen kies je in stap 2 een van deze drie manieren:
 - [Aanklikken op de kaart](#kaart): je hoeft alleen te weten waar je percelen liggen. Handig om snel te beginnen of als je maar een paar percelen hebt.
 
 Heb je labrapporten van je bodemanalyses als PDF? Houd die ook bij de hand: in stap 3 upload je ze in één keer voor al je percelen.
+
+## Je bedrijf importeren uit NMI Portal {#nmi-portal}
+
+Werkte je al met NMI Portal? Dan hoef je je bedrijf niet opnieuw in te voeren. Klik op **Importeer uit NMI Portal**: op **Mijn bedrijven** als je nog geen bedrijven hebt, of rechts op de pagina van **Nieuw bedrijf**. Zie je de knop niet, dan is importeren uit NMI Portal hier niet beschikbaar.
+
+1. {{appName}} zoekt het bedrijf dat in NMI Portal bij je e-mailadres hoort. Je ziet de naam van het bedrijf en hoeveel percelen het heeft.
+2. Klik op **Doorgaan met importeren**. {{appName}} neemt je percelen, gewassen, oogsten, bemestingen, maatregelen en bodemanalyses over. Bij een groot bedrijf duurt dat enkele minuten; houd de pagina open tot het klaar is.
+3. Daarna kom je bij de percelen van je nieuwe bedrijf. Controleer ze zoals in [stap 3](#percelen-controleren).
+
+Een bedrijf kun je één keer importeren. Vindt {{appName}} geen bedrijf bij je e-mailadres, of heb je het al geïmporteerd? Log dan in met het e-mailadres dat je in NMI Portal gebruikte, of klik op **Naar ondersteuning**: het bericht aan de helpdesk staat dan al klaar.
 
 ## Stap 1: Bedrijfsgegevens {#stappen}
 

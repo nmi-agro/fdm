@@ -21,6 +21,12 @@ import {
 } from "~/components/ui/empty"
 import { Progress } from "~/components/ui/progress"
 import { Spinner } from "~/components/ui/spinner"
+import { assertPortalImportConfigured } from "~/lib/portal-import.server"
+
+export function loader() {
+  assertPortalImportConfigured()
+  return null
+}
 
 type ImportState =
   | { status: "export" }

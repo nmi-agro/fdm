@@ -65,6 +65,10 @@ export interface ServerConfig {
       api_key: string
       base_url: string
     }
+    /** Farm import from the NMI Portal. Absent when `LEGACY_SERVICE_BASE_URL` is not set. */
+    portal_import?: {
+      base_url: string
+    }
   }
   analytics: {
     sentry?: {

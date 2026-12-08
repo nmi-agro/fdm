@@ -10,6 +10,7 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  Import,
   Layers,
   LifeBuoy,
   MapIcon,
@@ -55,6 +56,7 @@ import { getTimeBasedGreeting } from "~/lib/greetings"
 import { MANUAL_EVENTS } from "~/lib/manual/analytics"
 import { getHelpHref } from "~/lib/manual/help-targets"
 import { parseOrganizationMetadata } from "~/lib/organization-helpers"
+import { isPortalImportConfigured } from "~/lib/portal-import.server"
 import { AccessFormSchema } from "~/lib/schemas/access.schema"
 import { useCalendarStore } from "~/store/calendar"
 
@@ -206,6 +208,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       greeting: getTimeBasedGreeting(),
       pendingInvitations: pendingInvitations,
       pendingOrganizationInvitations: pendingOrganizationInvitations,
+      isPortalImportConfigured: isPortalImportConfigured(),
     }
   } catch (error) {
     throw handleLoaderError(error)
@@ -305,6 +308,29 @@ function ManualStartNote() {
   )
 }
 
+/** Offers users of NMI Portal to bring their farm along instead of starting from scratch. */
+function PortalImportNote({ calendar }: { calendar: string }) {
+  return (
+    <div className="bg-muted/50 flex w-full flex-col items-start gap-4 rounded-xl border p-5 text-left sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3">
+        <Import className="text-primary mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+        <div className="space-y-1">
+          <p className="font-semibold">Werkte u al met NMI Portal?</p>
+          <p className="text-muted-foreground text-sm">
+            Neem uw bedrijf mee, met percelen, gewassen, bemestingen en bodemanalyses.
+          </p>
+        </div>
+      </div>
+      <NavLink
+        to={`/farm/create/${calendar}/import-from-portal`}
+        className={buttonVariants({ variant: "outline", className: "shrink-0" })}
+      >
+        Importeer uit NMI Portal
+      </NavLink>
+    </div>
+  )
+}
+
 function SupportNote() {
   return (
     <div className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm">
@@ -383,6 +409,9 @@ export default function AppIndex() {
                   </div>
                 </div>
               )}
+
+              {/* Above the cards, so users coming from NMI Portal see it without scrolling. */}
+              {loaderData.isPortalImportConfigured && <PortalImportNote calendar={calendar} />}
 
               <div className="grid w-full gap-6 sm:grid-cols-2">
                 <Card className="group hover:border-primary/50 relative flex flex-col overflow-hidden border transition-all hover:shadow-md">

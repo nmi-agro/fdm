@@ -4,6 +4,7 @@ import { getSession } from "~/lib/auth.server"
 import { handleActionError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import {
+  assertPortalImportConfigured,
   autofixImportFarmSteps,
   importLegacyFarmOfUser,
   runImportSteps,
@@ -21,6 +22,7 @@ const GENERIC_ERROR = "Het importeren is mislukt. Probeer het later opnieuw."
  * When the user leaves the page, the stream closes but the import still runs to its end.
  */
 export async function action({ request }: ActionFunctionArgs) {
+  assertPortalImportConfigured()
   const session = await getSession(request)
 
   const encoder = new TextEncoder()

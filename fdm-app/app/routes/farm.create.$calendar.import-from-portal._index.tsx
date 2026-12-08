@@ -10,13 +10,14 @@ import {
   buildPortalImportSupportMessage,
   PORTAL_IMPORT_SUPPORT_INTENTS,
 } from "~/lib/portal-import-support"
-import { lookupLegacyFarmOfUser } from "~/lib/portal-import.server"
+import { assertPortalImportConfigured, lookupLegacyFarmOfUser } from "~/lib/portal-import.server"
 import { Route } from "./+types/farm.create.$calendar.import-from-portal._index"
 
 const IntentSchema = z.enum(PORTAL_IMPORT_SUPPORT_INTENTS)
 
 export async function loader({ params, request }: Route.LoaderArgs) {
   try {
+    assertPortalImportConfigured()
     const session = await getSession(request)
 
     const resultPromise = lookupLegacyFarmOfUser(fdm, session.principal_id)
@@ -33,6 +34,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 /** Sends the user to a new support ticket with a message that fits the reason they chose. */
 export async function action({ request }: Route.ActionArgs) {
   try {
+    assertPortalImportConfigured()
     const session = await getSession(request)
     const formData = await request.formData()
     const intent = IntentSchema.safeParse(formData.get("intent"))

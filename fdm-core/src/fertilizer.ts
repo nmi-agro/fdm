@@ -124,16 +124,69 @@ export async function getFertilizersFromCatalogues(
         asc(schema.fertilizersCatalogue.p_name_nl),
       )
 
-    return fertilizersCatalogue.map((result) => ({
-      ...result,
-      p_app_method_options: result.p_app_method_options as ApplicationMethods[] | null,
-      p_app_amount_unit: result.p_app_amount_unit as AppAmountUnit,
-      p_type: deriveFertilizerType(result),
-    }))
+    return fertilizersCatalogue.map(toFertilizerCatalogue)
   } catch (err) {
     throw handleError(err, "Exception for getFertilizersFromCatalogues", {
       catalogueIds,
     })
+  }
+}
+
+/** The fertilizer catalogues that are the same for everyone. Other catalogues belong to a farm. */
+export const PUBLIC_FERTILIZER_CATALOGUES = ["srm", "baat"] as const
+
+/** Source ID of a fertilizer catalogue that is the same for everyone. */
+export type PublicFertilizerCatalogueId = (typeof PUBLIC_FERTILIZER_CATALOGUES)[number]
+
+/**
+ * Retrieves all fertilizers from the given public catalogues, whether or not they are enabled on a
+ * farm. Use it to check fertilizers for a farm that doesn't exist yet, such as during an import.
+ *
+ * No permission checks are performed: the public catalogues are reference data. The catalogues of a
+ * farm, which hold its own fertilizers, can't be read with this function; other source IDs are
+ * ignored.
+ *
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param catalogueIds Public catalogue source IDs to retrieve fertilizers from, such as "baat" or "srm".
+ * @returns A Promise that resolves with a flat array of fertilizer catalogue entries across all given catalogues.
+ * @alpha
+ */
+export async function getFertilizersFromPublicCatalogues(
+  fdm: FdmType,
+  catalogueIds: PublicFertilizerCatalogueId[],
+): Promise<FertilizerCatalogue[]> {
+  try {
+    const publicCatalogueIds = catalogueIds.filter((id) =>
+      (PUBLIC_FERTILIZER_CATALOGUES as readonly string[]).includes(id),
+    )
+    if (publicCatalogueIds.length === 0) {
+      return []
+    }
+
+    const fertilizersCatalogue: schema.fertilizersCatalogueTypeSelect[] = await fdm
+      .select()
+      .from(schema.fertilizersCatalogue)
+      .where(inArray(schema.fertilizersCatalogue.p_source, publicCatalogueIds))
+      .orderBy(
+        asc(schema.fertilizersCatalogue.p_source),
+        asc(schema.fertilizersCatalogue.p_name_nl),
+      )
+
+    return fertilizersCatalogue.map(toFertilizerCatalogue)
+  } catch (err) {
+    throw handleError(err, "Exception for getFertilizersFromPublicCatalogues", {
+      catalogueIds,
+    })
+  }
+}
+
+/** Converts a row of the fertilizer catalogue table to a catalogue entry. */
+function toFertilizerCatalogue(result: schema.fertilizersCatalogueTypeSelect): FertilizerCatalogue {
+  return {
+    ...result,
+    p_app_method_options: result.p_app_method_options as ApplicationMethods[] | null,
+    p_app_amount_unit: result.p_app_amount_unit as AppAmountUnit,
+    p_type: deriveFertilizerType(result),
   }
 }
 

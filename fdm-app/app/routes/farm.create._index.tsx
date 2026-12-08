@@ -12,7 +12,7 @@ import {
   getFertilizersFromCatalogue,
   setGrazingIntention,
 } from "@nmi-agro/fdm-core"
-import { ArrowRight, Pencil } from "lucide-react"
+import { ArrowRight, Import, Pencil } from "lucide-react"
 import { useEffect, useState } from "react"
 import {
   Controller,
@@ -21,7 +21,7 @@ import {
   type FieldValues,
   type Resolver,
 } from "react-hook-form"
-import { Form, useLoaderData } from "react-router"
+import { Form, NavLink, useLoaderData } from "react-router"
 import { RemixFormProvider, useRemixForm } from "remix-hook-form"
 import { redirectWithSuccess } from "remix-toast"
 import validator from "validator"
@@ -38,7 +38,7 @@ import { Header } from "~/components/blocks/header/base"
 import { HeaderFarmCreate } from "~/components/blocks/header/create-farm"
 import { DatePicker } from "~/components/custom/date-picker-v2"
 import { PageContainer } from "~/components/custom/page-container"
-import { Button } from "~/components/ui/button"
+import { Button, buttonVariants } from "~/components/ui/button"
 import {
   Card,
   CardContent,
@@ -66,6 +66,7 @@ import { clientConfig } from "~/lib/config"
 import { handleActionError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
+import { isPortalImportConfigured } from "~/lib/portal-import.server"
 import { getCalendarSelection } from "../lib/calendar"
 
 const { isPostalCode } = validator
@@ -167,6 +168,7 @@ export async function loader() {
     year: new Date().getFullYear(),
     yearSelection: yearSelection,
     isKvkConfigured: isKvkConfigured(),
+    isPortalImportConfigured: isPortalImportConfigured(),
   }
 }
 
@@ -176,7 +178,8 @@ export async function loader() {
  * @returns The JSX element representing the add farm page.
  */
 export default function AddFarmPage() {
-  const { year, yearSelection, isKvkConfigured } = useLoaderData<typeof loader>()
+  const { year, yearSelection, isKvkConfigured, isPortalImportConfigured } =
+    useLoaderData<typeof loader>()
 
   // Without KvK the whole form is shown at once; with KvK the user starts by looking up the KvK number
   const [step, setStep] = useState<"kvk" | "details">(isKvkConfigured ? "kvk" : "details")
@@ -693,6 +696,26 @@ export default function AddFarmPage() {
 
           {/* Right Column: Help & Info */}
           <div className="space-y-6">
+            {isPortalImportConfigured && (
+              <div className="bg-card text-card-foreground space-y-4 rounded-lg border p-6 shadow-sm">
+                <div className="space-y-1.5">
+                  <h3 className="flex items-center gap-2 leading-none font-semibold tracking-tight">
+                    <Import className="text-primary h-4 w-4" aria-hidden="true" />
+                    Al een bedrijf in NMI Portal?
+                  </h3>
+                  <p className="text-muted-foreground text-sm">
+                    Importeer het in één keer, met percelen, gewassen, bemestingen en bodemanalyses.
+                  </p>
+                </div>
+                <NavLink
+                  to={`/farm/create/${year}/import-from-portal`}
+                  className={buttonVariants({ variant: "outline", className: "w-full" })}
+                >
+                  Importeer uit NMI Portal
+                </NavLink>
+              </div>
+            )}
+
             <div className="bg-card text-card-foreground rounded-lg border shadow-sm">
               <div className="flex flex-col space-y-1.5 p-6">
                 <h3 className="leading-none font-semibold tracking-tight">
