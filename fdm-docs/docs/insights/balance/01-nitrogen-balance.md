@@ -308,7 +308,7 @@ Like the ammonia emission, the N₂O emission is subtracted in the balance, and 
 
 **CO₂-equivalent:** `CO2-eq (kg CO2-eq / ha) = |N2O-N (kg N / ha)| * 44 / 28 * 265`, with a global warming potential of 265 for N₂O (IPCC AR5), as used by NEMA. The CO₂-equivalent is reported as a positive value.
 
-The N₂O emission from the excreta of grazing animals (`nitrous_oxide.grazing`) is described in Section 3.4; it is part of the total N₂O emission and of the CO₂-equivalent.
+The N₂O emission from the excreta of grazing animals (`nitrous_oxide.grazing`) is described in Section 3.4; it is part of the total N₂O emission and of the CO₂-equivalent. Its emission factors come from the same NEMA table as those for manure above (WOT-technical report 283, table 2.7, "weidemest"): 0.06 on peat and 0.025 on mineral soils, for grassland.
 
 The indirect N₂O emission (formed outside the field from the ammonia volatilised and the nitrate leached from it) is not calculated. The emission factors are national averages; differences between types of mineral fertilizer, inhibitors and the timing of application are not taken into account.
 
