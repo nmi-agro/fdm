@@ -75,7 +75,7 @@ De richtwaarden die {{appName}} invult, kun je per keer aanpassen:
 Aannames:
 
 - Alle gras in het aanbod wordt opgegeten. Gras dat achterblijft bij uitscharen is niet afgetrokken; vul een lager aanbod in als je daarmee wilt rekenen.
-- De grasopname per weide-uur is een landelijk gemiddelde, inclusief koeien die op stal worden bijgevoerd. Het CBS rekent voor dag en nacht weiden 16 uur per dag, dus ook bij 24 uur weiden telt de grasopname 16 uur: 12 kg ds per dag. De balansen tellen dezelfde uren. Neemt een koe op jouw bedrijf meer gras op, vul dan een hogere grasopname in; in het voorbeeld van Nieuw Nederlands Weiden is dat 13,3 kg ds per dag bij een groei van 80 kg ds/ha per dag.
+- De grasopname per weide-uur is een landelijk gemiddelde, inclusief koeien die op stal worden bijgevoerd. {{appName}} gebruikt dezelfde waarde in de beweidingsplanner en in de balansen, zodat een geplande en een vastgelegde beweiding dezelfde grasopname geven, en de grasopname uit dezelfde CBS-cijfers komt als de mest per weide-uur. In de bronnen loopt de grasopname per uur uiteen: het CBS komt in 2025 per regio op 0,47 (zuidoost) tot 0,99 kg ds (noordwest); de KringloopWijzer rekent 1 kg ds per uur voor de eerste 2 uur en 0,75 kg ds voor elk volgend uur, tot 20 uur per dag; de vuistregel van 1 kg ds per weide-uur geldt voor gras alleen bij een ruim grasaanbod; in de praktijk is 0,5 tot 1 kg ds per uur gangbaar. Het CBS rekent voor dag en nacht weiden 16 uur per dag, dus ook bij 24 uur weiden telt de grasopname 16 uur: 12 kg ds per dag. De balansen tellen dezelfde uren. Neemt een koe op jouw bedrijf meer gras op, vul dan een hogere grasopname in; in het voorbeeld van Nieuw Nederlands Weiden is dat 13,3 kg ds per dag bij een groei van 80 kg ds/ha per dag.
 
 Een nieuwe strook sluit aan op de stroken die de afgelopen 28 dagen op het perceel zijn beweid. Het Handboek adviseert een perceel na maximaal 28 groeidagen weer in te scharen (§3.9.2); een strook die langer geleden is beweid, is weer vrij.
 
@@ -101,3 +101,7 @@ De standaard van 8 weide-uren per dag is een aanname voor beperkt weiden; pas he
 - [Handboek Melkveehouderij 2023-2024, hoofdstuk 3 Grasland en voedergewassen](https://backend.wur.nl/sites/default/files/2025-10/Handboek_Melkveehouderij-H3-NL-2023.pdf), Wageningen Livestock Research: §3.9 Grasgroei en §3.10 Graslandgebruik.
 - [Nieuw Nederlands Weiden: eenvoudig, goed weiden](https://www.stichtingweidegang.nl/images/downloads/Nieuw_Nederlands_Weiden_Eenvoudig_goed_weiden.pdf), Stichting Weidegang.
 - [Graslandbeheer en beweidingssystemen](https://wiki.groenkennisnet.nl/space/BB/11862027/4.1.1+Graslandbeheer+en+beweidingssystemen), Groen Kennisnet.
+- [Dierlijke mest en mineralen 2025, hoofdstuk 3 Rekenmethodiek graasdieren](https://www.cbs.nl/nl-nl/longread/rapportages/2026/dierlijke-mest-en-mineralen-2025/3-rekenmethodiek-graasdieren), CBS: tabellen 3.3.2 en 3.3.3.
+- [Rekenregels van de KringloopWijzer 2025](https://edepot.wur.nl/699060), Wageningen Livestock Research.
+- [Weiden of opstallen](https://edepot.wur.nl/28664), Wageningen Livestock Research.
+- [Kringlooplandbouw en diergezondheid en dierenwelzijn in de melkveehouderij](https://www.knmvd.nl/kringlooplandbouw-en-diergezondheid-en-dierenwelzijn-in-de-melkveehouderij/), KNMvD.
