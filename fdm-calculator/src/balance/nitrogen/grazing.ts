@@ -118,6 +118,6 @@ export function calculateNitrogenGrazing(
     ammonia: term("ammoniaN", -1),
     nitrousOxide: term("nitrousOxideN", -1),
     // N balance: the missing P content of the grass is not relevant
-    info: toGrazingBalanceInfo(result, ["n_content_missing"], true),
+    info: toGrazingBalanceInfo(result, ["n_content_missing"]),
   }
 }

@@ -40,22 +40,21 @@ export function toGrazingBalanceTerm(
 
 /**
  * The information of a grazing result that matters for one balance: the flags are limited to
- * `flagCodes`, and the grass-check warnings are left out when `withGrassCheck` is `false`.
+ * `flagCodes`. The grass-check warnings matter for every balance: an overestimated number of animals,
+ * hours or area also overestimates the excreta.
  *
  * @param result - The result of {@link calculateGrazingTerms}.
  * @param flagCodes - The flags that matter for the balance.
- * @param withGrassCheck - Whether the grass-check warnings matter for the balance.
  * @returns The grazing information of the field.
  */
 export function toGrazingBalanceInfo(
   result: GrazingTermsResult,
   flagCodes: GrazingFlagCode[],
-  withGrassCheck: boolean,
 ): GrazingBalanceInfo {
   return {
     incompleteRecords: result.incompleteRecords,
     flags: result.flags.filter((flag) => flagCodes.includes(flag.code)),
-    grassCheckWarnings: withGrassCheck ? result.grassCheckWarnings : [],
+    grassCheckWarnings: result.grassCheckWarnings,
     defaultsUsed: result.defaultsUsed,
   }
 }
