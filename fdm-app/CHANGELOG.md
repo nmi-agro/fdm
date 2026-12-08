@@ -1,5 +1,11 @@
 # Changelog fdm-app
 
+## 0.42.7
+
+### Patch Changes
+
+- [#1051](https://github.com/nmi-agro/fdm/pull/1051) [`71572a0`](https://github.com/nmi-agro/fdm/commit/71572a0039a680f35601472877ab810ce1013d1a) Thanks [@SvenVw](https://github.com/SvenVw)! - The Docker image now installs the pnpm version pinned in `packageManager` instead of the latest release.
+
 ## 0.42.6
 
 ### Patch Changes
