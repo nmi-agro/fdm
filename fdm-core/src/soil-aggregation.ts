@@ -18,10 +18,12 @@ export const SOIL_ZONE_COVERED_FRACTION = 0.9
 export const SOIL_ZONE_MIN_COVERAGE = 0.95
 
 /**
- * Maximum number of calendar months between the newest zone analysis and the other zone analyses
- * that are combined with it.
+ * Maximum number of calendar years between the newest zone analysis with a value for a parameter
+ * and the other zone analyses that are combined with it, so that zones sampled in different years
+ * together describe the field. The span counts back from that newest analysis, not from the current
+ * date or a norm year; it does not check whether an analysis is still valid.
  */
-export const SOIL_ZONE_MAX_DATE_SPAN_MONTHS = 1
+export const SOIL_ZONE_MAX_DATE_SPAN_YEARS = 4
 
 /**
  * Soil parameters that are categorical. Across zones they take the value with the largest area.
@@ -78,12 +80,12 @@ function toCalendarDate(date: Date): string {
 }
 
 /**
- * Returns the calendar date (`YYYY-MM-DD`, Europe/Amsterdam) a number of months before `date`.
- * The day is clamped to the last day of the target month.
+ * Returns the calendar date (`YYYY-MM-DD`, Europe/Amsterdam) a number of years before `date`.
+ * 29 February becomes 28 February when the target year is not a leap year.
  */
-function subtractCalendarMonths(date: Date, months: number): string {
+function subtractCalendarYears(date: Date, years: number): string {
   const [year, month, day] = toCalendarDate(date).split("-").map(Number)
-  const target = new Date(Date.UTC(year, month - 1 - months, 1))
+  const target = new Date(Date.UTC(year - years, month - 1, 1))
   const lastDay = new Date(
     Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
   ).getUTCDate()
@@ -97,9 +99,11 @@ function subtractCalendarMonths(date: Date, months: number): string {
  * - The newest analysis with a value decides. Without a zone it is the only contributor.
  * - With a zone, only zone analyses are combined: from newest to oldest, until the first
  *   analysis without a zone or the first analysis sampled more than
- *   {@link SOIL_ZONE_MAX_DATE_SPAN_MONTHS} month before the newest one.
+ *   {@link SOIL_ZONE_MAX_DATE_SPAN_YEARS} years before the newest one. Zones sampled in different
+ *   years are thus combined, as long as they fall within this span.
  * - An older zone is dropped when at least {@link SOIL_ZONE_COVERED_FRACTION} of it lies within a
- *   newer, selected zone. Within one zone this keeps the newest value.
+ *   newer, selected zone. Within one zone this keeps the newest value, also when the zone was
+ *   sampled in several years.
  *
  * @param parameter - The soil parameter.
  * @param analyses - The analyses of the field, ordered by `b_sampling_date` descending (nulls last).
@@ -116,10 +120,7 @@ export function selectContributingAnalyses(
   if (!newest) return []
   if (!newest.has_zone || !areas || !newest.b_sampling_date) return [newest]
 
-  const earliestDate = subtractCalendarMonths(
-    newest.b_sampling_date,
-    SOIL_ZONE_MAX_DATE_SPAN_MONTHS,
-  )
+  const earliestDate = subtractCalendarYears(newest.b_sampling_date, SOIL_ZONE_MAX_DATE_SPAN_YEARS)
 
   const selected: AggregationAnalysis[] = [newest]
   for (const candidate of candidates.slice(1)) {
