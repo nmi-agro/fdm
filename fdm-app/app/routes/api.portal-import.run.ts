@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs } from "react-router"
+import { revalidateImportSteps } from "@nmi-agro/fdm-portal-import"
 import type { PortalImportEvent } from "~/components/blocks/portal-import/run-import"
 import { getSession } from "~/lib/auth.server"
 import { handleActionError } from "~/lib/error"
@@ -69,7 +70,10 @@ export async function action({ request }: ActionFunctionArgs) {
           return
         }
 
-        const finalSteps = autofixImportFarmSteps(b_id_farm_source, steps)
+        const correctedSteps = await revalidateImportSteps(fdm, session.principal_id, steps)
+
+        const finalSteps = autofixImportFarmSteps(b_id_farm_source, correctedSteps)
+
         const runResult = await runImportSteps(fdm, session.principal_id, finalSteps, sendProgress)
         if (runResult.result === "error") {
           send({ type: "error", error: runResult.error })
