@@ -64,6 +64,12 @@ describe("GRAZING_DEFAULTS_BY_YEAR", () => {
     expect(Math.abs(horsesAndPonies / 1000 / 91 - 1)).toBeLessThan(0.1)
   })
 
+  it("counts at most 16 hours a day for dairy cows and 24 hours for the other groups", () => {
+    for (const [group, factors] of Object.entries(defaults2025.groups)) {
+      expect(factors.maxHoursPerDay).toBe(group === "dairy_cow" ? 16 : 24)
+    }
+  })
+
   it("gives the hours on pasture of dairy cows from the grazing systems of CBS table 3.3.3", () => {
     // 155 days × (10 % × 16 h + 57 % × 7 h)
     expect(defaults2025.groups.dairy_cow.hoursOnPasture).toBeCloseTo(866.45, 2)

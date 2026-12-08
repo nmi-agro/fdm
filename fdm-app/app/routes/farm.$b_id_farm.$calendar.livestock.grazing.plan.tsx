@@ -2,13 +2,14 @@ import type { MultiPolygon, Polygon } from "geojson"
 import {
   calculateGrazingAllocationArea,
   GRASS_INTAKE_KG_DM_PER_HOUR,
+  GRASS_INTAKE_MAX_HOURS_PER_DAY,
+  grassIntakeForGrazingHours,
   GRAZING_SYSTEMS,
   GROWTH_DURING_GRAZING_KG_DM_HA_DAY,
   type GrazingSystemKey,
   INSCHAREN_DRY_MATTER_TARGET_KG_HA,
   NNW_DAY_AND_NIGHT_HOURS,
   NNW_PLOT_AREA_HA_PER_COW,
-  NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM,
 } from "@nmi-agro/fdm-calculator/browser"
 import {
   addGrazings,
@@ -418,9 +419,7 @@ function GrazingPlanAssistent() {
   // The grass intake per hour on pasture of the balances, so the hours cap the grass intake.
   // The intake follows the grazing hours until the user enters one.
   const [grassIntakeOverride, setGrassIntakeOverride] = useState<number | null>(null)
-  const grassIntake =
-    grassIntakeOverride ??
-    Math.min(NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM, hoursPerDay * GRASS_INTAKE_KG_DM_PER_HOUR)
+  const grassIntake = grassIntakeOverride ?? grassIntakeForGrazingHours(hoursPerDay)
   const [grassOffer, setGrassOffer] = useState<number>(INSCHAREN_DRY_MATTER_TARGET_KG_HA)
 
   const selectedSystem = GRAZING_SYSTEMS[systemKey]
@@ -1223,9 +1222,10 @@ function GrazingPlanAssistent() {
                                 {GRASS_INTAKE_KG_DM_PER_HOUR.toLocaleString("nl-NL", {
                                   maximumFractionDigits: 2,
                                 })}{" "}
-                                kg ds per weide-uur, tot {NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM} kg ds per
-                                dag (landelijk kengetal voor melkkoeien van het CBS, ook gebruikt in
-                                de balansen). Grasaanbod: 1.700 kg ds/ha bij inscharen plus{" "}
+                                kg ds per weide-uur, voor ten hoogste{" "}
+                                {GRASS_INTAKE_MAX_HOURS_PER_DAY} weide-uren per dag (landelijk
+                                kengetal voor melkkoeien van het CBS, ook gebruikt in de balansen).
+                                Grasaanbod: 1.700 kg ds/ha bij inscharen plus{" "}
                                 {GROWTH_DURING_GRAZING_KG_DM_HA_DAY} kg ds/ha bijgroei per weidedag
                                 (Handboek Melkveehouderij). Pas de waarden aan voor je eigen
                                 bedrijf. Percelen zonder perceelsgrens krijgen het percentage.

@@ -20,9 +20,6 @@ import {
   GRAZING_MANURE_COEFFICIENTS_BY_GROUP,
 } from "./constants"
 
-/** Most hours on pasture that count on one day. */
-const MAX_HOURS_PER_DAY = 24
-
 const MS_PER_DAY = 86_400_000
 
 type TermKey = Exclude<keyof GrazingFieldTerms, "b_id">
@@ -96,7 +93,8 @@ function selectGrassContent(
  * pasture. Pure: it needs no database and runs in the browser.
  *
  * Per grazing and per day of the grazing inside the timeframe, with n animals on that day and h
- * hours on pasture (at most 24):
+ * hours on pasture (the recorded hours per day, at most the most hours per day of the animal group:
+ * 16 for dairy cows, as CBS counts day-and-night grazing as 16 hours; 24 for the other groups):
  *
  * - grass eaten (kg DM) = n × h × grass intake per hour
  * - N and P₂O₅ excreted = n × h × excretion per hour
@@ -181,7 +179,6 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
     const flag = (code: GrazingFlagCode) =>
       result.flags.push({ l_id_grazing: grazing.l_id_grazing, b_id: field.b_id, code })
 
-    const hours = Math.min(grazing.l_grazing_hours, MAX_HOURS_PER_DAY)
     const manure = GRAZING_MANURE_COEFFICIENTS_BY_GROUP[group]
     const nContent = selectGrassContent(field, "b_lu_n_harvestable")
     const pContent = selectGrassContent(field, "b_lu_p_harvestable")
@@ -206,6 +203,8 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
       const rates = getGrazingRatesPerHour(factors)
       yearsUsed.add(defaults.year)
 
+      // The rates per hour belong to the day length behind the WUM hours on pasture
+      const hours = Math.min(grazing.l_grazing_hours, factors.maxHoursPerDay)
       const animalHours = new Decimal(animals).times(hours)
       const intake = animalHours.times(rates.grassIntakeKgDm)
       const nExcreted = animalHours.times(rates.nExcretionG).div(1000)
