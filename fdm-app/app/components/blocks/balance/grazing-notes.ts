@@ -143,15 +143,14 @@ export function getGrazingNotes(
       })
     }
   }
-  // The grass check is about the grass eaten: not relevant for the organic matter balance
-  if (balance !== "organic-matter") {
-    for (const warning of info.grassCheckWarnings) {
-      grazingNotes.push({
-        text: `${label(warning.l_id_grazing)}: de dieren aten meer gras (${formatKg(warning.grassIntakeKgDm)} kg ds) dan er naar schatting stond (${formatKg(warning.grassOnOfferKgDm)} kg ds). Controleer het aantal dieren, de uren buiten en de beweide oppervlakte.`,
-        target: "grazing",
-        l_id_grazing: warning.l_id_grazing,
-      })
-    }
+  // The grass check matters for every balance: too many animals or hours, or too small an area,
+  // also overestimates the excreta
+  for (const warning of info.grassCheckWarnings) {
+    grazingNotes.push({
+      text: `${label(warning.l_id_grazing)}: de dieren aten meer gras (${formatKg(warning.grassIntakeKgDm)} kg ds) dan er naar schatting stond (${formatKg(warning.grassOnOfferKgDm)} kg ds). Controleer het aantal dieren, de uren buiten en de beweide oppervlakte.`,
+      target: "grazing",
+      l_id_grazing: warning.l_id_grazing,
+    })
   }
 
   // A note of the field is flagged for every grazing: show it once. Notes of grazings are kept per

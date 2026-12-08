@@ -40,8 +40,10 @@ describe("getGrazingNotes", () => {
     expect(texts(phosphate)?.some((note) => note.includes("fosfaatgehalte"))).toBe(true)
     expect(phosphate?.targets).toEqual(["grazing", "cultivation"])
     const organicMatter = getGrazingNotes(info, grazings, "organic-matter")
+    // No grass-content flags, but the grass check, as too many animals also overestimate the excreta
     expect(texts(organicMatter)).toEqual([
       "Beweiding vanaf 1 jun. 2025 telt niet mee: er zijn geen uren buiten ingevuld.",
+      "Beweiding 1 – 10 mei 2025: de dieren aten meer gras (3.200 kg ds) dan er naar schatting stond (2.100 kg ds). Controleer het aantal dieren, de uren buiten en de beweide oppervlakte.",
     ])
     expect(organicMatter?.basis).toBe(
       "De mest bij beweiding is berekend met landelijke kengetallen per diercategorie van het CBS (2025).",
