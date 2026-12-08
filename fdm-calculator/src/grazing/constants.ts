@@ -186,8 +186,22 @@ export type GrassGrowthSeason = keyof typeof GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY
  * national average, so it includes the cows that get supplemented in the barn.
  *
  * At this rate a cow eats 12 kg DM grass on a day with 16 hours on pasture, the hours that CBS
- * counts for day-and-night grazing (see {@link GRASS_INTAKE_MAX_HOURS_PER_DAY}). It replaces the rule of thumb of Nieuw Nederlands Weiden of at least 1 grazing hour
- * per kg DM, so that the planner and the balances give the same grass intake for the same hours.
+ * counts for day-and-night grazing (see {@link GRASS_INTAKE_MAX_HOURS_PER_DAY}).
+ *
+ * Choice: the planner uses the rate of the balances, so that the planned and the recorded grazing
+ * give the same grass intake for the same hours, and the intake comes from the same CBS data as the
+ * excretion per hour. Range in the sources:
+ * - CBS calculates the grass intake as what is left of the feed need after all other feed, so the
+ *   rate varies: in 2025 0,47 kg DM/h in the south-east (358 kg DM over 756 h) and 0,99 in the
+ *   north-west (1.038 kg DM over 1.051 h), 0,75 for the Netherlands (CBS 2025, tables 3.3.2 and
+ *   3.3.3).
+ * - KringloopWijzer: 1 kg DM per hour for the first 2 hours and 0,75 for each further hour, at most
+ *   20 hours (Rekenregels van de KringloopWijzer 2025): 5,8 kg DM at 7 hours, 12,5 at 16 hours.
+ * - Rule of thumb of 1 kg DM fresh grass per hour of grazing with ample grass on offer (Wageningen
+ *   Livestock Research, Weiden of opstallen; Amazing Grazing), the former value of the planner: an
+ *   upper value for grass alone, not for the total feed, which {@link NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM}
+ *   caps.
+ * - 0,5 to 1 kg DM per hour reported for practice (KNMvD, Kringlooplandbouw en diergezondheid).
  */
 export const GRASS_INTAKE_KG_DM_PER_HOUR = getGrassIntakePerHour(Number.MAX_SAFE_INTEGER)
 
