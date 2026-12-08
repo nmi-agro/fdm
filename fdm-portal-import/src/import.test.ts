@@ -204,7 +204,14 @@ describe("runImportSteps", () => {
 
     expect(result).toEqual({
       b_id_farms: [expect.any(String)],
-      results: [{ index: 0, functionName: "addFarm", outcome: "imported" }],
+      results: [
+        {
+          index: 0,
+          functionName: "addFarm",
+          outcome: "imported",
+          resource_id: result.b_id_farms[0],
+        },
+      ],
     })
     expect(await getFarm(fdm, principal_id, result.b_id_farms[0])).toMatchObject({
       b_name_farm: "Farm",
@@ -212,6 +219,29 @@ describe("runImportSteps", () => {
       b_address_farm: "Weg 1",
       b_postalcode_farm: "1234XY",
     })
+  })
+
+  it("should report progress for every step that runs, also when it is skipped", async () => {
+    const onProgress = vi.fn()
+
+    await runImportSteps(
+      fdm,
+      principal_id,
+      [
+        farm(),
+        field("field1", { status: "invalid" }),
+        // Skipped because its field was invalid.
+        cultivation(),
+        field("field2"),
+      ],
+      onProgress,
+    )
+
+    expect(onProgress.mock.calls.map(([progress]) => progress)).toEqual([
+      { completed: 1, total: 3 },
+      { completed: 2, total: 3 },
+      { completed: 3, total: 3 },
+    ])
   })
 
   it("should run the steps in order and link them through the created ids", async () => {

@@ -570,7 +570,7 @@ export const ExportFarmStepStatus = z
   )
 
 /** Suggested invitation of an advisor. */
-export const InvitationSuggestion = z.object({
+export const InvitationSuggestionSchema = z.object({
   type: z.enum(["user", "organization"]).describe("Principal type of the recipient."),
   lookup: z
     .string()
@@ -579,6 +579,7 @@ export const InvitationSuggestion = z.object({
     .enum(["owner", "advisor", "researcher"])
     .describe("Suggested role of the recipient on the new FDM farm."),
 })
+export type InvitationSuggestion = z.infer<typeof InvitationSuggestionSchema>
 
 /**
  * Builds one variant of {@link ExportFarmStep}.

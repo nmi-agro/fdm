@@ -138,10 +138,13 @@ describe("importLegacyFarmOfUser", () => {
       endpoint("/farms/export"),
       expect.anything(),
     )
-    const formData = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1]?.body as FormData
-    expect(formData).toBeInstanceOf(FormData)
-    expect(formData.get("email")).toBe(user.email)
-    expect(formData.get("principal_id")).toBe(user.principal_id)
+    const bodyContent = JSON.parse(
+      vi.mocked(legacyExportServiceClient.request).mock.calls[0][1]?.body as string,
+    )
+    expect(bodyContent).toEqual({
+      email: user.email,
+      principal_id: user.principal_id,
+    })
   })
 
   it("should throw principal_not_found and not call the endpoint for an unknown principal", async () => {

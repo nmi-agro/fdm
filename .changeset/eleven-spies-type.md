@@ -2,4 +2,4 @@
 "@nmi-agro/fdm-portal-import": minor
 ---
 
-Added the fdm-portal-import package. This package can import legacy farms from the legacy portal export service, developed internally by NMI. The package looks up emails of users, and calls the service within a private cloud network. The returned data is responded and shown to the user as a farm that can be created. Once the user authorizes the import, each import step is run using fdm-core functions.
+Added the fdm-portal-import package. This package can import legacy farms from the legacy portal export service, developed internally by NMI. The package looks up emails of users, and calls the service within a private cloud network. The returned data is responded and shown to the user as a farm that can be created. Once the user authorizes the import, each import step is run using fdm-core functions. The number of completed and total steps so far are returned via the onProgress callback.

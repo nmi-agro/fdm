@@ -47,36 +47,46 @@ export const LookupResultSchema = z.discriminatedUnion("result", [
   }),
 ])
 
+interface LookupOptions {
+  signal?: AbortSignal
+}
+export type LookupResult = z.infer<typeof LookupResultSchema>
+
 /** Looks up a legacy farm with the user's email address. The user is looked up on the database first. */
-export async function lookupLegacyFarmOfUser(fdm: FdmType, principal_id: string) {
+export async function lookupLegacyFarmOfUser(
+  fdm: FdmType,
+  principal_id: string,
+  options?: { signal: AbortSignal },
+) {
   try {
     const email = await resolveUserEmailAddress(fdm, principal_id)
 
-    return await lookupLegacyFarm(email)
+    return await lookupLegacyFarm(email, options ?? {})
   } catch (err) {
     throw handleError(err, "Exception for lookupLegacyFarmOfUser")
   }
 }
 
 /** Looks up a legacy farm with the given email address. */
-export async function lookupLegacyFarmByEmail(email: string) {
+export async function lookupLegacyFarmByEmail(email: string, options?: LookupOptions) {
   try {
-    return await lookupLegacyFarm(email)
+    return await lookupLegacyFarm(email, options ?? {})
   } catch (err) {
     throw handleError(err, "Exception for lookupLegacyFarmByEmail")
   }
 }
 
 /** Calls the /lookups endpoint on the legacy portal export service. There is no exception handling. */
-async function lookupLegacyFarm(email: string) {
-  const requestBody = new FormData()
-  requestBody.append("email", email)
-
+async function lookupLegacyFarm(email: string, options: LookupOptions) {
   const response = await legacyExportServiceClient.request(
     endpoint("/lookups"),
     authorized({
       method: "POST",
-      body: requestBody,
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email: email }),
+      signal: options.signal,
     }),
   )
 

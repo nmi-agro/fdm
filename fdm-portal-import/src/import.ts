@@ -38,6 +38,8 @@ export type ImportStepResult = {
   functionName: ImportFarmStep["functionName"]
   /** `imported`: the step ran. `skipped`: the step was not run, see `reason`. */
   outcome: "imported" | "skipped"
+  /** Created resource ID */
+  resource_id?: string
   /**
    * Why the step was skipped: `invalid` when its status is invalid, `missing_parent` when the
    * farm, field, cultivation or herd it belongs to was not imported.
@@ -52,6 +54,17 @@ export type RunImportStepsResult = {
   /** One entry per given step, in the same order. */
   results: ImportStepResult[]
 }
+
+/** Progress of {@link runImportSteps}, reported after each step that runs. */
+export type ImportProgress = {
+  /** Number of steps handled so far, imported or skipped because their parent is missing. */
+  completed: number
+  /** Number of steps that will run: all steps that are not `invalid`. */
+  total: number
+}
+
+/** Receives the progress of {@link runImportSteps}. */
+export type OnImportProgress = (progress: ImportProgress) => void
 
 /** Thrown inside a step when the thing it belongs to has not been imported. */
 class MissingParentError extends Error {}
@@ -110,6 +123,9 @@ function withoutNulls<T extends Record<string, unknown>>(record: T): Partial<T> 
  * @param principal_id - The user who imports the farm. The user becomes the owner of the farm.
  * @param steps - The import steps after the user has verified them. Their ids only need to be
  *   consistent within these steps.
+ * @param onProgress - Optional. Called after each step that runs, so a caller can show progress.
+ *   The progress is reported inside the transaction: the import can still fail and roll back
+ *   after the last call.
  * @returns The ids of the new farms and the outcome of each step.
  * @throws If a step fails or the steps do not add a farm. The error names the step. Nothing has
  *   been imported then.
@@ -118,9 +134,12 @@ export async function runImportSteps(
   fdm: FdmType,
   principal_id: string,
   steps: ImportFarmStep[],
+  onProgress?: OnImportProgress,
 ): Promise<RunImportStepsResult> {
   try {
-    return await fdm.transaction((tx) => runImportStepsInTransaction(tx, principal_id, steps))
+    return await fdm.transaction((tx) =>
+      runImportStepsInTransaction(tx, principal_id, steps, onProgress),
+    )
   } catch (err) {
     throw handleError(err, "Exception for runImportSteps")
   }
@@ -134,6 +153,7 @@ async function runImportStepsInTransaction(
   fdm: FdmType,
   principal_id: string,
   steps: ImportFarmStep[],
+  onProgress?: OnImportProgress,
 ): Promise<RunImportStepsResult> {
   const farms = new Map<string, string>()
   const fields = new Map<string, { b_id: string; b_id_farm: string; b_start: Date }>()
@@ -168,7 +188,7 @@ async function runImportStepsInTransaction(
     }
   }
 
-  async function run(step: ImportFarmStep): Promise<void> {
+  async function run(step: ImportFarmStep): Promise<string | undefined> {
     switch (step.functionName) {
       case "addFarm": {
         const a = step.arguments
@@ -183,24 +203,23 @@ async function runImportStepsInTransaction(
         farms.set(a.b_id_farm_source, b_id_farm)
         farmIds.push(b_id_farm)
         for (const catalogue of catalogues) await enablers[catalogue](b_id_farm)
-        return
+        return b_id_farm
       }
       case "addDerogation": {
         const a = step.arguments
-        await addDerogation(
+        return await addDerogation(
           fdm,
           principal_id,
           created(farms, a.b_id_farm_source, "farm"),
           a.b_derogation_year,
         )
-        return
       }
       case "enableCultivationCatalogue":
       case "enableFertilizerCatalogue":
       case "enableMeasureCatalogue":
       case "enableAnimalCategoryCatalogue":
         // Already enabled on every farm when it was added, see `catalogues`.
-        return
+        return undefined
       case "addField": {
         const a = step.arguments
         const b_id_farm = created(farms, a.b_id_farm_source, "farm")
@@ -218,7 +237,7 @@ async function runImportStepsInTransaction(
           a.b_bufferstrip,
         )
         fields.set(a.b_id_source, { b_id, b_id_farm, b_start })
-        return
+        return b_id
       }
       case "addCultivation": {
         const a = step.arguments
@@ -234,7 +253,7 @@ async function runImportStepsInTransaction(
           a.b_lu_variety ?? undefined,
         )
         cultivations.set(a.b_lu_id_source, b_lu)
-        return
+        return b_lu
       }
       case "addHarvest": {
         const a = step.arguments
@@ -250,14 +269,13 @@ async function runImportStepsInTransaction(
           }
         }
 
-        await addHarvest(
+        return await addHarvest(
           fdm,
           principal_id,
           b_lu,
           new Date(required(a.b_lu_harvest_date, "b_lu_harvest_date")),
           withoutNulls(a.properties),
         )
-        return
       }
       case "addFertilizerApplication": {
         const a = step.arguments
@@ -271,7 +289,7 @@ async function runImportStepsInTransaction(
           fertilizers.set(pickKey, p_id)
         }
 
-        await addFertilizerApplication(
+        return await addFertilizerApplication(
           fdm,
           principal_id,
           field.b_id,
@@ -280,12 +298,11 @@ async function runImportStepsInTransaction(
           required(a.p_app_method, "p_app_method"),
           new Date(required(a.p_app_date, "p_app_date")),
         )
-        return
       }
       case "addMeasure": {
         const a = step.arguments
         const field = created(fields, a.b_id_source, "field")
-        await addMeasure(
+        return await addMeasure(
           fdm,
           principal_id,
           field.b_id,
@@ -293,7 +310,6 @@ async function runImportStepsInTransaction(
           new Date(required(a.m_start, "m_start")),
           a.m_end === null ? undefined : new Date(a.m_end),
         )
-        return
       }
       case "addSoilAnalysis": {
         const a = step.arguments
@@ -306,7 +322,7 @@ async function runImportStepsInTransaction(
           ]),
         )
 
-        await addSoilAnalysis(
+        return await addSoilAnalysis(
           fdm,
           principal_id,
           a_date,
@@ -317,7 +333,6 @@ async function runImportStepsInTransaction(
           withoutNulls(parameters) as never,
           a.a_depth_upper,
         )
-        return
       }
       case "createHerdWithAnimals": {
         const a = step.arguments
@@ -335,13 +350,13 @@ async function runImportStepsInTransaction(
           { l_arriving_date: new Date(a.l_arriving_date) },
         )
         herds.set(a.l_id_herd_source, { l_id_herd })
-        return
+        return l_id_herd
       }
       case "addGrazing": {
         const a = step.arguments
         const field = created(fields, a.b_id_source, "field")
         const herd = created(herds, a.l_id_herd_source, "herd")
-        await addGrazing(
+        return await addGrazing(
           fdm,
           principal_id,
           herd.l_id_herd,
@@ -351,7 +366,6 @@ async function runImportStepsInTransaction(
             l_grazing_end: new Date(required(a.l_grazing_end, "l_grazing_end")),
           },
         )
-        return
       }
     }
 
@@ -361,6 +375,8 @@ async function runImportStepsInTransaction(
   }
 
   const results: ImportStepResult[] = []
+  const total = steps.filter((step) => step.status !== "invalid").length
+  let completed = 0
 
   for (const [index, step] of steps.entries()) {
     const base = { index, functionName: step.functionName }
@@ -371,8 +387,8 @@ async function runImportStepsInTransaction(
     }
 
     try {
-      await run(step)
-      results.push({ ...base, outcome: "imported" })
+      const resource_id = await run(step)
+      results.push({ ...base, outcome: "imported", resource_id })
     } catch (err) {
       if (!(err instanceof MissingParentError)) {
         // Rethrowing makes the database roll back everything that was imported so far.
@@ -384,6 +400,9 @@ async function runImportStepsInTransaction(
 
       results.push({ ...base, outcome: "skipped", reason: "missing_parent" })
     }
+
+    completed++
+    onProgress?.({ completed, total })
   }
 
   if (farmIds.length === 0) {

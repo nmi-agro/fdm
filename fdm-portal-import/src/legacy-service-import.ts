@@ -3,7 +3,7 @@ import z from "zod"
 import { handleError, handleErrorResponse } from "./error"
 import { authorized, endpoint, legacyExportServiceClient } from "./legacy-service-client"
 import { LegacyFarmNotFoundError, resolveUserEmailAddress } from "./legacy-service-util"
-import { ExportFarmStepSchema, InvitationSuggestion } from "./schemas"
+import { ExportFarmStepSchema, InvitationSuggestionSchema } from "./schemas"
 import { parseResponseBody } from "./validation"
 
 /** Response body of `POST /farms/export`. */
@@ -46,31 +46,45 @@ export const ExportFarmResponseSchema = z.object({
     .describe(
       "Steps to create a new farm and add cultivations, fertilizer applications, soil analyses, measures, herds and grazings to it, porting the old farm to FDM. The ids in the steps are obfuscated and only link the steps of this export.",
     ),
-  invitationSuggestions: z.array(InvitationSuggestion).describe("Advisors to invite on the farm."),
+  invitationSuggestions: z
+    .array(InvitationSuggestionSchema)
+    .describe("Advisors to invite on the farm."),
 })
 
+interface ImportFarmOptions {
+  signal?: AbortSignal
+}
+export type ImportFarmResponse = z.infer<typeof ExportFarmResponseSchema>
+
 /** Imports the legacy farm of the given user as FDM function calls. The user is looked up on the database first. */
-export async function importLegacyFarmOfUser(fdm: FdmType, principal_id: string) {
+export async function importLegacyFarmOfUser(
+  fdm: FdmType,
+  principal_id: string,
+  options?: ImportFarmOptions,
+) {
   try {
     const email = await resolveUserEmailAddress(fdm, principal_id)
 
-    return await importLegacyFarm(email, principal_id)
+    return await importLegacyFarm(email, principal_id, options ?? {})
   } catch (err) {
     throw handleError(err, "Exception for importLegacyFarmOfUser")
   }
 }
 
 /** Calls the /farms/export endpoint on the legacy portal export service. There is no exception handling. */
-async function importLegacyFarm(email: string, principal_id: string) {
-  const requestBody = new FormData()
-  requestBody.append("email", email)
-  requestBody.append("principal_id", principal_id)
-
+async function importLegacyFarm(email: string, principal_id: string, options: ImportFarmOptions) {
   const response = await legacyExportServiceClient.request(
     endpoint("/farms/export"),
     authorized({
       method: "POST",
-      body: requestBody,
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email: email,
+        principal_id: principal_id,
+      }),
+      signal: options.signal,
     }),
   )
 

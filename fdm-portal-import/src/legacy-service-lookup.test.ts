@@ -44,8 +44,8 @@ const mockLookupFound: z.infer<typeof LookupResultSchema> = {
   farm: mockSummary,
 }
 
-function requestFormData() {
-  return vi.mocked(legacyExportServiceClient.request).mock.calls[0][1]?.body as FormData
+function requestBodyContent() {
+  return JSON.parse(vi.mocked(legacyExportServiceClient.request).mock.calls[0][1]?.body as string)
 }
 
 describe("lookupLegacyFarmByEmail", () => {
@@ -65,8 +65,9 @@ describe("lookupLegacyFarmByEmail", () => {
       endpoint("/lookups"),
       expect.objectContaining({ method: "POST" }),
     )
-    expect(requestFormData()).toBeInstanceOf(FormData)
-    expect(requestFormData().get("email")).toBe("test@example.com")
+    expect(requestBodyContent()).toEqual({
+      email: "test@example.com",
+    })
   })
 
   it("should send the bearer token", async () => {
@@ -201,7 +202,7 @@ describe("lookupLegacyFarmOfUser", () => {
       endpoint("/lookups"),
       expect.anything(),
     )
-    expect(requestFormData().get("email")).toBe(user.email)
+    expect(requestBodyContent()).toEqual({ email: user.email })
   })
 
   it("should throw principal_not_found and not call the endpoint for an unknown principal", async () => {
