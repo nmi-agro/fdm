@@ -9,6 +9,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -240,7 +241,7 @@ export function NutrientAdviceOverviewTable({
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               {(["primary", "secondary", "trace"] as const).map((type, index) => (
-                <div key={type}>
+                <DropdownMenuGroup key={type}>
                   {index > 0 ? <DropdownMenuSeparator /> : null}
                   <DropdownMenuLabel>{GROUP_LABELS[type]}</DropdownMenuLabel>
                   {nutrientColumns
@@ -255,7 +256,7 @@ export function NutrientAdviceOverviewTable({
                         {nutrientsBySymbol.get(column.id)?.name ?? column.id}
                       </DropdownMenuCheckboxItem>
                     ))}
-                </div>
+                </DropdownMenuGroup>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>

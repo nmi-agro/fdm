@@ -11,6 +11,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
@@ -171,19 +172,21 @@ function TicketList({
             }
           />
           <DropdownMenuContent className="p-2">
-            <DropdownMenuLabel className="mb-3 text-sm font-semibold">Sorteren</DropdownMenuLabel>
-            <DropdownMenuCheckboxItem
-              checked={sorting === "created"}
-              onClick={() => handleNewSorting("created")}
-            >
-              Aangemaakt op
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem
-              checked={sorting === "priority"}
-              onClick={() => handleNewSorting("priority")}
-            >
-              Prioriteit
-            </DropdownMenuCheckboxItem>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="mb-3 text-sm font-semibold">Sorteren</DropdownMenuLabel>
+              <DropdownMenuCheckboxItem
+                checked={sorting === "created"}
+                onClick={() => handleNewSorting("created")}
+              >
+                Aangemaakt op
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={sorting === "priority"}
+                onClick={() => handleNewSorting("priority")}
+              >
+                Prioriteit
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
