@@ -370,7 +370,8 @@ export function getGrazingRatesPerHour(factors: GrazingGroupFactors): GrazingRat
  * Fresh grass eaten per animal per hour on pasture (kg DM) of a group in a year, from the defaults
  * of that year (see {@link getGrazingDefaults}). The balances count the grass eaten with this rate,
  * and the grazing planner uses the rate of dairy cows, so that both give the same intake for the
- * same grazing hours.
+ * same grazing hours. The choice and the range of the rate in other sources are described at
+ * `GRASS_INTAKE_KG_DM_PER_HOUR` of the planner.
  *
  * @param year - The year.
  * @param group - The group of grazing animals; dairy cows by default.
