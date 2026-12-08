@@ -27,17 +27,14 @@ import {
 } from "~/components/ui/dropdown-menu"
 import { Spinner } from "~/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
-import { ShareReportDialog } from "./share-dialog"
 import { type ReportTableMeta, reportTableFeatures } from "./table-features"
 import { getReportDownloadName, getReportTitle, getReportTypeLabel, type SharedWith } from "./util"
 
 export type ReportStatus = "fresh" | "expired" | "unknown"
 export type ReportRowData = Report & {
   status: Promise<ReportStatus>
-  /** The organizations the report is shared with now. */
+  /** The organizations the report is submitted to now, through their data requests. */
   sharedWith: SharedWith[]
-  /** The organizations that hold an earlier report of the same type and year. */
-  replaces: SharedWith[]
 }
 
 type TableMeta = ReportTableMeta | undefined
@@ -161,17 +158,11 @@ export const columns = [
   {
     id: "shared_with",
     accessorFn() {},
-    header: "Gedeeld met",
+    header: "Ingediend bij",
     cell({ row, table }) {
       const meta = table.options.meta as TableMeta
-      const viaDataRequestOnly = meta?.limitedTypes.includes(row.original.b_report_type) ?? false
       return (
-        <SharedWithCell
-          report={row.original}
-          canShare={meta?.canShare ?? false}
-          viaDataRequestOnly={viaDataRequestOnly}
-          disabled={meta?.deleting(row.original.b_id_report) ?? false}
-        />
+        <SubmittedToCell b_id_farm={meta?.b_id_farm ?? ""} sharedWith={row.original.sharedWith} />
       )
     },
   },
@@ -230,7 +221,7 @@ export const columns = [
           />
 
           {meta?.canModify && isShared && (
-            // A shared report is withdrawn first; the wrapper keeps the tooltip on a disabled button
+            // A submitted report is withdrawn first; the wrapper keeps the tooltip on a disabled button
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -249,7 +240,7 @@ export const columns = [
                 }
               />
               <TooltipContent>
-                Gedeeld rapport: trek het eerst in om het te verwijderen
+                Ingediend rapport: trek het eerst in bij de uitvraag om het te verwijderen
               </TooltipContent>
             </Tooltip>
           )}
@@ -392,107 +383,38 @@ function StatusDisplay({
 }
 
 /**
- * The organizations a report is shared with. For the farm owner the cell opens the share dialog,
- * and offers "Opnieuw delen" when an earlier report of the same type and year is shared: this
- * report then takes its place at those organizations, after the owner confirms.
+ * The organizations a report is submitted to ("Ingediend bij"), each a link to its data request,
+ * where the owner withdraws or submits again. A deleted request leaves only the name.
  */
-function SharedWithCell({
-  report,
-  canShare,
-  viaDataRequestOnly,
-  disabled,
+function SubmittedToCell({
+  b_id_farm,
+  sharedWith,
 }: {
-  report: ReportRowData
-  canShare: boolean
-  /** The report type is submitted to a data request, not shared on its own. */
-  viaDataRequestOnly: boolean
-  disabled: boolean
+  b_id_farm: string
+  sharedWith: SharedWith[]
 }) {
-  if (!canShare) {
-    return report.sharedWith.length === 0 ? (
-      <span className="text-muted-foreground">—</span>
-    ) : (
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {report.sharedWith.map((organization) => (
+  if (sharedWith.length === 0) return <span className="text-muted-foreground">—</span>
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {sharedWith.map((organization) => {
+        const name = (
           <OrganizationName
-            key={organization.b_id_organization}
             name={organization.organization_name}
             isVerified={organization.organization_is_verified}
           />
-        ))}
-      </span>
-    )
-  }
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <ShareReportDialog
-        report={report}
-        disabled={disabled}
-        viaDataRequestOnly={viaDataRequestOnly}
-      />
-      {!viaDataRequestOnly && report.replaces.length > 0 && (
-        <ReplaceSharedReport
-          b_id_report={report.b_id_report}
-          replaces={report.replaces}
-          disabled={disabled}
-        />
-      )}
-    </div>
-  )
-}
-
-/** "Opnieuw delen", confirmed with the organizations that get this report instead of the earlier one. */
-function ReplaceSharedReport({
-  b_id_report,
-  replaces,
-  disabled,
-}: {
-  b_id_report: string
-  replaces: SharedWith[]
-  disabled: boolean
-}) {
-  const fetcher = useFetcher()
-  const isSubmitting = fetcher.state !== "idle"
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger
-        render={
-          <Button type="button" size="sm" variant="outline" disabled={disabled || isSubmitting}>
-            <span>Opnieuw delen</span>
-            {isSubmitting && <Spinner className="ml-1.5 h-3.5 w-3.5" />}
-          </Button>
-        }
-      />
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Dit rapport opnieuw delen?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Deze organisaties krijgen dit rapport in plaats van het eerdere rapport van hetzelfde
-            teeltjaar. Ze zien dan de gegevens zoals ze nu zijn.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <ul className="divide-y rounded-md border text-sm">
-          {replaces.map((organization) => (
-            <li key={organization.b_id_organization} className="px-3 py-2">
-              <OrganizationName
-                name={organization.organization_name}
-                isVerified={organization.organization_is_verified}
-              />
-            </li>
-          ))}
-        </ul>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Annuleren</AlertDialogCancel>
-          <fetcher.Form method="post">
-            <input type="hidden" name="intent" value="replace_shared_report" />
-            <input type="hidden" name="b_id_report" value={b_id_report} />
-            <Button type="submit" disabled={isSubmitting} className="w-full">
-              {isSubmitting && <Spinner />}
-              <span>Opnieuw delen</span>
-            </Button>
-          </fetcher.Form>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        )
+        return organization.b_id_request ? (
+          <NavLink
+            key={organization.b_id_organization}
+            to={`/farm/${b_id_farm}/requests/${organization.b_id_request}`}
+            className="hover:underline"
+          >
+            {name}
+          </NavLink>
+        ) : (
+          <span key={organization.b_id_organization}>{name}</span>
+        )
+      })}
+    </span>
   )
 }

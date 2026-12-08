@@ -14,7 +14,13 @@ import type {
 } from "./data-request.types"
 import type { FdmType } from "./fdm.types"
 import { checkPermission, revokePrincipal } from "./authorization"
-import { checkEligibility } from "./data-request-eligibility"
+import { checkEligibility, normalizeBusinessId } from "./data-request-eligibility"
+import {
+  type DataRequestState,
+  getJoinings,
+  getRequestStates,
+  isDataRequestOpen,
+} from "./data-request-state"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
@@ -27,8 +33,8 @@ import { getPrincipals } from "./principal"
 import { getReport } from "./report"
 import {
   getReportTypeGrants,
+  isReportTypeAvailableUnchecked,
   listReceivedReports,
-  reportTypeIsAvailable,
   shareReport,
 } from "./report-sharing"
 import { endExpiredSharings, getCurrentSharings } from "./report-sharing-state"
@@ -53,6 +59,18 @@ const geometrySchema = z.custom<Polygon | MultiPolygon>(
   { message: "The region must be a GeoJSON Polygon or MultiPolygon" },
 )
 const codesSchema = z.array(z.string().trim().min(1)).min(1).nullable().optional()
+
+/** KvK numbers: 8 digits each, after leaving out spaces and dots. */
+const businessIdsSchema = z
+  .array(
+    z
+      .string()
+      .transform(normalizeBusinessId)
+      .pipe(z.string().regex(/^\d{8}$/, { message: "A KvK number has 8 digits" })),
+  )
+  .min(1)
+  .nullable()
+  .optional()
 
 /** The first year a data request may ask for, as for reports. */
 const FIRST_REQUEST_YEAR = 2020
@@ -82,7 +100,8 @@ const definitionSchema = z
     b_request_cultivations: codesSchema,
     b_request_croprotations: codesSchema,
     b_request_species: codesSchema,
-    b_request_businessids: codesSchema,
+    b_request_businessids: businessIdsSchema,
+    b_request_matching_fields_only: z.boolean().optional(),
     b_request_link_only: z.boolean().optional(),
   })
   .refine(
@@ -91,6 +110,19 @@ const definitionSchema = z
       !definition.b_request_access_end ||
       definition.b_request_access_end > definition.b_request_deadline,
     { message: "The end date of access must be after the deadline" },
+  )
+  .refine(
+    (definition) =>
+      !definition.b_request_matching_fields_only ||
+      Boolean(
+        definition.b_request_region ||
+        definition.b_request_cultivations ||
+        definition.b_request_croprotations,
+      ),
+    {
+      message: "Only the matching fields needs a region or crop criterion",
+      path: ["b_request_matching_fields_only"],
+    },
   )
 
 /** Validates a definition and brings it in the stored form (region as MultiPolygon, years sorted). */
@@ -104,9 +136,11 @@ function parseDefinition(definition: DataRequestDefinition) {
     )
   }
   const region = parsed.data.b_request_region
+  const businessids = parsed.data.b_request_businessids
   return {
     ...parsed.data,
     b_request_years: [...new Set(parsed.data.b_request_years)].sort((a, b) => a - b),
+    b_request_businessids: businessids ? [...new Set(businessids)] : null,
     b_request_region:
       region?.type === "Polygon"
         ? ({ type: "MultiPolygon", coordinates: [region.coordinates] } satisfies MultiPolygon)
@@ -154,7 +188,7 @@ async function parseAndAuthorize(
   await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES)
   const parsed = parseDefinition(definition)
   await assertVerified(tx, b_id_organization)
-  if (!(await reportTypeIsAvailable(tx, parsed.b_report_type, b_id_organization))) {
+  if (!(await isReportTypeAvailableUnchecked(tx, parsed.b_report_type, b_id_organization))) {
     throw new Error("This report type is not available to this organization")
   }
   return parsed
@@ -177,7 +211,7 @@ async function assertYearsAvailable(
   const others = await getRequests(tx, { b_id_organization }, { withBusinessIds: false })
   for (const other of others) {
     if (other.b_id_request === b_id_request || other.b_report_type !== b_report_type) continue
-    if (other.b_request_status !== "pending" && !isOpen(other)) continue
+    if (other.b_request_status !== "pending" && !isDataRequestOpen(other)) continue
     const year = b_request_years.find((y) => other.b_request_years.includes(y))
     if (year !== undefined) {
       throw new Error(`The organization already has a data request for this report type in ${year}`)
@@ -209,6 +243,7 @@ function termsOf(definition: ReturnType<typeof parseDefinition>) {
     b_request_croprotations: definition.b_request_croprotations ?? null,
     b_request_species: definition.b_request_species ?? null,
     b_request_businessids: definition.b_request_businessids ?? null,
+    b_request_matching_fields_only: definition.b_request_matching_fields_only ?? false,
     b_request_link_only: definition.b_request_link_only ?? false,
   }
 }
@@ -229,6 +264,7 @@ async function getOrganizationOfRequest(tx: FdmType, b_id_request: string): Prom
 /** A data request as stored, in the form the functions return it. */
 function toDataRequest(
   row: schema.dataRequestsTypeSelect,
+  state: DataRequestState,
   options: { withBusinessIds: boolean },
 ): DataRequest {
   return {
@@ -245,9 +281,10 @@ function toDataRequest(
     b_request_croprotations: row.b_request_croprotations,
     b_request_species: row.b_request_species,
     b_request_businessids: options.withBusinessIds ? row.b_request_businessids : null,
+    b_request_matching_fields_only: row.b_request_matching_fields_only,
     b_request_link_only: row.b_request_link_only,
-    b_request_status: row.b_request_status as DataRequestStatus,
-    b_request_rejecting_reason: row.b_request_rejecting_reason,
+    b_request_status: state.b_request_status,
+    b_request_rejecting_reason: state.b_request_rejecting_reason,
     created: row.created,
   }
 }
@@ -274,13 +311,24 @@ async function getRequests(
         filter.b_id_organization
           ? eq(schema.dataRequests.b_id_organization, filter.b_id_organization)
           : undefined,
-        options.approvedOnly
-          ? inArray(schema.dataRequests.b_request_status, ["approved", "ended"])
-          : undefined,
       ),
     )
-  return rows.map((row) => toDataRequest(row, options))
+  const states = await getRequestStates(
+    tx,
+    rows.map((row) => row.b_id_request),
+  )
+  return rows
+    .map((row) => toDataRequest(row, states.get(row.b_id_request) ?? PENDING, options))
+    .filter(
+      (request) =>
+        !options.approvedOnly ||
+        request.b_request_status === "approved" ||
+        request.b_request_status === "ended",
+    )
 }
+
+/** The state of a request without actions; every request has a placing, so it is a fallback. */
+const PENDING: DataRequestState = { b_request_status: "pending", b_request_rejecting_reason: null }
 
 /**
  * Places a data request ("uitvraag"): an organization asks farms for a report. The request waits
@@ -316,6 +364,11 @@ export async function createDataRequest(
         ...termsOf(parsed),
         b_created_by: principal_id,
       })
+      await tx.insert(schema.dataRequestPlacing).values({
+        b_id_placing: createId(),
+        b_id_request,
+        b_placed_by: principal_id,
+      })
       return b_id_request
     })
   } catch (err) {
@@ -329,8 +382,9 @@ const CHANGEABLE_AFTER_APPROVAL = new Set(["b_request_title", "b_request_link_on
 /**
  * Changes a data request. What may change depends on its status:
  *
- * - `pending` or `rejected`: everything. The request is changed in place and waits for approval
- *   (again); a rejected request becomes `pending` and its reason is cleared.
+ * - `pending` or `rejected`: everything. The request is changed in place and placed again
+ *   (`data_request_placing`), so it waits for approval (again); a rejected request becomes
+ *   `pending`.
  * - `approved`: only the title and whether farms reach it only through the invitation link. What
  *   farms consented to stays as it was; to ask something else, end the request
  *   ({@link endDataRequest}) and place a new one.
@@ -361,7 +415,8 @@ export async function updateDataRequest(
         .from(schema.dataRequests)
         .where(eq(schema.dataRequests.b_id_request, b_id_request))
         .for("update")
-      const current = toDataRequest(row, { withBusinessIds: true })
+      const state = (await getRequestStates(tx, [b_id_request])).get(b_id_request) ?? PENDING
+      const current = toDataRequest(row, state, { withBusinessIds: true })
       const given = Object.fromEntries(
         Object.entries(changes).filter(([, value]) => value !== undefined),
       ) as DataRequestUpdate
@@ -405,13 +460,13 @@ export async function updateDataRequest(
       )
       await tx
         .update(schema.dataRequests)
-        .set({
-          ...termsOf(parsed),
-          b_request_status: "pending",
-          b_request_rejecting_reason: null,
-          updated: new Date(),
-        })
+        .set({ ...termsOf(parsed), updated: new Date() })
         .where(eq(schema.dataRequests.b_id_request, b_id_request))
+      await tx.insert(schema.dataRequestPlacing).values({
+        b_id_placing: createId(),
+        b_id_request,
+        b_placed_by: principal_id,
+      })
       return current.b_request_status
     })
   } catch (err) {
@@ -450,18 +505,17 @@ export async function endDataRequest(
         await lockFarm(tx, b_id_farm)
       }
 
-      const [row] = await tx
-        .select({ b_request_status: schema.dataRequests.b_request_status })
+      // Locks the row, so an approval or another ending waits for this one
+      await tx
+        .select({ b_id_request: schema.dataRequests.b_id_request })
         .from(schema.dataRequests)
         .where(eq(schema.dataRequests.b_id_request, b_id_request))
         .for("update")
-      if (row.b_request_status !== "approved") {
+      const state = (await getRequestStates(tx, [b_id_request])).get(b_id_request)
+      if (state?.b_request_status !== "approved") {
         throw new Error("Only an approved data request can be ended")
       }
-      await tx
-        .update(schema.dataRequests)
-        .set({ b_request_status: "ended", updated: new Date() })
-        .where(eq(schema.dataRequests.b_id_request, b_id_request))
+      await tx.insert(schema.dataRequestEnding).values({ b_id_request, b_ended_by: principal_id })
 
       for (const b_id_farm of farms) {
         await leaveGroupsWhenUnlinked(tx, b_id_organization, b_id_farm)
@@ -595,25 +649,6 @@ export async function listDataRequests(
 // Taking part in a data request
 // ---------------------------------------------------------------------------------------------
 
-/** A farm accepting a data request. */
-type Joining = {
-  b_id_request: string
-  b_id_farm: string
-  b_request_joined: Date
-  b_request_status: string
-}
-
-/**
- * Whether farms can take part and submit: the platform operator approved the request, the
- * organization did not end it, and its end date of access has not passed.
- */
-function isOpen(request: DataRequest, now = new Date()): boolean {
-  return (
-    request.b_request_status === "approved" &&
-    (!request.b_request_access_end || request.b_request_access_end > now)
-  )
-}
-
 /** Hides the KvK list and the reason of a rejection, which only the organization may see. */
 function forFarm(request: DataRequest): DataRequest {
   return { ...request, b_request_businessids: null, b_request_rejecting_reason: null }
@@ -628,58 +663,19 @@ async function getParticipations(
   tx: FdmType,
   filter: { b_id_request?: string; b_id_farm?: string },
 ): Promise<DataRequestParticipation[]> {
-  const where = (table: typeof schema.dataRequestJoining | typeof schema.dataRequestLeaving) =>
-    and(
-      filter.b_id_request ? eq(table.b_id_request, filter.b_id_request) : undefined,
-      filter.b_id_farm ? eq(table.b_id_farm, filter.b_id_farm) : undefined,
-    )
-  const joinings: Joining[] = await tx
-    .select({
-      b_id_request: schema.dataRequestJoining.b_id_request,
-      b_id_farm: schema.dataRequestJoining.b_id_farm,
-      b_request_joined: schema.dataRequestJoining.b_request_joined,
-      b_request_status: schema.dataRequests.b_request_status,
-    })
-    .from(schema.dataRequestJoining)
-    .innerJoin(
-      schema.dataRequests,
-      eq(schema.dataRequestJoining.b_id_request, schema.dataRequests.b_id_request),
-    )
-    .where(where(schema.dataRequestJoining))
-  const leavings: { b_id_request: string; b_id_farm: string; b_request_leaved: Date }[] = await tx
-    .select({
-      b_id_request: schema.dataRequestLeaving.b_id_request,
-      b_id_farm: schema.dataRequestLeaving.b_id_farm,
-      b_request_leaved: schema.dataRequestLeaving.b_request_leaved,
-    })
-    .from(schema.dataRequestLeaving)
-    .where(where(schema.dataRequestLeaving))
-
-  const byKey = new Map<string, Joining[]>()
-  for (const joining of joinings) {
-    const key = `${joining.b_id_request}|${joining.b_id_farm}`
-    byKey.set(key, [...(byKey.get(key) ?? []), joining])
-  }
-  return [...byKey.values()].map((ofFarm) => {
-    ofFarm.sort((a, b) => a.b_request_joined.getTime() - b.b_request_joined.getTime())
-    const last = ofFarm[ofFarm.length - 1]
-    const leaved = leavings
-      .filter(
-        (leaving) =>
-          leaving.b_id_request === last.b_id_request &&
-          leaving.b_id_farm === last.b_id_farm &&
-          leaving.b_request_leaved >= last.b_request_joined,
-      )
-      .map((leaving) => leaving.b_request_leaved)
-      .sort((a, b) => b.getTime() - a.getTime())[0]
-    return {
-      b_id_request: last.b_id_request,
-      b_id_farm: last.b_id_farm,
-      active: leaved === undefined && last.b_request_status !== "ended",
-      b_request_joined: last.b_request_joined,
-      b_request_leaved: leaved ?? null,
-    }
+  const joinings = await getJoinings(tx, {
+    b_id_requests: filter.b_id_request ? [filter.b_id_request] : undefined,
+    b_id_farm: filter.b_id_farm,
   })
+  const states = await getRequestStates(tx, [
+    ...new Set(joinings.map((joining) => joining.b_id_request)),
+  ])
+  return joinings.map((joining) => ({
+    ...joining,
+    active:
+      joining.b_request_leaved === null &&
+      states.get(joining.b_id_request)?.b_request_status !== "ended",
+  }))
 }
 
 /** Names, verification and logos of organizations, as a farm may see them. */
@@ -739,7 +735,7 @@ async function readDataRequestForFarm(
 
   const [found] = await getParticipations(tx, { b_id_request, b_id_farm })
   const eligibility = await checkEligibility(tx, principal_id, b_id_farm, request)
-  if (!found && (!isOpen(request) || !eligibility.fits)) {
+  if (!found && (!isDataRequestOpen(request) || !eligibility.fits)) {
     throw new Error(NOT_FOUND)
   }
   const organization = (await getOrganizations(tx, [request.b_id_organization])).get(
@@ -812,7 +808,7 @@ export async function listDataRequestsForFarm(
         continue
       }
       // A request that is only for farms with the link is not listed
-      if (!isOpen(request) || request.b_request_link_only) continue
+      if (!isDataRequestOpen(request) || request.b_request_link_only) continue
       const eligibility = await checkEligibility(fdm, principal_id, b_id_farm, request)
       if (eligibility.fits) {
         const entry = {
@@ -901,7 +897,7 @@ export async function getLimitedReportTypesForFarm(
     )
     const now = new Date()
     const types = requests
-      .filter((request) => isOpen(request, now))
+      .filter((request) => isDataRequestOpen(request, now))
       .map((request) => request.b_report_type)
     const requested = [...new Set(types)].filter((type) => limited.includes(type))
     return { limited, requested }
@@ -942,7 +938,7 @@ export async function joinDataRequest(
       if (participation?.active) {
         throw new Error("The farm already takes part in this data request")
       }
-      if (!isOpen(request)) {
+      if (!isDataRequestOpen(request)) {
         throw new Error("This data request is closed")
       }
       if (!eligibility.fits) {
@@ -995,7 +991,7 @@ export async function declineDataRequest(
       if (participation) {
         throw new Error("The farm takes or took part in this data request")
       }
-      if (!isOpen(request)) {
+      if (!isDataRequestOpen(request)) {
         throw new Error("This data request is closed")
       }
       await tx
@@ -1076,7 +1072,9 @@ export async function leaveDataRequest(
  * @param principal_id - The farm owner (`share` on the farm).
  * @param b_id_request - The data request.
  * @param b_id_farm - The farm.
- * @param b_id_report - A report of the farm of a type and year the request asks for.
+ * @param b_id_report - A report of the farm of a type and year the request asks for. For a request
+ *   of only the matching fields (`b_request_matching_fields_only`), a report made for this request
+ *   (`b_report_parameters.b_id_request`); otherwise a report of the whole farm.
  * @returns The sharing, whether it replaced an earlier report, and whether it came after the deadline.
  */
 export async function submitReport(
@@ -1107,10 +1105,15 @@ export async function submitReport(
         throw new Error("The report is not a report of this farm")
       }
 
-      // shareReport checks that the request asks for this report and that access has not ended
-      const shared = await shareReport(tx, principal_id, b_id_report, request.b_id_organization, {
+      // shareReport checks that the request asks for this report, its type, year and scope, and
+      // that access has not ended
+      const shared = await shareReport(
+        tx,
+        principal_id,
+        b_id_report,
+        request.b_id_organization,
         b_id_request,
-      })
+      )
       return {
         ...shared,
         afterDeadline:

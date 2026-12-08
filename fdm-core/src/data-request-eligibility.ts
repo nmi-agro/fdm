@@ -17,8 +17,11 @@ function yearTimeframe(year: number): { start: Date; end: Date } {
   }
 }
 
-/** A KvK number without spaces and dots, so "1234 5678" and "12345678" match. */
-function normalizeBusinessId(value: string): string {
+/**
+ * A KvK number without spaces and dots, so "1234 5678" and "12345678" match. Internal: used for
+ * the farm's own number and for the KvK list of a data request.
+ */
+export function normalizeBusinessId(value: string): string {
   return value.replace(/[\s.]/g, "")
 }
 
@@ -126,5 +129,73 @@ export async function checkEligibility(
     return result
   } catch (err) {
     throw handleError(err, "Exception for checkEligibility", { principal_id, b_id_farm })
+  }
+}
+
+/**
+ * Lists the fields of a farm in a year that meet the field-level criteria of a data request: for
+ * each of these criteria that is set, the field intersects the region, grows one of the
+ * cultivations, or grows one of the crop groups in that year. A report of only the matching fields
+ * (`b_request_matching_fields_only`) holds these fields. Without field-level criteria, every field
+ * of the farm in that year matches.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param principal_id - A user who may read the farm.
+ * @param b_id_farm - The farm.
+ * @param request - The region and crop criteria of the request.
+ * @param year - The calendar year of the report.
+ * @returns The IDs (`b_id`) of the matching fields.
+ */
+export async function getMatchingFieldIds(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_farm: string,
+  request: Pick<
+    DataRequest,
+    "b_request_region" | "b_request_cultivations" | "b_request_croprotations"
+  >,
+  year: number,
+): Promise<string[]> {
+  try {
+    await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getMatchingFieldIds")
+    const timeframe = yearTimeframe(year)
+    const fields =
+      (await getFieldsForFarms(fdm, principal_id, [b_id_farm], timeframe)).get(b_id_farm) ?? []
+    const { b_request_region: region, b_request_cultivations, b_request_croprotations } = request
+    const cultivations =
+      b_request_cultivations || b_request_croprotations
+        ? await getCultivationsForFarm(fdm, principal_id, b_id_farm, timeframe)
+        : null
+
+    return fields
+      .filter((field) => {
+        if (region && !(field.b_geometry && booleanIntersects(field.b_geometry, region))) {
+          return false
+        }
+        const ofField = cultivations?.get(field.b_id) ?? []
+        if (
+          b_request_cultivations &&
+          !ofField.some((cultivation) =>
+            b_request_cultivations.includes(cultivation.b_lu_catalogue),
+          )
+        ) {
+          return false
+        }
+        if (
+          b_request_croprotations &&
+          !ofField.some(
+            (cultivation) =>
+              cultivation.b_lu_croprotation !== null &&
+              cultivation.b_lu_croprotation !== undefined &&
+              b_request_croprotations.includes(cultivation.b_lu_croprotation),
+          )
+        ) {
+          return false
+        }
+        return true
+      })
+      .map((field) => field.b_id)
+  } catch (err) {
+    throw handleError(err, "Exception for getMatchingFieldIds", { principal_id, b_id_farm, year })
   }
 }

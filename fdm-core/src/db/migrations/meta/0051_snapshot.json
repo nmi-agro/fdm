@@ -1,5 +1,5 @@
 {
-  "id": "e7126255-c60d-4fd0-91ce-a806bac269a6",
+  "id": "40c201aa-a107-4195-8ba2-4e47364a0890",
   "prevId": "b5a786ab-aaa3-48fb-8d81-b260a980bf14",
   "version": "7",
   "dialect": "postgresql",
@@ -1479,6 +1479,126 @@
       },
       "isRLSEnabled": false
     },
+    "fdm.data_request_approving": {
+      "name": "data_request_approving",
+      "schema": "fdm",
+      "columns": {
+        "b_id_request": {
+          "name": "b_id_request",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "b_request_approved": {
+          "name": "b_request_approved",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "b_approved_by": {
+          "name": "b_approved_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated": {
+          "name": "updated",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "data_request_approving_b_id_request_data_requests_b_id_request_fk": {
+          "name": "data_request_approving_b_id_request_data_requests_b_id_request_fk",
+          "tableFrom": "data_request_approving",
+          "tableTo": "data_requests",
+          "schemaTo": "fdm",
+          "columnsFrom": [
+            "b_id_request"
+          ],
+          "columnsTo": [
+            "b_id_request"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "fdm.data_request_ending": {
+      "name": "data_request_ending",
+      "schema": "fdm",
+      "columns": {
+        "b_id_request": {
+          "name": "b_id_request",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "b_request_ended": {
+          "name": "b_request_ended",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "b_ended_by": {
+          "name": "b_ended_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated": {
+          "name": "updated",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "data_request_ending_b_id_request_data_requests_b_id_request_fk": {
+          "name": "data_request_ending_b_id_request_data_requests_b_id_request_fk",
+          "tableFrom": "data_request_ending",
+          "tableTo": "data_requests",
+          "schemaTo": "fdm",
+          "columnsFrom": [
+            "b_id_request"
+          ],
+          "columnsTo": [
+            "b_id_request"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "fdm.data_request_joining": {
       "name": "data_request_joining",
       "schema": "fdm",
@@ -1657,6 +1777,206 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "fdm.data_request_placing": {
+      "name": "data_request_placing",
+      "schema": "fdm",
+      "columns": {
+        "b_id_placing": {
+          "name": "b_id_placing",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "b_id_request": {
+          "name": "b_id_request",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "b_request_placed": {
+          "name": "b_request_placed",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "b_placed_by": {
+          "name": "b_placed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated": {
+          "name": "updated",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "b_id_placing_idx": {
+          "name": "b_id_placing_idx",
+          "columns": [
+            {
+              "expression": "b_id_placing",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "data_request_placing_request_idx": {
+          "name": "data_request_placing_request_idx",
+          "columns": [
+            {
+              "expression": "b_id_request",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "data_request_placing_b_id_request_data_requests_b_id_request_fk": {
+          "name": "data_request_placing_b_id_request_data_requests_b_id_request_fk",
+          "tableFrom": "data_request_placing",
+          "tableTo": "data_requests",
+          "schemaTo": "fdm",
+          "columnsFrom": [
+            "b_id_request"
+          ],
+          "columnsTo": [
+            "b_id_request"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "fdm.data_request_rejecting": {
+      "name": "data_request_rejecting",
+      "schema": "fdm",
+      "columns": {
+        "b_id_rejecting": {
+          "name": "b_id_rejecting",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "b_id_request": {
+          "name": "b_id_request",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "b_request_rejected": {
+          "name": "b_request_rejected",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "b_rejected_by": {
+          "name": "b_rejected_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "b_request_rejecting_reason": {
+          "name": "b_request_rejecting_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated": {
+          "name": "updated",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "b_id_rejecting_idx": {
+          "name": "b_id_rejecting_idx",
+          "columns": [
+            {
+              "expression": "b_id_rejecting",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "data_request_rejecting_request_idx": {
+          "name": "data_request_rejecting_request_idx",
+          "columns": [
+            {
+              "expression": "b_id_request",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "data_request_rejecting_b_id_request_data_requests_b_id_request_fk": {
+          "name": "data_request_rejecting_b_id_request_data_requests_b_id_request_fk",
+          "tableFrom": "data_request_rejecting",
+          "tableTo": "data_requests",
+          "schemaTo": "fdm",
+          "columnsFrom": [
+            "b_id_request"
+          ],
+          "columnsTo": [
+            "b_id_request"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "fdm.data_requests": {
       "name": "data_requests",
       "schema": "fdm",
@@ -1739,26 +2059,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "b_request_matching_fields_only": {
+          "name": "b_request_matching_fields_only",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "b_request_link_only": {
           "name": "b_request_link_only",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "b_request_status": {
-          "name": "b_request_status",
-          "type": "b_request_status",
-          "typeSchema": "fdm",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "b_request_rejecting_reason": {
-          "name": "b_request_rejecting_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "b_created_by": {
           "name": "b_created_by",
@@ -8982,16 +9295,6 @@
         "a_p_bcs",
         "a_c_bcs",
         "a_rt_bcs"
-      ]
-    },
-    "fdm.b_request_status": {
-      "name": "b_request_status",
-      "schema": "fdm",
-      "values": [
-        "pending",
-        "approved",
-        "rejected",
-        "ended"
       ]
     },
     "fdm.f_batch_origin": {

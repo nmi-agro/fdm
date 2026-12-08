@@ -4,9 +4,10 @@
  * the sharings whose end date of access has passed. It knows nothing of farm groups, so that farm
  * groups can depend on it without a cycle. Internal: callers check permissions first.
  */
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm"
+import { and, eq, isNotNull, isNull } from "drizzle-orm"
 import type { FdmType } from "./fdm.types"
 import { revokePrincipal } from "./authorization"
+import { getJoinings, getRequestStates } from "./data-request-state"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 
@@ -21,6 +22,8 @@ export type ParticipationTerms = {
   b_report_type: string
   b_request_years: number[]
   b_request_deadline: Date | null
+  /** Whether the report holds only the fields that meet the region and crop criteria. */
+  matchingFieldsOnly: boolean
   /** When the organization can no longer open the reports submitted for the request. */
   accessEnd: Date | null
 }
@@ -34,49 +37,29 @@ export async function getParticipationTerms(
   b_id_request: string,
   b_id_farm: string,
 ): Promise<ParticipationTerms | null> {
-  const joined = await tx
+  const [joining] = await getJoinings(tx, { b_id_requests: [b_id_request], b_id_farm })
+  if (!joining) return null
+
+  const [request] = await tx
     .select({
       b_id_organization: schema.dataRequests.b_id_organization,
       b_report_type: schema.dataRequests.b_report_type,
       b_request_years: schema.dataRequests.b_request_years,
       b_request_deadline: schema.dataRequests.b_request_deadline,
       b_request_access_end: schema.dataRequests.b_request_access_end,
-      b_request_status: schema.dataRequests.b_request_status,
-      b_request_joined: schema.dataRequestJoining.b_request_joined,
+      b_request_matching_fields_only: schema.dataRequests.b_request_matching_fields_only,
     })
-    .from(schema.dataRequestJoining)
-    .innerJoin(
-      schema.dataRequests,
-      eq(schema.dataRequestJoining.b_id_request, schema.dataRequests.b_id_request),
-    )
-    .where(
-      and(
-        eq(schema.dataRequestJoining.b_id_request, b_id_request),
-        eq(schema.dataRequestJoining.b_id_farm, b_id_farm),
-      ),
-    )
-    .orderBy(desc(schema.dataRequestJoining.b_request_joined))
-    .limit(1)
-  if (joined.length === 0) return null
-
-  const left = await tx
-    .select({ b_request_leaved: schema.dataRequestLeaving.b_request_leaved })
-    .from(schema.dataRequestLeaving)
-    .where(
-      and(
-        eq(schema.dataRequestLeaving.b_id_request, b_id_request),
-        eq(schema.dataRequestLeaving.b_id_farm, b_id_farm),
-      ),
-    )
-    .orderBy(desc(schema.dataRequestLeaving.b_request_leaved))
-    .limit(1)
-
-  const { b_request_joined, b_request_status, b_request_access_end, ...terms } = joined[0]
-  const ended = b_request_status === "ended"
+    .from(schema.dataRequests)
+    .where(eq(schema.dataRequests.b_id_request, b_id_request))
+  if (!request) return null
+  const state = (await getRequestStates(tx, [b_id_request])).get(b_id_request)
+  const ended = state?.b_request_status === "ended"
+  const { b_request_access_end, b_request_matching_fields_only, ...terms } = request
   return {
     ...terms,
-    active: !ended && (left.length === 0 || left[0].b_request_leaved < b_request_joined),
+    active: !ended && joining.b_request_leaved === null,
     ended,
+    matchingFieldsOnly: b_request_matching_fields_only,
     accessEnd: b_request_access_end,
   }
 }
@@ -136,17 +119,22 @@ export async function getCurrentSharings(
 }
 
 /**
- * Ends, with reason `expired`, the current sharings of a data request whose end date of access has
- * passed (see {@link ParticipationTerms}). Only the sharings that match the filter are checked.
- * Safe to run concurrently. Use `expireSharings` of report sharing, which also lets a farm that is
- * no longer linked to the organization leave its farm groups.
- *
- * @returns The organization–farm pairs that lost a sharing.
+ * Lists the current sharings of a data request whose end date of access has passed (see
+ * {@link ParticipationTerms}), with that end date. Only reads, so a caller can take the farm locks
+ * before it ends them with {@link endExpiredSharings}.
  */
-export async function endExpiredSharings(
+export async function getExpiredSharings(
   tx: FdmType,
   filter: { b_id_report?: string; b_id_farm?: string; b_id_organization?: string },
-): Promise<{ b_id_organization: string; b_id_farm: string }[]> {
+): Promise<
+  {
+    b_id_sharing: string
+    b_id_report: string | null
+    b_id_farm: string
+    b_id_organization: string
+    accessEnd: Date
+  }[]
+> {
   const linked = await tx
     .select({
       b_id_sharing: schema.reportSharing.b_id_sharing,
@@ -173,11 +161,31 @@ export async function endExpiredSharings(
     )
 
   const now = Date.now()
-  const ended = new Map<string, { b_id_organization: string; b_id_farm: string }>()
-  for (const sharing of linked) {
-    if (!sharing.b_id_request) continue
-    const terms = await getParticipationTerms(tx, sharing.b_id_request, sharing.b_id_farm)
+  const expired = []
+  for (const { b_id_request, ...sharing } of linked) {
+    if (!b_id_request) continue
+    const terms = await getParticipationTerms(tx, b_id_request, sharing.b_id_farm)
     if (!terms?.accessEnd || terms.accessEnd.getTime() > now) continue
+    expired.push({ ...sharing, accessEnd: terms.accessEnd })
+  }
+  return expired
+}
+
+/**
+ * Ends, with reason `expired`, the current sharings of a data request whose end date of access has
+ * passed. Only the sharings that match the filter are checked. The caller holds the locks of the
+ * farms concerned (see {@link getExpiredSharings}). Use `expireSharings` of report sharing, which
+ * takes those locks and also lets a farm that is no longer linked to the organization leave its
+ * farm groups.
+ *
+ * @returns The organization–farm pairs that lost a sharing.
+ */
+export async function endExpiredSharings(
+  tx: FdmType,
+  filter: { b_id_report?: string; b_id_farm?: string; b_id_organization?: string },
+): Promise<{ b_id_organization: string; b_id_farm: string }[]> {
+  const ended = new Map<string, { b_id_organization: string; b_id_farm: string }>()
+  for (const sharing of await getExpiredSharings(tx, filter)) {
     if (sharing.b_id_report) {
       await revokePrincipal(tx, "report", sharing.b_id_report, sharing.b_id_organization)
     }
@@ -188,7 +196,7 @@ export async function endExpiredSharings(
         b_id_sharing: sharing.b_id_sharing,
         b_unsharing_reason: "expired",
         b_unshared_by: sharing.b_id_organization,
-        b_unsharing_date: terms.accessEnd,
+        b_unsharing_date: sharing.accessEnd,
       })
       .onConflictDoNothing()
     ended.set(`${sharing.b_id_organization}|${sharing.b_id_farm}`, {

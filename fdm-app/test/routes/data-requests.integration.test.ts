@@ -5,7 +5,7 @@
  * (`farm.$b_id_farm.reports`, `farm.requests.$b_id_request`, `farm.$b_id_farm.requests.*`), and
  * the organization sees the farm, downloads the submitted report and ends the request.
  */
-import { addReport, createFdmAuth } from "@nmi-agro/fdm-core"
+import { addReport, createFdmAuth, fdmSchema } from "@nmi-agro/fdm-core"
 import { schemaHelpdesk } from "@nmi-agro/fdm-helpdesk"
 import { and, eq, like, sql } from "drizzle-orm"
 import { randomUUID } from "node:crypto"
@@ -51,18 +51,21 @@ vi.mock("~/lib/email.server", async (importOriginal) => ({
   sendHelpdeskNewMessageEmail: vi.fn(async () => {}),
 }))
 
-/** Approves a pending request, as the platform operator does with the documented SQL. */
+/** Approves a pending request, as the platform operator does in the database. */
 async function approve(id: string) {
-  await fdm.execute(
-    sql`UPDATE fdm.data_requests SET b_request_status = 'approved' WHERE b_id_request = ${id} AND b_request_status = 'pending'`,
-  )
+  await fdm
+    .insert(fdmSchema.dataRequestApproving)
+    .values({ b_id_request: id, b_approved_by: "operator" })
 }
 
 /** Rejects a pending request with a reason, as the platform operator does. */
 async function reject(id: string, reason: string) {
-  await fdm.execute(
-    sql`UPDATE fdm.data_requests SET b_request_status = 'rejected', b_request_rejecting_reason = ${reason} WHERE b_id_request = ${id} AND b_request_status = 'pending'`,
-  )
+  await fdm.insert(fdmSchema.dataRequestRejecting).values({
+    b_id_rejecting: randomUUID(),
+    b_id_request: id,
+    b_rejected_by: "operator",
+    b_request_rejecting_reason: reason,
+  })
 }
 
 /** The subjects of the approval tickets the admin opened for a request title. */

@@ -62,9 +62,9 @@ export async function grantReportType(
 
 /** Approves a pending data request, as the platform operator does in the database. */
 export async function approveDataRequest(fdm: FdmType, b_id_request: string): Promise<void> {
-  await fdm.execute(
-    sql`update fdm.data_requests set b_request_status = 'approved' where b_id_request = ${b_id_request} and b_request_status = 'pending'`,
-  )
+  await fdm
+    .insert(fdmSchema.dataRequestApproving)
+    .values({ b_id_request, b_approved_by: "operator" })
 }
 
 /** Rejects a pending data request with a reason, as the platform operator does in the database. */
@@ -73,9 +73,12 @@ export async function rejectDataRequest(
   b_id_request: string,
   reason: string,
 ): Promise<void> {
-  await fdm.execute(
-    sql`update fdm.data_requests set b_request_status = 'rejected', b_request_rejecting_reason = ${reason} where b_id_request = ${b_id_request} and b_request_status = 'pending'`,
-  )
+  await fdm.insert(fdmSchema.dataRequestRejecting).values({
+    b_id_rejecting: createId(),
+    b_id_request,
+    b_rejected_by: "operator",
+    b_request_rejecting_reason: reason,
+  })
 }
 
 /** A square polygon of 0.01 degree with its south-west corner at the given point (WGS84). */

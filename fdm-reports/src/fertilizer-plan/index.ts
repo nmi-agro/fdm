@@ -69,8 +69,8 @@ export const fertilizerPlanReportType: ReportType<FertilizerPlanInput, Fertilize
     description: block.description,
   })),
   storagePrefix: "bemestingsplan",
-  collectInput: (fdm, principal_id, b_id_farm, year) =>
-    collectFertilizerPlanInput(fdm, principal_id, b_id_farm, year),
+  collectInput: (fdm, principal_id, b_id_farm, year, parameters) =>
+    collectFertilizerPlanInput(fdm, principal_id, b_id_farm, year, parameters),
   hashInput: getFertilizerPlanInputHash,
   pruneInput: pruneFertilizerPlanInput,
   computeOutput: (fdm, input, options) =>

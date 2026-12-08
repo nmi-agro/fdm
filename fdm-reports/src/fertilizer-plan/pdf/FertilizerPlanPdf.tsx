@@ -67,6 +67,11 @@ const soilTypeLabels: Record<string, string> = {
   maasklei: "Maasklei",
 }
 
+/** One line on which fields a plan for a data request of only the matching fields holds. */
+function describeScope(scope: NonNullable<FertilizerPlanData["scope"]>): string {
+  return `Alleen percelen die aan de doelgroep van de uitvraag voldoen: ${scope.matching_fields} van ${scope.total_fields}. Bedrijfstotalen gelden voor het hele bedrijf.`
+}
+
 const FrontPage = ({ data }: { data: FertilizerPlanData }) => (
   <Page size="A4" style={pdfStyles.frontPage}>
     <View
@@ -168,6 +173,11 @@ const FrontPage = ({ data }: { data: FertilizerPlanData }) => (
             <Text style={pdfStyles.frontInfo}>KvK: {data.farm.b_businessid_farm || "-"}</Text>
             <Text style={pdfStyles.frontInfo}>Oppervlakte: {data.totalArea.toFixed(1)} ha</Text>
           </View>
+          {data.scope ? (
+            <Text style={[pdfStyles.frontInfo, { marginTop: 10 }]}>
+              {describeScope(data.scope)}
+            </Text>
+          ) : null}
           <Text style={[pdfStyles.frontInfo, { marginTop: 20 }]}>
             Datum: {format(new Date(data.generatedAt), "d MMMM yyyy", { locale: nl })}
           </Text>
@@ -874,6 +884,9 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
     <Page size="A4" orientation="landscape" style={pdfStyles.page}>
       <View style={pdfStyles.header} id="fields-overview">
         <Text style={pdfStyles.title}>Overzicht percelen {data.year}</Text>
+        {data.scope ? (
+          <Text style={{ fontSize: 9, color: "#64748b" }}>{describeScope(data.scope)}</Text>
+        ) : null}
       </View>
       <PdfTable>
         <View fixed>

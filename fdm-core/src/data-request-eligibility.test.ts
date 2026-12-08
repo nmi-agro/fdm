@@ -3,7 +3,7 @@ import type { FdmType } from "./fdm.types"
 import { enableAnimalCategoryCatalogue } from "./catalogues"
 import { addCultivation } from "./cultivation"
 import { createDataRequest, getDataRequestForFarm, listDataRequestsForFarm } from "./data-request"
-import { checkEligibility } from "./data-request-eligibility"
+import { checkEligibility, getMatchingFieldIds } from "./data-request-eligibility"
 import {
   approveDataRequest,
   createSeeder,
@@ -121,6 +121,53 @@ describe("eligibility for a data request", () => {
       species: { fits: false },
       businessids: { fits: false },
     })
+  })
+
+  it("lists the fields that meet the region and crop criteria in a year", async () => {
+    const farm = await seed.createFarm(farmer, [
+      square(5.61, 51.91),
+      square(5.63, 51.93),
+      square(6.5, 52.5),
+    ])
+    const [inRegionWithGrass, inRegion, outside] = farm.b_ids
+    await addCultivation(fdm, farmer, "nl_265", inRegionWithGrass, new Date("2026-03-01"))
+    await addCultivation(fdm, farmer, "nl_265", outside, new Date("2026-03-01"))
+    const criteria = {
+      b_request_region: null,
+      b_request_cultivations: null,
+      b_request_croprotations: null,
+    }
+
+    const inTheRegion = await getMatchingFieldIds(
+      fdm,
+      farmer,
+      farm.b_id_farm,
+      { ...criteria, b_request_region: region(5.6, 51.9) },
+      2026,
+    )
+    expect(inTheRegion.sort()).toEqual([inRegionWithGrass, inRegion].sort())
+
+    const withGrass = await getMatchingFieldIds(
+      fdm,
+      farmer,
+      farm.b_id_farm,
+      { ...criteria, b_request_croprotations: ["grass"] },
+      2026,
+    )
+    expect(withGrass.sort()).toEqual([inRegionWithGrass, outside].sort())
+
+    // Every criterion that is set counts
+    await expect(
+      getMatchingFieldIds(
+        fdm,
+        farmer,
+        farm.b_id_farm,
+        { ...criteria, b_request_region: region(5.6, 51.9), b_request_cultivations: ["nl_265"] },
+        2026,
+      ),
+    ).resolves.toEqual([inRegionWithGrass])
+    // Only for users who may read the farm
+    await expect(getMatchingFieldIds(fdm, other, farm.b_id_farm, criteria, 2026)).rejects.toThrow()
   })
 
   it("lets every farm fit a request without criteria", async () => {

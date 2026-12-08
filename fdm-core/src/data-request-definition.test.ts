@@ -2,11 +2,13 @@ import { beforeAll, describe, expect, it } from "vitest"
 import type { FdmType } from "./fdm.types"
 import {
   createDataRequest,
+  endDataRequest,
   getDataRequest,
   listDataRequests,
   updateDataRequest,
 } from "./data-request"
 import {
+  approveDataRequest,
   createSeeder,
   createTestFdm,
   expectMessage,
@@ -168,5 +170,90 @@ describe("data requests", () => {
       )
     }
     await expect(getDataRequest(fdm, member, createId())).rejects.toThrow(DENIED)
+  })
+
+  it("stores KvK numbers of 8 digits without spaces and dots, once each", async () => {
+    const own = await seed.createOrganization(owner)
+    const b_id_request = await createDataRequest(fdm, owner, own, {
+      ...definition,
+      b_request_businessids: ["1234 5678", "12.34.56.78", "87654321"],
+    })
+
+    expect((await getDataRequest(fdm, owner, b_id_request)).b_request_businessids).toEqual([
+      "12345678",
+      "87654321",
+    ])
+    for (const wrong of ["1234567", "123456789", "1234567a"]) {
+      await expectMessage(
+        createDataRequest(fdm, owner, own, {
+          ...definition,
+          b_request_years: [2025],
+          b_request_businessids: [wrong],
+        }),
+        "A KvK number has 8 digits",
+      )
+    }
+  })
+
+  it("asks for only the matching fields only with a region or crop criterion", async () => {
+    const own = await seed.createOrganization(owner)
+    await expectMessage(
+      createDataRequest(fdm, owner, own, { ...definition, b_request_matching_fields_only: true }),
+      "Only the matching fields needs a region or crop criterion",
+    )
+    await expectMessage(
+      createDataRequest(fdm, owner, own, {
+        ...definition,
+        b_request_species: ["cattle"],
+        b_request_matching_fields_only: true,
+      }),
+      "Only the matching fields needs a region or crop criterion",
+    )
+
+    const b_id_request = await createDataRequest(fdm, owner, own, {
+      ...definition,
+      b_request_croprotations: ["grass"],
+      b_request_matching_fields_only: true,
+    })
+    expect(await getDataRequest(fdm, owner, b_id_request)).toMatchObject({
+      b_request_matching_fields_only: true,
+    })
+  })
+
+  it("derives the status from what happened: placed, rejected, placed again, approved, ended", async () => {
+    const own = await seed.createOrganization(owner)
+    const status = async (b_id_request: string) =>
+      (await getDataRequest(fdm, owner, b_id_request)).b_request_status
+    const b_id_request = await createDataRequest(fdm, owner, own, definition)
+    expect(await status(b_id_request)).toBe("pending")
+
+    await rejectDataRequest(fdm, b_id_request, "Het doel is niet duidelijk")
+    expect(await getDataRequest(fdm, owner, b_id_request)).toMatchObject({
+      b_request_status: "rejected",
+      b_request_rejecting_reason: "Het doel is niet duidelijk",
+    })
+
+    // A change places the request again; the earlier rejection no longer counts
+    await expect(
+      updateDataRequest(fdm, owner, b_id_request, { b_request_purpose: "Duidelijker doel" }),
+    ).resolves.toBe("rejected")
+    expect(await getDataRequest(fdm, owner, b_id_request)).toMatchObject({
+      b_request_status: "pending",
+      b_request_rejecting_reason: null,
+    })
+
+    await approveDataRequest(fdm, b_id_request)
+    expect(await status(b_id_request)).toBe("approved")
+
+    await endDataRequest(fdm, owner, b_id_request)
+    expect(await status(b_id_request)).toBe("ended")
+    await expectMessage(
+      endDataRequest(fdm, owner, b_id_request),
+      "Only an approved data request can be ended",
+    )
+    await expectMessage(
+      updateDataRequest(fdm, owner, b_id_request, { b_request_title: "Nieuwe titel" }),
+      "An ended data request cannot change",
+    )
   })
 })

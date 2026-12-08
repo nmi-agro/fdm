@@ -3,7 +3,7 @@ title: Samenwerken
 description: Geef je adviseur, een collega of een organisatie toegang tot je bedrijf, kies de juiste rol en werk samen in organisaties.
 section: Samenwerken en account
 order: 1
-updated: 2026-12-01
+updated: 2026-12-08
 inApp:
   - Instellingen
   - Toegang
@@ -33,9 +33,9 @@ Je hoeft een bedrijf niet alleen te beheren. Je kunt je adviseur, een collega of
 | Welke gegevens      | Alles van het bedrijf, alle jaren        | Alleen wat in het rapport staat           |
 | Wanneer             | Live, ook latere wijzigingen             | Zoals het was op de datum van het rapport |
 | Hoe lang            | Tot de rol wordt verwijderd              | Tot je het rapport intrekt                |
-| Wat je doet         | Toegang geven, uitnodigen                | Delen, intrekken                          |
+| Wat je doet         | Toegang geven, uitnodigen                | Indienen bij een uitvraag, intrekken      |
 
-Toegang regel je hieronder; rapporten deel je bij [Rapporten](/manual/rapporten#delen). Deel je rapporten, dan staat bij **Toegang** hoeveel, met een link naar **Rapporten**.
+Toegang regel je hieronder; rapporten dien je in bij een uitvraag (zie [Rapporten](/manual/rapporten#indienen)). Heb je rapporten ingediend, dan staat bij **Toegang** hoeveel, met een link naar **Rapporten**.
 
 ## Rollen bij een bedrijf {#rollen}
 
@@ -57,7 +57,7 @@ Een bedrijf heeft altijd minstens één eigenaar.
 
 De ander ziet de uitnodiging op **Mijn bedrijven** en klikt op **Accepteren**. Wil je iemand later een andere rol geven of de toegang intrekken? Dat doe je in dezelfde lijst.
 
-Een organisatie kan kiezen welke rollen ze aanneemt en welke rol standaard gekozen staat (zie [Welke rollen je organisatie aanneemt](#rollen-organisatie)). Kies je zo'n organisatie, dan staat haar standaardrol al gekozen. Rollen die ze niet aanneemt, staan grijs; beweeg erover om te zien waarom. Neemt de organisatie geen enkele rol aan, dan kun je haar niet uitnodigen en staat dat onder het zoekveld. Je kunt haar dan wel een rapport sturen via [Rapporten](/manual/rapporten#delen).
+Een organisatie kan kiezen welke rollen ze aanneemt en welke rol standaard gekozen staat (zie [Welke rollen je organisatie aanneemt](#rollen-organisatie)). Kies je zo'n organisatie, dan staat haar standaardrol al gekozen. Rollen die ze niet aanneemt, staan grijs; beweeg erover om te zien waarom. Neemt de organisatie geen enkele rol aan, dan kun je haar niet uitnodigen en staat dat onder het zoekveld. Vraagt ze om een rapport, dan kun je dat wel indienen (zie [Rapporten](/manual/rapporten#indienen)).
 
 ## Organisaties {#organisaties}
 

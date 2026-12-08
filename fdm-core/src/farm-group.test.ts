@@ -804,7 +804,10 @@ describe("Farm group functions", () => {
   })
 
   describe("farms the organization only holds a report of", () => {
-    /** A farm of another owner that shares a report with the organization. */
+    /**
+     * A farm of another owner that submitted a report for a data request of the organization and
+     * left the request since, so only the report links it to the organization.
+     */
     async function farmWithSharedReport() {
       const farm_owner = createId()
       const b_id_farm = await addFarm(fdm, farm_owner, "Farm with report", null, null, null)
@@ -818,7 +821,26 @@ describe("Farm group functions", () => {
         b_report_schema_version: "1.0.0",
         b_report_file_path: "reports/test.pdf",
       })
-      await shareReport(fdm, farm_owner, b_id_report, b_id_organization)
+      const b_id_request = createId()
+      await fdm.insert(schema.dataRequests).values({
+        b_id_request,
+        b_id_organization,
+        b_request_title: "Test request",
+        b_request_purpose: "Testing",
+        b_report_type: "fertilizer_plan",
+        b_request_years: [2030],
+        b_created_by: member_id,
+      })
+      await fdm
+        .insert(schema.dataRequestApproving)
+        .values({ b_id_request, b_approved_by: "operator" })
+      await fdm
+        .insert(schema.dataRequestJoining)
+        .values({ b_id_request, b_id_farm, b_joined_by: farm_owner })
+      await shareReport(fdm, farm_owner, b_id_report, b_id_organization, b_id_request)
+      await fdm
+        .insert(schema.dataRequestLeaving)
+        .values({ b_id_request, b_id_farm, b_leaved_by: farm_owner })
       return { farm_owner, b_id_farm, b_id_report }
     }
 

@@ -251,6 +251,7 @@ export function registerReportRoutes(
       | "b_report_type"
       | "b_report_year"
       | "b_report_hash"
+      | "b_report_parameters"
       | "b_report_date"
       | "b_report_schema_version"
     >[],

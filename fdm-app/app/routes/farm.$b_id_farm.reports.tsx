@@ -5,12 +5,8 @@ import {
   getLimitedReportTypesForFarm,
   getReport,
   getReports,
-  identifyPrincipal,
   listDataRequestsForFarm,
   listReportSharings,
-  replaceSharedReport,
-  shareReport,
-  withdrawReport,
 } from "@nmi-agro/fdm-core"
 import {
   createReportStatusChecker,
@@ -21,12 +17,7 @@ import {
 } from "@nmi-agro/fdm-reports"
 import { AlertCircle } from "lucide-react"
 import { data, MetaFunction, Outlet, useLoaderData } from "react-router"
-import {
-  dataWithError,
-  dataWithSuccess,
-  redirectWithSuccess,
-  redirectWithWarning,
-} from "remix-toast"
+import { dataWithError, redirectWithSuccess, redirectWithWarning } from "remix-toast"
 import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { FarmDataRequests } from "~/components/blocks/data-requests/farm-requests"
@@ -52,7 +43,6 @@ import { handleActionError, handleLoaderError, isToastResponse, reportError } fr
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
 import { getReportBranding } from "~/lib/report-branding.server"
-import { notifyReportShared } from "~/lib/report-sharing.server"
 import { Route } from "./+types/farm.$b_id_farm.reports"
 
 export const handle: HelpHandle = { help: "rapporten" }
@@ -72,49 +62,31 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const b_id_farm = params.b_id_farm
     const session = await getSession(request)
 
-    const [
-      farm,
-      farms,
-      reports,
-      sharings,
-      dataRequests,
-      reportTypeLimits,
-      farmWritePermission,
-      farmSharePermission,
-    ] = await Promise.all([
-      getFarm(fdm, session.principal_id, b_id_farm),
-      getFarms(fdm, session.principal_id),
-      getReports(fdm, session.principal_id, b_id_farm),
-      listReportSharings(fdm, session.principal_id, b_id_farm),
-      listDataRequestsForFarm(fdm, session.principal_id, b_id_farm),
-      getLimitedReportTypesForFarm(fdm, session.principal_id, b_id_farm),
-      checkPermission(
-        fdm,
-        "farm",
-        "write",
-        b_id_farm,
-        session.principal_id,
-        "routes/farm.$b_id_farm.reports",
-        false,
-      ),
-      checkPermission(
-        fdm,
-        "farm",
-        "share",
-        b_id_farm,
-        session.principal_id,
-        "routes/farm.$b_id_farm.reports",
-        false,
-      ),
-    ])
+    const [farm, farms, reports, sharings, dataRequests, reportTypeLimits, farmWritePermission] =
+      await Promise.all([
+        getFarm(fdm, session.principal_id, b_id_farm),
+        getFarms(fdm, session.principal_id),
+        getReports(fdm, session.principal_id, b_id_farm),
+        listReportSharings(fdm, session.principal_id, b_id_farm),
+        listDataRequestsForFarm(fdm, session.principal_id, b_id_farm),
+        getLimitedReportTypesForFarm(fdm, session.principal_id, b_id_farm),
+        checkPermission(
+          fdm,
+          "farm",
+          "write",
+          b_id_farm,
+          session.principal_id,
+          "routes/farm.$b_id_farm.reports",
+          false,
+        ),
+      ])
 
     const checkStatus = createReportStatusChecker(fdm, session.principal_id, b_id_farm)
-    const sharingsPerReport = getSharingsPerReport(reports, sharings)
+    const sharingsPerReport = getSharingsPerReport(sharings)
     const reportsExtended = reports.map((report) => ({
       ...report,
       status: checkStatus(report),
-      sharedWith: sharingsPerReport.get(report.b_id_report)?.sharedWith ?? [],
-      replaces: sharingsPerReport.get(report.b_id_report)?.replaces ?? [],
+      sharedWith: sharingsPerReport.get(report.b_id_report) ?? [],
     }))
 
     const farmOptions = farms.map((farm) => {
@@ -127,7 +99,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return {
       reports: reportsExtended,
       reportTypeOptions: getGeneratableReportTypes(reportTypeLimits),
-      limitedTypes: reportTypeLimits.limited,
       // Declined requests last: they no longer ask for attention
       dataRequests: [
         ...dataRequests.participating,
@@ -146,7 +117,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         b_request_declined: entry.b_request_declined,
       })),
       farmWritePermission: farmWritePermission,
-      farmSharePermission: farmSharePermission,
       b_name_farm: farm.b_name_farm,
       b_id_farm: farm.b_id_farm,
       farmOptions: farmOptions,
@@ -168,17 +138,6 @@ const ActionSchema = z.discriminatedUnion("intent", [
       .pipe(z.int().refine(isReportYear, { error: "Kies een teeltjaar uit de lijst" })),
   }),
   z.object({ intent: z.literal("delete_report"), b_id_report: z.string().min(1) }),
-  z.object({
-    intent: z.literal("share_report"),
-    b_id_report: z.string().min(1),
-    organization: z.string().trim().min(1, { error: "Kies een organisatie" }),
-  }),
-  z.object({
-    intent: z.literal("withdraw_report"),
-    b_id_report: z.string().min(1),
-    b_id_organization: z.string().min(1),
-  }),
-  z.object({ intent: z.literal("replace_shared_report"), b_id_report: z.string().min(1) }),
 ])
 
 export async function action({ params, request }: Route.ActionArgs) {
@@ -186,50 +145,6 @@ export async function action({ params, request }: Route.ActionArgs) {
     const b_id_farm = params.b_id_farm
     const session = await getSession(request)
     const formValues = await extractFormValuesFromRequest(request, ActionSchema)
-
-    if (formValues.intent === "share_report") {
-      const organization = await identifyPrincipal(fdm, formValues.organization)
-      if (organization?.type !== "organization") {
-        return dataWithError(null, "Kies een organisatie uit de lijst.")
-      }
-      const { b_id_sharing, replaced } = await shareReport(
-        fdm,
-        session.principal_id,
-        formValues.b_id_report,
-        organization.id,
-      )
-      await notifyReportShared(session.principal_id, session.userName, b_id_sharing, replaced)
-      const organizationName = organization.displayUserName ?? organization.username
-      return dataWithSuccess(
-        null,
-        replaced
-          ? `Het rapport is gedeeld met ${organizationName}, in plaats van het eerdere rapport van dit teeltjaar.`
-          : `Het rapport is gedeeld met ${organizationName}.`,
-      )
-    }
-
-    if (formValues.intent === "withdraw_report") {
-      await withdrawReport(
-        fdm,
-        session.principal_id,
-        formValues.b_id_report,
-        formValues.b_id_organization,
-      )
-      return dataWithSuccess(null, "Het rapport is ingetrokken.")
-    }
-
-    if (formValues.intent === "replace_shared_report") {
-      const sharings = await replaceSharedReport(fdm, session.principal_id, formValues.b_id_report)
-      for (const { b_id_sharing } of sharings) {
-        await notifyReportShared(session.principal_id, session.userName, b_id_sharing, true)
-      }
-      return dataWithSuccess(
-        null,
-        sharings.length === 1
-          ? "Het rapport is gedeeld in plaats van het eerdere rapport."
-          : `Het rapport is met ${sharings.length} organisaties gedeeld in plaats van het eerdere rapport.`,
-      )
-    }
 
     if (!isGcsConfigured()) {
       return dataWithError(
@@ -300,11 +215,9 @@ export default function ReportsPage() {
     b_name_farm,
     b_id_farm,
     farmWritePermission,
-    farmSharePermission,
     farmOptions,
     isGcsConfigured,
     reportTypeOptions,
-    limitedTypes,
     dataRequests,
   } = useLoaderData<typeof loader>()
 
@@ -366,8 +279,6 @@ export default function ReportsPage() {
               b_name_farm={b_name_farm}
               b_id_farm={b_id_farm}
               canModify={farmWritePermission && isGcsConfigured}
-              canShare={farmSharePermission}
-              limitedTypes={limitedTypes}
               reportTypeOptions={reportTypeOptions}
             />
           )}

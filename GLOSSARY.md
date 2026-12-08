@@ -129,7 +129,7 @@ The definition of what a report contains, how its input is collected and how its
 A named part of a report type's content with a plain-language description and its own schema, such as the norms or the fields of a fertilizer plan.
 
 **Share** (_Delen_):
-The farm owner gives one organization one report, as it is. The organization gets no role on the farm and sees no later changes. A share ends when the owner withdraws it (_Intrekken_) or shares a newer report of the same type and year in its place (_Opnieuw delen_); the organization keeps an entry without content.
+One organization holds one report of a farm, as it is. The organization gets no role on the farm and sees no later changes. A farm shares a report only by submitting it for a data request of the organization (see **Submit**), so an organization only holds reports it asked for. A share ends when the owner withdraws it (_Intrekken_), submits a newer report of the same type and year in its place, or the end date of access passes; the organization keeps an entry without content.
 _Avoid_: access to a report (_toegang_ is only used for roles)
 
 **Recipient**:
@@ -140,10 +140,13 @@ An organization asks farms for a report: which report type, which years, for wha
 _Avoid_: survey, campaign
 
 **Approval** (_Goedkeuring_):
-The platform operator checks a data request before farms see it, and approves or rejects it with a reason (_Afgewezen_). A rejected request can be changed and offered again.
+The platform operator checks a data request before farms see it, and approves or rejects it with a reason (_Afgewezen_). A rejected request can be changed and placed again. Placing, approving, rejecting and ending are recorded as events; the status of a request follows from them.
 
 **Target group** (_Doelgroep_):
-The farms a data request is meant for, by region, cultivation, animal species or KvK number. A farm that does not fit never sees the request.
+The farms a data request is meant for, by region, cultivation, animal species or KvK number. A farm that does not fit never sees the request. The KvK check uses the KvK number the farm entered itself.
+
+**Matching fields** (_Percelen die aan de doelgroep voldoen_):
+The fields of a farm that meet the region and crop criteria of a data request in a year. A request can ask for a report of only these fields; the farm totals in it stay those of the whole farm.
 
 **Participation** (_Deelname_):
 A farm takes part in a data request: its owner accepted it. Either side can end it, and it ends with the request; reports already submitted stay shared until they are withdrawn or the end date of access passes.

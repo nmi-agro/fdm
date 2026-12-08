@@ -118,71 +118,48 @@ export function getSharingSummary(
   }`
 }
 
-/** An organization a report is shared with, and the data request it was submitted for, if any. */
+/** An organization a report is submitted to, and the data request it was submitted for. */
 export type SharedWith = {
   b_id_organization: string
   organization_name: string
   organization_slug: string
   organization_logo?: string | null
   organization_is_verified?: boolean
+  /** `null` once the data request is deleted. */
   b_id_request?: string | null
 }
 
 /**
- * For each report of a farm: the organizations it is shared with now, and the organizations that
- * hold an earlier report of the same type and year, which this report can replace ("Opnieuw
- * delen").
+ * For each report of a farm: the organizations it is submitted to now.
  *
- * @param reports - The reports of the farm.
  * @param sharings - The current sharings of the farm.
- * @returns The sharings per report ID.
+ * @returns The organizations per report ID; a report that is not submitted is left out.
  */
 export function getSharingsPerReport(
-  reports: {
-    b_id_report: string
-    b_report_type: string
-    b_report_year: number
-    b_report_date: Date
-  }[],
   sharings: ({ b_id_report: string } & SharedWith)[],
-): Map<string, { sharedWith: SharedWith[]; replaces: SharedWith[] }> {
-  const byId = new Map(reports.map((report) => [report.b_id_report, report]))
-  const toSharedWith = ({
+): Map<string, SharedWith[]> {
+  const perReport = new Map<string, SharedWith[]>()
+  for (const {
+    b_id_report,
     b_id_organization,
     organization_name,
     organization_slug,
     organization_logo = null,
     organization_is_verified = false,
     b_id_request = null,
-  }: SharedWith) => ({
-    b_id_organization,
-    organization_name,
-    organization_slug,
-    organization_logo,
-    organization_is_verified,
-    b_id_request,
-  })
-
-  return new Map(
-    reports.map((report) => {
-      const sharedWith = sharings
-        .filter((sharing) => sharing.b_id_report === report.b_id_report)
-        .map(toSharedWith)
-      const replaces = sharings
-        .filter((sharing) => {
-          const shared = byId.get(sharing.b_id_report)
-          return (
-            shared !== undefined &&
-            shared.b_id_report !== report.b_id_report &&
-            shared.b_report_type === report.b_report_type &&
-            shared.b_report_year === report.b_report_year &&
-            shared.b_report_date.getTime() < report.b_report_date.getTime()
-          )
-        })
-        .map(toSharedWith)
-      return [report.b_id_report, { sharedWith, replaces }]
-    }),
-  )
+  } of sharings) {
+    const organizations = perReport.get(b_id_report) ?? []
+    organizations.push({
+      b_id_organization,
+      organization_name,
+      organization_slug,
+      organization_logo,
+      organization_is_verified,
+      b_id_request,
+    })
+    perReport.set(b_id_report, organizations)
+  }
+  return perReport
 }
 
 /**

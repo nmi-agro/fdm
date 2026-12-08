@@ -29,8 +29,6 @@ export function DataTable<TData extends ReportRowData>({
   b_id_farm,
   b_name_farm,
   canModify,
-  canShare,
-  limitedTypes,
   reportTypeOptions,
 }: {
   data: TData[]
@@ -38,8 +36,6 @@ export function DataTable<TData extends ReportRowData>({
   b_id_farm: string
   b_name_farm: string | null
   canModify: boolean
-  canShare: boolean
-  limitedTypes: string[]
   /** The report types the farm may generate. */
   reportTypeOptions: { value: string; label: string }[]
 }) {
@@ -83,8 +79,6 @@ export function DataTable<TData extends ReportRowData>({
       onDelete: handleDelete,
       deleting: isDeleting,
       canModify: canModify,
-      canShare: canShare,
-      limitedTypes: limitedTypes,
     },
   })
 

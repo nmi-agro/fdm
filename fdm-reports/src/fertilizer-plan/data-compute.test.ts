@@ -12,6 +12,8 @@ const core = vi.hoisted(() => ({
   isDerogationGrantedForYear: vi.fn(),
   isOrganicCertificationValid: vi.fn(),
   getGrazingIntention: vi.fn(),
+  getDataRequestForFarm: vi.fn(),
+  getMatchingFieldIds: vi.fn(),
 }))
 // Cached calculator functions have a `many` method; here it calls the single mock per input
 const { cached } = vi.hoisted(() => ({
@@ -219,6 +221,37 @@ describe("collectFertilizerPlanInput", () => {
     expect(result.derogationGranted).toBeNull()
     expect(core.isDerogationGrantedForYear).not.toHaveBeenCalled()
   })
+
+  it("collects the matching fields for a data request of only the matching fields", async () => {
+    const request = {
+      b_request_matching_fields_only: true,
+      b_request_region: null,
+      b_request_cultivations: null,
+      b_request_croprotations: ["grass"],
+    }
+    core.getDataRequestForFarm.mockResolvedValue({ request })
+    core.getMatchingFieldIds.mockResolvedValue(["f2", "f1"])
+
+    const result = await collectFertilizerPlanInput(fdm, "p1", "farm-1", 2026, {
+      b_id_request: "request-1",
+    })
+
+    expect(result.scope).toEqual({ b_id_request: "request-1", b_ids: ["f1", "f2"] })
+    expect(core.getDataRequestForFarm).toHaveBeenCalledWith(fdm, "p1", "request-1", "farm-1")
+    expect(core.getMatchingFieldIds).toHaveBeenCalledWith(fdm, "p1", "farm-1", request, 2026)
+    // Without a data request, the plan covers the whole farm
+    expect((await collectFertilizerPlanInput(fdm, "p1", "farm-1", 2026)).scope).toBeUndefined()
+  })
+
+  it("refuses a data request that asks for the whole farm", async () => {
+    core.getDataRequestForFarm.mockResolvedValue({
+      request: { b_request_matching_fields_only: false },
+    })
+    await expect(
+      collectFertilizerPlanInput(fdm, "p1", "farm-1", 2026, { b_id_request: "request-1" }),
+    ).rejects.toThrow("The data request asks for a report of the whole farm")
+    expect(core.getMatchingFieldIds).not.toHaveBeenCalled()
+  })
 })
 
 describe("getFertilizerPlanInputHash", () => {
@@ -351,6 +384,31 @@ describe("computeFertilizerPlanData", () => {
     // The content is the JSON rendition of the report and matches its published schema
     expect(fertilizerPlanReportSchema.safeParse(data).error).toBeUndefined()
     expect(data).not.toHaveProperty("config")
+  })
+
+  it("holds only the matching fields for a data request, with the totals of the whole farm", async () => {
+    const fields = [
+      field("f1", { cultivations: [mainCultivation] }),
+      field("f2", { cultivations: [mainCultivation] }),
+      field("f3", { cultivations: [mainCultivation] }),
+    ]
+    const wholeFarm = await computeFertilizerPlanData(fdm, input(2026, fields, null), options)
+    const scoped = await computeFertilizerPlanData(
+      fdm,
+      {
+        ...(input(2026, fields, null) as object),
+        scope: { b_id_request: "r1", b_ids: ["f1", "f3"] },
+      } as never,
+      options,
+    )
+
+    expect(scoped.fields.map((f) => f.b_id)).toEqual(["f1", "f3"])
+    expect(scoped.scope).toEqual({ b_id_request: "r1", matching_fields: 2, total_fields: 3 })
+    expect(scoped.totalArea).toBe(wholeFarm.totalArea)
+    expect(scoped.norms).toEqual(wholeFarm.norms)
+    expect(scoped.plannedUsage).toEqual(wholeFarm.plannedUsage)
+    expect(wholeFarm.scope).toBeUndefined()
+    expect(fertilizerPlanReportSchema.safeParse(scoped).error).toBeUndefined()
   })
 
   it("uses the collected norm input, and handles norms without a renure norm", async () => {

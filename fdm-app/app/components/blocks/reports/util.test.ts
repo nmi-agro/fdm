@@ -104,40 +104,33 @@ describe("sharing summary", () => {
 })
 
 describe("sharings per report", () => {
-  const report = (b_id_report: string, b_report_year: number, day: number) => ({
-    b_id_report,
-    b_report_type: "fertilizer_plan",
-    b_report_year,
-    b_report_date: new Date(Date.UTC(2026, 2, day)),
-  })
   const sharing = (b_id_report: string, b_id_organization: string) => ({
     b_id_report,
     b_id_organization,
     organization_name: `Org ${b_id_organization}`,
     organization_slug: `org-${b_id_organization}`,
   })
+  const organization = (b_id_organization: string) => ({
+    b_id_organization,
+    organization_name: `Org ${b_id_organization}`,
+    organization_slug: `org-${b_id_organization}`,
+    organization_logo: null,
+    organization_is_verified: false,
+    b_id_request: null,
+  })
 
-  it("lists the organizations of each report, and those a newer report can replace", () => {
-    const earlier = report("earlier", 2026, 1)
-    const newer = report("newer", 2026, 10)
-    const otherYear = report("other-year", 2025, 12)
+  it("lists the organizations each report is submitted to", () => {
+    const result = getSharingsPerReport([
+      sharing("a", "o1"),
+      sharing("b", "o2"),
+      { ...sharing("a", "o2"), b_id_request: "r1" },
+    ])
 
-    const result = getSharingsPerReport(
-      [newer, earlier, otherYear],
-      [sharing("earlier", "o1"), sharing("other-year", "o2")],
-    )
-
-    const o1 = {
-      b_id_organization: "o1",
-      organization_name: "Org o1",
-      organization_slug: "org-o1",
-      organization_logo: null,
-      organization_is_verified: false,
-      b_id_request: null,
-    }
-    expect(result.get("earlier")).toEqual({ sharedWith: [o1], replaces: [] })
-    expect(result.get("newer")).toEqual({ sharedWith: [], replaces: [o1] })
-    // An earlier report never replaces a newer one, and other years are left alone
-    expect(result.get("other-year")?.replaces).toEqual([])
+    expect(result.get("a")).toEqual([
+      organization("o1"),
+      { ...organization("o2"), b_id_request: "r1" },
+    ])
+    expect(result.get("b")).toEqual([organization("o2")])
+    expect(result.get("not-submitted")).toBeUndefined()
   })
 })

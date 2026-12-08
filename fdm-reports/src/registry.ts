@@ -10,6 +10,16 @@ export interface ReportBlock {
   description: string
 }
 
+/** The parameters a report is generated with, stored as `b_report_parameters`. */
+export type ReportParameters = {
+  /**
+   * The data request the report is made for, when that request asks for a report of only the
+   * matching fields (`b_request_matching_fields_only`). Without it, the report covers the whole
+   * farm.
+   */
+  b_id_request?: string
+}
+
 /**
  * A report type: what a report contains, how its input is collected, how its content is
  * calculated and how it is rendered. Register new types in {@link reportTypes}.
@@ -32,8 +42,17 @@ export interface ReportType<TInput, TOutput> {
   blocks: ReportBlock[]
   /** Prefix of the storage key of the PDF. */
   storagePrefix: string
-  /** Collects the input of a farm for a year. Needs read access to the farm. */
-  collectInput(fdm: FdmType, principal_id: string, b_id_farm: string, year: number): Promise<TInput>
+  /**
+   * Collects the input of a farm for a year, with the parameters of the report. Needs read access
+   * to the farm.
+   */
+  collectInput(
+    fdm: FdmType,
+    principal_id: string,
+    b_id_farm: string,
+    year: number,
+    parameters: ReportParameters,
+  ): Promise<TInput>
   /** Hash of the input; a report is up to date while the hash of the current input equals it. */
   hashInput(input: TInput): string
   /** The part of the input that is stored with the report. */
