@@ -1,7 +1,7 @@
 ---
 name: fdm-portal-import
 description: Use when working on the fdm-portal-import package — the legacy portal farm import: looking up a legacy farm by email, fetching the export as a sequence of fdm-core calls, validating the steps against the FDM catalogues, running them with runImportSteps, the step and warning schemas, the error codes, or writing fdm-portal-import tests. Covers the data-minimisation rule (legacy farm ids and other unnecessary data never reach fdm-app, except in the helpdesk), the step status model, the single-transaction runner and the mocking pattern of its tests. Not for the fdm-core functions the steps call (see fdm-schema and the fdm-core conventions in AGENTS.md), the import screens in fdm-app (fdm-app-conventions), REST endpoints (fdm-api), or the fdm-rvo field import.
-version: 1.3.0
+version: 1.3.1
 user-invocable: true
 argument-hint: "[explain|add-step|review|test] [target]"
 license: MIT
@@ -45,7 +45,7 @@ lookupLegacyFarmOfUser ─▶ importLegacyFarmOfUser ─▶ revalidateImportStep
 | `lookupLegacyFarmOfUser(fdm, principal_id)` / `lookupLegacyFarmByEmail(email)` | Summary of the legacy farm: name, years, counts. `LegacyFarmNotFoundError` when there is none. |
 | `importLegacyFarmOfUser(fdm, principal_id)` / `importLegacyFarmByEmail(email)` | Fetches the export (`ExportFarmResponseSchema`): `stats`, `steps`, `invitationSuggestions`. |
 | `revalidateImportSteps(fdm, principal_id, steps)` | Checks the steps against the FDM catalogues and links; marks steps `invalid` or `corrected` with a warning. Never throws for bad data. |
-| `runImportSteps(fdm, principal_id, steps)` | Runs the `valid` and `corrected` steps in fdm-core in one transaction. |
+| `runImportSteps(fdm, principal_id, steps, onProgress?)` | Runs the `valid` and `corrected` steps in fdm-core in one transaction; `onProgress({ completed, total })` is called after each step that runs (imported or skipped), inside the transaction. |
 
 The `…OfUser` variants look up the email address of the principal first (`getPrincipals`); organizations are refused (`OrganizationNotAllowedError`). The `…ByEmail` variants skip that lookup and trust the caller to pass an email address that was verified server side (for example in a helpdesk override); they are also what the tests call.
 
