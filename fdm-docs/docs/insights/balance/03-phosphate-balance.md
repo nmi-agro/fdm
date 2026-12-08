@@ -99,7 +99,7 @@ A fixed deposition of 0.7 kg P₂O₅ / ha / year, scaled to the length of the t
 
 #### 3.1.4. Grazing
 
-Grazing animals drop urine and dung on the field and eat its grass. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day and _h_ hours on pasture, the supply is `n * h * P₂O₅ excretion per hour / 1000` (kg P₂O₅), divided by the area of the whole field; the removal is in Section 3.2.3. The excretion and grass intake per hour on pasture, the animal groups and the skipped grazings are the same as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). All phosphate in the excreta counts, as for fertilizers. Days after the current date count, as future fertilizer applications do.
+Grazing animals drop urine and dung on the field and eat its grass. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day and _h_ hours on pasture (at most 16 a day for dairy cows, as in the [nitrogen balance](./01-nitrogen-balance.md); 24 for the other groups), the supply is `n * h * P₂O₅ excretion per hour / 1000` (kg P₂O₅), divided by the area of the whole field; the removal is in Section 3.2.3. The excretion and grass intake per hour on pasture, the animal groups and the skipped grazings are the same as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). All phosphate in the excreta counts, as for fertilizers. Days after the current date count, as future fertilizer applications do.
 
 #### 3.1.5. Not Included
 
