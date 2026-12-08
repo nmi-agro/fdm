@@ -1,0 +1,468 @@
+import type { ImportFarmStep, ImportStepResult } from "@nmi-agro/fdm-portal-import"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("@nmi-agro/fdm-core", () => ({
+  addSoilAnalysis: vi.fn(),
+  getFarm: vi.fn(),
+  getFields: vi.fn(),
+}))
+vi.mock("@nmi-agro/fdm-portal-import", () => ({
+  ClaimConflictError: class ClaimConflictError extends Error {},
+  claimLegacyFarmOfUser: vi.fn(),
+  importLegacyFarmOfUser: vi.fn(),
+  lookupLegacyFarmOfUser: vi.fn(),
+  runImportSteps: vi.fn(),
+}))
+vi.mock("~/integrations/nmi.server", () => ({
+  getNmiApiKey: vi.fn(),
+  getSoilParameterEstimatesForGeometry: vi.fn(),
+}))
+vi.mock("./config.server", () => ({ serverConfig: { integrations: {} } }))
+vi.mock("./error", () => ({
+  handleActionError: vi.fn(),
+  handleLoaderError: vi.fn(),
+}))
+
+const core = await import("@nmi-agro/fdm-core")
+const service = await import("@nmi-agro/fdm-portal-import")
+const nmi = await import("~/integrations/nmi.server")
+const { serverConfig } = await import("./config.server")
+const { handleActionError, handleLoaderError } = await import("./error")
+const {
+  assertPortalImportConfigured,
+  autofixImportFarmSteps,
+  importLegacyFarmOfUser,
+  isPortalImportConfigured,
+  lookupLegacyFarmOfUser,
+  runImportSteps,
+} = await import("./portal-import.server")
+
+const fdm = {} as never
+const principal_id = "user-1"
+
+type Name = ImportFarmStep["functionName"]
+
+/** Builds a step; only the arguments that the code under test reads are given. */
+function step(
+  functionName: Name,
+  args: Record<string, unknown> = {},
+  status: ImportFarmStep["status"] = "valid",
+): ImportFarmStep {
+  return { functionName, status, warnings: [], arguments: args } as unknown as ImportFarmStep
+}
+
+function imported(index: number, functionName: Name, resource_id?: string): ImportStepResult {
+  return { index, functionName, outcome: "imported", resource_id }
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  serverConfig.integrations.portal_import = undefined
+})
+
+describe("isPortalImportConfigured", () => {
+  it("is false without a base URL and true with one", () => {
+    expect(isPortalImportConfigured()).toBe(false)
+    serverConfig.integrations.portal_import = { base_url: "http://localhost:8080" }
+    expect(isPortalImportConfigured()).toBe(true)
+  })
+
+  it("throws a 404 when the import is not configured", () => {
+    expect(() => assertPortalImportConfigured()).toThrow(
+      expect.objectContaining({ init: expect.objectContaining({ status: 404 }) }),
+    )
+    serverConfig.integrations.portal_import = { base_url: "http://localhost:8080" }
+    expect(() => assertPortalImportConfigured()).not.toThrow()
+  })
+})
+
+describe("lookupLegacyFarmOfUser", () => {
+  it("passes on a found farm and a lookup without a farm", async () => {
+    const found = { result: "found", farm: { b_name_farm: "Proefbedrijf" } }
+    vi.mocked(service.lookupLegacyFarmOfUser).mockResolvedValueOnce(found as never)
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual(found)
+
+    vi.mocked(service.lookupLegacyFarmOfUser).mockResolvedValueOnce({ result: "none" } as never)
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({ result: "none" })
+
+    expect(service.lookupLegacyFarmOfUser).toHaveBeenCalledWith(fdm, principal_id, {
+      signal: expect.any(AbortSignal),
+    })
+  })
+
+  it("adds the FDM farm of a farm that was imported before", async () => {
+    vi.mocked(service.lookupLegacyFarmOfUser).mockResolvedValue({
+      result: "already_imported",
+      b_id_farm: "farm-1",
+    } as never)
+    vi.mocked(core.getFarm).mockResolvedValue({ b_id_farm: "farm-1", b_name_farm: "A" } as never)
+
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({
+      result: "already_imported",
+      farm: { b_id_farm: "farm-1", b_name_farm: "A" },
+    })
+    expect(core.getFarm).toHaveBeenCalledWith(fdm, principal_id, "farm-1")
+  })
+
+  it("returns no farm when the imported farm can't be read, such as without access", async () => {
+    vi.mocked(service.lookupLegacyFarmOfUser).mockResolvedValue({
+      result: "already_imported",
+      b_id_farm: "farm-1",
+    } as never)
+    vi.mocked(core.getFarm).mockRejectedValue(new Error("Principal does not have permission"))
+
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({
+      result: "already_imported",
+      farm: null,
+    })
+  })
+
+  it("returns the message of a failed lookup and reports it", async () => {
+    const error = new Error("Legacy farm service unavailable")
+    vi.mocked(service.lookupLegacyFarmOfUser).mockRejectedValue(error)
+
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({
+      result: "error",
+      error: "Legacy farm service unavailable",
+    })
+    expect(handleLoaderError).toHaveBeenCalledWith(error)
+  })
+
+  it("explains a timeout and an error that is not an Error", async () => {
+    vi.mocked(service.lookupLegacyFarmOfUser).mockRejectedValueOnce(
+      new DOMException("The operation timed out.", "TimeoutError"),
+    )
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({
+      result: "error",
+      error: "Verzoek duurde te lang.",
+    })
+
+    vi.mocked(service.lookupLegacyFarmOfUser).mockRejectedValueOnce("boom")
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({
+      result: "error",
+      error: "De oorzaak is onbekend.",
+    })
+  })
+})
+
+describe("importLegacyFarmOfUser", () => {
+  it("wraps the export of the service", async () => {
+    const exported = { stats: {}, steps: [], invitationSuggestions: [] }
+    vi.mocked(service.importLegacyFarmOfUser).mockResolvedValue(exported as never)
+
+    expect(await importLegacyFarmOfUser(fdm, principal_id)).toEqual({
+      result: "success",
+      data: exported,
+    })
+  })
+
+  it("returns the message of a failed export and reports it", async () => {
+    const error = new Error("Legacy farm not found.")
+    vi.mocked(service.importLegacyFarmOfUser).mockRejectedValue(error)
+
+    expect(await importLegacyFarmOfUser(fdm, principal_id)).toEqual({
+      result: "error",
+      error: "Legacy farm not found.",
+    })
+    expect(handleActionError).toHaveBeenCalledWith(error)
+  })
+})
+
+describe("runImportSteps", () => {
+  const geometry = { type: "Polygon", coordinates: [] }
+  const estimates = { a_som_loi: 3 }
+
+  /** A farm with three fields: one with an NMI soil analysis, one with another analysis, one without. */
+  const steps = [
+    step("addFarm", { b_id_farm_source: "farm1" }),
+    step("addField", { b_id_source: "f1" }),
+    step("addField", { b_id_source: "f2" }),
+    step("addField", { b_id_source: "f3" }),
+    step("addSoilAnalysis", { b_id_source: "f1", a_source: "nl-other-nmi" }),
+    step("addSoilAnalysis", { b_id_source: "f2", a_source: "nl-rva-l122" }),
+    step("addCultivation", { b_id_source: "f1" }, "invalid"),
+  ]
+  const results: ImportStepResult[] = [
+    imported(0, "addFarm", "farm-1"),
+    imported(1, "addField", "b1"),
+    imported(2, "addField", "b2"),
+    imported(3, "addField", "b3"),
+    imported(4, "addSoilAnalysis", "a1"),
+    imported(5, "addSoilAnalysis", "a2"),
+    { index: 6, functionName: "addCultivation", outcome: "skipped", reason: "invalid" },
+  ]
+
+  function mockImport(stepResults = results) {
+    vi.mocked(service.runImportSteps).mockImplementation(async (_fdm, _p, s, onProgress) => {
+      const total = s.filter((x) => x.status !== "invalid").length
+      for (let completed = 1; completed <= total; completed++) onProgress?.({ completed, total })
+      return { b_id_farms: ["farm-1"], results: stepResults }
+    })
+    vi.mocked(core.getFields).mockResolvedValue([
+      { b_id: "b1", b_geometry: geometry },
+      { b_id: "b2", b_geometry: geometry },
+      { b_id: "b3", b_geometry: geometry },
+    ] as never)
+    vi.mocked(nmi.getSoilParameterEstimatesForGeometry).mockResolvedValue(estimates as never)
+  }
+
+  it("imports the steps and claims the farm, without estimates when there is no NMI API key", async () => {
+    mockImport()
+    const onProgress = vi.fn()
+
+    expect(await runImportSteps(fdm, principal_id, steps, onProgress)).toEqual({
+      result: "success",
+      b_id_farm: "farm-1",
+    })
+
+    expect(service.claimLegacyFarmOfUser).toHaveBeenCalledWith(fdm, principal_id, "farm-1", {
+      signal: expect.any(AbortSignal),
+    })
+    expect(core.addSoilAnalysis).not.toHaveBeenCalled()
+    expect(onProgress).toHaveBeenCalledTimes(6)
+    expect(onProgress).toHaveBeenLastCalledWith({ phase: "import", completed: 6, total: 6 })
+  })
+
+  it("adds estimates to the fields without an NMI soil analysis and reports one total", async () => {
+    vi.mocked(nmi.getNmiApiKey).mockReturnValue("test-key")
+    mockImport()
+    const onProgress = vi.fn()
+
+    await runImportSteps(fdm, principal_id, steps, onProgress)
+
+    // f2 has a soil analysis of another lab, f3 none: both get estimates; f1 has an NMI analysis.
+    expect(core.addSoilAnalysis).toHaveBeenCalledTimes(2)
+    const fieldsWithEstimates = vi.mocked(core.addSoilAnalysis).mock.calls.map((call) => call[4])
+    expect(fieldsWithEstimates.sort()).toEqual(["b2", "b3"])
+    expect(core.addSoilAnalysis).toHaveBeenCalledWith(
+      fdm,
+      principal_id,
+      null,
+      "nl-other-nmi",
+      "b3",
+      null,
+      null,
+      estimates,
+    )
+    expect(nmi.getSoilParameterEstimatesForGeometry).toHaveBeenCalledWith(fdm, geometry, "test-key")
+
+    expect(onProgress.mock.calls.map(([p]) => p)).toEqual([
+      ...[1, 2, 3, 4, 5, 6].map((completed) => ({ phase: "import", completed, total: 8 })),
+      { phase: "estimates", completed: 7, total: 8 },
+      { phase: "estimates", completed: 8, total: 8 },
+    ])
+  })
+
+  it("adds no estimates to fields that were skipped or have no geometry", async () => {
+    vi.mocked(nmi.getNmiApiKey).mockReturnValue("test-key")
+    mockImport([
+      ...results.slice(0, 2),
+      { index: 2, functionName: "addField", outcome: "skipped", reason: "missing_parent" },
+      ...results.slice(3),
+    ])
+    vi.mocked(core.getFields).mockResolvedValue([
+      { b_id: "b1", b_geometry: geometry },
+      { b_id: "b3", b_geometry: null },
+    ] as never)
+    const onProgress = vi.fn()
+
+    await runImportSteps(fdm, principal_id, steps, onProgress)
+
+    expect(nmi.getSoilParameterEstimatesForGeometry).not.toHaveBeenCalled()
+    expect(core.addSoilAnalysis).not.toHaveBeenCalled()
+    // The field without geometry still counts, so the progress reaches its total.
+    expect(onProgress).toHaveBeenLastCalledWith({ phase: "estimates", completed: 7, total: 7 })
+  })
+
+  it("keeps the import when an estimate fails, and still adds the other estimates", async () => {
+    vi.mocked(nmi.getNmiApiKey).mockReturnValue("test-key")
+    mockImport()
+    const error = new Error("NMI API unavailable")
+    vi.mocked(nmi.getSoilParameterEstimatesForGeometry)
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(estimates as never)
+
+    expect(await runImportSteps(fdm, principal_id, steps)).toEqual({
+      result: "success",
+      b_id_farm: "farm-1",
+    })
+    expect(core.addSoilAnalysis).toHaveBeenCalledTimes(1)
+    expect(handleActionError).toHaveBeenCalledWith(error)
+  })
+
+  it("adds the estimates in batches of 50 fields", async () => {
+    vi.mocked(nmi.getNmiApiKey).mockReturnValue("test-key")
+    const fieldCount = 120
+    const manySteps = [
+      step("addFarm", { b_id_farm_source: "farm1" }),
+      ...Array.from({ length: fieldCount }, (_, i) => step("addField", { b_id_source: `f${i}` })),
+    ]
+    const manyResults = [
+      imported(0, "addFarm", "farm-1"),
+      ...Array.from({ length: fieldCount }, (_, i) => imported(i + 1, "addField", `b${i}`)),
+    ]
+    mockImport(manyResults)
+    vi.mocked(core.getFields).mockResolvedValue(
+      Array.from({ length: fieldCount }, (_, i) => ({
+        b_id: `b${i}`,
+        b_geometry: geometry,
+      })) as never,
+    )
+
+    let running = 0
+    let maxRunning = 0
+    vi.mocked(nmi.getSoilParameterEstimatesForGeometry).mockImplementation(async () => {
+      running++
+      maxRunning = Math.max(maxRunning, running)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      running--
+      return estimates as never
+    })
+
+    await runImportSteps(fdm, principal_id, manySteps)
+
+    expect(core.addSoilAnalysis).toHaveBeenCalledTimes(fieldCount)
+    expect(maxRunning).toBe(50)
+  })
+
+  it("ignores a claim conflict, which a duplicate import expects", async () => {
+    mockImport()
+    vi.mocked(service.claimLegacyFarmOfUser).mockRejectedValue(new service.ClaimConflictError())
+
+    expect(await runImportSteps(fdm, principal_id, steps)).toMatchObject({ result: "success" })
+    expect(handleActionError).not.toHaveBeenCalled()
+  })
+
+  it("reports a failed claim but keeps the committed import", async () => {
+    mockImport()
+    const error = new Error("Legacy service unavailable")
+    vi.mocked(service.claimLegacyFarmOfUser).mockRejectedValue(error)
+
+    expect(await runImportSteps(fdm, principal_id, steps)).toMatchObject({ result: "success" })
+    expect(handleActionError).toHaveBeenCalledWith(error)
+  })
+
+  it("returns the error of a failed import without claiming the farm", async () => {
+    vi.mocked(service.runImportSteps).mockRejectedValue(new Error("Step 3 failed"))
+
+    expect(await runImportSteps(fdm, principal_id, steps)).toEqual({
+      result: "error",
+      error: "Step 3 failed",
+    })
+    expect(service.claimLegacyFarmOfUser).not.toHaveBeenCalled()
+  })
+})
+
+describe("autofixImportFarmSteps", () => {
+  const catalogueSteps = [
+    step("enableFertilizerCatalogue"),
+    step("enableCultivationCatalogue"),
+    step("enableMeasureCatalogue"),
+    step("enableAnimalCategoryCatalogue"),
+  ]
+
+  /** The functionName and the main id of each step, to compare results easily. */
+  function summary(steps: ImportFarmStep[]) {
+    return steps.map((s) => {
+      const a = (s.arguments ?? {}) as Record<string, string | undefined>
+      return `${s.functionName}:${a.b_lu_id_source ?? a.l_id_herd_source ?? a.b_id_source ?? a.b_id_farm_source ?? ""}`
+    })
+  }
+
+  it("keeps the chosen farm only, without the fields, herds and derogations of another farm", () => {
+    const result = autofixImportFarmSteps("farm1", [
+      step("addFarm", { b_id_farm_source: "farm1" }),
+      step("addFarm", { b_id_farm_source: "farm2" }),
+      step("addField", { b_id_farm_source: "farm1", b_id_source: "f1" }),
+      step("addField", { b_id_farm_source: "farm2", b_id_source: "f2" }),
+      step("addCultivation", { b_id_source: "f2", b_lu_id_source: "lu2" }),
+      step("addDerogation", { b_id_farm_source: "farm2" }),
+      step("createHerdWithAnimals", { b_id_farm_source: "farm2", l_id_herd_source: "h2" }),
+      step("addGrazing", { b_id_source: "f1", l_id_herd_source: "h2" }),
+    ])
+    expect(summary(result)).toEqual(["addFarm:farm1", "addField:f1"])
+  })
+
+  it("drops invalid steps and the steps of an invalid field", () => {
+    const result = autofixImportFarmSteps("farm1", [
+      step("addFarm", { b_id_farm_source: "farm1" }, "invalid"),
+      step("addField", { b_id_farm_source: "farm1", b_id_source: "f1" }, "invalid"),
+      step("addSoilAnalysis", { b_id_source: "f1" }),
+    ])
+    expect(result).toEqual([])
+  })
+
+  it("keeps the valid catalogue steps", () => {
+    const result = autofixImportFarmSteps("farm1", [
+      ...catalogueSteps,
+      step("enableMeasureCatalogue", {}, "invalid"),
+    ])
+    expect(result).toEqual(catalogueSteps)
+  })
+
+  it("drops the steps of a field that was not exported", () => {
+    const result = autofixImportFarmSteps("farm1", [
+      step("addFarm", { b_id_farm_source: "farm1" }),
+      step("addField", { b_id_farm_source: "farm1", b_id_source: "f1" }),
+      step("addCultivation", { b_id_source: "f1", b_lu_id_source: "lu1" }),
+      step("addCultivation", { b_id_source: "unknown", b_lu_id_source: "lu2" }),
+      step("addFertilizerApplication", { b_id_source: "f1" }),
+      step("addFertilizerApplication", { b_id_source: "unknown" }),
+      step("addMeasure", { b_id_source: "unknown" }),
+      step("addSoilAnalysis", { b_id_source: "f1" }),
+      step("addSoilAnalysis", { b_id_source: null }),
+    ])
+    expect(summary(result)).toEqual([
+      "addFarm:farm1",
+      "addField:f1",
+      "addCultivation:lu1",
+      "addFertilizerApplication:f1",
+      "addSoilAnalysis:f1",
+    ])
+  })
+
+  it("drops harvests of a cultivation that was dropped or invalid", () => {
+    const result = autofixImportFarmSteps("farm1", [
+      step("addField", { b_id_farm_source: "farm1", b_id_source: "f1" }),
+      step("addCultivation", { b_id_source: "f1", b_lu_id_source: "lu1" }),
+      step("addCultivation", { b_id_source: "f1", b_lu_id_source: "lu2" }, "invalid"),
+      step("addHarvest", { b_lu_id_source: "lu1" }),
+      step("addHarvest", { b_lu_id_source: "lu2" }),
+      step("addHarvest", { b_lu_id_source: "lu1" }, "invalid"),
+    ])
+    expect(summary(result)).toEqual(["addField:f1", "addCultivation:lu1", "addHarvest:lu1"])
+  })
+
+  it("keeps the herds and derogations of the farm and the grazings of its herds and fields", () => {
+    const result = autofixImportFarmSteps("farm1", [
+      step("addField", { b_id_farm_source: "farm1", b_id_source: "f1" }),
+      step("addDerogation", { b_id_farm_source: "farm1" }),
+      step("addDerogation", { b_id_farm_source: "farm1" }, "invalid"),
+      step("createHerdWithAnimals", { b_id_farm_source: "farm1", l_id_herd_source: "h1" }),
+      step(
+        "createHerdWithAnimals",
+        { b_id_farm_source: "farm1", l_id_herd_source: "h2" },
+        "invalid",
+      ),
+      step("addGrazing", { b_id_source: "f1", l_id_herd_source: "h1" }),
+      step("addGrazing", { b_id_source: "f1", l_id_herd_source: "h2" }),
+      step("addGrazing", { b_id_source: "unknown", l_id_herd_source: "h1" }),
+      step("addGrazing", { b_id_source: "f1", l_id_herd_source: "h1" }, "invalid"),
+    ])
+    expect(summary(result)).toEqual([
+      "addField:f1",
+      "addDerogation:farm1",
+      "createHerdWithAnimals:h1",
+      "addGrazing:h1",
+    ])
+  })
+
+  it("keeps a grazing only after its herd", () => {
+    const result = autofixImportFarmSteps("farm1", [
+      step("addField", { b_id_farm_source: "farm1", b_id_source: "f1" }),
+      step("addGrazing", { b_id_source: "f1", l_id_herd_source: "h1" }),
+      step("createHerdWithAnimals", { b_id_farm_source: "farm1", l_id_herd_source: "h1" }),
+    ])
+    expect(summary(result)).toEqual(["addField:f1", "createHerdWithAnimals:h1"])
+  })
+})

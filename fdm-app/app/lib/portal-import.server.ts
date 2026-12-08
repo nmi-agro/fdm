@@ -303,10 +303,16 @@ export async function runImportSteps(
 }
 
 /**
- * Takes only the steps for the given surrogate b_id_farm and tries to fix the incorrect ones, so fdm-portal-import will run most of the steps.
+ * Takes only the steps of the given farm that can run, so fdm-portal-import runs the farm without
+ * the other farms of the export.
+ *
+ * Invalid steps are dropped, and so are the steps of another farm and the steps whose field,
+ * cultivation or herd is not kept, or comes after them in the steps. The catalogue steps are
+ * kept: they belong to no farm.
  *
  * @param b_id_farm_source surrogate ID of the farm whose steps to return.
  * @param steps all import steps. It might contain steps for multiple farms.
+ * @returns the steps to run, in their original order.
  */
 export function autofixImportFarmSteps(
   b_id_farm_source: string,
@@ -315,71 +321,47 @@ export function autofixImportFarmSteps(
   const knownFieldIds = new Set<string>()
   const knownCultivationIds = new Set<string>()
   const knownHerdIds = new Set<string>()
+  const isKnown = (ids: Set<string>, id: string | null) => id !== null && ids.has(id)
 
-  const finalSteps: typeof steps = []
-
-  for (const step of steps) {
-    if (step.functionName === "addFarm" && b_id_farm_source === step.arguments.b_id_farm_source) {
-      finalSteps.push(step)
-    } else if (
-      step.functionName === "enableFertilizerCatalogue" ||
-      step.functionName === "enableCultivationCatalogue" ||
-      step.functionName === "enableMeasureCatalogue" ||
-      step.functionName === "enableAnimalCategoryCatalogue"
-    ) {
-      if (step.status !== "invalid") {
-        finalSteps.push(step)
-      }
-    } else if (
-      step.functionName === "createHerdWithAnimals" &&
-      step.status !== "invalid" &&
-      step.arguments.b_id_farm_source === b_id_farm_source
-    ) {
-      knownHerdIds.add(step.arguments.l_id_herd_source)
-      finalSteps.push(step)
-    } else if (step.functionName === "addField") {
-      knownFieldIds.add(step.arguments.b_id_source)
-      finalSteps.push(step)
-    } else if (
-      (step.functionName === "addDerogation" || step.functionName === "createHerdWithAnimals") &&
-      step.status !== "invalid" &&
-      step.arguments.b_id_farm_source === b_id_farm_source
-    ) {
-      finalSteps.push(step)
-    } else if (
-      step.functionName === "addGrazing" &&
-      step.status !== "invalid" &&
-      knownHerdIds.has(step.arguments.l_id_herd_source ?? "") &&
-      knownFieldIds.has(step.arguments.b_id_source ?? "")
-    ) {
-      finalSteps.push(step)
-    } else if (
-      step.functionName === "addCultivation" &&
-      step.status !== "invalid" &&
-      knownFieldIds.has(step.arguments.b_id_source ?? "")
-    ) {
-      knownCultivationIds.add(step.arguments.b_lu_id_source)
-      finalSteps.push(step)
-    } else if (
-      step.functionName === "addFertilizerApplication" ||
-      step.functionName === "addMeasure" ||
-      step.functionName === "addSoilAnalysis"
-    ) {
-      if (step.status !== "invalid" && knownFieldIds.has(step.arguments.b_id_source ?? "")) {
-        finalSteps.push(step)
-      }
-    } else if (
-      step.functionName === "addHarvest" &&
-      step.status !== "invalid" &&
-      knownCultivationIds.has(step.arguments.b_lu_id_source ?? "")
-    ) {
-      finalSteps.push(step)
-    } else {
-      if (step.status !== "invalid") {
-        finalSteps.push(step)
-      }
+  const keep = (step: service.ImportFarmStep): boolean => {
+    if (step.status === "invalid") return false
+    switch (step.functionName) {
+      case "addFarm":
+      case "addDerogation":
+        return step.arguments.b_id_farm_source === b_id_farm_source
+      case "enableFertilizerCatalogue":
+      case "enableCultivationCatalogue":
+      case "enableMeasureCatalogue":
+      case "enableAnimalCategoryCatalogue":
+        return true
+      case "addField":
+        if (step.arguments.b_id_farm_source !== b_id_farm_source) return false
+        knownFieldIds.add(step.arguments.b_id_source)
+        return true
+      case "createHerdWithAnimals":
+        if (step.arguments.b_id_farm_source !== b_id_farm_source) return false
+        knownHerdIds.add(step.arguments.l_id_herd_source)
+        return true
+      case "addCultivation":
+        if (!isKnown(knownFieldIds, step.arguments.b_id_source)) return false
+        knownCultivationIds.add(step.arguments.b_lu_id_source)
+        return true
+      case "addFertilizerApplication":
+      case "addMeasure":
+      case "addSoilAnalysis":
+        return isKnown(knownFieldIds, step.arguments.b_id_source)
+      case "addHarvest":
+        return isKnown(knownCultivationIds, step.arguments.b_lu_id_source)
+      case "addGrazing":
+        return (
+          isKnown(knownHerdIds, step.arguments.l_id_herd_source) &&
+          isKnown(knownFieldIds, step.arguments.b_id_source)
+        )
     }
+    // Every step type returns above; tsc reports a step type that is not handled here.
+    const unhandled: never = step
+    return unhandled
   }
 
-  return finalSteps
+  return steps.filter(keep)
 }
