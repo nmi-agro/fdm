@@ -216,6 +216,44 @@ describe("calculateGrazingTerms", () => {
     expect(GRAZING_MANURE_COEFFICIENTS_BY_GROUP.horse.humificationCoefficient).toBe(0.5)
   })
 
+  it("counts at most 16 hours a day for dairy cows, the day length behind their rates", () => {
+    const dayAndNight = calculateGrazingTerms(
+      input({ grazings: [{ ...grazingA, l_grazing_hours: 24 }] }),
+    ).fields["field-a"]
+    const sixteen = calculateGrazingTerms(
+      input({ grazings: [{ ...grazingA, l_grazing_hours: 16 }] }),
+    ).fields["field-a"]
+    expect(dairy.maxHoursPerDay).toBe(16)
+    for (const key of ["grassIntake", "nSupply", "p2o5Supply", "eom", "nRemoval"] as const) {
+      expect(dayAndNight[key].total.toNumber()).toBeCloseTo(sixteen[key].total.toNumber(), 9)
+    }
+    // 10 cows × 16 h × 3 days on 2 ha: 12 kg DM grass per cow per day
+    expect(dayAndNight.grassIntake.total.toNumber()).toBeCloseTo(
+      (10 * 16 * 3 * dairyRates.grassIntakeKgDm) / 2,
+      6,
+    )
+    expect(16 * dairyRates.grassIntakeKgDm).toBeCloseTo(12.0, 1)
+  })
+
+  it("counts up to 24 hours a day for the groups that graze day and night in the WUM", () => {
+    const sheep: GrazingBalanceHerd = {
+      l_id_herd: "herd-sheep",
+      l_id_category: "rvo_550",
+      animalCounts: [{ start: new Date("2025-01-01"), count: 5 }],
+    }
+    const result = calculateGrazingTerms(
+      input({
+        herds: [sheep],
+        grazings: [{ ...grazingA, l_id_herd: "herd-sheep", l_grazing_hours: 24 }],
+      }),
+    )
+    const sheepRates = getGrazingRatesPerHour(GRAZING_DEFAULTS_BY_YEAR[2025].groups.sheep)
+    expect(result.fields["field-a"].nSupply.total.toNumber()).toBeCloseTo(
+      (5 * 24 * 3 * sheepRates.nExcretionG) / 1000 / 2,
+      6,
+    )
+  })
+
   it("treats a field id such as constructor as an ordinary field", () => {
     const field = { ...fieldA, b_id: "constructor" }
     const result = calculateGrazingTerms(
