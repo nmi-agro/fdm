@@ -26,12 +26,29 @@ export function assertPortalImportConfigured() {
   }
 }
 
+/** Dutch messages for the error codes that fdm-portal-import throws. */
+const ERROR_MESSAGES: Record<string, string> = {
+  principal_not_found: "Uw account is niet gevonden.",
+  organization_not_allowed: "Een organisatie kan geen bedrijf uit NMI Portal importeren.",
+  email_not_verified: "Uw e-mailadres is nog niet bevestigd.",
+  legacy_farm_not_found: "Er is geen bedrijf in NMI Portal gevonden bij uw e-mailadres.",
+  invalid_backend_response: "NMI Portal gaf een onverwacht antwoord.",
+  claim_conflict: "Dit bedrijf is al eerder geïmporteerd.",
+  forbidden: "U heeft geen toestemming voor deze actie.",
+  bad_request: "NMI Portal kon het verzoek niet verwerken.",
+  unauthorized: "Er kon geen verbinding met NMI Portal worden gemaakt.",
+  not_found: "NMI Portal kon het bedrijf niet vinden.",
+  method_not_allowed: "NMI Portal kon het verzoek niet verwerken.",
+  too_many_requests: "NMI Portal is op dit moment te druk. Probeer het later opnieuw.",
+}
+
 function getErrorMessage(err: unknown) {
-  if (err instanceof Error) {
-    if (err instanceof Error && err.name === "TimeoutError") {
-      return "Verzoek duurde te lang."
-    }
-    return err.message
+  if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+    return "Verzoek duurde te lang."
+  }
+  const code = err instanceof Error && "code" in err ? err.code : undefined
+  if (typeof code === "string" && code in ERROR_MESSAGES) {
+    return ERROR_MESSAGES[code]
   }
   return "De oorzaak is onbekend."
 }
@@ -80,6 +97,26 @@ export async function lookupLegacyFarmOfUser(
       result: "error",
       error: getErrorMessage(err),
     }
+  }
+}
+
+/**
+ * Says why the legacy farm of the user can't be imported, so the import is not started. A farm
+ * that was already imported can't be imported again.
+ *
+ * @param lookup Result of {@link lookupLegacyFarmOfUser}.
+ * @returns A Dutch message, or `undefined` when the farm was found and can be imported.
+ */
+export function getLookupRefusal(lookup: AppLookupResult): string | undefined {
+  switch (lookup.result) {
+    case "found":
+      return undefined
+    case "none":
+      return "Er is geen bedrijf in NMI Portal gevonden bij uw e-mailadres."
+    case "already_imported":
+      return "U heeft uw bedrijf uit NMI Portal al geïmporteerd. Een bedrijf kunt u één keer importeren."
+    case "error":
+      return lookup.error
   }
 }
 
@@ -151,7 +188,7 @@ async function claimImportedFarm(fdm: FdmType, principal_id: string, b_id_farm: 
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch (err) {
-    // Expected when the user chose to import a duplicate: the first farm keeps the claim.
+    // Two imports that started before either was claimed: the first farm keeps the claim.
     if (err instanceof service.ClaimConflictError) return
     void handleActionError(err)
   }
@@ -240,11 +277,17 @@ export async function runImportSteps(
         onProgress?.({ phase: "estimates", completed, total })
       }
 
-      const fields = new Map(
-        await getFields(fdm, principal_id, analysis.b_id_farms[0]).then((fs) =>
-          fs.map((f) => [f.b_id, f]),
-        ),
-      )
+      // The import is committed: when the fields can't be read, the estimates are skipped but the
+      // import still succeeds.
+      let fields: Map<string, Awaited<ReturnType<typeof getFields>>[number]>
+      try {
+        fields = new Map(
+          (await getFields(fdm, principal_id, analysis.b_id_farms[0])).map((f) => [f.b_id, f]),
+        )
+      } catch (err) {
+        void handleActionError(err)
+        return { result: "success", b_id_farm: analysis.b_id_farms[0] }
+      }
 
       const batchSize = 50
       for (

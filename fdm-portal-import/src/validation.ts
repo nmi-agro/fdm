@@ -121,13 +121,13 @@ function mapSteps<N extends StepName>(
 }
 
 /**
- * Validates whether a farm exists for each field, a field exists for each cultivation, fertilizer
+ * Validates whether a farm exists for each derogation and field, a field exists for each cultivation, fertilizer
  * application, soil analysis, grazing and measure, a herd exists for each grazing and a
  * cultivation exists for each harvest. A parent only exists when it comes earlier in the steps,
  * because the steps are run in order, and it is not invalid itself.
  *
- * Entries that fail validation become invalid and the parent ID is set to null. A field has no
- * nullable farm ID, so it only becomes invalid. Parents are judged on their status as given, so run
+ * Entries that fail validation become invalid and the parent ID is set to null. A field or
+ * derogation has no nullable farm ID, so it only becomes invalid. Parents are judged on their status as given, so run
  * the other validations first: an invalid cultivation then invalidates its harvests too. A grazing
  * of a herd on a field of another farm becomes invalid with `field_of_other_farm` and keeps both
  * ids.
@@ -180,6 +180,12 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
       case "addFarm":
         farms.set(step.arguments.b_id_farm_source, step.status)
         break
+      case "addDerogation": {
+        // Like a field, a derogation has no nullable farm id, so it only becomes invalid.
+        const warning = check(step, farms, step.arguments.b_id_farm_source, "farm")
+        if (warning) next = withIssue(step, "invalid", warning)
+        break
+      }
       case "addField": {
         const warning = check(step, farms, step.arguments.b_id_farm_source, "farm")
         if (warning) next = withIssue(step, "invalid", warning)

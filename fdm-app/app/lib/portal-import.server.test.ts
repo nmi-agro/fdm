@@ -31,6 +31,7 @@ const { handleActionError, handleLoaderError } = await import("./error")
 const {
   assertPortalImportConfigured,
   autofixImportFarmSteps,
+  getLookupRefusal,
   importLegacyFarmOfUser,
   isPortalImportConfigured,
   lookupLegacyFarmOfUser,
@@ -117,15 +118,24 @@ describe("lookupLegacyFarmOfUser", () => {
     })
   })
 
-  it("returns the message of a failed lookup and reports it", async () => {
-    const error = new Error("Legacy farm service unavailable")
+  it("returns a Dutch message of a failed lookup and reports it", async () => {
+    const error = Object.assign(new Error("Too Many Requests"), { code: "too_many_requests" })
     vi.mocked(service.lookupLegacyFarmOfUser).mockRejectedValue(error)
 
     expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({
       result: "error",
-      error: "Legacy farm service unavailable",
+      error: "NMI Portal is op dit moment te druk. Probeer het later opnieuw.",
     })
     expect(handleLoaderError).toHaveBeenCalledWith(error)
+  })
+
+  it("does not show the English message of an error without a known code", async () => {
+    vi.mocked(service.lookupLegacyFarmOfUser).mockRejectedValue(new Error("Service unavailable"))
+
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({
+      result: "error",
+      error: "De oorzaak is onbekend.",
+    })
   })
 
   it("explains a timeout and an error that is not an Error", async () => {
@@ -145,6 +155,24 @@ describe("lookupLegacyFarmOfUser", () => {
   })
 })
 
+describe("getLookupRefusal", () => {
+  it("allows the import of a farm that was found", () => {
+    expect(getLookupRefusal({ result: "found" } as never)).toBeUndefined()
+  })
+
+  it("refuses a farm that was already imported, one that is not found and a failed lookup", () => {
+    expect(getLookupRefusal({ result: "already_imported", farm: null })).toContain(
+      "één keer importeren",
+    )
+    expect(getLookupRefusal({ result: "none" })).toBe(
+      "Er is geen bedrijf in NMI Portal gevonden bij uw e-mailadres.",
+    )
+    expect(getLookupRefusal({ result: "error", error: "Verzoek duurde te lang." })).toBe(
+      "Verzoek duurde te lang.",
+    )
+  })
+})
+
 describe("importLegacyFarmOfUser", () => {
   it("wraps the export of the service", async () => {
     const exported = { stats: {}, steps: [], invitationSuggestions: [] }
@@ -157,12 +185,14 @@ describe("importLegacyFarmOfUser", () => {
   })
 
   it("returns the message of a failed export and reports it", async () => {
-    const error = new Error("Legacy farm not found.")
+    const error = Object.assign(new Error("Legacy farm not found."), {
+      code: "legacy_farm_not_found",
+    })
     vi.mocked(service.importLegacyFarmOfUser).mockRejectedValue(error)
 
     expect(await importLegacyFarmOfUser(fdm, principal_id)).toEqual({
       result: "error",
-      error: "Legacy farm not found.",
+      error: "Er is geen bedrijf in NMI Portal gevonden bij uw e-mailadres.",
     })
     expect(handleActionError).toHaveBeenCalledWith(error)
   })
@@ -290,6 +320,20 @@ describe("runImportSteps", () => {
     expect(handleActionError).toHaveBeenCalledWith(error)
   })
 
+  it("keeps the committed import when the fields for the estimates can't be read", async () => {
+    vi.mocked(nmi.getNmiApiKey).mockReturnValue("test-key")
+    mockImport()
+    const error = new Error("db down")
+    vi.mocked(core.getFields).mockRejectedValue(error)
+
+    expect(await runImportSteps(fdm, principal_id, steps)).toEqual({
+      result: "success",
+      b_id_farm: "farm-1",
+    })
+    expect(core.addSoilAnalysis).not.toHaveBeenCalled()
+    expect(handleActionError).toHaveBeenCalledWith(error)
+  })
+
   it("adds the estimates in batches of 50 fields", async () => {
     vi.mocked(nmi.getNmiApiKey).mockReturnValue("test-key")
     const fieldCount = 120
@@ -347,7 +391,7 @@ describe("runImportSteps", () => {
 
     expect(await runImportSteps(fdm, principal_id, steps)).toEqual({
       result: "error",
-      error: "Step 3 failed",
+      error: "De oorzaak is onbekend.",
     })
     expect(service.claimLegacyFarmOfUser).not.toHaveBeenCalled()
   })

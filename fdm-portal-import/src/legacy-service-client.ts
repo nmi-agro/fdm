@@ -49,6 +49,17 @@ async function getIdToken(): Promise<string | undefined> {
   return headers.get("authorization")?.replace(/^Bearer /i, "") || undefined
 }
 
+/** Rejects with the reason of the signal when it aborts before the promise settles. */
+function abortable<T>(promise: Promise<T>, signal: AbortSignal | null | undefined): Promise<T> {
+  if (!signal) return promise
+  if (signal.aborted) return Promise.reject(signal.reason)
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason)
+    signal.addEventListener("abort", onAbort, { once: true })
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort))
+  })
+}
+
 /**
  * Adds an Authorization header with an ID token for the legacy service to the given RequestInit.
  *
@@ -57,11 +68,13 @@ async function getIdToken(): Promise<string | undefined> {
  * - Otherwise, a service on `localhost` gets no token, and any other service gets a Cloud Run ID
  *   token from the credentials of the environment.
  *
- * A caller-provided Authorization header takes precedence.
+ * A caller-provided Authorization header takes precedence. The lookup of an ID token observes
+ * `init.signal`, so the caller's deadline also bounds it.
  *
  * @param init second argument of fetch.
  * @returns a new init object if an Authorization header was added, otherwise the same object.
- * @throws When no ID token can be obtained from the environment.
+ * @throws When no ID token can be obtained from the environment, or with the signal's reason
+ *   when `init.signal` aborts while the ID token is looked up.
  */
 export async function authorized(init: RequestInit): Promise<RequestInit> {
   if (typeof init !== "object" || init === null) {
@@ -70,7 +83,9 @@ export async function authorized(init: RequestInit): Promise<RequestInit> {
 
   const token =
     process.env.LEGACY_SERVICE_ID_TOKEN ||
-    (LOCAL_HOSTS.has(new URL(baseUrl()).hostname) ? undefined : await getIdToken())
+    (LOCAL_HOSTS.has(new URL(baseUrl()).hostname)
+      ? undefined
+      : await abortable(getIdToken(), init.signal))
   if (!token) {
     return init
   }

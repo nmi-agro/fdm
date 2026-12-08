@@ -1,5 +1,5 @@
 import { Suspense, use } from "react"
-import { Form, NavLink } from "react-router"
+import { Form, NavLink, useNavigation } from "react-router"
 import { Button, buttonVariants } from "~/components/ui/button"
 import {
   Card,
@@ -49,9 +49,41 @@ export function LookupResult(props: LookupResultProps) {
   )
 }
 
+/**
+ * Submits the form with a support intent. While the action looks the farm up again, every support
+ * button is disabled and this one shows a spinner, so the user can't send it twice.
+ */
+function SupportButton({
+  intent,
+  variant,
+  pendingIntent,
+}: {
+  intent: string
+  variant: "default" | "outline"
+  pendingIntent: string | undefined
+}) {
+  return (
+    <Button
+      type="submit"
+      variant={variant}
+      name="intent"
+      value={intent}
+      disabled={pendingIntent !== undefined}
+    >
+      {pendingIntent === intent && <Spinner />}
+      Naar ondersteuning
+    </Button>
+  )
+}
+
 /** Component to provide user interaction with LookupResult. */
 function LookupResultInner({ calendar, result: resultPromise }: LookupResultProps) {
   const result = use(resultPromise)
+  const navigation = useNavigation()
+  // Cleared again when the navigation to the support page completes.
+  const submittedIntent = navigation.formData?.get("intent")
+  const pendingIntent =
+    navigation.state !== "idle" && typeof submittedIntent === "string" ? submittedIntent : undefined
 
   const importHref = `/farm/create/${calendar}/import-from-portal/review`
 
@@ -64,9 +96,7 @@ function LookupResultInner({ calendar, result: resultPromise }: LookupResultProp
         </EmptyHeader>
         <EmptyContent>
           <Form method="POST">
-            <Button type="submit" variant="outline" name="intent" value="support_error">
-              Naar ondersteuning
-            </Button>
+            <SupportButton intent="support_error" variant="outline" pendingIntent={pendingIntent} />
             <NavLink to={importHref} className={buttonVariants({ variant: "outline" })}>
               Probeer te importeren
             </NavLink>
@@ -87,9 +117,7 @@ function LookupResultInner({ calendar, result: resultPromise }: LookupResultProp
         </EmptyHeader>
         <Form method="POST">
           <EmptyContent>
-            <Button type="submit" variant="outline" name="intent" value="support_none">
-              Naar ondersteuning
-            </Button>
+            <SupportButton intent="support_none" variant="outline" pendingIntent={pendingIntent} />
           </EmptyContent>
         </Form>
       </Empty>
@@ -115,12 +143,11 @@ function LookupResultInner({ calendar, result: resultPromise }: LookupResultProp
         </EmptyHeader>
         <Form method="POST">
           <EmptyContent>
-            <Button type="submit" variant="default" name="intent" value="support_already_imported">
-              Naar ondersteuning
-            </Button>
-            <NavLink to={importHref} className={buttonVariants({ variant: "outline" })}>
-              Importeer een duplicaat
-            </NavLink>
+            <SupportButton
+              intent="support_already_imported"
+              variant="default"
+              pendingIntent={pendingIntent}
+            />
           </EmptyContent>
         </Form>
       </Empty>

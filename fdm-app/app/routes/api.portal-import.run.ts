@@ -7,7 +7,9 @@ import { fdm } from "~/lib/fdm.server"
 import {
   assertPortalImportConfigured,
   autofixImportFarmSteps,
+  getLookupRefusal,
   importLegacyFarmOfUser,
+  lookupLegacyFarmOfUser,
   runImportSteps,
 } from "~/lib/portal-import.server"
 
@@ -51,6 +53,13 @@ export async function action({ request }: ActionFunctionArgs) {
 
       try {
         send({ type: "export" })
+        // Also checked here, not only on the review page: a farm is imported only once.
+        const refusal = getLookupRefusal(await lookupLegacyFarmOfUser(fdm, session.principal_id))
+        if (refusal !== undefined) {
+          send({ type: "error", error: refusal })
+          return
+        }
+
         const importResult = await importLegacyFarmOfUser(fdm, session.principal_id)
         if (importResult.result === "error") {
           send({ type: "error", error: importResult.error || GENERIC_ERROR })

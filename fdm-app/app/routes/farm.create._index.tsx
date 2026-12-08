@@ -708,7 +708,7 @@ export default function AddFarmPage() {
                   </p>
                 </div>
                 <NavLink
-                  to={`/farm/create/${year}/import-from-portal`}
+                  to={`/farm/create/${selectedYear ?? year}/import-from-portal`}
                   className={buttonVariants({ variant: "outline", className: "w-full" })}
                 >
                   Importeer uit NMI Portal

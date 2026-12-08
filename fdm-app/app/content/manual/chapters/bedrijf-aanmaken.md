@@ -55,6 +55,8 @@ Werkte je al met NMI Portal? Dan hoef je je bedrijf niet opnieuw in te voeren. K
 2. Klik op **Doorgaan met importeren**. {{appName}} neemt je percelen, gewassen, oogsten, bemestingen, maatregelen en bodemanalyses over. Bij een groot bedrijf duurt dat enkele minuten; houd de pagina open tot het klaar is.
 3. Daarna kom je bij de percelen van je nieuwe bedrijf. Controleer ze zoals in [stap 3](#percelen-controleren).
 
+Gegevens die {{appName}} niet kan overnemen, worden overgeslagen, bijvoorbeeld een bemesting met een meststof die {{appName}} niet kent. Je krijgt daar na het importeren geen melding van. Kijk je percelen, gewassen, oogsten en bemestingen daarom na en vul aan wat ontbreekt.
+
 Een bedrijf kun je één keer importeren. Vindt {{appName}} geen bedrijf bij je e-mailadres, of heb je het al geïmporteerd? Log dan in met het e-mailadres dat je in NMI Portal gebruikte, of klik op **Naar ondersteuning**: het bericht aan de helpdesk staat dan al klaar.
 
 ## Stap 1: Bedrijfsgegevens {#stappen}

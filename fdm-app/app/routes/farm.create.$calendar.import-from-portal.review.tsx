@@ -21,11 +21,29 @@ import {
 } from "~/components/ui/empty"
 import { Progress } from "~/components/ui/progress"
 import { Spinner } from "~/components/ui/spinner"
-import { assertPortalImportConfigured } from "~/lib/portal-import.server"
+import { getSession } from "~/lib/auth.server"
+import { handleLoaderError } from "~/lib/error"
+import { fdm } from "~/lib/fdm.server"
+import {
+  assertPortalImportConfigured,
+  getLookupRefusal,
+  lookupLegacyFarmOfUser,
+} from "~/lib/portal-import.server"
+import type { Route } from "./+types/farm.create.$calendar.import-from-portal.review"
 
-export function loader() {
-  assertPortalImportConfigured()
-  return null
+/**
+ * Looks the legacy farm up again before the import starts, so a farm that was already imported,
+ * or can't be found, is not imported.
+ */
+export async function loader({ request }: Route.LoaderArgs) {
+  try {
+    assertPortalImportConfigured()
+    const session = await getSession(request)
+    const lookup = await lookupLegacyFarmOfUser(fdm, session.principal_id)
+    return { refusal: getLookupRefusal(lookup) ?? null }
+  } catch (err) {
+    throw handleLoaderError(err)
+  }
 }
 
 type ImportState =
@@ -41,10 +59,14 @@ function announcement(state: ImportState, percentage: number | null) {
   return `Importeren: ${Math.floor(percentage / 25) * 25}% klaar.`
 }
 
-export default function PortalImportProgressPage() {
+export default function PortalImportProgressPage({ loaderData }: Route.ComponentProps) {
+  const { refusal } = loaderData
   const { calendar } = useParams()
   const navigate = useNavigate()
-  const [state, setState] = useState<ImportState>({ status: "export" })
+  // When the farm can't be imported, the import is never started.
+  const [state, setState] = useState<ImportState>(
+    refusal === null ? { status: "export" } : { status: "error", error: refusal },
+  )
 
   // Set when the import is done, so the navigation to the new farm is not blocked.
   const finished = useRef(false)
@@ -62,7 +84,7 @@ export default function PortalImportProgressPage() {
   // The import must run once, also when React runs effects twice in development.
   const alreadyRequested = useRef(false)
   useEffect(() => {
-    if (alreadyRequested.current) return
+    if (refusal !== null || alreadyRequested.current) return
     alreadyRequested.current = true
 
     void runPortalImport((event) => {
@@ -77,7 +99,7 @@ export default function PortalImportProgressPage() {
         void navigate(`/farm/create/${event.b_id_farm}/${calendar}/fields`, { replace: true })
       }
     })
-  }, [calendar, navigate])
+  }, [calendar, navigate, refusal])
 
   const percentage =
     state.status === "running" && state.total > 0
@@ -93,7 +115,11 @@ export default function PortalImportProgressPage() {
       {state.status === "error" ? (
         <Empty>
           <EmptyHeader>
-            <EmptyTitle>Het importeren is niet gelukt</EmptyTitle>
+            <EmptyTitle>
+              {refusal === null
+                ? "Het importeren is niet gelukt"
+                : "Dit bedrijf kan niet worden geïmporteerd"}
+            </EmptyTitle>
             <EmptyDescription role="alert">{state.error}</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>

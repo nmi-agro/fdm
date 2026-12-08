@@ -133,6 +133,29 @@ describe("authorized", () => {
     expect(getIdTokenClient).toHaveBeenCalledTimes(1)
   })
 
+  it("should stop waiting for an ID token when the signal aborts", async () => {
+    vi.stubEnv("LEGACY_SERVICE_ID_TOKEN", "")
+    vi.stubEnv("LEGACY_SERVICE_BASE_URL", "https://legacy.example.com")
+    // A credential lookup that never finishes.
+    vi.spyOn(googleAuth, "getIdTokenClient").mockReturnValue(new Promise<never>(() => {}))
+    const controller = new AbortController()
+
+    const result = authorized({ signal: controller.signal })
+    controller.abort(new Error("deadline"))
+
+    await expect(result).rejects.toThrow("deadline")
+  })
+
+  it("should reject when the signal has already aborted", async () => {
+    vi.stubEnv("LEGACY_SERVICE_ID_TOKEN", "")
+    vi.stubEnv("LEGACY_SERVICE_BASE_URL", "https://legacy.example.com")
+    mockIdTokenClient("id-token")
+
+    await expect(authorized({ signal: AbortSignal.abort(new Error("late")) })).rejects.toThrow(
+      "late",
+    )
+  })
+
   it("should throw and retry later when no ID token can be obtained", async () => {
     vi.stubEnv("LEGACY_SERVICE_ID_TOKEN", "")
     vi.stubEnv("LEGACY_SERVICE_BASE_URL", "https://legacy.example.com")
