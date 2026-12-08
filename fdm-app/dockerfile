@@ -5,8 +5,10 @@ ARG PROJECT=@nmi-agro/fdm-app
 # Base stage
 FROM node:${NODE_VERSION}-alpine AS base
 RUN apk update && apk add --no-cache libc6-compat
-RUN npm install -g pnpm turbo
 WORKDIR /app
+# Install the pnpm version pinned in packageManager (e.g. pnpm@12.8.1), not the latest
+COPY package.json ./
+RUN npm install -g "$(node -p "require('./package.json').packageManager")" turbo
 
 # Pruner stage
 FROM base AS pruner
