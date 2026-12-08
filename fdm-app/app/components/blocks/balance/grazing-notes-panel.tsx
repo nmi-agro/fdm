@@ -58,7 +58,7 @@ export function GrazingNotesPanel({
     <div className="mt-6 space-y-2 border-t pt-3">
       <p className="text-muted-foreground flex items-start gap-2 text-xs">
         <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-        <span>{notes.basis}</span>
+        <span key={notes.basis}>{notes.basis}</span>
       </p>
       {notes.skipped > 0 ? (
         // A left-out grazing changes the balance, so it is not hidden in the collapsed list
@@ -76,7 +76,9 @@ export function GrazingNotesPanel({
           <CollapsibleTrigger className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 group -my-1 flex min-h-6 items-center gap-2 rounded-sm py-1 text-xs outline-none focus-visible:ring-[3px]">
             <TriangleAlert className="size-3.5 shrink-0 text-amber-700" aria-hidden="true" />
             <span>Aandachtspunten beweiding</span>
-            <span className="tabular-nums">({notes.attention.length})</span>
+            <span key={notes.attention.length} className="tabular-nums">
+              ({notes.attention.length})
+            </span>
             <ChevronDown
               className="size-3.5 transition-transform group-data-panel-open:rotate-180 motion-reduce:transition-none"
               aria-hidden="true"
