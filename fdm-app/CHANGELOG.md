@@ -1,5 +1,13 @@
 # Changelog fdm-app
 
+## 0.42.6
+
+### Patch Changes
+
+- [#1048](https://github.com/nmi-agro/fdm/pull/1048) [`02eedb8`](https://github.com/nmi-agro/fdm/commit/02eedb80f5e4f8c8fe59e787bdbe90e53ac12a30) Thanks [@SvenVw](https://github.com/SvenVw)! - Fix importing fields from RVO with eHerkenning: requesting the fields failed with "fetch failed" since RVO moved its EDI-Crop webservices to new URLs.
+- Updated dependencies [[`02eedb8`](https://github.com/nmi-agro/fdm/commit/02eedb80f5e4f8c8fe59e787bdbe90e53ac12a30)]:
+  - @nmi-agro/fdm-rvo@0.7.2
+
 ## 0.42.5
 
 ### Patch Changes
