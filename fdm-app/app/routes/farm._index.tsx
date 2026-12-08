@@ -47,6 +47,7 @@ import {
 } from "~/components/ui/card"
 import { Separator } from "~/components/ui/separator"
 import { useAnalytics } from "~/hooks/use-analytics"
+import { usePortalImportEnabled } from "~/hooks/use-portal-import-enabled"
 import { auth, getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError, reportError } from "~/lib/error"
@@ -355,6 +356,7 @@ function SupportNote() {
 export default function AppIndex() {
   const loaderData = useLoaderData<typeof loader>()
   const calendar = useCalendarStore((state) => state.calendar)
+  const showPortalImport = usePortalImportEnabled(loaderData.isPortalImportConfigured)
 
   const [userFarms, organizationFarms] = useMemo(() => {
     const userFarms = loaderData.farms
@@ -411,7 +413,7 @@ export default function AppIndex() {
               )}
 
               {/* Above the cards, so users coming from NMI Portal see it without scrolling. */}
-              {loaderData.isPortalImportConfigured && <PortalImportNote calendar={calendar} />}
+              {showPortalImport && <PortalImportNote calendar={calendar} />}
 
               <div className="grid w-full gap-6 sm:grid-cols-2">
                 <Card className="group hover:border-primary/50 relative flex flex-col overflow-hidden border transition-all hover:shadow-md">

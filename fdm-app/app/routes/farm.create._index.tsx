@@ -59,6 +59,7 @@ import {
 } from "~/components/ui/select"
 import { Spinner } from "~/components/ui/spinner"
 import { Textarea } from "~/components/ui/textarea"
+import { usePortalImportEnabled } from "~/hooks/use-portal-import-enabled"
 import { isKvkConfigured } from "~/integrations/kvk.server"
 import { captureEvent } from "~/lib/analytics.server"
 import { getSession } from "~/lib/auth.server"
@@ -180,6 +181,7 @@ export async function loader() {
 export default function AddFarmPage() {
   const { year, yearSelection, isKvkConfigured, isPortalImportConfigured } =
     useLoaderData<typeof loader>()
+  const showPortalImport = usePortalImportEnabled(isPortalImportConfigured)
 
   // Without KvK the whole form is shown at once; with KvK the user starts by looking up the KvK number
   const [step, setStep] = useState<"kvk" | "details">(isKvkConfigured ? "kvk" : "details")
@@ -696,7 +698,7 @@ export default function AddFarmPage() {
 
           {/* Right Column: Help & Info */}
           <div className="space-y-6">
-            {isPortalImportConfigured && (
+            {showPortalImport && (
               <div className="bg-card text-card-foreground space-y-4 rounded-lg border p-6 shadow-sm">
                 <div className="space-y-1.5">
                   <h3 className="flex items-center gap-2 leading-none font-semibold tracking-tight">

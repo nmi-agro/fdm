@@ -2,6 +2,7 @@ import { ArrowRight, Import, X } from "lucide-react"
 import { useSyncExternalStore } from "react"
 import { Link } from "react-router"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
+import { usePortalImportEnabled } from "~/hooks/use-portal-import-enabled"
 import { useCalendarStore } from "~/store/calendar"
 import { usePortalImportSeenStore } from "~/store/portal-import-seen"
 
@@ -24,7 +25,8 @@ function useHasHydrated() {
  *
  * It shows until the user closes it, follows its link or opens the import page (see
  * {@link usePortalImportSeenStore}). It is not shown when the import is not available in this
- * environment, nor before the stored state is read, so a user who has seen it doesn't see it flash.
+ * environment or its feature flag is off (see {@link usePortalImportEnabled}), nor before the
+ * stored state is read, so a user who has seen it doesn't see it flash.
  *
  * @param isPortalImportConfigured - Whether the NMI Portal import is available.
  */
@@ -33,6 +35,7 @@ export function PortalImportAnnouncement({
 }: {
   isPortalImportConfigured: boolean
 }) {
+  const isEnabled = usePortalImportEnabled(isPortalImportConfigured)
   const hasHydrated = useHasHydrated()
   const seen = usePortalImportSeenStore((state) => state.seen)
   const markAsSeen = usePortalImportSeenStore((state) => state.markAsSeen)
@@ -40,7 +43,7 @@ export function PortalImportAnnouncement({
   const selectedCalendar = useCalendarStore((state) => state.calendar)
   const calendar = /^\d{4}$/.test(selectedCalendar) ? selectedCalendar : CURRENT_YEAR
 
-  if (!isPortalImportConfigured || !hasHydrated || seen) {
+  if (!isEnabled || !hasHydrated || seen) {
     return null
   }
 
