@@ -1,12 +1,4 @@
-import {
-  addSoilAnalysis,
-  type FdmType,
-  getCultivationsFromCatalogues,
-  getDefaultsForHarvestParameters,
-  getFarm,
-  getFields,
-  HarvestParametersDefault,
-} from "@nmi-agro/fdm-core"
+import { addSoilAnalysis, type FdmType, getFarm, getFields } from "@nmi-agro/fdm-core"
 import * as service from "@nmi-agro/fdm-portal-import"
 import { getNmiApiKey, getSoilParameterEstimatesForGeometry } from "~/integrations/nmi.server"
 import { handleActionError, handleLoaderError } from "./error"
@@ -130,7 +122,9 @@ function countFieldsNeedingEstimates(steps: service.ImportFarmStep[], hasApiKey:
 /**
  * Runs the imported steps.
  *
- * During the import, harvest parameters are injected asynchronously. Also, in the end, NMI BodemSchat estimates are added. Each can fail, in that case just the other fields' estimates are added.
+ * NMI BodemSchat estimates are added to the fields without an NMI soil analysis. Each can
+ * fail; the other fields still get their estimates then.
+ *
  * @param fdm FDM instance to add the farm to.
  * @param principal_id ID of the principal importing this farm.
  * @param steps Steps to import the farm, as returned from the NMI Portal farm export service.
@@ -148,52 +142,10 @@ export async function runImportSteps(
     const nmiApiKey = getNmiApiKey()
     const expectedEstimates = countFieldsNeedingEstimates(steps, Boolean(nmiApiKey))
 
-    // Corrected steps MUST have the same ordering and length as steps
-    // Inject harvest parameter defaults
-    const harvestAnalysisDefaults = new Map<string, HarvestParametersDefault>()
-    const cultivationCodeMap = new Map<string, string>()
-    const cultivationsCatalogue = await getCultivationsFromCatalogues(fdm, ["brp"])
-    const correctedSteps: typeof steps = []
-    for (const step of steps) {
-      if (step.status === "invalid") {
-        correctedSteps.push(step)
-      } else if (step.functionName === "addCultivation" && step.arguments.b_lu_catalogue) {
-        cultivationCodeMap.set(step.arguments.b_lu_id_source, step.arguments.b_lu_catalogue)
-        correctedSteps.push(step)
-      } else if (step.functionName === "addHarvest") {
-        const b_lu_catalogue = cultivationCodeMap.get(step.arguments.b_lu_id_source ?? "")
-        if (!b_lu_catalogue) {
-          correctedSteps.push({ ...step, status: "invalid" })
-        } else {
-          let defaults = harvestAnalysisDefaults.get(b_lu_catalogue)
-          if (!defaults) {
-            defaults = getDefaultsForHarvestParameters(b_lu_catalogue, cultivationsCatalogue)
-            harvestAnalysisDefaults.set(b_lu_catalogue, defaults)
-          }
-          correctedSteps.push({
-            ...step,
-            arguments: {
-              ...step.arguments,
-              properties: {
-                ...defaults,
-                ...Object.fromEntries(
-                  Object.entries(step.arguments.properties).filter(
-                    ([, v]) => typeof v !== "undefined" && v !== null,
-                  ),
-                ),
-              } as any,
-            },
-          })
-        }
-      } else {
-        correctedSteps.push(step)
-      }
-    }
-
     const analysis = await service.runImportSteps(
       fdm,
       principal_id,
-      correctedSteps,
+      steps,
       ({ completed, total }) =>
         onProgress?.({ phase: "import", completed, total: total + expectedEstimates }),
     )
