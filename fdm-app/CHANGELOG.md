@@ -1,5 +1,25 @@
 # Changelog fdm-app
 
+## 0.42.7
+
+### Patch Changes
+
+- [#1051](https://github.com/nmi-agro/fdm/pull/1051) [`71572a0`](https://github.com/nmi-agro/fdm/commit/71572a0039a680f35601472877ab810ce1013d1a) Thanks [@SvenVw](https://github.com/SvenVw)! - The Docker image now installs the pnpm version pinned in `packageManager` instead of the latest release.
+
+## 0.42.6
+
+### Patch Changes
+
+- [#1048](https://github.com/nmi-agro/fdm/pull/1048) [`02eedb8`](https://github.com/nmi-agro/fdm/commit/02eedb80f5e4f8c8fe59e787bdbe90e53ac12a30) Thanks [@SvenVw](https://github.com/SvenVw)! - Fix importing fields from RVO with eHerkenning: requesting the fields failed with "fetch failed" since RVO moved its EDI-Crop webservices to new URLs.
+- Updated dependencies [[`02eedb8`](https://github.com/nmi-agro/fdm/commit/02eedb80f5e4f8c8fe59e787bdbe90e53ac12a30)]:
+  - @nmi-agro/fdm-rvo@0.7.2
+
+## 0.42.5
+
+### Patch Changes
+
+- [#1043](https://github.com/nmi-agro/fdm/pull/1043) [`3b6c7c6`](https://github.com/nmi-agro/fdm/commit/3b6c7c684f26b86c116986ac75f6a136493b47ca) Thanks [@SvenVw](https://github.com/SvenVw)! - Fix the row menu on the fields overview, which showed the error page when opened. Dropdown menu labels are now placed inside a menu group, as Base UI requires; this also fixes the column pickers of the nutrient advice overview and the bulk fertilizer application table, and the sort and tag menus in the helpdesk.
+
 ## 0.42.4
 
 ### Patch Changes

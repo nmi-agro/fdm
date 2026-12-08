@@ -1,6 +1,6 @@
 {
   "name": "@nmi-agro/fdm-rvo",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": false,
   "description": "RVO Synchronization Logic for FDM",
   "homepage": "https://svenvw.github.io/fdm/",
@@ -63,7 +63,7 @@
   },
   "dependencies": {
     "@nmi-agro/fdm-core": "workspace:^",
-    "@nmi-agro/rvo-connector": "^2.4.1",
+    "@nmi-agro/rvo-connector": "^2.4.2",
     "@turf/area": "^7.5.1",
     "@turf/bbox": "^7.5.1",
     "@turf/helpers": "^7.5.1",

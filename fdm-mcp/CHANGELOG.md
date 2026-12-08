@@ -1,5 +1,20 @@
 # @nmi-agro/fdm-mcp
 
+## 0.1.5
+
+### Patch Changes
+
+- [#1051](https://github.com/nmi-agro/fdm/pull/1051) [`71572a0`](https://github.com/nmi-agro/fdm/commit/71572a0039a680f35601472877ab810ce1013d1a) Thanks [@SvenVw](https://github.com/SvenVw)! - Fix the Docker build failing on fresh `@nmi-agro/*` releases: the image now keeps the release-age exclusions from the workspace settings and installs the pnpm version pinned in `packageManager`.
+- Updated dependencies [[`71572a0`](https://github.com/nmi-agro/fdm/commit/71572a0039a680f35601472877ab810ce1013d1a)]:
+  - @nmi-agro/fdm-api@0.5.4
+
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @nmi-agro/fdm-api@0.5.3
+
 ## 0.1.3
 
 ### Patch Changes
