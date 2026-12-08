@@ -1,5 +1,14 @@
-import { type FdmType, getFarm } from "@nmi-agro/fdm-core"
+import {
+  addSoilAnalysis,
+  type FdmType,
+  getCultivationsFromCatalogues,
+  getDefaultsForHarvestParameters,
+  getFarm,
+  getFields,
+  HarvestParametersDefault,
+} from "@nmi-agro/fdm-core"
 import * as service from "@nmi-agro/fdm-portal-import"
+import { getNmiApiKey, getSoilParameterEstimatesForGeometry } from "~/integrations/nmi.server"
 import { handleActionError, handleLoaderError } from "./error"
 
 const TIMEOUT_MS = 30000
@@ -84,25 +93,65 @@ export async function importLegacyFarmOfUser(
   }
 }
 
-export type AppRunImportStepsResponse =
-  | { result: "success"; b_id_farm: string; fieldsRequiringSoilEstimates: string[] }
-  | ErrorResult
+export type AppRunImportStepsResponse = { result: "success"; b_id_farm: string } | ErrorResult
+/**
+ * Runs the imported steps.
+ *
+ * During the import, harvest parameters are injected asynchronously. Also, in the end, NMI BodemSchat estimates are added. Each can fail, in that case just the other fields' estimates are added.
+ * @param fdm FDM instance to add the farm to.
+ * @param principal_id ID of the principal importing this farm.
+ * @param steps Steps to import the farm, as returned from the NMI Portal farm export service.
+ * @returns the b_id_farm and result "success" on success. Result "error" and the error message on failure.
+ */
 export async function runImportSteps(
   fdm: FdmType,
   principal_id: string,
   steps: service.ImportFarmStep[],
 ): Promise<AppRunImportStepsResponse> {
   try {
-    const analysis = await service.runImportSteps(fdm, principal_id, steps)
+    // Corrected steps MUST have the same ordering and length as steps
+    // Inject harvest parameter defaults
+    const harvestAnalysisDefaults = new Map<string, HarvestParametersDefault>()
+    const cultivationCodeMap = new Map<string, string>()
+    const cultivationsCatalogue = await getCultivationsFromCatalogues(fdm, ["brp"])
+    const correctedSteps: typeof steps = []
+    for (const step of steps) {
+      if (step.status === "invalid") {
+        correctedSteps.push(step)
+      } else if (step.functionName === "addCultivation" && step.arguments.b_lu_catalogue) {
+        cultivationCodeMap.set(step.arguments.b_lu_id_source, step.arguments.b_lu_catalogue)
+        correctedSteps.push(step)
+      } else if (step.functionName === "addHarvest") {
+        const b_lu_catalogue = cultivationCodeMap.get(step.arguments.b_lu_id_source ?? "")
+        if (!b_lu_catalogue) {
+          correctedSteps.push({ ...step, status: "invalid" })
+        } else {
+          let defaults = harvestAnalysisDefaults.get(b_lu_catalogue)
+          if (!defaults) {
+            defaults = getDefaultsForHarvestParameters(b_lu_catalogue, cultivationsCatalogue)
+            harvestAnalysisDefaults.set(b_lu_catalogue, defaults)
+          }
+          correctedSteps.push({
+            ...step,
+            arguments: {
+              ...step.arguments,
+              properties: {
+                ...defaults,
+                ...Object.fromEntries(
+                  Object.entries(step.arguments.properties).filter(
+                    ([, v]) => typeof v !== "undefined" && v !== null,
+                  ),
+                ),
+              } as any,
+            },
+          })
+        }
+      } else {
+        correctedSteps.push(step)
+      }
+    }
 
-    const fieldIds = analysis.results
-      .filter(
-        (s) =>
-          s.functionName === "addField" &&
-          s.outcome === "imported" &&
-          typeof s.resource_id === "string",
-      )
-      .map((s) => s.resource_id as string)
+    const analysis = await service.runImportSteps(fdm, principal_id, correctedSteps)
 
     const fieldSourceIdToIdMap = new Map<string, string>()
     for (const result of analysis.results) {
@@ -129,16 +178,72 @@ export async function runImportSteps(
       .map(
         (r) =>
           fieldSourceIdToIdMap.get(
-            (steps[r.index] as ImportSoilAnalysisStep).arguments.b_id_source ?? "",
+            (steps[r.index] as ImportSoilAnalysisStep).arguments.b_id_source as string,
           ) as string,
       )
 
     const fieldsWithEstimatesSet = new Set(fieldsWithEstimates)
 
+    const fieldStepsRequiringSoilEstimates = analysis.results.filter(
+      (s) =>
+        s.functionName === "addField" &&
+        s.outcome === "imported" &&
+        s.resource_id &&
+        !fieldsWithEstimatesSet.has(s.resource_id),
+    )
+
+    const nmiApiKey = getNmiApiKey()
+    if (nmiApiKey && fieldStepsRequiringSoilEstimates.length > 0) {
+      const fields = new Map(
+        await getFields(fdm, principal_id, analysis.b_id_farms[0]).then((fs) =>
+          fs.map((f) => [f.b_id, f]),
+        ),
+      )
+
+      const batchSize = 50
+      for (
+        let batchStart = 0;
+        batchStart < fieldStepsRequiringSoilEstimates.length;
+        batchStart += batchSize
+      ) {
+        const batch = fieldStepsRequiringSoilEstimates.slice(batchStart, batchStart + batchSize)
+        const batchResults = await Promise.allSettled(
+          batch.map(async (fieldStep) => {
+            try {
+              const field = fields.get(fieldStep.resource_id as string)
+              if (!field || field.b_geometry === null) return
+              const estimatesResponse = await getSoilParameterEstimatesForGeometry(
+                fdm,
+                field.b_geometry,
+                nmiApiKey,
+              )
+              await addSoilAnalysis(
+                fdm,
+                principal_id,
+                null,
+                "nl-other-nmi",
+                field.b_id,
+                null,
+                null,
+                estimatesResponse,
+              )
+            } catch (err) {
+              handleActionError(err)
+            }
+          }),
+        )
+
+        for (const result of batchResults) {
+          if (result.status === "rejected") {
+            handleActionError(result.reason)
+          }
+        }
+      }
+    }
+
     return {
       result: "success",
       b_id_farm: analysis.b_id_farms[0],
-      fieldsRequiringSoilEstimates: fieldIds.filter((id) => !fieldsWithEstimatesSet.has(id)),
     }
   } catch (err) {
     handleActionError(err)

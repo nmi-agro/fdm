@@ -1,8 +1,6 @@
-import { addSoilAnalysis, getFields } from "@nmi-agro/fdm-core"
 import { useEffect, useRef } from "react"
 import { data, redirect, useActionData, useSubmit } from "react-router"
 import { Spinner } from "~/components/ui/spinner"
-import { getNmiApiKey, getSoilParameterEstimatesForGeometry } from "~/integrations/nmi.server"
 import { getSession } from "~/lib/auth.server"
 import { handleActionError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
@@ -20,12 +18,10 @@ export async function action({ params, request }: Route.ActionArgs) {
     const importResult = await importLegacyFarmOfUser(fdm, session.principal_id)
 
     if (importResult.result === "error") {
-      return data(importResult.error, 500)
+      return data(importResult, 500)
     }
 
     const { steps } = importResult.data
-
-    console.log(steps.slice(0, 20))
 
     const b_id_farm_source: string | undefined = (
       steps.find((s) => s.functionName === "addFarm" && s.status !== "invalid")?.arguments as any
@@ -33,70 +29,21 @@ export async function action({ params, request }: Route.ActionArgs) {
 
     if (typeof b_id_farm_source === "undefined") {
       console.log("ERROR No farm was exported")
-      return data("No farm was exported.", 500)
+      return data({ result: "error", error: "No farm was exported." }, 500)
     }
 
     const finalSteps = autofixImportFarmSteps(b_id_farm_source, steps)
 
-    return await fdm
-      .transaction(async (tx) => {
-        const runImportStepsResult = await runImportSteps(tx, session.principal_id, finalSteps)
+    // Import the farm
+    const runImportStepsResult = await runImportSteps(fdm, session.principal_id, finalSteps)
 
-        if (runImportStepsResult.result === "error") {
-          throw runImportStepsResult
-        }
+    if (runImportStepsResult.result === "error") {
+      throw runImportStepsResult
+    }
 
-        const { b_id_farm, fieldsRequiringSoilEstimates } = runImportStepsResult
+    const { b_id_farm } = runImportStepsResult
 
-        const nmiApiKey = getNmiApiKey()
-        if (fieldsRequiringSoilEstimates.length > 0 && nmiApiKey) {
-          const fields = new Map(
-            fieldsRequiringSoilEstimates.length > 0
-              ? await getFields(tx, session.principal_id, b_id_farm).then((fs) =>
-                  fs.map((f) => [f.b_id, f]),
-                )
-              : [],
-          )
-
-          const batchSize = 50
-          for (
-            let batchStart = 0;
-            batchStart < fieldsRequiringSoilEstimates.length;
-            batchStart += batchSize
-          ) {
-            const batch = fieldsRequiringSoilEstimates.slice(batchStart, batchStart + batchSize)
-            console.log("running for batch", batch)
-            await Promise.all(
-              batch.map(async (b_id) => {
-                try {
-                  const field = fields.get(b_id)
-                  if (!field || field.b_geometry === null) return
-                  const estimatesResponse = await getSoilParameterEstimatesForGeometry(
-                    fdm,
-                    field.b_geometry,
-                    nmiApiKey,
-                  )
-                  await addSoilAnalysis(
-                    fdm,
-                    session.principal_id,
-                    null,
-                    "nl-other-nmi",
-                    b_id,
-                    null,
-                    null,
-                    estimatesResponse,
-                  )
-                } catch (err) {
-                  handleActionError(err)
-                }
-              }),
-            )
-          }
-        }
-
-        return redirect(`/farm/create/${b_id_farm}/${params.calendar}/fields`)
-      })
-      .catch((err) => err)
+    return redirect(`/farm/create/${b_id_farm}/${params.calendar}/fields`)
   } catch (err) {
     return handleActionError(err)
   }
@@ -115,12 +62,13 @@ export default function PortalImportWizard() {
     }
   }, [submit])
 
-  if (actionData && actionData.result === "error") {
+  if ((actionData as typeof actionData & { warning: string })?.warning) return null
+  else if (actionData && (actionData as any).result === "error") {
     return (
       <Empty>
         <EmptyHeader>
           <EmptyTitle key="error">Er is iets misgegaan.</EmptyTitle>
-          <EmptyDescription>{actionData.error}</EmptyDescription>
+          <EmptyDescription>{(actionData as any).error}</EmptyDescription>
         </EmptyHeader>
       </Empty>
     )
