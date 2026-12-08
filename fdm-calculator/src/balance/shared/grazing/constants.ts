@@ -12,10 +12,8 @@
  * - Van Bruggen, C. & M. Gosseling (2019). Dierlijke mest en mineralen 1990–2018. CBS, annexes B5.7,
  *   B5.10, B5.22, B6.2 and B8.2.
  * - Van der Most, M. et al. (2025). Emissies naar lucht uit de landbouw berekend met NEMA voor
- *   1990-2023. WOT-technical report 283 (section 2.3, section 2.12, tables 2.6, B3.4, B29.1, 6.2).
- * - Van der Zee, T.C. et al. (2024). Methodology for the calculation of emissions from agriculture
- *   using the National Emission Model for Agriculture (NEMA). RIVM report 2024-0015 (section 12.6.3
- *   and annex 9).
+ *   1990-2023. WOT-technical report 283 (section 2.3, section 2.12, tables 2.6, 2.7, B3.4, B29.1,
+ *   6.2), the same report as the N₂O factors of the nitrogen balance.
  * - De Wit, D. & W. Vervuurt (2023). Effect wijzigingen HC-waarde, C/N-org-ratio en OS-gehalte van
  *   verschillende veelgebruikte mestsoorten. WPR-OT 1044, table 22 (humification coefficients).
  * - The BAAT fertilizer catalogue of fdm-data (N working coefficient and humification coefficient
@@ -447,9 +445,10 @@ export const GRAZING_MANURE_COEFFICIENTS_BY_GROUP: Readonly<
 }
 
 /**
- * Emission factors for the N excreted by grazing animals on pasture, applied to the gross N
- * excreted (no deduction of NH₃), by soil: peat and mineral soils (NEMA, RIVM report 2024-0015,
- * section 12.6.3 and annex 9). Peat is `b_soiltype_agr === "veen"`, as for the N₂O emission of
- * applied fertilizers.
+ * N₂O emission factors for the N excreted by grazing animals on pasture ("weidemest"), applied to
+ * the gross N excreted (no deduction of NH₃), by soil. Same source and table as the factors for
+ * applied manure (`EF_N2O_MANURE` of the nitrogen balance): NEMA, WOT-technical report 283, table
+ * 2.7 (Velthof & Mosquera, 2011), grassland on peat 6,0 % and on mineral soils 2,5 %. Peat is
+ * `b_soiltype_agr === "veen"`, as for the N₂O emission of applied fertilizers.
  */
 export const EF_N2O_GRAZING = { peat: 0.06, mineral: 0.025 } as const
