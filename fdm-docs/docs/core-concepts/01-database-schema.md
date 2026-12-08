@@ -104,19 +104,19 @@ This schema holds the primary data related to farm operations.
 
 **Purpose**: An immutable snapshot of a farm for one year and one report type (for example the fertilizer plan), stored with the input it was calculated from and its content. The PDF is stored as a file; the content is the JSON rendition. Access is inherited from the farm through `report_establishing` (resource `report`).
 
-| Column                      | Type                       | Constraints | Description                                                                                                       |
-| --------------------------- | -------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------- |
-| **b_id_report**             | `text`                     | Primary Key | Unique identifier of the report.                                                                                  |
-| **b_report_type**           | `text`                     | Not Null    | Report type from the registry in `fdm-reports`, e.g. `fertilizer_plan`.                                           |
-| **b_report_year**           | `integer`                  | Not Null    | Calendar year the report is about.                                                                                |
-| **b_report_parameters**     | `jsonb`                    | Not Null    | Parameters of the report type (default `{}`).                                                                     |
-| **b_report_hash**           | `text`                     | Not Null    | SHA-256 hash of the collected input; the report is up to date while the hash of the current input is the same.    |
-| **b_report_input**          | `jsonb`                    |             | The collected input, never shown to recipients. `null` for fertilizer plans made before reports were generalized. |
-| **b_report_output**         | `jsonb`                    |             | The content of the report, its JSON rendition. `null` for fertilizer plans made before reports were generalized.  |
-| **b_report_schema_version** | `text`                     |             | Version of the JSON schema of `b_report_output`.                                                                  |
-| **b_report_file_path**      | `text`                     | Not Null    | Storage object key of the PDF.                                                                                    |
-| **created**                 | `timestamp with time zone` | Not Null    | Timestamp when this record was created (default: now()).                                                          |
-| **updated**                 | `timestamp with time zone` |             | Timestamp when this record was last updated.                                                                      |
+| Column                      | Type                       | Constraints | Description                                                                                                                     |
+| --------------------------- | -------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **b_id_report**             | `text`                     | Primary Key | Unique identifier of the report.                                                                                                |
+| **b_report_type**           | `text`                     | Not Null    | Report type from the registry in `fdm-reports`, e.g. `fertilizer_plan`.                                                         |
+| **b_report_year**           | `integer`                  | Not Null    | Calendar year the report is about.                                                                                              |
+| **b_report_parameters**     | `jsonb`                    | Not Null    | Parameters of the report type (default `{}`), such as `b_id_request` for a report of only the fields that match a data request. |
+| **b_report_hash**           | `text`                     | Not Null    | SHA-256 hash of the collected input; the report is up to date while the hash of the current input is the same.                  |
+| **b_report_input**          | `jsonb`                    |             | The collected input, never shown to recipients. `null` for fertilizer plans made before reports were generalized.               |
+| **b_report_output**         | `jsonb`                    |             | The content of the report, its JSON rendition. `null` for fertilizer plans made before reports were generalized.                |
+| **b_report_schema_version** | `text`                     |             | Version of the JSON schema of `b_report_output`.                                                                                |
+| **b_report_file_path**      | `text`                     | Not Null    | Storage object key of the PDF.                                                                                                  |
+| **created**                 | `timestamp with time zone` | Not Null    | Timestamp when this record was created (default: now()).                                                                        |
+| **updated**                 | `timestamp with time zone` |             | Timestamp when this record was last updated.                                                                                    |
 
 #### **`reportEstablishing`**
 
@@ -134,20 +134,20 @@ This schema holds the primary data related to farm operations.
 
 **Purpose**: Records that a farm shared a report with an organization. Together with it, the organization gets the `recipient` role on the report. The farm, report type, year and generation date are copied from the report, so the organization keeps an entry after the report is withdrawn and deleted.
 
-| Column                | Type                       | Constraints                                                   | Description                                                                       |
-| --------------------- | -------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| **b_id_sharing**      | `text`                     | Primary Key                                                   | Unique identifier of the sharing.                                                 |
-| **b_id_report**       | `text`                     | Foreign Key (references `reports.b_id_report`, set null)      | The report; `null` once the report is deleted.                                    |
-| **b_id_farm**         | `text`                     | Not Null, Foreign Key (references `farms.b_id_farm`, cascade) | The farm that shared the report.                                                  |
-| **b_id_organization** | `text`                     | Not Null                                                      | The organization. Plain text, without a foreign key to `fdm-authn`.               |
-| **b_report_type**     | `text`                     | Not Null                                                      | Report type, copied from the report.                                              |
-| **b_report_year**     | `integer`                  | Not Null                                                      | Year of the report, copied from the report.                                       |
-| **b_report_date**     | `timestamp with time zone` | Not Null                                                      | When the report was generated: the date of the snapshot, copied from the report.  |
-| **b_shared_by**       | `text`                     | Not Null                                                      | The user who shared the report.                                                   |
-| **b_sharing_date**    | `timestamp with time zone` | Not Null                                                      | When the report was shared (default: now()).                                      |
-| **b_id_request**      | `text`                     | Foreign Key (references `data_requests.b_id_request`)         | The data request the report was submitted for, if any; `null` once it is deleted. |
-| **created**           | `timestamp with time zone` | Not Null                                                      | Timestamp when this record was created (default: now()).                          |
-| **updated**           | `timestamp with time zone` |                                                               | Timestamp when this record was last updated.                                      |
+| Column                | Type                       | Constraints                                                   | Description                                                                         |
+| --------------------- | -------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **b_id_sharing**      | `text`                     | Primary Key                                                   | Unique identifier of the sharing.                                                   |
+| **b_id_report**       | `text`                     | Foreign Key (references `reports.b_id_report`, set null)      | The report; `null` once the report is deleted.                                      |
+| **b_id_farm**         | `text`                     | Not Null, Foreign Key (references `farms.b_id_farm`, cascade) | The farm that shared the report.                                                    |
+| **b_id_organization** | `text`                     | Not Null                                                      | The organization. Plain text, without a foreign key to `fdm-authn`.                 |
+| **b_report_type**     | `text`                     | Not Null                                                      | Report type, copied from the report.                                                |
+| **b_report_year**     | `integer`                  | Not Null                                                      | Year of the report, copied from the report.                                         |
+| **b_report_date**     | `timestamp with time zone` | Not Null                                                      | When the report was generated: the date of the snapshot, copied from the report.    |
+| **b_shared_by**       | `text`                     | Not Null                                                      | The user who shared the report.                                                     |
+| **b_sharing_date**    | `timestamp with time zone` | Not Null                                                      | When the report was shared (default: now()).                                        |
+| **b_id_request**      | `text`                     | Foreign Key (references `data_requests.b_id_request`)         | The data request the report was submitted for; `null` once that request is deleted. |
+| **created**           | `timestamp with time zone` | Not Null                                                      | Timestamp when this record was created (default: now()).                            |
+| **updated**           | `timestamp with time zone` |                                                               | Timestamp when this record was last updated.                                        |
 
 #### **`reportUnsharing`**
 
@@ -190,29 +190,39 @@ This schema holds the primary data related to farm operations.
 
 #### **`dataRequests`**
 
-**Purpose**: A data request ("uitvraag"): an organization asks farms for a report. The platform operator approves a request before farms see it. Before approval, the organization changes it in place; after approval only `b_request_title` and `b_request_link_only` change, and to ask something else it ends the request and places a new one. The target group criteria are optional; a farm fits when it meets all criteria that are set. The status is a property of the request: who approved or rejected it, and when, is not stored here but in the helpdesk ticket of the request.
+**Purpose**: A data request ("uitvraag"): an organization asks farms for a report. The platform operator approves a request before farms see it. Before approval, the organization changes it in place; after approval only `b_request_title` and `b_request_link_only` change, and to ask something else it ends the request and places a new one. The target group criteria are optional; a farm fits when it meets all criteria that are set. The status (`pending`, `approved`, `rejected` or `ended`) is not stored here: it follows from the placing, approving, rejecting and ending events below.
 
-| Column                         | Type                           | Constraints                   | Description                                                                        |
-| ------------------------------ | ------------------------------ | ----------------------------- | ---------------------------------------------------------------------------------- |
-| **b_id_request**               | `text`                         | Primary Key                   | Unique identifier of the data request.                                             |
-| **b_id_organization**          | `text`                         | Not Null                      | The organization. Plain text, without a foreign key to `fdm-authn`.                |
-| **b_request_title**            | `text`                         | Not Null                      | Title shown to farms.                                                              |
-| **b_request_purpose**          | `text`                         | Not Null                      | What the organization uses the reports for.                                        |
-| **b_report_type**              | `text`                         | Not Null                      | The requested report type.                                                         |
-| **b_request_years**            | `integer[]`                    | Not Null                      | The calendar years of the requested reports.                                       |
-| **b_request_deadline**         | `timestamp with time zone`     |                               | Reports submitted later are marked as late.                                        |
-| **b_request_access_end**       | `timestamp with time zone`     |                               | After this moment the organization can no longer open the submitted reports.       |
-| **b_request_region**           | `geometry(MultiPolygon, 4326)` |                               | Region: a farm fits when one of its fields intersects it. GiST index.              |
-| **b_request_cultivations**     | `text[]`                       |                               | Cultivations (`b_lu_catalogue`).                                                   |
-| **b_request_croprotations**    | `text[]`                       |                               | Crop groups (`b_lu_croprotation`).                                                 |
-| **b_request_species**          | `text[]`                       |                               | Animal species (`l_specie`).                                                       |
-| **b_request_businessids**      | `text[]`                       |                               | KvK numbers; only shown to owners and admins of the organization.                  |
-| **b_request_link_only**        | `boolean`                      | Not Null                      | Not listed for farms; reachable only through the invitation link (default: false). |
-| **b_request_status**           | `b_request_status` enum        | Not Null (default: 'pending') | `pending` (waits for approval), `approved`, `rejected` or `ended`.                 |
-| **b_request_rejecting_reason** | `text`                         |                               | Why the platform operator rejected the request; only while `rejected`.             |
-| **b_created_by**               | `text`                         | Not Null                      | The admin who placed the request.                                                  |
-| **created**                    | `timestamp with time zone`     | Not Null                      | Timestamp when this record was created (default: now()).                           |
-| **updated**                    | `timestamp with time zone`     |                               | Timestamp when this record was last updated.                                       |
+| Column                             | Type                           | Constraints | Description                                                                                                                                                               |
+| ---------------------------------- | ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **b_id_request**                   | `text`                         | Primary Key | Unique identifier of the data request.                                                                                                                                    |
+| **b_id_organization**              | `text`                         | Not Null    | The organization. Plain text, without a foreign key to `fdm-authn`.                                                                                                       |
+| **b_request_title**                | `text`                         | Not Null    | Title shown to farms.                                                                                                                                                     |
+| **b_request_purpose**              | `text`                         | Not Null    | What the organization uses the reports for.                                                                                                                               |
+| **b_report_type**                  | `text`                         | Not Null    | The requested report type.                                                                                                                                                |
+| **b_request_years**                | `integer[]`                    | Not Null    | The calendar years of the requested reports.                                                                                                                              |
+| **b_request_deadline**             | `timestamp with time zone`     |             | Reports submitted later are marked as late.                                                                                                                               |
+| **b_request_access_end**           | `timestamp with time zone`     |             | After this moment the organization can no longer open the submitted reports.                                                                                              |
+| **b_request_region**               | `geometry(MultiPolygon, 4326)` |             | Region: a farm fits when one of its fields intersects it. GiST index.                                                                                                     |
+| **b_request_cultivations**         | `text[]`                       |             | Cultivations (`b_lu_catalogue`).                                                                                                                                          |
+| **b_request_croprotations**        | `text[]`                       |             | Crop groups (`b_lu_croprotation`).                                                                                                                                        |
+| **b_request_species**              | `text[]`                       |             | Animal species (`l_specie`).                                                                                                                                              |
+| **b_request_businessids**          | `text[]`                       |             | KvK numbers of 8 digits, stored without spaces or dots; checked against the KvK number a farm entered itself. Only shown to owners and admins of the organization.        |
+| **b_request_link_only**            | `boolean`                      | Not Null    | Not listed for farms; reachable only through the invitation link (default: false).                                                                                        |
+| **b_request_matching_fields_only** | `boolean`                      | Not Null    | The report holds only the fields that meet the region and crop criteria; farm totals stay those of the whole farm (default: false). Only with a region or crop criterion. |
+| **b_created_by**                   | `text`                         | Not Null    | The admin who placed the request.                                                                                                                                         |
+| **created**                        | `timestamp with time zone`     | Not Null    | Timestamp when this record was created (default: now()).                                                                                                                  |
+| **updated**                        | `timestamp with time zone`     |             | Timestamp when this record was last updated.                                                                                                                              |
+
+#### **`dataRequestPlacing`**, **`dataRequestApproving`**, **`dataRequestRejecting`** and **`dataRequestEnding`**
+
+**Purpose**: What happened to a data request; its status follows from these events. Each references `data_requests.b_id_request` (cascade) and has `created` and `updated`.
+
+- `data_request_placing` (`b_id_placing`, `b_id_request`, `b_request_placed`, `b_placed_by`): the organization placed the request, or changed it while it waited for approval or was rejected. A request has one placing per such moment.
+- `data_request_approving` (`b_id_request` as primary key, `b_request_approved`, `b_approved_by`): the platform operator approved the request.
+- `data_request_rejecting` (`b_id_rejecting`, `b_id_request`, `b_request_rejected`, `b_rejected_by`, `b_request_rejecting_reason`): the platform operator rejected the request, with the reason the organization sees.
+- `data_request_ending` (`b_id_request` as primary key, `b_request_ended`, `b_ended_by`): an owner or admin of the organization ended the approved request.
+
+The status is `ended` once an ending exists, otherwise `approved` once an approving exists, otherwise `rejected` while the latest rejecting is later than the latest placing, and `pending` otherwise.
 
 #### **`dataRequestJoining`** and **`dataRequestLeaving`**
 

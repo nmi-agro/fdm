@@ -1,24 +1,30 @@
 /**
- * Sharing a report with an organization (`farm.$b_id_farm.reports`) and reading it as a member of
- * that organization (`organization.$slug.reports`, `...reports.$b_id_report`, the downloads): the
- * member reads the shared report and nothing else of the farm, and loses it when it is withdrawn.
+ * A report submitted to an organization through a data request, as the farm sees it
+ * (`farm.$b_id_farm.reports`) and as a member of that organization reads it
+ * (`organization.$slug.reports`, `...reports.$b_id_report`, the downloads): the member reads the
+ * submitted report and nothing else of the farm, and loses it when it is withdrawn.
  */
-import { addReport, createFdmAuth } from "@nmi-agro/fdm-core"
+import {
+  addReport,
+  createDataRequest,
+  createFdmAuth,
+  fdmSchema,
+  joinDataRequest,
+  submitReport,
+  withdrawReport,
+} from "@nmi-agro/fdm-core"
+import { sql } from "drizzle-orm"
 import { randomUUID } from "node:crypto"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { auth } from "~/lib/auth.server"
 import { fdm } from "~/lib/fdm.server"
 import { loader as jsonLoader } from "~/routes/api.report.download.$b_id_report[.]json"
 import { loader as fieldsTableLoader } from "~/routes/farm.$b_id_farm.$calendar.field"
-import {
-  action as farmReportsAction,
-  loader as farmReportsLoader,
-} from "~/routes/farm.$b_id_farm.reports"
+import { loader as farmReportsLoader } from "~/routes/farm.$b_id_farm.reports"
 import { loader as farmSettingsLoader } from "~/routes/farm.$b_id_farm.settings.properties"
 import { loader as inboxLoader } from "~/routes/organization.$slug.reports"
 import { loader as viewerLoader } from "~/routes/organization.$slug.reports.$b_id_report"
 import {
-  actionArgs as baseActionArgs,
   loaderArgs as baseLoaderArgs,
   runRoute,
   type SeededUser,
@@ -28,11 +34,13 @@ import { signInAs } from "../session"
 
 // These routes type their arguments with the generated route types
 const loaderArgs = (...args: Parameters<typeof baseLoaderArgs>) => baseLoaderArgs(...args) as never
-const actionArgs = (...args: Parameters<typeof baseActionArgs>) => baseActionArgs(...args) as never
 
 let farmer: SeededUser
 let member: SeededUser
 let organization: { id: string; slug: string; name: string }
+let b_id_request: string
+/** The year of the submitted report: a data request asks for years up to next year. */
+const year = new Date().getFullYear()
 let shared: string
 let notShared: string
 
@@ -68,9 +76,22 @@ beforeAll(async () => {
   })
   if (!created) throw new Error("The organization could not be created")
   organization = { id: created.id, slug, name: "Test Waterschap" }
+  // Only the platform operator verifies organizations and approves data requests, in the database
+  await fdm.execute(
+    sql`update "fdm-authn"."organization" set is_verified = true where id = ${organization.id}`,
+  )
+  b_id_request = await createDataRequest(fdm, member.user.id, organization.id, {
+    b_request_title: `Bemestingsplannen ${year}`,
+    b_request_purpose: "Testing submitted reports",
+    b_report_type: "fertilizer_plan",
+    b_request_years: [year],
+  })
+  await fdm
+    .insert(fdmSchema.dataRequestApproving)
+    .values({ b_id_request, b_approved_by: "operator" })
 
-  shared = await addSyntheticReport(2030)
-  notShared = await addSyntheticReport(2031)
+  shared = await addSyntheticReport(year)
+  notShared = await addSyntheticReport(year - 1)
 
   // The organization pages look the organization up through better-auth with the session cookie,
   // which the tests do not have; answer for the signed-in member
@@ -83,24 +104,12 @@ afterAll(() => {
   vi.restoreAllMocks()
 })
 
-describe("sharing a report", () => {
-  it("lets the farm owner share a report with an organization", async () => {
-    signInAs(farmer.user)
-    const { status } = await runRoute(() =>
-      farmReportsAction(
-        actionArgs(
-          farmReportsPath(),
-          { b_id_farm: farmer.ids.farm },
-          {
-            intent: "share_report",
-            b_id_report: shared,
-            organization: organization.slug,
-          },
-        ),
-      ),
-    )
-    expect(status).toBe(200)
+describe("a report submitted through a data request", () => {
+  it("shows the farm owner which organization the report is submitted to", async () => {
+    await joinDataRequest(fdm, farmer.user.id, b_id_request, farmer.ids.farm)
+    await submitReport(fdm, farmer.user.id, b_id_request, farmer.ids.farm, shared)
 
+    signInAs(farmer.user)
     const { data } = await runRoute(() =>
       farmReportsLoader(loaderArgs(farmReportsPath(), { b_id_farm: farmer.ids.farm })),
     )
@@ -137,7 +146,7 @@ describe("sharing a report", () => {
     )
     expect(json).toBeInstanceOf(Response)
     const body = await (json as Response).text()
-    expect(body).toContain('"year": 2030')
+    expect(body).toContain(`"year": ${year}`)
     expect(body).not.toContain("collected input")
   })
 
@@ -181,21 +190,7 @@ describe("sharing a report", () => {
   })
 
   it("ends the reading when the farm owner withdraws the report", async () => {
-    signInAs(farmer.user)
-    const { status } = await runRoute(() =>
-      farmReportsAction(
-        actionArgs(
-          farmReportsPath(),
-          { b_id_farm: farmer.ids.farm },
-          {
-            intent: "withdraw_report",
-            b_id_report: shared,
-            b_id_organization: organization.id,
-          },
-        ),
-      ),
-    )
-    expect(status).toBe(200)
+    await withdrawReport(fdm, farmer.user.id, shared, organization.id)
 
     signInAs(member.user)
     const viewer = await runRoute(() =>

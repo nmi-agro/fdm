@@ -27,8 +27,18 @@ export interface DataRequestDefinition {
   b_request_croprotations?: string[] | null
   /** Animal species (`l_specie`): a farm fits when it has a herd of one of them in a requested year. */
   b_request_species?: string[] | null
-  /** KvK numbers: a farm fits when its `b_businessid_farm` is on the list. Only admins see it. */
+  /**
+   * KvK numbers of 8 digits: a farm fits when the KvK number it entered itself
+   * (`b_businessid_farm`) is on the list. Spaces and dots are left out, so "1234 5678" counts as
+   * "12345678". Only admins of the organization see the list.
+   */
   b_request_businessids?: string[] | null
+  /**
+   * Only the matching fields: the field-level parts of the report hold only the fields that meet
+   * the region and crop criteria, instead of all fields of the farm. Needs a region or crop
+   * criterion. The farm-level parts still cover the whole farm. Default `false`.
+   */
+  b_request_matching_fields_only?: boolean
   /**
    * Only through the invitation link: the request is not listed for the farms that fit; a farm
    * that opens the link and fits can take part. Default `false`.
@@ -37,9 +47,10 @@ export interface DataRequestDefinition {
 }
 
 /**
- * Where a data request stands. The platform operator approves (`approved`) or rejects (`rejected`)
- * a `pending` request; farms only see approved requests. The organization can end an approved
- * request (`ended`).
+ * Where a data request stands, derived from its actions. The platform operator approves
+ * (`approved`) or rejects (`rejected`) a `pending` request; farms only see approved requests. A
+ * rejected request that the organization changes is `pending` again. The organization can end an
+ * approved request (`ended`).
  */
 export type DataRequestStatus = "pending" | "approved" | "rejected" | "ended"
 
@@ -65,10 +76,15 @@ export interface DataRequest {
   b_request_species: string[] | null
   /** The KvK list; `null` for principals that are not an admin of the organization, and for farms. */
   b_request_businessids: string[] | null
+  /** Whether the report holds only the fields that meet the region and crop criteria. */
+  b_request_matching_fields_only: boolean
   /** Whether farms reach the request only through the invitation link. */
   b_request_link_only: boolean
   b_request_status: DataRequestStatus
-  /** Why the platform operator rejected the request; only for members of its organization. */
+  /**
+   * Why the platform operator rejected the request, while it is `rejected`; only for members of
+   * its organization.
+   */
   b_request_rejecting_reason: string | null
   /** When the request was placed. */
   created: Date

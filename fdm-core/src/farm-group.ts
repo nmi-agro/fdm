@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull } from "drizzle-orm"
 import type { FarmGroup, FarmGroupMembership } from "./farm-group.types"
 import type { FdmType } from "./fdm.types"
 import {
@@ -7,6 +7,7 @@ import {
   listPrincipalsForResource,
   revokePrincipal,
 } from "./authorization"
+import { getJoinings, getRequestStates } from "./data-request-state"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
@@ -204,51 +205,22 @@ async function takesPartInDataRequest(
   b_id_organization: string,
   b_id_farm: string,
 ): Promise<boolean> {
-  const joinings = await tx
-    .select({
-      b_id_request: schema.dataRequestJoining.b_id_request,
-      b_request_joined: schema.dataRequestJoining.b_request_joined,
+  const requests: { b_id_request: string }[] = await tx
+    .select({ b_id_request: schema.dataRequests.b_id_request })
+    .from(schema.dataRequests)
+    .where(eq(schema.dataRequests.b_id_organization, b_id_organization))
+  const joinings = (
+    await getJoinings(tx, {
+      b_id_requests: requests.map((request) => request.b_id_request),
+      b_id_farm,
     })
-    .from(schema.dataRequestJoining)
-    .innerJoin(
-      schema.dataRequests,
-      eq(schema.dataRequestJoining.b_id_request, schema.dataRequests.b_id_request),
-    )
-    .where(
-      and(
-        eq(schema.dataRequestJoining.b_id_farm, b_id_farm),
-        eq(schema.dataRequests.b_id_organization, b_id_organization),
-        ne(schema.dataRequests.b_request_status, "ended"),
-      ),
-    )
+  ).filter((joining) => joining.b_request_leaved === null)
   if (joinings.length === 0) return false
-  const leavings = await tx
-    .select({
-      b_id_request: schema.dataRequestLeaving.b_id_request,
-      b_request_leaved: schema.dataRequestLeaving.b_request_leaved,
-    })
-    .from(schema.dataRequestLeaving)
-    .where(
-      and(
-        eq(schema.dataRequestLeaving.b_id_farm, b_id_farm),
-        inArray(
-          schema.dataRequestLeaving.b_id_request,
-          joinings.map((joining: { b_id_request: string }) => joining.b_id_request),
-        ),
-      ),
-    )
-  const lastJoined = new Map<string, number>()
-  for (const joining of joinings) {
-    const time = joining.b_request_joined.getTime()
-    lastJoined.set(joining.b_id_request, Math.max(lastJoined.get(joining.b_id_request) ?? 0, time))
-  }
-  for (const leaving of leavings) {
-    const joined = lastJoined.get(leaving.b_id_request)
-    if (joined !== undefined && leaving.b_request_leaved.getTime() >= joined) {
-      lastJoined.delete(leaving.b_id_request)
-    }
-  }
-  return lastJoined.size > 0
+  const states = await getRequestStates(
+    tx,
+    joinings.map((joining) => joining.b_id_request),
+  )
+  return joinings.some((joining) => states.get(joining.b_id_request)?.b_request_status !== "ended")
 }
 
 /**

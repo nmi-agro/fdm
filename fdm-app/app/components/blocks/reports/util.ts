@@ -90,54 +90,21 @@ export type SharedWith = {
 }
 
 /**
- * For each report of a farm: the organizations it is shared with now, and the organizations that
- * hold an earlier report of the same type and year, which this report can replace ("Opnieuw
- * delen").
+ * For each report of a farm: the organizations it is submitted to now.
  *
- * @param reports - The reports of the farm.
  * @param sharings - The current sharings of the farm.
- * @returns The sharings per report ID.
+ * @returns The organizations per report ID; a report that is not submitted is left out.
  */
 export function getSharingsPerReport(
-  reports: {
-    b_id_report: string
-    b_report_type: string
-    b_report_year: number
-    b_report_date: Date
-  }[],
   sharings: ({ b_id_report: string } & SharedWith)[],
-): Map<string, { sharedWith: SharedWith[]; replaces: SharedWith[] }> {
-  const byId = new Map(reports.map((report) => [report.b_id_report, report]))
-  const toSharedWith = ({
-    b_id_organization,
-    organization_name,
-    organization_slug,
-  }: SharedWith) => ({
-    b_id_organization,
-    organization_name,
-    organization_slug,
-  })
-
-  return new Map(
-    reports.map((report) => {
-      const sharedWith = sharings
-        .filter((sharing) => sharing.b_id_report === report.b_id_report)
-        .map(toSharedWith)
-      const replaces = sharings
-        .filter((sharing) => {
-          const shared = byId.get(sharing.b_id_report)
-          return (
-            shared !== undefined &&
-            shared.b_id_report !== report.b_id_report &&
-            shared.b_report_type === report.b_report_type &&
-            shared.b_report_year === report.b_report_year &&
-            shared.b_report_date.getTime() < report.b_report_date.getTime()
-          )
-        })
-        .map(toSharedWith)
-      return [report.b_id_report, { sharedWith, replaces }]
-    }),
-  )
+): Map<string, SharedWith[]> {
+  const perReport = new Map<string, SharedWith[]>()
+  for (const { b_id_report, b_id_organization, organization_name, organization_slug } of sharings) {
+    const organizations = perReport.get(b_id_report) ?? []
+    organizations.push({ b_id_organization, organization_name, organization_slug })
+    perReport.set(b_id_report, organizations)
+  }
+  return perReport
 }
 
 /**

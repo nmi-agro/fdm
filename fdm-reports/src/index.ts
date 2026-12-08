@@ -28,7 +28,7 @@ export type {
   FertilizerPlanReport,
   ReportBranding,
 } from "./fertilizer-plan/types"
-export type { AnyReportType, ReportBlock, ReportType } from "./registry"
+export type { AnyReportType, ReportBlock, ReportParameters, ReportType } from "./registry"
 export {
   createReportStatusChecker,
   establishReport,

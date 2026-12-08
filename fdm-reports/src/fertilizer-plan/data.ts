@@ -25,14 +25,17 @@ import {
   getFarm,
   getFertilizerApplicationsForFarm,
   getFertilizers,
+  getDataRequestForFarm,
   getFields,
   getGrazingIntention,
+  getMatchingFieldIds,
   isDerogationGrantedForYear,
   isOrganicCertificationValid,
 } from "@nmi-agro/fdm-core"
 import { generateCalculationHash } from "@nmi-agro/fdm-core"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
+import type { ReportParameters } from "../registry"
 import type { FertilizerPlanReport } from "./types"
 import pkg from "../package"
 import { FERTILIZER_PLAN_SCHEMA_VERSION } from "./schema"
@@ -118,14 +121,43 @@ function withGrazingIntention(
 }
 
 /**
+ * Reads which fields a plan for a data request of only the matching fields holds.
+ *
+ * @param fdm - The FDM instance.
+ * @param principal_id - The principal requesting the plan. Needs read access to the farm.
+ * @param b_id_farm - The farm.
+ * @param b_id_request - The data request.
+ * @param year - Calendar year of the plan.
+ * @returns The request and the IDs of the matching fields, sorted.
+ * @throws When the request asks for a report of the whole farm.
+ */
+async function collectScope(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_farm: string,
+  b_id_request: string,
+  year: number,
+): Promise<{ b_id_request: string; b_ids: string[] }> {
+  const { request } = await getDataRequestForFarm(fdm, principal_id, b_id_request, b_id_farm)
+  if (!request.b_request_matching_fields_only) {
+    throw new Error("The data request asks for a report of the whole farm")
+  }
+  const b_ids = await getMatchingFieldIds(fdm, principal_id, b_id_farm, request, year)
+  return { b_id_request, b_ids: b_ids.sort() }
+}
+
+/**
  * Collects all data a fertilizer plan of a farm is based on: the farm, its fields with their
  * cultivations, fertilizer applications and soil data, the catalogues, and the derogation,
- * organic certification and grazing intention of the year.
+ * organic certification and grazing intention of the year. For a data request of only the
+ * matching fields, it also collects which fields the plan holds (`scope`).
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal requesting the plan. Needs read access to the farm.
  * @param b_id_farm - The farm.
  * @param year - Calendar year of the plan.
+ * @param parameters - The parameters of the report; with `b_id_request` for a plan of only the
+ *   fields that match that data request.
  * @returns The input data of the plan.
  */
 export async function collectFertilizerPlanInput(
@@ -133,6 +165,7 @@ export async function collectFertilizerPlanInput(
   principal_id: string,
   b_id_farm: string,
   year: number,
+  parameters: ReportParameters = {},
 ) {
   const timeframe = getCalendarYearTimeframe(year)
   const normYear = String(year)
@@ -149,6 +182,7 @@ export async function collectFertilizerPlanInput(
     has_organic_certification,
     has_grazing_intention,
     normInputsByField,
+    scope,
   ] = await Promise.all([
     getFarm(fdm, principal_id, b_id_farm),
     getFields(fdm, principal_id, b_id_farm, timeframe),
@@ -177,6 +211,9 @@ export async function collectFertilizerPlanInput(
           b_id_farm,
         )
       : undefined,
+    parameters.b_id_request
+      ? collectScope(fdm, principal_id, b_id_farm, parameters.b_id_request, year)
+      : undefined,
   ])
 
   // `config` is not part of this since it is purely stylistic and it doesn't affect the contemporary data
@@ -198,6 +235,9 @@ export async function collectFertilizerPlanInput(
     derogationGranted: derogationGranted,
     has_organic_certification: has_organic_certification,
     has_grazing_intention: has_grazing_intention,
+    // The fields the plan holds, for a data request of only the matching fields; part of the
+    // hash, so the plan is outdated when another field starts to match
+    scope: scope,
   }
 }
 
@@ -250,6 +290,7 @@ export async function computeFertilizerPlanData(
     cultivationsCatalogue,
     has_organic_certification,
     has_grazing_intention,
+    scope,
   }: FertilizerPlanInput,
   options: ComputeFertilizerPlanOptions,
 ): Promise<FertilizerPlanReport> {
@@ -733,6 +774,19 @@ export async function computeFertilizerPlanData(
     omBalance: farmOmBalance,
     fields: pdfFieldsData,
   }
+  if (!scope) return data
 
-  return data
+  // A plan for a data request of only the matching fields: the farm totals above stay those of
+  // the whole farm; the field-level content holds only the matching fields
+  const matching = new Set(scope.b_ids)
+  const fieldsInScope = pdfFieldsData.filter((field) => matching.has(field.b_id))
+  return {
+    ...data,
+    scope: {
+      b_id_request: scope.b_id_request,
+      matching_fields: fieldsInScope.length,
+      total_fields: pdfFieldsData.length,
+    },
+    fields: fieldsInScope,
+  }
 }

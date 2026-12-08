@@ -20,17 +20,14 @@ import { Badge } from "~/components/ui/badge"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Spinner } from "~/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
-import { ShareReportDialog } from "./share-dialog"
 import { type ReportTableMeta, reportTableFeatures } from "./table-features"
 import { getReportDownloadName, getReportTypeLabel, type SharedWith } from "./util"
 
 export type ReportStatus = "fresh" | "expired" | "unknown"
 export type ReportRowData = Report & {
   status: Promise<ReportStatus>
-  /** The organizations the report is shared with now. */
+  /** The organizations the report is submitted to now, through their data requests. */
   sharedWith: SharedWith[]
-  /** The organizations that hold an earlier report of the same type and year. */
-  replaces: SharedWith[]
 }
 
 type TableMeta = ReportTableMeta | undefined
@@ -148,17 +145,13 @@ export const columns = [
   {
     id: "shared_with",
     accessorFn() {},
-    header: "Gedeeld met",
-    cell({ row, table }) {
-      const meta = table.options.meta as TableMeta
-      return (
-        <SharedWithCell
-          b_id_report={row.original.b_id_report}
-          sharedWith={row.original.sharedWith}
-          replaces={row.original.replaces}
-          canShare={meta?.canShare ?? false}
-          disabled={meta?.deleting(row.original.b_id_report) ?? false}
-        />
+    header: "Ingediend bij",
+    cell({ row }) {
+      const { sharedWith } = row.original
+      return sharedWith.length === 0 ? (
+        <span className="text-muted-foreground">—</span>
+      ) : (
+        <span>{sharedWith.map((organization) => organization.organization_name).join(", ")}</span>
       )
     },
   },
@@ -225,10 +218,8 @@ export const columns = [
             />
           ) : null}
 
-          {meta?.canShare && <ShareReportDialog report={row.original} disabled={isDeleting} />}
-
           {meta?.canModify && isShared && (
-            // A shared report is withdrawn first; the wrapper keeps the tooltip on a disabled button
+            // A submitted report is withdrawn first; the wrapper keeps the tooltip on a disabled button
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -247,7 +238,7 @@ export const columns = [
                 }
               />
               <TooltipContent>
-                Gedeeld rapport: trek het eerst in om het te verwijderen
+                Ingediend rapport: trek het eerst in bij de uitvraag om het te verwijderen
               </TooltipContent>
             </Tooltip>
           )}
@@ -381,65 +372,6 @@ function StatusDisplay({
             }
           />
           <TooltipContent>{`Dit rapport opnieuw genereren voor teeltjaar ${year}`}</TooltipContent>
-        </Tooltip>
-      )}
-    </div>
-  )
-}
-
-/**
- * The organizations a report is shared with, and "Opnieuw delen" when an earlier report of the
- * same type and year is shared: this report then takes its place at those organizations.
- */
-function SharedWithCell({
-  b_id_report,
-  sharedWith,
-  replaces,
-  canShare,
-  disabled,
-}: {
-  b_id_report: string
-  sharedWith: SharedWith[]
-  replaces: SharedWith[]
-  canShare: boolean
-  disabled: boolean
-}) {
-  const fetcher = useFetcher()
-  const isSubmitting = fetcher.state !== "idle"
-  const replaceNames = replaces.map((organization) => organization.organization_name).join(", ")
-
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {sharedWith.length === 0 ? (
-        <span className="text-muted-foreground">—</span>
-      ) : (
-        <span>{sharedWith.map((organization) => organization.organization_name).join(", ")}</span>
-      )}
-      {canShare && replaces.length > 0 && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={disabled || isSubmitting}
-                onClick={() => {
-                  void fetcher.submit(
-                    new URLSearchParams([
-                      ["intent", "replace_shared_report"],
-                      ["b_id_report", b_id_report],
-                    ]),
-                    { method: "POST" },
-                  )
-                }}
-              >
-                <span>Opnieuw delen</span>
-                {isSubmitting && <Spinner className="ml-1.5 h-3.5 w-3.5" />}
-              </Button>
-            }
-          />
-          <TooltipContent>{`Dit rapport delen in plaats van het eerdere rapport met ${replaceNames}`}</TooltipContent>
         </Tooltip>
       )}
     </div>

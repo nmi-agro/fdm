@@ -21,7 +21,7 @@ import { createId } from "./id"
 import { acceptInvitation } from "./invitation"
 import { listFarmsWithUnacceptedRole, listOrganizationRolesOfUser } from "./organization"
 import { getPrincipals } from "./principal"
-import { reportTypeIsAvailable } from "./report-sharing"
+import { isReportTypeAvailableUnchecked } from "./report-sharing"
 
 describe("listOrganizationRolesOfUser", () => {
   let fdm: FdmServerType
@@ -541,7 +541,7 @@ describe("accepted farm roles of an organization", () => {
       .from(fdmSchema.reportTypeRevoking)
       .where(eq(fdmSchema.reportTypeRevoking.b_id_granting, b_id_granting))
     expect(revoking).toEqual([])
-    await expect(reportTypeIsAvailable(fdm, reportType, createId())).resolves.toBe(false)
+    await expect(isReportTypeAvailableUnchecked(fdm, reportType, createId())).resolves.toBe(false)
   })
 
   it("rejects listing the farms with an unaccepted role for a non-member", async () => {

@@ -30,6 +30,18 @@ export interface FertilizerPlanReport {
   schemaVersion: typeof FERTILIZER_PLAN_SCHEMA_VERSION
   /** ISO timestamp of when this PDF's data was computed, shown as the "generated on" date. */
   generatedAt: string
+  /**
+   * Set when the plan holds only the fields that match the target group of a data request. The
+   * farm totals stay those of the whole farm; `fields` holds only the matching fields.
+   */
+  scope?: {
+    /** The data request the plan is made for. */
+    b_id_request: string
+    /** Number of fields that match, the fields in `fields`. */
+    matching_fields: number
+    /** Number of fields of the farm in the year. */
+    total_fields: number
+  }
   farm: {
     b_name_farm: string
     b_businessid_farm?: string

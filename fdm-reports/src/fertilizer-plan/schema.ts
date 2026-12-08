@@ -2,7 +2,7 @@ import { z } from "zod"
 import type { FertilizerPlanReport } from "./types"
 
 /** Version of the JSON schema of the fertilizer plan. Bump it when the output changes. */
-export const FERTILIZER_PLAN_SCHEMA_VERSION = "1.0.0"
+export const FERTILIZER_PLAN_SCHEMA_VERSION = "1.1.0"
 
 const usageNorms = z
   .object({
@@ -167,6 +167,16 @@ export const fertilizerPlanReportSchema = z
       .literal(FERTILIZER_PLAN_SCHEMA_VERSION)
       .describe("Version of this schema that the content follows"),
     generatedAt: z.string().describe("ISO timestamp of the calculation"),
+    scope: z
+      .object({
+        b_id_request: z.string().describe("The data request the plan is made for"),
+        matching_fields: z.number().describe("Number of fields that match and are in `fields`"),
+        total_fields: z.number().describe("Number of fields of the farm in the year"),
+      })
+      .optional()
+      .describe(
+        "Set when the plan holds only the fields that match the target group of a data request; the farm totals stay those of the whole farm",
+      ),
   })
   .extend(fertilizerPlanBlocks.farm.schema.shape)
   .extend(fertilizerPlanBlocks.norms.schema.shape)

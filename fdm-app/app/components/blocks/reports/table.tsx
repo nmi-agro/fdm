@@ -19,14 +19,12 @@ export function DataTable<TData extends ReportRowData>({
   b_id_farm,
   b_name_farm,
   canModify,
-  canShare,
 }: {
   data: TData[]
   columns: ColumnDef<typeof reportTableFeatures, TData>[]
   b_id_farm: string
   b_name_farm: string | null
   canModify: boolean
-  canShare: boolean
 }) {
   const deleteFetcher = useFetcher()
   const [deletedReports, setDeletedReports] = useState(new Set<string>())
@@ -68,7 +66,6 @@ export function DataTable<TData extends ReportRowData>({
       onDelete: handleDelete,
       deleting: isDeleting,
       canModify: canModify,
-      canShare: canShare,
     },
   })
 

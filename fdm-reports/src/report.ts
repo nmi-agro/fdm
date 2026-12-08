@@ -4,7 +4,7 @@ import { buildObjectKey, type FileStorage } from "@nmi-agro/fdm-storage"
 import { randomUUID } from "node:crypto"
 import { z } from "zod"
 import type { ReportBranding } from "./fertilizer-plan/types"
-import type { AnyReportType } from "./registry"
+import type { AnyReportType, ReportParameters } from "./registry"
 import { fertilizerPlanReportType } from "./fertilizer-plan/index"
 
 /** The registered report types, by ID. */
@@ -76,6 +76,22 @@ export interface EstablishReportInput {
   nmiApiKey: string | undefined
   /** Name and images shown in the PDF. */
   branding: ReportBranding
+  /**
+   * The data request the report is made for, when that request asks for a report of only the
+   * matching fields. Leave it out for a report of the whole farm.
+   */
+  b_id_request?: string
+}
+
+/**
+ * Reads the parameters a report was generated with from its stored `b_report_parameters`.
+ *
+ * @param stored - The stored parameters.
+ * @returns The parameters; unknown keys are left out.
+ */
+function toReportParameters(stored: Record<string, unknown> | null | undefined): ReportParameters {
+  const b_id_request = stored?.b_id_request
+  return typeof b_id_request === "string" ? { b_id_request } : {}
 }
 
 /**
@@ -100,7 +116,10 @@ export async function establishReport(input: EstablishReportInput): Promise<stri
   }
 
   const generatedAt = new Date()
-  const collected = await type.collectInput(fdm, principal_id, b_id_farm, year)
+  const parameters: ReportParameters = input.b_id_request
+    ? { b_id_request: input.b_id_request }
+    : {}
+  const collected = await type.collectInput(fdm, principal_id, b_id_farm, year, parameters)
   const hash = type.hashInput(collected)
   const computed = await type.computeOutput(fdm, collected, { nmiApiKey: input.nmiApiKey })
   // The content as it is stored (jsonb): undefined values drop out, non-finite numbers become null
@@ -126,7 +145,7 @@ export async function establishReport(input: EstablishReportInput): Promise<stri
       {
         b_report_type: type.id,
         b_report_year: year,
-        b_report_parameters: {},
+        b_report_parameters: parameters,
         b_report_hash: hash,
         b_report_input: type.pruneInput(collected),
         b_report_output: output,
@@ -178,8 +197,8 @@ export type ReportStatus = "fresh" | "expired" | "unknown"
 
 /**
  * Creates a function that returns the status of the saved reports of a farm. The current input
- * of each type and year is collected once, and only when a report of it is checked, one after the
- * other to limit the database load.
+ * of each type, year and data request is collected once, and only when a report of it is checked,
+ * one after the other to limit the database load.
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal reading the reports. Needs read access to the farm.
@@ -191,19 +210,26 @@ export function createReportStatusChecker(
   principal_id: string,
   b_id_farm: string,
 ): (
-  report: Pick<Report, "b_report_type" | "b_report_year" | "b_report_hash">,
+  report: Pick<Report, "b_report_type" | "b_report_year" | "b_report_hash" | "b_report_parameters">,
 ) => Promise<ReportStatus> {
   const hashes = new Map<string, Promise<string | undefined>>()
   let previous: Promise<unknown> = Promise.resolve()
 
   return async (report) => {
-    const key = `${report.b_report_type}:${report.b_report_year}`
+    const parameters = toReportParameters(report.b_report_parameters)
+    const key = `${report.b_report_type}:${report.b_report_year}:${parameters.b_id_request ?? "farm"}`
     let hash = hashes.get(key)
     if (!hash) {
       hash = previous.then(async () => {
         try {
           const type = getReportType(report.b_report_type)
-          const input = await type.collectInput(fdm, principal_id, b_id_farm, report.b_report_year)
+          const input = await type.collectInput(
+            fdm,
+            principal_id,
+            b_id_farm,
+            report.b_report_year,
+            parameters,
+          )
           return type.hashInput(input)
         } catch {
           return undefined

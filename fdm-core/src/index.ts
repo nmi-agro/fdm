@@ -111,7 +111,8 @@ export {
   submitReport,
   updateDataRequest,
 } from "./data-request"
-export { checkEligibility } from "./data-request-eligibility"
+export { checkEligibility, getMatchingFieldIds } from "./data-request-eligibility"
+export { isDataRequestOpen } from "./data-request-state"
 export type {
   DataRequest,
   DataRequestDefinition,
@@ -198,8 +199,6 @@ export {
   isReportTypeAvailable,
   listReceivedReports,
   listReportSharings,
-  replaceSharedReport,
-  shareReport,
   withdrawReport,
 } from "./report-sharing"
 export type { ReceivedReport, ReportSharing, SharingNotification } from "./report-sharing.types"

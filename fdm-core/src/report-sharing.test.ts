@@ -17,7 +17,6 @@ import {
   isReportTypeAvailable,
   listReceivedReports,
   listReportSharings,
-  replaceSharedReport,
   shareReport,
   withdrawReport,
 } from "./report-sharing"
@@ -86,6 +85,66 @@ describe("report sharing", () => {
     return id
   }
 
+  /**
+   * Adds an approved data request of an organization that the farm joined, as the platform
+   * operator and the farm would through their own steps, and returns its ID.
+   */
+  async function addRequest(
+    organization: string,
+    b_report_type: string,
+    b_request_years: number[],
+    options: { access_end?: Date | null; matching_fields_only?: boolean } = {},
+  ): Promise<string> {
+    const b_id_request = createId()
+    await fdm.insert(schema.dataRequests).values({
+      b_id_request,
+      b_id_organization: organization,
+      b_request_title: "Test request",
+      b_request_purpose: "Testing",
+      b_report_type,
+      b_request_years,
+      b_request_access_end: options.access_end ?? null,
+      b_request_matching_fields_only: options.matching_fields_only ?? false,
+      b_created_by: member_id,
+    })
+    await fdm
+      .insert(schema.dataRequestPlacing)
+      .values({ b_id_placing: createId(), b_id_request, b_placed_by: member_id })
+    await fdm
+      .insert(schema.dataRequestApproving)
+      .values({ b_id_request, b_approved_by: "operator" })
+    await fdm
+      .insert(schema.dataRequestJoining)
+      .values({ b_id_request, b_id_farm, b_joined_by: owner_id })
+    return b_id_request
+  }
+
+  /** The data requests made by {@link share}, per organization, report type and year. */
+  let requests: Map<string, string>
+
+  /**
+   * Submits a report for a data request of the organization that asks for its type and year, as
+   * reports only reach an organization through a data request. The request is made on first use.
+   */
+  async function share(principal_id: string, b_id_report: string, organization: string) {
+    const [report] = await fdm
+      .select({
+        b_report_type: schema.reports.b_report_type,
+        b_report_year: schema.reports.b_report_year,
+      })
+      .from(schema.reports)
+      .where(eq(schema.reports.b_id_report, b_id_report))
+    let b_id_request = "unknown-request"
+    if (report) {
+      const key = `${organization}|${report.b_report_type}|${report.b_report_year}`
+      b_id_request =
+        requests.get(key) ??
+        (await addRequest(organization, report.b_report_type, [report.b_report_year]))
+      requests.set(key, b_id_request)
+    }
+    return await shareReport(fdm, principal_id, b_id_report, organization, b_id_request)
+  }
+
   beforeEach(async () => {
     fdm = createFdmServer(
       inject("host"),
@@ -99,13 +158,14 @@ describe("report sharing", () => {
     b_id_organization = await createOrganization(member_id)
     b_id_farm = await addFarm(fdm, owner_id, "Farm for Sharing", null, null, null)
     year = 2033 + Math.floor(Math.random() * 1000)
+    requests = new Map()
   })
 
   describe("shareReport", () => {
     it("lets the members of the organization read the report, without its input", async () => {
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
 
-      await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      await share(owner_id, b_id_report, b_id_organization)
 
       const report = await getReport(fdm, member_id, b_id_report)
       expect(report?.b_report_output).toEqual({ year, fields: [] })
@@ -119,7 +179,7 @@ describe("report sharing", () => {
       const other_year = await addReport(fdm, owner_id, b_id_farm, reportOf(year + 1))
       const other_type = await addReport(fdm, owner_id, b_id_farm, reportOf(year, "other_type"))
 
-      await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      await share(owner_id, b_id_report, b_id_organization)
 
       await expect(getFarm(fdm, member_id, b_id_farm)).rejects.toThrow(DENIED)
       await expect(getFields(fdm, member_id, b_id_farm)).rejects.toThrow(DENIED)
@@ -136,12 +196,8 @@ describe("report sharing", () => {
       await grantRole(fdm, "farm", "advisor", b_id_farm, advisor_id)
       await grantRole(fdm, "farm", "researcher", b_id_farm, researcher_id)
 
-      await expect(shareReport(fdm, advisor_id, b_id_report, b_id_organization)).rejects.toThrow(
-        DENIED,
-      )
-      await expect(shareReport(fdm, researcher_id, b_id_report, b_id_organization)).rejects.toThrow(
-        DENIED,
-      )
+      await expect(share(advisor_id, b_id_report, b_id_organization)).rejects.toThrow(DENIED)
+      await expect(share(researcher_id, b_id_report, b_id_organization)).rejects.toThrow(DENIED)
       await expect(getReport(fdm, member_id, b_id_report)).rejects.toThrow(DENIED)
     })
 
@@ -150,7 +206,7 @@ describe("report sharing", () => {
       const user_id = await createUser()
 
       await expectCause(
-        shareReport(fdm, owner_id, b_id_report, user_id),
+        share(owner_id, b_id_report, user_id),
         "Reports can only be shared with an organization",
       )
       await expect(getReport(fdm, user_id, b_id_report)).rejects.toThrow(DENIED)
@@ -158,20 +214,20 @@ describe("report sharing", () => {
 
     it("refuses to share a report twice with the same organization", async () => {
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      await share(owner_id, b_id_report, b_id_organization)
 
       await expectCause(
-        shareReport(fdm, owner_id, b_id_report, b_id_organization),
+        share(owner_id, b_id_report, b_id_organization),
         "Report is already shared with this organization",
       )
     })
 
     it("replaces a report of the same type and year that the organization holds", async () => {
       const earlier = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      await shareReport(fdm, owner_id, earlier, b_id_organization)
+      await share(owner_id, earlier, b_id_organization)
       const newer = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
 
-      const result = await shareReport(fdm, owner_id, newer, b_id_organization)
+      const result = await share(owner_id, newer, b_id_organization)
 
       expect(result.replaced).toBe(true)
       await expect(getReport(fdm, member_id, earlier)).rejects.toThrow(DENIED)
@@ -194,15 +250,11 @@ describe("report sharing", () => {
         reportOf(year),
         new Date("2030-03-01"),
       )
-      await shareReport(fdm, owner_id, newer, b_id_organization)
+      await share(owner_id, newer, b_id_organization)
 
       await expectCause(
-        shareReport(fdm, owner_id, older, b_id_organization),
+        share(owner_id, older, b_id_organization),
         "A newer report of this type and year is shared with this organization",
-      )
-      await expectCause(
-        replaceSharedReport(fdm, owner_id, older),
-        "No earlier report of this type and year is shared",
       )
       await expect(getReport(fdm, member_id, newer)).resolves.toBeDefined()
     })
@@ -213,10 +265,7 @@ describe("report sharing", () => {
         await addReport(fdm, owner_id, b_id_farm, reportOf(year)),
         "unknown-report",
       ]) {
-        await expect(shareReport(fdm, outsider_id, b_id_report, b_id_organization)).rejects.toThrow(
-          DENIED,
-        )
-        await expect(replaceSharedReport(fdm, outsider_id, b_id_report)).rejects.toThrow(DENIED)
+        await expect(share(outsider_id, b_id_report, b_id_organization)).rejects.toThrow(DENIED)
         await expect(
           withdrawReport(fdm, outsider_id, b_id_report, b_id_organization),
         ).rejects.toThrow(DENIED)
@@ -230,7 +279,7 @@ describe("report sharing", () => {
   describe("removed organizations and farms", () => {
     it("lets the farm delete a report shared with an organization that no longer exists", async () => {
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      await share(owner_id, b_id_report, b_id_organization)
 
       await fdm
         .delete(authNSchema.member)
@@ -245,7 +294,7 @@ describe("report sharing", () => {
 
     it("ends the reading when the farm is removed", async () => {
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      await share(owner_id, b_id_report, b_id_organization)
 
       await removeFarm(fdm, owner_id, b_id_farm)
 
@@ -256,7 +305,7 @@ describe("report sharing", () => {
   describe("withdrawReport", () => {
     it("ends the reading and leaves the organization an entry without content", async () => {
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      await share(owner_id, b_id_report, b_id_organization)
 
       await withdrawReport(fdm, owner_id, b_id_report, b_id_organization)
 
@@ -277,7 +326,7 @@ describe("report sharing", () => {
 
     it("can only be done by a principal that may share the farm", async () => {
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      await share(owner_id, b_id_report, b_id_organization)
 
       await expect(withdrawReport(fdm, member_id, b_id_report, b_id_organization)).rejects.toThrow(
         DENIED,
@@ -296,10 +345,10 @@ describe("report sharing", () => {
 
     it("allows sharing the report again", async () => {
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      await share(owner_id, b_id_report, b_id_organization)
       await withdrawReport(fdm, owner_id, b_id_report, b_id_organization)
 
-      await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      await share(owner_id, b_id_report, b_id_organization)
 
       await expect(getReport(fdm, member_id, b_id_report)).resolves.toBeDefined()
     })
@@ -308,7 +357,7 @@ describe("report sharing", () => {
   describe("audit log", () => {
     it("records sharing, opening and withdrawing", async () => {
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      await share(owner_id, b_id_report, b_id_organization)
       await getReport(fdm, member_id, b_id_report)
       await withdrawReport(fdm, owner_id, b_id_report, b_id_organization)
 
@@ -336,58 +385,10 @@ describe("report sharing", () => {
     })
   })
 
-  describe("replaceSharedReport", () => {
-    it("shares a newer report in place of the earlier one, at every organization", async () => {
-      const other_member_id = await createUser()
-      const other_organization = await createOrganization(other_member_id)
-      const earlier = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      await shareReport(fdm, owner_id, earlier, b_id_organization)
-      await shareReport(fdm, owner_id, earlier, other_organization)
-      const newer = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-
-      const sharings = await replaceSharedReport(fdm, owner_id, newer)
-
-      expect(sharings.map((s) => s.b_id_organization).sort()).toEqual(
-        [b_id_organization, other_organization].sort(),
-      )
-      await expect(getReport(fdm, member_id, newer)).resolves.toBeDefined()
-      await expect(getReport(fdm, other_member_id, newer)).resolves.toBeDefined()
-      await expect(getReport(fdm, member_id, earlier)).rejects.toThrow(DENIED)
-      const received = await listReceivedReports(fdm, member_id, b_id_organization)
-      expect(received.filter((r) => r.b_unsharing_reason === null)).toEqual([
-        expect.objectContaining({ b_id_report: newer }),
-      ])
-      expect(received.filter((r) => r.b_unsharing_reason === "replaced")).toEqual([
-        expect.objectContaining({ b_id_report: null, b_unsharing_date: expect.any(Date) }),
-      ])
-    })
-
-    it("refuses a report without an earlier shared report of the same type and year", async () => {
-      const earlier = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      await shareReport(fdm, owner_id, earlier, b_id_organization)
-      const other_year = await addReport(fdm, owner_id, b_id_farm, reportOf(year + 1))
-
-      await expectCause(
-        replaceSharedReport(fdm, owner_id, other_year),
-        "No earlier report of this type and year is shared",
-      )
-    })
-
-    it("can only be done by a principal that may share the farm", async () => {
-      const earlier = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      await shareReport(fdm, owner_id, earlier, b_id_organization)
-      const newer = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      const advisor_id = createId()
-      await grantRole(fdm, "farm", "advisor", b_id_farm, advisor_id)
-
-      await expect(replaceSharedReport(fdm, advisor_id, newer)).rejects.toThrow(DENIED)
-    })
-  })
-
   describe("removeReport", () => {
     it("refuses a shared report, and keeps the entry of the organization after withdrawing", async () => {
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      await share(owner_id, b_id_report, b_id_organization)
 
       await expectCause(
         removeReport(fdm, owner_id, b_id_report),
@@ -421,7 +422,7 @@ describe("report sharing", () => {
         })
       }
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      const { b_id_sharing } = await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      const { b_id_sharing } = await share(owner_id, b_id_report, b_id_organization)
 
       const notification = await getSharingNotification(fdm, owner_id, b_id_sharing)
 
@@ -442,7 +443,7 @@ describe("report sharing", () => {
 
     it("is only for principals that may share the farm", async () => {
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
-      const { b_id_sharing } = await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      const { b_id_sharing } = await share(owner_id, b_id_report, b_id_organization)
 
       await expect(getSharingNotification(fdm, member_id, b_id_sharing)).rejects.toThrow(DENIED)
     })
@@ -452,8 +453,8 @@ describe("report sharing", () => {
     it("lists the organizations each report of the farm is shared with now", async () => {
       const shared = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
       const withdrawn = await addReport(fdm, owner_id, b_id_farm, reportOf(year + 1))
-      await shareReport(fdm, owner_id, shared, b_id_organization)
-      await shareReport(fdm, owner_id, withdrawn, b_id_organization)
+      await share(owner_id, shared, b_id_organization)
+      await share(owner_id, withdrawn, b_id_organization)
       await withdrawReport(fdm, owner_id, withdrawn, b_id_organization)
       const advisor_id = createId()
       await grantRole(fdm, "farm", "advisor", b_id_farm, advisor_id)
@@ -481,7 +482,7 @@ describe("report sharing", () => {
     it("lists the current reports with their farm and the date of the snapshot", async () => {
       const b_report_date = new Date("2030-03-01T10:00:00Z")
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year), b_report_date)
-      await shareReport(fdm, owner_id, b_id_report, b_id_organization)
+      await share(owner_id, b_id_report, b_id_organization)
 
       const received = await listReceivedReports(fdm, member_id, b_id_organization)
 
@@ -498,7 +499,7 @@ describe("report sharing", () => {
           b_sharing_date: expect.any(Date),
           b_unsharing_reason: null,
           b_unsharing_date: null,
-          b_id_request: null,
+          b_id_request: expect.any(String),
         },
       ])
     })
@@ -510,26 +511,15 @@ describe("report sharing", () => {
   })
 
   describe("reports submitted for a data request", () => {
-    /** An approved data request of the organization, which the farm joined. */
-    async function createRequest(b_request_access_end: Date | null) {
-      const b_id_request = createId()
-      await fdm.insert(schema.dataRequests).values({
-        b_id_request,
-        b_id_organization,
-        b_request_title: "Test request",
-        b_request_purpose: "Testing",
-        b_report_type: "fertilizer_plan",
-        b_request_years: [year, year + 1],
-        b_request_access_end,
-        b_request_status: "approved",
-        b_created_by: member_id,
+    /** An approved data request of the organization for two years, which the farm joined. */
+    async function createRequest(
+      b_request_access_end: Date | null,
+      options: { matching_fields_only?: boolean } = {},
+    ) {
+      return await addRequest(b_id_organization, "fertilizer_plan", [year, year + 1], {
+        access_end: b_request_access_end,
+        ...options,
       })
-      await fdm.insert(schema.dataRequestJoining).values({
-        b_id_request,
-        b_id_farm,
-        b_joined_by: owner_id,
-      })
-      return b_id_request
     }
 
     it("are refused when the farm does not take part, or the request is of another organization", async () => {
@@ -538,7 +528,7 @@ describe("report sharing", () => {
       const other_organization = await createOrganization(await createUser())
 
       await expectCause(
-        shareReport(fdm, owner_id, b_id_report, other_organization, { b_id_request }),
+        shareReport(fdm, owner_id, b_id_report, other_organization, b_id_request),
         "The farm does not take part in this data request",
       )
       await fdm.insert(schema.dataRequestLeaving).values({
@@ -547,8 +537,19 @@ describe("report sharing", () => {
         b_leaved_by: owner_id,
       })
       await expectCause(
-        shareReport(fdm, owner_id, b_id_report, b_id_organization, { b_id_request }),
+        shareReport(fdm, owner_id, b_id_report, b_id_organization, b_id_request),
         "The farm does not take part in this data request",
+      )
+    })
+
+    it("are refused once the organization ended the request", async () => {
+      const b_id_request = await createRequest(null)
+      const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
+      await fdm.insert(schema.dataRequestEnding).values({ b_id_request, b_ended_by: member_id })
+
+      await expectCause(
+        shareReport(fdm, owner_id, b_id_report, b_id_organization, b_id_request),
+        "This data request has ended",
       )
     })
 
@@ -556,10 +557,36 @@ describe("report sharing", () => {
       const b_id_request = await createRequest(null)
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
 
-      await shareReport(fdm, owner_id, b_id_report, b_id_organization, { b_id_request })
+      await shareReport(fdm, owner_id, b_id_report, b_id_organization, b_id_request)
 
       const received = await listReceivedReports(fdm, member_id, b_id_organization)
       expect(received).toEqual([expect.objectContaining({ b_id_report, b_id_request })])
+    })
+
+    it("cover what the request asks: only the matching fields or the whole farm", async () => {
+      const matching = await createRequest(null, { matching_fields_only: true })
+      const whole = await addRequest(b_id_organization, "other_type", [year])
+      const wholeFarm = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
+      const madeForMatching = await addReport(fdm, owner_id, b_id_farm, {
+        ...reportOf(year),
+        b_report_parameters: { b_id_request: matching },
+      })
+      const madeForOther = await addReport(fdm, owner_id, b_id_farm, {
+        ...reportOf(year, "other_type"),
+        b_report_parameters: { b_id_request: matching },
+      })
+
+      await expectCause(
+        shareReport(fdm, owner_id, wholeFarm, b_id_organization, matching),
+        "The data request asks for a report of only the matching fields",
+      )
+      await expectCause(
+        shareReport(fdm, owner_id, madeForOther, b_id_organization, whole),
+        "The data request asks for a report of the whole farm",
+      )
+      await expect(
+        shareReport(fdm, owner_id, madeForMatching, b_id_organization, matching),
+      ).resolves.toBeDefined()
     })
 
     it("can be read until the end date of access, and then expire", async () => {
@@ -567,8 +594,8 @@ describe("report sharing", () => {
       const ended = await createRequest(new Date(Date.now() + 86_400_000))
       const readable = await addReport(fdm, owner_id, b_id_farm, reportOf(year))
       const expired = await addReport(fdm, owner_id, b_id_farm, reportOf(year + 1))
-      await shareReport(fdm, owner_id, readable, b_id_organization, { b_id_request: open })
-      await shareReport(fdm, owner_id, expired, b_id_organization, { b_id_request: ended })
+      await shareReport(fdm, owner_id, readable, b_id_organization, open)
+      await shareReport(fdm, owner_id, expired, b_id_organization, ended)
       // The end date of access passes
       await fdm
         .update(schema.dataRequests)
@@ -600,12 +627,10 @@ describe("report sharing", () => {
       const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year, restricted))
 
       await expectCause(
-        shareReport(fdm, owner_id, b_id_report, b_id_organization),
+        share(owner_id, b_id_report, b_id_organization),
         "This report type is not available to this organization",
       )
-      await expect(
-        shareReport(fdm, owner_id, b_id_report, other_organization),
-      ).resolves.toBeDefined()
+      await expect(share(owner_id, b_id_report, other_organization)).resolves.toBeDefined()
 
       await expect(
         isReportTypeAvailable(fdm, other_member, restricted, other_organization),

@@ -33,7 +33,7 @@ const { pruneFertilizerPlanInput, renderFertilizerPlanPdf } =
 const fdm = {} as FdmType
 
 const planReport: FertilizerPlanReport = {
-  schemaVersion: "1.0.0",
+  schemaVersion: "1.1.0",
   generatedAt: "2026-03-01T10:00:00.000Z",
   farm: { b_name_farm: "Test farm" },
   year: "2026",
@@ -80,7 +80,7 @@ describe("getReportType and getReportJsonSchema", () => {
   it("returns the fertilizer plan type and its JSON Schema with version", () => {
     expect(getReportType("fertilizer_plan").label).toBe("Bemestingsplan")
     const { schemaVersion, jsonSchema } = getReportJsonSchema("fertilizer_plan")
-    expect(schemaVersion).toBe("1.0.0")
+    expect(schemaVersion).toBe("1.1.0")
     expect(jsonSchema).toMatchObject({
       type: "object",
       properties: expect.objectContaining({ farm: expect.any(Object), fields: expect.any(Object) }),
@@ -145,14 +145,32 @@ describe("establishReport", () => {
           fertilizersCatalogue: [{ p_id: "fert-used" }],
         }),
         b_report_output: planReport,
-        b_report_schema_version: "1.0.0",
+        b_report_schema_version: "1.1.0",
         b_report_file_path: key,
       },
       expect.any(Date),
     )
+    expect(data.collectFertilizerPlanInput).toHaveBeenCalledWith(fdm, "p1", "farm-1", 2026, {})
     expect(data.computeFertilizerPlanData).toHaveBeenCalledWith(fdm, collectedInput, {
       nmiApiKey: "key",
     })
+  }, 30_000)
+
+  it("collects and saves the data request a report of only the matching fields is made for", async () => {
+    core.addReport.mockResolvedValue("report-1")
+
+    await establishReport({ ...input(), b_id_request: "request-1" })
+
+    expect(data.collectFertilizerPlanInput).toHaveBeenCalledWith(fdm, "p1", "farm-1", 2026, {
+      b_id_request: "request-1",
+    })
+    expect(core.addReport).toHaveBeenCalledWith(
+      fdm,
+      "p1",
+      "farm-1",
+      expect.objectContaining({ b_report_parameters: { b_id_request: "request-1" } }),
+      expect.any(Date),
+    )
   }, 30_000)
 
   it("generates no report for a year outside the supported range", async () => {
@@ -170,7 +188,7 @@ describe("establishReport", () => {
     const storage = createMemoryStorage()
 
     await expect(establishReport(input(storage))).rejects.toThrow(
-      "The content of the fertilizer_plan report does not match its schema 1.0.0 at: fields",
+      "The content of the fertilizer_plan report does not match its schema 1.1.0 at: fields",
     )
     expect(storage.keys()).toEqual([])
     expect(core.addReport).not.toHaveBeenCalled()
@@ -226,11 +244,15 @@ describe("removeReportWithFile", () => {
 describe("createReportStatusChecker", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    data.collectFertilizerPlanInput.mockImplementation(async (_f, _p, _b, year: number) => ({
-      year,
-    }))
+    data.collectFertilizerPlanInput.mockImplementation(
+      async (_f, _p, _b, year: number, parameters: { b_id_request?: string }) => ({
+        year,
+        b_id_request: parameters.b_id_request,
+      }),
+    )
     data.getFertilizerPlanInputHash.mockImplementation(
-      (input: { year: number }) => `hash-${input.year}`,
+      (input: { year: number; b_id_request?: string }) =>
+        `hash-${input.year}${input.b_id_request ? `-${input.b_id_request}` : ""}`,
     )
   })
 
@@ -238,10 +260,25 @@ describe("createReportStatusChecker", () => {
     b_report_year: number,
     b_report_hash: string,
     b_report_type = "fertilizer_plan",
+    b_report_parameters: Record<string, unknown> = {},
   ) => ({
     b_report_type,
     b_report_year,
     b_report_hash,
+    b_report_parameters,
+  })
+
+  it("collects the input of a report of only the matching fields with its data request", async () => {
+    const check = createReportStatusChecker(fdm, "p1", "farm-1")
+
+    const statuses = await Promise.all([
+      check(report(2026, "hash-2026")),
+      check(report(2026, "hash-2026-r1", "fertilizer_plan", { b_id_request: "r1" })),
+      check(report(2026, "hash-2026", "fertilizer_plan", { b_id_request: "r1" })),
+    ])
+
+    expect(statuses).toEqual(["fresh", "fresh", "expired"])
+    expect(data.collectFertilizerPlanInput).toHaveBeenCalledTimes(2)
   })
 
   it("compares the stored hash with the current input, once per type and year", async () => {
