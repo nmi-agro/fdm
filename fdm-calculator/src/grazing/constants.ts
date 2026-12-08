@@ -11,7 +11,7 @@
  * Values that are not stated in these sources are marked as assumptions.
  */
 
-import { getGrassIntakePerHour } from "../balance/shared/grazing/constants"
+import { getGrassIntakePerHour, getGrazingDefaults } from "../balance/shared/grazing/constants"
 
 /**
  * Weidemelk criteria: at least 120 days of grazing with at least 6 hours per day for the dairy
@@ -186,11 +186,31 @@ export type GrassGrowthSeason = keyof typeof GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY
  * national average, so it includes the cows that get supplemented in the barn.
  *
  * At this rate a cow eats 12 kg DM grass on a day with 16 hours on pasture, the hours that CBS
- * counts for day-and-night grazing; the 15 kg DM of {@link NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM} would
- * take 20 hours. It replaces the rule of thumb of Nieuw Nederlands Weiden of at least 1 grazing hour
+ * counts for day-and-night grazing (see {@link GRASS_INTAKE_MAX_HOURS_PER_DAY}). It replaces the rule of thumb of Nieuw Nederlands Weiden of at least 1 grazing hour
  * per kg DM, so that the planner and the balances give the same grass intake for the same hours.
  */
 export const GRASS_INTAKE_KG_DM_PER_HOUR = getGrassIntakePerHour(Number.MAX_SAFE_INTEGER)
+
+/**
+ * Most grazing hours per day that count for the grass intake of a dairy cow: 16, the hours that
+ * CBS counts for day-and-night grazing (CBS 2025, table 3.3.3). The balances count the same
+ * hours, so a herd recorded at 24 hours a day eats the grass of 16 hours.
+ */
+export const GRASS_INTAKE_MAX_HOURS_PER_DAY = getGrazingDefaults(Number.MAX_SAFE_INTEGER).groups
+  .dairy_cow.maxHoursPerDay
+
+/**
+ * Grass intake of a dairy cow per day (kg DM) for a number of grazing hours per day: the hours, at
+ * most {@link GRASS_INTAKE_MAX_HOURS_PER_DAY}, times {@link GRASS_INTAKE_KG_DM_PER_HOUR}, and at
+ * most {@link NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM}. The same intake as the balances count.
+ *
+ * @param hoursPerDay - Grazing hours per day.
+ * @returns The grass intake (kg DM per cow per day).
+ */
+export function grassIntakeForGrazingHours(hoursPerDay: number): number {
+  const hours = Math.min(Math.max(hoursPerDay, 0), GRASS_INTAKE_MAX_HOURS_PER_DAY)
+  return Math.min(NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM, hours * GRASS_INTAKE_KG_DM_PER_HOUR)
+}
 
 /**
  * Sward height (cm) at in-grazing (inscharen) and out-grazing (uitscharen) per grazing system.

@@ -95,6 +95,12 @@ export interface GrazingGroupFactors {
   tanShare: number
   /** Volatile solids (excreted organic matter) per animal per day (kg). */
   vsKgPerDay: number
+  /**
+   * Most hours on pasture that count on one day: the hours per grazing day behind
+   * `hoursOnPasture`. Recorded hours above it count as this value, so that the rates per hour are
+   * applied to the same day length as they were derived from.
+   */
+  maxHoursPerDay: number
 }
 
 /**
@@ -151,9 +157,12 @@ export function hoursOnPastureDairy(
   return grazingDays * systems.reduce((sum, s) => sum + s.share * s.hoursPerDay, 0)
 }
 
+/** Hours on pasture of dairy cows on a day of day-and-night grazing in 2025 (CBS 2025, table 3.3.3). */
+const DAIRY_DAY_AND_NIGHT_HOURS_2025 = 16
+
 /** Dairy cows in 2025: 155 grazing days; 10 % day and night (16 h), 57 % limited grazing (7 h). */
 const DAIRY_HOURS_ON_PASTURE_2025 = hoursOnPastureDairy(155, [
-  { share: 0.1, hoursPerDay: 16 },
+  { share: 0.1, hoursPerDay: DAIRY_DAY_AND_NIGHT_HOURS_2025 },
   { share: 0.57, hoursPerDay: 7 },
 ])
 
@@ -174,6 +183,9 @@ const DAIRY_HOURS_ON_PASTURE_2025 = hoursOnPastureDairy(155, [
  *   uses (CBS 2025 annex 1 lists no changes for these groups).
  * - TAN share: WOT 283 table B3.4 (2023). Volatile solids: WOT 283 tables B29.1 and 6.2.
  * - NH₃ emission factor: WOT 283 table 2.6 (4,0 % of TAN, 2021–2023).
+ * - Most hours per day: dairy cows 16 h, the hours of day-and-night grazing behind their hours on
+ *   pasture (CBS 2025 table 3.3.3); the other groups 24 h, as their hours on pasture count 24 h per
+ *   grazing day.
  */
 export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures>> = {
   2025: {
@@ -186,6 +198,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         grassIntakeHours: DAIRY_HOURS_ON_PASTURE_2025,
         tanShare: 0.55,
         vsKgPerDay: 4.75,
+        maxHoursPerDay: DAIRY_DAY_AND_NIGHT_HOURS_2025,
       },
       young_stock_lt1: {
         hoursOnPasture: hoursOnPastureDayAndNight(30),
@@ -195,6 +208,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         grassIntakeHours: hoursOnPastureDayAndNight(30),
         tanShare: 0.6,
         vsKgPerDay: 0.96,
+        maxHoursPerDay: 24,
       },
       young_stock_ge1: {
         hoursOnPasture: hoursOnPastureDayAndNight(70),
@@ -205,6 +219,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         grassIntakeHours: hoursOnPastureDayAndNight(85),
         tanShare: 0.62,
         vsKgPerDay: 2.0,
+        maxHoursPerDay: 24,
       },
       suckler_cow: {
         hoursOnPasture: hoursOnPastureDayAndNight(200),
@@ -214,6 +229,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         grassIntakeHours: hoursOnPastureDayAndNight(200),
         tanShare: 0.63,
         vsKgPerDay: 2.35,
+        maxHoursPerDay: 24,
       },
       sheep: {
         hoursOnPasture: hoursOnPastureDayAndNight(330),
@@ -223,6 +239,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         grassIntakeHours: hoursOnPastureDayAndNight(330),
         tanShare: 0.75,
         vsKgPerDay: 0.4,
+        maxHoursPerDay: 24,
       },
       horse: {
         hoursOnPasture: 0.5 * 365 * 24,
@@ -232,6 +249,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         grassIntakeHours: 0.5 * 365 * 24,
         tanShare: 0.71,
         vsKgPerDay: 2.13,
+        maxHoursPerDay: 24,
       },
       pony: {
         hoursOnPasture: 0.6 * 365 * 24,
@@ -241,6 +259,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         grassIntakeHours: 0.6 * 365 * 24,
         tanShare: 0.72,
         vsKgPerDay: 0.94,
+        maxHoursPerDay: 24,
       },
     },
     efNh3National: 0.04,
@@ -285,7 +304,8 @@ export function resolveGrazingDefaults(
         factors.grassIntakeKgDm != null &&
         factors.grassIntakeHours != null &&
         factors.tanShare != null &&
-        factors.vsKgPerDay != null
+        factors.vsKgPerDay != null &&
+        factors.maxHoursPerDay != null
       )) {
         throw new Error(`Grazing defaults of ${year} miss factors of ${group}`)
       }

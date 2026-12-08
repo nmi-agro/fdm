@@ -4,7 +4,11 @@ import {
   calculatePlatformArea,
   estimateGrassIntake,
 } from "./allocation"
-import { GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY, GRASS_INTAKE_KG_DM_PER_HOUR } from "./constants"
+import {
+  GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY,
+  GRASS_INTAKE_KG_DM_PER_HOUR,
+  grassIntakeForGrazingHours,
+} from "./constants"
 
 describe("calculateGrazingAllocationArea", () => {
   it("calculates the area for one day with the default grass on offer and regrowth", () => {
@@ -107,5 +111,13 @@ describe("calculatePlatformArea", () => {
         growthKgDmPerHaPerDay: 0,
       }),
     ).toThrow("growthKgDmPerHaPerDay")
+  })
+})
+
+describe("grassIntakeForGrazingHours", () => {
+  it("counts at most 16 grazing hours a day, as the balances do", () => {
+    expect(grassIntakeForGrazingHours(8)).toBeCloseTo(8 * GRASS_INTAKE_KG_DM_PER_HOUR, 9)
+    expect(grassIntakeForGrazingHours(24)).toBeCloseTo(16 * GRASS_INTAKE_KG_DM_PER_HOUR, 9)
+    expect(grassIntakeForGrazingHours(24)).toBeCloseTo(12.0, 1)
   })
 })
