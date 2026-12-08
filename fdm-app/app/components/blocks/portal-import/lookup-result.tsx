@@ -138,13 +138,11 @@ function LookupResultInner({ calendar, result: resultPromise }: LookupResultProp
         {result.farm.counts.fields === 1 ? "perceel" : "percelen"} heeft, maar sommige zullen bij
         het importeren waarschijnlijk worden samengevoegd.
       </CardContent>
-      <Form method="POST">
-        <CardFooter>
-          <NavLink to={importHref} className={buttonVariants({ variant: "default" })}>
-            Doorgaan met importeren
-          </NavLink>
-        </CardFooter>
-      </Form>
+      <CardFooter>
+        <NavLink to={importHref} className={buttonVariants({ variant: "default" })}>
+          Doorgaan met importeren
+        </NavLink>
+      </CardFooter>
     </Card>
   )
 }

@@ -28,9 +28,12 @@ import { TicketSchema } from "./ticket-schema"
 export function TicketComposer({
   farmOptions,
   initial_context_farm_id,
+  initial_body,
 }: {
   farmOptions: FarmOptions
   initial_context_farm_id?: string | null
+  /** Message to start with, for example when another screen sends the user here. */
+  initial_body?: string | null
 }) {
   const submit = useSubmit()
   const navigation = useNavigation()
@@ -48,6 +51,7 @@ export function TicketComposer({
     stringifyAllValues: false,
     defaultValues: {
       context_farm_id: initial_context_farm_id,
+      body: initial_body ?? undefined,
     },
     submitHandlers: {
       onValid() {

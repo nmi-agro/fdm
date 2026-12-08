@@ -37,6 +37,9 @@ import {
 } from "~/lib/upload-utils.server"
 import type { Route } from "./+types/support.new"
 
+/** Upper bound for a message pre-filled through the `body` search parameter. */
+const MAX_INITIAL_BODY_LENGTH = 2000
+
 // Meta
 export const meta: Route.MetaFunction = () => {
   return [
@@ -70,6 +73,8 @@ export async function loader({ request, url }: Route.LoaderArgs) {
     return {
       farmOptions: farmOptions,
       initial_context_farm_id: url.searchParams.get("context_farm_id"),
+      // Other screens can pre-fill the message; the user still reviews it before sending.
+      initial_body: url.searchParams.get("body")?.slice(0, MAX_INITIAL_BODY_LENGTH) ?? null,
     }
   } catch (err) {
     throw handleLoaderError(err)
@@ -226,14 +231,18 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function NewTicket() {
-  const { farmOptions, initial_context_farm_id } = useLoaderData<typeof loader>()
+  const { farmOptions, initial_context_farm_id, initial_body } = useLoaderData<typeof loader>()
   return (
     <div className="p-6">
       <FarmTitle
         title="Nieuw ticket"
         description="Stel uw vraag of meld een probleem. Een medewerker neemt doorgaans binnen enkele werkdagen contact met u op."
       />
-      <TicketComposer farmOptions={farmOptions} initial_context_farm_id={initial_context_farm_id} />
+      <TicketComposer
+        farmOptions={farmOptions}
+        initial_context_farm_id={initial_context_farm_id}
+        initial_body={initial_body}
+      />
     </div>
   )
 }
