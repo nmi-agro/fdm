@@ -197,6 +197,34 @@ export interface ClassifiedError {
  * ```
  */
 export function classifyError(err: unknown, options: ErrorLogOptions = {}): ClassifiedError {
+  const known = classifyKnownError(err)
+  if (known) return known
+  console.error(`[${options.logPrefix ?? DEFAULT_LOG_PREFIX}] Unhandled error:`, err)
+  const errorId = nanoid()
+  Sentry.withScope((scope) => {
+    scope.setTag("error_id", errorId)
+    Sentry.captureException(err)
+  })
+  return {
+    status: 500,
+    slug: "internal-error",
+    detail: "An unexpected error occurred.",
+    errorId,
+  }
+}
+
+/**
+ * The HTTP status that {@link classifyError} gives an error, without logging or reporting it.
+ *
+ * @param err - The caught error.
+ * @returns The status of a known failure, or 500 for an unexpected error.
+ */
+export function errorStatus(err: unknown): number {
+  return classifyKnownError(err)?.status ?? 500
+}
+
+/** Classifies the known failures; `undefined` for an unexpected error. Has no side effects. */
+function classifyKnownError(err: unknown): ClassifiedError | undefined {
   if (err instanceof ApiError) {
     return {
       status: err.status,
@@ -245,18 +273,7 @@ export function classifyError(err: unknown, options: ErrorLogOptions = {}): Clas
       detail: `Request body contains invalid JSON: ${err.message}`,
     }
   }
-  console.error(`[${options.logPrefix ?? DEFAULT_LOG_PREFIX}] Unhandled error:`, err)
-  const errorId = nanoid()
-  Sentry.withScope((scope) => {
-    scope.setTag("error_id", errorId)
-    Sentry.captureException(err)
-  })
-  return {
-    status: 500,
-    slug: "internal-error",
-    detail: "An unexpected error occurred.",
-    errorId,
-  }
+  return undefined
 }
 
 /**

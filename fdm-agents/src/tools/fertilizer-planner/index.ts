@@ -1,5 +1,12 @@
 import type { RunnableConfig } from "@langchain/core/runnables"
-import type { FdmType, Fertilizer, FertilizerApplication, PrincipalId } from "@nmi-agro/fdm-core"
+import type {
+  FdmType,
+  Fertilizer,
+  FertilizerApplication,
+  Field,
+  PrincipalId,
+  Timeframe,
+} from "@nmi-agro/fdm-core"
 import { tool, type StructuredToolInterface } from "@langchain/core/tools"
 import {
   aggregateNormFillingsToFarmLevel,
@@ -7,19 +14,30 @@ import {
   calculateDose,
   calculateNitrogenBalanceField,
   calculateNitrogenBalancesFieldToFarm,
+  calculateNormsForFields,
   calculateOrganicMatterBalanceField,
   collectInputForNitrogenBalance,
   collectInputForOrganicMatterBalance,
-  createFunctionsForNormsForYear,
-  createUncachedFunctionsForFertilizerApplicationFillingForYear,
+  createFunctionsForFertilizerApplicationFilling,
+  createFunctionsForNorms,
+  createUncachedFunctionsForFertilizerApplicationFilling,
   getNutrientAdvice,
+  isNormsYear,
+  type NormsYear,
+  NUTRIENT_ADVICE_CONCURRENCY,
+  type NutrientAdviceCut,
+  selectCutAdviceForYield,
 } from "@nmi-agro/fdm-calculator"
 import {
   getCultivations,
+  getCultivationsForFarm,
   getCurrentSoilData,
+  getCurrentSoilDataForFarm,
   getFertilizers,
   getField,
   getFields,
+  getHarvests,
+  getHarvestsForFarm,
 } from "@nmi-agro/fdm-core"
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -63,10 +81,339 @@ export function getMainCultivation(cultivations: any[], calendarYear: string) {
 }
 
 /**
+ * Reads the field data that the tools need for several fields, with one query per data type for
+ * the whole farm instead of one per field. A field that is not part of the farm is read on its
+ * own, as is every field when no farm is known or the farm cannot be read, so the result and the
+ * permission check for such a field stay as they were. Each farm-level read starts on first use.
+ *
+ * @param fdm - The FDM instance.
+ * @param principalId - The principal of the agent session.
+ * @param b_id_farm - The farm of the session, if known.
+ * @param cultivationTimeframe - The timeframe of the cultivations.
+ */
+function createFieldReader(
+  fdm: FdmType,
+  principalId: PrincipalId,
+  b_id_farm: string | undefined,
+  cultivationTimeframe: Timeframe,
+) {
+  const readOnce = <T>(read: (farm: string) => Promise<T>) => {
+    let promise: Promise<T | null> | undefined
+    return () => {
+      promise ??= b_id_farm ? read(b_id_farm).catch(() => null) : Promise.resolve(null)
+      return promise
+    }
+  }
+  const farmFields = readOnce(async (farm) => {
+    const byId = new Map<string, Field>()
+    for (const field of await getFields(fdm, principalId, farm)) {
+      if (!byId.has(field.b_id)) byId.set(field.b_id, field)
+    }
+    return byId
+  })
+  const farmCultivations = readOnce((farm) =>
+    getCultivationsForFarm(fdm, principalId, farm, cultivationTimeframe),
+  )
+  const farmSoilData = readOnce((farm) => getCurrentSoilDataForFarm(fdm, principalId, farm))
+  const farmHarvests = readOnce((farm) =>
+    getHarvestsForFarm(fdm, principalId, farm, cultivationTimeframe),
+  )
+  const isFarmField = async (b_id: string) => (await farmFields())?.has(b_id) ?? false
+
+  return {
+    /** The field, as `getField` returns it. */
+    async getField(b_id: string): Promise<Field> {
+      return (await farmFields())?.get(b_id) ?? getField(fdm, principalId, b_id)
+    },
+    /** The cultivations of the field in the timeframe, as `getCultivations` returns them. */
+    async getCultivations(b_id: string) {
+      const byField = (await isFarmField(b_id)) ? await farmCultivations() : null
+      return byField
+        ? (byField.get(b_id) ?? [])
+        : getCultivations(fdm, principalId, b_id, cultivationTimeframe)
+    },
+    /** The current soil data of the field, as `getCurrentSoilData` returns it. */
+    async getCurrentSoilData(b_id: string) {
+      const byField = (await isFarmField(b_id)) ? await farmSoilData() : null
+      return byField ? (byField.get(b_id) ?? []) : getCurrentSoilData(fdm, principalId, b_id)
+    },
+    /** The harvests of a cultivation of the field in the timeframe, as `getHarvests` returns them. */
+    async getHarvests(b_id: string, b_lu: string) {
+      const byCultivation = (await isFarmField(b_id)) ? await farmHarvests() : null
+      return byCultivation
+        ? (byCultivation.get(b_lu) ?? [])
+        : getHarvests(fdm, principalId, b_lu, cultivationTimeframe)
+    },
+  }
+}
+
+/**
+ * Narrows a calendar year to a year with legal application norms.
+ *
+ * @param calendar - The calendar year, for example `"2027"`.
+ * @returns The calendar as a norms year.
+ * @throws When there are no norms for that year, instead of silently using another year.
+ */
+function toNormsYear(calendar: string): NormsYear {
+  if (!isNormsYear(calendar)) {
+    throw new Error(`Legal application norms are not available for calendar year ${calendar}`)
+  }
+  return calendar
+}
+
+/** The norm input of a field, or the error that prevented collecting it. */
+type NormInputResult = { input: object } | { error: unknown }
+
+/**
+ * Collects the norm input of several fields: the fields of the farm with one farm-level read, and
+ * a field that is not found there (or every field, when the farm cannot be read) on its own, as
+ * before.
+ *
+ * @returns The input or error per field ID.
+ */
+async function collectNormInputs(
+  fdm: FdmType,
+  principalId: PrincipalId,
+  b_id_farm: string | undefined,
+  calendar: string,
+  b_ids: readonly string[],
+): Promise<Map<string, NormInputResult>> {
+  const normFunctions = createFunctionsForNorms("NL", toNormsYear(calendar))
+  const farmInputs: Map<string, object> | null = b_id_farm
+    ? await normFunctions.collectInputForNormsForFarm(fdm, principalId, b_id_farm).catch(() => null)
+    : null
+  const results = new Map<string, NormInputResult>()
+  await Promise.all(
+    [...new Set(b_ids)].map(async (b_id) => {
+      const input = farmInputs?.get(b_id)
+      if (input) {
+        results.set(b_id, { input })
+        return
+      }
+      try {
+        results.set(b_id, {
+          input: await normFunctions.collectInputForNorms(fdm, principalId, b_id),
+        })
+      } catch (error) {
+        results.set(b_id, { error })
+      }
+    }),
+  )
+  return results
+}
+
+/**
+ * Calculates the legal norms of several fields, with one cache lookup per norm for all fields.
+ *
+ * @returns The norms or error per field ID.
+ */
+async function calculateNorms(
+  fdm: FdmType,
+  calendar: string,
+  inputs: Map<string, NormInputResult>,
+) {
+  const entries = [...inputs]
+  const results = await calculateNormsForFields(
+    fdm,
+    "NL",
+    toNormsYear(calendar),
+    entries.map(([, result]) => ("input" in result ? result.input : undefined)),
+  )
+  return new Map(
+    entries.map(([b_id, input], index) => {
+      if ("error" in input) return [b_id, { error: input.error }] as const
+      const result = results[index]
+      return [b_id, result ?? { error: new Error(`No norm input for field ${b_id}`) }] as const
+    }),
+  )
+}
+
+function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
+}
+
+/** A fertilizer application proposed for a field. */
+export interface ProposedApplication {
+  p_id_catalogue: string
+  /** Application amount in kg/ha. */
+  p_app_amount: number
+  /** Application date in YYYY-MM-DD format. */
+  p_app_date: string
+  p_app_method?: string
+}
+
+/** The proposed applications of one field in a simulated plan. */
+export interface SimulatedFieldPlan {
+  b_id: string
+  applications: ProposedApplication[]
+}
+
+/** Options of {@link createFertilizerPlannerTools}. */
+export interface FertilizerPlannerToolsOptions {
+  /** NMI API key for the nutrient advice. */
+  nmiApiKey?: string
+  /**
+   * Called with `null` when a `simulateFarmPlan` call starts, and with the proposed plan, one
+   * entry per field, when it completes. A simulation that fails therefore leaves no plan, so an
+   * earlier plan is never mistaken for the last one.
+   */
+  onPlanSimulated?: (fields: SimulatedFieldPlan[] | null) => void
+}
+
+/**
+ * Expands the field groups of a `simulateFarmPlan` call to one entry per field.
+ *
+ * @throws When a field appears in more than one group.
+ */
+function expandFieldGroups(groups: SimulationFieldGroup[]): SimulatedFieldPlan[] {
+  const fields: SimulatedFieldPlan[] = []
+  const seen = new Set<string>()
+  const duplicates = new Set<string>()
+  for (const group of groups) {
+    for (const b_id of group.b_ids) {
+      if (seen.has(b_id)) duplicates.add(b_id)
+      seen.add(b_id)
+      fields.push({ b_id, applications: group.applications })
+    }
+  }
+  if (duplicates.size > 0) {
+    throw new Error(
+      `Fields [${[...duplicates].join(", ")}] appear in more than one fieldGroup. Put each field in exactly one group.`,
+    )
+  }
+  return fields
+}
+
+/** The total of a balance term that is either a number or an object with a `total`. */
+function totalOf(value: unknown): number | undefined {
+  if (typeof value === "number") return value
+  return (value as { total?: number } | undefined)?.total
+}
+
+/** Picks one number per norm (manure, nitrogen, phosphate and, when present, renure). */
+function pickNormNumbers<T>(
+  values: Record<string, T | undefined> | undefined,
+  pick: (value: T) => number | undefined,
+) {
+  const result: Record<string, number | undefined> = {}
+  for (const key of ["manure", "nitrogen", "phosphate", "renure"]) {
+    const value = values?.[key]
+    if (value !== undefined) result[key] = pick(value)
+  }
+  return result
+}
+
+/** Leaves out the values that are `null` or `undefined`. */
+function withoutNullValues(values: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(values).filter(([, value]) => value != null))
+}
+
+/** Leaves out the values that carry no information for the agent: `null`, `undefined`, 0 and empty lists. */
+function withoutEmptyValues(values: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(values).filter(
+      ([, value]) => value != null && value !== 0 && !(Array.isArray(value) && value.length === 0),
+    ),
+  )
+}
+
+/**
+ * The nutrient advice of a field as the agent sees it: the yearly requirements above 0 and, for
+ * grassland with harvested or planned cuts of known yield, the advice of those cuts. The per-cut
+ * advice depends on the cut weight (`yieldclass`), so it is only given where the yield of the
+ * cut tells which weight applies; otherwise the agent plans against the yearly advice, as for
+ * every other crop.
+ *
+ * @param advice The nutrient advice of the field.
+ * @param cutsForYield The advice of the cuts with a known yield (see `selectCutAdviceForYield`).
+ */
+function compactAdvice(
+  advice: unknown,
+  cutsForYield: ReturnType<typeof selectCutAdviceForYield> = [],
+): unknown {
+  if (!advice || typeof advice !== "object") return advice
+  const { cuts: _cuts, ...yearly } = advice as Record<string, unknown>
+  const compact = withoutEmptyValues(yearly)
+  if (cutsForYield.length > 0) {
+    compact.cuts = cutsForYield.map(({ date, ...cut }) => ({
+      ...cut,
+      date: date.toISOString().split("T")[0],
+    }))
+  }
+  return compact
+}
+
+/**
+ * The advice of the harvested or planned cuts of a grassland field whose yield is known.
+ * Returns no cuts when the harvests can't be read.
+ */
+async function getCutAdviceForYield(
+  reader: ReturnType<typeof createFieldReader>,
+  b_id: string,
+  b_lu: string,
+  cuts: NutrientAdviceCut[],
+) {
+  try {
+    const harvests = await reader.getHarvests(b_id, b_lu)
+    return selectCutAdviceForYield(
+      cuts,
+      harvests
+        .filter((harvest) => harvest.b_lu_harvest_date)
+        .map((harvest) => ({
+          date: new Date(harvest.b_lu_harvest_date as unknown as string),
+          dmYield: harvest.harvestable?.harvestable_analyses?.[0]?.b_lu_yield ?? null,
+        })),
+    )
+  } catch {
+    return []
+  }
+}
+
+/** "1 perceel" or "n percelen". */
+function fieldCount(count: number): string {
+  return count === 1 ? "1 perceel" : `${count} percelen`
+}
+
+/**
+ * Compacts a field result of `simulateFarmPlan` for the agent: norms and fillings as numbers,
+ * only the totals of the nitrogen balance, doses above 0 and no empty fields. The nutrient advice
+ * is left out, because the agent already has it from `getFarmNutrientAdvice` and the shortfall
+ * check runs in code.
+ */
+function toAgentFieldResult(result: SimulationFieldResult): SimulationFieldResult {
+  const metrics = result.fieldMetrics
+  if (!metrics) return result
+  const { advice: _advice, normsFilling, norms, nBalance, proposedDose, ...rest } = metrics
+  return {
+    ...result,
+    fieldMetrics: withoutNullValues({
+      ...rest,
+      proposedDose: proposedDose ? withoutEmptyValues(proposedDose) : null,
+      normsFilling: pickNormNumbers<{ normFilling: number }>(normsFilling, (f) => f.normFilling),
+      norms: pickNormNumbers<{ normValue: number }>(norms, (n) => n.normValue),
+      nBalance: nBalance
+        ? {
+            balance: nBalance.balance,
+            target: nBalance.target,
+            emission: {
+              ammonia: totalOf(nBalance.emission?.ammonia),
+              nitrate: totalOf(nBalance.emission?.nitrate),
+            },
+          }
+        : null,
+    }),
+  }
+}
+
+/**
  * Creates tools for the fertilizer application planner.
  * @param fdm The non-serializable FDM database instance.
+ * @param options The NMI API key and a callback for each simulated plan.
  */
-export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterface[] {
+export function createFertilizerPlannerTools(
+  fdm: FdmType,
+  options: FertilizerPlannerToolsOptions = {},
+): StructuredToolInterface[] {
   /**
    * Tool for fetching the list of fields for a farm.
    */
@@ -89,36 +436,39 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
         end: new Date(`${calendar}-12-31`),
       }
 
-      const fields = await getFields(fdm, principalId, b_id_farm, timeframe)
-      const fieldDetails = await Promise.all(
-        fields.map(async (f) => {
-          const cultivations = await getCultivations(fdm, principalId, f.b_id, timeframe)
-          const currentSoilData = await getCurrentSoilData(fdm, principalId, f.b_id, timeframe)
-          const mainLu = getMainCultivation(cultivations, calendar)
+      // One query per data type for the whole farm
+      const [fields, cultivationsByField, soilDataByField] = await Promise.all([
+        getFields(fdm, principalId, b_id_farm, timeframe),
+        getCultivationsForFarm(fdm, principalId, b_id_farm, timeframe),
+        getCurrentSoilDataForFarm(fdm, principalId, b_id_farm, timeframe),
+      ])
+      const fieldDetails = fields.map((f) => {
+        const cultivations = cultivationsByField.get(f.b_id) ?? []
+        const currentSoilData = soilDataByField.get(f.b_id) ?? []
+        const mainLu = getMainCultivation(cultivations, calendar)
 
-          const getSoilParam = (param: string) =>
-            currentSoilData.find((d) => d.parameter === param)?.value ?? null
+        const getSoilParam = (param: string) =>
+          currentSoilData.find((d) => d.parameter === param)?.value ?? null
 
-          return {
-            b_id: f.b_id,
-            b_name: f.b_name,
-            b_area: f.b_area,
-            b_bufferstrip: f.b_bufferstrip,
-            b_lu_catalogue: mainLu?.b_lu_catalogue || null,
-            b_lu_name: mainLu?.b_lu_name || null,
-            b_lu_croprotation: mainLu?.b_lu_croprotation || null,
-            b_lu_start: mainLu?.b_lu_start
-              ? new Date(mainLu.b_lu_start).toISOString().split("T")[0]
-              : null,
-            b_soiltype_agr: getSoilParam("b_soiltype_agr"),
-            a_clay_mi: getSoilParam("a_clay_mi"),
-            a_sand_mi: getSoilParam("a_sand_mi"),
-            a_silt_mi: getSoilParam("a_silt_mi"),
-            b_gwl_class: getSoilParam("b_gwl_class"),
-            a_som_loi: getSoilParam("a_som_loi"),
-          }
-        }),
-      )
+        return {
+          b_id: f.b_id,
+          b_name: f.b_name,
+          b_area: f.b_area,
+          b_bufferstrip: f.b_bufferstrip,
+          b_lu_catalogue: mainLu?.b_lu_catalogue || null,
+          b_lu_name: mainLu?.b_lu_name || null,
+          b_lu_croprotation: mainLu?.b_lu_croprotation || null,
+          b_lu_start: mainLu?.b_lu_start
+            ? new Date(mainLu.b_lu_start).toISOString().split("T")[0]
+            : null,
+          b_soiltype_agr: getSoilParam("b_soiltype_agr"),
+          a_clay_mi: getSoilParam("a_clay_mi"),
+          a_sand_mi: getSoilParam("a_sand_mi"),
+          a_silt_mi: getSoilParam("a_silt_mi"),
+          b_gwl_class: getSoilParam("b_gwl_class"),
+          a_som_loi: getSoilParam("a_som_loi"),
+        }
+      })
       // Must return an object (not array) — Gemini rejects array as top-level function_response.
       return { fields: fieldDetails }
     },
@@ -149,20 +499,34 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
         end: new Date(`${calendar}-12-31`),
       }
 
-      // nmiApiKey is injected server-side via context state — never exposed to the LLM.
-      const nmiApiKey = config?.configurable?.nmiApiKey as string | undefined
+      // The NMI API key comes from the tool options — never from the LLM.
+      const nmiApiKey = options.nmiApiKey
       if (!nmiApiKey) {
-        throw new Error("Missing nmiApiKey in agent context")
+        throw new Error("Missing NMI API key in the tool options")
       }
       const args = input as AdviceArgs
+      const reader = createFieldReader(
+        fdm,
+        principalId,
+        config?.configurable?.b_id_farm as string | undefined,
+        timeframe,
+      )
 
-      const results = await Promise.all(
-        args.b_ids.map(async (b_id) => {
+      type AdviceInput = NutrientAdviceInput
+      type AdviceResult = {
+        b_id: string
+        advice: unknown
+        skipped?: string
+        error?: string
+      }
+      type AdviceRequest = { b_id: string; b_lu: string; input: AdviceInput }
+      const prepared = await Promise.all(
+        args.b_ids.map(async (b_id): Promise<AdviceResult | AdviceRequest> => {
           try {
-            const field = await getField(fdm, principalId, b_id)
-            const cultivations = await getCultivations(fdm, principalId, b_id, timeframe)
+            const field = await reader.getField(b_id)
+            const cultivations = await reader.getCultivations(b_id)
             const mainLu = getMainCultivation(cultivations, calendar)
-            const currentSoilData = await getCurrentSoilData(fdm, principalId, b_id)
+            const currentSoilData = await reader.getCurrentSoilData(b_id)
 
             if (!mainLu) {
               return { b_id, advice: null }
@@ -187,21 +551,45 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
               }
             }
 
-            const advice = await getNutrientAdvice(fdm, {
-              b_lu_catalogue: mainLu.b_lu_catalogue,
-              b_centroid: field.b_centroid ?? [0, 0],
-              currentSoilData: currentSoilData,
-              nmiApiKey,
-              b_bufferstrip: field.b_bufferstrip,
-            })
-            return { b_id, advice }
-          } catch (e) {
             return {
               b_id,
-              advice: null,
-              error: e instanceof Error ? e.message : String(e),
+              b_lu: mainLu.b_lu,
+              input: {
+                b_lu_catalogue: mainLu.b_lu_catalogue,
+                b_centroid: field.b_centroid ?? [0, 0],
+                currentSoilData: currentSoilData,
+                nmiApiKey,
+                b_bufferstrip: field.b_bufferstrip,
+              },
             }
+          } catch (e) {
+            return { b_id, advice: null, error: errorMessage(e) }
           }
+        }),
+      )
+
+      // Look up the advice of all fields in the cache at once
+      const requests = prepared.filter((entry): entry is AdviceRequest => "input" in entry)
+      const advices = await Promise.allSettled(
+        getNutrientAdvice.many(
+          fdm,
+          requests.map(({ input }) => input),
+          { concurrency: NUTRIENT_ADVICE_CONCURRENCY },
+        ),
+      )
+      const adviceByRequest = new Map(requests.map((request, i) => [request, advices[i]]))
+      const results = await Promise.all(
+        prepared.map(async (entry): Promise<AdviceResult> => {
+          if (!("input" in entry)) return entry
+          const advice = adviceByRequest.get(entry)
+          if (advice?.status !== "fulfilled") {
+            return { b_id: entry.b_id, advice: null, error: errorMessage(advice?.reason) }
+          }
+          // For grassland with harvested or planned cuts of known yield, the advice of those cuts
+          const cutsForYield = advice.value.cuts?.length
+            ? await getCutAdviceForYield(reader, entry.b_id, entry.b_lu, advice.value.cuts)
+            : []
+          return { b_id: entry.b_id, advice: compactAdvice(advice.value, cutsForYield) }
         }),
       )
       // Must return an object (not array) — Gemini rejects array as top-level function_response.
@@ -231,40 +619,27 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
       const calendar =
         (config?.configurable?.calendar as string) || new Date().getFullYear().toString()
 
-      // Years without own norms use the newest norms provisionally
-      const normFunctions = createFunctionsForNormsForYear("NL", Number.parseInt(calendar, 10))
-      const results = await Promise.all(
-        input.b_ids.map(async (b_id: string) => {
-          try {
-            const normsInput = await normFunctions.collectInputForNorms(fdm, principalId, b_id)
-            const [manure, phosphate, nitrogen] = await Promise.all([
-              normFunctions.calculateNormForManure(fdm, normsInput as any),
-              normFunctions.calculateNormForPhosphate(fdm, normsInput as any),
-              normFunctions.calculateNormForNitrogen(fdm, normsInput as any),
-            ])
-            return {
-              b_id,
-              norms: {
-                animalManureN: manure.normValue,
-                workableN: nitrogen.normValue,
-                phosphate: phosphate.normValue,
-              },
-            }
-          } catch (e) {
-            return {
-              b_id,
-              norms: null,
-              error: e instanceof Error ? e.message : String(e),
-            }
-          }
-        }),
-      )
+      const b_id_farm = (config?.configurable?.b_id_farm as string) || input?.b_id_farm
+      const b_ids: string[] = input.b_ids
+      const normInputs = await collectNormInputs(fdm, principalId, b_id_farm, calendar, b_ids)
+      const normsByField = await calculateNorms(fdm, calendar, normInputs)
+      const results = b_ids.map((b_id) => {
+        const result = normsByField.get(b_id)
+        if (!result || "error" in result) {
+          return { b_id, norms: null, error: errorMessage(result?.error) }
+        }
+        const { manure, phosphate, nitrogen } = result.values
+        return {
+          b_id,
+          norms: {
+            animalManureN: manure.normValue,
+            workableN: nitrogen.normValue,
+            phosphate: phosphate.normValue,
+          },
+        }
+      })
       // Must return an object (not array) — Gemini rejects array as top-level function_response.
-      return {
-        normsPerField: results,
-        normsYear: normFunctions.normsYear,
-        provisional: normFunctions.provisional,
-      }
+      return { normsPerField: results }
     },
     {
       name: "getFarmLegalNorms",
@@ -302,8 +677,10 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
       // Exclude Renure products (RVO mestcodes 130-134) when the user has explicitly opted out
       // of using them for this plan. Only meaningful from calendar year 2026 onwards — before
       // then, these codes are legally just regular animal manure with no separate Renure
-      // classification, so the toggle must never filter them out for earlier years.
-      const includeRenure = config?.configurable?.includeRenure as boolean | undefined
+      // classification, so the toggle must never filter them out for earlier years. The strategy
+      // comes from the run context's `strategies`, as the Gerrit callers pass it.
+      const strategies = config?.configurable?.strategies as { includeRenure?: boolean } | undefined
+      const includeRenure = strategies?.includeRenure
       const calendarForRenure =
         (config?.configurable?.calendar as string) || new Date().getFullYear().toString()
       if (includeRenure === false && Number.parseInt(calendarForRenure, 10) >= 2026) {
@@ -323,31 +700,33 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
       }
 
       // Must return an object (not array) — Gemini rejects array as top-level function_response.
+      // Values that are null, 0 or empty are left out to keep the result small.
       return {
-        fertilizers: results.slice(0, 50).map((f) => ({
-          p_id: f.p_id,
-          p_id_catalogue: f.p_id_catalogue,
-          p_name_nl: f.p_name_nl,
-          p_type: f.p_type,
-          p_type_rvo: f.p_type_rvo,
-          p_app_method_options: f.p_app_method_options || [],
-          p_n_rt: f.p_n_rt,
-          p_n_wc: f.p_n_wc,
-          p_p_rt: f.p_p_rt,
-          p_k_rt: f.p_k_rt,
-          p_mg_rt: f.p_mg_rt,
-          p_ca_rt: f.p_ca_rt,
-          p_s_rt: f.p_s_rt,
-          p_cu_rt: f.p_cu_rt,
-          p_zn_rt: f.p_zn_rt,
-          p_b_rt: f.p_b_rt,
-          p_om: f.p_om,
-          p_eom: f.p_eom,
-          p_ef_nh3: f.p_ef_nh3,
-          p_source: f.p_source,
-          p_app_amount_unit: f.p_app_amount_unit,
-          p_density: f.p_density,
-        })),
+        fertilizers: results.slice(0, 50).map((f) =>
+          withoutEmptyValues({
+            p_id_catalogue: f.p_id_catalogue,
+            p_name_nl: f.p_name_nl,
+            p_type: f.p_type,
+            p_type_rvo: f.p_type_rvo,
+            p_app_method_options: f.p_app_method_options || [],
+            p_n_rt: f.p_n_rt,
+            p_n_wc: f.p_n_wc,
+            p_p_rt: f.p_p_rt,
+            p_k_rt: f.p_k_rt,
+            p_mg_rt: f.p_mg_rt,
+            p_ca_rt: f.p_ca_rt,
+            p_s_rt: f.p_s_rt,
+            p_cu_rt: f.p_cu_rt,
+            p_zn_rt: f.p_zn_rt,
+            p_b_rt: f.p_b_rt,
+            p_om: f.p_om,
+            p_eom: f.p_eom,
+            p_ef_nh3: f.p_ef_nh3,
+            p_source: f.p_source,
+            p_app_amount_unit: f.p_app_amount_unit,
+            p_density: f.p_density,
+          }),
+        ),
       }
     },
     {
@@ -373,16 +752,20 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
    */
   const simulateFarmPlanTool = tool(
     async (input: any, config?: RunnableConfig) => {
+      // Discard the previous plan: only a completed simulation sets a new one
+      options.onPlanSimulated?.(null)
       const args = input as SimulationArgs
       const principalId = config?.configurable?.principalId as PrincipalId
       const b_id_farm = (config?.configurable?.b_id_farm as string) || args.b_id_farm
       const calendar =
         (config?.configurable?.calendar as string) || new Date().getFullYear().toString()
-      const nmiApiKey = config?.configurable?.nmiApiKey as string | undefined
+      const nmiApiKey = options.nmiApiKey
 
       if (!fdm || !principalId || !b_id_farm) {
         throw new Error("Database connection or Farm ID missing")
       }
+
+      const proposedFields = expandFieldGroups(args.fieldGroups ?? [])
 
       const timeframe = {
         start: new Date(`${calendar}-01-01`),
@@ -395,37 +778,65 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
         getFertilizers(fdm, principalId, b_id_farm),
       ])
 
-      // Years without own norms use the newest norms provisionally
-      const normFuncs = createFunctionsForNormsForYear("NL", Number.parseInt(calendar, 10))
-      const fillFuncs = createUncachedFunctionsForFertilizerApplicationFillingForYear(
+      const fillFuncs = createUncachedFunctionsForFertilizerApplicationFilling(
         "NL",
-        Number.parseInt(calendar, 10),
+        toNormsYear(calendar),
+      )
+      const reader = createFieldReader(fdm, principalId, b_id_farm, timeframe)
+      const errorResult = (b_id: string, e: unknown): SimulationFieldResult => ({
+        b_id,
+        b_area: null,
+        error: errorMessage(e),
+        isValid: false,
+        fieldMetrics: null,
+      })
+
+      // The crop of each proposed field, from its main cultivation, so the agent doesn't have to
+      // send it along. A field whose cultivations can't be read is checked further below.
+      const fields: SimulationField[] = await Promise.all(
+        proposedFields.map(async (field) => {
+          const mainLu = await reader
+            .getCultivations(field.b_id)
+            .then((cultivations) => getMainCultivation(cultivations, calendar))
+            .catch(() => undefined)
+          return {
+            ...field,
+            b_lu_catalogue: mainLu?.b_lu_catalogue ?? "",
+            b_lu_name: mainLu?.b_lu_name ?? "",
+            b_lu_croprotation: mainLu?.b_lu_croprotation ?? null,
+          }
+        }),
       )
 
-      const fieldResults = await Promise.all(
-        args.fields.map(async (fieldData) => {
+      // 1. Check each proposed field and build its proposed applications
+      const checked: ({ result: SimulationFieldResult } | CheckedField)[] = await Promise.all(
+        fields.map(async (fieldData) => {
           try {
-            const fieldInfo = await getField(fdm, principalId, fieldData.b_id)
+            const fieldInfo = await reader.getField(fieldData.b_id)
 
             if (fieldInfo.b_id_farm !== b_id_farm) {
               return {
-                b_id: fieldData.b_id,
-                b_area: null,
-                error: `Field ${fieldData.b_id} does not belong to farm ${b_id_farm}.`,
-                isValid: false,
-                isForeignField: true,
-                fieldMetrics: null,
+                result: {
+                  b_id: fieldData.b_id,
+                  b_area: null,
+                  error: `Field ${fieldData.b_id} does not belong to farm ${b_id_farm}.`,
+                  isValid: false,
+                  isForeignField: true,
+                  fieldMetrics: null,
+                },
               }
             }
 
             if (fieldInfo.b_bufferstrip && fieldData.applications.length > 0) {
               return {
-                b_id: fieldData.b_id,
-                b_area: fieldInfo.b_area,
-                error: "Field is a buffer strip and cannot receive fertilizer applications.",
-                isValid: false,
-                isBufferStripViolation: true,
-                fieldMetrics: null,
+                result: {
+                  b_id: fieldData.b_id,
+                  b_area: fieldInfo.b_area,
+                  error: "Field is a buffer strip and cannot receive fertilizer applications.",
+                  isValid: false,
+                  isBufferStripViolation: true,
+                  fieldMetrics: null,
+                },
               }
             }
 
@@ -464,32 +875,69 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
               } as unknown as FertilizerApplication
             })
 
-            // Calculate legal norms (phosphate.normValue is required as
-            // input to the filling functions).
-            const normsInput = await normFuncs.collectInputForNorms(
-              fdm,
-              principalId,
-              fieldData.b_id,
-            )
-            const [manure, phosphate, nitrogen, renure] = await Promise.all([
-              normFuncs.calculateNormForManure(fdm, normsInput as any),
-              normFuncs.calculateNormForPhosphate(fdm, normsInput as any),
-              normFuncs.calculateNormForNitrogen(fdm, normsInput as any),
-              Number.parseInt(calendar, 10) >= 2026 && (normFuncs as any).calculateNormForRenure
-                ? (normFuncs as any).calculateNormForRenure(fdm, normsInput as any)
-                : Promise.resolve(undefined),
-            ])
+            return { fieldData, fieldInfo, proposedApps }
+          } catch (e) {
+            return { result: errorResult(fieldData.b_id, e) }
+          }
+        }),
+      )
+
+      // 2. Legal norms of the proposed fields and of all fields of the farm, with one cache
+      // lookup per norm (phosphate.normValue is required as input to the filling functions).
+      const pending = checked.filter((entry): entry is CheckedField => !("result" in entry))
+      const allFarmFields = await getFields(fdm, principalId, b_id_farm, timeframe)
+      const farmNormFields = allFarmFields.filter((f) => !f.b_bufferstrip && f.b_area)
+      const normInputs = await collectNormInputs(fdm, principalId, b_id_farm, calendar, [
+        ...pending.map(({ fieldData }) => fieldData.b_id),
+        ...farmNormFields.map((f) => f.b_id),
+      ])
+      const normsByField = await calculateNorms(fdm, calendar, normInputs)
+
+      // 3. The filling input of the proposed fields, read for the whole farm at once; a field
+      // that is not found there is read on its own.
+      const phosphateNormByField = new Map<string, number>()
+      for (const { fieldData } of pending) {
+        const norms = normsByField.get(fieldData.b_id)
+        if (norms && "values" in norms) {
+          phosphateNormByField.set(fieldData.b_id, norms.values.phosphate.normValue)
+        }
+      }
+      type FillingInput = Awaited<
+        ReturnType<typeof fillFuncs.collectInputForFertilizerApplicationFilling>
+      >
+      const farmFillingInputs =
+        phosphateNormByField.size > 0
+          ? ((await createFunctionsForFertilizerApplicationFilling("NL", toNormsYear(calendar))
+              .collectInputForFertilizerApplicationFillingForFarm(
+                fdm,
+                principalId,
+                b_id_farm,
+                phosphateNormByField,
+              )
+              .catch(() => null)) as Map<string, FillingInput> | null)
+          : null
+
+      // 4. Fillings, balances and dose of each proposed field
+      const evaluated: EvaluatedField[] = await Promise.all(
+        pending.map(async ({ fieldData, fieldInfo, proposedApps }) => {
+          try {
+            const norms = normsByField.get(fieldData.b_id)
+            if (!norms || "error" in norms) {
+              throw norms?.error ?? new Error(`No norms for field ${fieldData.b_id}`)
+            }
+            const { manure, phosphate, nitrogen, renure } = norms.values
 
             // Calculate norm fillings using the proper Dutch regulatory logic
             // from fdm-calculator (Table 9 werkingscoëfficiënten, Table 11
             // mestcodes, organic-rich fertilizer discount regulation).
             const collectedFillingInput =
-              await fillFuncs.collectInputForFertilizerApplicationFilling(
+              farmFillingInputs?.get(fieldData.b_id) ??
+              (await fillFuncs.collectInputForFertilizerApplicationFilling(
                 fdm,
                 principalId,
                 fieldData.b_id,
                 phosphate.normValue,
-              )
+              ))
             const fillingInput = {
               ...collectedFillingInput,
               applications: proposedApps,
@@ -556,34 +1004,27 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
               fertilizers,
             }).dose
 
-            // Fetch nutrient advice so the agent can compare dose vs advice
-            // inside a single simulation step without a separate tool call.
-            let advice = null
+            // Prepare the nutrient advice so the agent can compare dose vs advice
+            // inside a single simulation step without a separate tool call. The
+            // advice of all fields is looked up together below.
+            let adviceInput: NutrientAdviceInput | undefined
             let adviceSkipped: string | null = null
             if (nmiApiKey && isValidDutchCropCatalogue(fieldData.b_lu_catalogue)) {
-              // Fetch the cultivation's crop type to guard against
-              // unknown/non-agricultural BRP codes that NMI doesn't support.
-              const simCultivations = await getCultivations(
-                fdm,
-                principalId,
-                fieldData.b_id,
-                timeframe,
-              )
-              const simMainLu = getMainCultivation(simCultivations, calendar)
-              const croprotation = simMainLu?.b_lu_croprotation
+              // Guard against unknown/non-agricultural BRP codes that NMI doesn't support.
+              const croprotation = fieldData.b_lu_croprotation
 
               if (!croprotation || croprotation === "nature") {
                 adviceSkipped = `Crop type not suitable for NMI nutrient advice: ${croprotation ?? "unknown"}`
               } else {
                 try {
-                  const currentSoilData = await getCurrentSoilData(fdm, principalId, fieldData.b_id)
-                  advice = await getNutrientAdvice(fdm, {
-                    b_lu_catalogue: simMainLu?.b_lu_catalogue ?? "",
+                  const currentSoilData = await reader.getCurrentSoilData(fieldData.b_id)
+                  adviceInput = {
+                    b_lu_catalogue: fieldData.b_lu_catalogue,
                     b_centroid: fieldInfo.b_centroid ?? [0, 0],
                     currentSoilData,
                     nmiApiKey,
                     b_bufferstrip: fieldInfo.b_bufferstrip,
-                  })
+                  }
                 } catch {
                   // advice remains null if the fetch fails; not an error
                   adviceSkipped = `Could not fetch NMI nutrient advice for field ${fieldData.b_id}`
@@ -593,7 +1034,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
               adviceSkipped = `Invalid crop catalogue for NMI nutrient advice: ${fieldData.b_lu_catalogue}`
             }
 
-            return {
+            const result: SimulationFieldResult = {
               b_id: fieldData.b_id,
               b_area: fieldInfo.b_area,
               isValid: true,
@@ -639,52 +1080,54 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
                 eomSupplyPerHa: omBalance?.supply?.fertilizers?.total ?? null,
                 nBalance: nBalance || null,
                 nBalanceError,
-                advice,
+                advice: null,
                 adviceSkipped,
               },
             }
+            return { result, adviceInput }
           } catch (e) {
-            return {
-              b_id: fieldData.b_id,
-              b_area: null,
-              error: e instanceof Error ? e.message : String(e),
-              isValid: false,
-              fieldMetrics: null,
-            }
+            return { result: errorResult(fieldData.b_id, e) }
           }
         }),
       )
 
+      // 5. Nutrient advice of the proposed fields, looked up in the cache at once
+      const adviceFields = evaluated.filter(
+        (entry): entry is Required<EvaluatedField> => entry.adviceInput !== undefined,
+      )
+      const advices = await Promise.allSettled(
+        getNutrientAdvice.many(
+          fdm,
+          adviceFields.map(({ adviceInput }) => adviceInput),
+          { concurrency: NUTRIENT_ADVICE_CONCURRENCY },
+        ),
+      )
+      for (const [i, { result }] of adviceFields.entries()) {
+        const advice = advices[i]
+        if (advice.status === "fulfilled") {
+          result.fieldMetrics.advice = advice.value
+        } else {
+          // advice remains null if the fetch fails; not an error
+          result.fieldMetrics.adviceSkipped = `Could not fetch NMI nutrient advice for field ${result.b_id}`
+        }
+      }
+
+      const evaluatedResults = evaluated.map(({ result }) => result)
+      const fieldResults = checked.map((entry) =>
+        "result" in entry ? entry.result : (evaluatedResults.shift() as SimulationFieldResult),
+      )
       const validFieldResults = fieldResults.filter((r: any) => r.isValid && r.b_area)
 
-      // Compute norms for ALL farm fields.
-      const allFarmFields = await getFields(fdm, principalId, b_id_farm, timeframe)
+      // Norms for ALL farm fields, from the norms calculated above.
       const failedNormFields: string[] = []
-      const allFarmFieldNorms = await Promise.all(
-        allFarmFields
-          .filter((f) => !f.b_bufferstrip && f.b_area)
-          .map(async (f) => {
-            try {
-              const normsInput = await normFuncs.collectInputForNorms(fdm, principalId, f.b_id)
-              const [manure, phosphate, nitrogen, renure] = await Promise.all([
-                normFuncs.calculateNormForManure(fdm, normsInput as any),
-                normFuncs.calculateNormForPhosphate(fdm, normsInput as any),
-                normFuncs.calculateNormForNitrogen(fdm, normsInput as any),
-                Number.parseInt(calendar, 10) >= 2026 && (normFuncs as any).calculateNormForRenure
-                  ? (normFuncs as any).calculateNormForRenure(fdm, normsInput as any)
-                  : Promise.resolve(undefined),
-              ])
-              return {
-                b_id: f.b_id,
-                b_area: f.b_area as number,
-                norms: { manure, phosphate, nitrogen, renure },
-              }
-            } catch {
-              failedNormFields.push(f.b_id)
-              return null
-            }
-          }),
-      )
+      const allFarmFieldNorms = farmNormFields.map((f) => {
+        const norms = normsByField.get(f.b_id)
+        if (!norms || "error" in norms) {
+          failedNormFields.push(f.b_id)
+          return null
+        }
+        return { b_id: f.b_id, b_area: f.b_area as number, norms: norms.values }
+      })
 
       // Aggregate to farm level using fdm-calculator functions.
       // Norms cover ALL farm fields; fillings cover only the simulated fields.
@@ -781,7 +1224,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
       }
 
       if (args.strategies?.isOrganic) {
-        for (const field of args.fields) {
+        for (const field of fields) {
           for (const app of field.applications) {
             const fert = fertilizers.find(
               (f: Fertilizer) => f.p_id_catalogue === app.p_id_catalogue,
@@ -796,7 +1239,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
       }
 
       if (args.strategies?.isDerogation) {
-        for (const field of args.fields) {
+        for (const field of fields) {
           for (const app of field.applications) {
             const fert = fertilizers.find(
               (f: Fertilizer) => f.p_id_catalogue === app.p_id_catalogue,
@@ -811,7 +1254,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
       }
 
       if (args.strategies?.includeRenure === false && Number.parseInt(calendar, 10) >= 2026) {
-        for (const field of args.fields) {
+        for (const field of fields) {
           for (const app of field.applications) {
             const fert = fertilizers.find(
               (f: Fertilizer) => f.p_id_catalogue === app.p_id_catalogue,
@@ -839,9 +1282,11 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
       }
 
       if (args.strategies?.workOnRotationLevel) {
-        const groupedByCrop: Record<string, typeof args.fields> = {}
-        for (const field of args.fields) {
+        const groupedByCrop: Record<string, SimulationField[]> = {}
+        for (const field of fields) {
           let cropGroup = field.b_lu_catalogue
+          // A field without a known main cultivation belongs to no group
+          if (!cropGroup) continue
           // Normalize grassland codes
           if (["nl_265", "nl_266", "nl_331"].includes(cropGroup)) {
             cropGroup = "grassland"
@@ -920,7 +1365,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
             // Emission values are negative (losses); supply is positive.
             const avgEmissionFactor = Math.abs(nh3FromFertilizers) / nFromFertilizers
             if (avgEmissionFactor > NH3_EMISSION_FACTOR_THRESHOLD) {
-              const fieldData = args.fields.find((f: SimulationField) => f.b_id === result.b_id)
+              const fieldData = fields.find((f) => f.b_id === result.b_id)
               agronomicWarnings.push(
                 `Strategiewaarschuwing (Ammoniakreductie): Perceel ${result.b_id}${fieldData ? ` (${fieldData.b_lu_name})` : ""} heeft een hoge gewogen gemiddelde NH3-emissiefactor (${Math.round(avgEmissionFactor * 100)}%, drempel: ${NH3_EMISSION_FACTOR_THRESHOLD * 100}%). Overweeg emissiearme toedieningsmethoden (bijv. injectie of inwerken) in plaats van breedwerpig strooien of spuiten.`,
               )
@@ -950,12 +1395,14 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
         }
       }
 
-      for (const r of validFieldResults) {
-        if (r.fieldMetrics?.omBalance && r.fieldMetrics.omBalance < 0) {
-          agronomicWarnings.push(
-            `Strategiewaarschuwing (Organische stof): Perceel ${r.b_id} heeft een negatieve organische stofbalans (${Math.round(r.fieldMetrics.omBalance)} kg EOS/ha). Overweeg compost of een andere meststof met een hoog EOS-gehalte toe te passen.`,
-          )
-        }
+      // One warning for all fields with a negative organic matter balance
+      const negativeOmFields = validFieldResults
+        .filter((r: any) => r.fieldMetrics?.omBalance && r.fieldMetrics.omBalance < 0)
+        .map((r: any) => `${r.b_id} ${Math.round(r.fieldMetrics.omBalance)}`)
+      if (negativeOmFields.length > 0) {
+        agronomicWarnings.push(
+          `Strategiewaarschuwing (Organische stof): ${fieldCount(negativeOmFields.length)} met een negatieve organische stofbalans (kg EOS/ha): ${negativeOmFields.join(", ")}. Overweeg compost of een andere meststof met een hoog EOS-gehalte toe te passen.`,
+        )
       }
 
       // NPK advice-compliance check: independent of any strategy flag, flag fields where the
@@ -963,6 +1410,8 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
       // so the agent doesn't stop iterating just because the legal norms are satisfied while the
       // cultivation is still underfed. p_dose_nw (workable N) is compared against d_n_req, not
       // p_dose_n (total N, reference only). Skipped when no advice is available for a field.
+      // The shortfalls are reported as one warning per nutrient.
+      const shortfallsByNutrient = new Map<string, { unit: string; fields: string[] }>()
       for (const r of validFieldResults) {
         const advice = r.fieldMetrics?.advice
         const dose = r.fieldMetrics?.proposedDose
@@ -999,20 +1448,39 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
             continue
           const shortfall = check.adviceValue - check.doseValue
           if (shortfall > check.adviceValue * 0.05) {
-            agronomicWarnings.push(
-              `Agronomisch tekort (${check.label}): Perceel ${r.b_id} krijgt ${Math.round(check.doseValue)} ${check.unit}, terwijl het advies ${Math.round(check.adviceValue)} ${check.unit} is (tekort: ${Math.round(shortfall)} ${check.unit}). Vul aan indien er nog ruimte is binnen de wettelijke normen op bedrijfsniveau.`,
+            const entry = shortfallsByNutrient.get(check.label) ?? {
+              unit: check.unit,
+              fields: [],
+            }
+            entry.fields.push(
+              `${r.b_id} ${Math.round(check.doseValue)}/${Math.round(check.adviceValue)}`,
             )
+            shortfallsByNutrient.set(check.label, entry)
           }
         }
       }
+      for (const [label, { unit, fields: shortFields }] of shortfallsByNutrient) {
+        agronomicWarnings.push(
+          `Agronomisch tekort (${label}) op ${fieldCount(shortFields.length)} (gift/advies in ${unit}): ${shortFields.join(", ")}. Vul aan indien er nog ruimte is binnen de wettelijke normen op bedrijfsniveau.`,
+        )
+      }
 
+      options.onPlanSimulated?.(
+        fields.map(({ b_id, applications }) => ({
+          b_id,
+          applications: applications.map((app) => ({ ...app })),
+        })),
+      )
+
+      // The per-field balances are already in fieldResults
+      const { fields: _fieldBalances, ...farmNBalanceTotals } = farmNBalance
       return {
-        fieldResults,
+        fieldResults: fieldResults.map(toAgentFieldResult),
         // Farm-level totals in kg — legal compliance is verified here, NOT per field
         farmTotals: {
           normsFilling: farmFillingsKg,
           norms: farmNormsKg,
-          nBalance: farmNBalance,
+          nBalance: farmNBalanceTotals,
         },
         isValid: complianceIssues.length === 0,
         complianceIssues,
@@ -1022,7 +1490,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
     {
       name: "simulateFarmPlan",
       description:
-        "Simuleert een voorgesteld bemestingsplan om de conformiteit met alle 3 gebruiksruimtes, de organische stofbalans en de stikstofbalans te controleren.",
+        "Simuleert een voorgesteld bemestingsplan om de conformiteit met alle 3 gebruiksruimtes, de organische stofbalans en de stikstofbalans te controleren. Het laatst gesimuleerde plan wordt het definitieve plan.",
       schema: z.object({
         b_id_farm: z.string().optional().describe("Het ID van het bedrijf (b_id_farm)"),
         strategies: z
@@ -1037,36 +1505,28 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
           })
           .optional()
           .describe("Door de gebruiker in te stellen strategieën voor waarschuwingen"),
-        fields: z
+        fieldGroups: z
           .array(
             z.object({
-              b_id: z.string().describe("Het perceel-ID"),
-              b_lu_catalogue: z
-                .string()
-                .describe("Het gewascatalogus-ID (bijv. nl_265) voor dit perceel"),
-              b_lu_name: z.string().describe("De naam van het gewas (bijv. Wintertarwe)"),
-              b_lu_start: z.string().describe("De zaai- of startdatum van het gewas (YYYY-MM-DD)"),
+              b_ids: z
+                .array(z.string())
+                .min(1)
+                .describe(
+                  "De perceel-ID's die exact deze giften krijgen. Elk perceel staat in precies één groep; een groep met één perceel is normaal.",
+                ),
               applications: z.array(
                 z.object({
                   p_id_catalogue: z.string(),
                   p_app_amount: z.number().describe("Gifthoeveelheid in kg/ha"),
-                  p_app_amount_unit: z
-                    .string()
-                    .optional()
-                    .describe("De eenheid van de gifthoeveelheid (bijv. m3/ha, kg/ha, l/ha, t/ha)"),
-                  p_app_amount_display: z
-                    .number()
-                    .optional()
-                    .describe(
-                      "De numerieke gifthoeveelheid (de eenheid staat apart in p_app_amount_unit)",
-                    ),
                   p_app_date: z.string().describe("Toedieningsdatum in formaat YYYY-MM-DD"),
                   p_app_method: z.string().optional(),
                 }),
               ),
             }),
           )
-          .describe("Voorgestelde giften per perceel"),
+          .describe(
+            "Voorgestelde giften per perceel. Groeperen is alleen een kortere schrijfwijze: bepaal eerst per perceel de giften en zet percelen pas samen in een groep als hun giften toch al exact gelijk zijn.",
+          ),
       }),
     },
   )
@@ -1128,7 +1588,7 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
     {
       name: "getCropFertilizerGuide",
       description:
-        "Laad de gewasspecifieke bemestingsvoorkeuren en -beperkingen voor de gewassen op dit bedrijf. Roep dit één keer aan na getFarmFields en geef alle unieke b_lu_catalogue-waarden op die op het bedrijf voorkomen. Geeft agronomische regels (gewenste producten, gedeelde timing, te vermijden nutriënten) per gewasgroep terug.",
+        "Laad de gewasspecifieke bemestingsvoorkeuren en -beperkingen voor de gewassen op dit bedrijf. Roep dit één keer aan en geef alle unieke b_lu_catalogue-waarden op die op het bedrijf voorkomen. Geeft agronomische regels (gewenste producten, gedeelde timing, te vermijden nutriënten) per gewasgroep terug.",
       schema: z.object({
         b_lu_catalogues: z
           .array(z.string())
@@ -1153,8 +1613,11 @@ export function createFertilizerPlannerTools(fdm: FdmType): StructuredToolInterf
  * Returns the planner tool subset safe for the clarify agent:
  * all tools except simulateFarmPlan (which is plan-execution, not investigation).
  */
-export function createClarifyAgentTools(fdm: FdmType) {
-  return createFertilizerPlannerTools(fdm).filter((t) => t.name !== "simulateFarmPlan")
+export function createClarifyAgentTools(
+  fdm: FdmType,
+  options: Pick<FertilizerPlannerToolsOptions, "nmiApiKey"> = {},
+) {
+  return createFertilizerPlannerTools(fdm, options).filter((t) => t.name !== "simulateFarmPlan")
 }
 
 interface SearchArgs {
@@ -1163,17 +1626,43 @@ interface SearchArgs {
   p_type?: "manure" | "mineral" | "compost"
 }
 
-interface SimulationField {
-  b_id: string
+/** A group of fields with identical proposed applications, as the agent sends it. */
+interface SimulationFieldGroup {
+  b_ids: string[]
+  applications: ProposedApplication[]
+}
+
+/** A proposed field with the crop of its main cultivation ("" when unknown). */
+interface SimulationField extends SimulatedFieldPlan {
   b_lu_catalogue: string
   b_lu_name: string
-  b_lu_start: string
-  applications: {
-    p_id_catalogue: string
-    p_app_amount: number
-    p_app_date: string
-    p_app_method?: string
-  }[]
+  b_lu_croprotation: string | null
+}
+
+/** A proposed field of `simulateFarmPlan` that passed the checks on the field itself. */
+interface CheckedField {
+  fieldData: SimulationField
+  fieldInfo: Field
+  proposedApps: FertilizerApplication[]
+}
+
+/** The result of a proposed field of `simulateFarmPlan`, as the agent sees it. */
+interface SimulationFieldResult {
+  b_id: string
+  b_area: number | null
+  isValid: boolean
+  error?: string
+  isForeignField?: boolean
+  isBufferStripViolation?: boolean
+  fieldMetrics: any
+}
+
+type NutrientAdviceInput = Parameters<typeof getNutrientAdvice>[1]
+
+/** A proposed field after its fillings and balances, with its nutrient advice still to look up. */
+interface EvaluatedField {
+  result: SimulationFieldResult
+  adviceInput?: NutrientAdviceInput
 }
 
 interface SimulationArgs {
@@ -1187,5 +1676,5 @@ interface SimulationArgs {
     isDerogation?: boolean
     includeRenure?: boolean
   }
-  fields: SimulationField[]
+  fieldGroups: SimulationFieldGroup[]
 }

@@ -20,6 +20,7 @@ keywords:
 related:
   - bodem
   - bodemkwaliteit
+updated: 2026-11-19
 ---
 
 De Atlas is de kaartomgeving van {{appName}}. Je bekijkt er je eigen percelen, maar ook die van heel Nederland, met informatie over gewashistorie, bodem, hoogte en bodemkwaliteit. Een deel van de Atlas werkt zelfs zonder eigen bedrijf, dus ook handig als je een perceel wilt bekijken voordat je het pacht of koopt.
@@ -44,6 +45,7 @@ Klik in de zijbalk op **Atlas** en kies een kaartlaag. Op een kaart wissel je va
 | **Hoogtekaart**   | De hoogte van het maaiveld volgens AHN4, in meters ten opzichte van NAP.                                          | Nee            |
 | **Bodemanalyses** | Je eigen percelen, gekleurd naar de waarde van een bodemparameter die je kiest.                                   | Ja             |
 | **Indicatoren**   | De BLN3-bodemkwaliteitsscores van je percelen.                                                                    | Ja             |
+| _Beweiding_       | Per dag welke percelen worden beweid, gemaaid of rusten. Actief zodra je bedrijf een koppel heeft.                | Ja             |
 
 ## Gewaspercelen: alles over één perceel {#gewaspercelen}
 
@@ -61,7 +63,7 @@ Deze gegevens zijn schattingen van NMI op basis van landelijke bestanden, geen m
 
 Op de **Bodemkaart** klik je op een vlak om te zien welke bodem daar ligt, met de bodemcode en een korte beschrijving. Deze kaart werkt het best met de satellietondergrond.
 
-De **Hoogtekaart** laat met kleuren zien waar het hoger en lager ligt. De kleurschaal past zich aan het stuk kaart aan dat je bekijkt, zodat je ook kleine hoogteverschillen binnen een perceel ziet. Beweeg met je muis over de kaart om de precieze hoogte te zien. Zoom ver genoeg in voor het meeste detail.
+De **Hoogtekaart** laat met kleuren zien waar het hoger en lager ligt. De kleurschaal past zich aan het stuk kaart aan dat je bekijkt, zodat je ook kleine hoogteverschillen binnen een perceel ziet. De hoogste en laagste 2% van wat je ziet, zoals een dijk of een slootbodem, rekt de schaal daarbij niet op. Wat buiten de schaal valt, krijgt de kleur van het uiteinde. Beweeg met je muis over de kaart om de precieze hoogte te zien. Zoom ver genoeg in voor het meeste detail.
 
 ![De Hoogtekaart rond de percelen van het demobedrijf](screenshot:atlas-hoogtekaart)
 
@@ -70,6 +72,10 @@ De **Hoogtekaart** laat met kleuren zien waar het hoger en lager ligt. De kleurs
 Kies een parameter, bijvoorbeeld organische stof, pH of P-Al. Je percelen kleuren dan van laag naar hoog. Zo zie je in één oogopslag welke percelen achterblijven. Percelen zonder analyse staan als **Geen data** in de legenda. Klik op een perceel en daarna op **Bekijk analyse** om de analyse zelf te openen.
 
 ![De bodemanalyses op de kaart, per zone gekleurd naar het organischestofgehalte](screenshot:atlas-bodemanalyses)
+
+## Beweiding op de kaart {#beweiding-op-de-kaart}
+
+Met melkvee laat de kaartlaag _Beweiding_ per dag zien welke percelen worden beweid, gemaaid of rusten, en waar je koeien in een zone lopen. Hoe je de dag kiest en vanaf de kaart een beweiding vastlegt, lees je in [Beweiding](/manual/beweiding#vandaag).
 
 ## Indicatoren op de kaart {#indicatoren-op-de-kaart}
 

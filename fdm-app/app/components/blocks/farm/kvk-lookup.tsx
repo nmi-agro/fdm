@@ -66,16 +66,23 @@ export function useKvkLookup(
   }
 }
 
-/** Button that starts a KvK lookup. */
+/** Field error for a KvK number that is not 8 digits. */
+export const KVK_NUMBER_ERROR = "KvK-nummer moet uit 8 cijfers bestaan"
+
+/**
+ * Button that starts a KvK lookup.
+ *
+ * The button stays clickable while the number is incomplete, so a click can explain what is
+ * missing instead of doing nothing: `onLookup` validates the number with {@link isValidKvkNumber}
+ * and shows {@link KVK_NUMBER_ERROR} on the field when it is not valid.
+ */
 export function KvkLookupButton({
-  kvkNumber,
   isLoading,
   onLookup,
   disabled,
   variant = "secondary",
   className,
 }: {
-  kvkNumber: string | undefined
   isLoading: boolean
   onLookup: () => void
   disabled?: boolean
@@ -87,7 +94,7 @@ export function KvkLookupButton({
       type="button"
       variant={variant}
       className={cn("shrink-0", className)}
-      disabled={disabled || isLoading || !isValidKvkNumber(kvkNumber)}
+      disabled={disabled || isLoading}
       onClick={onLookup}
     >
       {isLoading ? <Spinner /> : <Search />}

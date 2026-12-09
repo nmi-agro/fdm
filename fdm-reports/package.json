@@ -1,6 +1,6 @@
 {
   "name": "@nmi-agro/fdm-reports",
-  "version": "0.0.0",
+  "version": "0.1.2",
   "private": false,
   "description": "Reports for FDM, such as the yearly fertilizer plan (bemestingsplan) as PDF",
   "homepage": "https://svenvw.github.io/fdm/",
@@ -47,7 +47,7 @@
     "@nmi-agro/fdm-calculator": "workspace:^",
     "@nmi-agro/fdm-core": "workspace:^",
     "@nmi-agro/fdm-storage": "workspace:^",
-    "@react-pdf/renderer": "^4.9.0",
+    "@react-pdf/renderer": "^4.9.2",
     "@types/geojson": "^7946.0.16",
     "date-fns": "^4.4.0",
     "react": "^19.3.1"
@@ -55,7 +55,7 @@
   "devDependencies": {
     "@dotenvx/dotenvx": "catalog:",
     "@types/node": "catalog:",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@vitest/coverage-v8": "catalog:",
     "tsdown": "catalog:",
     "typedoc": "catalog:",
@@ -64,7 +64,7 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=26.0.0"
   },
-  "packageManager": "pnpm@12.8.1"
+  "packageManager": "pnpm@12.26.0"
 }

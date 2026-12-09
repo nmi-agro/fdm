@@ -67,13 +67,13 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/setup@v2
         with:
-          version: 12.8.1
+          version: 12.26.0
           install: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: "pnpm"
 
       - name: Install dependencies

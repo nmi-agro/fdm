@@ -9,7 +9,8 @@
  * ```
  *
  * Besides the norms, nitrogen balance, dose and nutrient advice functions, it contains the pure
- * indicator helpers: scores, area-weighted aggregation and measure options.
+ * indicator helpers (scores, area-weighted aggregation and measure options) and the status
+ * assessment of the phosphate balance, and the livestock-unit (GVE) factors and averages.
  *
  * Everything exported here is also exported from the main entry point.
  *
@@ -33,7 +34,21 @@ export type {
   NitrogenBalanceFieldResultNumeric,
   NitrogenBalanceNumeric,
 } from "./balance/nitrogen/types"
+export {
+  assessPhosphateStatus,
+  PHOSPHATE_STATUS_RULES,
+  PHOSPHATE_VERDICT_ORDER,
+} from "./balance/phosphate/status"
+export type {
+  PhosphateBalanceField,
+  PhosphateStatus,
+  PhosphateVerdict,
+  ValueWithRange,
+  YearsClass,
+} from "./balance/phosphate/types"
 export { calculateDose } from "./doses/calculate-dose"
+export { classifyYieldClass, selectCutAdviceForYield } from "./nutrient-advice/cuts"
+export type { CutAdviceForYield, GrasslandCut } from "./nutrient-advice/cuts"
 export type { Dose } from "./doses/d"
 export type {
   AggregatedNormFillingsToFarmLevel,
@@ -46,6 +61,8 @@ export type {
   FertilizerApplicationFillings,
 } from "./norms/filling"
 export { calculateFertilizerApplicationFillingsWithRegion } from "./norms/filling"
+export type { NormsYear } from "./norms/years"
+export { isNormsYear, NORMS_YEARS } from "./norms/years"
 export type { RegionKey } from "./norms/nl/2025/value/types"
 export type { GebruiksnormResult, NormFilling } from "./norms/nl/types"
 export type {
@@ -58,3 +75,27 @@ export { aggregateNutrientAdviceToFarmLevel } from "./nutrient-advice/aggregate"
 export type { NutrientAdvice } from "./nutrient-advice/types"
 export type { BcsAnalysisLike, BcsVisualKey } from "./bcs/visual"
 export { BCS_VISUAL_KEYS, isBcsAnalysis } from "./bcs/visual"
+export {
+  calculateGrazingAllocationArea,
+  calculatePlatformArea,
+  estimateGrassIntake,
+} from "./grazing/allocation"
+export type {
+  GrassIntakeInput,
+  GrassIntakeResult,
+  GrazingAllocationInput,
+  GrazingAllocationResult,
+  PlatformAreaInput,
+} from "./grazing/allocation"
+export {
+  GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY,
+  GRAZING_HOURS_PER_KG_DM_MIN,
+  GRAZING_SYSTEMS,
+  GROWTH_DURING_GRAZING_KG_DM_HA_DAY,
+  INSCHAREN_DRY_MATTER_TARGET_KG_HA,
+  NNW_DAY_AND_NIGHT_HOURS,
+  NNW_PLOT_AREA_HA_PER_COW,
+  NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM,
+} from "./grazing/constants"
+export type { GrazingSystemKey } from "./grazing/constants"
+export * from "./livestock-units/index"

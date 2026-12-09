@@ -1,12 +1,14 @@
 # syntax=docker/dockerfile:1.7
-ARG NODE_VERSION=24
+ARG NODE_VERSION=26
 ARG PROJECT=@nmi-agro/fdm-api
 
 # Base stage
 FROM node:${NODE_VERSION}-alpine AS base
-RUN apk update && apk add --no-cache libc6-compat git
-RUN npm install -g pnpm turbo
+RUN apk update && apk add --no-cache libc6-compat
 WORKDIR /app
+# Install the pnpm version pinned in packageManager (e.g. pnpm@12.8.1), not the latest
+COPY package.json ./
+RUN npm install -g "$(node -p "require('./package.json').packageManager")" turbo
 
 # Pruner stage
 FROM base AS pruner
@@ -22,24 +24,16 @@ COPY --from=pruner /app/out/json/ .
 COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
 COPY --from=pruner /app/out/pnpm-workspace.yaml ./pnpm-workspace.yaml
 
-# Strip minimumReleaseAge configuration inside Docker.
-# This prevents the [ERR_PNPM_MISSING_TIME] error during pnpm deploy where pnpm
-# crashes if it cannot find timestamp metadata in the local Docker cache.
-# The lockfile already guarantees these packages were verified when committed.
-#
-# We must remove BOTH the `minimumReleaseAge:` scalar AND the entire
-# `minimumReleaseAgeExclude:` block (key + its list items). A naive
-# `sed '/^minimumReleaseAge/d'` deletes both key lines but leaves the orphaned
-# `- '@nmi-agro/*'` list item dangling, corrupting the YAML. Note that the
-# `turbo prune` output re-emits list items at column 0 (no indentation), so the
-# awk below ends the exclude block on the next line that is neither indented
-# (`^[ \t]`) nor a list item (`^-`), leaving other blocks (packages:,
-# allowBuilds:) intact.
-RUN awk '/^minimumReleaseAge:/{next} /^minimumReleaseAgeExclude:/{skip=1;next} skip&&/^([ \t]|-)/{next} {skip=0} {print}' \
-      pnpm-workspace.yaml > pnpm-workspace.yaml.tmp && \
-    mv pnpm-workspace.yaml.tmp pnpm-workspace.yaml
-
 # Install dependencies.
+# Keep minimumReleaseAge and minimumReleaseAgeExclude from pnpm-workspace.yaml:
+# pnpm applies a 1440-minute release age by default, so removing the keys only
+# drops the exclusions (such as @nmi-agro/*) and blocks fresh releases.
+# --config.prefer-online=true forces pnpm to re-fetch package metadata from the
+# registry on every build, ensuring the "time" field is present in the store cache.
+# This is needed because minimumReleaseAge requires the "time" field, and a stale
+# Docker cache may contain metadata fetched before that field was recorded.
+# Tarballs are still served from the cache (content-addressable), so build speed
+# is largely unaffected.
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --config.prefer-online=true
 
@@ -74,6 +68,12 @@ COPY --from=builder --chown=user:nodejs /app/deployed/package.json ./fdm-api/pac
 # Copy built artifacts from the builder stage
 COPY --from=builder --chown=user:nodejs /app/fdm-api/dist ./fdm-api/dist
 COPY --from=builder --chown=user:nodejs /app/fdm-api/instrument.server.mjs ./fdm-api/instrument.server.mjs
+
+# Default report images, the same files that fdm-app shows in its reports
+COPY --from=pruner --chown=user:nodejs \
+    /app/fdm-app/public/fdm-high-resolution-logo-transparent-no-text.png \
+    /app/fdm-app/public/bemestingsplan_cover.jpg \
+    ./fdm-api/public/
 
 # Set production environment
 ENV NODE_ENV=production

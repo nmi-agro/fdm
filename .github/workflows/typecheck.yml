@@ -1,7 +1,8 @@
 name: Type Check
 on:
-  push:
   pull_request:
+  push:
+    branches: [development, main]
 permissions:
   contents: read
 jobs:
@@ -10,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [24]
+        node-version: [26]
     permissions:
       contents: read
 
@@ -26,10 +27,10 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - name: Setup pnpm 11
+      - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 12.8.1
+          version: 12.26.0
 
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v7

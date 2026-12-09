@@ -5,7 +5,10 @@ import { z } from "@hono/zod-openapi"
 import {
   FARM_NUTRIENT_ADVICE_NUTRIENTS,
   getYearTimeframe,
+  isNormsYear,
   NormNotApplicableError,
+  NORMS_YEARS,
+  type NormsYear,
 } from "@nmi-agro/fdm-calculator"
 import { ApiError, getErrorMessages } from "../error"
 import { FarmIdSchema, FieldIdSchema } from "../fields"
@@ -110,6 +113,16 @@ const nitrogenTotal = (meaning: string) => z.number().describe(`${meaning} (kg N
 /** Describes a nitrogen loss term, which is reported as a negative number (kg N/ha). */
 const nitrogenLoss = (meaning: string) =>
   z.number().describe(`${meaning}, as a negative number (kg N/ha).`)
+/** Describes a nitrous oxide emission term, which is reported as a negative number (kg N/ha, as N2O-N). */
+const nitrousOxideLoss = (meaning: string) =>
+  z.number().describe(`${meaning}, as a negative number (kg N/ha, as N2O-N).`)
+/** Describes a CO2-equivalent of the nitrous oxide emission, which is reported as a positive number. */
+const co2Equivalent = (meaning: string) =>
+  z
+    .number()
+    .describe(
+      `${meaning}, as a positive number (kg CO2-eq/ha), calculated with a global warming potential of 265 for N2O.`,
+    )
 
 // ---------------------------------------------------------------------------
 // Dose schema
@@ -211,12 +224,59 @@ const NitrogenEmissionAmmoniaSchema = z.object({
     .describe("Ammonia emission from crop residues left on the field."),
 })
 
+const NitrousOxideFertilizersGroupSchema = z.object({
+  total: nitrousOxideLoss("N2O emission from fertilizers of this type"),
+  applications: z
+    .array(ApplicationValueSchema)
+    .describe("N2O emission per fertilizer application (kg N/ha, as N2O-N)."),
+})
+
+const NitrogenEmissionNitrousOxideFieldSchema = z.object({
+  total: nitrousOxideLoss("Total direct N2O emission: fertilizers, crop residues and soil"),
+  fertilizers: z
+    .object({
+      total: nitrousOxideLoss("Direct N2O emission from all fertilizers"),
+      mineral: NitrousOxideFertilizersGroupSchema.describe(
+        "Direct N2O emission from mineral fertilizers.",
+      ),
+      manure: NitrousOxideFertilizersGroupSchema.describe(
+        "Direct N2O emission from animal manure.",
+      ),
+      compost: NitrousOxideFertilizersGroupSchema.describe("Direct N2O emission from compost."),
+      other: NitrousOxideFertilizersGroupSchema.describe(
+        "Direct N2O emission from other fertilizers, such as sewage sludge.",
+      ),
+    })
+    .describe("Direct N2O emission from fertilizer applications."),
+  residues: z
+    .object({
+      total: nitrousOxideLoss("Direct N2O emission from crop residues left on the field"),
+      cultivations: z
+        .array(ApplicationValueSchema)
+        .describe("N2O emission from crop residues per cultivation (kg N/ha, as N2O-N)."),
+    })
+    .describe(
+      "Direct N2O emission from the nitrogen in above-ground crop residues left on the field.",
+    ),
+  soil: z
+    .object({
+      total: nitrousOxideLoss(
+        "Direct N2O emission from the mineralisation of peat and peaty soils",
+      ),
+    })
+    .describe("Direct N2O emission from the mineralisation of organic soils."),
+  co2eq: co2Equivalent("Total N2O emission expressed as CO2-equivalent"),
+})
+
 const NitrogenEmissionFieldSchema = z.object({
-  total: nitrogenLoss("Total nitrogen emission"),
+  total: nitrogenLoss("Total nitrogen emission: ammonia, nitrate and nitrous oxide"),
   ammonia: NitrogenEmissionAmmoniaSchema.describe("Nitrogen emitted as ammonia (NH3)."),
   nitrate: z
     .object({ total: nitrogenLoss("Nitrogen leached as nitrate") })
     .describe("Nitrogen leached as nitrate (NO3)."),
+  nitrous_oxide: NitrogenEmissionNitrousOxideFieldSchema.describe(
+    "Direct nitrous oxide (N2O) emission according to the Dutch National Emission Model for Agriculture (NEMA). Included in `total` and in the balance.",
+  ),
 })
 
 const BalanceAreaSchema = z.number().describe("Area of the field (ha).")
@@ -240,7 +300,9 @@ export const NitrogenBalanceFieldResultSchema = z
         b_id: FieldIdSchema,
         balance: z
           .number()
-          .describe("Nitrogen balance of the field: supply plus removal plus emission (kg N/ha)."),
+          .describe(
+            "Nitrogen balance of the field: supply plus removal plus the ammonia and N2O emission (kg N/ha). The nitrate leaching is calculated from this balance and is not part of it.",
+          ),
         supply: NitrogenSupplyFieldSchema.describe("Nitrogen supplied to the field."),
         removal: NitrogenRemovalFieldSchema.describe("Nitrogen removed from the field."),
         emission: NitrogenEmissionFieldSchema.describe("Nitrogen lost to the environment."),
@@ -258,7 +320,11 @@ export const NitrogenBalanceFieldResultSchema = z
 /** Nitrogen balance of a farm, shared with the farm group and organization operations. */
 export const NitrogenBalanceSchema = z
   .object({
-    balance: z.number().describe("Weighted average nitrogen balance across all fields in kg N/ha"),
+    balance: z
+      .number()
+      .describe(
+        "Weighted average nitrogen balance across all fields in kg N/ha: supply plus removal plus the ammonia and N2O emission",
+      ),
     supply: z
       .object({
         total: nitrogenTotal("Weighted average total nitrogen supply"),
@@ -287,7 +353,9 @@ export const NitrogenBalanceSchema = z
       .describe("Weighted average nitrogen removal across all fields."),
     emission: z
       .object({
-        total: nitrogenLoss("Weighted average total nitrogen emission"),
+        total: nitrogenLoss(
+          "Weighted average total nitrogen emission: ammonia, nitrate and nitrous oxide",
+        ),
         ammonia: z
           .object({
             total: nitrogenLoss("Weighted average nitrogen emission as ammonia"),
@@ -296,6 +364,27 @@ export const NitrogenBalanceSchema = z
           })
           .describe("Weighted average nitrogen emission as ammonia (NH3)."),
         nitrate: nitrogenLoss("Weighted average nitrogen leaching as nitrate"),
+        nitrous_oxide: z
+          .object({
+            total: nitrousOxideLoss("Weighted average total N2O emission"),
+            fertilizers: z
+              .object({
+                total: nitrousOxideLoss("Weighted average N2O emission from all fertilizers"),
+                mineral: nitrousOxideLoss("Weighted average N2O emission from mineral fertilizers"),
+                manure: nitrousOxideLoss("Weighted average N2O emission from animal manure"),
+                compost: nitrousOxideLoss("Weighted average N2O emission from compost"),
+                other: nitrousOxideLoss("Weighted average N2O emission from other fertilizers"),
+              })
+              .describe("Weighted average direct N2O emission from fertilizers."),
+            residues: nitrousOxideLoss("Weighted average N2O emission from crop residues"),
+            soil: nitrousOxideLoss("Weighted average N2O emission from organic soils"),
+            co2eq: co2Equivalent(
+              "Weighted average CO2-equivalent of the N2O emission of the fields",
+            ),
+          })
+          .describe(
+            "Weighted average direct nitrous oxide (N2O) emission according to NEMA. Included in `total` and in the balance.",
+          ),
       })
       .describe("Weighted average nitrogen emission across all fields."),
     target: z
@@ -476,13 +565,38 @@ export const FarmNormsSchema = z
   })
   .openapi("FarmNorms")
 
-/** Calendar year of the usage norms; only the years with implemented norms are accepted. */
+/**
+ * Calendar year of the usage norms; only the years with implemented norms are accepted. Without a
+ * year the current calendar year is used; when that year has no norms, the request fails with 400.
+ */
 export const NormsYearQuerySchema = z.object({
   year: z
-    .enum(["2025", "2026"])
-    .default("2026")
-    .describe("Calendar year. Only 2025 and 2026 are currently supported for norms."),
+    .enum(NORMS_YEARS)
+    .optional()
+    .describe(
+      "Calendar year of the norms. Optional: without it the current calendar year is used, and the `year` in the response says which year that is. Only 2025, 2026 and 2027 are currently supported for norms. The 2027 norms are provisional: they use the 2026 rules until the official 2027 tables are published.",
+    ),
 })
+
+/**
+ * Resolves the year of the usage norms: the requested year, or else the current calendar year.
+ *
+ * @param year - The requested year, if any.
+ * @returns The year to calculate the norms for.
+ * @throws {ApiError} 400 when no year is given and the current calendar year has no norms yet.
+ */
+function resolveNormsYear(year: NormsYear | undefined): NormsYear {
+  if (year) return year
+  const currentYear = String(new Date().getFullYear())
+  if (!isNormsYear(currentYear)) {
+    throw new ApiError(
+      400,
+      "validation-failed",
+      `No norms are available for the current year ${currentYear}. Pass one of the supported years: ${NORMS_YEARS.join(", ")}.`,
+    )
+  }
+  return currentYear
+}
 
 // ---------------------------------------------------------------------------
 // Nutrient advice schema
@@ -928,36 +1042,26 @@ export const getFarmFertilizationNorms = defineOperation({
     { fdm, services, principal }: OperationContext<CalculationServices>,
     { b_id_farm, year },
   ) => {
+    const normsYear = resolveNormsYear(year)
     await assertFarmSizeSupported(fdm, services, principal.effectivePrincipalId, b_id_farm)
     const fields: z.infer<typeof FarmNormsFieldSchema>[] = []
 
-    if (year === "2025") {
-      const normFunctions = services.createFunctionsForNorms("NL", "2025")
-      const inputMap = await normFunctions.collectInputForNormsForFarm(
-        fdm,
-        principal.effectivePrincipalId,
-        b_id_farm,
-      )
+    // Only NORMS_YEARS get here, so each year gets its own norm functions.
+    const normFunctions = services.createFunctionsForNorms("NL", normsYear)
+    const inputMap = await normFunctions.collectInputForNormsForFarm(
+      fdm,
+      principal.effectivePrincipalId,
+      b_id_farm,
+    )
 
-      for (const [b_id, input] of inputMap) {
-        const result = await calculateNormResults(fdm, normFunctions as never, input)
-        fields.push({ b_id, ...result })
-      }
-    } else {
-      const normFunctions = services.createFunctionsForNorms("NL", "2026")
-      const inputMap = await normFunctions.collectInputForNormsForFarm(
-        fdm,
-        principal.effectivePrincipalId,
-        b_id_farm,
-      )
-
-      for (const [b_id, input] of inputMap) {
-        const result = await calculateNormResults(fdm, normFunctions as never, input)
-        fields.push({ b_id, ...result })
-      }
+    for (const [b_id, input] of inputMap) {
+      const result = await calculateNormResults(fdm, normFunctions as never, input)
+      fields.push({ b_id, ...result })
     }
 
-    return { b_id_farm, year: Number.parseInt(year, 10), fields } as z.infer<typeof FarmNormsSchema>
+    return { b_id_farm, year: Number.parseInt(normsYear, 10), fields } as z.infer<
+      typeof FarmNormsSchema
+    >
   },
 })
 
@@ -972,46 +1076,28 @@ export const getFieldFertilizationNorms = defineOperation({
     { fdm, services, principal }: OperationContext<CalculationServices>,
     { b_id, year },
   ) => {
+    const normsYear = resolveNormsYear(year)
     const field = await services.getField(fdm, principal.effectivePrincipalId, b_id)
     if (!field) {
       throw new ApiError(404, "not-found", `Field '${b_id}' not found.`)
     }
 
-    let nitrogen: z.infer<typeof NormResultSchema> | null = null
-    let manure: z.infer<typeof NormResultSchema> | null = null
-    let phosphate: z.infer<typeof NormResultSchema> | null = null
-
-    if (year === "2025") {
-      const normFunctions = services.createFunctionsForNorms("NL", "2025")
-      const input = await normFunctions.collectInputForNorms(
-        fdm,
-        principal.effectivePrincipalId,
-        b_id,
-      )
-
-      ;({ nitrogen, manure, phosphate } = await calculateNormResults(
-        fdm,
-        normFunctions as never,
-        input,
-      ))
-    } else {
-      const normFunctions = services.createFunctionsForNorms("NL", "2026")
-      const input = await normFunctions.collectInputForNorms(
-        fdm,
-        principal.effectivePrincipalId,
-        b_id,
-      )
-
-      ;({ nitrogen, manure, phosphate } = await calculateNormResults(
-        fdm,
-        normFunctions as never,
-        input,
-      ))
-    }
+    // Only NORMS_YEARS get here, so each year gets its own norm functions.
+    const normFunctions = services.createFunctionsForNorms("NL", normsYear)
+    const input = await normFunctions.collectInputForNorms(
+      fdm,
+      principal.effectivePrincipalId,
+      b_id,
+    )
+    const { nitrogen, manure, phosphate } = await calculateNormResults(
+      fdm,
+      normFunctions as never,
+      input,
+    )
 
     return {
       b_id,
-      year: Number.parseInt(year, 10),
+      year: Number.parseInt(normsYear, 10),
       nitrogen,
       manure,
       phosphate,

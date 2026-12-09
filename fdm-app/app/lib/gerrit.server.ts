@@ -1,3 +1,14 @@
+import type { PostHog } from "posthog-node"
+import {
+  DEFAULT_MODEL,
+  DEFAULT_THINKING_LEVEL,
+  type FarmFieldSummary,
+  type FertilizerPlanOutput,
+  FertilizerPlanSchema,
+  getProductiveFields,
+  type PostHogTracking,
+  prefetchFarmData,
+} from "@nmi-agro/fdm-agents"
 import {
   aggregateNormFillingsToFarmLevel,
   aggregateNormsToFarmLevel,
@@ -7,8 +18,9 @@ import {
   calculateOrganicMatterBalanceField,
   collectInputForNitrogenBalance,
   collectInputForOrganicMatterBalance,
-  createFunctionsForFertilizerApplicationFillingForYear,
+  createFunctionsForFertilizerApplicationFilling,
   getNutrientAdvice,
+  isNormsYear,
   type NormFilling,
   type NutrientAdvice,
 } from "@nmi-agro/fdm-calculator"
@@ -20,11 +32,83 @@ import {
   type PrincipalId,
 } from "@nmi-agro/fdm-core"
 import type { FieldMetrics } from "~/components/blocks/gerrit/types"
-import { getFieldNormValuesForYear } from "~/integrations/calculator"
+import { getFieldNormValues } from "~/integrations/calculator"
+import { serverConfig } from "~/lib/config.server"
 import { fdm } from "~/lib/fdm.server"
 
 function isValidDutchCropCatalogue(b_lu_catalogue: string | undefined) {
   return /^nl_\d+$/.test(b_lu_catalogue ?? "")
+}
+
+/**
+ * Fetches the farm data for a Gerrit run in advance (crop guide, nutrient advice, legal norms and
+ * fertilizers), so the agent can skip its first tool round.
+ *
+ * @param agentContext The run context the agent gets.
+ * @param fieldsSummary The fields of the farm.
+ * @returns The prompt block, or an empty string when nothing could be fetched.
+ */
+export function prefetchGerritFarmData(
+  agentContext: Record<string, unknown>,
+  fieldsSummary: FarmFieldSummary[],
+): Promise<string> {
+  const productiveFields = getProductiveFields(fieldsSummary)
+  return prefetchFarmData(
+    fdm,
+    agentContext,
+    {
+      b_ids: productiveFields.map((f) => f.b_id),
+      b_lu_catalogues: [...new Set(productiveFields.map((f) => f.b_lu_catalogue))],
+    },
+    serverConfig.integrations.nmi?.api_key,
+  )
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Reads the Gerrit session ID from the request URL. The page creates one per attempt, so the
+ * clarify run and the plan run end up in the same PostHog AI session. Only a UUID is accepted.
+ */
+export function getGerritSessionId(url: URL): string | undefined {
+  const sessionId = url.searchParams.get("sessionId")
+  return sessionId && UUID_PATTERN.test(sessionId) ? sessionId : undefined
+}
+
+/**
+ * Builds the PostHog tracking of a Gerrit run, with properties to compare runs by phase, farm
+ * size, strategies, model and thinking level.
+ *
+ * @returns The tracking, or `undefined` when PostHog is not configured.
+ */
+export function getGerritPostHogTracking(
+  posthog: PostHog | null,
+  principalId: string,
+  sessionId: string | undefined,
+  run: {
+    phase: "clarify" | "plan"
+    calendar: string
+    fieldCount: number
+    strategies?: Record<string, boolean>
+  },
+): PostHogTracking | undefined {
+  if (!posthog) return undefined
+  const strategyProperties = Object.fromEntries(
+    Object.entries(run.strategies ?? {}).map(([key, value]) => [`strategy_${key}`, value]),
+  )
+  return {
+    client: posthog,
+    distinctId: principalId,
+    sessionId,
+    properties: {
+      gerrit_phase: run.phase,
+      calendar: run.calendar,
+      field_count: run.fieldCount,
+      gemini_model: DEFAULT_MODEL,
+      thinking_level: DEFAULT_THINKING_LEVEL,
+      ...strategyProperties,
+    },
+  }
 }
 
 /**
@@ -69,6 +153,35 @@ export function repairTruncatedJson(json: string): string | null {
   }
 }
 
+/**
+ * Reads the final answer of Gerrit: the structured response, or else the JSON object in the
+ * final text (repaired when it was cut off).
+ *
+ * @returns The answer, or `undefined` when neither holds a valid answer.
+ */
+export function parseGerritFinalAnswer(
+  structuredResponse: unknown,
+  rawResult: string,
+): FertilizerPlanOutput | undefined {
+  const structured = FertilizerPlanSchema.safeParse(structuredResponse)
+  if (structured.success) return structured.data
+
+  const firstBrace = rawResult.indexOf("{")
+  const lastBrace = rawResult.lastIndexOf("}")
+  if (firstBrace === -1 || lastBrace <= firstBrace) return undefined
+  const json = rawResult.slice(firstBrace, lastBrace + 1)
+  for (const candidate of [json, repairTruncatedJson(json)]) {
+    if (!candidate) continue
+    try {
+      const parsed = FertilizerPlanSchema.safeParse(JSON.parse(candidate))
+      if (parsed.success) return parsed.data
+    } catch {
+      // Not valid JSON; try the next candidate
+    }
+  }
+  return undefined
+}
+
 export async function computePlanMetrics(
   principalId: PrincipalId,
   b_id_farm: string,
@@ -89,16 +202,12 @@ export async function computePlanMetrics(
   fertilizers: any[],
   nmiApiKey?: string,
 ) {
-  // Years without own norms (planned ahead) use the newest norms provisionally. Years before the
-  // first norm year fall back to 2025, as before.
-  const parsedYear = /^\d{4}$/.test(calendar) ? Number(calendar) : Number.NaN
-  if (!Number.isInteger(parsedYear) || parsedYear < 2025) {
-    console.warn(
-      `[computePlanMetrics] Unsupported calendar value "${calendar}"; falling back to "2025".`,
-    )
+  // Never fall back to the norms of another year: those have other rules (e.g. derogation, Renure).
+  if (!isNormsYear(calendar)) {
+    throw new Error(`[computePlanMetrics] No legal application norms for calendar "${calendar}"`)
   }
-  const year = Number.isInteger(parsedYear) && parsedYear >= 2025 ? parsedYear : 2025
-  const fillingFuncs = createFunctionsForFertilizerApplicationFillingForYear("NL", year)
+  const year = calendar
+  const fillingFuncs = createFunctionsForFertilizerApplicationFilling("NL", year)
   const fieldMetricsMap: Record<string, FieldMetrics> = {}
 
   const timeframe = {
@@ -120,11 +229,11 @@ export async function computePlanMetrics(
         let phosphate: { normValue: number; normSource: string } | undefined
         let renure: { normValue: number; normSource: string } | undefined
         try {
-          const norms = await getFieldNormValuesForYear({
+          const norms = await getFieldNormValues({
             fdm,
             principal_id: principalId,
             b_id: field.b_id,
-            year,
+            calendar: year,
           })
           if (norms.manure && norms.phosphate && norms.nitrogen) {
             manure = norms.manure
@@ -159,7 +268,7 @@ export async function computePlanMetrics(
               p_source: "fdm" as const,
               p_source_id: null,
               b_id: field.b_id,
-              b_calendar: calendar,
+              b_calendar: year,
             } as unknown as FertilizerApplication
           })
           .filter((app): app is FertilizerApplication => app !== null)
@@ -191,7 +300,10 @@ export async function computePlanMetrics(
             ),
             "calculateFertilizerApplicationFillingForRenure" in fillingFuncs
               ? Promise.resolve(
-                  fillingFuncs.calculateFertilizerApplicationFillingForRenure(fdm, fillingInput),
+                  fillingFuncs.calculateFertilizerApplicationFillingForRenure(
+                    fdm,
+                    fillingInput as never,
+                  ),
                 )
               : Promise.resolve(undefined),
           ])
@@ -329,11 +441,11 @@ export async function computePlanMetrics(
       .filter((f) => !f.b_bufferstrip && f.b_area)
       .map(async (f) => {
         try {
-          const norms = await getFieldNormValuesForYear({
+          const norms = await getFieldNormValues({
             fdm,
             principal_id: principalId,
             b_id: f.b_id,
-            year,
+            calendar: year,
           })
           return {
             b_id: f.b_id,

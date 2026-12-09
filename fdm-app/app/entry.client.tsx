@@ -23,7 +23,7 @@ if (clientConfig.analytics.sentry) {
   const sentryConfig = clientConfig.analytics.sentry
   Sentry.init({
     dsn: sentryConfig.dsn,
-    release: import.meta.env.PUBLIC_APP_VERSION,
+    release: sentryConfig.release,
     environment: import.meta.env.NODE_ENV,
     ignoreErrors: [/BodyStreamBuffer was aborted/],
     integrations: [
@@ -101,6 +101,9 @@ if (posthogConfig) {
       persistence:
         useCookieConsentStore.getState().consent === "yes" ? "localStorage+cookie" : "memory",
       before_send: maskPostHogSecrets,
+      // Send the PostHog session id on the app's own requests, so that server traces link to
+      // the session replay
+      tracing_headers: [window.location.hostname],
       bootstrap: {
         featureFlags: {
           gerrit: true,

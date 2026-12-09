@@ -40,6 +40,7 @@ export const SKIP: Record<string, string> = {
   "/organization/invitations/:invitation_id/respond": "needs an organization invitation",
   "/support/settings/agents/:agent_id": "needs a helpdesk agent",
   "/support/ticket/:ticket_id": "needs a helpdesk ticket",
+  "/farm/:b_id_farm/:calendar/measures/catalogue/:m_id": "needs a synced measures catalogue",
 }
 
 /**
@@ -150,6 +151,8 @@ function paramValue(name: string, pattern: string, farm: SmokeFarm): string | un
       return undefined
     case "b_id_group":
       return farm.organization.group
+    case "l_id_animal":
+      return farm.animals[0]
     default:
       return undefined
   }

@@ -2,11 +2,13 @@ import {
   calculateDose,
   calculateNitrogenBalance,
   calculateOrganicMatterBalance,
+  calculatePhosphateBalance,
+  calculatePhosphateBalancesFieldToFarm,
   collectInputForNitrogenBalance,
   collectInputForOrganicMatterBalance,
+  collectInputForPhosphateBalance,
   createFunctionsForFertilizerApplicationFilling,
   createFunctionsForNorms,
-  createFunctionsForNormsForYear,
   type GebruiksnormResult,
   getNitrogenBalanceField,
   getNutrientAdvice,
@@ -15,9 +17,13 @@ import {
   type NitrogenBalanceFieldResultNumeric,
   type NitrogenBalanceNumeric,
   type NormFilling,
+  type NormsYear,
   type NutrientAdvice,
   type OrganicMatterBalanceFieldResultNumeric,
   type OrganicMatterBalanceNumeric,
+  type PhosphateBalance,
+  type PhosphateBalanceFieldResult,
+  type PhosphateFieldInput,
 } from "@nmi-agro/fdm-calculator"
 import {
   type FdmType,
@@ -75,101 +81,23 @@ export async function getFieldNormValues({
   fdm: FdmType
   principal_id: PrincipalId
   b_id: Field["b_id"]
-  calendar: "2025" | "2026"
+  calendar: NormsYear
 }): Promise<FieldNormValues> {
-  if (calendar === "2026") {
-    const functionsForNorms = createFunctionsForNorms("NL", "2026")
-    const normsInput = await functionsForNorms.collectInputForNorms(fdm, principal_id, b_id)
-    const [manure, phosphate, nitrogen, renure] = await Promise.all([
-      (
-        functionsForNorms.calculateNormForManure as (
-          fdm: FdmType,
-          input: typeof normsInput,
-        ) => Promise<GebruiksnormResult>
-      )(fdm, normsInput),
-      (
-        functionsForNorms.calculateNormForPhosphate as (
-          fdm: FdmType,
-          input: typeof normsInput,
-        ) => Promise<GebruiksnormResult>
-      )(fdm, normsInput),
-      (
-        functionsForNorms.calculateNormForNitrogen as (
-          fdm: FdmType,
-          input: typeof normsInput,
-        ) => Promise<GebruiksnormResult>
-      )(fdm, normsInput),
-      (
-        functionsForNorms.calculateNormForRenure as (
-          fdm: FdmType,
-          input: typeof normsInput,
-        ) => Promise<GebruiksnormResult>
-      )(fdm, normsInput),
-    ])
-
-    return { manure, phosphate, nitrogen, renure }
-  }
-
-  const functionsForNorms = createFunctionsForNorms("NL", "2025")
-  const normsInput = await functionsForNorms.collectInputForNorms(fdm, principal_id, b_id)
-  const [manure, phosphate, nitrogen] = await Promise.all([
-    (
-      functionsForNorms.calculateNormForManure as (
-        fdm: FdmType,
-        input: typeof normsInput,
-      ) => Promise<GebruiksnormResult>
-    )(fdm, normsInput),
-    (
-      functionsForNorms.calculateNormForPhosphate as (
-        fdm: FdmType,
-        input: typeof normsInput,
-      ) => Promise<GebruiksnormResult>
-    )(fdm, normsInput),
-    (
-      functionsForNorms.calculateNormForNitrogen as (
-        fdm: FdmType,
-        input: typeof normsInput,
-      ) => Promise<GebruiksnormResult>
-    )(fdm, normsInput),
-  ])
-
-  return { manure, phosphate, nitrogen }
-}
-
-/**
- * Returns the norm values of a field for any supported year. Years without own norms (for
- * example a year that is planned ahead) use the newest norms provisionally; see
- * `createFunctionsForNormsForYear` in fdm-calculator.
- *
- * @param fdm - The FDM instance.
- * @param principal_id - The ID of the principal.
- * @param b_id - The ID of the field.
- * @param year - The year that is calculated.
- * @returns The norm values of the field.
- */
-export async function getFieldNormValuesForYear({
-  fdm,
-  principal_id,
-  b_id,
-  year,
-}: {
-  fdm: FdmType
-  principal_id: PrincipalId
-  b_id: Field["b_id"]
-  year: number
-}): Promise<FieldNormValues> {
-  const functionsForNorms = createFunctionsForNormsForYear("NL", year)
-  const normsInput = await functionsForNorms.collectInputForNorms(fdm, principal_id, b_id)
-  const calculate = (fn: unknown): Promise<GebruiksnormResult> =>
-    (fn as (fdm: FdmType, input: typeof normsInput) => Promise<GebruiksnormResult>)(fdm, normsInput)
+  // The norm functions of a year take the input of that same year; the union of all years
+  // can't express that, so each function is called through this common signature.
+  type NormFunction = (fdm: FdmType, input: object) => Promise<GebruiksnormResult>
+  const functionsForNorms = createFunctionsForNorms("NL", calendar)
+  const normsInput: object = await functionsForNorms.collectInputForNorms(fdm, principal_id, b_id)
+  const calculate = (fn: unknown) => (fn as NormFunction)(fdm, normsInput)
   const [manure, phosphate, nitrogen, renure] = await Promise.all([
     calculate(functionsForNorms.calculateNormForManure),
     calculate(functionsForNorms.calculateNormForPhosphate),
     calculate(functionsForNorms.calculateNormForNitrogen),
     "calculateNormForRenure" in functionsForNorms
       ? calculate(functionsForNorms.calculateNormForRenure)
-      : Promise.resolve(undefined),
+      : undefined,
   ])
+
   return renure ? { manure, phosphate, nitrogen, renure } : { manure, phosphate, nitrogen }
 }
 
@@ -183,41 +111,30 @@ async function getFieldNormFillings({
   fdm: FdmType
   principal_id: PrincipalId
   b_id: Field["b_id"]
-  calendar: "2025" | "2026"
+  calendar: NormsYear
   phosphateNorm: number
 }): Promise<FieldNormFillings> {
-  if (calendar === "2026") {
-    const functionsForFilling = createFunctionsForFertilizerApplicationFilling("NL", "2026")
-    const fillingInput = await functionsForFilling.collectInputForFertilizerApplicationFilling(
+  // See getFieldNormValues: each filling function is called through a common signature.
+  type FillingFunction = (fdm: FdmType, input: object) => Promise<NormFilling>
+  const functionsForFilling = createFunctionsForFertilizerApplicationFilling("NL", calendar)
+  const fillingInput: object =
+    await functionsForFilling.collectInputForFertilizerApplicationFilling(
       fdm,
       principal_id,
       b_id,
       phosphateNorm,
     )
-    const [manure, phosphate, nitrogen, renure] = await Promise.all([
-      functionsForFilling.calculateFertilizerApplicationFillingForManure(fdm, fillingInput),
-      functionsForFilling.calculateFertilizerApplicationFillingForPhosphate(fdm, fillingInput),
-      functionsForFilling.calculateFertilizerApplicationFillingForNitrogen(fdm, fillingInput),
-      functionsForFilling.calculateFertilizerApplicationFillingForRenure(fdm, fillingInput),
-    ])
-
-    return { manure, phosphate, nitrogen, renure }
-  }
-
-  const functionsForFilling = createFunctionsForFertilizerApplicationFilling("NL", "2025")
-  const fillingInput = await functionsForFilling.collectInputForFertilizerApplicationFilling(
-    fdm,
-    principal_id,
-    b_id,
-    phosphateNorm,
-  )
-  const [manure, phosphate, nitrogen] = await Promise.all([
-    functionsForFilling.calculateFertilizerApplicationFillingForManure(fdm, fillingInput),
-    functionsForFilling.calculateFertilizerApplicationFillingForPhosphate(fdm, fillingInput),
-    functionsForFilling.calculateFertilizerApplicationFillingForNitrogen(fdm, fillingInput),
+  const calculate = (fn: unknown) => (fn as FillingFunction)(fdm, fillingInput)
+  const [manure, phosphate, nitrogen, renure] = await Promise.all([
+    calculate(functionsForFilling.calculateFertilizerApplicationFillingForManure),
+    calculate(functionsForFilling.calculateFertilizerApplicationFillingForPhosphate),
+    calculate(functionsForFilling.calculateFertilizerApplicationFillingForNitrogen),
+    "calculateFertilizerApplicationFillingForRenure" in functionsForFilling
+      ? calculate(functionsForFilling.calculateFertilizerApplicationFillingForRenure)
+      : undefined,
   ])
 
-  return { manure, phosphate, nitrogen }
+  return renure ? { manure, phosphate, nitrogen, renure } : { manure, phosphate, nitrogen }
 }
 
 // Get nitrogen balance for a field
@@ -344,6 +261,74 @@ export async function getOrganicMatterBalanceForFarm({
   })
 }
 
+// Get phosphate balance for a field (experimental)
+export async function getPhosphateBalanceForField({
+  fdm,
+  principal_id,
+  b_id_farm,
+  b_id,
+  timeframe,
+}: {
+  fdm: FdmType
+  principal_id: PrincipalId
+  b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"]
+  b_id: Field["b_id"]
+  timeframe: Timeframe
+}): Promise<{
+  fieldResult: PhosphateBalanceFieldResult
+  fieldInput: PhosphateFieldInput
+}> {
+  const input = await collectInputForPhosphateBalance(
+    fdm,
+    principal_id,
+    b_id_farm,
+    timeframe,
+    b_id,
+    { nmiApiKey: getNmiApiKey() },
+  )
+  const { fields } = await calculatePhosphateBalance(fdm, input)
+  if (input.fields.length === 0 || fields.length === 0) {
+    throw new Error(`Field ${b_id} not found for farm ${b_id_farm}`)
+  }
+  return { fieldResult: fields[0], fieldInput: input.fields[0] }
+}
+
+// Get phosphate balance for a farm (experimental)
+export async function getPhosphateBalanceForFarm({
+  fdm,
+  principal_id,
+  b_id_farm,
+  timeframe,
+}: {
+  fdm: FdmType
+  principal_id: PrincipalId
+  b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"]
+  timeframe: Timeframe
+}): Promise<PhosphateBalance> {
+  const input = await collectInputForPhosphateBalance(
+    fdm,
+    principal_id,
+    b_id_farm,
+    timeframe,
+    undefined,
+    { nmiApiKey: getNmiApiKey() },
+  )
+  return calculatePhosphateBalance(fdm, input)
+}
+
+/**
+ * Phosphate balance of a farm that could not be calculated: no fields, with the error message.
+ *
+ * @param errorMessage - Why the farm could not be calculated.
+ * @returns The failed farm result.
+ */
+export function failedPhosphateFarmResult(errorMessage: string): PhosphateBalance {
+  return {
+    ...calculatePhosphateBalancesFieldToFarm([], true, [errorMessage]),
+    errorMessage,
+  }
+}
+
 export async function getNutrientAdviceForField({
   fdm,
   principal_id,
@@ -395,7 +380,7 @@ export async function getNorms({
   fdm: FdmType
   principal_id: PrincipalId
   b_id: Field["b_id"]
-  calendar: "2025" | "2026"
+  calendar: NormsYear
 }) {
   const value = await getFieldNormValues({
     fdm,

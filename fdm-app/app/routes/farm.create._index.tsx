@@ -5,6 +5,7 @@ import {
   addFarm,
   addFertilizer,
   addOrganicCertification,
+  enableAnimalCategoryCatalogue,
   enableCultivationCatalogue,
   enableFertilizerCatalogue,
   enableMeasureCatalogue,
@@ -28,6 +29,7 @@ import { z } from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import {
   isValidKvkNumber,
+  KVK_NUMBER_ERROR,
   KvkLookupButton,
   KvkLookupStatus,
   useKvkLookup,
@@ -35,6 +37,7 @@ import {
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarmCreate } from "~/components/blocks/header/create-farm"
 import { DatePicker } from "~/components/custom/date-picker-v2"
+import { PageContainer } from "~/components/custom/page-container"
 import { Button } from "~/components/ui/button"
 import {
   Card,
@@ -54,7 +57,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select"
-import { SidebarInset } from "~/components/ui/sidebar"
 import { Spinner } from "~/components/ui/spinner"
 import { Textarea } from "~/components/ui/textarea"
 import { isKvkConfigured } from "~/integrations/kvk.server"
@@ -239,7 +241,12 @@ export default function AddFarmPage() {
   })
 
   const lookupKvk = () => {
-    if (kvkNumber) kvkLookup.lookup(kvkNumber)
+    if (!isValidKvkNumber(kvkNumber)) {
+      form.setError("b_businessid_farm", { message: KVK_NUMBER_ERROR }, { shouldFocus: true })
+      return
+    }
+    form.clearErrors("b_businessid_farm")
+    kvkLookup.lookup(kvkNumber ?? "")
   }
 
   const skipKvk = () => {
@@ -276,11 +283,11 @@ export default function AddFarmPage() {
   }, [formSetValue, selectedYear])
 
   return (
-    <SidebarInset>
+    <PageContainer>
       <Header action={undefined} help="bedrijf-aanmaken">
         <HeaderFarmCreate b_name_farm={undefined} />
       </Header>
-      <main className="bg-muted/20 flex-1 overflow-y-auto">
+      <div className="bg-muted/20 flex-1 overflow-y-auto">
         <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 p-4 lg:grid-cols-3 lg:p-8">
           {/* Left Column: Form */}
           <div className="lg:col-span-2">
@@ -315,7 +322,18 @@ export default function AddFarmPage() {
                                   maxLength={8}
                                   autoFocus
                                   className="sm:max-w-48"
+                                  aria-invalid={fieldState.invalid}
                                   {...field}
+                                  onChange={(event) => {
+                                    field.onChange(event)
+                                    // Drop the error of an incomplete number as soon as it is complete
+                                    if (
+                                      fieldState.invalid &&
+                                      isValidKvkNumber(event.target.value)
+                                    ) {
+                                      form.clearErrors("b_businessid_farm")
+                                    }
+                                  }}
                                   onKeyDown={(event) => {
                                     // Enter looks up the KvK number instead of submitting the form
                                     if (event.key === "Enter") {
@@ -326,7 +344,6 @@ export default function AddFarmPage() {
                                 />
                                 <KvkLookupButton
                                   variant="default"
-                                  kvkNumber={field.value}
                                   isLoading={kvkLookup.isLoading}
                                   onLookup={lookupKvk}
                                 />
@@ -740,8 +757,8 @@ export default function AddFarmPage() {
             </div>
           </div>
         </div>
-      </main>
-    </SidebarInset>
+      </div>
+    </PageContainer>
   )
 }
 
@@ -825,6 +842,7 @@ export async function action({ request }: ActionFunctionArgs) {
       enableFertilizerCatalogue(fdm, session.principal_id, b_id_farm, b_id_farm),
       enableCultivationCatalogue(fdm, session.principal_id, b_id_farm, "brp"),
       enableMeasureCatalogue(fdm, session.principal_id, b_id_farm, "bln"),
+      enableAnimalCategoryCatalogue(fdm, session.principal_id, b_id_farm, "rvo"),
     )
 
     await Promise.all(setupPromises)

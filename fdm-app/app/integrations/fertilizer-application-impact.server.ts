@@ -19,6 +19,7 @@ import {
   type Timeframe,
   toKgPerHa,
 } from "@nmi-agro/fdm-core"
+import { ATTR, withSpan } from "@nmi-agro/fdm-otel"
 import type {
   BulkBlockResult,
   BulkFarmNorms,
@@ -31,7 +32,6 @@ import type {
 import { toFriendlyAdviceError } from "~/components/blocks/nutrient-advice/overview-errors"
 import { reportError } from "~/lib/error"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
-import { withTiming } from "~/lib/timing.server"
 import {
   calculateFarmNorms,
   collectFarmNormsContext,
@@ -43,9 +43,6 @@ import { getNmiApiKey } from "./nmi.server"
 
 /** Cap on simultaneous nutrient advice requests, so large selections don't overload the NMI API. */
 const NUTRIENT_ADVICE_CONCURRENCY = 4
-
-/** Name of the PostHog event that records the load times of the blocks. */
-const TIMING_EVENT = "fertilizer_bulk_impact_timing"
 
 type FarmField = Pick<Field, "b_id" | "b_name" | "b_area" | "b_bufferstrip" | "b_centroid">
 
@@ -121,7 +118,22 @@ export function loadBulkCurrentState({
   const { fdm, principal_id, b_id_farm, calendar, timeframe } = context
   const selected = new Set(selectedFieldIds)
   const selectedFields = farmFields.filter((field) => selected.has(field.b_id))
-  const timing = { b_id_farm, field_count: selectedFields.length }
+  /**
+   * Runs one block in a span, so its load time and failure show up in the trace of the request,
+   * and turns its outcome into the result the page shows.
+   */
+  const block = <T>(name: string, fn: () => Promise<T>) =>
+    toBlockResult(() =>
+      withSpan(
+        `fertilizer impact ${name}`,
+        {
+          [ATTR.BLOCK]: name,
+          [ATTR.FARM_ID]: b_id_farm,
+          [ATTR.FIELD_COUNT]: selectedFields.length,
+        },
+        fn,
+      ),
+    )
 
   // Shared input, collected once for all blocks
   const fertilizersPromise = getFertilizers(fdm, principal_id, b_id_farm)
@@ -158,41 +170,31 @@ export function loadBulkCurrentState({
     promise.catch(() => undefined)
   }
 
-  const farmNorms = withTiming(principal_id, TIMING_EVENT, { ...timing, block: "norms" }, () =>
-    toBlockResult(async () => toFarmNorms(calendar, farmFields, await normsPromise, selected)),
+  const farmNorms = block("norms", async () =>
+    toFarmNorms(calendar, farmFields, await normsPromise, selected),
   )
-  const advice = withTiming(principal_id, TIMING_EVENT, { ...timing, block: "advice" }, () =>
-    toBlockResult(() =>
-      loadSelectionAdvice(context, selectedFields, {
-        fertilizersPromise,
-        applicationsPromise,
-      }),
-    ),
-  )
-  const balance = withTiming(principal_id, TIMING_EVENT, { ...timing, block: "balance" }, () =>
-    toBlockResult(async () => {
-      const input = await balanceInputPromise
-      if (!input || input.fields.length === 0) return []
-      return (await calculateNitrogenBalance(fdm, input)).fields
+  const advice = block("advice", () =>
+    loadSelectionAdvice(context, selectedFields, {
+      fertilizersPromise,
+      applicationsPromise,
     }),
   )
-  const previewInput = withTiming(
-    principal_id,
-    TIMING_EVENT,
-    { ...timing, block: "preview_input" },
-    () =>
-      toBlockResult(async () =>
-        buildPreviewInput({
-          timeframe,
-          calendar,
-          selectedFields,
-          fertilizers: await fertilizersPromise,
-          applicationsByField: await applicationsPromise,
-          // Norms and balance report their own failure; the rest of the preview still loads
-          norms: await normsPromise.catch(() => undefined),
-          balanceInput: await balanceInputPromise.catch(() => undefined),
-        }),
-      ),
+  const balance = block("balance", async () => {
+    const input = await balanceInputPromise
+    if (!input || input.fields.length === 0) return []
+    return (await calculateNitrogenBalance(fdm, input)).fields
+  })
+  const previewInput = block("preview_input", async () =>
+    buildPreviewInput({
+      timeframe,
+      calendar,
+      selectedFields,
+      fertilizers: await fertilizersPromise,
+      applicationsByField: await applicationsPromise,
+      // Norms and balance report their own failure; the rest of the preview still loads
+      norms: await normsPromise.catch(() => undefined),
+      balanceInput: await balanceInputPromise.catch(() => undefined),
+    }),
   )
 
   return { farmNorms, advice, balance, previewInput }
@@ -261,47 +263,75 @@ async function loadSelectionAdvice(
     ])
   const nmiApiKey = getNmiApiKey()
 
+  // First the dose and the main cultivation of each field, then the advice of all fields with
+  // a main cultivation, with one cache lookup
   const rows: BulkFieldAdvice[] = []
-  for (const batch of chunk(fields, NUTRIENT_ADVICE_CONCURRENCY)) {
-    const results = await Promise.all(
-      batch.map(async (field): Promise<BulkFieldAdvice> => {
-        const base = {
-          b_id: field.b_id,
-          b_area: field.b_area ?? 0,
-          b_bufferstrip: field.b_bufferstrip ?? false,
-        }
-        try {
-          const doses = calculateDose({
-            applications: applicationsByField.get(field.b_id) ?? [],
-            fertilizers,
-          })
-          const dose = pickNutrients(doses.dose)
-          const cultivations = cultivationsByField.get(field.b_id) ?? []
-          if (cultivations.length === 0) {
-            return { ...base, dose, errorMessage: "Geen gewas geregistreerd voor dit perceel." }
-          }
-          const mainCultivation = getMainCultivation(cultivations, calendar)
-          if (!mainCultivation) {
-            return { ...base, dose, errorMessage: "Geen hoofdteelt bepaald voor dit jaar." }
-          }
-          const advice = await getNutrientAdvice(fdm, {
-            b_lu_catalogue: mainCultivation.b_lu_catalogue,
-            b_centroid: field.b_centroid,
-            currentSoilData: soilDataByField.get(field.b_id) ?? [],
-            nmiApiKey,
-            b_bufferstrip: field.b_bufferstrip,
-          })
-          return {
+  const adviceRequests: {
+    index: number
+    dose: BulkNutrientValues
+    input: Parameters<typeof getNutrientAdvice>[1]
+  }[] = []
+  for (const field of fields) {
+    const base = {
+      b_id: field.b_id,
+      b_area: field.b_area ?? 0,
+      b_bufferstrip: field.b_bufferstrip ?? false,
+    }
+    try {
+      const doses = calculateDose({
+        applications: applicationsByField.get(field.b_id) ?? [],
+        fertilizers,
+      })
+      const dose = pickNutrients(doses.dose)
+      const cultivations = cultivationsByField.get(field.b_id) ?? []
+      if (cultivations.length === 0) {
+        rows.push({ ...base, dose, errorMessage: "Geen gewas geregistreerd voor dit perceel." })
+        continue
+      }
+      const mainCultivation = getMainCultivation(cultivations, calendar)
+      if (!mainCultivation) {
+        rows.push({ ...base, dose, errorMessage: "Geen hoofdteelt bepaald voor dit jaar." })
+        continue
+      }
+      adviceRequests.push({
+        index: rows.length,
+        dose,
+        input: {
+          b_lu_catalogue: mainCultivation.b_lu_catalogue,
+          b_centroid: field.b_centroid,
+          currentSoilData: soilDataByField.get(field.b_id) ?? [],
+          nmiApiKey,
+          b_bufferstrip: field.b_bufferstrip,
+        },
+      })
+      rows.push(base) // Completed below with the advice
+    } catch (error) {
+      rows.push({ ...base, errorMessage: toFriendlyAdviceError(error) })
+    }
+  }
+
+  const advices = await Promise.allSettled(
+    getNutrientAdvice.many(
+      fdm,
+      adviceRequests.map(({ input }) => input),
+      { concurrency: NUTRIENT_ADVICE_CONCURRENCY },
+    ),
+  )
+  for (const [i, { index, dose }] of adviceRequests.entries()) {
+    const result = advices[i]
+    const base = rows[index]
+    rows[index] =
+      result.status === "fulfilled"
+        ? {
             ...base,
             dose,
-            advice: { n: advice.d_n_req, p: advice.d_p_req, k: advice.d_k_req },
+            advice: {
+              n: result.value.d_n_req,
+              p: result.value.d_p_req,
+              k: result.value.d_k_req,
+            },
           }
-        } catch (error) {
-          return { ...base, errorMessage: toFriendlyAdviceError(error) }
-        }
-      }),
-    )
-    rows.push(...results)
+        : { ...base, errorMessage: toFriendlyAdviceError(result.reason) }
   }
   return rows
 }

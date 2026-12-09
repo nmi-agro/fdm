@@ -1,6 +1,6 @@
 {
   "name": "@nmi-agro/fdm-calculator",
-  "version": "0.20.0",
+  "version": "0.22.1",
   "private": false,
   "description": "Calculate various insights based on the Farm Data Model",
   "homepage": "https://github.com/nmi-agro/fdm",
@@ -10,6 +10,10 @@
     "name": "Sven Verweij",
     "email": "37927107+SvenVw@users.noreply.github.com",
     "url": "https://github.com/SvenVw"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nmi-agro/fdm.git"
   },
   "files": [
     "dist"
@@ -51,12 +55,15 @@
     "@nmi-agro/fdm-core": "workspace:^",
     "@nmi-agro/fdm-data": "workspace:^",
     "@terraformer/wkt": "^2.2.2",
-    "@turf/boolean-point-in-polygon": "^7.4.0",
+    "@turf/area": "^7.5.1",
+    "@turf/boolean-point-in-polygon": "^7.5.1",
+    "@turf/helpers": "^7.5.1",
+    "@turf/intersect": "^7.5.1",
     "@types/geojson": "^7946.0.16",
     "date-fns": "^4.4.0",
     "decimal.js": "^10.6.0",
     "geotiff": "^3.0.5",
-    "proj4": "^2.22.0",
+    "proj4": "^2.23.0",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -65,7 +72,7 @@
     "@types/node": "catalog:",
     "@types/terraformer__wkt": "^2.0.3",
     "@vitest/coverage-v8": "catalog:",
-    "postgres": "^4.1.1",
+    "postgres": "^4.2.0",
     "tsdown": "catalog:",
     "typedoc": "catalog:",
     "typedoc-plugin-missing-exports": "catalog:",
@@ -73,7 +80,7 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=26.0.0"
   },
-  "packageManager": "pnpm@12.8.1"
+  "packageManager": "pnpm@12.26.0"
 }

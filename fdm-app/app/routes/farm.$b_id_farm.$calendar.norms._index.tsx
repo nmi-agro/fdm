@@ -18,10 +18,10 @@ import { FarmNorms } from "~/components/blocks/norms/farm-norms"
 import { FieldNorms } from "~/components/blocks/norms/field-norms"
 import { NormsDisclaimer } from "~/components/blocks/norms/norms-disclaimer"
 import { NormsFallback } from "~/components/blocks/norms/skeletons"
+import { PageContainer } from "~/components/custom/page-container"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 import { Separator } from "~/components/ui/separator"
-import { SidebarInset } from "~/components/ui/sidebar"
 import { useAnalytics } from "~/hooks/use-analytics"
 import {
   calculateFarmNorms,
@@ -100,7 +100,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const fields = await getFields(fdm, session.principal_id, b_id_farm, timeframe)
 
     const asyncData = (async () => {
-      // Currently only 2025 and 2026 are supported
+      // Only the years with implemented norms (NORMS_YEARS in fdm-calculator) are supported
       if (!isNormsCalendar(calendar)) {
         return {} as Partial<FarmNormsResult> & { errorMessage?: string | null }
       }
@@ -150,12 +150,12 @@ export default function FarmNormsBlock() {
   }
 
   return (
-    <SidebarInset>
+    <PageContainer>
       <Header action={action}>
         <HeaderFarm b_id_farm={loaderData.b_id_farm} farmOptions={loaderData.farmOptions} />
         <HeaderNorms b_id_farm={loaderData.b_id_farm} />
       </Header>
-      <main>
+      <div>
         <FarmTitle
           help="gebruiksruimte"
           title={"Gebruiksruimte"}
@@ -169,8 +169,8 @@ export default function FarmNormsBlock() {
         >
           <Norms {...loaderData} />
         </Suspense>
-      </main>
-    </SidebarInset>
+      </div>
+    </PageContainer>
   )
 }
 
@@ -274,8 +274,8 @@ function Norms(loaderData: Awaited<ReturnType<typeof loader>>) {
             Helaas, nog geen gebruiksnormen beschikbaar voor {loaderData.calendar}
           </h1>
           <p className="text-muted-foreground text-sm">
-            Op dit moment kunnen we alleen nog de gebruiksnormen voor 2025 en 2026 berekenen en
-            weergeven.
+            Op dit moment kunnen we alleen nog de gebruiksnormen voor 2025 tot en met 2027 berekenen
+            en weergeven.
           </p>
           <NavLink to={`/farm/${loaderData.b_id_farm}/2026/norms`}>
             <Button>Ga naar 2026</Button>

@@ -1,5 +1,37 @@
 # fdm-data
 
+## 0.26.1
+
+### Patch Changes
+
+- [#1030](https://github.com/nmi-agro/fdm/pull/1030) [`6a442ff`](https://github.com/nmi-agro/fdm/commit/6a442fffd0fa5a104a46b7566f5bd53908ddd659) Thanks [@SvenVw](https://github.com/SvenVw)! - The phosphate contents of the BRP cultivations (`b_lu_p_harvestable`, `b_lu_p_residue`, g P₂O₅ / kg DM) are now part of the static BRP catalogue, next to the nitrogen contents. `getCultivationCatalogue("brp")` returns them without an API key or network access, so the catalogue is the same for every install of a package version. "Raapzaad, zomer" (`nl_7123`) gets the phosphate contents of "raapzaad, winter" (`nl_7124`), as no separate values are available.
+
+  The `nmiApiKey` option of `getCultivationCatalogue` and `getCatalogueBrp` is removed.
+
+## 0.26.0
+
+### Minor Changes
+
+- [#993](https://github.com/nmi-agro/fdm/pull/993) [`54cc506`](https://github.com/nmi-agro/fdm/commit/54cc506cc94c368b7d79510ea3a6753a83cbc0fb) Thanks [@SvenVw](https://github.com/SvenVw)! - Add the moves an animal can make between animal categories. Every animal-category catalogue provides its moves next to its list of categories (the RVO catalogue in `catalogues/rvo/`), returned by `getAnimalCategoryTransitionsCatalogue`. `getAnimalCategoryTransitions` combines the moves of all catalogues and lists, per category, the next life stages of the same species and the sexes that can reach them, and `getAnimalCategoryTransitionSexes` returns the sexes for which a move from one category to another is possible. New types: `AnimalCategoryTransition` and `CatalogueAnimalCategoryTransitions`. A move to the same category is always possible; a move back to a younger age group or to another species is not. The exception is a category that includes the young of its animals (such as 600 with newborn kids, 971 with red deer calves or 401 with piglets): those young can move on to their own category, also when its age group is younger than that of the mothers.
+
+  Categories 401 (Fokzeugen incl. biggen tot ca. 25 kg) and 751 (Fokteven, nertsen) now allow both sexes, because they include the piglets of the sows and the males and young of the mink.
+
+## 0.25.0
+
+### Minor Changes
+
+- [#916](https://github.com/nmi-agro/fdm/pull/916) [`971f138`](https://github.com/nmi-agro/fdm/commit/971f138a51fe4a3fa02b77d6c00930a81adf4fd1) Thanks [@SvenVw](https://github.com/SvenVw)! - Export `fertilizerCatalogueNames`, the names of the standard fertilizer catalogues. A fertilizer with another `p_source` is a custom fertilizer of a farm.
+
+- [#736](https://github.com/nmi-agro/fdm/pull/736) [`466047e`](https://github.com/nmi-agro/fdm/commit/466047e621fa28f294124d25b8e8db0549cbbe9a) Thanks [@SvenVw](https://github.com/SvenVw)! - Add the animal category catalogue `getAnimalCategoriesCatalogue`, with the Dutch RVO animal categories as its first dataset (`rvo`), and the feed catalogue `getFeedCatalogue`, with a first dataset (`nmi`) of example feeds derived from the RVO feed types plus some additions. Each feed has a fixed catalogue ID. RVO categories that include animals of both sexes (122, 600, 971 and 981) allow both.
+
+  Add `parseCattleEartag`, which checks a cattle life number (levensnummer) and returns its normalized form and its work number (werknummer). A Dutch life number has 9 digits or 12 digits in the 120… or 130…–133… series, with the work number in the 4 digits before the check digit. The check digit is verified for the 9-digit and the electronic 130…–133… series. Life numbers from other countries are returned as entered.
+
+- [#923](https://github.com/nmi-agro/fdm/pull/923) [`0d3b76d`](https://github.com/nmi-agro/fdm/commit/0d3b76d810ffb925beac26311dc075936f0c9f7f) Thanks [@octavianchiriac-agro](https://github.com/octavianchiriac-agro)! - The BLN measures catalogue now includes the cost indication (`m_effect_costs`), the effect type (`m_effect_type`), the affected score variables (`m_impacts_score`), the applicability conditions (`m_applicability`), the effect sizes (`m_effect_size`) and the IDs of the measure in related schemes (`m_external_ids`, from the `m_id_*` fields). New types `CatalogueMeasureCondition`, `CatalogueMeasureEffectSize` and `CatalogueMeasureImpact` describe the nested fields. Changes in these fields change the hash of a measure, so they are picked up by the next sync.
+
+- [#973](https://github.com/nmi-agro/fdm/pull/973) [`8ca24d1`](https://github.com/nmi-agro/fdm/commit/8ca24d1702ca08556173f8cd341dac837977120c) Thanks [@BoraIneviNMI](https://github.com/BoraIneviNMI)! - Require Node.js 26 or higher (`engines.node` is now `>=26.0.0`) and build for the `node26` target.
+
+- [#878](https://github.com/nmi-agro/fdm/pull/878) [`9c3e86f`](https://github.com/nmi-agro/fdm/commit/9c3e86f0cdbdec414278eaaf1c40a5be010ca6cd) Thanks [@octavianchiriac-agro](https://github.com/octavianchiriac-agro)! - Add `b_lu_p_harvestable` and `b_lu_p_residue` (g P₂O₅ / kg DM) to the cultivation catalogue items. `getCultivationCatalogue("brp", { nmiApiKey })` retrieves these phosphate contents from the NMI API cultivations lookup; without a key they are `null`. Blank values from the NMI API are read as `null`, not as 0, and BRP codes and numeric strings are accepted. The hashes of the catalogue items change because of the new fields.
+
 ## 0.24.0
 
 ### Minor Changes

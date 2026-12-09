@@ -1,4 +1,4 @@
-import { ChatGoogleGenerativeAI } from "@langchain/google-genai"
+import type { ChatGoogle } from "@langchain/google"
 import { createAgent } from "langchain"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createDefaultModel } from "../../models/default"
@@ -27,7 +27,7 @@ vi.mock("../../runners/one-shot", () => ({
 beforeEach(() => {
   vi.resetAllMocks()
 
-  vi.mocked(createDefaultModel).mockReturnValue({} as unknown as ChatGoogleGenerativeAI)
+  vi.mocked(createDefaultModel).mockReturnValue({} as unknown as ChatGoogle)
 
   vi.mocked(createAgent).mockImplementation(
     () => ({ stream: mockStream }) as unknown as ReturnType<typeof createAgent>,
@@ -85,6 +85,11 @@ describe("createTicketTriageAgent", () => {
 
   it("should not throw when apiKey is provided directly", () => {
     expect(() => createTicketTriageAgent("direct-api-key")).not.toThrow()
+  })
+
+  it("should use the lite model without a thinking level", () => {
+    createTicketTriageAgent("direct-api-key")
+    expect(createDefaultModel).toHaveBeenCalledWith("direct-api-key", DEFAULT_MODEL_CODE, null)
   })
 
   it("should throw when createAgent returns a non-agent value", async () => {

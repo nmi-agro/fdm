@@ -2,7 +2,7 @@ import {
   getOrganicMatterBalanceForFarms,
   type OrganicMatterBalanceNumeric,
 } from "@nmi-agro/fdm-calculator"
-import { getFarms, getFields } from "@nmi-agro/fdm-core"
+import { getFarms, getFieldsForFarms } from "@nmi-agro/fdm-core"
 import {
   ArrowDownToLine,
   ArrowRightLeft,
@@ -35,6 +35,7 @@ import { clientConfig } from "~/lib/config"
 import { handleLoaderError, reportError } from "~/lib/error"
 import { getOrganizationFarmGroups, parseFarmIdsParam } from "~/lib/farm-selection.server"
 import { fdm } from "~/lib/fdm.server"
+import { formatBalanceDifference, formatBalanceValue } from "~/lib/format"
 import { FarmSelectDialog } from "../components/blocks/balance/farm-select-dialog"
 
 type Farm = Awaited<ReturnType<typeof getFarms>>[number]
@@ -133,22 +134,22 @@ export async function loader({ request, params, url }: LoaderFunctionArgs): Prom
       const farmIdsSet = new Set(searchParamFarmIds ?? [])
 
       // Compute farms
-      const farmsExtended = await Promise.all(
-        farms.map(async (farm) => {
-          const fields = await getFields(fdm, principal_id, farm.b_id_farm)
-
-          const b_area_farm = fields.reduce(
-            (totalArea, field) => totalArea + (field.b_area ?? 0),
-            0,
-          )
-
-          return {
-            ...farm,
-            hasFields: fields.length > 0,
-            b_area_farm: b_area_farm,
-          }
-        }),
+      const fieldsByFarm = await getFieldsForFarms(
+        fdm,
+        principal_id,
+        farms.map((farm) => farm.b_id_farm),
       )
+      const farmsExtended = farms.map((farm) => {
+        const fields = fieldsByFarm.get(farm.b_id_farm) ?? []
+
+        const b_area_farm = fields.reduce((totalArea, field) => totalArea + (field.b_area ?? 0), 0)
+
+        return {
+          ...farm,
+          hasFields: fields.length > 0,
+          b_area_farm: b_area_farm,
+        }
+      })
 
       // Sort farms by descending area, which will in turn also cause the results to be sorted
       farmsExtended.sort((f1, f2) => f2.b_area_farm - f1.b_area_farm)
@@ -241,7 +242,7 @@ export default function FarmBalanceOrganicMatterOverviewBlock() {
   const location = useLocation()
 
   return (
-    <main className="space-y-4 p-8">
+    <div className="space-y-4 p-8">
       <h2 className="text-2xl font-bold tracking-tight">Organische stof</h2>
       <Suspense
         key={`${loaderData.organization.id},${location.search}`}
@@ -249,7 +250,7 @@ export default function FarmBalanceOrganicMatterOverviewBlock() {
       >
         <OrganizationFarmBalanceOrganicMatterOverview {...loaderData} />
       </Suspense>
-    </main>
+    </div>
   )
 }
 
@@ -299,10 +300,7 @@ function OrganizationFarmBalanceOrganicMatterOverview(loaderData: LoaderData) {
       : undefined
     const delta =
       farmBalance !== undefined && orgAverage !== undefined ? farmBalance - orgAverage : undefined
-    const deltaFormatted =
-      delta !== undefined
-        ? `${delta >= 0 ? "+" : ""}${(Math.round(delta * 10) / 10).toFixed(1)}`
-        : undefined
+    const deltaFormatted = delta !== undefined ? formatBalanceDifference(delta) : undefined
     const deltaClass =
       delta === undefined ? "text-orange-500" : delta < 0 ? "text-red-600" : "text-green-600"
     return (
@@ -332,7 +330,7 @@ function OrganizationFarmBalanceOrganicMatterOverview(loaderData: LoaderData) {
         <div className="ml-auto text-right font-medium">
           {!balanceResult.hasErrors ? (
             <>
-              <span>{balanceResult.balance}</span>
+              <span>{formatBalanceValue(balanceResult.balance)}</span>
               {deltaFormatted !== undefined && (
                 <Tooltip>
                   <TooltipTrigger
@@ -346,7 +344,7 @@ function OrganizationFarmBalanceOrganicMatterOverview(loaderData: LoaderData) {
                     }
                   />
                   <TooltipContent>
-                    {`Verschil t.o.v. het organisatiegemiddelde (${(Math.round((orgAverage ?? 0) * 10) / 10).toFixed(1)} kg OS / ha)`}
+                    {`Verschil t.o.v. het organisatiegemiddelde (${formatBalanceValue(orgAverage ?? 0)} kg OS / ha)`}
                   </TooltipContent>
                 </Tooltip>
               )}
@@ -377,7 +375,7 @@ function OrganizationFarmBalanceOrganicMatterOverview(loaderData: LoaderData) {
           <CardContent>
             <div className="text-2xl font-bold">
               <div className="flex items-center gap-4">
-                <p>{resolvedOrganicMatterBalanceResult.balance}</p>
+                <p>{formatBalanceValue(resolvedOrganicMatterBalanceResult.balance)}</p>
                 {hasErrors ? (
                   <Tooltip>
                     <TooltipTrigger>
@@ -401,7 +399,9 @@ function OrganizationFarmBalanceOrganicMatterOverview(loaderData: LoaderData) {
             <ArrowDownToLine className="text-muted-foreground text-xs" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{resolvedOrganicMatterBalanceResult.supply}</div>
+            <div className="text-2xl font-bold">
+              {formatBalanceValue(resolvedOrganicMatterBalanceResult.supply)}
+            </div>
             <p className="text-muted-foreground text-xs">kg EOS / ha</p>
           </CardContent>
         </Card>
@@ -412,7 +412,7 @@ function OrganizationFarmBalanceOrganicMatterOverview(loaderData: LoaderData) {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {resolvedOrganicMatterBalanceResult.degradation}
+              {formatBalanceValue(resolvedOrganicMatterBalanceResult.degradation)}
             </div>
             <p className="text-muted-foreground text-xs">kg OS / ha</p>
           </CardContent>

@@ -2,6 +2,7 @@ import { NormNotApplicableError } from "@nmi-agro/fdm-calculator"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { FdmApiServices } from "../index"
 import { createFdmApi } from "../index"
+import { NitrogenBalanceFieldResultSchema, NitrogenBalanceSchema } from "../operations/calculations"
 
 // ---------------------------------------------------------------------------
 // Shared test setup
@@ -193,6 +194,20 @@ const mockFieldNitrogenBalance = {
     nitrate: { total: 4.5 },
   },
   target: 20,
+}
+
+const mockFieldNitrousOxide = {
+  total: -0.9,
+  fertilizers: {
+    total: -0.8,
+    mineral: { total: -0.5, applications: [{ id: "app-1", value: -0.5 }] },
+    manure: { total: -0.3, applications: [] },
+    compost: { total: 0, applications: [] },
+    other: { total: 0, applications: [] },
+  },
+  residues: { total: -0.1, cultivations: [{ id: "cult-1", value: -0.1 }] },
+  soil: { total: 0 },
+  co2eq: 374.8,
 }
 
 const mockFieldOrganicMatterBalance = {
@@ -611,6 +626,54 @@ describe("GET /fields/:b_id/calculations/nitrogen-balance", () => {
       { headers: { "x-api-key": "valid-key" } },
     )
     expect(res.status).toBe(400)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Nitrogen balance output schemas
+// ---------------------------------------------------------------------------
+// Other services (such as the MCP server) parse operation results with these schemas, which
+// drops every property the schema does not declare.
+describe("nitrogen balance output schemas", () => {
+  it("keep the N2O emission of a field", () => {
+    const result = {
+      b_id: "field-1",
+      b_area: 5,
+      b_bufferstrip: false,
+      balance: {
+        ...mockFieldNitrogenBalance,
+        emission: { ...mockFieldNitrogenBalance.emission, nitrous_oxide: mockFieldNitrousOxide },
+      },
+    }
+    const parsed = NitrogenBalanceFieldResultSchema.parse(result)
+    expect(parsed.balance?.emission.nitrous_oxide).toEqual(mockFieldNitrousOxide)
+  })
+
+  it("keep the weighted average N2O emission of a farm", () => {
+    const nitrous_oxide = {
+      total: -0.9,
+      fertilizers: { total: -0.8, mineral: -0.5, manure: -0.3, compost: 0, other: 0 },
+      residues: -0.1,
+      soil: 0,
+      co2eq: 374.8,
+    }
+    const emission = {
+      total: -15.4,
+      ammonia: { total: -10, fertilizers: {}, residues: -2 },
+      nitrate: -4.5,
+      nitrous_oxide,
+    }
+    const parsed = NitrogenBalanceSchema.shape.emission.parse(emission)
+    expect(parsed.nitrous_oxide).toEqual(nitrous_oxide)
+  })
+
+  it("reject a field result without the N2O emission", () => {
+    const result = {
+      b_id: "field-1",
+      b_area: 5,
+      balance: mockFieldNitrogenBalance,
+    }
+    expect(NitrogenBalanceFieldResultSchema.safeParse(result).success).toBe(false)
   })
 })
 
@@ -1036,10 +1099,52 @@ describe("Calculations — edge cases", () => {
     expect(getOrganicMatterBalanceField).not.toHaveBeenCalled()
   })
 
-  it("farm norms use the 2026 rules when no year is given", async () => {
+  describe("without a year", () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it("farm and field norms use the current calendar year", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+      vi.setSystemTime(new Date(2027, 5, 15))
+      const { services } = normServices("resolve")
+      const app = makeApp(services)
+
+      const farmRes = await app.request("/farms/farm-1/calculations/norms", { headers })
+      expect(farmRes.status).toBe(200)
+      expect((await farmRes.json()).year).toBe(2027)
+      expect(services.createFunctionsForNorms).toHaveBeenLastCalledWith("NL", "2027")
+
+      const fieldRes = await app.request("/fields/field-1/calculations/norms", { headers })
+      expect(fieldRes.status).toBe(200)
+      expect((await fieldRes.json()).year).toBe(2027)
+      expect(services.createFunctionsForNorms).toHaveBeenLastCalledWith("NL", "2027")
+    })
+
+    it("farm and field norms return 400 when the current year has no norms", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+      vi.setSystemTime(new Date(2030, 5, 15))
+      const { services } = normServices("resolve")
+      const app = makeApp(services)
+      for (const path of [
+        "/farms/farm-1/calculations/norms",
+        "/fields/field-1/calculations/norms",
+      ]) {
+        const res = await app.request(path, { headers })
+        expect(res.status).toBe(400)
+        expect(res.headers.get("content-type")).toContain("application/problem+json")
+        const body = await res.json()
+        expect(body.type).toMatch(/\/problems\/validation-failed$/)
+        expect(body.detail).toContain("2030")
+      }
+      expect(services.createFunctionsForNorms).not.toHaveBeenCalled()
+    })
+  })
+
+  it("farm norms use the 2026 rules for year=2026", async () => {
     const { services } = normServices("resolve")
     const app = makeApp(services)
-    const res = await app.request("/farms/farm-1/calculations/norms", { headers })
+    const res = await app.request("/farms/farm-1/calculations/norms?year=2026", { headers })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
       b_id_farm: "farm-1",
@@ -1056,6 +1161,20 @@ describe("Calculations — edge cases", () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ b_id: "field-1", year: 2026, ...mockFarmNorms })
     expect(services.createFunctionsForNorms).toHaveBeenCalledWith("NL", "2026")
+  })
+
+  it("farm and field norms use the 2027 rules for year=2027", async () => {
+    const { services } = normServices("resolve")
+    const app = makeApp(services)
+    const farmRes = await app.request("/farms/farm-1/calculations/norms?year=2027", { headers })
+    expect(farmRes.status).toBe(200)
+    expect((await farmRes.json()).year).toBe(2027)
+    expect(services.createFunctionsForNorms).toHaveBeenLastCalledWith("NL", "2027")
+
+    const fieldRes = await app.request("/fields/field-1/calculations/norms?year=2027", { headers })
+    expect(fieldRes.status).toBe(200)
+    expect(await fieldRes.json()).toEqual({ b_id: "field-1", year: 2027, ...mockFarmNorms })
+    expect(services.createFunctionsForNorms).toHaveBeenLastCalledWith("NL", "2027")
   })
 
   it("field norms return 404 when the field does not exist", async () => {

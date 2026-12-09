@@ -160,17 +160,17 @@ Farm groups are named, organization-scoped groupings of farms. The API key owner
 
 Calculation endpoints operate on **stored FDM resource identifiers** — they do not accept standalone calculation payloads. They are `GET` requests and share a stricter rate limit of **10 requests per minute per key** (`calc` bucket); the nutrient advice uses the NMI API and counts in the `nmi` bucket instead.
 
-| Method | Path                                                         | Description                                                                |
-| ------ | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `GET`  | `/api/farms/{b_id_farm}/calculations/nitrogen-balance`       | Nitrogen balance of a farm (`start`, `end`, optional `effective_nitrogen`) |
-| `GET`  | `/api/fields/{b_id}/calculations/nitrogen-balance`           | Nitrogen balance of a field                                                |
-| `GET`  | `/api/farms/{b_id_farm}/calculations/organic-matter-balance` | Organic matter balance of a farm (`start`, `end`)                          |
-| `GET`  | `/api/fields/{b_id}/calculations/organic-matter-balance`     | Organic matter balance of a field                                          |
-| `GET`  | `/api/fields/{b_id}/calculations/dose`                       | Nutrient dose applied with fertilizers on a field                          |
-| `GET`  | `/api/farms/{b_id_farm}/calculations/norms`                  | Usage norms per field of a farm (`year`: 2025 or 2026)                     |
-| `GET`  | `/api/fields/{b_id}/calculations/norms`                      | Usage norms of a field                                                     |
-| `GET`  | `/api/farms/{b_id_farm}/calculations/nutrient-advice`        | Nutrient advice, dose and remaining advice per field (`year`)              |
-| `GET`  | `/api/fields/{b_id}/calculations/nutrient-advice`            | Nutrient advice, dose and remaining advice of a field (`year`)             |
+| Method | Path                                                         | Description                                                                                                                         |
+| ------ | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/farms/{b_id_farm}/calculations/nitrogen-balance`       | Nitrogen balance of a farm (`start`, `end`, optional `effective_nitrogen`)                                                          |
+| `GET`  | `/api/fields/{b_id}/calculations/nitrogen-balance`           | Nitrogen balance of a field                                                                                                         |
+| `GET`  | `/api/farms/{b_id_farm}/calculations/organic-matter-balance` | Organic matter balance of a farm (`start`, `end`)                                                                                   |
+| `GET`  | `/api/fields/{b_id}/calculations/organic-matter-balance`     | Organic matter balance of a field                                                                                                   |
+| `GET`  | `/api/fields/{b_id}/calculations/dose`                       | Nutrient dose applied with fertilizers on a field                                                                                   |
+| `GET`  | `/api/farms/{b_id_farm}/calculations/norms`                  | Usage norms per field of a farm (`year`: 2025, 2026 or 2027, default the current year; 2027 is provisional and uses the 2026 rules) |
+| `GET`  | `/api/fields/{b_id}/calculations/norms`                      | Usage norms of a field (`year`: 2025, 2026 or 2027, default the current year; 2027 is provisional and uses the 2026 rules)          |
+| `GET`  | `/api/farms/{b_id_farm}/calculations/nutrient-advice`        | Nutrient advice, dose and remaining advice per field (`year`)                                                                       |
+| `GET`  | `/api/fields/{b_id}/calculations/nutrient-advice`            | Nutrient advice, dose and remaining advice of a field (`year`)                                                                      |
 
 The nutrient advice is for the main cultivation of the year: the cultivation present longest between 15 May and 15 July. A field that cannot be calculated is returned with an `error` code (`no_cultivation`, `no_main_cultivation`, `farm_data_unavailable` or `advice_failed`); the other fields are still calculated. Without an NMI configuration on the server the endpoints return `503`.
 
@@ -188,7 +188,7 @@ Read-only endpoints for indicator scores and the measure options of a field. All
 
 Scores are on the normalized indicator scale (0..1, higher is better).
 
-- **Excluded fields:** buffer strips and nature fields return `200` with `is_excluded: true` and empty `indicators`/`aggregations` (or `data: []`). A farm leaves them out of `fields` and weighting; a farm without eligible fields returns empty `fields` and empty farm aggregates.
+- **Excluded fields:** buffer strips, nature fields and fields without a main cultivation in `year` return `200` with `is_excluded: true` and empty `indicators`/`aggregations` (or `data: []`). `exclusion_reason` says why: `bufferstrip`, `nature` or `no_main_cultivation` (`null` when the field is not excluded). A farm leaves them out of `fields` and weighting; a farm without eligible fields returns empty `fields` and empty farm aggregates.
 - **Farm weighting:** each indicator and aggregation is weighted by the positive area of the eligible fields that have a score for it. Metrics without contributing fields are omitted. If any eligible field cannot be scored, the whole request fails with `503`.
 - **Measure options:** `/measures/catalogue` lists catalogue candidates, not adopted measures. Farm-only entries and sources not enabled for the farm are left out; inapplicable, active, conflicting and non-recommended field-level entries stay visible. `applicability.status` is `applicable`, `not yet applicable`, `inapplicable` or `unknown` (no result; never treated as applicable). `selectable` is a hint; creating the measure with `POST /fields/{b_id}/measures` is validated again.
 - **Predicted impacts:** `predicted_impacts` holds the positive impacts over all indicators, also for options that are not recommended. `recommendation` is `null` unless the option is among the top five applicable, not-yet-adopted, non-conflicting options; `indicator_impacts` then holds the impacts on the weak (non-green) indicators used for ranking, and `aggregate_impact` their sum. Predicted impacts are advice for this field and year, not stored on the measure. The upstream advice service is experimental.

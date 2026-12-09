@@ -29,12 +29,12 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 12.8.1
+          version: 12.26.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: "pnpm"
 
       - name: Install Dependencies
@@ -44,12 +44,29 @@ jobs:
       - name: Publish Snapshot
         if: github.ref == 'refs/heads/development'
         run: |
-          echo "//npm.pkg.github.com/:_authToken=\${NODE_AUTH_TOKEN}" >> .npmrc
-          pnpm changeset version --snapshot
-          pnpm changeset publish --tag development
+          # pnpm does not expand env vars in the repository .npmrc, so write the token to the user config
+          echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
+          # Look up published versions on GitHub Packages, not npmjs (set after install: rvo-connector comes from npmjs)
+          echo "@nmi-agro:registry=https://npm.pkg.github.com" >> ~/.npmrc
+
+          # Without pending changesets there is nothing to release
+          if [ -z "$(find .changeset -maxdepth 1 -name '*.md' ! -name 'README.md' -print -quit)" ]; then
+            echo "No pending changesets, skipping the snapshot release."
+            exit 0
+          fi
+
+          # Version as <next version>-development-<timestamp>
+          pnpm changeset version --snapshot development
+
+          # Build packages
+          pnpm build --filter="!@nmi-agro/fdm-app" --filter="!@nmi-agro/fdm-docs"
+
+          # Publish to GitHub Packages under the 'development' dist-tag, so 'latest' stays stable
+          pnpm changeset publish --tag development --no-git-tag
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.FDM_PACKAGES_TOKEN }}
+          # The job's own token (permissions: packages: write); each package must grant this repository Actions write access
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # Runs MANUALLY on a 'release/*' or 'hotfix/*' branch
       - name: Version Packages
@@ -69,14 +86,20 @@ jobs:
         if: github.ref == 'refs/heads/main'
         shell: bash
         run: |
-          echo "//npm.pkg.github.com/:_authToken=\${NODE_AUTH_TOKEN}" >> .npmrc
+          # pnpm does not expand env vars in the repository .npmrc, so write the token to the user config
+          echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
+          # Look up published versions on GitHub Packages, not npmjs (set after install: rvo-connector comes from npmjs)
+          echo "@nmi-agro:registry=https://npm.pkg.github.com" >> ~/.npmrc
           # Build packages
           pnpm build --filter="!@nmi-agro/fdm-app"
 
           # Publish to GitHub Packages
           pnpm changeset publish
 
-          # Create git tags locally
+          # Create git tags locally. Changesets creates annotated tags, which need a git identity;
+          # without one, git tag fails and changesets still reports the tags as created.
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
           pnpm changeset git-tag
 
           # Push ONLY the new tags to bypass 'main' branch protection rules

@@ -15,8 +15,11 @@ Before making changes, read `AGENTS.md` and the relevant skills under `.claude/s
 
 ## 2. Apply safe updates directly
 
+Only consider versions that satisfy the repository's release-age window (`minimumReleaseAge` in `pnpm-workspace.yaml`, currently 1440 minutes). Ignore anything newer: do not bump to it, do not list it as an update, do not read or cite its changelog, and do not work around the window (no `--ignore-minimum-release-age`, no shortening of `minimumReleaseAge`, no new `minimumReleaseAgeExclude` entries). Packages already in `minimumReleaseAgeExclude` follow that list. Prefer `pnpm update` over hand-picking versions, because pnpm applies the window itself; if `pnpm outdated` shows a newer version than pnpm will install, treat the installed one as the target.
+
 - For all patch/minor bumps: update the version in `pnpm-workspace.yaml`'s `catalog` (for catalog-managed deps) or the package's own `package.json` (for deps not in the catalog), then run `pnpm install`.
 - These should not require code changes beyond the version bump itself, but still run the validation in step 4 and revert/pin back any bump that breaks the build or tests instead of leaving the repo broken.
+- `tsrs` (Oxlint's type-aware backend, root `package.json`) is pinned to an exact version because its prerelease tags compare as text (`tsrs10` sorts before `tsrs9`), so `pnpm update` leaves it alone. Bump it by hand to the newest release inside the release-age window, then check that `pnpm lint` and `pnpm build` still pass.
 
 ## 3. Handle major upgrades
 
@@ -30,6 +33,25 @@ For each **major** version bump:
 2. Identify breaking changes actually relevant to how `fdm` uses it — pay particular attention to: Drizzle ORM/drizzle-kit (schema and migration generation), better-auth (plugin/adapter APIs, used in `fdm-core/src/authentication.ts`), React Router v8 (loaders/actions/routing in `fdm-app`), Vitest/Tailwind/build tooling config, and any TypeScript major-version breaking changes.
 3. If the migration is mechanical and safe (renamed APIs, config keys, codemods available, etc.), perform it directly in this PR: update code, config, and (if needed) generate/adjust Drizzle migrations following the schema-change workflow documented in the `fdm-schema` skill.
 4. If the upgrade requires a decision only a maintainer can make — an ambiguous breaking change, a product/UX trade-off, a security posture change, or a migration too risky to automate safely — **do not apply that specific upgrade**. Leave it at its current version and record it in the "Decisions Needed" section of the PR body (see template below) with your reasoning and a recommendation.
+
+### Decisions already taken
+
+Do not list these again under "Decisions Needed"; mention them in one line under the summary, and revisit only when the stated condition changes:
+
+- `@luma.gl/core` and `@luma.gl/shadertools` stay on v9 (decided 2026-12). Revisit when a stable `@deck.gl/*` 10 and compatible `@developmentseed/deck.gl-*` packages are released.
+
+## 3b. Read the changelogs of minor/patch bumps and adopt small wins
+
+For every patch/minor bump of a dependency that `fdm` uses directly (direct dev dependencies and tooling count; skip only purely transitive bumps), read its changelog between the current and the new version you actually install (not newer, still-maturing releases). Look in the installed package first (`node_modules/<pkg>/CHANGELOG.md`), then in the dependency's own GitHub repository (`CHANGELOG.md`, in-repo release notes, `.changeset/`), using the same access rules as in step 3. Do not guess when a changelog is unreachable: say in the PR which ones you could not read.
+
+This step is mandatory on every run, not optional: do it before opening the PR, never defer it with "changelogs were not read". Most packages do not ship a changelog in `node_modules`, so fetch them from the dependency's GitHub repository through `raw.githubusercontent.com` (for example `vitejs/vite/main/packages/vite/CHANGELOG.md`, `getsentry/sentry-javascript/develop/CHANGELOG.md`, `better-auth/better-auth/main/packages/better-auth/CHANGELOG.md`) and read the sections between the current and the installed version. Cover at least these directly used packages when they changed: `better-auth` and its plugins, `drizzle-orm`/`drizzle-kit`, `postgres`, `hono`, `vite`, `react-router`, `@sentry/*`, `langchain`/`@langchain/*`, `@posthog/*`/`posthog-*`, `maplibre-gl`, `@turf/*` (GitHub releases), `recharts`, `jotai`, `@react-pdf/renderer`. Grep the repository for the APIs a change touches before calling it relevant. Cover every direct dependency that got a bump, not only the list above (derive it from the `package.json`/catalog diff); fan out to subagents per group if needed. When a package has no changelog file, read its GitHub Releases next (`gh api repos/OWNER/REPO/releases/tags/vX.Y.Z --jq .body`; it needs the repo attached with `add_repo`, and unattached repos answer 403). If releases are unreachable too, fall back to the tag history: `git clone --bare --filter=blob:none https://github.com/OWNER/REPO /tmp/REPO.git` (run it from `/`, after `add_repo` read access) and `git -C /tmp/REPO.git log --no-merges --format=%s vOLD..vNEW` (clone into `/tmp/REPO.git`, so every history command can use `git -C` or `--git-dir`), plus `git -C /tmp/REPO.git diff` of the commits that look security- or behavior-related. A tag-history read counts as read; say that it was commit messages only. Only if all of these fail, say the changelog could not be read. In the PR, list which changelogs you read, how (file, release notes or commit log), and which you could not.
+
+Look for new, non-breaking features or fixes that could improve `fdm` (new APIs, performance or reliability improvements, deprecations that touch code in this repo). Then:
+
+- If the improvement is **straightforward and small** (a few lines in one or two files, no behavior or product decision, no new configuration or personal-data handling, no new dependency), implement it, with a test when the code is covered by tests, and add a short note in the PR under "Suggestions & Opportunities" saying it was applied.
+- Otherwise do **not** implement it; list it under "Suggestions & Opportunities" with the package, version and what it would improve.
+
+Commit rules for the whole run: the plain version bumps go in one commit (`chore: weekly dependency update (patch/minor)`). Every other change gets its **own commit**: each major upgrade with its migration, and each adopted improvement from this step. Name each commit after the dependency and the change, so a maintainer can revert one without the others.
 
 ## 4. Validate
 
@@ -73,7 +95,7 @@ For each major upgrade that was intentionally _not_ applied:
 
 ## Suggestions & Opportunities
 
-Bullet list of new features/APIs unlocked by this week's updates that could be worth adopting (e.g. new Drizzle features, React Router APIs, performance improvements), or follow-up cleanup/deprecation work suggested by the changelogs you read. Keep this grounded in what you actually saw in the changelogs — do not speculate.
+Bullet list of new features/APIs unlocked by this week's updates (major, minor and patch) that could be worth adopting (e.g. new Drizzle features, React Router APIs, performance improvements), or follow-up cleanup/deprecation work suggested by the changelogs you read. Mark the ones you already implemented in their own commit (step 3b) as "applied", and name the changelogs you could not read. Keep this grounded in what you actually saw in the changelogs — do not speculate.
 
 ## Validation
 

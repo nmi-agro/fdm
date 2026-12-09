@@ -60,6 +60,14 @@ export async function aggregateCultivationCatalogueInfoBrpInternal(
  * `CatalogueCultivation` array, and performs validation on the `b_lu_harvestable`
  * property of each cultivation item.
  *
+ * The nitrogen and phosphate contents of the harvestable product and the crop residue
+ * (`b_lu_n_harvestable`, `b_lu_n_residue`, g N / kg DM; `b_lu_p_harvestable`, `b_lu_p_residue`,
+ * g P2O5 / kg DM) come from `brp.json`. A phosphate content is `null` when it is not known.
+ * "Raapzaad, zomer" (`nl_7123`) has no separate phosphate contents and uses those of
+ * "raapzaad, winter" (`nl_7124`).
+ *
+ * @param buildingContext - Shared settings for building the catalogue, such as the allowed availability years.
+ * @param aggregatedInfo - Information aggregated over all catalogues, such as the range of availability years.
  * @returns An array of cultivation catalogue entries conforming to the `CatalogueCultivation` type.
  * @throws {Error} Throws an error if an invalid value is found for `b_lu_harvestable` in the JSON data.
  */
@@ -153,6 +161,8 @@ export async function getCatalogueBrp(
       b_lu_eom_residue: cultivation.b_lu_eom_residue,
       b_lu_n_harvestable: cultivation.b_lu_n_harvestable,
       b_lu_n_residue: cultivation.b_lu_n_residue,
+      b_lu_p_harvestable: cultivation.b_lu_p_harvestable,
+      b_lu_p_residue: cultivation.b_lu_p_residue,
       b_n_fixation: cultivation.b_n_fixation,
       b_lu_rest_oravib: cultivation.b_lu_rest_oravib,
       b_lu_variety_options:

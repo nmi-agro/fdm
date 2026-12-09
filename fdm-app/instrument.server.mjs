@@ -1,10 +1,23 @@
+import { initTelemetry } from "@nmi-agro/fdm-otel"
 import { nodeProfilingIntegration } from "@sentry/profiling-node"
 import * as Sentry from "@sentry/react-router"
+
+// The container starts with `node ./server.js`, so `npm_package_version` is only set when the
+// app runs through pnpm. Deploys set SENTRY_RELEASE to the release the sourcemaps belong to.
+const release = process.env.SENTRY_RELEASE || process.env.npm_package_version
+
+// OpenTelemetry tracing and metrics; does nothing unless an OTLP endpoint is set
+// (OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, OTEL_EXPORTER_OTLP_METRICS_ENDPOINT or OTEL_EXPORTER_OTLP_ENDPOINT)
+const telemetry = initTelemetry({ serviceName: "fdm-app", serviceVersion: release })
 
 if (process.env.PUBLIC_SENTRY_DSN) {
   Sentry.init({
     dsn: process.env.PUBLIC_SENTRY_DSN,
-    integrations: [nodeProfilingIntegration()],
+    // With OpenTelemetry tracing on, errors are linked to the active OpenTelemetry trace
+    integrations: [
+      nodeProfilingIntegration(),
+      ...(telemetry?.tracing ? [Sentry.openTelemetryIntegration()] : []),
+    ],
     tracesSampleRate: Number(process.env.PUBLIC_SENTRY_TRACE_SAMPLE_RATE ?? 1),
     profileSessionSampleRate: Number(process.env.PUBLIC_SENTRY_PROFILE_SAMPLE_RATE ?? 1),
     profileLifecycle: "trace",
@@ -27,7 +40,7 @@ if (process.env.PUBLIC_SENTRY_DSN) {
       return event
     },
     environment: process.env.NODE_ENV ?? "development",
-    release: process.env.npm_package_version,
+    release,
     dataCollection: {
       userInfo: true,
       cookies: true,
@@ -43,7 +56,7 @@ if (process.env.PUBLIC_SENTRY_DSN) {
     },
   })
   console.log(
-    `[Sentry] Server SDK initialized (release: ${process.env.npm_package_version}, env: ${process.env.NODE_ENV ?? "development"})`,
+    `[Sentry] Server SDK initialized (release: ${release}, env: ${process.env.NODE_ENV ?? "development"})`,
   )
 } else {
   console.warn("[Sentry] PUBLIC_SENTRY_DSN is not set — server-side error reporting is disabled")

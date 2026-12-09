@@ -21,7 +21,13 @@ import { RemixFormProvider, useRemixForm } from "remix-hook-form"
 import { dataWithSuccess } from "remix-toast"
 import validator from "validator"
 import { z } from "zod"
-import { KvkLookupButton, KvkLookupStatus, useKvkLookup } from "~/components/blocks/farm/kvk-lookup"
+import {
+  isValidKvkNumber,
+  KVK_NUMBER_ERROR,
+  KvkLookupButton,
+  KvkLookupStatus,
+  useKvkLookup,
+} from "~/components/blocks/farm/kvk-lookup"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -214,15 +220,37 @@ export default function FarmSettingsPropertiesBlock() {
                             inputMode="numeric"
                             maxLength={8}
                             {...field}
+                            onChange={(event) => {
+                              field.onChange(event)
+                              // Drop the error of an incomplete number as soon as it is complete
+                              if (fieldState.invalid && isValidKvkNumber(event.target.value)) {
+                                form.clearErrors("b_businessid_farm")
+                              }
+                            }}
                             disabled={loaderData.farmVerification.isVerified}
                           />
                         </FieldContent>
                         {loaderData.isKvkConfigured && loaderData.farmWritePermission && (
                           <KvkLookupButton
                             variant="outline"
-                            kvkNumber={field.value}
+                            // A locked number can't be corrected here, so a click could only show an error
+                            disabled={
+                              loaderData.farmVerification.isVerified &&
+                              !isValidKvkNumber(field.value)
+                            }
                             isLoading={kvkLookup.isLoading}
-                            onLookup={() => kvkLookup.lookup(field.value)}
+                            onLookup={() => {
+                              if (!isValidKvkNumber(field.value)) {
+                                form.setError(
+                                  "b_businessid_farm",
+                                  { message: KVK_NUMBER_ERROR },
+                                  { shouldFocus: true },
+                                )
+                                return
+                              }
+                              form.clearErrors("b_businessid_farm")
+                              kvkLookup.lookup(field.value)
+                            }}
                           />
                         )}
                       </div>

@@ -19,6 +19,7 @@ import { Checkbox } from "~/components/ui/checkbox"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
@@ -66,14 +67,14 @@ export function buildColumns(
           checked={table.getIsAllRowsSelected()}
           indeterminate={table.getIsSomeRowsSelected()}
           onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-          aria-label="Select all"
+          aria-label="Selecteer alle percelen"
         />
       ),
       cell: ({ row }) => (
         <Checkbox
           checked={row.getIsSelected()}
           onCheckedChange={(value) => row.toggleSelected(!!value)}
-          aria-label="Select row"
+          aria-label="Selecteer deze rij"
         />
       ),
       enableSorting: false,
@@ -298,42 +299,35 @@ export function buildColumns(
             <DropdownMenuTrigger
               render={
                 <Button variant="ghost" className="h-8 w-8 p-0">
-                  <span className="sr-only">Open menu</span>
+                  <span className="sr-only">Menu openen</span>
                   <MoreHorizontal />
                 </Button>
               }
             />
             <DropdownMenuContent align="end">
-              {/* <DropdownMenuLabel>Acties</DropdownMenuLabel>
-                          <DropdownMenuItem
-                              onClick={() =>
-                                  navigator.clipboard.writeText(field.b_id)
-                              }
-                          >
-                              Kopieer perceel id
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator /> */}
-              <DropdownMenuLabel>Gegevens</DropdownMenuLabel>
-              <DropdownMenuItem>
-                <NavLink to={`./${field.b_id}`}>Overzicht</NavLink>
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <NavLink to={`./${field.b_id}/cultivation`}>Gewassen</NavLink>
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <NavLink to={`./${field.b_id}/fertilizer`}>Bemesting</NavLink>
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <NavLink to={`./${field.b_id}/soil`}>Bodem</NavLink>
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <NavLink to={`./${field.b_id}/atlas`}>Kaart</NavLink>
-              </DropdownMenuItem>
-              {field.has_write_permission && (
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Gegevens</DropdownMenuLabel>
                 <DropdownMenuItem>
-                  <NavLink to={`./${field.b_id}/delete`}>Verwijderen</NavLink>
+                  <NavLink to={`./${field.b_id}`}>Overzicht</NavLink>
                 </DropdownMenuItem>
-              )}
+                <DropdownMenuItem>
+                  <NavLink to={`./${field.b_id}/cultivation`}>Gewassen</NavLink>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <NavLink to={`./${field.b_id}/fertilizer`}>Bemesting</NavLink>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <NavLink to={`./${field.b_id}/soil`}>Bodem</NavLink>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <NavLink to={`./${field.b_id}/atlas`}>Kaart</NavLink>
+                </DropdownMenuItem>
+                {field.has_write_permission && (
+                  <DropdownMenuItem>
+                    <NavLink to={`./${field.b_id}/delete`}>Verwijderen</NavLink>
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         )

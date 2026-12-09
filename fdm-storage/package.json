@@ -1,6 +1,6 @@
 {
   "name": "@nmi-agro/fdm-storage",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": false,
   "description": "File storage for FDM: a storage interface with a Google Cloud Storage implementation and upload validation",
   "homepage": "https://svenvw.github.io/fdm/",
@@ -45,7 +45,7 @@
   },
   "dependencies": {
     "@file-type/xml": "^1.2.0",
-    "@google-cloud/storage": "^8.4.0",
+    "@google-cloud/storage": "^9.0.0",
     "file-type": "^22.3.0"
   },
   "devDependencies": {
@@ -58,7 +58,7 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=26.0.0"
   },
-  "packageManager": "pnpm@12.8.1"
+  "packageManager": "pnpm@12.26.0"
 }

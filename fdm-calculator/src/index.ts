@@ -21,6 +21,8 @@ export type {
   NitrogenEmissionAmmoniaFertilizersNumeric,
   NitrogenEmissionAmmoniaNumeric,
   NitrogenEmissionAmmoniaResiduesNumeric,
+  NitrogenEmissionNitrousOxideFarmNumeric,
+  NitrogenEmissionNitrousOxideNumeric,
   NitrogenEmissionNumeric,
   NitrogenRemovalHarvestsNumeric,
   NitrogenRemovalNumeric,
@@ -52,6 +54,46 @@ export type {
   OrganicMatterSupplyNumeric,
   OrganicMatterSupplyResiduesNumeric,
 } from "./balance/organic-matter/types"
+export {
+  calculatePhosphateBalance,
+  calculatePhosphateBalanceField,
+  calculatePhosphateBalanceForFarms,
+  calculatePhosphateBalancesFieldToFarm,
+  getPhosphateBalanceField,
+  getPhosphateFieldExclusion,
+} from "./balance/phosphate/index"
+export {
+  collectInputForPhosphateBalance,
+  collectInputForPhosphateBalanceForFarms,
+} from "./balance/phosphate/input"
+export type { PhosphateInputOptions } from "./balance/phosphate/input"
+export {
+  assessPhosphateStatus,
+  PHOSPHATE_STATUS_RULES,
+  PHOSPHATE_VERDICT_ORDER,
+} from "./balance/phosphate/status"
+export type {
+  PhosphateBalance,
+  PhosphateBalanceField,
+  PhosphateBalanceFieldInput,
+  PhosphateBalanceFieldResult,
+  PhosphateBalanceHistoryYear,
+  PhosphateBalanceInput,
+  PhosphateFieldInput,
+  PhosphateFrame,
+  PhosphateLeaching,
+  PhosphateLongTermBalance,
+  PhosphateProjection,
+  PhosphateSaturation,
+  PhosphateSaturationSource,
+  PhosphateSaturationThreshold,
+  PhosphateStatus,
+  PhosphateSupplyDeposition,
+  PhosphateSupplyMineralization,
+  PhosphateVerdict,
+  ValueWithRange,
+  YearsClass,
+} from "./balance/phosphate/types"
 export type { CropPlanFractions, CultivationForCropPlan } from "./bcs/crop-plan"
 export { deriveCropPlanFractions } from "./bcs/crop-plan"
 export type {
@@ -83,10 +125,13 @@ export {
   getFieldMeasureOptions,
   getYearTimeframe,
   collectInputForBln3MeasureApplicability,
+  collectInputForBln3MeasureApplicabilityForFarm,
   collectInputForBln3Score,
+  collectInputForBln3ScoreForFarm,
   getBln3MeasureAdvice,
   getBln3MeasureApplicability,
   getBln3Score,
+  getBln3Scores,
   requestBln3MeasureAdvice,
   requestBln3MeasureApplicability,
   requestBln3Score,
@@ -109,7 +154,11 @@ export type {
 } from "./bln3/types"
 export { IndicatorsUnavailableError } from "./bln3/errors"
 export * from "./bln3/postprocessing"
-export { getNitrogenBalanceForFarms, getOrganicMatterBalanceForFarms } from "./balance/farms"
+export {
+  getNitrogenBalanceForFarms,
+  getOrganicMatterBalanceForFarms,
+  getPhosphateBalanceForFarms,
+} from "./balance/farms"
 export { combineFarmMeasureSummaries, getFarmMeasureSummary } from "./bln3/farm-measures"
 export type {
   CombinedMeasureSummary,
@@ -181,42 +230,26 @@ export {
   createUncachedFunctionsForFertilizerApplicationFilling,
 } from "./norms"
 export type {
-  FillingFunctionsForYear,
-  NormsFunctionsForYear,
-  NormsYear,
-  NormsYearFdmCoreOperations,
-  NormsYearResolution,
-  UncachedFillingFunctionsForYear,
-} from "./norms/years"
-export {
-  createFunctionsForFertilizerApplicationFillingForYear,
-  createFunctionsForNormsForYear,
-  createUncachedFunctionsForFertilizerApplicationFillingForYear,
-  LATEST_NORMS_YEAR,
-  NORMS_YEARS,
-  resolveNormsYear,
-} from "./norms/years"
-export type {
   AggregatedNormFillingsToFarmLevel,
   AggregatedNormsToFarmLevel,
   InputAggregateNormFillingsToFarmLevel,
   InputAggregateNormsToFarmLevel,
 } from "./norms/farm"
 export { aggregateNormFillingsToFarmLevel, aggregateNormsToFarmLevel } from "./norms/farm"
+export type { NormGroup, NormGroupResult } from "./norms/fields"
+export { calculateNormFillingsForFields, calculateNormsForFields } from "./norms/fields"
 export type {
   FertilizerApplicationFillingInputByYear,
   FertilizerApplicationFillings,
 } from "./norms/filling"
 export { calculateFertilizerApplicationFillingsWithRegion } from "./norms/filling"
+export type { NormsYear } from "./norms/years"
+export { isNormsYear, NORMS_YEARS } from "./norms/years"
 export {
   isFieldInGWGBGebied,
   isFieldInNatura2000Gebied,
 } from "./norms/nl/2025/value/dierlijke-mest-gebruiksnorm"
 export { getRegion, isFieldInNVGebied } from "./norms/nl/2025/value/stikstofgebruiksnorm"
-export {
-  calculateVanggewasWinterteeltKorting,
-  isVanggewas,
-} from "./norms/nl/2025/value/vanggewas-winterteelt"
 export type { NL2025NormsInput, RegionKey } from "./norms/nl/2025/value/types"
 export type { GebruiksnormResult, NormFilling } from "./norms/nl/types"
 export { getNutrientAdvice, requestNutrientAdvice } from "./nutrient-advice"
@@ -238,6 +271,7 @@ export type {
 export {
   getCultivationSuggestion,
   getCultivationSuggestionResult,
+  getCultivationSuggestionResultsForFarm,
 } from "./other/cultivation-suggestion"
 export type {
   CultivationSuggestion,
@@ -250,6 +284,8 @@ export type {
   NutrientDoseAndAdvice,
 } from "./nutrient-advice/aggregate"
 export { aggregateNutrientAdviceToFarmLevel } from "./nutrient-advice/aggregate"
+export { classifyYieldClass, selectCutAdviceForYield } from "./nutrient-advice/cuts"
+export type { CutAdviceForYield, GrasslandCut } from "./nutrient-advice/cuts"
 export type {
   NutrientAdvice,
   NutrientAdviceCut,
@@ -285,5 +321,47 @@ export type { WaterSupplyBySomParams } from "./other/water-supply-by-som"
 export { calculateWaterSupplyBySom } from "./other/water-supply-by-som"
 export type { CompleteHoofdteeltCultivation, CultivationForHoofdteelt } from "./shared/hoofdteelt"
 export { findHoofdteelt, GROENE_BRAAK } from "./shared/hoofdteelt"
+export {
+  GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY,
+  GRAZING_HOURS_PER_KG_DM_MIN,
+  GROWTH_DURING_GRAZING_KG_DM_HA_DAY,
+  INSCHAREN_DRY_MATTER_TARGET_KG_HA,
+  NNW_DAY_AND_NIGHT_HOURS,
+  NNW_PLOT_AREA_HA_PER_COW,
+  NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM,
+  STOCKING_DENSITY_BENCHMARKS,
+  SWARD_HEIGHT_CM,
+  UITSCHAREN_SUPPLEMENTATION_SIGNAL_CM,
+  WEIDEMELK_CATEGORY_CODE,
+  WEIDEMELK_MIN_HOURS_PER_DAY,
+  WEIDEMELK_TARGET_DAYS,
+  GRAZING_SYSTEMS,
+  calculateGrazingAllocationArea,
+  calculateGrazingMetrics,
+  calculatePlatformArea,
+  calculateRestBeforeUses,
+  estimateGrassIntake,
+  zonesOverlap,
+} from "./grazing/index"
+export type {
+  FieldInput as GrazingFieldInput,
+  FieldUse as GrazingFieldUse,
+  FieldUseRest as GrazingFieldUseRest,
+  GrassGrowthSeason,
+  GrassIntakeInput,
+  GrassIntakeResult,
+  GrazingAllocationInput,
+  GrazingAllocationResult,
+  GrazingInput as GrazingRecordInput,
+  GrazingMetricsInput,
+  GrazingMetricsResult,
+  GrazingSystemKey,
+  PlatformAreaInput,
+  HarvestInput as GrazingHarvestInput,
+  HerdInput as GrazingHerdInput,
+  MonthlyDistributionEntry as GrazingMonthlyDistributionEntry,
+  RestPeriodDetail as GrazingRestPeriodDetail,
+} from "./grazing/index"
+export * from "./livestock-units/index"
 export type { FieldExclusionReason } from "./shared/field-exclusion"
 export { getFieldExclusionReason, LANDSCAPE_ELEMENT_BRP_CODES } from "./shared/field-exclusion"

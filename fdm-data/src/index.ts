@@ -11,6 +11,26 @@
  * @packageDocumentation
  */
 
+export { getAnimalCategoriesCatalogue } from "./animal-categories"
+export type {
+  AnimalCategorySex,
+  AnimalCategorySpecies,
+  AnimalCategoryTransition,
+  CatalogueAnimalCategorySource,
+  CatalogueAnimalCategories,
+  CatalogueAnimalCategory,
+  CatalogueAnimalCategoryItem,
+  CatalogueAnimalCategoryName,
+  CatalogueAnimalCategoryTransitions,
+} from "./animal-categories/d"
+export { hashAnimalCategory } from "./animal-categories/hash"
+export {
+  getAnimalCategoryTransitions,
+  getAnimalCategoryTransitionsCatalogue,
+  getAnimalCategoryTransitionSexes,
+} from "./animal-categories/transitions"
+export { parseCattleEartag } from "./animal-identification/cattle-eartag"
+export type { CattleEartagResult } from "./animal-identification/cattle-eartag"
 export { getCultivationCatalogue, getLastCultivationAvailabilityYear } from "./cultivations"
 export type {
   CatalogueCultivation,
@@ -26,6 +46,16 @@ export type {
   CatalogueFertilizerName,
 } from "./fertilizers/d"
 export { hashFertilizer } from "./fertilizers/hash"
+export { feedTypeOptions, getFeedCatalogue } from "./feed"
+export type { CatalogueFeed, CatalogueFeedItem, CatalogueFeedName } from "./feed/d"
+export { hashFeed } from "./feed/hash"
 export { getMeasuresCatalogue } from "./measures"
-export type { CatalogueMeasure, CatalogueMeasureItem, CatalogueMeasureName } from "./measures/d"
+export type {
+  CatalogueMeasure,
+  CatalogueMeasureCondition,
+  CatalogueMeasureEffectSize,
+  CatalogueMeasureImpact,
+  CatalogueMeasureItem,
+  CatalogueMeasureName,
+} from "./measures/d"
 export { hashMeasure } from "./measures/hash"

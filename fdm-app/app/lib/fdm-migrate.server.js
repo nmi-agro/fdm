@@ -51,6 +51,9 @@ async function main() {
       schema: schema,
     })
     const nmiApiKey = process.env.NMI_API_KEY
+    if (!nmiApiKey) {
+      console.warn("NMI_API_KEY is not set: the BLN3 measures catalogue is not synchronised ⚠️")
+    }
     await syncCatalogues(fdm, { nmiApiKey })
     console.log("Sync completed ✅")
   } catch (error) {

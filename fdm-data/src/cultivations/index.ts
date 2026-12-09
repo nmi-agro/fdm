@@ -73,10 +73,11 @@ export async function aggregateCultivationCatalogueInfo(
  * This function acts as a dispatcher, selecting and returning the appropriate
  * cultivation catalogue based on the provided `catalogueName`.
  *
+ * The catalogue is built from static data in this package, so it needs no network access and is
+ * the same for every install of a package version.
+ *
  * @param catalogueName - The name of the desired cultivation catalogue.
  *                        Currently supported names are: "brp".
- * @returns An array of `CatalogueCultivationItem` objects representing the
- *          requested cultivation catalogue.
  * @returns A Promise that resolves to an array of `CatalogueCultivationItem` objects.
  * @throws {Error} Throws an error if the provided `catalogueName` is not
  *                 recognized or supported.
@@ -84,7 +85,6 @@ export async function aggregateCultivationCatalogueInfo(
  * @example
  * ```typescript
  * const brpCatalogue = await getCultivationCatalogue("brp");
- * console.log(brpCatalogue);
  * ```
  */
 export async function getCultivationCatalogue(

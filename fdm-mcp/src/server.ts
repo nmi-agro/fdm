@@ -10,8 +10,17 @@
  *                              omit to allow only localhost. Clients without an Origin header
  *                              (desktop apps, CLIs, servers) are always allowed.
  *   NMI_API_KEY              — NMI API key for indicators, measure options and nutrient advice
- *   PUBLIC_POSTHOG_KEY, PUBLIC_POSTHOG_HOST — PostHog MCP analytics; omit the key to disable it
+ *   POSTHOG_PROJECT_TOKEN, POSTHOG_HOST — PostHog MCP analytics; omit the token to disable it.
+ *                              The host defaults to https://eu.i.posthog.com
+ *   PUBLIC_POSTHOG_KEY, PUBLIC_POSTHOG_HOST — legacy aliases for the PostHog variables
  *   PUBLIC_SENTRY_DSN        — Sentry DSN; omit to disable error reporting
+ *   OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, OTEL_EXPORTER_OTLP_TRACES_HEADERS
+ *                            — OpenTelemetry tracing over OTLP/HTTP; omit the endpoint to disable it.
+ *                              OTEL_SERVICE_NAME (default fdm-mcp) and OTEL_TRACES_SAMPLER_ARG are read too
+ *   OTEL_EXPORTER_OTLP_METRICS_ENDPOINT, OTEL_EXPORTER_OTLP_METRICS_HEADERS
+ *                            — OpenTelemetry metrics over OTLP/HTTP; omit the endpoint to disable them.
+ *                              OTEL_METRIC_EXPORT_INTERVAL (ms, default 60000) is read too.
+ *                              OTEL_EXPORTER_OTLP_ENDPOINT and _HEADERS set both signals at once
  *   SENTRY_RELEASE           — release tag for Sentry and PostHog (defaults to npm_package_version)
  *   PORT                     — HTTP port (default: 6174)
  */
@@ -19,6 +28,7 @@
 import "../instrument.server.mjs"
 import { serve } from "@hono/node-server"
 import { createFdmAuth, createFdmServer } from "@nmi-agro/fdm-core"
+import { shutdownTelemetry } from "@nmi-agro/fdm-otel"
 import { PostHog } from "@posthog/mcp"
 import { createFdmMcp } from "./index"
 
@@ -45,13 +55,14 @@ const allowedOrigins = (process.env.FDM_MCP_ALLOWED_ORIGINS ?? "")
   .map((origin) => origin.trim())
   .filter(Boolean)
 
-const posthog = process.env.PUBLIC_POSTHOG_KEY
-  ? new PostHog(process.env.PUBLIC_POSTHOG_KEY, {
-      host: process.env.PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com",
-    })
-  : undefined
+// An empty value counts as unset, so a forwarded but empty new name doesn't hide the old one
+const posthogToken = process.env.POSTHOG_PROJECT_TOKEN || process.env.PUBLIC_POSTHOG_KEY
+// Analytics stay in the EU region unless a host is set
+const posthogHost =
+  process.env.POSTHOG_HOST || process.env.PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com"
+const posthog = posthogToken ? new PostHog(posthogToken, { host: posthogHost }) : undefined
 if (!posthog) {
-  console.warn("[fdm-mcp] PUBLIC_POSTHOG_KEY is not set — MCP analytics are disabled")
+  console.warn("[fdm-mcp] POSTHOG_PROJECT_TOKEN is not set — MCP analytics are disabled")
 }
 
 // The name assistants show for this server, for example "MINAS2". An empty value counts as unset.
@@ -83,13 +94,14 @@ const SHUTDOWN_TIMEOUT_MS = 10_000
 
 /**
  * Stops accepting requests, waits until the running requests have finished (at most
- * {@link SHUTDOWN_TIMEOUT_MS}), sends queued analytics events and then exits.
+ * {@link SHUTDOWN_TIMEOUT_MS}), sends queued analytics events and spans and then exits.
  */
 process.on("SIGTERM", async () => {
   await new Promise<void>((resolve) => {
     setTimeout(resolve, SHUTDOWN_TIMEOUT_MS).unref()
     server.close(() => resolve())
   })
-  await posthog?.shutdown()
+  // A sink that cannot be reached must not keep the process from exiting
+  await Promise.allSettled([posthog?.shutdown(), shutdownTelemetry()])
   process.exit(0)
 })

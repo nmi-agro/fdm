@@ -1,13 +1,10 @@
 import { Document, Image, Link, Page, Text, View } from "@react-pdf/renderer"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
-import {
-  getApplicationAmountTotalUnitLabel,
-  getApplicationAmountUnitLabel,
-} from "../units"
 import type { FertilizerPlanData } from "../types"
 import { PdfCard } from "../../pdf/PdfCard"
 import { PdfTable, PdfTableCell, PdfTableHeader, PdfTableRow } from "../../pdf/PdfTable"
+import { getApplicationAmountTotalUnitLabel, getApplicationAmountUnitLabel } from "../units"
 import { pdfStyles } from "./styles"
 
 const Footer = ({
@@ -497,11 +494,6 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
           <View style={{ width: "50%", paddingRight: 5 }}>
             <SectionHeader>Gebruiksruimte (gepland / ruimte)</SectionHeader>
             <PdfCard style={{ padding: 8 }}>
-              {data.normsProvisional ? (
-                <Text style={{ fontSize: 7, color: "#64748b", marginBottom: 4 }}>
-                  {`Voorlopig, gebaseerd op normen ${data.normsProvisional.normsYear}: voor ${data.year} zijn nog geen gebruiksnormen gepubliceerd.`}
-                </Text>
-              ) : null}
               <View style={{ paddingVertical: 2 }}>
                 <UsageBar
                   label="Stikstof werkzaam (N-w)"

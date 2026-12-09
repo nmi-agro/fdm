@@ -1,6 +1,6 @@
 {
   "name": "@nmi-agro/fdm-mcp",
-  "version": "0.0.0",
+  "version": "0.1.5",
   "private": true,
   "description": "Model Context Protocol (MCP) server for the Farm Data Model, for AI assistants",
   "bin": {
@@ -34,24 +34,26 @@
     "watch": "dotenvx run --quiet -- vitest"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.7",
+    "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/hono": "^2.0.2",
     "@modelcontextprotocol/server": "^2.4.0",
     "@nmi-agro/fdm-api": "workspace:*",
     "@nmi-agro/fdm-core": "workspace:*",
-    "@posthog/mcp": "^1.0.0",
-    "@sentry/node": "^11.12.0",
-    "@sentry/profiling-node": "^11.12.0",
-    "hono": "^4.13.18",
-    "posthog-node": "^5.69.0",
+    "@nmi-agro/fdm-otel": "workspace:*",
+    "@posthog/mcp": "^1.10.0",
+    "@sentry/node": "^11.23.0",
+    "@sentry/profiling-node": "^11.23.0",
+    "hono": "^4.13.23",
+    "posthog-node": "^6.3.0",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@dotenvx/dotenvx": "catalog:",
     "@modelcontextprotocol/client": "^2.4.0",
+    "@opentelemetry/sdk-metrics": "^3.1.2",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
-    "postgres": "^4.1.1",
+    "postgres": "^4.2.0",
     "tsdown": "catalog:",
     "tsx": "^4.23.15",
     "typedoc": "catalog:",
@@ -60,6 +62,6 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=26.0.0"
   }
 }
