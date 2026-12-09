@@ -88,7 +88,7 @@ Open de uitvraag om te zien wie het vraagt, waarvoor, welk rapport en welke gege
 
 1. Klik op **Deelnemen**. De organisatie krijgt vanaf dan de naam van je bedrijf en het e-mailadres van de eigenaren, voor berichten over de uitvraag. Verder krijgt ze alleen de rapporten die je indient.
 2. Klik per jaar op **Genereren en indienen**. Heb je al een actueel rapport van dat jaar, dan heet de knop **Indienen**.
-3. Verander je daarna iets aan je gegevens, maak dan een nieuwe versie en klik op **Opnieuw indienen**. Het nieuwe rapport vervangt het eerdere bij de organisatie.
+3. Verander je daarna iets aan je gegevens, klik dan op **Opnieuw genereren en indienen**: dat maakt een nieuwe versie en dient die in één stap in. Heb je zelf al een actuele nieuwe versie gemaakt, dan heet de knop **Opnieuw indienen**. Het nieuwe rapport vervangt het eerdere bij de organisatie.
 
 Met **Intrekken** haal je een ingediend rapport terug. Met **Deelname beëindigen** stop je met de uitvraag; ingediende rapporten blijven gedeeld tot je ze intrekt of de toegang van de organisatie eindigt. Ze blijven daarom bij de uitvraag staan, met **Intrekken**. Alleen de eigenaar van het bedrijf kan deelnemen en indienen. Kun je niet deelnemen, dan staat bij de uitvraag waarom, bijvoorbeeld omdat je bedrijf niet meer bij de doelgroep hoort.
 

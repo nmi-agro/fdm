@@ -252,6 +252,18 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
 
     if (formValues.intent === "withdraw") {
+      // Only a report submitted to this request: from a page that is out of date, the same report
+      // may by now be submitted to another request of the organization
+      const sharings = await listReportSharings(fdm, session.principal_id, b_id_farm)
+      const submittedHere = sharings.some(
+        (sharing) =>
+          sharing.b_id_report === formValues.b_id_report && sharing.b_id_request === b_id_request,
+      )
+      if (!submittedHere) {
+        return dataWithError(null, "Dit rapport is niet (meer) ingediend bij deze uitvraag.", {
+          status: 400,
+        })
+      }
       await withdrawReport(
         fdm,
         session.principal_id,
@@ -273,6 +285,21 @@ export async function action({ request, params }: Route.ActionArgs) {
           "U kunt niets meer indienen: de uitvraag is gesloten of uw deelname is beëindigd.",
           { status: 400 },
         )
+      }
+      // Submitting shares the report, which only the owner may do (an advisor may generate)
+      const canShare = await checkPermission(
+        fdm,
+        "farm",
+        "share",
+        b_id_farm,
+        session.principal_id,
+        "routes/farm.$b_id_farm.requests.$b_id_request",
+        false,
+      )
+      if (!canShare) {
+        return dataWithError(null, "Alleen de eigenaar van het bedrijf dient rapporten in.", {
+          status: 400,
+        })
       }
       let b_id_report = formValues.b_id_report
       if (b_id_report) {
@@ -389,6 +416,8 @@ export default function FarmDataRequestPage() {
                   years={loaderData.years}
                   joined={participation.b_request_joined}
                   canSubmit={loaderData.farmSharePermission && open && active}
+                  // Also after the end date of access, when nothing can be submitted any more
+                  canLeave={loaderData.farmSharePermission && active}
                   // After the organization ends the request, submitted reports stay shared until
                   // the farm withdraws them, so withdrawing stays possible here
                   canWithdraw={loaderData.farmSharePermission && (open || ended)}
@@ -576,6 +605,7 @@ function SubmissionsCard({
   leaved = null,
   canSubmit,
   canWithdraw,
+  canLeave = false,
   closedReason,
   canGenerate,
   b_report_type,
@@ -590,6 +620,8 @@ function SubmissionsCard({
   leaved?: Date | null
   canSubmit: boolean
   canWithdraw: boolean
+  /** The owner can end the participation ("Deelname beëindigen"). */
+  canLeave?: boolean
   /** Why nothing can be submitted, shown when `canSubmit` is false. */
   closedReason: string
   canGenerate: boolean
@@ -634,7 +666,7 @@ function SubmissionsCard({
             </li>
           ))}
         </ul>
-        {canSubmit && (
+        {canLeave && (
           <div className="flex justify-end">
             <IntentButton intent="leave" label="Deelname beëindigen" variant="outline" />
           </div>

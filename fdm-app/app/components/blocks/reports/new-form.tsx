@@ -32,7 +32,12 @@ export function NewReportForm({
   const isSubmitting = fetcher.state !== "idle"
   const calendar = useCalendarStore((store) => store.calendar)
   const [year, setYear] = useKeyedState(calendar, (c) => c)
-  const [reportType, setReportType] = useState(reportTypeOptions[0]?.value ?? "")
+  const [chosenType, setReportType] = useState(reportTypeOptions[0]?.value ?? "")
+  // The options change with the farm while the form stays mounted: keep the choice while it is
+  // offered, otherwise take the first option
+  const reportType = reportTypeOptions.some((option) => option.value === chosenType)
+    ? chosenType
+    : (reportTypeOptions[0]?.value ?? "")
 
   // Every report type can be limited to data requests, so there may be nothing to generate
   if (reportTypeOptions.length === 0) {

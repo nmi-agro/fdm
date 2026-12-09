@@ -33,17 +33,26 @@ export function toRegionGeometry(
     if (type === "Polygon" && Array.isArray(coordinates)) {
       polygons.push(coordinates as Polygon["coordinates"])
     } else if (type === "MultiPolygon" && Array.isArray(coordinates)) {
-      polygons.push(...(coordinates as MultiPolygon["coordinates"]))
+      // One at a time: spreading a large file into `push` can exceed the argument limit
+      for (const polygon of coordinates as MultiPolygon["coordinates"]) polygons.push(polygon)
     } else {
       return { error: "Het bestand bevat iets anders dan vlakken (Polygon of MultiPolygon)." }
     }
   }
-  // A polygon has an outer ring, and every ring at least four positions (closed: last = first)
+  // A polygon has an outer ring, and every ring at least four positions, the last the same as the
+  // first (a closed ring)
+  const isClosed = (ring: unknown[]) => {
+    const first = ring[0]
+    const last = ring[ring.length - 1]
+    return (
+      Array.isArray(first) && Array.isArray(last) && first[0] === last[0] && first[1] === last[1]
+    )
+  }
   const hasRings = polygons.every(
     (polygon) =>
       Array.isArray(polygon) &&
       polygon.length > 0 &&
-      polygon.every((ring) => Array.isArray(ring) && ring.length >= 4),
+      polygon.every((ring) => Array.isArray(ring) && ring.length >= 4 && isClosed(ring)),
   )
   if (polygons.length === 0 || !hasRings) {
     return { error: "Het bestand bevat geen gebied." }

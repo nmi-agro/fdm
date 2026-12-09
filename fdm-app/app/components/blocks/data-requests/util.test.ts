@@ -61,8 +61,16 @@ describe("toRegionGeometry", () => {
     ).toHaveProperty("error")
   })
 
-  it("refuses polygons without rings and rings of fewer than four positions", () => {
-    for (const coordinates of [[], [[]], [[[5.6, 51.9]]]]) {
+  it("refuses polygons without rings, rings of fewer than four positions and open rings", () => {
+    const open = [
+      [
+        [5.6, 51.9],
+        [5.7, 51.9],
+        [5.7, 52.0],
+        [5.6, 52.0],
+      ],
+    ]
+    for (const coordinates of [[], [[]], [[[5.6, 51.9]]], open]) {
       expect(toRegionGeometry({ type: "Polygon", coordinates })).toHaveProperty("error")
     }
     expect(toRegionGeometry({ type: "MultiPolygon", coordinates: [] })).toHaveProperty("error")
