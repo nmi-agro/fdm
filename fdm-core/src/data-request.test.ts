@@ -9,7 +9,6 @@ import {
   getDataRequest,
   getDataRequestForFarm,
   getDataRequestNotification,
-  getLimitedReportTypesForFarm,
   joinDataRequest,
   leaveDataRequest,
   listDataRequestParticipants,
@@ -23,13 +22,11 @@ import {
   createSeeder,
   createTestFdm,
   expectMessage,
-  grantReportType,
   rejectDataRequest,
   square,
 } from "./data-request.test-helpers"
 import * as fdmSchema from "./db/schema"
 import { addFarmToGroup, createFarmGroup, getFarmGroup } from "./farm-group"
-import { createId } from "./id"
 import { addReport, getReport } from "./report"
 import { listReceivedReports, listReportSharings } from "./report-sharing"
 
@@ -354,61 +351,6 @@ describe("taking part in a data request", () => {
       joinDataRequest(fdm, newcomer, b_id_request, newFarm),
       "Data request not found",
     )
-  })
-
-  it("tells which limited report types a farm may generate for a data request", async () => {
-    const limited = `limited_${createId()}`
-    await grantReportType(fdm, limited, organization)
-    const limitedRequest = await createDataRequest(fdm, admin, organization, {
-      ...definition,
-      b_report_type: limited,
-    })
-    await approveDataRequest(fdm, limitedRequest)
-
-    const before = await getLimitedReportTypesForFarm(fdm, farmer, b_id_farm)
-    expect(before.limited).toContain(limited)
-    expect(before.limited).not.toContain("fertilizer_plan")
-    expect(before.requested).not.toContain(limited)
-
-    await joinDataRequest(fdm, farmer, limitedRequest, b_id_farm)
-    await expect(getLimitedReportTypesForFarm(fdm, farmer, b_id_farm)).resolves.toMatchObject({
-      requested: [limited],
-    })
-
-    // Not once the end of access of the request has passed: nothing can be submitted any more
-    await setRequestDates(fdm, limitedRequest, {
-      b_request_deadline: new Date(Date.now() - 2000),
-      b_request_access_end: new Date(Date.now() - 1000),
-    })
-    const closed = await getLimitedReportTypesForFarm(fdm, farmer, b_id_farm)
-    expect(closed.requested).not.toContain(limited)
-    await setRequestDates(fdm, limitedRequest, {
-      b_request_deadline: null,
-      b_request_access_end: null,
-    })
-
-    await leaveDataRequest(fdm, farmer, limitedRequest, b_id_farm)
-    const after = await getLimitedReportTypesForFarm(fdm, farmer, b_id_farm)
-    expect(after.requested).not.toContain(limited)
-
-    // Only users who may read the farm
-    await expect(getLimitedReportTypesForFarm(fdm, member, b_id_farm)).rejects.toThrow(DENIED)
-  })
-
-  it("does not tell a limited report type as requested once the request ended", async () => {
-    const limited = `limited_${createId()}`
-    await grantReportType(fdm, limited, organization)
-    const limitedRequest = await createDataRequest(fdm, admin, organization, {
-      ...definition,
-      b_report_type: limited,
-    })
-    await approveDataRequest(fdm, limitedRequest)
-    await joinDataRequest(fdm, farmer, limitedRequest, b_id_farm)
-
-    await endDataRequest(fdm, admin, limitedRequest)
-
-    const ended = await getLimitedReportTypesForFarm(fdm, farmer, b_id_farm)
-    expect(ended.requested).not.toContain(limited)
   })
 
   it("does not list a request that is only for farms with the link, but opens it by link", async () => {

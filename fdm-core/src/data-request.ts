@@ -33,7 +33,6 @@ import { getPrincipals } from "./principal"
 import { getReport } from "./report"
 import {
   expireSharings,
-  getReportTypeGrants,
   isReportTypeAvailableUnchecked,
   listReceivedReports,
   shareReport,
@@ -884,58 +883,6 @@ export async function getDataRequestForFarm(
     throw handleError(err, "Exception for getDataRequestForFarm", {
       principal_id,
       b_id_request,
-      b_id_farm,
-    })
-  }
-}
-
-/**
- * Tells which report types are limited to some organizations, and which of those a farm may
- * generate because a data request it takes part in asks for them. A limited report type is meant
- * for data requests: the farm generates it while it takes part in such a request and submits it
- * there, instead of sharing it on its own.
- *
- * @param fdm - The FDM instance providing the connection to the database.
- * @param principal_id - A user who may read the farm.
- * @param b_id_farm - The farm.
- * @returns `limited`: the report types limited to some organizations; `requested`: those of them
- *   that an open data request asks for in which the farm takes part.
- */
-export async function getLimitedReportTypesForFarm(
-  fdm: FdmType,
-  principal_id: string,
-  b_id_farm: string,
-): Promise<{ limited: string[]; requested: string[] }> {
-  try {
-    await checkPermission(
-      fdm,
-      "farm",
-      "read",
-      b_id_farm,
-      principal_id,
-      "getLimitedReportTypesForFarm",
-    )
-    const grants = await getReportTypeGrants(fdm)
-    const limited = [...new Set(grants.map((grant) => grant.b_report_type))]
-
-    // Only requests the farm can still submit to: it takes part, and the request is open
-    const active = (await getParticipations(fdm, { b_id_farm })).filter(
-      (participation) => participation.active,
-    )
-    const requests = await getRequests(
-      fdm,
-      { b_id_requests: active.map((participation) => participation.b_id_request) },
-      { withBusinessIds: false, approvedOnly: true },
-    )
-    const now = new Date()
-    const types = requests
-      .filter((request) => isDataRequestOpen(request, now))
-      .map((request) => request.b_report_type)
-    const requested = [...new Set(types)].filter((type) => limited.includes(type))
-    return { limited, requested }
-  } catch (err) {
-    throw handleError(err, "Exception for getLimitedReportTypesForFarm", {
-      principal_id,
       b_id_farm,
     })
   }

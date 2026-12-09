@@ -10,7 +10,6 @@ import {
   getDataRequestNotification,
   getPrincipal,
   getReport,
-  isReportTypeAvailable,
   listDataRequestParticipants,
   listDataRequestsForFarm,
 } from "@nmi-agro/fdm-core"
@@ -75,17 +74,6 @@ export async function getOrganizationToRequest(
     throw data(message, { status: 403, statusText: message })
   }
   return organization
-}
-
-/** The registered report types that an organization may ask for, as options. */
-export async function getRequestableReportTypes(principal_id: string, b_id_organization: string) {
-  const types = Object.values(reportTypes)
-  const available = await Promise.all(
-    types.map((type) => isReportTypeAvailable(fdm, principal_id, type.id, b_id_organization)),
-  )
-  return types
-    .filter((_, index) => available[index])
-    .map((type) => ({ value: type.id, label: type.label }))
 }
 
 /** The cultivations of the BRP catalogue as options, sorted by name. */

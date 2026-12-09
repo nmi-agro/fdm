@@ -2,7 +2,6 @@ import {
   checkPermission,
   getFarm,
   getFarms,
-  getLimitedReportTypesForFarm,
   getReport,
   getReports,
   listDataRequestsForFarm,
@@ -28,11 +27,7 @@ import { HeaderFarm } from "~/components/blocks/header/farm"
 import { columns } from "~/components/blocks/reports/columns"
 import { NewReportForm } from "~/components/blocks/reports/new-form"
 import { DataTable } from "~/components/blocks/reports/table"
-import {
-  getGeneratableReportTypes,
-  getReportTypeLabel,
-  getSharingsPerReport,
-} from "~/components/blocks/reports/util"
+import { getReportTypeLabel, getSharingsPerReport } from "~/components/blocks/reports/util"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { BreadcrumbItem, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "~/components/ui/empty"
@@ -63,24 +58,22 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const b_id_farm = params.b_id_farm
     const session = await getSession(request)
 
-    const [farm, farms, reports, sharings, dataRequests, reportTypeLimits, farmWritePermission] =
-      await Promise.all([
-        getFarm(fdm, session.principal_id, b_id_farm),
-        getFarms(fdm, session.principal_id),
-        getReports(fdm, session.principal_id, b_id_farm),
-        listReportSharings(fdm, session.principal_id, b_id_farm),
-        listDataRequestsForFarm(fdm, session.principal_id, b_id_farm),
-        getLimitedReportTypesForFarm(fdm, session.principal_id, b_id_farm),
-        checkPermission(
-          fdm,
-          "farm",
-          "write",
-          b_id_farm,
-          session.principal_id,
-          "routes/farm.$b_id_farm.reports",
-          false,
-        ),
-      ])
+    const [farm, farms, reports, sharings, dataRequests, farmWritePermission] = await Promise.all([
+      getFarm(fdm, session.principal_id, b_id_farm),
+      getFarms(fdm, session.principal_id),
+      getReports(fdm, session.principal_id, b_id_farm),
+      listReportSharings(fdm, session.principal_id, b_id_farm),
+      listDataRequestsForFarm(fdm, session.principal_id, b_id_farm),
+      checkPermission(
+        fdm,
+        "farm",
+        "write",
+        b_id_farm,
+        session.principal_id,
+        "routes/farm.$b_id_farm.reports",
+        false,
+      ),
+    ])
 
     const checkStatus = createReportStatusChecker(fdm, session.principal_id, b_id_farm)
     const sharingsPerReport = getSharingsPerReport(sharings)
@@ -122,7 +115,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
     return {
       reports: reportsExtended,
-      reportTypeOptions: getGeneratableReportTypes(reportTypeLimits),
       // Declined requests last: they no longer ask for attention
       dataRequests: [
         ...dataRequests.participating,
@@ -178,17 +170,6 @@ export async function action({ params, request }: Route.ActionArgs) {
     }
 
     if (formValues.intent === "establish_report") {
-      const limits = await getLimitedReportTypesForFarm(fdm, session.principal_id, b_id_farm)
-      if (
-        !getGeneratableReportTypes(limits).some(
-          (option) => option.value === formValues.b_report_type,
-        )
-      ) {
-        return dataWithError(
-          null,
-          "Dit soort rapport maakt u alleen voor een uitvraag waaraan uw bedrijf deelneemt.",
-        )
-      }
       const b_id_report = await establishReport({
         fdm,
         principal_id: session.principal_id,
@@ -241,7 +222,6 @@ export default function ReportsPage() {
     farmWritePermission,
     farmOptions,
     isGcsConfigured,
-    reportTypeOptions,
     dataRequests,
   } = useLoaderData<typeof loader>()
 
@@ -292,7 +272,7 @@ export default function ReportsPage() {
               </EmptyHeader>
               {farmWritePermission && isGcsConfigured && (
                 <EmptyContent className="mt-2 flex justify-center">
-                  <NewReportForm reportTypeOptions={reportTypeOptions} />
+                  <NewReportForm />
                 </EmptyContent>
               )}
             </Empty>
@@ -303,7 +283,6 @@ export default function ReportsPage() {
               b_name_farm={b_name_farm}
               b_id_farm={b_id_farm}
               canModify={farmWritePermission && isGcsConfigured}
-              reportTypeOptions={reportTypeOptions}
             />
           )}
         </div>

@@ -614,10 +614,6 @@ export async function handleActionError(error: unknown) {
       "Alleen geverifieerde organisaties kunnen een uitvraag plaatsen.",
     ],
     [
-      "This report type is not available to this organization",
-      "Dit soort rapport is niet beschikbaar voor deze organisatie.",
-    ],
-    [
       "The organization already has a data request for this report type in",
       "Uw organisatie heeft al een uitvraag voor dit soort rapport in een van deze jaren. Kies andere jaren of wijzig de bestaande uitvraag.",
     ],

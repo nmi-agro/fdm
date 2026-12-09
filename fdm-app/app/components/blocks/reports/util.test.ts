@@ -2,7 +2,6 @@ import { fdmSchema } from "@nmi-agro/fdm-core"
 import { reportTypes } from "@nmi-agro/fdm-reports"
 import { describe, expect, it } from "vitest"
 import {
-  getGeneratableReportTypes,
   getReceivedReportStatus,
   getReportDownloadName,
   getReportTitle,
@@ -17,16 +16,6 @@ describe("report type labels", () => {
     // The labels are kept in the app for the browser bundle; this keeps them in step
     expect(REPORT_TYPE_LABELS).toEqual(
       Object.fromEntries(Object.values(reportTypes).map((type) => [type.id, type.label])),
-    )
-  })
-
-  it("offers a limited report type only while a data request of the farm asks for it", () => {
-    const values = (limits: { limited: string[]; requested: string[] }) =>
-      getGeneratableReportTypes(limits).map((option) => option.value)
-    expect(values({ limited: [], requested: [] })).toContain("fertilizer_plan")
-    expect(values({ limited: ["fertilizer_plan"], requested: [] })).not.toContain("fertilizer_plan")
-    expect(values({ limited: ["fertilizer_plan"], requested: ["fertilizer_plan"] })).toContain(
-      "fertilizer_plan",
     )
   })
 

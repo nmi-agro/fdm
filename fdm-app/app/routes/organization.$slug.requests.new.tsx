@@ -4,13 +4,13 @@ import { redirectWithSuccess, redirectWithWarning } from "remix-toast"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { DataRequestForm } from "~/components/blocks/data-requests/request-form"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
+import { REPORT_TYPE_OPTIONS } from "~/components/blocks/reports/util"
 import { getSession } from "~/lib/auth.server"
 import { getCalendarSelection } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import {
   getCultivationOptions,
   getOrganizationToRequest,
-  getRequestableReportTypes,
   getSpeciesOptions,
   parseDataRequestForm,
   requestApproval,
@@ -32,14 +32,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   try {
     const session = await getSession(request)
     const organization = await getOrganizationToRequest(request, params.slug, session.principal_id)
-    const [reportTypeOptions, cultivationOptions] = await Promise.all([
-      getRequestableReportTypes(session.principal_id, organization.id),
-      getCultivationOptions(),
-    ])
     return {
       organization,
-      reportTypeOptions,
-      cultivationOptions,
+      reportTypeOptions: REPORT_TYPE_OPTIONS,
+      cultivationOptions: await getCultivationOptions(),
       speciesOptions: getSpeciesOptions(),
       // Computed on the server, so the page renders the same on the client
       defaultYear: String(new Date().getFullYear()),

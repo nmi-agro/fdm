@@ -40,18 +40,6 @@ export const REPORT_TYPE_OPTIONS = Object.entries(REPORT_TYPE_LABELS).map(([valu
   label,
 }))
 
-/**
- * The report types a farm may generate: the types open to everyone, and the types limited to some
- * organizations that a data request it takes part in asks for.
- *
- * @param limits - The result of `getLimitedReportTypesForFarm` of fdm-core.
- */
-export function getGeneratableReportTypes(limits: { limited: string[]; requested: string[] }) {
-  return REPORT_TYPE_OPTIONS.filter(
-    (option) => !limits.limited.includes(option.value) || limits.requested.includes(option.value),
-  )
-}
-
 /** The Dutch name of a report type, or the ID itself for an unknown type. */
 export function getReportTypeLabel(b_report_type: string): string {
   return Object.hasOwn(REPORT_TYPE_LABELS, b_report_type)

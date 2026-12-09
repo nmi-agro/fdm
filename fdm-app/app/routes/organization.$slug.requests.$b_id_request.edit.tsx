@@ -6,13 +6,13 @@ import { ApprovalAlert, getRequestStage } from "~/components/blocks/data-request
 import { ApprovedRequestForm } from "~/components/blocks/data-requests/approved-request-form"
 import { DataRequestForm } from "~/components/blocks/data-requests/request-form"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
+import { REPORT_TYPE_OPTIONS } from "~/components/blocks/reports/util"
 import { getSession } from "~/lib/auth.server"
 import { getCalendarSelection } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import {
   getCultivationOptions,
   getOrganizationToRequest,
-  getRequestableReportTypes,
   getRequestLabels,
   getSpeciesOptions,
   parseApprovedDataRequestForm,
@@ -53,16 +53,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   try {
     const session = await getSession(request)
     const organization = await getOrganizationToRequest(request, params.slug, session.principal_id)
-    const [dataRequest, reportTypeOptions, cultivationOptions] = await Promise.all([
+    const [dataRequest, cultivationOptions] = await Promise.all([
       getRequestToEdit(session.principal_id, params.b_id_request, organization.id),
-      getRequestableReportTypes(session.principal_id, organization.id),
       getCultivationOptions(),
     ])
     return {
       organization,
       request: dataRequest,
       labels: await getRequestLabels([dataRequest]),
-      reportTypeOptions,
+      reportTypeOptions: REPORT_TYPE_OPTIONS,
       cultivationOptions,
       speciesOptions: getSpeciesOptions(),
     }

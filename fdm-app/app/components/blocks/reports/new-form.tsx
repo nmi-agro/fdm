@@ -13,41 +13,16 @@ import {
 import { Spinner } from "~/components/ui/spinner"
 import { useKeyedState } from "~/hooks/use-keyed-state"
 import { getCalendarSelection } from "~/lib/calendar"
+import { REPORT_TYPE_OPTIONS } from "./util"
 
-/**
- * Form to generate a new report: the report type and the year.
- *
- * @param reportTypeOptions - The report types the farm may generate: the types open to everyone and
- *   the limited types that a data request it takes part in asks for.
- */
-export function NewReportForm({
-  className,
-  reportTypeOptions,
-}: {
-  className?: string
-  reportTypeOptions: { value: string; label: string }[]
-}) {
+/** Form to generate a new report: the report type and the year. */
+export function NewReportForm({ className }: { className?: string }) {
   const years = getCalendarSelection()
   const fetcher = useFetcher()
   const isSubmitting = fetcher.state !== "idle"
   const calendar = useCalendarStore((store) => store.calendar)
   const [year, setYear] = useKeyedState(calendar, (c) => c)
-  const [chosenType, setReportType] = useState(reportTypeOptions[0]?.value ?? "")
-  // The options change with the farm while the form stays mounted: keep the choice while it is
-  // offered, otherwise take the first option
-  const reportType = reportTypeOptions.some((option) => option.value === chosenType)
-    ? chosenType
-    : (reportTypeOptions[0]?.value ?? "")
-
-  // Every report type can be limited to data requests, so there may be nothing to generate
-  if (reportTypeOptions.length === 0) {
-    return (
-      <p className={cn("text-muted-foreground max-w-prose text-sm", className)}>
-        U kunt nu geen rapport genereren. De soorten rapporten zijn alleen beschikbaar voor een
-        uitvraag waaraan uw bedrijf deelneemt.
-      </p>
-    )
-  }
+  const [reportType, setReportType] = useState(REPORT_TYPE_OPTIONS[0].value)
 
   return (
     <fetcher.Form method="post">
@@ -56,7 +31,7 @@ export function NewReportForm({
         <Select
           name="b_report_type"
           value={reportType}
-          items={reportTypeOptions}
+          items={REPORT_TYPE_OPTIONS}
           onValueChange={(value) => {
             if (typeof value === "string") setReportType(value)
           }}
@@ -65,7 +40,7 @@ export function NewReportForm({
             <SelectValue placeholder="Kies een rapport" />
           </SelectTrigger>
           <SelectContent>
-            {reportTypeOptions.map((option) => (
+            {REPORT_TYPE_OPTIONS.map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 {option.label}
               </SelectItem>
