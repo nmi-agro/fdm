@@ -568,45 +568,6 @@ export const reportUnsharing = fdmSchema.table("report_unsharing", {
 export type reportUnsharingTypeSelect = typeof reportUnsharing.$inferSelect
 export type reportUnsharingTypeInsert = typeof reportUnsharing.$inferInsert
 
-// Define report_type_granting table: the platform operator lets an organization ask for and
-// receive a report type that is not for everyone. A report type with a grant that is not revoked
-// is limited to the organizations that hold one; a type without such a grant is for everyone.
-// `b_id_organization` is the organization principal id as plain text, as in report_sharing.
-export const reportTypeGranting = fdmSchema.table(
-  "report_type_granting",
-  {
-    b_id_granting: text().primaryKey(),
-    b_report_type: text().notNull(), // Report type id from the registry in fdm-reports
-    b_id_organization: text().notNull(),
-    b_granting_date: timestamp({ withTimezone: true }).notNull().defaultNow(),
-    b_granted_by: text().notNull(), // Principal id of the platform operator who granted it
-    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
-    updated: timestamp({ withTimezone: true }),
-  },
-  (table) => [
-    uniqueIndex("b_id_granting_idx").on(table.b_id_granting),
-    index("report_type_granting_type_idx").on(table.b_report_type),
-  ],
-)
-
-export type reportTypeGrantingTypeSelect = typeof reportTypeGranting.$inferSelect
-export type reportTypeGrantingTypeInsert = typeof reportTypeGranting.$inferInsert
-
-// Define report_type_revoking table: the platform operator ends a grant of a report type. The grant
-// stays as history. Deleting an organization leaves its grants as they are.
-export const reportTypeRevoking = fdmSchema.table("report_type_revoking", {
-  b_id_granting: text()
-    .primaryKey()
-    .references(() => reportTypeGranting.b_id_granting, { onDelete: "cascade" }),
-  b_revoking_date: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  b_revoked_by: text().notNull(), // Principal id of the platform operator who revoked it
-  created: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  updated: timestamp({ withTimezone: true }),
-})
-
-export type reportTypeRevokingTypeSelect = typeof reportTypeRevoking.$inferSelect
-export type reportTypeRevokingTypeInsert = typeof reportTypeRevoking.$inferInsert
-
 /**
  * The status of a data request, derived from its actions: `ended` once it was ended
  * (`data_request_ending`), `approved` once the platform operator approved it

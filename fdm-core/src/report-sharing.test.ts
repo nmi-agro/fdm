@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, inject, it } from "vitest"
 import type { FdmType } from "./fdm.types"
 import type { ReportToAdd } from "./report.types"
 import { grantRole } from "./authorization"
-import { grantReportType } from "./data-request.test-helpers"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
@@ -14,7 +13,6 @@ import { createId } from "./id"
 import { addReport, getReport, getReports, removeReport } from "./report"
 import {
   getSharingNotification,
-  isReportTypeAvailable,
   listReceivedReports,
   listReportSharings,
   shareReport,
@@ -615,61 +613,6 @@ describe("report sharing", () => {
       const sharings = await listReportSharings(fdm, owner_id, b_id_farm)
       expect(sharings.map((sharing) => sharing.b_id_report)).toEqual([readable])
       await expect(removeReport(fdm, owner_id, expired)).resolves.toBeUndefined()
-    })
-  })
-
-  describe("report types for some organizations only", () => {
-    it("can only be shared with the organizations of their audience", async () => {
-      const restricted = `restricted_${createId()}`
-      const other_member = await createUser()
-      const other_organization = await createOrganization(other_member)
-      await grantReportType(fdm, restricted, other_organization)
-      const b_id_report = await addReport(fdm, owner_id, b_id_farm, reportOf(year, restricted))
-
-      await expectCause(
-        share(owner_id, b_id_report, b_id_organization),
-        "This report type is not available to this organization",
-      )
-      await expect(share(owner_id, b_id_report, other_organization)).resolves.toBeDefined()
-
-      await expect(
-        isReportTypeAvailable(fdm, other_member, restricted, other_organization),
-      ).resolves.toBe(true)
-      await expect(
-        isReportTypeAvailable(fdm, member_id, restricted, b_id_organization),
-      ).resolves.toBe(false)
-      await expect(
-        isReportTypeAvailable(fdm, member_id, "fertilizer_plan", b_id_organization),
-      ).resolves.toBe(true)
-      // Only members of the organization may ask
-      await expect(
-        isReportTypeAvailable(fdm, member_id, restricted, other_organization),
-      ).rejects.toThrow(DENIED)
-    })
-
-    it("is available to every organization again once its last grant is revoked", async () => {
-      const restricted = `restricted_${createId()}`
-      const other_member = await createUser()
-      const other_organization = await createOrganization(other_member)
-      const first = await grantReportType(fdm, restricted, other_organization)
-      const second = await grantReportType(fdm, restricted, other_organization)
-      const revoke = (b_id_granting: string) =>
-        fdm.insert(schema.reportTypeRevoking).values({ b_id_granting, b_revoked_by: "operator" })
-
-      // One grant left: still limited to that organization
-      await revoke(first)
-      await expect(
-        isReportTypeAvailable(fdm, other_member, restricted, other_organization),
-      ).resolves.toBe(true)
-      await expect(
-        isReportTypeAvailable(fdm, member_id, restricted, b_id_organization),
-      ).resolves.toBe(false)
-
-      // No grant left: available to every organization
-      await revoke(second)
-      await expect(
-        isReportTypeAvailable(fdm, member_id, restricted, b_id_organization),
-      ).resolves.toBe(true)
     })
   })
 })

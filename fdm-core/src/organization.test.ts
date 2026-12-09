@@ -4,8 +4,6 @@ import type { Role } from "./authorization.types"
 import type { FdmServerType } from "./fdm-server.types"
 import { createFdmAuth } from "./authentication"
 import { grantRole, revokePrincipal } from "./authorization"
-import { grantReportType } from "./data-request.test-helpers"
-import * as fdmSchema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import {
@@ -21,7 +19,6 @@ import { createId } from "./id"
 import { acceptInvitation } from "./invitation"
 import { listFarmsWithUnacceptedRole, listOrganizationRolesOfUser } from "./organization"
 import { getPrincipals } from "./principal"
-import { isReportTypeAvailableUnchecked } from "./report-sharing"
 
 describe("listOrganizationRolesOfUser", () => {
   let fdm: FdmServerType
@@ -523,8 +520,6 @@ describe("accepted farm roles of an organization", () => {
     const farm = await createFarmOfUser(owner)
     // The organization accepted an invitation to the farm; the test grants the role directly
     await grantRole(fdm, "farm", "advisor", farm, organization.id)
-    const reportType = `restricted_${createId()}`
-    const b_id_granting = await grantReportType(fdm, reportType, organization.id)
 
     await deleteIt()
 
@@ -535,13 +530,6 @@ describe("accepted farm roles of an organization", () => {
       .where(eq(authZSchema.role.principal_id, organization.id))
     expect(roles.map((role) => role.resource)).toEqual(["farm"])
     expect(roles[0]?.deleted).toBeInstanceOf(Date)
-    // The grant of the report type stays, so the type does not open to every organization
-    const revoking = await fdm
-      .select()
-      .from(fdmSchema.reportTypeRevoking)
-      .where(eq(fdmSchema.reportTypeRevoking.b_id_granting, b_id_granting))
-    expect(revoking).toEqual([])
-    await expect(isReportTypeAvailableUnchecked(fdm, reportType, createId())).resolves.toBe(false)
   })
 
   it("rejects listing the farms with an unaccepted role for a non-member", async () => {

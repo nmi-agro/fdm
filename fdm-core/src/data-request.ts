@@ -29,7 +29,7 @@ import { createId } from "./id"
 import { assertOrganizationMember } from "./organization"
 import { getPrincipals } from "./principal"
 import { getReport } from "./report"
-import { isReportTypeAvailableUnchecked, listReceivedReports, shareReport } from "./report-sharing"
+import { listReceivedReports, shareReport } from "./report-sharing"
 import { endExpiredSharings, getCurrentSharings } from "./report-sharing-state"
 
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
@@ -200,8 +200,8 @@ async function assertVerified(tx: FdmType, b_id_organization: string): Promise<v
 
 /**
  * Validates a definition and throws unless the user may place it for the organization: an owner
- * or admin of an organization the platform operator verified, asking for a report type it may use.
- * That the report type is registered is up to the caller, which knows the registry of fdm-reports.
+ * or admin of an organization the platform operator verified. That the report type is registered
+ * is up to the caller, which knows the registry of fdm-reports.
  */
 async function parseAndAuthorize(
   tx: FdmType,
@@ -212,9 +212,6 @@ async function parseAndAuthorize(
   await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES)
   const parsed = parseDefinition(definition)
   await assertVerified(tx, b_id_organization)
-  if (!(await isReportTypeAvailableUnchecked(tx, parsed.b_report_type, b_id_organization))) {
-    throw new Error("This report type is not available to this organization")
-  }
   return parsed
 }
 

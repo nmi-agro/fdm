@@ -162,32 +162,6 @@ This schema holds the primary data related to farm operations.
 | **created**            | `timestamp with time zone` | Not Null                                                                     | Timestamp when this record was created (default: now()).                        |
 | **updated**            | `timestamp with time zone` |                                                                              | Timestamp when this record was last updated.                                    |
 
-#### **`reportTypeGranting`**
-
-**Purpose**: Records that the platform operator let an organization ask for and receive a report type that is not for everyone. A report type with a grant that is not revoked is limited to the organizations that hold one; a report type without such a grant is available to every organization.
-
-| Column                | Type                       | Constraints | Description                                                         |
-| --------------------- | -------------------------- | ----------- | ------------------------------------------------------------------- |
-| **b_id_granting**     | `text`                     | Primary Key | Unique identifier of the grant.                                     |
-| **b_report_type**     | `text`                     | Not Null    | Report type from the registry in `fdm-reports`.                     |
-| **b_id_organization** | `text`                     | Not Null    | The organization. Plain text, without a foreign key to `fdm-authn`. |
-| **b_granting_date**   | `timestamp with time zone` | Not Null    | When the report type was granted (default: now()).                  |
-| **b_granted_by**      | `text`                     | Not Null    | The platform operator who granted it.                               |
-| **created**           | `timestamp with time zone` | Not Null    | Timestamp when this record was created (default: now()).            |
-| **updated**           | `timestamp with time zone` |             | Timestamp when this record was last updated.                        |
-
-#### **`reportTypeRevoking`**
-
-**Purpose**: Records that the platform operator ended a grant of a report type. Deleting an organization leaves its grants as they are. The grant stays as history; once a report type has no grant left that is not revoked, it is available to every organization again.
-
-| Column              | Type                       | Constraints                                                                         | Description                                              |
-| ------------------- | -------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| **b_id_granting**   | `text`                     | Primary Key, Foreign Key (references `report_type_granting.b_id_granting`, cascade) | The grant that ended.                                    |
-| **b_revoking_date** | `timestamp with time zone` | Not Null                                                                            | When the grant ended (default: now()).                   |
-| **b_revoked_by**    | `text`                     | Not Null                                                                            | The platform operator who revoked it.                    |
-| **created**         | `timestamp with time zone` | Not Null                                                                            | Timestamp when this record was created (default: now()). |
-| **updated**         | `timestamp with time zone` |                                                                                     | Timestamp when this record was last updated.             |
-
 #### **`dataRequests`**
 
 **Purpose**: A data request ("uitvraag"): an organization asks farms for a report. The platform operator approves a request before farms see it. Before approval, the organization changes it in place; after approval only `b_request_title` and `b_request_link_only` change, and to ask something else it ends the request and places a new one. The target group criteria are optional; a farm fits when it meets all criteria that are set. The status (`pending`, `approved`, `rejected` or `ended`) is not stored here: it follows from the placing, approving, rejecting and ending events below.
