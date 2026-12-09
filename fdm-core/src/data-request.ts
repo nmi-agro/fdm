@@ -42,7 +42,10 @@ const ADMIN_ROLES = ["owner", "admin"]
 // The definition of a data request
 // ---------------------------------------------------------------------------------------------
 
-/** A polygon has at least one ring, and every ring at least four positions of two or more numbers. */
+/**
+ * A polygon has at least one ring, and every ring at least four positions of two or more numbers,
+ * the last the same as the first (a closed ring).
+ */
 function isPolygonCoordinates(value: unknown): boolean {
   return (
     Array.isArray(value) &&
@@ -56,7 +59,9 @@ function isPolygonCoordinates(value: unknown): boolean {
             Array.isArray(position) &&
             position.length >= 2 &&
             position.every((n) => typeof n === "number" && Number.isFinite(n)),
-        ),
+        ) &&
+        ring[0][0] === ring[ring.length - 1][0] &&
+        ring[0][1] === ring[ring.length - 1][1],
     )
   )
 }

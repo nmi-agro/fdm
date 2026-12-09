@@ -196,12 +196,24 @@ describe("data requests", () => {
     }
   })
 
-  it("refuses a region without polygons or rings", async () => {
+  it("refuses a region without polygons, rings or closed rings", async () => {
     const own = await seed.createOrganization(owner)
     const empty = [
       { type: "Polygon", coordinates: [] },
       { type: "Polygon", coordinates: [[]] },
       { type: "Polygon", coordinates: [[[5.6, 51.9]]] },
+      // Not closed: the last position differs from the first
+      {
+        type: "Polygon",
+        coordinates: [
+          [
+            [5.6, 51.9],
+            [5.7, 51.9],
+            [5.7, 52.0],
+            [5.6, 52.0],
+          ],
+        ],
+      },
       { type: "MultiPolygon", coordinates: [] },
       { type: "MultiPolygon", coordinates: [[]] },
     ] as unknown as Polygon[]
