@@ -178,9 +178,7 @@ export async function listFarmsOwnedOnlyByOrganization(
 
 /**
  * Revokes the roles a deleted organization still holds on farms and shared reports. The roles are
- * marked as deleted, not removed, so the history of who had access stays. Its grants of report
- * types are left alone: only the platform operator ends a grant, so deleting an organization never
- * opens a limited report type to every organization.
+ * marked as deleted, not removed, so the history of who had access stays.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param organization_id - The deleted organization.

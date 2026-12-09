@@ -13,7 +13,6 @@ import {
   createSeeder,
   createTestFdm,
   expectMessage,
-  grantReportType,
   region,
   rejectDataRequest,
 } from "./data-request.test-helpers"
@@ -105,17 +104,6 @@ describe("data requests", () => {
     await expectMessage(
       createDataRequest(fdm, owner, unverified, definition),
       "Only verified organizations can place data requests",
-    )
-  })
-
-  it("only asks for a report type the organization may use", async () => {
-    // A type of its own: the grant limits the type for the other tests in this database too
-    const restricted = `restricted_${createId()}`
-    const other = await seed.createOrganization(owner)
-    await grantReportType(fdm, restricted, other)
-    await expectMessage(
-      createDataRequest(fdm, admin, organization, { ...definition, b_report_type: restricted }),
-      "This report type is not available to this organization",
     )
   })
 

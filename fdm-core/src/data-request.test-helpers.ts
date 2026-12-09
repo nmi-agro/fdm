@@ -40,26 +40,6 @@ export function createTestFdm(): FdmType {
   )
 }
 
-/**
- * Grants a report type to an organization, as the platform operator does in the database, and
- * returns the id of the grant. The grant limits the type for every test in the database, so
- * tests grant a type of their own.
- */
-export async function grantReportType(
-  fdm: FdmType,
-  b_report_type: string,
-  b_id_organization: string,
-): Promise<string> {
-  const b_id_granting = createId()
-  await fdm.insert(fdmSchema.reportTypeGranting).values({
-    b_id_granting,
-    b_report_type,
-    b_id_organization,
-    b_granted_by: "operator",
-  })
-  return b_id_granting
-}
-
 /** Approves a pending data request, as the platform operator does in the database. */
 export async function approveDataRequest(fdm: FdmType, b_id_request: string): Promise<void> {
   await fdm

@@ -199,7 +199,6 @@ export { addReport, getReport, getReports, removeReport } from "./report"
 export type { Report, ReportToAdd, ReportWithOutput } from "./report.types"
 export {
   getSharingNotification,
-  isReportTypeAvailable,
   listReceivedReports,
   listReportSharings,
   withdrawReport,

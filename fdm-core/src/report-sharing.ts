@@ -97,92 +97,6 @@ export async function expireSharings(
 }
 
 /**
- * Throws when a report type is meant for some organizations only and this organization is not
- * one of them. Internal.
- */
-async function assertReportTypeAvailable(
-  tx: FdmType,
-  b_report_type: string,
-  b_id_organization: string,
-): Promise<void> {
-  if (!(await isReportTypeAvailableUnchecked(tx, b_report_type, b_id_organization))) {
-    throw new Error("This report type is not available to this organization")
-  }
-}
-
-/**
- * The grants of report types to organizations that are not revoked. A report type with such a
- * grant is limited to the organizations that hold one; once its last grant is revoked, it is
- * available to every organization again. Internal.
- */
-export async function getReportTypeGrants(
-  tx: FdmType,
-  b_report_type?: string,
-): Promise<{ b_report_type: string; b_id_organization: string }[]> {
-  return await tx
-    .select({
-      b_report_type: schema.reportTypeGranting.b_report_type,
-      b_id_organization: schema.reportTypeGranting.b_id_organization,
-    })
-    .from(schema.reportTypeGranting)
-    .leftJoin(
-      schema.reportTypeRevoking,
-      eq(schema.reportTypeGranting.b_id_granting, schema.reportTypeRevoking.b_id_granting),
-    )
-    .where(
-      and(
-        isNull(schema.reportTypeRevoking.b_id_granting),
-        b_report_type ? eq(schema.reportTypeGranting.b_report_type, b_report_type) : undefined,
-      ),
-    )
-}
-
-/**
- * Whether an organization may use a report type, without a permission check. Internal: callers
- * check access first; see {@link isReportTypeAvailable} for the checked version.
- */
-export async function isReportTypeAvailableUnchecked(
-  tx: FdmType,
-  b_report_type: string,
-  b_id_organization: string,
-): Promise<boolean> {
-  const grants = await getReportTypeGrants(tx, b_report_type)
-  return (
-    grants.length === 0 || grants.some((grant) => grant.b_id_organization === b_id_organization)
-  )
-}
-
-/**
- * Whether an organization may ask for and receive a report type. A report type is available to
- * every organization, unless the platform operator granted it to some organizations
- * (`report_type_granting`): then only those may use it. Once every grant is revoked
- * (`report_type_revoking`), the report type is available to every organization again.
- *
- * @param fdm The FDM instance providing the connection to the database.
- * @param principal_id A member of the organization.
- * @param b_report_type The report type, e.g. `"fertilizer_plan"`.
- * @param b_id_organization The organization.
- * @returns Whether the organization may use the report type.
- */
-export async function isReportTypeAvailable(
-  fdm: FdmType,
-  principal_id: string,
-  b_report_type: string,
-  b_id_organization: string,
-): Promise<boolean> {
-  try {
-    await assertOrganizationMember(fdm, principal_id, b_id_organization)
-    return await isReportTypeAvailableUnchecked(fdm, b_report_type, b_id_organization)
-  } catch (err) {
-    throw handleError(err, "Exception for isReportTypeAvailable", {
-      principal_id,
-      b_report_type,
-      b_id_organization,
-    })
-  }
-}
-
-/**
  * Reads the report with the farm it belongs to, or throws when it does not exist.
  */
 async function getReportWithFarm(tx: FdmType, b_id_report: string) {
@@ -247,7 +161,6 @@ async function shareInTransaction(
   if (organization.length === 0) {
     throw new Error("Reports can only be shared with an organization")
   }
-  await assertReportTypeAvailable(tx, report.b_report_type, b_id_organization)
   await assertSubmittable(tx, b_id_request, report, b_id_organization)
 
   await expireSharings(tx, { b_id_farm: report.b_id_farm, b_id_organization })
@@ -294,8 +207,7 @@ async function shareInTransaction(
  *
  * An organization holds one current report per farm, report type and year: when it holds an
  * earlier report of the same type and year of this farm, that report is replaced ("Opnieuw
- * indienen"). When it holds a newer one, sharing is refused. A report type that is meant for some
- * organizations only (see {@link isReportTypeAvailable}) is only shared with those. Internal.
+ * indienen"). When it holds a newer one, sharing is refused. Internal.
  *
  * @param fdm The FDM instance providing the connection to the database.
  * @param principal_id The user sharing the report. Needs the `share` action on the farm.
