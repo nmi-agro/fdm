@@ -38,7 +38,14 @@ export function toRegionGeometry(
       return { error: "Het bestand bevat iets anders dan vlakken (Polygon of MultiPolygon)." }
     }
   }
-  if (polygons.length === 0) {
+  // A polygon has an outer ring, and every ring at least four positions (closed: last = first)
+  const hasRings = polygons.every(
+    (polygon) =>
+      Array.isArray(polygon) &&
+      polygon.length > 0 &&
+      polygon.every((ring) => Array.isArray(ring) && ring.length >= 4),
+  )
+  if (polygons.length === 0 || !hasRings) {
     return { error: "Het bestand bevat geen gebied." }
   }
   const inWgs84 = polygons

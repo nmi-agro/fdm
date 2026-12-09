@@ -5,8 +5,8 @@ import { REPORT_TYPE_CONTENTS } from "./util"
  * when it shares or submits the report. Renders nothing for an unknown type.
  */
 export function ReportContents({ b_report_type }: { b_report_type: string }) {
+  if (!Object.hasOwn(REPORT_TYPE_CONTENTS, b_report_type)) return null
   const contents = REPORT_TYPE_CONTENTS[b_report_type]
-  if (!contents) return null
   return (
     <div className="space-y-1">
       <h3 className="text-sm font-medium">Wat staat in het rapport</h3>

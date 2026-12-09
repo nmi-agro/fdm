@@ -51,7 +51,7 @@ Rollen beheer je bij [Toegang](/manual/samenwerken#toegang); rapporten dien je i
 
 1. Kies in de zijbalk **Rapporten**, of klik op het bedrijfsdashboard op **Rapporten**.
 2. Kies het soort rapport en het teeltjaar, en klik op **Genereren**.
-3. Klik op de naam van het rapport om het te bekijken. Met het downloadpictogram (**Downloaden**) download je de PDF of de **Gegevens als JSON**.
+3. Klik op de naam van het rapport om het te bekijken. Op een smal scherm gebruik je het oogpictogram (**Bekijken**). Met het downloadpictogram (**Downloaden**) download je de PDF of de **Gegevens als JSON**.
 
 ## Wat staat in het bemestingsplan? {#inhoud}
 
@@ -90,7 +90,7 @@ Open de uitvraag om te zien wie het vraagt, waarvoor, welk rapport en welke gege
 2. Klik per jaar op **Genereren en indienen**. Heb je al een actueel rapport van dat jaar, dan heet de knop **Indienen**.
 3. Verander je daarna iets aan je gegevens, maak dan een nieuwe versie en klik op **Opnieuw indienen**. Het nieuwe rapport vervangt het eerdere bij de organisatie.
 
-Met **Intrekken** haal je een ingediend rapport terug. Met **Deelname beëindigen** stop je met de uitvraag; ingediende rapporten blijven gedeeld tot je ze intrekt of de toegang van de organisatie eindigt. Alleen de eigenaar van het bedrijf kan deelnemen en indienen. Kun je niet deelnemen, dan staat bij de uitvraag waarom, bijvoorbeeld omdat je bedrijf niet meer bij de doelgroep hoort.
+Met **Intrekken** haal je een ingediend rapport terug. Met **Deelname beëindigen** stop je met de uitvraag; ingediende rapporten blijven gedeeld tot je ze intrekt of de toegang van de organisatie eindigt. Ze blijven daarom bij de uitvraag staan, met **Intrekken**. Alleen de eigenaar van het bedrijf kan deelnemen en indienen. Kun je niet deelnemen, dan staat bij de uitvraag waarom, bijvoorbeeld omdat je bedrijf niet meer bij de doelgroep hoort.
 
 Vraagt de organisatie alleen de passende percelen, dan staat bij **Percelen** welke dat zijn, bijvoorbeeld de percelen die in het gebied liggen, en hoeveel van je percelen dat zijn. Het rapport dat je bij de uitvraag maakt, bevat dan alleen die percelen; de totalen van het bedrijf gaan wel over al je percelen. Zo'n rapport maak je met **Genereren en indienen** bij de uitvraag; een rapport van je hele bedrijf kun je daar niet indienen. Bij Rapporten staat onder de naam van zo'n rapport voor welke uitvraag het is. **Actualiseren** brengt je dan naar de uitvraag, waar je een nieuwe versie maakt en indient.
 

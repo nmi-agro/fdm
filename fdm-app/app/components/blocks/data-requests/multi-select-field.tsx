@@ -55,6 +55,8 @@ export function MultiSelectField({
         autoHighlight
         items={options}
         value={selected}
+        // The loader sends new option objects on revalidation, so options compare by value
+        isItemEqualToValue={(item: Option, value: Option) => item.value === value.value}
         onValueChange={(value: Option[]) => {
           setSelected(value)
           onChange?.(value.map((option) => option.value))

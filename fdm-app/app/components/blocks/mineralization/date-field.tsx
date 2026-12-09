@@ -1,7 +1,7 @@
 import type { ControllerFieldState, ControllerRenderProps, FieldValues } from "react-hook-form"
 import { format } from "date-fns"
 import { useRef, useState } from "react"
-import { DatePicker } from "~/components/custom/date-picker-v2"
+import { DatePicker, parseDateText } from "~/components/custom/date-picker-v2"
 import { formatLongDate } from "~/lib/mineralization"
 
 /** Local midnight of a calendar date (`YYYY-MM-DD`) as ISO string, the value DatePicker expects. */
@@ -51,7 +51,9 @@ export function DateField({
     onBlur: () => undefined,
     onChange: (next: string | null) => {
       const input = inputRef.current
-      if (!next && input?.value.trim()) {
+      // Deselecting a day in the calendar also reports `null`, while the input still shows that
+      // (readable) date, so only text that is not a date counts as unreadable
+      if (!next && input?.value.trim() && !parseDateText(input.value.trim())) {
         // Keep the date as it was, say that the typed text is not a date, and block submitting the
         // form until it is corrected, so a mistyped date is never dropped unnoticed
         const message = "Deze datum is niet herkend. Typ bijvoorbeeld 31-12-2027 of kies een datum."

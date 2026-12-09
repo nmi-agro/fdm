@@ -54,7 +54,9 @@ export function getGeneratableReportTypes(limits: { limited: string[]; requested
 
 /** The Dutch name of a report type, or the ID itself for an unknown type. */
 export function getReportTypeLabel(b_report_type: string): string {
-  return REPORT_TYPE_LABELS[b_report_type] ?? b_report_type
+  return Object.hasOwn(REPORT_TYPE_LABELS, b_report_type)
+    ? REPORT_TYPE_LABELS[b_report_type]
+    : b_report_type
 }
 
 /**

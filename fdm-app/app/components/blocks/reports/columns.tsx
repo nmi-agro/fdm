@@ -2,7 +2,7 @@ import type { Report } from "@nmi-agro/fdm-core"
 import type { ColumnDef } from "@tanstack/react-table"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
-import { Braces, Download, FileText, Trash2 } from "lucide-react"
+import { Braces, Download, Eye, FileText, Trash2 } from "lucide-react"
 import { Suspense, use } from "react"
 import { NavLink, useFetcher } from "react-router"
 import { DataTableColumnHeader } from "~/components/blocks/data-table/column-header"
@@ -37,9 +37,10 @@ export type ReportRowData = Report & {
   sharedWith: SharedWith[]
   /**
    * The data request a report of only the matching fields was made for; its title is `null` when
-   * the farm can no longer see the request. `null` for a report of the whole farm.
+   * the farm can no longer see the request, and `canSubmit` says whether the farm can still submit
+   * a new version to it. `null` for a report of the whole farm.
    */
-  forRequest: { b_id_request: string; b_request_title: string | null } | null
+  forRequest: { b_id_request: string; b_request_title: string | null; canSubmit: boolean } | null
 }
 
 type TableMeta = ReportTableMeta | undefined
@@ -165,7 +166,7 @@ export const columns = [
             reportType={row.original.b_report_type}
             year={row.original.b_report_year}
             requestPath={
-              row.original.forRequest?.b_request_title
+              row.original.forRequest?.canSubmit
                 ? `/farm/${(table.options.meta as TableMeta)?.b_id_farm ?? ""}/requests/${row.original.forRequest.b_id_request}`
                 : null
             }
@@ -237,6 +238,27 @@ export const columns = [
 
       return (
         <div className="flex items-center justify-end gap-1">
+          {/* The "Document" column, with the link to the viewer, is hidden on narrow screens */}
+          {!isDeleting && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <NavLink
+                    to={`./${row.original.b_id_report}`}
+                    aria-label={`${title} bekijken`}
+                    className={buttonVariants({
+                      variant: "ghost",
+                      size: "icon",
+                      className: `${iconButtonClass} lg:hidden`,
+                    })}
+                  >
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  </NavLink>
+                }
+              />
+              <TooltipContent>Bekijken</TooltipContent>
+            </Tooltip>
+          )}
           <DownloadMenu
             b_id_report={row.original.b_id_report}
             // Reports generated before reports had a JSON rendition only have a PDF

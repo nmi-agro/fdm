@@ -34,6 +34,16 @@ export function NewReportForm({
   const [year, setYear] = useKeyedState(calendar, (c) => c)
   const [reportType, setReportType] = useState(reportTypeOptions[0]?.value ?? "")
 
+  // Every report type can be limited to data requests, so there may be nothing to generate
+  if (reportTypeOptions.length === 0) {
+    return (
+      <p className={cn("text-muted-foreground max-w-prose text-sm", className)}>
+        U kunt nu geen rapport genereren. De soorten rapporten zijn alleen beschikbaar voor een
+        uitvraag waaraan uw bedrijf deelneemt.
+      </p>
+    )
+  }
+
   return (
     <fetcher.Form method="post">
       <input type="hidden" name="intent" value="establish_report" />

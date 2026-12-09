@@ -7,7 +7,6 @@ import {
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
 import { Braces, Download, Eye } from "lucide-react"
-import { useState } from "react"
 import { NavLink, Outlet, useLoaderData } from "react-router"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
@@ -37,6 +36,7 @@ import {
   TableRow,
 } from "~/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
+import { useKeyedState } from "~/hooks/use-keyed-state"
 import { getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
@@ -92,10 +92,11 @@ const NO_REQUEST = "none"
 
 export default function OrganizationReports() {
   const { organization, reports, groups, requests, reasonOptions } = useLoaderData<typeof loader>()
-  const [type, setType] = useState(ALL)
-  const [year, setYear] = useState(ALL)
-  const [group, setGroup] = useState(ALL)
-  const [requestFilter, setRequestFilter] = useState(ALL)
+  // Switching organizations keeps this page mounted, so the filters reset per organization
+  const [type, setType] = useKeyedState(organization.slug, () => ALL)
+  const [year, setYear] = useKeyedState(organization.slug, () => ALL)
+  const [group, setGroup] = useKeyedState(organization.slug, () => ALL)
+  const [requestFilter, setRequestFilter] = useKeyedState(organization.slug, () => ALL)
 
   const requestItems = [
     { value: ALL, label: "Met en zonder uitvraag" },

@@ -60,6 +60,14 @@ describe("toRegionGeometry", () => {
       }),
     ).toHaveProperty("error")
   })
+
+  it("refuses polygons without rings and rings of fewer than four positions", () => {
+    for (const coordinates of [[], [[]], [[[5.6, 51.9]]]]) {
+      expect(toRegionGeometry({ type: "Polygon", coordinates })).toHaveProperty("error")
+    }
+    expect(toRegionGeometry({ type: "MultiPolygon", coordinates: [] })).toHaveProperty("error")
+    expect(toRegionGeometry({ type: "MultiPolygon", coordinates: [[]] })).toHaveProperty("error")
+  })
 })
 
 describe("describeCriteria", () => {

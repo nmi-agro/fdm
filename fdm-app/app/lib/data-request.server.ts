@@ -150,7 +150,8 @@ const DefinitionSchema = z.object({
     .trim()
     .min(1, { error: "Beschrijf het doel." })
     .max(2000, { error: "Het doel is te lang (ten hoogste 2000 tekens)." }),
-  b_report_type: z.string().refine((type) => type in reportTypes, {
+  // Own keys only: `in` would also accept inherited names such as "constructor"
+  b_report_type: z.string().refine((type) => Object.hasOwn(reportTypes, type), {
     error: "Kies een soort rapport.",
   }),
   b_request_years: z

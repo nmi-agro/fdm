@@ -32,6 +32,7 @@ import { assertOrganizationMember } from "./organization"
 import { getPrincipals } from "./principal"
 import { getReport } from "./report"
 import {
+  expireSharings,
   getReportTypeGrants,
   isReportTypeAvailableUnchecked,
   listReceivedReports,
@@ -1230,6 +1231,8 @@ export async function getDataRequestNotification(
   try {
     const b_id_organization = await getOrganizationOfRequest(fdm, b_id_request)
     await assertOrganizationMember(fdm, principal_id, b_id_organization, ADMIN_ROLES)
+    // A farm whose sharing expired is no longer linked to the request, so it gets no message
+    await expireSharings(fdm, { b_id_organization })
     const [request] = await getRequests(
       fdm,
       { b_id_requests: [b_id_request] },

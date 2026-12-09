@@ -6,6 +6,7 @@ import {
   getFarms,
   getFields,
   getMatchingFieldIds,
+  getReport,
   getReports,
   joinDataRequest,
   leaveDataRequest,
@@ -265,8 +266,22 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (!terms.b_request_years.includes(formValues.year)) {
         return dataWithError(null, "De uitvraag vraagt geen rapport van dit jaar.")
       }
+      // Refuse before generating, so no report is made that cannot be submitted. Core checks again
+      if (!entry.participation?.active || !isRequestOpen(entry.request)) {
+        return dataWithError(
+          null,
+          "U kunt niets meer indienen: de uitvraag is gesloten of uw deelname is beëindigd.",
+          { status: 400 },
+        )
+      }
       let b_id_report = formValues.b_id_report
-      if (!b_id_report) {
+      if (b_id_report) {
+        const report = await getReport(fdm, session.principal_id, b_id_report)
+        // An unknown report is refused by core
+        if (report && report.b_report_year !== formValues.year) {
+          return dataWithError(null, "Dit rapport is van een ander jaar.", { status: 400 })
+        }
+      } else {
         if (!isGcsConfigured()) {
           return dataWithError(
             null,
@@ -324,6 +339,8 @@ export default function FarmDataRequestPage() {
   // A farm that took part until the organization ended the request still sees what it submitted
   const showSubmissions =
     active || (ended && participation !== null && !participation.b_request_leaved)
+  // After leaving, submitted reports stay shared until the farm withdraws them, so they stay listed
+  const submittedYears = loaderData.years.filter((row) => row.submitted)
 
   return (
     <>
@@ -387,19 +404,41 @@ export default function FarmDataRequestPage() {
                   matchingFieldsOnly={request.b_request_matching_fields_only}
                 />
               ) : (
-                <JoinCard
-                  organizationName={organization.name}
-                  isOwner={loaderData.farmSharePermission}
-                  open={open}
-                  ended={ended}
-                  missedCriteria={loaderData.fits ? null : loaderData.missedCriteria}
-                  leaved={participation?.b_request_leaved ?? null}
-                  declined={participation ? null : loaderData.declined}
-                  reportNamesFarm={reportNamesFarm(request.b_report_type)}
-                  matchingFields={
-                    request.b_request_matching_fields_only ? describeMatchingFields(request) : null
-                  }
-                />
+                <>
+                  <JoinCard
+                    organizationName={organization.name}
+                    isOwner={loaderData.farmSharePermission}
+                    open={open}
+                    ended={ended}
+                    missedCriteria={loaderData.fits ? null : loaderData.missedCriteria}
+                    leaved={participation?.b_request_leaved ?? null}
+                    declined={participation ? null : loaderData.declined}
+                    reportNamesFarm={reportNamesFarm(request.b_report_type)}
+                    matchingFields={
+                      request.b_request_matching_fields_only
+                        ? describeMatchingFields(request)
+                        : null
+                    }
+                  />
+                  {participation && submittedYears.length > 0 && (
+                    <SubmissionsCard
+                      b_id_farm={b_id_farm}
+                      years={submittedYears}
+                      joined={participation.b_request_joined}
+                      leaved={participation.b_request_leaved}
+                      canSubmit={false}
+                      canWithdraw={loaderData.farmSharePermission}
+                      closedReason={
+                        loaderData.farmSharePermission
+                          ? "U kunt niets meer indienen. Ingediende rapporten blijven gedeeld tot u ze intrekt of de toegang eindigt."
+                          : "Alleen de eigenaar van het bedrijf trekt rapporten in."
+                      }
+                      canGenerate={false}
+                      b_report_type={loaderData.submitReportType}
+                      matchingFieldsOnly={request.b_request_matching_fields_only}
+                    />
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -438,7 +477,10 @@ function IntentButton({
 
 /** Whether a report of this type contains the name and KvK number of the farm. */
 function reportNamesFarm(b_report_type: string): boolean {
-  return REPORT_TYPE_CONTENTS[b_report_type]?.some((block) => block.id === "farm") ?? false
+  return (
+    Object.hasOwn(REPORT_TYPE_CONTENTS, b_report_type) &&
+    REPORT_TYPE_CONTENTS[b_report_type].some((block) => block.id === "farm")
+  )
 }
 
 /** Why the farm does not fit the target group, as one sentence. */
@@ -531,6 +573,7 @@ function SubmissionsCard({
   b_id_farm,
   years,
   joined,
+  leaved = null,
   canSubmit,
   canWithdraw,
   closedReason,
@@ -543,6 +586,8 @@ function SubmissionsCard({
   /** Only reports made for this request, of the matching fields, count. */
   matchingFieldsOnly: boolean
   joined: Date
+  /** When the participation ended; the reports submitted before stay listed. */
+  leaved?: Date | null
   canSubmit: boolean
   canWithdraw: boolean
   /** Why nothing can be submitted, shown when `canSubmit` is false. */
@@ -555,7 +600,9 @@ function SubmissionsCard({
       <CardHeader>
         <CardTitle>Uw rapporten voor deze uitvraag</CardTitle>
         <CardDescription>
-          {`Uw bedrijf neemt deel sinds ${formatShortDate(joined)}. Per jaar dient u één ${getReportTypeLabel(b_report_type).toLowerCase()} in. Dient u opnieuw in, dan vervangt het nieuwe rapport het eerdere.${matchingFieldsOnly ? " Hier telt alleen een rapport dat u voor deze uitvraag maakt, met alleen de passende percelen; rapporten van uw hele bedrijf staan hier daarom niet." : ""}${canSubmit && canGenerate ? ' Met "Genereren en indienen" maakt u eerst een nieuw rapport van uw gegevens van nu; dat kan een minuut duren.' : ""}`}
+          {leaved
+            ? `Uw bedrijf nam deel van ${formatShortDate(joined)} tot ${formatShortDate(leaved)}. Deze rapporten diende u in.`
+            : `Uw bedrijf neemt deel sinds ${formatShortDate(joined)}. Per jaar dient u één ${getReportTypeLabel(b_report_type).toLowerCase()} in. Dient u opnieuw in, dan vervangt het nieuwe rapport het eerdere.${matchingFieldsOnly ? " Hier telt alleen een rapport dat u voor deze uitvraag maakt, met alleen de passende percelen; rapporten van uw hele bedrijf staan hier daarom niet." : ""}${canSubmit && canGenerate ? ' Met "Genereren en indienen" maakt u eerst een nieuw rapport van uw gegevens van nu; dat kan een minuut duren.' : ""}`}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

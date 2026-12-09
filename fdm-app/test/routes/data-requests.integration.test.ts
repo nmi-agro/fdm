@@ -5,13 +5,12 @@
  * (`farm.$b_id_farm.reports`, `farm.requests.$b_id_request`, `farm.$b_id_farm.requests.*`), and
  * the organization sees the farm, downloads the submitted report and ends the request.
  */
-import { addReport, createFdmAuth, fdmSchema } from "@nmi-agro/fdm-core"
+import { addReport, createFdmAuth, fdmSchema, listDataRequestsForFarm } from "@nmi-agro/fdm-core"
 import { schemaHelpdesk } from "@nmi-agro/fdm-helpdesk"
 import { and, eq, like, sql } from "drizzle-orm"
 import { randomUUID } from "node:crypto"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { auth } from "~/lib/auth.server"
-import { countRequestsNeedingAttention } from "~/lib/data-request.server"
 import { sendEmail } from "~/lib/email.server"
 import { fdm } from "~/lib/fdm.server"
 import { loader as downloadLoader } from "~/routes/api.organization.$slug.requests.$b_id_request.download[.]json"
@@ -21,6 +20,7 @@ import {
   loader as farmRequestLoader,
 } from "~/routes/farm.$b_id_farm.requests.$b_id_request"
 import { loader as invitationLoader } from "~/routes/farm.requests.$b_id_request"
+import { loader as reportViewerLoader } from "~/routes/organization.$slug.reports.$b_id_report"
 import {
   action as requestAction,
   loader as requestLoader,
@@ -285,15 +285,23 @@ describe("taking part as a farm", () => {
   it("lets the farm owner decline the request, which then no longer counts as new", async () => {
     signInAs(farmer.user)
     const params = { b_id_farm: farmer.ids.farm, b_id_request }
-    // Approved requests of earlier test files are open to this farm too
-    const before = await countRequestsNeedingAttention(farmer.user.id, farmer.ids.farm)
+    // Other test files approve requests open to this farm meanwhile, so this request is followed,
+    // not the number of open requests
+    const lists = async () => {
+      const { open, declined } = await listDataRequestsForFarm(fdm, farmer.user.id, farmer.ids.farm)
+      return {
+        open: open.map((entry) => entry.request.b_id_request),
+        declined: declined.map((entry) => entry.request.b_id_request),
+      }
+    }
+    expect((await lists()).open).toContain(b_id_request)
     const declined = await runRoute(() =>
       farmRequestAction(actionArgs(farmRequestPath(), params, { intent: "decline" })),
     )
     expect(declined.status).toBe(200)
-    await expect(countRequestsNeedingAttention(farmer.user.id, farmer.ids.farm)).resolves.toBe(
-      before - 1,
-    )
+    const after = await lists()
+    expect(after.open).not.toContain(b_id_request)
+    expect(after.declined).toContain(b_id_request)
 
     const reports = await runRoute(() =>
       farmReportsLoader(
@@ -496,8 +504,8 @@ describe("approval, changes and ending a request", () => {
         actionArgs(farmPath, farmParams, { intent: "submit", year: String(YEAR), b_id_report }),
       ),
     )
-    // Refused by fdm-core; the page offers no submit buttons for an ended request
-    expect(submit.status).not.toBe(200)
+    // Refused before anything is generated; the page offers no submit buttons for an ended request
+    expect(submit.status).toBe(400)
   })
 })
 
@@ -545,6 +553,17 @@ describe("a request only through the link, and deleting a request", () => {
     signInAs(admin.user)
     vi.mocked(sendEmail).mockClear()
     const params = { slug: organization.slug, b_id_request }
+    const viewReport = () =>
+      runRoute(() =>
+        reportViewerLoader(
+          loaderArgs(`/organization/${organization.slug}/reports/${b_id_report}`, {
+            slug: organization.slug,
+            b_id_report,
+          }),
+        ),
+      )
+    // Ending the request kept the submitted report readable
+    expect((await viewReport()).status).toBe(200)
     const removed = await runRoute(() =>
       requestAction(
         actionArgs(`${requestsPath()}/${b_id_request}`, params, { intent: "remove_request" }),
@@ -560,6 +579,7 @@ describe("a request only through the link, and deleting a request", () => {
       requestLoader(loaderArgs(`${requestsPath()}/${b_id_request}`, params)),
     )
     expect(gone.status).toBe(403)
+    expect((await viewReport()).status).toBe(404)
     expect(await listedRequests()).not.toContain(b_id_request)
   })
 })
@@ -697,9 +717,11 @@ describe("the target group: a KvK list and only the matching fields", () => {
         reports: { b_id_report: string; forRequest: { b_request_title: string | null } | null }[]
       }
     ).reports
+    // The farm takes part in the open request, so a new version can be made there
     expect(rows.find((row) => row.b_id_report === matching)?.forRequest).toEqual({
       b_id_request: id,
       b_request_title: title,
+      canSubmit: true,
     })
     expect(rows.find((row) => row.b_id_report === wholeFarm)?.forRequest).toBeNull()
 

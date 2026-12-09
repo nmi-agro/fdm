@@ -21,6 +21,7 @@ import { dataWithError, redirectWithSuccess, redirectWithWarning } from "remix-t
 import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { FarmDataRequests } from "~/components/blocks/data-requests/farm-requests"
+import { isRequestOpen } from "~/components/blocks/data-requests/util"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
@@ -88,6 +89,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         (entry) => [entry.request.b_id_request, entry.request.b_request_title],
       ),
     )
+    // The requests the farm can still submit a new version to
+    const submittable = new Set(
+      dataRequests.participating
+        .filter((entry) => entry.participation?.active && isRequestOpen(entry.request))
+        .map((entry) => entry.request.b_id_request),
+    )
     const reportsExtended = reports.map((report) => {
       // A report of only the matching fields is made for one data request
       const b_id_request = report.b_report_parameters.b_id_request
@@ -97,7 +104,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         sharedWith: sharingsPerReport.get(report.b_id_report) ?? [],
         forRequest:
           typeof b_id_request === "string"
-            ? { b_id_request, b_request_title: requestTitles.get(b_id_request) ?? null }
+            ? {
+                b_id_request,
+                b_request_title: requestTitles.get(b_id_request) ?? null,
+                canSubmit: submittable.has(b_id_request),
+              }
             : null,
       }
     })
