@@ -7,7 +7,6 @@
  */
 import type { ActionFunctionArgs } from "react-router"
 import { getFarms, getFields } from "@nmi-agro/fdm-core"
-import { sql } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import type { PortalImportEvent } from "~/components/blocks/portal-import/run-import"
 import { serverConfig } from "~/lib/config.server"
@@ -17,9 +16,20 @@ import { runRoute, type SeededUser, seedUserWithFarm, setNmiApiKey, TEST_ORIGIN 
 import { signInAs } from "../session"
 
 const portal = vi.hoisted(() => ({
+  lookupLegacyFarmOfUser: vi.fn(),
   importLegacyFarmOfUser: vi.fn(),
   claimLegacyFarmOfUser: vi.fn(),
 }))
+
+/** The lookup result of a user with a legacy farm that was not imported yet. */
+const foundFarm = {
+  result: "found",
+  farm: {
+    b_name_farm: "Proefbedrijf Import",
+    b_years_farm: [2024],
+    counts: { fields: 2, cultivations: 1, measures: 0, fertilizer_applications: 0, advisors: 0 },
+  },
+}
 
 vi.mock("@nmi-agro/fdm-portal-import", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@nmi-agro/fdm-portal-import")>()
@@ -135,10 +145,6 @@ beforeAll(async () => {
   // No soil estimates: they need the NMI API.
   setNmiApiKey(undefined)
   user = await seedUserWithFarm("portal")
-  // Verify the user's email
-  await fdm.execute(
-    sql`UPDATE "fdm-authn"."users" SET "emailVerified" = TRUE WHERE "id" = ${user.user.id}`,
-  )
 })
 
 afterAll(() => {
@@ -147,6 +153,8 @@ afterAll(() => {
 })
 
 beforeEach(() => {
+  portal.lookupLegacyFarmOfUser.mockReset()
+  portal.lookupLegacyFarmOfUser.mockResolvedValue(foundFarm)
   portal.importLegacyFarmOfUser.mockReset()
   portal.claimLegacyFarmOfUser.mockReset()
   portal.claimLegacyFarmOfUser.mockResolvedValue({ claim: {}, created: true })
@@ -180,6 +188,9 @@ describe("NMI Portal import route", () => {
     const fields = await getFields(fdm, user.user.id, b_id_farm)
     expect(fields.map((f) => f.b_name).sort()).toEqual(["Perceel 1", "Perceel 2"])
 
+    expect(portal.lookupLegacyFarmOfUser).toHaveBeenCalledWith(fdm, user.user.id, {
+      signal: expect.any(AbortSignal),
+    })
     expect(portal.importLegacyFarmOfUser).toHaveBeenCalledWith(fdm, user.user.id, {
       signal: expect.any(AbortSignal),
     })
@@ -199,12 +210,17 @@ describe("NMI Portal import route", () => {
   })
 
   it("reports a failed export without importing anything", async () => {
-    portal.importLegacyFarmOfUser.mockRejectedValue(new Error("Legacy farm not found."))
+    portal.importLegacyFarmOfUser.mockRejectedValue(
+      Object.assign(new Error("Legacy farm not found."), { code: "legacy_farm_not_found" }),
+    )
     const farmsBefore = await farmIdsOfUser()
 
     const events = await runImport()
 
-    expect(events).toEqual([{ type: "export" }, { type: "error", error: "Legacy farm not found." }])
+    expect(events).toEqual([
+      { type: "export" },
+      { type: "error", error: "Er is geen bedrijf in NMI Portal gevonden bij uw e-mailadres." },
+    ])
     expect(await farmIdsOfUser()).toEqual(farmsBefore)
   })
 
@@ -227,25 +243,25 @@ describe("NMI Portal import route", () => {
       exportOf([
         farmStep("farm1", "Bedrijf met fout"),
         fieldStep("farm1", "f1", "Perceel 1"),
-        cultivationStep("f1", "nl_unknown_cultivation"),
+        // Validation keeps this field; fdm-core refuses it because it ends before it starts, so
+        // addField fails after the farm was added.
+        {
+          ...fieldStep("farm1", "f2", "Perceel dat eindigt voor het begint"),
+          arguments: {
+            ...fieldStep("farm1", "f2", "").arguments,
+            b_name: "Perceel dat eindigt voor het begint",
+            b_end: "2023-06-01T00:00:00.000+02:00",
+          },
+        } as ImportFarmStep,
       ]),
     )
     const farmsBefore = await farmIdsOfUser()
 
     const events = await runImport()
 
+    expect(portal.importLegacyFarmOfUser).toHaveBeenCalled()
     expect(events.at(-1)).toEqual({ type: "error", error: expect.any(String) })
     expect(await farmIdsOfUser()).toEqual(farmsBefore)
-    expect(portal.claimLegacyFarmOfUser).not.toHaveBeenCalled()
-  })
-
-  it("reports that the user's email address is not verified", async () => {
-    const userWithUnverifiedEmail = await seedUserWithFarm("portal-noverify")
-    signInAs(userWithUnverifiedEmail.user)
-    const events = await runImport()
-
-    expect(events.at(-1)).toEqual({ type: "error", error: "Uw e-mailadres is nog niet bevestigd." })
-    expect(portal.importLegacyFarmOfUser).not.toHaveBeenCalled()
     expect(portal.claimLegacyFarmOfUser).not.toHaveBeenCalled()
   })
 
