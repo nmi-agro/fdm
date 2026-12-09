@@ -4,7 +4,7 @@
  * the sharings whose end date of access has passed. It knows nothing of farm groups, so that farm
  * groups can depend on it without a cycle. Internal: callers check permissions first.
  */
-import { and, eq, isNotNull, isNull } from "drizzle-orm"
+import { and, eq, isNotNull, isNull, lte } from "drizzle-orm"
 import type { FdmType } from "./fdm.types"
 import { revokePrincipal } from "./authorization"
 import { getJoinings, getRequestStates } from "./data-request-state"
@@ -135,15 +135,20 @@ export async function getExpiredSharings(
     accessEnd: Date
   }[]
 > {
-  const linked = await tx
+  // The end date of access is a column of the request, so one query finds every expired sharing
+  const expired = await tx
     .select({
       b_id_sharing: schema.reportSharing.b_id_sharing,
       b_id_report: schema.reportSharing.b_id_report,
       b_id_farm: schema.reportSharing.b_id_farm,
       b_id_organization: schema.reportSharing.b_id_organization,
-      b_id_request: schema.reportSharing.b_id_request,
+      accessEnd: schema.dataRequests.b_request_access_end,
     })
     .from(schema.reportSharing)
+    .innerJoin(
+      schema.dataRequests,
+      eq(schema.reportSharing.b_id_request, schema.dataRequests.b_id_request),
+    )
     .leftJoin(
       schema.reportUnsharing,
       eq(schema.reportSharing.b_id_sharing, schema.reportUnsharing.b_id_sharing),
@@ -151,7 +156,8 @@ export async function getExpiredSharings(
     .where(
       and(
         isNull(schema.reportUnsharing.b_id_sharing),
-        isNotNull(schema.reportSharing.b_id_request),
+        isNotNull(schema.dataRequests.b_request_access_end),
+        lte(schema.dataRequests.b_request_access_end, new Date()),
         filter.b_id_report ? eq(schema.reportSharing.b_id_report, filter.b_id_report) : undefined,
         filter.b_id_farm ? eq(schema.reportSharing.b_id_farm, filter.b_id_farm) : undefined,
         filter.b_id_organization
@@ -159,16 +165,9 @@ export async function getExpiredSharings(
           : undefined,
       ),
     )
-
-  const now = Date.now()
-  const expired = []
-  for (const { b_id_request, ...sharing } of linked) {
-    if (!b_id_request) continue
-    const terms = await getParticipationTerms(tx, b_id_request, sharing.b_id_farm)
-    if (!terms?.accessEnd || terms.accessEnd.getTime() > now) continue
-    expired.push({ ...sharing, accessEnd: terms.accessEnd })
-  }
-  return expired
+  return expired.flatMap(({ accessEnd, ...sharing }) =>
+    accessEnd ? [{ ...sharing, accessEnd }] : [],
+  )
 }
 
 /**

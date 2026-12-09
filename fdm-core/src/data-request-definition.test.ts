@@ -1,3 +1,4 @@
+import type { Polygon } from "geojson"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { FdmType } from "./fdm.types"
 import {
@@ -191,6 +192,23 @@ describe("data requests", () => {
           b_request_businessids: [wrong],
         }),
         "A KvK number has 8 digits",
+      )
+    }
+  })
+
+  it("refuses a region without polygons or rings", async () => {
+    const own = await seed.createOrganization(owner)
+    const empty = [
+      { type: "Polygon", coordinates: [] },
+      { type: "Polygon", coordinates: [[]] },
+      { type: "Polygon", coordinates: [[[5.6, 51.9]]] },
+      { type: "MultiPolygon", coordinates: [] },
+      { type: "MultiPolygon", coordinates: [[]] },
+    ] as unknown as Polygon[]
+    for (const b_request_region of empty) {
+      await expectMessage(
+        createDataRequest(fdm, owner, own, { ...definition, b_request_region }),
+        "The region must be a GeoJSON Polygon or MultiPolygon",
       )
     }
   })

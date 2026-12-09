@@ -50,13 +50,39 @@ const ADMIN_ROLES = ["owner", "admin"]
 // The definition of a data request
 // ---------------------------------------------------------------------------------------------
 
+/** A polygon has at least one ring, and every ring at least four positions of two or more numbers. */
+function isPolygonCoordinates(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every(
+      (ring) =>
+        Array.isArray(ring) &&
+        ring.length >= 4 &&
+        ring.every(
+          (position) =>
+            Array.isArray(position) &&
+            position.length >= 2 &&
+            position.every((n) => typeof n === "number" && Number.isFinite(n)),
+        ),
+    )
+  )
+}
+
 const geometrySchema = z.custom<Polygon | MultiPolygon>(
-  (value) =>
-    typeof value === "object" &&
-    value !== null &&
-    "type" in value &&
-    "coordinates" in value &&
-    (value.type === "Polygon" || value.type === "MultiPolygon"),
+  (value) => {
+    if (typeof value !== "object" || value === null || !("coordinates" in value)) return false
+    if (!("type" in value)) return false
+    if (value.type === "Polygon") return isPolygonCoordinates(value.coordinates)
+    if (value.type === "MultiPolygon") {
+      return (
+        Array.isArray(value.coordinates) &&
+        value.coordinates.length > 0 &&
+        value.coordinates.every(isPolygonCoordinates)
+      )
+    }
+    return false
+  },
   { message: "The region must be a GeoJSON Polygon or MultiPolygon" },
 )
 const codesSchema = z.array(z.string().trim().min(1)).min(1).nullable().optional()
