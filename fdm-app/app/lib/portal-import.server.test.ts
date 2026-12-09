@@ -101,7 +101,7 @@ describe("isPortalImportConfigured", () => {
 })
 
 describe("portal-import feature flag", () => {
-  it("refuses lookup and import and skips the claim when the flag is off", async () => {
+  it("refuses lookup and import when the flag is off, but still claims an imported farm", async () => {
     for (const off of [false, undefined]) {
       setFlag(off)
       expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toMatchObject({ result: "error" })
@@ -118,7 +118,9 @@ describe("portal-import feature flag", () => {
     await runImportSteps(fdm, principal_id, [])
     expect(service.lookupLegacyFarmOfUser).not.toHaveBeenCalled()
     expect(service.importLegacyFarmOfUser).not.toHaveBeenCalled()
-    expect(service.claimLegacyFarmOfUser).not.toHaveBeenCalled()
+    expect(service.claimLegacyFarmOfUser).toHaveBeenCalledWith(fdm, principal_id, "farm-1", {
+      signal: expect.any(AbortSignal),
+    })
   })
 })
 

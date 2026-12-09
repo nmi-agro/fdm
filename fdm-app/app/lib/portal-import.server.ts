@@ -219,7 +219,6 @@ function countFieldsNeedingEstimates(steps: service.ImportFarmStep[], hasApiKey:
  * but not thrown.
  */
 async function claimImportedFarm(fdm: FdmType, principal_id: string, b_id_farm: string) {
-  if (!(await isPortalImportEnabledForUser(principal_id))) return
   try {
     await service.claimLegacyFarmOfUser(fdm, principal_id, b_id_farm, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
