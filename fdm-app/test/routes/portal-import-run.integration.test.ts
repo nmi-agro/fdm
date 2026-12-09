@@ -7,6 +7,7 @@
  */
 import type { ActionFunctionArgs } from "react-router"
 import { getFarms, getFields } from "@nmi-agro/fdm-core"
+import { sql } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import type { PortalImportEvent } from "~/components/blocks/portal-import/run-import"
 import { serverConfig } from "~/lib/config.server"
@@ -134,6 +135,10 @@ beforeAll(async () => {
   // No soil estimates: they need the NMI API.
   setNmiApiKey(undefined)
   user = await seedUserWithFarm("portal")
+  // Verify the user's email
+  await fdm.execute(
+    sql`UPDATE "fdm-authn"."users" SET "emailVerified" = TRUE WHERE "id" = ${user.user.id}`,
+  )
 })
 
 afterAll(() => {
@@ -231,6 +236,16 @@ describe("NMI Portal import route", () => {
 
     expect(events.at(-1)).toEqual({ type: "error", error: expect.any(String) })
     expect(await farmIdsOfUser()).toEqual(farmsBefore)
+    expect(portal.claimLegacyFarmOfUser).not.toHaveBeenCalled()
+  })
+
+  it("reports that the user's email address is not verified", async () => {
+    const userWithUnverifiedEmail = await seedUserWithFarm("portal-noverify")
+    signInAs(userWithUnverifiedEmail.user)
+    const events = await runImport()
+
+    expect(events.at(-1)).toEqual({ type: "error", error: "Uw e-mailadres is nog niet bevestigd." })
+    expect(portal.importLegacyFarmOfUser).not.toHaveBeenCalled()
     expect(portal.claimLegacyFarmOfUser).not.toHaveBeenCalled()
   })
 

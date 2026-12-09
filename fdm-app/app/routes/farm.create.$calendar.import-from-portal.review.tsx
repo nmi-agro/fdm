@@ -83,11 +83,20 @@ export default function PortalImportProgressPage({ loaderData }: Route.Component
 
   // The import must run once, also when React runs effects twice in development.
   const alreadyRequested = useRef(false)
+  // Cleared on unmount, so a `done` that arrives after the user left does not navigate them away.
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   useEffect(() => {
     if (refusal !== null || alreadyRequested.current) return
     alreadyRequested.current = true
 
     void runPortalImport((event) => {
+      if (!mounted.current) return
       if (event.type === "export") {
         setState({ status: "export" })
       } else if (event.type === "progress") {

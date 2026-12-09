@@ -31,8 +31,9 @@ export async function parseResponseBody<T>(schema: z.ZodType<T>, response: Respo
   let parsedBody: unknown
   try {
     parsedBody = await response.json()
-  } catch (err) {
-    throw new InvalidBackendResponseError(undefined, { cause: err })
+  } catch {
+    // No cause: the parser error can quote part of the response body.
+    throw new InvalidBackendResponseError()
   }
 
   const body = schema.safeParse(parsedBody)

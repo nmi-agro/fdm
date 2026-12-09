@@ -1,10 +1,23 @@
 import type { ImportFarmStep, ImportStepResult } from "@nmi-agro/fdm-portal-import"
+import { FdmType } from "@nmi-agro/fdm-core"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+vi.mock("@nmi-agro/fdm-calculator", () => ({
+  addSoilParameterEstimatesToField: vi.fn(),
+}))
 vi.mock("@nmi-agro/fdm-core", () => ({
-  addSoilAnalysis: vi.fn(),
   getFarm: vi.fn(),
   getFields: vi.fn(),
+  withCalculationCache: vi.fn((fn) => {
+    const single = (_fdm: FdmType, input: any) => {
+      return fn(input)
+    }
+    const many = (_fdm: FdmType, inputs: any) => {
+      return inputs.map(fn)
+    }
+    single.many = many
+    return single
+  }),
 }))
 vi.mock("@nmi-agro/fdm-portal-import", () => ({
   ClaimConflictError: class ClaimConflictError extends Error {},
@@ -15,7 +28,6 @@ vi.mock("@nmi-agro/fdm-portal-import", () => ({
 }))
 vi.mock("~/integrations/nmi.server", () => ({
   getNmiApiKey: vi.fn(),
-  getSoilParameterEstimatesForGeometry: vi.fn(),
 }))
 vi.mock("./config.server", () => ({ serverConfig: { integrations: {} } }))
 vi.mock("./error", () => ({
@@ -23,6 +35,7 @@ vi.mock("./error", () => ({
   handleLoaderError: vi.fn(),
 }))
 
+const calculator = await import("@nmi-agro/fdm-calculator")
 const core = await import("@nmi-agro/fdm-core")
 const service = await import("@nmi-agro/fdm-portal-import")
 const nmi = await import("~/integrations/nmi.server")
@@ -200,7 +213,6 @@ describe("importLegacyFarmOfUser", () => {
 
 describe("runImportSteps", () => {
   const geometry = { type: "Polygon", coordinates: [] }
-  const estimates = { a_som_loi: 3 }
 
   /** A farm with three fields: one with an NMI soil analysis, one with another analysis, one without. */
   const steps = [
@@ -233,7 +245,7 @@ describe("runImportSteps", () => {
       { b_id: "b2", b_geometry: geometry },
       { b_id: "b3", b_geometry: geometry },
     ] as never)
-    vi.mocked(nmi.getSoilParameterEstimatesForGeometry).mockResolvedValue(estimates as never)
+    vi.mocked(calculator.addSoilParameterEstimatesToField).mockResolvedValue("a-new")
   }
 
   it("imports the steps and claims the farm, without estimates when there is no NMI API key", async () => {
@@ -248,7 +260,7 @@ describe("runImportSteps", () => {
     expect(service.claimLegacyFarmOfUser).toHaveBeenCalledWith(fdm, principal_id, "farm-1", {
       signal: expect.any(AbortSignal),
     })
-    expect(core.addSoilAnalysis).not.toHaveBeenCalled()
+    expect(calculator.addSoilParameterEstimatesToField).not.toHaveBeenCalled()
     expect(onProgress).toHaveBeenCalledTimes(6)
     expect(onProgress).toHaveBeenLastCalledWith({ phase: "import", completed: 6, total: 6 })
   })
@@ -261,20 +273,18 @@ describe("runImportSteps", () => {
     await runImportSteps(fdm, principal_id, steps, onProgress)
 
     // f2 has a soil analysis of another lab, f3 none: both get estimates; f1 has an NMI analysis.
-    expect(core.addSoilAnalysis).toHaveBeenCalledTimes(2)
-    const fieldsWithEstimates = vi.mocked(core.addSoilAnalysis).mock.calls.map((call) => call[4])
+    expect(calculator.addSoilParameterEstimatesToField).toHaveBeenCalledTimes(2)
+    const fieldsWithEstimates = vi
+      .mocked(calculator.addSoilParameterEstimatesToField)
+      .mock.calls.map((call) => call[2])
     expect(fieldsWithEstimates.sort()).toEqual(["b2", "b3"])
-    expect(core.addSoilAnalysis).toHaveBeenCalledWith(
+    expect(calculator.addSoilParameterEstimatesToField).toHaveBeenCalledWith(
       fdm,
       principal_id,
-      null,
-      "nl-other-nmi",
       "b3",
-      null,
-      null,
-      estimates,
+      geometry,
+      "test-key",
     )
-    expect(nmi.getSoilParameterEstimatesForGeometry).toHaveBeenCalledWith(fdm, geometry, "test-key")
 
     expect(onProgress.mock.calls.map(([p]) => p)).toEqual([
       ...[1, 2, 3, 4, 5, 6].map((completed) => ({ phase: "import", completed, total: 8 })),
@@ -298,8 +308,7 @@ describe("runImportSteps", () => {
 
     await runImportSteps(fdm, principal_id, steps, onProgress)
 
-    expect(nmi.getSoilParameterEstimatesForGeometry).not.toHaveBeenCalled()
-    expect(core.addSoilAnalysis).not.toHaveBeenCalled()
+    expect(calculator.addSoilParameterEstimatesToField).not.toHaveBeenCalled()
     // The field without geometry still counts, so the progress reaches its total.
     expect(onProgress).toHaveBeenLastCalledWith({ phase: "estimates", completed: 7, total: 7 })
   })
@@ -308,15 +317,15 @@ describe("runImportSteps", () => {
     vi.mocked(nmi.getNmiApiKey).mockReturnValue("test-key")
     mockImport()
     const error = new Error("NMI API unavailable")
-    vi.mocked(nmi.getSoilParameterEstimatesForGeometry)
+    vi.mocked(calculator.addSoilParameterEstimatesToField)
       .mockRejectedValueOnce(error)
-      .mockResolvedValueOnce(estimates as never)
+      .mockResolvedValueOnce("a-new")
 
     expect(await runImportSteps(fdm, principal_id, steps)).toEqual({
       result: "success",
       b_id_farm: "farm-1",
     })
-    expect(core.addSoilAnalysis).toHaveBeenCalledTimes(1)
+    expect(calculator.addSoilParameterEstimatesToField).toHaveBeenCalledTimes(2)
     expect(handleActionError).toHaveBeenCalledWith(error)
   })
 
@@ -330,7 +339,7 @@ describe("runImportSteps", () => {
       result: "success",
       b_id_farm: "farm-1",
     })
-    expect(core.addSoilAnalysis).not.toHaveBeenCalled()
+    expect(calculator.addSoilParameterEstimatesToField).not.toHaveBeenCalled()
     expect(handleActionError).toHaveBeenCalledWith(error)
   })
 
@@ -355,17 +364,17 @@ describe("runImportSteps", () => {
 
     let running = 0
     let maxRunning = 0
-    vi.mocked(nmi.getSoilParameterEstimatesForGeometry).mockImplementation(async () => {
+    vi.mocked(calculator.addSoilParameterEstimatesToField).mockImplementation(async () => {
       running++
       maxRunning = Math.max(maxRunning, running)
       await new Promise((resolve) => setTimeout(resolve, 0))
       running--
-      return estimates as never
+      return "a-new"
     })
 
     await runImportSteps(fdm, principal_id, manySteps)
 
-    expect(core.addSoilAnalysis).toHaveBeenCalledTimes(fieldCount)
+    expect(calculator.addSoilParameterEstimatesToField).toHaveBeenCalledTimes(fieldCount)
     expect(maxRunning).toBe(50)
   })
 

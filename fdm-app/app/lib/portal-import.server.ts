@@ -1,7 +1,8 @@
-import { addSoilAnalysis, type FdmType, getFarm, getFields } from "@nmi-agro/fdm-core"
+import { addSoilParameterEstimatesToField } from "@nmi-agro/fdm-calculator"
+import { type FdmType, getFarm, getFields } from "@nmi-agro/fdm-core"
 import * as service from "@nmi-agro/fdm-portal-import"
 import { data } from "react-router"
-import { getNmiApiKey, getSoilParameterEstimatesForGeometry } from "~/integrations/nmi.server"
+import { getNmiApiKey } from "~/integrations/nmi.server"
 import { serverConfig } from "./config.server"
 import { handleActionError, handleLoaderError } from "./error"
 
@@ -42,8 +43,17 @@ const ERROR_MESSAGES: Record<string, string> = {
   too_many_requests: "NMI Portal is op dit moment te druk. Probeer het later opnieuw.",
 }
 
+/** Whether the error, or an error in its cause chain, is a timeout or abort of the request. */
+function isTimeout(err: unknown) {
+  for (let current = err, depth = 0; current instanceof Error && depth < 10; depth++) {
+    if (current.name === "TimeoutError" || current.name === "AbortError") return true
+    current = current.cause
+  }
+  return false
+}
+
 function getErrorMessage(err: unknown) {
-  if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+  if (isTimeout(err)) {
     return "Verzoek duurde te lang."
   }
   const code = err instanceof Error && "code" in err ? err.code : undefined
@@ -301,20 +311,12 @@ export async function runImportSteps(
             try {
               const field = fields.get(fieldStep.resource_id as string)
               if (!field || field.b_geometry === null) return
-              const estimatesResponse = await getSoilParameterEstimatesForGeometry(
-                fdm,
-                field.b_geometry,
-                nmiApiKey,
-              )
-              await addSoilAnalysis(
+              await addSoilParameterEstimatesToField(
                 fdm,
                 principal_id,
-                null,
-                "nl-other-nmi",
                 field.b_id,
-                null,
-                null,
-                estimatesResponse,
+                field.b_geometry,
+                nmiApiKey,
               )
             } catch (err) {
               void handleActionError(err)

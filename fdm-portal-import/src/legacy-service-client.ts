@@ -81,6 +81,12 @@ export async function authorized(init: RequestInit): Promise<RequestInit> {
     return init
   }
 
+  // Throw the abort reason if the signal was already aborted, since the same will be thrown
+  // by the fetch call anyways.
+  if (init.signal?.aborted) {
+    throw init.signal.reason
+  }
+
   const token =
     process.env.LEGACY_SERVICE_ID_TOKEN ||
     (LOCAL_HOSTS.has(new URL(baseUrl()).hostname)
