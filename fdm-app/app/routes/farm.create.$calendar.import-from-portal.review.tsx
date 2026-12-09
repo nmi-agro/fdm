@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { NavLink, useBeforeUnload, useBlocker, useNavigate, useParams } from "react-router"
+import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { runPortalImport } from "~/components/blocks/portal-import/run-import"
 import {
   AlertDialog,
@@ -22,6 +23,7 @@ import {
 import { Progress } from "~/components/ui/progress"
 import { Spinner } from "~/components/ui/spinner"
 import { getSession } from "~/lib/auth.server"
+import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import {
@@ -117,6 +119,10 @@ export default function PortalImportProgressPage({ loaderData }: Route.Component
 
   return (
     <>
+      <FarmTitle
+        title="Importeer uit NMI Portal"
+        description={`NMI Portal is niet meer beschikbaar sinds 2027. U kunt hier uw bedrijf vanuit importeren naar ${clientConfig.name}.`}
+      />
       <p className="sr-only" aria-live="polite">
         {announcement(state, percentage)}
       </p>

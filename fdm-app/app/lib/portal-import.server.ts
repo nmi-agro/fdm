@@ -2,7 +2,9 @@ import { addSoilParameterEstimatesToField } from "@nmi-agro/fdm-calculator"
 import { type FdmType, getFarm, getFields } from "@nmi-agro/fdm-core"
 import * as service from "@nmi-agro/fdm-portal-import"
 import { data } from "react-router"
+import { PORTAL_IMPORT_FLAG } from "~/hooks/use-portal-import-enabled"
 import { getNmiApiKey } from "~/integrations/nmi.server"
+import PostHogClient from "~/posthog.server"
 import { serverConfig } from "./config.server"
 import { handleActionError, handleLoaderError } from "./error"
 
@@ -24,6 +26,24 @@ export function isPortalImportConfigured(): boolean {
 export function assertPortalImportConfigured() {
   if (!isPortalImportConfigured()) {
     throw data("Pagina niet gevonden", { status: 404, statusText: "Not Found" })
+  }
+}
+
+/** Message for a user who may not use the farm import from the NMI Portal. */
+const NOT_ENABLED_MESSAGE = "Het importeren uit NMI Portal is voor uw account nog niet beschikbaar."
+
+/**
+ * Whether the PostHog feature flag {@link PORTAL_IMPORT_FLAG} is on for the user. Without PostHog,
+ * or when the flag can't be evaluated, it is off, like the entry points in the app.
+ *
+ * @param principal_id ID of the user, which is also their PostHog distinct ID.
+ */
+export async function isPortalImportEnabledForUser(principal_id: string): Promise<boolean> {
+  try {
+    return (await PostHogClient()?.isFeatureEnabled(PORTAL_IMPORT_FLAG, principal_id)) === true
+  } catch (err) {
+    void handleActionError(err)
+    return false
   }
 }
 
@@ -83,6 +103,9 @@ export async function lookupLegacyFarmOfUser(
   fdm: FdmType,
   principal_id: string,
 ): Promise<AppLookupResult> {
+  if (!(await isPortalImportEnabledForUser(principal_id))) {
+    return { result: "error", error: NOT_ENABLED_MESSAGE }
+  }
   try {
     const result = await service.lookupLegacyFarmOfUser(fdm, principal_id, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -137,6 +160,9 @@ export async function importLegacyFarmOfUser(
   fdm: FdmType,
   principal_id: string,
 ): Promise<AppImportFarmResponse> {
+  if (!(await isPortalImportEnabledForUser(principal_id))) {
+    return { result: "error", error: NOT_ENABLED_MESSAGE }
+  }
   try {
     return {
       result: "success",
@@ -193,6 +219,7 @@ function countFieldsNeedingEstimates(steps: service.ImportFarmStep[], hasApiKey:
  * but not thrown.
  */
 async function claimImportedFarm(fdm: FdmType, principal_id: string, b_id_farm: string) {
+  if (!(await isPortalImportEnabledForUser(principal_id))) return
   try {
     await service.claimLegacyFarmOfUser(fdm, principal_id, b_id_farm, {
       signal: AbortSignal.timeout(TIMEOUT_MS),

@@ -29,6 +29,7 @@ vi.mock("@nmi-agro/fdm-portal-import", () => ({
 vi.mock("~/integrations/nmi.server", () => ({
   getNmiApiKey: vi.fn(),
 }))
+vi.mock("~/posthog.server", () => ({ default: vi.fn() }))
 vi.mock("./config.server", () => ({ serverConfig: { integrations: {} } }))
 vi.mock("./error", () => ({
   handleActionError: vi.fn(),
@@ -39,6 +40,7 @@ const calculator = await import("@nmi-agro/fdm-calculator")
 const core = await import("@nmi-agro/fdm-core")
 const service = await import("@nmi-agro/fdm-portal-import")
 const nmi = await import("~/integrations/nmi.server")
+const { default: PostHogClient } = await import("~/posthog.server")
 const { serverConfig } = await import("./config.server")
 const { handleActionError, handleLoaderError } = await import("./error")
 const {
@@ -69,9 +71,17 @@ function imported(index: number, functionName: Name, resource_id?: string): Impo
   return { index, functionName, outcome: "imported", resource_id }
 }
 
+/** Turns the PostHog portal-import flag on or off for the user. */
+function setFlag(enabled: boolean | undefined) {
+  vi.mocked(PostHogClient).mockReturnValue({
+    isFeatureEnabled: vi.fn().mockResolvedValue(enabled),
+  } as never)
+}
+
 beforeEach(() => {
   vi.resetAllMocks()
   serverConfig.integrations.portal_import = undefined
+  setFlag(true)
 })
 
 describe("isPortalImportConfigured", () => {
@@ -87,6 +97,28 @@ describe("isPortalImportConfigured", () => {
     )
     serverConfig.integrations.portal_import = { base_url: "http://localhost:8080" }
     expect(() => assertPortalImportConfigured()).not.toThrow()
+  })
+})
+
+describe("portal-import feature flag", () => {
+  it("refuses lookup and import and skips the claim when the flag is off", async () => {
+    for (const off of [false, undefined]) {
+      setFlag(off)
+      expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toMatchObject({ result: "error" })
+      expect(await importLegacyFarmOfUser(fdm, principal_id)).toMatchObject({ result: "error" })
+    }
+    vi.mocked(PostHogClient).mockReturnValue(null)
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toMatchObject({ result: "error" })
+
+    setFlag(false)
+    vi.mocked(service.runImportSteps).mockResolvedValue({
+      results: [],
+      b_id_farms: ["farm-1"],
+    } as never)
+    await runImportSteps(fdm, principal_id, [])
+    expect(service.lookupLegacyFarmOfUser).not.toHaveBeenCalled()
+    expect(service.importLegacyFarmOfUser).not.toHaveBeenCalled()
+    expect(service.claimLegacyFarmOfUser).not.toHaveBeenCalled()
   })
 })
 

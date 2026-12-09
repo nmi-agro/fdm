@@ -31,6 +31,10 @@ const foundFarm = {
   },
 }
 
+vi.mock("~/posthog.server", () => ({
+  default: () => ({ isFeatureEnabled: async () => true }),
+}))
+
 vi.mock("@nmi-agro/fdm-portal-import", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@nmi-agro/fdm-portal-import")>()
   return { ...actual, ...portal }

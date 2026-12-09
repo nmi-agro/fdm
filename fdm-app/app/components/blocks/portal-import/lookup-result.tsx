@@ -94,14 +94,14 @@ function LookupResultInner({ calendar, result: resultPromise }: LookupResultProp
           <EmptyTitle>Er is iets misgegaan tijdens het opzoeken.</EmptyTitle>
           <EmptyDescription>{result.error}</EmptyDescription>
         </EmptyHeader>
-        <EmptyContent>
-          <Form method="POST">
+        <Form method="POST">
+          <EmptyContent className="flex-row gap-2">
             <SupportButton intent="support_error" variant="outline" pendingIntent={pendingIntent} />
             <NavLink to={importHref} className={buttonVariants({ variant: "outline" })}>
               Probeer te importeren
             </NavLink>
-          </Form>
-        </EmptyContent>
+          </EmptyContent>
+        </Form>
       </Empty>
     )
   }
@@ -116,7 +116,7 @@ function LookupResultInner({ calendar, result: resultPromise }: LookupResultProp
           </EmptyDescription>
         </EmptyHeader>
         <Form method="POST">
-          <EmptyContent>
+          <EmptyContent className="flex-row gap-2">
             <SupportButton intent="support_none" variant="outline" pendingIntent={pendingIntent} />
           </EmptyContent>
         </Form>
@@ -142,7 +142,7 @@ function LookupResultInner({ calendar, result: resultPromise }: LookupResultProp
           </EmptyDescription>
         </EmptyHeader>
         <Form method="POST">
-          <EmptyContent>
+          <EmptyContent className="flex-row gap-2">
             <SupportButton
               intent="support_already_imported"
               variant="default"
