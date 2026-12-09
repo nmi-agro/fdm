@@ -311,24 +311,33 @@ export async function requestApproval(
   b_id_request: string,
   occasion: "placed" | "resubmitted" | "changed",
 ): Promise<boolean> {
+  let ticket_id: string
+  let subject: string
   try {
     const request = await getDataRequest(fdm, principal_id, b_id_request)
     const labels = await getRequestLabels([request])
-    const { subject, body } = buildApprovalTicket(
+    const ticket = buildApprovalTicket(
       request,
       organization,
       getReportTypeLabel(request.b_report_type),
       labels,
       occasion,
     )
-    const ticket_id = await createTicket(fdm, principal_id, body)
-    await updateTicketSubjectAndPriorityUnchecked(fdm, ticket_id, subject)
-    await assignNewTicket(ticket_id, requesterName)
-    return true
+    subject = ticket.subject
+    ticket_id = await createTicket(fdm, principal_id, ticket.body)
   } catch (error) {
     reportError(error, { scope: "action" }, { b_id_request })
     return false
   }
+  // Support has the ticket now: a failure from here on is reported, but the request counts as
+  // sent, so the admin does not open a second ticket
+  try {
+    await updateTicketSubjectAndPriorityUnchecked(fdm, ticket_id, subject)
+    await assignNewTicket(ticket_id, requesterName)
+  } catch (error) {
+    reportError(error, { scope: "action" }, { b_id_request, ticket_id })
+  }
+  return true
 }
 
 /**
@@ -394,20 +403,27 @@ export async function getDataRequestFarmsToNotify(
 
 /**
  * E-mails the owners of the farms in a notification that the organization ended or deleted the
- * data request, or ended their participation. A message that cannot be sent is reported, not thrown.
+ * data request, or ended their participation. A message that cannot be sent is reported, not thrown,
+ * and the others are still sent.
+ *
+ * @param notification - From {@link getDataRequestFarmsToNotify}; `null` when that failed.
+ * @returns Whether every owner got the e-mail, so the action does not promise one that failed.
  */
 export async function notifyDataRequestFarms(
   notification: DataRequestNotification | null,
   kind: DataRequestUpdateKind,
-): Promise<void> {
-  if (!notification) return
+): Promise<boolean> {
+  if (!notification) return false
+  let allSent = true
   for (const farm of notification.farms) {
     for (const recipient of farm.recipients) {
       try {
         await sendEmail(await renderDataRequestUpdateEmail(recipient, kind, farm, notification))
       } catch (error) {
+        allSent = false
         reportError(error, { scope: "action" }, { b_id_request: notification.b_id_request })
       }
     }
   }
+  return allSent
 }

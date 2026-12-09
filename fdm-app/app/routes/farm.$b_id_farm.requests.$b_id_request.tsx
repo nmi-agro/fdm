@@ -141,6 +141,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
                   b_id_report: latest.b_id_report,
                   b_report_date: latest.b_report_date,
                   status: await checkStatus(latest),
+                  // Still submitted to another request of the organization, such as one it ended:
+                  // the organization holds this report already, so only a new version can be submitted
+                  heldByOrganization: sharings.some(
+                    (sharing) =>
+                      sharing.b_id_report === latest.b_id_report &&
+                      sharing.b_id_organization === entry.organization.b_id_organization &&
+                      sharing.b_id_request !== b_id_request,
+                  ),
                 }
               : null,
           }
@@ -595,7 +603,12 @@ function JoinCard({
 type YearRow = {
   year: number
   submitted: { b_id_report: string; b_sharing_date: Date; isLatest: boolean } | null
-  latest: { b_id_report: string; b_report_date: Date; status: string } | null
+  latest: {
+    b_id_report: string
+    b_report_date: Date
+    status: string
+    heldByOrganization: boolean
+  } | null
 }
 
 function SubmissionsCard({
@@ -690,7 +703,8 @@ function YearActions({
   canGenerate: boolean
   canSubmit: boolean
 }) {
-  const latestIsFresh = row.latest?.status === "fresh"
+  // A report the organization already holds through another request cannot be submitted again
+  const latestIsFresh = row.latest?.status === "fresh" && !row.latest.heldByOrganization
   const latestSubmitted = row.submitted?.isLatest ?? false
   return (
     <span className="flex flex-wrap items-center gap-2">

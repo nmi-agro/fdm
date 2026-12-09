@@ -655,7 +655,7 @@ export async function handleActionError(error: unknown) {
     ],
     [
       "The data request does not ask for this report",
-      "De uitvraag vraagt niet om dit rapport. Accepteer eerst de gewijzigde uitvraag.",
+      "De uitvraag vraagt niet om dit rapport. Kies een rapport van het gevraagde soort en jaar.",
     ],
     [
       "The data request asks for a report of only the matching fields",

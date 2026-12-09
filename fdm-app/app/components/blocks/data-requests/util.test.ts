@@ -76,6 +76,40 @@ describe("toRegionGeometry", () => {
     expect(toRegionGeometry({ type: "MultiPolygon", coordinates: [] })).toHaveProperty("error")
     expect(toRegionGeometry({ type: "MultiPolygon", coordinates: [[]] })).toHaveProperty("error")
   })
+
+  it("refuses a position with a number that is not finite, but accepts a height", () => {
+    const withHeight = [
+      [5.6, 51.9, 2],
+      [5.7, 51.9, 2],
+      [5.7, 52.0, 2],
+      [5.6, 51.9, 2],
+    ]
+    expect(toRegionGeometry({ type: "Polygon", coordinates: [withHeight] })).toHaveProperty(
+      "region",
+    )
+    const withText = [
+      [5.6, 51.9],
+      [5.7, 51.9, "2"],
+      [5.7, 52.0],
+      [5.6, 51.9],
+    ]
+    expect(toRegionGeometry({ type: "Polygon", coordinates: [withText] })).toHaveProperty("error")
+  })
+
+  it("refuses a feature nested in a feature without recursing, and skips a feature without geometry", () => {
+    let nested: unknown = polygon
+    for (let i = 0; i < 100_000; i++) nested = { type: "Feature", geometry: nested }
+    expect(toRegionGeometry(nested)).toHaveProperty("error")
+    expect(
+      toRegionGeometry({
+        type: "FeatureCollection",
+        features: [
+          { type: "Feature", geometry: null },
+          { type: "Feature", geometry: polygon },
+        ],
+      }),
+    ).toEqual({ region: polygon })
+  })
 })
 
 describe("describeCriteria", () => {

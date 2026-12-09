@@ -116,6 +116,10 @@ export const columns = [
           <span className="block font-medium">
             {getReportTypeLabel(row.original.b_report_type)}
           </span>
+          {/* The date column is hidden on narrow screens; versions of a year stay apart this way */}
+          <span className="text-muted-foreground block text-xs md:hidden">
+            Gegenereerd op {format(row.original.b_report_date, "PP", { locale: nl })}
+          </span>
           {forRequest && (
             <span className="text-muted-foreground block text-xs wrap-break-word">
               {forRequest.b_request_title

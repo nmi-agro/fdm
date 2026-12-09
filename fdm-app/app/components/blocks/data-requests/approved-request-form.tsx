@@ -35,6 +35,8 @@ export function ApprovedRequestForm({
 
   return (
     <Form method="post" className="space-y-6">
+      {/* Tells the action which form this is: the full form must not save an approved request */}
+      <input type="hidden" name="form_mode" value="approved" />
       <Card>
         <CardHeader>
           <CardTitle>Wat u kunt wijzigen</CardTitle>

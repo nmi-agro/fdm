@@ -1,6 +1,6 @@
 import { getDataRequest, updateDataRequest } from "@nmi-agro/fdm-core"
 import { data, useLoaderData } from "react-router"
-import { redirectWithSuccess, redirectWithWarning } from "remix-toast"
+import { dataWithWarning, redirectWithSuccess, redirectWithWarning } from "remix-toast"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { ApprovalAlert, getRequestStage } from "~/components/blocks/data-requests/approval-status"
 import { ApprovedRequestForm } from "~/components/blocks/data-requests/approved-request-form"
@@ -84,6 +84,15 @@ export async function action({ request, params }: Route.ActionArgs) {
 
     // What farms agreed to stays as it is: only the title and link-only change after approval
     if (current.b_request_status === "approved") {
+      // The full form, opened while the request still waited, would lose everything but the title
+      // and link-only without saying so
+      if (formData.get("form_mode") !== "approved") {
+        return dataWithWarning(
+          null,
+          "De uitvraag is intussen goedgekeurd: alleen de titel en de uitnodigingslink kunnen nog veranderen. Laad de pagina opnieuw.",
+          { status: 409 },
+        )
+      }
       await updateDataRequest(
         fdm,
         session.principal_id,

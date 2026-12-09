@@ -93,6 +93,12 @@ WHERE NOT EXISTS (SELECT 1 FROM fdm.data_request_approving a WHERE a.b_id_reques
 ORDER BY r.created;
 ```
 
+To see the region of a request, read it as GeoJSON and open it in a desktop GIS such as QGIS. Don't paste it into an online map service: the region is the organization's data.
+
+```sql
+SELECT ST_AsGeoJSON(b_request_region) FROM fdm.data_requests WHERE b_id_request = '<request id>';
+```
+
 Approve in one transaction that locks the request while you read it, so an admin cannot change it between reading and approving (`updateDataRequest` takes the same lock). The insert only applies while the request still waits:
 
 ```sql

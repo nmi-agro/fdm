@@ -14,8 +14,8 @@ import { NewReportForm } from "./new-form"
 import { reportTableFeatures } from "./table-features"
 
 /**
- * Columns left out on narrow screens, so the table fits a phone or a narrow window: the date
- * (also in the document name) and the document link (the actions column then links to the viewer).
+ * Columns left out on narrow screens, so the table fits a phone or a narrow window: the date (then
+ * shown under the report name) and the document link (the actions column then links to the viewer).
  */
 function narrowHidden(columnId: string): string | undefined {
   if (columnId === "b_report_date") return "hidden md:table-cell"

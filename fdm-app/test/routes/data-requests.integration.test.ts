@@ -448,14 +448,25 @@ describe("approval, changes and ending a request", () => {
     )
     expect(form.status).toBe(200)
 
-    // Other years in the form are ignored: farms agreed to what the request asks
+    // The full form, opened while the request still waited, is refused: it would lose the rest
+    const stale = await runRoute(() =>
+      editRequestAction(
+        formArgs(`${requestsPath()}/${rejected}/edit`, params, [
+          ["form_mode", "full"],
+          ...requestForm(`${title} (verouderd)`, YEAR + 3),
+        ]),
+      ),
+    )
+    expect(stale.status).toBe(409)
+
+    // The form for an approved request changes the title; farms agreed to what the request asks
     const changed = await runRoute(() =>
       editRequestAction(
-        formArgs(
-          `${requestsPath()}/${rejected}/edit`,
-          params,
-          requestForm(`${title} (nieuw)`, YEAR + 3),
-        ),
+        formArgs(`${requestsPath()}/${rejected}/edit`, params, [
+          ["form_mode", "approved"],
+          ["b_request_title", `${title} (nieuw)`],
+          ["b_request_link_only", "false"],
+        ]),
       ),
     )
     expect(changed.status).toBe(302)
@@ -506,6 +517,35 @@ describe("approval, changes and ending a request", () => {
     )
     // Refused before anything is generated; the page offers no submit buttons for an ended request
     expect(submit.status).toBe(400)
+  })
+
+  it("offers only a new version for a report the organization holds through an ended request", async () => {
+    // A new request for the same type and year, after the first one ended
+    signInAs(admin.user)
+    const placed = await runRoute(() =>
+      newRequestAction(
+        formArgs(
+          `${requestsPath()}/new`,
+          { slug: organization.slug },
+          requestForm(`Opvolger ${randomUUID().slice(0, 8)}`, YEAR),
+        ),
+      ),
+    )
+    const next = placed.location?.match(/\/requests\/([^/]+)$/)?.[1] ?? ""
+    await approve(next)
+
+    signInAs(farmer.user)
+    const farmParams = { b_id_farm: farmer.ids.farm, b_id_request: next }
+    const farmPath = `/farm/${farmer.ids.farm}/requests/${next}`
+    const joined = await runRoute(() =>
+      farmRequestAction(actionArgs(farmPath, farmParams, { intent: "join" })),
+    )
+    expect(joined.status).toBe(200)
+    const { data } = await runRoute(() => farmRequestLoader(loaderArgs(farmPath, farmParams)))
+    // Still shared through the ended request: submitting it again would be refused
+    expect(data).toMatchObject({
+      years: [{ year: YEAR, submitted: null, latest: { b_id_report, heldByOrganization: true } }],
+    })
   })
 })
 

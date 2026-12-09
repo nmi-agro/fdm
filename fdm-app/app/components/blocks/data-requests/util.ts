@@ -13,19 +13,20 @@ import { CROPROTATION_LABELS } from "~/lib/measure-labels"
 export function toRegionGeometry(
   json: unknown,
 ): { region: Polygon | MultiPolygon } | { error: string } {
-  const geometries: unknown[] = []
-  const collect = (value: unknown) => {
-    if (!value || typeof value !== "object") return
-    const object = value as { type?: unknown; geometry?: unknown; features?: unknown }
-    if (object.type === "FeatureCollection" && Array.isArray(object.features)) {
-      object.features.forEach(collect)
-    } else if (object.type === "Feature") {
-      collect(object.geometry)
-    } else {
-      geometries.push(value)
-    }
-  }
-  collect(json)
+  // Unwrapped one level at a time, without recursion: a deeply nested file must not overflow the
+  // stack. A feature holds a geometry, and a collection holds features; anything else is refused
+  // below as "not a polygon"
+  type GeoJsonObject = { type?: unknown; geometry?: unknown; features?: unknown }
+  const geometryOf = (value: unknown) =>
+    value && typeof value === "object" && (value as GeoJsonObject).type === "Feature"
+      ? (value as GeoJsonObject).geometry
+      : value
+  const root = (json ?? {}) as GeoJsonObject
+  const geometries: unknown[] = (
+    root.type === "FeatureCollection" && Array.isArray(root.features)
+      ? root.features.map(geometryOf)
+      : [geometryOf(json)]
+  ).filter((geometry) => geometry && typeof geometry === "object") // a feature may have no geometry
 
   const polygons: Polygon["coordinates"][] = []
   for (const geometry of geometries) {
@@ -57,13 +58,14 @@ export function toRegionGeometry(
   if (polygons.length === 0 || !hasRings) {
     return { error: "Het bestand bevat geen gebied." }
   }
+  // Every number of a position must be finite, as core checks; the first two are WGS84
   const inWgs84 = polygons
     .flat(2)
     .every(
       (position) =>
         Array.isArray(position) &&
-        typeof position[0] === "number" &&
-        typeof position[1] === "number" &&
+        position.length >= 2 &&
+        position.every((n) => typeof n === "number" && Number.isFinite(n)) &&
         Math.abs(position[0]) <= 180 &&
         Math.abs(position[1]) <= 90,
     )

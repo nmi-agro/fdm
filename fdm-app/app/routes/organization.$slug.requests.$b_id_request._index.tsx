@@ -9,7 +9,12 @@ import {
 } from "@nmi-agro/fdm-core"
 import { Braces, CircleStop, Pencil } from "lucide-react"
 import { data, Link, NavLink, useFetcher, useLoaderData } from "react-router"
-import { dataWithSuccess, redirectWithSuccess } from "remix-toast"
+import {
+  dataWithSuccess,
+  dataWithWarning,
+  redirectWithSuccess,
+  redirectWithWarning,
+} from "remix-toast"
 import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import {
@@ -60,6 +65,9 @@ import { extractFormValuesFromRequest } from "~/lib/form"
 import type { Route } from "./+types/organization.$slug.requests.$b_id_request._index"
 
 export const handle: HelpHandle = { help: "uitvragen-organisatie" }
+
+/** The rest of the toast when not every farm got the e-mail about the change. */
+const NOT_ALL_SENT = "maar niet alle deelnemende bedrijven konden hiervan een e-mail krijgen."
 
 export const meta: Route.MetaFunction = ({ loaderData }) => {
   return [
@@ -139,11 +147,14 @@ export async function action({ request, params }: Route.ActionArgs) {
         params.b_id_request,
       )
       await removeDataRequest(fdm, session.principal_id, params.b_id_request)
-      await notifyDataRequestFarms(notification, "removed")
-      return redirectWithSuccess(
-        `/organization/${organization.slug}/requests`,
-        "De uitvraag is verwijderd. De deelnemende bedrijven krijgen hiervan een e-mail.",
-      )
+      const allSent = await notifyDataRequestFarms(notification, "removed")
+      const to = `/organization/${organization.slug}/requests`
+      return allSent
+        ? redirectWithSuccess(
+            to,
+            "De uitvraag is verwijderd. De deelnemende bedrijven krijgen hiervan een e-mail.",
+          )
+        : redirectWithWarning(to, `De uitvraag is verwijderd, ${NOT_ALL_SENT}`)
     }
     if (formValues.intent === "end_request") {
       // Read before ending: afterwards no farm takes part any more
@@ -152,15 +163,19 @@ export async function action({ request, params }: Route.ActionArgs) {
         params.b_id_request,
       )
       await endDataRequest(fdm, session.principal_id, params.b_id_request)
-      await notifyDataRequestFarms(notification, "closed")
-      return dataWithSuccess(
-        null,
-        "De uitvraag is beëindigd. De deelnemende bedrijven krijgen hiervan een e-mail. Ingediende rapporten blijven gedeeld tot het bedrijf ze intrekt of de toegang eindigt.",
-      )
+      const allSent = await notifyDataRequestFarms(notification, "closed")
+      const stayShared =
+        "Ingediende rapporten blijven gedeeld tot het bedrijf ze intrekt of de toegang eindigt."
+      return allSent
+        ? dataWithSuccess(
+            null,
+            `De uitvraag is beëindigd. De deelnemende bedrijven krijgen hiervan een e-mail. ${stayShared}`,
+          )
+        : dataWithWarning(null, `De uitvraag is beëindigd, ${NOT_ALL_SENT} ${stayShared}`)
     }
     if (formValues.intent === "end_participation") {
       await leaveDataRequest(fdm, session.principal_id, params.b_id_request, formValues.b_id_farm)
-      await notifyDataRequestFarms(
+      const allSent = await notifyDataRequestFarms(
         await getDataRequestFarmsToNotify(
           session.principal_id,
           params.b_id_request,
@@ -168,10 +183,17 @@ export async function action({ request, params }: Route.ActionArgs) {
         ),
         "ended",
       )
-      return dataWithSuccess(
-        null,
-        "De deelname is beëindigd en het bedrijf krijgt hiervan een e-mail. Ingediende rapporten blijven gedeeld tot het bedrijf ze intrekt of de toegang eindigt.",
-      )
+      const stayShared =
+        "Ingediende rapporten blijven gedeeld tot het bedrijf ze intrekt of de toegang eindigt."
+      return allSent
+        ? dataWithSuccess(
+            null,
+            `De deelname is beëindigd en het bedrijf krijgt hiervan een e-mail. ${stayShared}`,
+          )
+        : dataWithWarning(
+            null,
+            `De deelname is beëindigd, maar de e-mail aan het bedrijf kon niet worden verstuurd. ${stayShared}`,
+          )
     }
     throw data("Ongeldige actie", { status: 400 })
   } catch (error) {

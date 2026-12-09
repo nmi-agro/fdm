@@ -135,6 +135,8 @@ export function DataRequestForm({
 
   return (
     <Form method="post" className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+      {/* Tells the action which form this is: the full form must not save an approved request */}
+      <input type="hidden" name="form_mode" value="full" />
       <div className="space-y-6">
         <Card>
           <CardHeader>
