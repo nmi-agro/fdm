@@ -81,9 +81,9 @@ describe("GRAZING_DEFAULTS_BY_YEAR", () => {
     expect(Math.abs(horsesAndPonies / 1000 / 91 - 1)).toBeLessThan(0.1)
   })
 
-  it("counts at most 16 hours a day for dairy cows and 24 hours for the other groups", () => {
+  it("counts at most 20 hours a day for dairy cows and 24 hours for the other groups", () => {
     for (const [group, factors] of Object.entries(defaults2025.groups)) {
-      expect(factors.maxHoursPerDay).toBe(group === "dairy_cow" ? 16 : 24)
+      expect(factors.maxHoursPerDay).toBe(group === "dairy_cow" ? 20 : 24)
     }
   })
 
