@@ -12,6 +12,7 @@ import {
   getField,
   getMeasures,
   startOfDayInFdmTimeZone,
+  syncMeasuresCatalogueArray,
   toFdmDateString,
 } from "@nmi-agro/fdm-core"
 import {
@@ -35,6 +36,8 @@ import { signInAs } from "../session"
 const SEED_YEAR = demoYear()
 /** The year planned from the seeded data. */
 const PLAN_YEAR = SEED_YEAR + 1
+/** A synthetic measure, so the tests do not depend on the real catalogue. */
+const PLAN_MEASURE = "bln_TEST_PLAN_NEXT_A"
 
 /**
  * Adds a router context, as React Router passes it to loaders and actions. The wizard keeps its
@@ -144,12 +147,24 @@ describe.skipIf(!isNormsYear(String(PLAN_YEAR)))("Percelen", () => {
   beforeAll(async () => {
     owner = await seedUserWithFarm("planfields")
     b_id = fieldId(owner, "tarwe")
-    // An ongoing measure, which ends together with the field
+    // An ongoing measure, which ends together with the field. The test database has no measures
+    // catalogue (it needs an external API), so the measure is a synthetic one.
+    await syncMeasuresCatalogueArray(fdm, [
+      {
+        m_id: PLAN_MEASURE,
+        m_source: "bln",
+        m_name: `Testmaatregel ${PLAN_MEASURE}`,
+        m_description: null,
+        m_summary: null,
+        m_source_url: null,
+        m_conflicts: null,
+      },
+    ])
     await addMeasure(
       fdm,
       owner.user.id,
       b_id,
-      "bln_BM213",
+      PLAN_MEASURE,
       startOfDayInFdmTimeZone(SEED_YEAR - 3, 1, 1),
     )
   })
