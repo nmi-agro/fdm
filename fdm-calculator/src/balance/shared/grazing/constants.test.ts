@@ -9,6 +9,7 @@ import {
   getGrassIntakePerHour,
   getGrazingDefaults,
   getGrazingRatesPerHour,
+  grassIntakePerDay,
   resolveGrazingDefaults,
 } from "./constants"
 
@@ -45,26 +46,31 @@ describe("GRAZING_DEFAULTS_BY_YEAR", () => {
     expect(intake("pony")).toBeCloseTo(0.105, 3)
   })
 
-  it("caps the grass intake at 14 kg DM a day for cows, at a full day on pasture for the others", () => {
+  it("counts the grass intake of cows as the KringloopWijzer, of the others over a full day", () => {
     for (const [group, factors] of Object.entries(defaults2025.groups)) {
-      expect(factors.grassIntakeMaxKgDmPerDay).toBeCloseTo(
-        group === "dairy_cow" || group === "suckler_cow" ? 14 : factors.grassIntakeKgDmPerHour * 24,
-        9,
-      )
+      if (group === "dairy_cow" || group === "suckler_cow") {
+        // 2 + 0.75 × (hours − 2), for at most 20 hours
+        expect(grassIntakePerDay(factors, 1)).toBe(1)
+        expect(grassIntakePerDay(factors, 7)).toBe(5.75)
+        expect(grassIntakePerDay(factors, 16)).toBe(12.5)
+        expect(grassIntakePerDay(factors, 20)).toBe(15.5)
+        expect(grassIntakePerDay(factors, 24)).toBe(15.5)
+      } else {
+        expect(grassIntakePerDay(factors, 10)).toBeCloseTo(factors.grassIntakeKgDmPerHour * 10, 9)
+        expect(grassIntakePerDay(factors, 24)).toBeCloseTo(factors.grassIntakeMaxKgDmPerDay, 9)
+      }
+      expect(grassIntakePerDay(factors, -1)).toBe(0)
     }
   })
 
   it("matches the national grass intake of CBS 2025 within 10 % (tables 3.1.4 and 5.3.1)", () => {
     const groups = defaults2025.groups
     const perYear = (group: keyof typeof groups, days: number, hoursPerDay: number) =>
-      days *
-      Math.min(
-        getGrazingRatesPerHour(groups[group]).grassIntakeKgDm * hoursPerDay,
-        groups[group].grassIntakeMaxKgDmPerDay,
-      )
-    // Animal numbers (thousands) from CBS 2025 table 5.3.1; days and hours from the WUM assumptions
+      days * grassIntakePerDay(groups[group], hoursPerDay)
+    // Animal numbers (thousands) from CBS 2025 table 5.3.1; days and hours from the WUM assumptions:
+    // dairy cows 155 days, 10 % day and night (16 h) and 57 % limited grazing (7 h)
     const cattleAndSheep =
-      1526 * perYear("dairy_cow", 155, groups.dairy_cow.hoursOnPasture / 155) +
+      1526 * (0.1 * perYear("dairy_cow", 155, 16) + 0.57 * perYear("dairy_cow", 155, 7)) +
       451 * perYear("young_stock_lt1", 30, 24) +
       524 * perYear("young_stock_ge1", 70, 24) +
       49 * perYear("suckler_cow", 200, 24) +
