@@ -52,6 +52,7 @@
     "watch": "dotenvx run -- vitest"
   },
   "dependencies": {
+    "@date-fns/tz": "^1.5.0",
     "@nmi-agro/fdm-core": "workspace:^",
     "@nmi-agro/fdm-data": "workspace:^",
     "@terraformer/wkt": "^2.2.2",
