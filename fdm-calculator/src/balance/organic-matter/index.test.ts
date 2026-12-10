@@ -156,16 +156,13 @@ describe("Organic Matter Balance Calculation", () => {
         })
         const grazingActivity =
           vi.mocked(supply.calculateOrganicMatterSupply).mock.lastCall?.[5] ?? []
-        const volatileSolids = grazingActivity.reduce(
-          (sum, item) => sum + item.volatileSolids.toNumber(),
-          0,
-        )
-        return { result, grazingActivity, volatileSolids }
+        const nExcreted = grazingActivity.reduce((sum, item) => sum + item.nExcreted.toNumber(), 0)
+        return { result, grazingActivity, nExcreted }
       }
 
       it("should pass the grazing activity and report what it was calculated without", () => {
-        const { result, grazingActivity, volatileSolids } = calculate()
-        expect(volatileSolids).toBeGreaterThan(0)
+        const { result, grazingActivity, nExcreted } = calculate()
+        expect(nExcreted).toBeGreaterThan(0)
         expect(grazingActivity.map((a) => a.l_id_grazing)).toEqual(["grazing1"])
         // The total is a whole number, the contribution per grazing keeps a decimal
         expect(result.supply.grazing).toEqual({
@@ -185,9 +182,9 @@ describe("Organic Matter Balance Calculation", () => {
       })
 
       it("should only count the grazing days within the period of the field", () => {
-        const full = calculate().volatileSolids
+        const full = calculate().nExcreted
         // The field ends during the grazing (1-10 May)
-        const endsDuring = calculate({ b_end: new Date("2023-05-05") }).volatileSolids
+        const endsDuring = calculate({ b_end: new Date("2023-05-05") }).nExcreted
         expect(endsDuring).toBeGreaterThan(0)
         expect(endsDuring).toBeLessThan(full)
         // A field that ended before the timeframe has no grazing days and no grazing information

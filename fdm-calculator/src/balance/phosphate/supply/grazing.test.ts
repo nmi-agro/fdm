@@ -14,7 +14,6 @@ function activity(l_id_grazing: string, p2o5Excreted: number): GrazingActivity {
     nExcreted: new Decimal(0),
     p2o5Excreted: new Decimal(p2o5Excreted),
     tan: new Decimal(0),
-    volatileSolids: new Decimal(0),
   }
 }
 

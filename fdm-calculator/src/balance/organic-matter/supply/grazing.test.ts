@@ -6,7 +6,7 @@ import { calculateOrganicMatterSupplyByGrazing } from "./grazing"
 function activity(
   l_id_grazing: string,
   group: GrazingActivity["group"],
-  volatileSolids: number,
+  nExcreted: number,
 ): GrazingActivity {
   return {
     l_id_grazing,
@@ -15,25 +15,24 @@ function activity(
     group,
     defaultsYear: 2025,
     grassIntake: new Decimal(0),
-    nExcreted: new Decimal(0),
+    nExcreted: new Decimal(nExcreted),
     p2o5Excreted: new Decimal(0),
     tan: new Decimal(0),
-    volatileSolids: new Decimal(volatileSolids),
   }
 }
 
 describe("calculateOrganicMatterSupplyByGrazing", () => {
-  it("should give the EOM of the volatile solids per grazing, with the coefficient of the group", () => {
+  it("should give the EOM of pasture manure per grazing from the N excreted, as the KringloopWijzer", () => {
     const supply = calculateOrganicMatterSupplyByGrazing([
-      activity("cows", "dairy_cow", 1000),
-      activity("sheep", "sheep", 100),
+      activity("cows", "dairy_cow", 10),
+      activity("sheep", "sheep", 5),
     ])
-    // Cattle slurry 0,45 and sheep manure 0,7
+    // 17,8 kg organic matter per kg N × HC 0,70 for every animal group
     expect(supply.grazings.map((g) => [g.id, g.value.toNumber()])).toEqual([
-      ["cows", 450],
-      ["sheep", 70],
+      ["cows", 124.6],
+      ["sheep", 62.3],
     ])
-    expect(supply.total.toNumber()).toBe(520)
+    expect(supply.total.toNumber()).toBe(186.9)
   })
 
   it("should give no supply without grazing", () => {
