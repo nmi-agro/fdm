@@ -72,10 +72,8 @@ describe("calculateGrazingActivity", () => {
       group: "dairy_cow",
       defaultsYear: 2025,
     })
-    expect(activity.grassIntake.toNumber()).toBeCloseTo(
-      (animalHours * dairyRates.grassIntakeKgDm) / 2,
-      6,
-    )
+    // 10 cows × (2 + 0.75 × 6) kg DM × 3 days / 2 ha
+    expect(activity.grassIntake.toNumber()).toBeCloseTo((10 * 6.5 * 3) / 2, 6)
     expect(activity.nExcreted.toNumber()).toBeCloseTo(excreted / 2, 6)
     expect(activity.nExcreted.toNumber()).toBeCloseTo(2.05, 2)
     expect(activity.p2o5Excreted.toNumber()).toBeCloseTo(
@@ -218,16 +216,16 @@ describe("calculateGrazingActivity", () => {
     }
   })
 
-  it("counts 0.75 kg DM grass per hour for dairy cows, at most 14 kg DM a day", () => {
+  it("counts the grass eaten by dairy cows as the KringloopWijzer: 2 + 0.75 × (h − 2), at most 15.5 kg DM", () => {
     const grassIntake = (hours: number) =>
       calculateGrazingActivity(
         input({ grazings: [{ ...grazingA, l_grazing_hours: hours }] }),
       ).activity[0].grassIntake.toNumber()
     // 10 cows × 3 days on 2 ha
-    expect(grassIntake(16)).toBeCloseTo((10 * 3 * 16 * 0.75) / 2, 9)
-    expect(grassIntake(18)).toBeCloseTo((10 * 3 * 13.5) / 2, 9)
-    expect(grassIntake(20)).toBeCloseTo((10 * 3 * 14) / 2, 9)
-    expect(grassIntake(24)).toBeCloseTo((10 * 3 * 14) / 2, 9)
+    expect(grassIntake(1)).toBeCloseTo((10 * 3 * 1) / 2, 9)
+    expect(grassIntake(16)).toBeCloseTo((10 * 3 * 12.5) / 2, 9)
+    expect(grassIntake(20)).toBeCloseTo((10 * 3 * 15.5) / 2, 9)
+    expect(grassIntake(24)).toBeCloseTo((10 * 3 * 15.5) / 2, 9)
   })
 
   it("counts up to 24 hours a day for the groups that graze day and night in the WUM", () => {
@@ -266,15 +264,16 @@ describe("calculateGrazingActivity", () => {
   })
 
   it("counts the regrowth of every day of the grazing in the grass check", () => {
-    // 300 cows on 1 May only; the grazing runs from 1 to 3 May on 1 ha
+    // 280 cows on 1 May only; the grazing runs from 1 to 3 May on 1 ha
     const herd: GrazingBalanceHerd = {
       ...dairyHerd,
-      animalCounts: [{ start: new Date("2025-01-01"), end: new Date("2025-05-02"), count: 300 }],
+      animalCounts: [{ start: new Date("2025-01-01"), end: new Date("2025-05-02"), count: 280 }],
     }
     const result = calculateGrazingActivity(
       input({ herds: [herd], grazings: [{ ...grazingA, l_grazing_area_grazed: 1 }] }),
     )
-    // Intake: 300 × 8 × 0,75 ≈ 1.803 kg DM; offer over 3 days: 1.700 + 45 × 3 = 1.835 kg DM
+    // Intake: 280 × (2 + 0.75 × 6) = 1,820 kg DM; offer over 3 days: 1,700 + 45 × 3 = 1,835 kg DM,
+    // over 1 day only 1,745 kg DM
     expect(result.grassCheckWarnings).toEqual([])
   })
 

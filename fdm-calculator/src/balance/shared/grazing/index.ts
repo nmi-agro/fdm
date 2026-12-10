@@ -16,6 +16,7 @@ import {
   getGrazingDefaults,
   getGrazingRatesPerHour,
   GRAZING_ANIMAL_GROUP_BY_CATEGORY,
+  grassIntakePerDay,
 } from "./constants"
 
 const MS_PER_DAY = 86_400_000
@@ -79,8 +80,9 @@ function getAnimalGroup(herd: GrazingBalanceHerd): GrazingAnimalGroup | undefine
  * group (16 for dairy cows, as CBS counts day-and-night grazing as 16 hours; 24 for the other
  * groups):
  *
- * - grass eaten (kg DM) = n × min(H × grass intake per hour, most grass intake per day); for dairy
- *   and suckler cows 0.75 kg DM per hour, at most 14 kg DM per day
+ * - grass eaten (kg DM) = n × grass intake per day for H hours (see `grassIntakePerDay`); for dairy
+ *   and suckler cows as the KringloopWijzer counts: 1 kg DM per hour in the first 2 hours and
+ *   0.75 kg DM per further hour, at most 15.5 kg DM per day
  * - N and P₂O₅ excreted = n × h × excretion per hour
  * - TAN = N excreted × TAN share of the animal group
  * - volatile solids = n × volatile solids per day × h / 24
@@ -174,11 +176,8 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
       // The excretion rates per hour belong to the day length behind the WUM hours on pasture
       const hours = Math.min(grazing.l_grazing_hours, factors.maxHoursPerDay)
       const animalHours = new Decimal(animals).times(hours)
-      // The grass eaten has its own maximum per day instead
-      const intake = Decimal.min(
-        new Decimal(grazing.l_grazing_hours).times(rates.grassIntakeKgDm),
-        factors.grassIntakeMaxKgDmPerDay,
-      ).times(animals)
+      // The grass eaten has its own rule per day instead
+      const intake = new Decimal(grassIntakePerDay(factors, grazing.l_grazing_hours)).times(animals)
       const nExcreted = animalHours.times(rates.nExcretionG).div(1000)
 
       let activity = byDefaultsYear.get(defaults.year)
@@ -265,6 +264,7 @@ function checkGrass(
 
 export {
   getGrassIntakePerHour,
+  grassIntakePerDay,
   getGrazingDefaults,
   getGrazingRatesPerHour,
   GRAZING_ANIMAL_GROUP_BY_CATEGORY,
