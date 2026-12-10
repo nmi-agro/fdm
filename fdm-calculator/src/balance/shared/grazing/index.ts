@@ -1,53 +1,35 @@
 import Decimal from "decimal.js"
 import type {
+  GrazingActivity,
+  GrazingActivityInput,
+  GrazingActivityResult,
   GrazingBalanceField,
   GrazingBalanceGrazing,
   GrazingBalanceHerd,
-  GrazingFieldTerms,
-  GrazingFlagCode,
   GrazingGrassCheck,
-  GrazingTerm,
-  GrazingTermsInput,
-  GrazingTermsResult,
+  GrazingSkipReason,
 } from "./types"
 import { calculateGrazingAllocationArea } from "../../../grazing/allocation"
-import { farmDay } from "../../../shared/day"
+import { toDayKey } from "../../../livestock-units/day"
 import {
-  EF_N2O_GRAZING,
+  type GrazingAnimalGroup,
   getGrazingDefaults,
   getGrazingRatesPerHour,
   GRAZING_ANIMAL_GROUP_BY_CATEGORY,
-  GRAZING_MANURE_COEFFICIENTS_BY_GROUP,
 } from "./constants"
 
 const MS_PER_DAY = 86_400_000
 
-type TermKey = Exclude<keyof GrazingFieldTerms, "b_id">
-
-const TERM_KEYS: TermKey[] = [
-  "grassIntake",
-  "nSupply",
-  "nSupplyEffective",
-  "p2o5Supply",
-  "tan",
-  "ammoniaN",
-  "nitrousOxideN",
-  "eom",
-  "nRemoval",
-  "p2o5Removal",
-]
-
-// The balances import the Dutch calendar day from here
-export { farmDay }
-
-function emptyTerm(): GrazingTerm {
-  return { total: new Decimal(0), grazings: [] }
-}
-
-function emptyFieldTerms(b_id: string): GrazingFieldTerms {
-  const terms = { b_id } as GrazingFieldTerms
-  for (const key of TERM_KEYS) terms[key] = emptyTerm()
-  return terms
+/**
+ * The calendar day in the Netherlands of a moment, as midnight UTC of that day in ms. Date-only
+ * values (midnight UTC) and moments in Dutch time, such as a timeframe from 1 January 00:00 to
+ * 31 December 23:59:59.999 in Amsterdam, both land on the intended day.
+ *
+ * @param date - The moment.
+ * @returns Midnight UTC of the Dutch calendar day, in ms.
+ */
+export function farmDay(date: Date): number {
+  return Date.parse(`${toDayKey(date, "Europe/Amsterdam")}T00:00:00.000Z`)
 }
 
 interface AnimalCountPeriod {
@@ -77,35 +59,20 @@ function countAnimalsOnDay(periods: AnimalCountPeriod[], day: number): number {
   return count
 }
 
-/**
- * The catalogue N or P₂O₅ content of the grass, as for a harvest without its own analysis: the
- * value of the grassland cultivation that applies at the start of the grazing (the latest started
- * one), else the value of the field.
- */
-function selectGrassContent(
-  field: GrazingBalanceField,
-  grazingStart: number,
-  key: "b_lu_n_harvestable" | "b_lu_p_harvestable",
-): number | null {
-  const cultivations = (field.grassCultivations ?? [])
-    .filter(
-      (c) =>
-        c[key] != null &&
-        (c.start == null || farmDay(c.start) <= grazingStart) &&
-        (c.end == null || grazingStart <= farmDay(c.end)),
-    )
-    .sort(
-      (a, b) =>
-        (b.start?.getTime() ?? Number.MIN_SAFE_INTEGER) -
-        (a.start?.getTime() ?? Number.MIN_SAFE_INTEGER),
-    )
-  return cultivations[0]?.[key] ?? field[key] ?? null
+/** The group of grazing animals of a herd, or `undefined` for a category without defaults. */
+function getAnimalGroup(herd: GrazingBalanceHerd): GrazingAnimalGroup | undefined {
+  // Own keys only, so that a category such as `constructor` gets no inherited value
+  return herd.l_id_category &&
+    Object.prototype.hasOwnProperty.call(GRAZING_ANIMAL_GROUP_BY_CATEGORY, herd.l_id_category)
+    ? (GRAZING_ANIMAL_GROUP_BY_CATEGORY[herd.l_id_category] ?? undefined)
+    : undefined
 }
 
 /**
- * Calculates the grazing terms of the nitrogen, phosphate and organic matter balances: what the
- * animals eat on a field and what they excrete on it, with the emissions from urine and dung on
- * pasture. Pure: it needs no database and runs in the browser.
+ * Calculates what grazing animals ate and excreted on a field: the activity behind the grazing
+ * terms of the nitrogen, phosphate and organic matter balances. The balances apply their own
+ * factors to it, as they do to the amount of an applied fertilizer. Pure: it needs no database
+ * and runs in the browser.
  *
  * Per grazing and per day of the grazing inside the timeframe, with n animals on that day and h
  * hours on pasture (the recorded hours per day, at most the most hours per day of the animal group:
@@ -113,56 +80,47 @@ function selectGrassContent(
  *
  * - grass eaten (kg DM) = n × h × grass intake per hour
  * - N and P₂O₅ excreted = n × h × excretion per hour
- * - effective N = N excreted × agronomic N working coefficient of the manure of the animal group
  * - TAN = N excreted × TAN share of the animal group
- * - NH₃-N = TAN × national emission factor of the year (4,0 % in 2025), as applied manure gets the
- *   national factor of its application method without a soil correction
- * - N₂O-N = N excreted × 0,025 (mineral soils) or 0,060 (peat, `veen`)
- * - EOM = n × volatile solids per day × h / 24 × humification coefficient of the animal group
- * - N and P₂O₅ removal = grass eaten × N or P₂O₅ content of the grass
+ * - volatile solids = n × volatile solids per day × h / 24
  *
- * The rates per hour come from the WUM factors of the animal group (see `GRAZING_DEFAULTS_BY_YEAR`),
- * the working and humification coefficients from `GRAZING_MANURE_COEFFICIENTS_BY_GROUP`. The grass
- * content is the catalogue value of the grassland cultivation at the start of the grazing (else of
- * the field), as for a harvest without its own analysis; without it, that removal is 0 while the
- * excreta still count (flagged). All terms are divided by the area of the whole field, also when
- * only a zone was grazed, because the balance is a field average.
+ * The rates per hour come from the WUM factors of the animal group (see `GRAZING_DEFAULTS_BY_YEAR`).
+ * The amounts are divided by the area of the whole field, also when only a zone was grazed,
+ * because the balance is a field average.
  *
  * Days are calendar days in the Netherlands (Europe/Amsterdam): a date-only value (midnight UTC)
  * and a moment in Dutch time both count on their Dutch calendar day, so a timeframe from 1 January
  * 00:00 to 31 December 23:59:59.999 in Amsterdam covers exactly that year.
  *
- * Grazings without a field, on a field without an area, without hours, on a field without grassland,
- * of an unknown herd or of an animal category without defaults get no terms and are listed in
- * `incompleteRecords`. The removal counts on every day of the grazing, also on a day with a
- * recorded harvest (cut) of the field.
+ * Grazings on another field or without one, on a field without an area or without grassland,
+ * without hours, of an unknown herd or of an animal category without defaults get no activity and
+ * are listed in `incompleteRecords`. A grass check warns when the grass eaten during a grazing
+ * exceeds the estimated grass on offer.
  *
- * @param input - Fields, herds, grazings and timeframe.
- * @returns The terms per field (per hectare, positive values) with the contribution per grazing,
- *   the skipped grazings, flags, grass-check warnings and the defaults used.
+ * @param input - The field, its grazings with their herds, and the timeframe.
+ * @returns The activity per grazing and year of the defaults used (per hectare), the skipped
+ *   grazings, the grass-check warnings and the defaults used.
  */
-export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsResult {
-  const fieldsById = new Map(input.fields.map((f) => [f.b_id, f]))
-  const herdsById = new Map(input.herds.map((h) => [h.l_id_herd, h]))
-  const timeFrameStart = farmDay(input.timeFrame.start)
-  const timeFrameEnd = farmDay(input.timeFrame.end)
-
-  const result: GrazingTermsResult = {
-    // No prototype, so a field id such as `constructor` is an ordinary key
-    fields: Object.create(null) as GrazingTermsResult["fields"],
+export function calculateGrazingActivity(input: GrazingActivityInput): GrazingActivityResult {
+  const { field } = input
+  const result: GrazingActivityResult = {
+    activity: [],
     incompleteRecords: [],
-    flags: [],
     grassCheckWarnings: [],
     defaultsUsed: { years: [] },
   }
+  const timeFrameStart = farmDay(input.timeFrame.start)
+  const timeFrameEnd = farmDay(input.timeFrame.end)
+  // A timeframe without a Dutch day, such as a field period without overlap with the timeframe
+  if (timeFrameEnd < timeFrameStart) return result
+
+  const herdsById = new Map(input.herds.map((h) => [h.l_id_herd, h]))
   const yearsUsed = new Set<number>()
 
   for (const grazing of input.grazings) {
-    const skip = (reason: GrazingTermsResult["incompleteRecords"][number]["reason"]) =>
+    const skip = (reason: GrazingSkipReason) =>
       result.incompleteRecords.push({ l_id_grazing: grazing.l_id_grazing, reason })
 
-    const field = grazing.b_id ? fieldsById.get(grazing.b_id) : undefined
-    if (!field) {
+    if (!grazing.b_id || grazing.b_id !== field.b_id) {
       skip("no_field")
       continue
     }
@@ -183,12 +141,7 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
       skip("no_herd")
       continue
     }
-    // Own keys only, so that a category such as `constructor` gets no inherited value
-    const group =
-      herd.l_id_category &&
-      Object.prototype.hasOwnProperty.call(GRAZING_ANIMAL_GROUP_BY_CATEGORY, herd.l_id_category)
-        ? GRAZING_ANIMAL_GROUP_BY_CATEGORY[herd.l_id_category]
-        : undefined
+    const group = getAnimalGroup(herd)
     if (!group) {
       skip("no_defaults")
       continue
@@ -200,29 +153,16 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
     const lastDay = Math.min(grazingEnd, timeFrameEnd)
     if (firstDay > lastDay) continue
 
-    const flag = (code: GrazingFlagCode) =>
-      result.flags.push({ l_id_grazing: grazing.l_id_grazing, b_id: field.b_id, code })
-
-    const manure = GRAZING_MANURE_COEFFICIENTS_BY_GROUP[group]
-    const nContent = selectGrassContent(field, grazingStart, "b_lu_n_harvestable")
-    const pContent = selectGrassContent(field, grazingStart, "b_lu_p_harvestable")
-    const efN2O = field.b_soiltype_agr === "veen" ? EF_N2O_GRAZING.peat : EF_N2O_GRAZING.mineral
     const animalCountPeriods = toAnimalCountPeriods(herd)
-
-    const sums = Object.fromEntries(TERM_KEYS.map((key) => [key, new Decimal(0)])) as Record<
-      TermKey,
-      Decimal
-    >
+    // The days of a grazing that use the defaults of one year, summed
+    const byDefaultsYear = new Map<number, GrazingActivity>()
     let grassIntakeKgDm = new Decimal(0)
-    let days = 0
 
     for (let day = firstDay; day <= lastDay; day += MS_PER_DAY) {
       const animals = countAnimalsOnDay(animalCountPeriods, day)
       if (animals <= 0) continue
-      days++
 
-      const year = new Date(day).getUTCFullYear()
-      const defaults = getGrazingDefaults(year)
+      const defaults = getGrazingDefaults(new Date(day).getUTCFullYear())
       const factors = defaults.groups[group]
       const rates = getGrazingRatesPerHour(factors)
       yearsUsed.add(defaults.year)
@@ -232,41 +172,46 @@ export function calculateGrazingTerms(input: GrazingTermsInput): GrazingTermsRes
       const animalHours = new Decimal(animals).times(hours)
       const intake = animalHours.times(rates.grassIntakeKgDm)
       const nExcreted = animalHours.times(rates.nExcretionG).div(1000)
-      const p2o5Excreted = animalHours.times(rates.p2o5ExcretionG).div(1000)
-      const tan = nExcreted.times(factors.tanShare)
-      const eom = new Decimal(animals)
-        .times(factors.vsKgPerDay)
-        .times(hours / 24)
-        .times(manure.humificationCoefficient)
-      const nRemoval = intake.times(nContent ?? 0).div(1000)
-      const p2o5Removal = intake.times(pContent ?? 0).div(1000)
 
-      const values: Record<TermKey, Decimal> = {
-        grassIntake: intake,
-        nSupply: nExcreted,
-        nSupplyEffective: nExcreted.times(manure.nWorkingCoefficient),
-        p2o5Supply: p2o5Excreted,
-        tan,
-        ammoniaN: tan.times(defaults.efNh3National),
-        nitrousOxideN: nExcreted.times(efN2O),
-        eom,
-        nRemoval,
-        p2o5Removal,
+      let activity = byDefaultsYear.get(defaults.year)
+      if (!activity) {
+        activity = {
+          l_id_grazing: grazing.l_id_grazing,
+          l_grazing_start: grazing.l_grazing_start,
+          group,
+          defaultsYear: defaults.year,
+          grassIntake: new Decimal(0),
+          nExcreted: new Decimal(0),
+          p2o5Excreted: new Decimal(0),
+          tan: new Decimal(0),
+          volatileSolids: new Decimal(0),
+        }
+        byDefaultsYear.set(defaults.year, activity)
       }
-      for (const key of TERM_KEYS) sums[key] = sums[key].add(values[key])
+      activity.grassIntake = activity.grassIntake.add(intake)
+      activity.nExcreted = activity.nExcreted.add(nExcreted)
+      activity.p2o5Excreted = activity.p2o5Excreted.add(
+        animalHours.times(rates.p2o5ExcretionG).div(1000),
+      )
+      activity.tan = activity.tan.add(nExcreted.times(factors.tanShare))
+      activity.volatileSolids = activity.volatileSolids.add(
+        new Decimal(animals).times(factors.vsKgPerDay).times(hours / 24),
+      )
       grassIntakeKgDm = grassIntakeKgDm.add(intake)
     }
 
-    if (days === 0) continue
-    if (nContent == null) flag("n_content_missing")
-    if (pContent == null) flag("p_content_missing")
+    if (byDefaultsYear.size === 0) continue
 
-    const fieldTerms = (result.fields[field.b_id] ??= emptyFieldTerms(field.b_id))
-    for (const key of TERM_KEYS) {
-      const value = sums[key].div(field.b_area)
-      const term = fieldTerms[key]
-      term.total = term.total.add(value)
-      term.grazings.push({ l_id_grazing: grazing.l_id_grazing, value })
+    // Per hectare of the whole field
+    for (const activity of byDefaultsYear.values()) {
+      result.activity.push({
+        ...activity,
+        grassIntake: activity.grassIntake.div(field.b_area),
+        nExcreted: activity.nExcreted.div(field.b_area),
+        p2o5Excreted: activity.p2o5Excreted.div(field.b_area),
+        tan: activity.tan.div(field.b_area),
+        volatileSolids: activity.volatileSolids.div(field.b_area),
+      })
     }
 
     // The grass regrows on every day of the grazing, also on days without animals
@@ -313,7 +258,6 @@ export {
   getGrassIntakePerHour,
   getGrazingDefaults,
   getGrazingRatesPerHour,
-  EF_N2O_GRAZING,
   GRAZING_ANIMAL_GROUP_BY_CATEGORY,
   GRAZING_DEFAULTS_BY_YEAR,
   GRAZING_FIGURES_BY_YEAR,
@@ -331,16 +275,12 @@ export type {
   GrazingYearFigures,
 } from "./constants"
 export type {
+  GrazingActivity,
+  GrazingActivityInput,
+  GrazingActivityResult,
   GrazingBalanceField,
   GrazingBalanceGrazing,
   GrazingBalanceHerd,
-  GrazingFieldTerms,
-  GrazingFlagCode,
   GrazingGrassCheck,
-  GrazingGrassCultivation,
   GrazingSkipReason,
-  GrazingTerm,
-  GrazingTermItem,
-  GrazingTermsInput,
-  GrazingTermsResult,
 } from "./types"
