@@ -30,9 +30,6 @@ describe("getGrazingNotes", () => {
     expect(notes?.skipped).toBe(1)
     // The pages to resolve them, each once in the order of the notes
     expect(notes?.targets).toEqual(["grazing"])
-    expect(notes?.basis).toBe(
-      "De mest en de grasopname bij beweiding zijn berekend met landelijke kengetallen per diercategorie van het CBS (2025).",
-    )
   })
 
   it("should only show the flags and checks that matter for the balance", () => {
@@ -45,9 +42,6 @@ describe("getGrazingNotes", () => {
       "Beweiding vanaf 1 jun. 2025 telt niet mee: er zijn geen uren buiten ingevuld.",
       "Beweiding 1 – 10 mei 2025: de dieren aten meer gras (3.200 kg ds) dan er naar schatting stond (2.100 kg ds). Controleer het aantal dieren, de uren buiten en de beweide oppervlakte.",
     ])
-    expect(organicMatter?.basis).toBe(
-      "De mest bij beweiding is berekend met landelijke kengetallen per diercategorie van het CBS (2025).",
-    )
   })
 
   it("should keep one note per grazing, also when two grazings have the same period", () => {

@@ -31,8 +31,7 @@ export interface GrazingNote {
 
 /**
  * Notes on how the grazing terms of a field were calculated, as short Dutch text: what to check or
- * complete (skipped grazings, missing data, grass check) and the basis of the values (national
- * defaults).
+ * complete (skipped grazings, missing data, grass check).
  */
 export interface GrazingNotes {
   /** Things the user can check or complete: notes of the field first, then per grazing. */
@@ -41,8 +40,6 @@ export interface GrazingNotes {
   skipped: number
   /** The pages where the notes can be resolved, each once, in the order of the notes. */
   targets: GrazingNoteTarget[]
-  /** The basis of the values, always shown for a field with grazing. */
-  basis: string
 }
 
 /** Why a grazing is left out, as the end of "Beweiding … telt niet mee: …". */
@@ -169,16 +166,9 @@ export function getGrazingNotes(
     return true
   })
   const targets = [...new Set(attention.flatMap((note) => (note.target ? [note.target] : [])))]
-
-  const years = [...info.defaultsUsed.years].sort((a, b) => a - b)
-  const basis =
-    balance === "organic-matter"
-      ? "De mest bij beweiding is berekend met landelijke kengetallen per diercategorie van het CBS"
-      : "De mest en de grasopname bij beweiding zijn berekend met landelijke kengetallen per diercategorie van het CBS"
   return {
     attention,
     skipped: new Set(info.incompleteRecords.map((record) => record.l_id_grazing)).size,
     targets,
-    basis: years.length > 0 ? `${basis} (${years.join(", ")}).` : `${basis}.`,
   }
 }

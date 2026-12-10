@@ -1,5 +1,5 @@
 import type { GrazingBalanceInfo } from "@nmi-agro/fdm-calculator"
-import { ChevronDown, Info, TriangleAlert } from "lucide-react"
+import { ChevronDown, TriangleAlert } from "lucide-react"
 import { NavLink } from "react-router"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible"
 import { type GrazingNotesBalance, type GrazingNoteTarget, getGrazingNotes } from "./grazing-notes"
@@ -13,9 +13,9 @@ const TARGET_LABELS: Record<GrazingNoteTarget, string> = {
 }
 
 /**
- * How the grazing terms of a field were calculated, below the terms of its balance: the basis of the
- * values (national defaults), a visible line when grazings are left out, and, collapsed, the points
- * to check with links to the pages where they are resolved. Rendered only for a field with grazing.
+ * Notes on the grazing terms of a field, below the terms of its balance: a visible line when
+ * grazings are left out, and, collapsed, the points to check with links to the pages where they are
+ * resolved. Rendered only for a field with grazing that has such notes.
  *
  * @param info - The grazing information of the field balance (`balance.grazing`).
  * @param grazings - The grazings of the field input, for their periods and herds.
@@ -45,7 +45,7 @@ export function GrazingNotesPanel({
   livestockHref: string
 }) {
   const notes = getGrazingNotes(info, grazings, balance, herds)
-  if (!notes) return null
+  if (!notes || (notes.skipped === 0 && notes.attention.length === 0)) return null
   const hrefs: Record<GrazingNoteTarget, string> = {
     grazing: `${fieldHref}/grazing`,
     soil: `${fieldHref}/soil`,
@@ -54,10 +54,6 @@ export function GrazingNotesPanel({
   }
   return (
     <div className="mt-6 space-y-2 border-t pt-3">
-      <p className="text-muted-foreground flex items-start gap-2 text-xs">
-        <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-        <span key={notes.basis}>{notes.basis}</span>
-      </p>
       {notes.skipped > 0 ? (
         // A left-out grazing changes the balance, so it is not hidden in the collapsed list
         <p className="flex max-w-[75ch] items-start gap-2 text-sm text-amber-800">
