@@ -192,7 +192,8 @@ describe("calculateNitrogenBalanceField with grazing", () => {
   const animalHours = 50 * 8 * 10
   const rates = getGrazingRatesPerHour(GRAZING_DEFAULTS_BY_YEAR[2025].groups.dairy_cow)
   const nExcreted = (animalHours * rates.nExcretionG) / 1000
-  const grassEaten = animalHours * rates.grassIntakeKgDm
+  // 1 kg DM in each of the first 2 hours and 0.75 kg DM in each further hour
+  const grassEaten = 50 * 10 * (2 + 6 * rates.grassIntakeKgDm)
 
   it("adds the supply, removal and emissions of grazing to the balance", () => {
     const without = calculateNitrogenBalanceField(input)
@@ -200,7 +201,7 @@ describe("calculateNitrogenBalanceField with grazing", () => {
 
     expect(result.supply.grazing.total).toBe(Math.round(nExcreted))
     expect(result.removal.grazing.total).toBe(Math.round((-grassEaten * 28.6) / 1000))
-    // The national NH₃ factor of 4,0 % of the TAN (55 % of the N), as for applied manure
+    // The national NH₃ factor of 4.0 % of the TAN (55 % of the N), as for applied manure
     expect(result.emission.ammonia.grazing.total).toBe(Math.round(-nExcreted * 0.55 * 0.04))
     expect(result.emission.nitrous_oxide.grazing.total).toBeCloseTo(-nExcreted * 0.025, 3)
     expect(result.supply.grazing.grazings[0]).toMatchObject({ id: "grazing1" })
