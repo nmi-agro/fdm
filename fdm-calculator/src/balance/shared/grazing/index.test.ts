@@ -185,8 +185,8 @@ describe("calculateGrazingActivity", () => {
       }),
     )
     expect(result.incompleteRecords).toEqual([
+      // A grazing on another field is ignored
       { l_id_grazing: "no-field", reason: "no_field" },
-      { l_id_grazing: "other-field", reason: "no_field" },
       { l_id_grazing: "no-hours", reason: "no_hours" },
       { l_id_grazing: "unknown-herd", reason: "no_herd" },
       { l_id_grazing: "rearing-sheep", reason: "no_defaults" },

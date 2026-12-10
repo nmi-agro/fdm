@@ -120,7 +120,9 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
     const skip = (reason: GrazingSkipReason) =>
       result.incompleteRecords.push({ l_id_grazing: grazing.l_id_grazing, reason })
 
-    if (!grazing.b_id || grazing.b_id !== field.b_id) {
+    // A grazing on another field is not about this field: ignored, not reported
+    if (grazing.b_id && grazing.b_id !== field.b_id) continue
+    if (!grazing.b_id) {
       skip("no_field")
       continue
     }
