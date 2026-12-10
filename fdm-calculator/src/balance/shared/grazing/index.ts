@@ -263,15 +263,12 @@ function checkGrass(
 }
 
 export {
-  getGrassIntakePerHour,
   grassIntakePerDay,
   getGrazingDefaults,
   getGrazingRatesPerHour,
   GRAZING_ANIMAL_GROUP_BY_CATEGORY,
   GRAZING_DEFAULTS_BY_YEAR,
   GRAZING_FIGURES_BY_YEAR,
-  hoursOnPastureDairy,
-  hoursOnPastureDayAndNight,
   resolveGrazingDefaults,
   GRAZING_MANURE_COEFFICIENTS_BY_GROUP,
 } from "./constants"
