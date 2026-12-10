@@ -70,6 +70,7 @@ describe("Organic Matter Balance Calculation", () => {
     it("should calculate balance as supply - degradation", () => {
       vi.spyOn(supply, "calculateOrganicMatterSupply").mockReturnValue({
         total: new Decimal(500),
+        grazing: { total: new Decimal(0), grazings: [] },
       } as any)
       vi.spyOn(degradation, "calculateOrganicMatterDegradation").mockReturnValue({
         total: new Decimal(-200),
@@ -128,6 +129,14 @@ describe("Organic Matter Balance Calculation", () => {
       const calculate = (field: Partial<FieldInput["field"]> = {}) => {
         vi.spyOn(supply, "calculateOrganicMatterSupply").mockReturnValue({
           total: new Decimal(500),
+          // Two grazings below 1 kg EOM per ha keep a decimal
+          grazing: {
+            total: new Decimal(0.6),
+            grazings: [
+              { id: "grazing1", value: new Decimal(0.26) },
+              { id: "grazing2", value: new Decimal(0.34) },
+            ],
+          },
         } as any)
         vi.spyOn(degradation, "calculateOrganicMatterDegradation").mockReturnValue({
           total: new Decimal(-200),
@@ -158,6 +167,14 @@ describe("Organic Matter Balance Calculation", () => {
         const { result, grazingActivity, volatileSolids } = calculate()
         expect(volatileSolids).toBeGreaterThan(0)
         expect(grazingActivity.map((a) => a.l_id_grazing)).toEqual(["grazing1"])
+        // The total is a whole number, the contribution per grazing keeps a decimal
+        expect(result.supply.grazing).toEqual({
+          total: 1,
+          grazings: [
+            { id: "grazing1", value: 0.3 },
+            { id: "grazing2", value: 0.3 },
+          ],
+        })
         // The flags are about grass contents, not about organic matter
         expect(result.grazing).toEqual({
           incompleteRecords: [],

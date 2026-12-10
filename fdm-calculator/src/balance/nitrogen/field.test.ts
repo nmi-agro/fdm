@@ -219,6 +219,41 @@ describe("calculateNitrogenBalanceField with grazing", () => {
     )
   })
 
+  it("keeps a decimal in the contribution per grazing, so short grazings do not show as 0", () => {
+    // Three grazings of one day with 5 cows for 4 hours: each well below 1 kg N per ha
+    const days = ["2025-05-01", "2025-05-03", "2025-05-05"]
+    const result = calculateNitrogenBalanceField({
+      ...input,
+      fieldInput: {
+        ...input.fieldInput,
+        grazing: {
+          grazings: days.map((day, i) => ({
+            ...grazingInput.grazings[0],
+            l_id_grazing: `grazing${i}`,
+            l_grazing_start: new Date(day),
+            l_grazing_end: new Date(day),
+            l_grazing_hours: 4,
+          })),
+          herds: [
+            {
+              ...grazingInput.herds[0],
+              animalCounts: [{ start: new Date("2025-01-01"), count: 5 }],
+            },
+          ],
+        },
+      },
+    })
+    const perGrazing = (5 * 4 * rates.nExcretionG) / 1000
+    expect(perGrazing).toBeLessThan(0.5)
+    expect(result.supply.grazing.grazings).toEqual(
+      days.map((_, i) => ({ id: `grazing${i}`, value: Math.round(perGrazing * 10) / 10 })),
+    )
+    expect(result.supply.grazing.grazings.every((item) => item.value > 0)).toBe(true)
+    expect(result.removal.grazing.grazings.every((item) => item.value < 0)).toBe(true)
+    // The total stays a whole number, like the other terms
+    expect(result.supply.grazing.total).toBe(Math.round(perGrazing * 3))
+  })
+
   it("applies the agronomic working coefficient of cattle slurry to the supply with effective nitrogen", () => {
     const result = calculateNitrogenBalanceField({ ...withGrazing, useEffectiveNitrogen: true })
     expect(result.supply.grazing.total).toBe(Math.round(nExcreted * 0.6))

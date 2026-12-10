@@ -12,7 +12,11 @@ import type {
 } from "./types"
 import pkg from "../../package"
 import { convertDecimalToNumberRecursive } from "../shared/conversion"
-import { calculateGrazingActivityOfField, toGrazingBalanceInfo } from "../shared/grazing/balance"
+import {
+  calculateGrazingActivityOfField,
+  toGrazingBalanceInfo,
+  toGrazingTermNumeric,
+} from "../shared/grazing/balance"
 import { resolveSoilParameters } from "../shared/soil"
 import { calculateOrganicMatterDegradation } from "./degradation"
 import { calculateOrganicMatterSupply } from "./supply"
@@ -213,7 +217,7 @@ export function calculateOrganicMatterBalanceField(
   )
 
   // 5. Calculate the final balance: EOM Supply - SOM Degradation.
-  return convertDecimalToNumberRecursive({
+  const balanceNumeric = convertDecimalToNumberRecursive({
     b_id: fieldDetails.b_id,
     balance: supply.total.plus(degradation.total),
     supply: supply,
@@ -222,6 +226,9 @@ export function calculateOrganicMatterBalanceField(
     // overestimated number of animals, hours or area also overestimates the excreta
     ...(grazing ? { grazing: toGrazingBalanceInfo(grazing, []) } : {}),
   }) as OrganicMatterBalanceFieldNumeric
+  // A short grazing can add less than 1 kg EOM per ha, so its contribution keeps a decimal
+  balanceNumeric.supply.grazing = toGrazingTermNumeric(supply.grazing)
+  return balanceNumeric
 }
 
 /**

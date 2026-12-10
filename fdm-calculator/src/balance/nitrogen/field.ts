@@ -11,7 +11,11 @@ import type {
   SoilAnalysisPicked,
 } from "./types"
 import { convertDecimalToNumberRecursive } from "../shared/conversion"
-import { calculateGrazingActivityOfField, toGrazingBalanceInfo } from "../shared/grazing/balance"
+import {
+  calculateGrazingActivityOfField,
+  toGrazingBalanceInfo,
+  toGrazingTermNumeric,
+} from "../shared/grazing/balance"
 import { resolveSoilParameters } from "../shared/soil"
 import { calculateNitrogenEmission } from "./emission"
 import { calculateNitrogenEmissionViaNitrate } from "./emission/nitrate"
@@ -264,6 +268,11 @@ export function calculateNitrogenBalanceField(
     balanceNumeric.emission.nitrate.total,
     balanceNumeric.emission.nitrous_oxide.total,
   )
+  // A short grazing adds less than 1 kg N per ha, so its contribution keeps a decimal (the N₂O
+  // term already has its own decimals)
+  balanceNumeric.supply.grazing = toGrazingTermNumeric(supply.grazing)
+  balanceNumeric.removal.grazing = toGrazingTermNumeric(removal.grazing)
+  balanceNumeric.emission.ammonia.grazing = toGrazingTermNumeric(emission.ammonia.grazing)
 
   return balanceNumeric
 }

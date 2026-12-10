@@ -81,8 +81,8 @@ function getAnimalGroup(herd: GrazingBalanceHerd): GrazingAnimalGroup | undefine
  *
  * Per grazing and per day of the grazing inside the timeframe, with n animals on that day, H the
  * recorded hours on pasture per day and h those hours up to the most hours per day of the animal
- * group (16 for dairy cows, as CBS counts day-and-night grazing as 16 hours; 24 for the other
- * groups):
+ * group (20 for dairy cows, the longest unlimited grazing in the KringloopWijzer, as for their
+ * grass intake; 24 for the other groups):
  *
  * - grass eaten (kg DM) = n × grass intake per day for H hours (see `grassIntakePerDay`); for dairy
  *   cows as the KringloopWijzer counts: 1 kg DM per hour in the first 2 hours and
@@ -174,7 +174,7 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
       const rates = getGrazingRatesPerHour(factors)
       yearsUsed.add(defaults.year)
 
-      // The excretion rates per hour belong to the day length behind the WUM hours on pasture
+      // The hours of excretion on pasture, up to the most hours per day of the group
       const hours = Math.min(grazing.l_grazing_hours, factors.maxHoursPerDay)
       const animalHours = new Decimal(animals).times(hours)
       // The grass eaten has its own rule per day instead
