@@ -67,7 +67,7 @@ import { VANGGEWAS_2025, WINTERTEELT_2025 } from "./vanggewas-winterteelt-data"
  * on clay and peat is limited, and leaving clay bare over winter is established practice
  * for frost tilth.
  */
-const sandyOrLoessRegions: RegionKey[] = ["zand_nwc", "zand_zuid", "loess"]
+export const sandyOrLoessRegions: RegionKey[] = ["zand_nwc", "zand_zuid", "loess"]
 
 /**
  * Minimal cultivation shape required to evaluate winter crop conditions.
