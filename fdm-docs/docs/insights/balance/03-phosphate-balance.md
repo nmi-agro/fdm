@@ -134,11 +134,11 @@ where `yield` is the average yield of the harvests of the cultivation, or the ca
 Per grazing and per day of the grazing inside the time frame (see Section 3.1.4):
 
 ```text
-grass eaten (kg DM) = n * min(H * grass intake per hour, most grass intake per day)
+grass eaten (kg DM) = n * grass intake per day for H hours
 P removal           = − grass eaten * P content of the grass (g P₂O₅ / kg DM) / 1000
 ```
 
-with _H_ the recorded hours on pasture per day, divided by the area of the whole field. Dairy and suckler cows eat 0.75 kg DM per hour, at most 14 kg DM a day, as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). The P content of the grass is the catalogue value (`b_lu_p_harvestable`) of a grassland cultivation, as for a harvest without its own analysis (as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing)): of the latest started grassland cultivation that covers the start of the grazing and has a P content, else, by date, of the grassland cultivation with a P content that ended last before the grazing, or that starts first after it. Without any P content the removal is 0 and flagged (`p_content_missing`). The removal counts on every grazing day, also on a day with a recorded harvest (cut) of the grassland.
+with _H_ the recorded hours on pasture per day, divided by the area of the whole field. Dairy and suckler cows eat grass as the KringloopWijzer counts it, 1 kg DM per hour in the first 2 hours and 0.75 kg DM per further hour, at most 15.5 kg DM a day, as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). The P content of the grass is the catalogue value (`b_lu_p_harvestable`) of a grassland cultivation, as for a harvest without its own analysis (as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing)): of the latest started grassland cultivation that covers the start of the grazing and has a P content, else, by date, of the grassland cultivation with a P content that ended last before the grazing, or that starts first after it. Without any P content the removal is 0 and flagged (`p_content_missing`). The removal counts on every grazing day, also on a day with a recorded harvest (cut) of the grassland.
 
 ### 3.3. Leaching (kg P₂O₅ / ha)
 
