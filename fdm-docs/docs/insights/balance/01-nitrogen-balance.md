@@ -292,7 +292,7 @@ Like the ammonia emission, the N₂O emission is subtracted in the balance, and 
 - **Fertilizers:** per application, `N2O (kg N / ha) = Application Amount (kg / ha) * Total N Content (g N / kg) / 1000 * Emission Factor`. The total nitrogen applied is used; the ammonia emission is not subtracted.
 - **Crop residues:** `N2O (kg N / ha) = Residue N Content (kg N / ha) * 0.01`, with the same residue N as in Section 3.3.3. Only residues that are left on the field (`m_cropresidue` is `true`) are counted.
 - **Organic soils:** a yearly emission from the mineralisation of organic soils: 4.67 kg N / ha / year for `veen` (233.5 kg N mineralised × 0.02) and 4.09 kg N / ha / year for `moerige_klei` (204.5 kg N mineralised × 0.02). It is pro-rated for the time frame like the deposition: `Annual_Emission * (Days_in_TimeFrame + 1) / 365`. Other soil types have no emission from mineralisation.
-- **Grazing** (`nitrous_oxide.grazing`): `N2O (kg N / ha) = N excreted on pasture * 0.025` (mineral soils) or `0.060` (peat), see Section 3.4. These factors come from the same NEMA table as those for manure (WOT-technical report 283, table 2.7, "weidemest", grassland).
+- **Grazing** (`nitrous_oxide.grazing`): `N2O (kg N / ha) = − N excreted on pasture (kg N) / field area (ha) * 0.025` (mineral soils) or `0.060` (peat), see Section 3.4. These factors come from the same NEMA table as those for manure (WOT-technical report 283, table 2.7, "weidemest", grassland).
 
 **Emission factors for fertilizers** (fraction of the total nitrogen applied):
 
@@ -315,7 +315,7 @@ The indirect N₂O emission (formed outside the field from the ammonia volatilis
 
 ### 3.4. Grazing
 
-Grazing animals eat grass on the field and drop urine and dung on it. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day, _H_ the recorded hours on pasture per day and _h_ those hours up to 16 for dairy cows and 24 for the other animal groups (see below):
+Grazing animals eat grass on the field and drop urine and dung on it. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day, _H_ the recorded hours on pasture per day and _h_ those hours up to 20 for dairy cows and 24 for the other animal groups (see below):
 
 ```text
 N supply (kg N)     = n * h * N excretion per hour / 1000

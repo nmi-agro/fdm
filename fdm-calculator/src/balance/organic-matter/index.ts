@@ -187,16 +187,8 @@ export function calculateOrganicMatterBalanceField(
   )
 
   // 2. What grazing animals ate and excreted on the field, only on the days the field exists within
-  // the timeframe, as in the nitrogen balance
-  const fieldPeriod = {
-    start: new Date(
-      Math.max(timeFrame.start.getTime(), field.b_start?.getTime() ?? Number.NEGATIVE_INFINITY),
-    ),
-    end: new Date(
-      Math.min(timeFrame.end.getTime(), field.b_end?.getTime() ?? Number.POSITIVE_INFINITY),
-    ),
-  }
-  const grazing = calculateGrazingActivityOfField(fieldInput, fieldPeriod)
+  // the timeframe, as in the nitrogen balance (see `calculateGrazingActivityOfField`)
+  const grazing = calculateGrazingActivityOfField(fieldInput, timeFrame)
 
   // 3. Calculate the total supply of effective organic matter (EOM), including the dung of grazing animals.
   const supply = calculateOrganicMatterSupply(
