@@ -334,7 +334,7 @@ per ha              = sum / area of the whole field (also when only a zone was g
 - **Effective nitrogen:** with `useEffectiveNitrogen`, the supply by grazing is multiplied by the agronomic working coefficient (`p_n_wc`) of the matching manure in the BAAT catalogue, as for applied manure: cattle slurry (0.6) for cattle, sheep manure (0.4) for sheep and horse manure (0.4) for horses and ponies. The catalogue has no product for urine and dung on pasture; slurry is the mix of the two. The legal working coefficients of RVO table 9 are for the norms only. The nitrate leaching keeps using the total nitrogen.
 - **Days with a cut:** the removal by grazing counts on every grazing day, also on a day with a recorded harvest (cut) of the grassland: the animals eat grass on that day as well, and the cut is a separate removal.
 - **Future grazing:** days after the current date count, as future fertilizer applications do.
-- **Skipped grazings:** grazings without a field or hours, on a field without grassland, or of an animal category without values get no terms and are listed in `grazing.incompleteRecords` of the field, with flags for missing data and a warning when the grass eaten exceeds the estimated grass on offer.
+- **Skipped grazings:** grazings without a field or hours, or of an animal category without values get no terms. A grazing can only be recorded on days when its field has grassland, so the balance does not check that again. Skipped grazings are listed in `grazing.incompleteRecords` of the field, with flags for missing data and a warning when the grass eaten exceeds the estimated grass on offer.
 
 ## 4. Field and Farm Level Balance
 

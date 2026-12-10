@@ -120,7 +120,6 @@ describe("selectGrassContent", () => {
 })
 
 describe("calculateGrazingActivityOfField", () => {
-  const details = new Map([["grass-a", { b_lu_croprotation: "grass" }]])
   const timeFrame = {
     start: new Date("2025-01-01T00:00:00+01:00"),
     end: new Date("2025-12-31T23:59:59+01:00"),
@@ -147,36 +146,22 @@ describe("calculateGrazingActivityOfField", () => {
 
   it("returns null for a field without grazing input", () => {
     expect(
-      calculateGrazingActivityOfField(
-        { field: { b_id: "field-a", b_area: 1 }, cultivations: [] },
-        details,
-        timeFrame,
-      ),
+      calculateGrazingActivityOfField({ field: { b_id: "field-a", b_area: 1 } }, timeFrame),
     ).toBeNull()
   })
 
   it("returns null for a period without a day", () => {
     expect(
       calculateGrazingActivityOfField(
-        {
-          field: { b_id: "field-a", b_area: 1 },
-          cultivations: [{ b_lu_catalogue: "grass-a" }],
-          grazing,
-        },
-        details,
+        { field: { b_id: "field-a", b_area: 1 }, grazing },
         { start: timeFrame.end, end: timeFrame.start },
       ),
     ).toBeNull()
   })
 
-  it("calculates the activity on grassland, and reports it with the flags", () => {
+  it("calculates the activity, and reports it with the flags", () => {
     const result = calculateGrazingActivityOfField(
-      {
-        field: { b_id: "field-a", b_area: 1 },
-        cultivations: [{ b_lu_catalogue: "grass-a" }],
-        grazing,
-      },
-      details,
+      { field: { b_id: "field-a", b_area: 1 }, grazing },
       timeFrame,
     )
     expect(result?.activity.map((a) => a.l_id_grazing)).toEqual(["grazing-a"])
@@ -189,21 +174,5 @@ describe("calculateGrazingActivityOfField", () => {
       grassCheckWarnings: result?.grassCheckWarnings,
       defaultsUsed: { years: [2025] },
     })
-  })
-
-  it("skips the grazings on a field without grassland", () => {
-    const result = calculateGrazingActivityOfField(
-      {
-        field: { b_id: "field-a", b_area: 1 },
-        cultivations: [{ b_lu_catalogue: "maize" }],
-        grazing,
-      },
-      details,
-      timeFrame,
-    )
-    expect(result?.activity).toEqual([])
-    expect(result?.incompleteRecords).toEqual([
-      { l_id_grazing: "grazing-a", reason: "no_grassland" },
-    ])
   })
 })
