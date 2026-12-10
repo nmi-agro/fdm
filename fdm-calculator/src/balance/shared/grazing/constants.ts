@@ -444,12 +444,3 @@ export const GRAZING_MANURE_COEFFICIENTS_BY_GROUP: Readonly<
   horse: { p_id_catalogue: "BAAT045", nWorkingCoefficient: 0.4, humificationCoefficient: 0.5 },
   pony: { p_id_catalogue: "BAAT045", nWorkingCoefficient: 0.4, humificationCoefficient: 0.5 },
 }
-
-/**
- * N₂O emission factors for the N excreted by grazing animals on pasture ("weidemest"), applied to
- * the gross N excreted (no deduction of NH₃), by soil. Same source and table as the factors for
- * applied manure (`EF_N2O_MANURE` of the nitrogen balance): NEMA, WOT-technical report 283, table
- * 2.7 (Velthof & Mosquera, 2011), grassland on peat 6,0 % and on mineral soils 2,5 %. Peat is
- * `b_soiltype_agr === "veen"`, as for the N₂O emission of applied fertilizers.
- */
-export const EF_N2O_GRAZING = { peat: 0.06, mineral: 0.025 } as const

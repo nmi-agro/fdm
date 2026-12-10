@@ -367,7 +367,7 @@ export type {
   RestPeriodDetail as GrazingRestPeriodDetail,
 } from "./grazing/index"
 export {
-  calculateGrazingTerms,
+  calculateGrazingActivity,
   getGrassIntakePerHour,
   getGrazingDefaults,
   getGrazingRatesPerHour,
@@ -378,6 +378,9 @@ export {
   GRAZING_MANURE_COEFFICIENTS_BY_GROUP,
 } from "./balance/shared/grazing/index"
 export type {
+  GrazingActivity,
+  GrazingActivityInput,
+  GrazingActivityResult,
   GrazingAnimalGroup,
   GrazingBalanceField,
   GrazingBalanceGrazing,
@@ -386,19 +389,13 @@ export type {
   GrazingBalanceTerm,
   GrazingBalanceTermNumeric,
   GrazingDefaults,
-  GrazingFieldTerms,
   GrazingFlagCode,
   GrazingYearFigures,
   GrazingGrassCheck,
-  GrazingGrassCultivation,
   GrazingGroupFactors,
   GrazingManureCoefficients,
   GrazingRatesPerHour,
   GrazingSkipReason,
-  GrazingTerm,
-  GrazingTermItem,
-  GrazingTermsInput,
-  GrazingTermsResult,
 } from "./balance/shared/grazing/index"
 export { collectGrazingInputForBalances } from "./balance/grazing-input"
 export type { FarmGrazingInput, GrazingInputOptions } from "./balance/shared/grazing/input"
