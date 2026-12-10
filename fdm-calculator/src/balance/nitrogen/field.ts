@@ -167,7 +167,7 @@ export function calculateNitrogenBalanceField(
 
   // What grazing animals ate and excreted on the field during the field period. A field without
   // overlap with the timeframe gets no grazing days: its clamped period would still count as one
-  const grazing = calculateGrazingActivityOfField(fieldInput, cultivationDetailsMap, fieldPeriod)
+  const grazing = calculateGrazingActivityOfField(fieldInput, fieldPeriod)
   const grazingActivity = grazing?.activity ?? []
   const grazingFlags: NitrogenGrazingInfo["flags"] = []
 

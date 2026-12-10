@@ -9,7 +9,7 @@ import { GRAZING_DEFAULTS_BY_YEAR, getGrazingRatesPerHour } from "./constants"
 import { calculateGrazingActivity, farmDay } from "./index"
 
 // Synthetic grassland field of 2 ha
-const fieldA: GrazingBalanceField = { b_id: "field-a", b_area: 2, isGrassland: true }
+const fieldA: GrazingBalanceField = { b_id: "field-a", b_area: 2 }
 
 const dairyHerd: GrazingBalanceHerd = {
   l_id_herd: "herd-dairy",
@@ -193,14 +193,10 @@ describe("calculateGrazingActivity", () => {
     expect(result.activity).toEqual([])
   })
 
-  it("skips the grazings of a field without an area or without grassland", () => {
+  it("skips the grazings of a field without an area", () => {
     expect(
       calculateGrazingActivity(input({ field: { ...fieldA, b_area: 0 } })).incompleteRecords,
     ).toEqual([{ l_id_grazing: "grazing-a", reason: "no_area" }])
-    expect(
-      calculateGrazingActivity(input({ field: { ...fieldA, isGrassland: false } }))
-        .incompleteRecords,
-    ).toEqual([{ l_id_grazing: "grazing-a", reason: "no_grassland" }])
   })
 
   it("counts at most 16 hours a day for the excretion of dairy cows, the day length behind their rates", () => {
