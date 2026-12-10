@@ -2,15 +2,10 @@ import { describe, expect, it } from "vitest"
 import type { MineralizationEvent } from "./prepare"
 import type { DynaV2DailyPoint, DynaV2Result } from "./types"
 import type { WeatherForecast } from "./weather"
+import { addDays } from "../livestock-units/day"
 import { deriveMineralizationInsights, determineSeasonPhase } from "./insights"
 
 const TODAY = new Date("2026-06-01T10:00:00Z")
-
-function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
-}
 
 /**
  * Builds a daily series from `start` for `days` days with the given functions of the day index.

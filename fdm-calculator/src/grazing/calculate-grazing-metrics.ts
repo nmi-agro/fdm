@@ -1,3 +1,5 @@
+import { tz } from "@date-fns/tz"
+import { eachDayOfInterval, endOfDay, format, startOfDay } from "date-fns"
 import type {
   FieldInput,
   GrazingMetricsInput,
@@ -15,33 +17,28 @@ import {
 } from "./constants"
 import { calculateRestBeforeUses, type FieldUse } from "./rest-periods"
 
+/**
+ * The dates of the input are the UTC midnights of their calendar day, so days are counted in UTC.
+ */
+const UTC = { in: tz("UTC") }
+
 function toDateKey(date: Date): string {
-  const y = date.getUTCFullYear()
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0")
-  const d = String(date.getUTCDate()).padStart(2, "0")
-  return `${y}-${m}-${d}`
+  return format(date, "yyyy-MM-dd", UTC)
 }
 
 /** Most grazing hours a herd can have on one day, also when its grazings add up to more. */
 const MAX_HOURS_PER_DAY = 24
 
-/** Midnight (UTC) at the start of the calendar day of a date. */
+/** Midnight (UTC) at the start of the calendar day of a date, as a plain `Date` for the result. */
 function startOfUtcDay(date: Date): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
+  return new Date(startOfDay(date, UTC).getTime())
 }
 
+/** The calendar days (`YYYY-MM-DD`) from the day of `start` up to and including that of `end`. */
 function getDaysBetween(start: Date, end: Date): string[] {
-  const days: string[] = []
-  const current = new Date(
-    Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()),
-  )
-  const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()))
-
-  while (current <= last) {
-    days.push(toDateKey(current))
-    current.setUTCDate(current.getUTCDate() + 1)
-  }
-  return days
+  // eachDayOfInterval counts backwards when the end comes first; such a period has no days
+  if (toDateKey(start) > toDateKey(end)) return []
+  return eachDayOfInterval({ start, end }, UTC).map(toDateKey)
 }
 
 /**
@@ -134,7 +131,7 @@ export function calculateGrazingMetrics(input: GrazingMetricsInput): GrazingMetr
   const year = input.year
   const today = input.today ?? new Date()
   const todayKey = toDateKey(today)
-  const todayTime = new Date(todayKey + "T23:59:59.999Z").getTime()
+  const todayTime = endOfDay(today, UTC).getTime()
 
   const yearStart = new Date(Date.UTC(year, 0, 1))
   const yearEnd = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999))
