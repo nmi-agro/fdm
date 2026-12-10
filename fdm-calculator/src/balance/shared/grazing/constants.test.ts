@@ -34,21 +34,21 @@ describe("GRAZING_DEFAULTS_BY_YEAR", () => {
     }
   })
 
-  it("gives the grass intake per hour on pasture: 0.75 kg DM for cows, else the published intake", () => {
+  it("gives the grass intake per hour on pasture: 0.75 kg DM for dairy cows, else the published intake", () => {
     const intake = (group: keyof typeof defaults2025.groups) =>
       getGrazingRatesPerHour(defaults2025.groups[group]).grassIntakeKgDm
     expect(intake("dairy_cow")).toBe(0.75)
     expect(intake("young_stock_lt1")).toBeCloseTo(0.16, 2)
     expect(intake("young_stock_ge1")).toBeCloseTo(0.34, 2)
-    expect(intake("suckler_cow")).toBe(0.75)
+    expect(intake("suckler_cow")).toBeCloseTo(0.41, 2)
     expect(intake("sheep")).toBeCloseTo(0.069, 3)
     expect(intake("horse")).toBeCloseTo(0.25, 2)
     expect(intake("pony")).toBeCloseTo(0.105, 3)
   })
 
-  it("counts the grass intake of cows as the KringloopWijzer, of the others over a full day", () => {
+  it("counts the grass intake of dairy cows as the KringloopWijzer, of the others over a full day", () => {
     for (const [group, factors] of Object.entries(defaults2025.groups)) {
-      if (group === "dairy_cow" || group === "suckler_cow") {
+      if (group === "dairy_cow") {
         // 2 + 0.75 × (hours − 2), for at most 20 hours
         expect(grassIntakePerDay(factors, 1)).toBe(1)
         expect(grassIntakePerDay(factors, 7)).toBe(5.75)
