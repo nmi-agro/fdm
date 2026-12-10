@@ -89,8 +89,11 @@ export type {
 } from "./grazing/allocation"
 export {
   GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY,
+  GRASS_INTAKE_FIRST_HOURS,
+  GRASS_INTAKE_KG_DM_PER_FIRST_HOUR,
   GRASS_INTAKE_KG_DM_PER_HOUR,
   GRASS_INTAKE_MAX_KG_DM_PER_DAY,
+  grazingHoursForGrassIntake,
   grassIntakeForGrazingHours,
   GRAZING_SYSTEMS,
   GROWTH_DURING_GRAZING_KG_DM_HA_DAY,
@@ -103,6 +106,7 @@ export type { GrazingSystemKey } from "./grazing/constants"
 export {
   calculateGrazingActivity,
   getGrassIntakePerHour,
+  grassIntakePerDay,
   getGrazingDefaults,
   getGrazingRatesPerHour,
   GRAZING_ANIMAL_GROUP_BY_CATEGORY,

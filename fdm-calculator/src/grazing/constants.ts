@@ -11,7 +11,11 @@
  * Values that are not stated in these sources are marked as assumptions.
  */
 
-import { getGrassIntakePerHour, getGrazingDefaults } from "../balance/shared/grazing/constants"
+import {
+  getGrassIntakePerHour,
+  getGrazingDefaults,
+  grassIntakePerDay,
+} from "../balance/shared/grazing/constants"
 
 /**
  * Weidemelk criteria: at least 120 days of grazing with at least 6 hours per day for the dairy
@@ -178,16 +182,21 @@ export const GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY = {
 
 export type GrassGrowthSeason = keyof typeof GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY
 
+/** The grass intake factors of a dairy cow in the most recent year of the balance defaults. */
+const DAIRY_FACTORS = getGrazingDefaults(Number.MAX_SAFE_INTEGER).groups.dairy_cow
+
 /**
- * Fresh grass a dairy cow eats per hour on pasture (kg DM/h): 0.75, the same rate as the nitrogen,
- * phosphate and organic matter balances use for dairy cows (see `getGrassIntakePerHour`), from the
- * most recent year of their defaults. It is the rate per hour of the KringloopWijzer after the
- * first two hours (Klootwijk et al. 2020, Wageningen Livestock Research report 1261, formula 1).
+ * Fresh grass a dairy cow eats per hour on pasture after the first hours of the day (kg DM/h):
+ * 0.75. With {@link GRASS_INTAKE_FIRST_HOURS}, {@link GRASS_INTAKE_KG_DM_PER_FIRST_HOUR} and
+ * {@link GRASS_INTAKE_MAX_KG_DM_PER_DAY} it is the rule of the KringloopWijzer: 1 kg DM per hour in
+ * the first 2 hours on pasture and 0.75 kg DM per further hour, for at most 20 hours a day
+ * (Klootwijk et al. 2020, Wageningen Livestock Research report 1261, formula 1, after the
+ * Rekenregels van de KringloopWijzer; still the rule in 2025 according to Ferwerda & De Haan 2025,
+ * Koeien & Kansen). The nitrogen, phosphate and organic matter balances count the same intake for
+ * dairy cows (see `grassIntakePerDay`), so that the planned and the recorded grazing give the same
+ * grass intake for the same hours. At 7 hours a cow eats 5.75 kg DM, at 16 hours 12.5 kg DM.
  *
- * Choice: the planner uses the rate of the balances, so that the planned and the recorded grazing
- * give the same grass intake for the same hours. Range in the sources:
- * - KringloopWijzer: 1 kg DM per hour for the first 2 hours and 0.75 for each further hour, at most
- *   20 hours (Klootwijk et al. 2020, formula 1): 5.8 kg DM at 7 hours, 12.5 at 16 hours.
+ * Range in other sources:
  * - CBS calculates the grass intake as what is left of the feed need after all other feed, so the
  *   rate varies: in 2025 0.47 kg DM/h in the south-east (358 kg DM over 756 h) and 0.99 in the
  *   north-west (1,038 kg DM over 1,051 h), 0.75 for the Netherlands (CBS, Dierlijke mest en
@@ -199,28 +208,44 @@ export type GrassGrowthSeason = keyof typeof GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY
  */
 export const GRASS_INTAKE_KG_DM_PER_HOUR = getGrassIntakePerHour(Number.MAX_SAFE_INTEGER)
 
-/**
- * Most fresh grass a dairy cow eats on one day (kg DM): 14, reached at about 18.7 hours on pasture.
- * The grass intake levels off with the hours on pasture, at about 11 to 18 kg DM per day depending
- * on the grass on offer (Klootwijk et al. 2020, figure 4, after Delagarde et al. 2011); 14 kg DM is
- * chosen within that range. The balances use the same maximum.
- */
-export const GRASS_INTAKE_MAX_KG_DM_PER_DAY = getGrazingDefaults(Number.MAX_SAFE_INTEGER).groups
-  .dairy_cow.grassIntakeMaxKgDmPerDay
+/** First hours on pasture of a day in which a dairy cow eats {@link GRASS_INTAKE_KG_DM_PER_FIRST_HOUR}: 2. */
+export const GRASS_INTAKE_FIRST_HOURS = DAIRY_FACTORS.grassIntakeFirstHours
+
+/** Fresh grass a dairy cow eats per hour in the first hours on pasture of a day (kg DM/h): 1. */
+export const GRASS_INTAKE_KG_DM_PER_FIRST_HOUR = DAIRY_FACTORS.grassIntakeKgDmPerFirstHour
 
 /**
- * Grass intake of a dairy cow per day (kg DM) for a number of grazing hours per day: the hours
- * times {@link GRASS_INTAKE_KG_DM_PER_HOUR}, at most {@link GRASS_INTAKE_MAX_KG_DM_PER_DAY}. The
- * same intake as the balances count.
+ * Most fresh grass a dairy cow eats on one day (kg DM): 15.5, the intake at 20 hours on pasture,
+ * the most hours a day that the KringloopWijzer counts (Klootwijk et al. 2020, formula 1).
+ */
+export const GRASS_INTAKE_MAX_KG_DM_PER_DAY = DAIRY_FACTORS.grassIntakeMaxKgDmPerDay
+
+/**
+ * Grass intake of a dairy cow per day (kg DM) for a number of grazing hours per day, as the
+ * KringloopWijzer counts it: 1 kg DM per hour in the first 2 hours and 0.75 kg DM per further hour,
+ * at most 15.5 kg DM. The same intake as the balances count.
  *
  * @param hoursPerDay - Grazing hours per day.
  * @returns The grass intake (kg DM per cow per day).
  */
 export function grassIntakeForGrazingHours(hoursPerDay: number): number {
-  return Math.min(
-    GRASS_INTAKE_MAX_KG_DM_PER_DAY,
-    Math.max(hoursPerDay, 0) * GRASS_INTAKE_KG_DM_PER_HOUR,
-  )
+  return grassIntakePerDay(DAIRY_FACTORS, hoursPerDay)
+}
+
+/**
+ * Grazing hours per day that a dairy cow needs for a grass intake, the inverse of
+ * {@link grassIntakeForGrazingHours}. An intake above {@link GRASS_INTAKE_MAX_KG_DM_PER_DAY} gives
+ * the hours of that maximum (20).
+ *
+ * @param grassIntakeKgDm - Grass intake per day (kg DM per cow).
+ * @returns The grazing hours per day.
+ */
+export function grazingHoursForGrassIntake(grassIntakeKgDm: number): number {
+  const intake = Math.min(Math.max(grassIntakeKgDm, 0), GRASS_INTAKE_MAX_KG_DM_PER_DAY)
+  const firstIntake = GRASS_INTAKE_FIRST_HOURS * GRASS_INTAKE_KG_DM_PER_FIRST_HOUR
+  return intake <= firstIntake
+    ? intake / GRASS_INTAKE_KG_DM_PER_FIRST_HOUR
+    : GRASS_INTAKE_FIRST_HOURS + (intake - firstIntake) / GRASS_INTAKE_KG_DM_PER_HOUR
 }
 
 /**

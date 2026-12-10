@@ -323,8 +323,11 @@ export type { CompleteHoofdteeltCultivation, CultivationForHoofdteelt } from "./
 export { findHoofdteelt, GROENE_BRAAK } from "./shared/hoofdteelt"
 export {
   GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY,
+  GRASS_INTAKE_FIRST_HOURS,
+  GRASS_INTAKE_KG_DM_PER_FIRST_HOUR,
   GRASS_INTAKE_KG_DM_PER_HOUR,
   GRASS_INTAKE_MAX_KG_DM_PER_DAY,
+  grazingHoursForGrassIntake,
   grassIntakeForGrazingHours,
   GROWTH_DURING_GRAZING_KG_DM_HA_DAY,
   INSCHAREN_DRY_MATTER_TARGET_KG_HA,
@@ -367,6 +370,7 @@ export type {
 export {
   calculateGrazingActivity,
   getGrassIntakePerHour,
+  grassIntakePerDay,
   getGrazingDefaults,
   getGrazingRatesPerHour,
   GRAZING_ANIMAL_GROUP_BY_CATEGORY,

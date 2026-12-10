@@ -1,6 +1,6 @@
 import {
-  GRASS_INTAKE_KG_DM_PER_HOUR,
   GROWTH_DURING_GRAZING_KG_DM_HA_DAY,
+  grazingHoursForGrassIntake,
   INSCHAREN_DRY_MATTER_TARGET_KG_HA,
   NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM,
 } from "./constants"
@@ -115,8 +115,8 @@ export interface GrassIntakeResult {
   /** Roughage to supplement per animal per day (kg DM). */
   supplementationKgDmPerAnimal: number
   /**
-   * Grazing hours per day that the animals need to eat this grass, at the grass intake per hour on
-   * pasture that the balances use ({@link GRASS_INTAKE_KG_DM_PER_HOUR}).
+   * Grazing hours per day that the animals need to eat this grass, at the grass intake that the
+   * balances count ({@link grazingHoursForGrassIntake}).
    */
   minGrazingHoursPerDay: number
 }
@@ -129,10 +129,11 @@ export interface GrassIntakeResult {
  * - grass available per day = growth (kg DM/ha/day) × platform area (ha)
  * - grass intake per animal = min(total roughage intake, grass available ÷ animals)
  * - supplementation per animal = total roughage intake − grass intake
- * - grazing hours = grass intake ÷ {@link GRASS_INTAKE_KG_DM_PER_HOUR} (0,75 kg DM per hour in 2025)
+ * - grazing hours = the hours for that grass intake: 1 kg DM per hour in the first 2 hours and
+ *   0.75 kg DM per further hour (see {@link grazingHoursForGrassIntake})
  *
  * Example (Nieuw Nederlands Weiden, XL): 120 cows on a 20 ha platform with a growth of 80, 60 or
- * 40 kg DM/ha/day take up 13,3, 10,0 or 6,7 kg DM grass and get 1,7, 5,0 or 8,3 kg DM roughage.
+ * 40 kg DM/ha/day take up 13.3, 10.0 or 6.7 kg DM grass and get 1.7, 5.0 or 8.3 kg DM roughage.
  *
  * @param input - Herd size, platform area, grass growth and total roughage intake.
  * @returns The grass available, grass intake and supplementation, and the minimum grazing hours.
@@ -156,7 +157,7 @@ export function estimateGrassIntake(input: GrassIntakeInput): GrassIntakeResult 
     grassAvailableKgDmPerDay: round(grassAvailableKgDmPerDay, 1),
     grassIntakeKgDmPerAnimal: round(grassIntake, 1),
     supplementationKgDmPerAnimal: round(totalRoughageIntakeKgDmPerAnimal - grassIntake, 1),
-    minGrazingHoursPerDay: round(grassIntake / GRASS_INTAKE_KG_DM_PER_HOUR, 1),
+    minGrazingHoursPerDay: round(grazingHoursForGrassIntake(grassIntake), 1),
   }
 }
 
