@@ -15,6 +15,7 @@ import {
 } from "@nmi-agro/fdm-core"
 import { z } from "zod"
 import type { DynaV2Request } from "./types"
+import { daysBetween } from "../livestock-units/day"
 import {
   buildFertilizerProperties,
   type MineralizationApplication,
@@ -173,9 +174,7 @@ export function getMineralizationScenarioSchema(year: number) {
         const dates = harvests.map((h) => h.b_date_harvest).sort()
         return dates.every(
           (date, i) =>
-            i === 0 ||
-            Date.parse(`${date}T00:00:00Z`) - Date.parse(`${dates[i - 1]}T00:00:00Z`) >=
-              DYNA_V2_MIN_DAYS_BETWEEN_HARVESTS * 86_400_000,
+            i === 0 || daysBetween(dates[i - 1], date) >= DYNA_V2_MIN_DAYS_BETWEEN_HARVESTS,
         )
       }, `Tussen twee oogsten moeten minimaal ${DYNA_V2_MIN_DAYS_BETWEEN_HARVESTS} dagen zitten.`)
       .optional(),

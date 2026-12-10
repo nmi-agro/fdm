@@ -16,6 +16,7 @@ import {
 } from "@nmi-agro/fdm-core"
 import type { DynaV2ApplicationMethod, DynaV2Request } from "./types"
 import { getYearTimeframe } from "../bln3"
+import { daysBetween } from "../livestock-units/day"
 import { type FieldExclusionReason, getFieldExclusionReason } from "../shared/field-exclusion"
 
 /** Cultivation properties used for the mineralization calculation. */
@@ -203,11 +204,6 @@ function getHarvestParameterValues(
     if (value != null) values[key] = value
   }
   return values
-}
-
-/** Number of days from one calendar date (`YYYY-MM-DD`) to another. */
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
 }
 
 /** Soil parameters that Dyna v2 accepts. */
