@@ -33,32 +33,44 @@ describe("GRAZING_DEFAULTS_BY_YEAR", () => {
     }
   })
 
-  it("gives the published grass intake per hour on pasture", () => {
+  it("gives the grass intake per hour on pasture: 0.75 kg DM for cows, else the published intake", () => {
     const intake = (group: keyof typeof defaults2025.groups) =>
       getGrazingRatesPerHour(defaults2025.groups[group]).grassIntakeKgDm
-    expect(intake("dairy_cow")).toBeCloseTo(0.75, 2)
+    expect(intake("dairy_cow")).toBe(0.75)
     expect(intake("young_stock_lt1")).toBeCloseTo(0.16, 2)
     expect(intake("young_stock_ge1")).toBeCloseTo(0.34, 2)
-    expect(intake("suckler_cow")).toBeCloseTo(0.41, 2)
+    expect(intake("suckler_cow")).toBe(0.75)
     expect(intake("sheep")).toBeCloseTo(0.069, 3)
     expect(intake("horse")).toBeCloseTo(0.25, 2)
     expect(intake("pony")).toBeCloseTo(0.105, 3)
   })
 
+  it("caps the grass intake at 14 kg DM a day for cows, at a full day on pasture for the others", () => {
+    for (const [group, factors] of Object.entries(defaults2025.groups)) {
+      expect(factors.grassIntakeMaxKgDmPerDay).toBeCloseTo(
+        group === "dairy_cow" || group === "suckler_cow" ? 14 : factors.grassIntakeKgDmPerHour * 24,
+        9,
+      )
+    }
+  })
+
   it("matches the national grass intake of CBS 2025 within 10 % (tables 3.1.4 and 5.3.1)", () => {
     const groups = defaults2025.groups
-    const perYear = (group: keyof typeof groups, hours: number) =>
-      getGrazingRatesPerHour(groups[group]).grassIntakeKgDm * hours
-    // Animal numbers (thousands) from CBS 2025 table 5.3.1; hours from the WUM assumptions
+    const perYear = (group: keyof typeof groups, days: number, hoursPerDay: number) =>
+      days *
+      Math.min(
+        getGrazingRatesPerHour(groups[group]).grassIntakeKgDm * hoursPerDay,
+        groups[group].grassIntakeMaxKgDmPerDay,
+      )
+    // Animal numbers (thousands) from CBS 2025 table 5.3.1; days and hours from the WUM assumptions
     const cattleAndSheep =
-      1526 * perYear("dairy_cow", groups.dairy_cow.hoursOnPasture) +
-      451 * perYear("young_stock_lt1", groups.young_stock_lt1.hoursOnPasture) +
-      524 * perYear("young_stock_ge1", groups.young_stock_ge1.hoursOnPasture) +
-      49 * perYear("suckler_cow", groups.suckler_cow.hoursOnPasture) +
-      447 * perYear("sheep", groups.sheep.hoursOnPasture)
+      1526 * perYear("dairy_cow", 155, groups.dairy_cow.hoursOnPasture / 155) +
+      451 * perYear("young_stock_lt1", 30, 24) +
+      524 * perYear("young_stock_ge1", 70, 24) +
+      49 * perYear("suckler_cow", 200, 24) +
+      447 * perYear("sheep", 330, 24)
     const horsesAndPonies =
-      65 * perYear("horse", groups.horse.hoursOnPasture) +
-      38 * perYear("pony", groups.pony.hoursOnPasture)
+      65 * perYear("horse", 0.5 * 365, 24) + 38 * perYear("pony", 0.6 * 365, 24)
     // CBS 2025 table 3.1.4: 1.721 and 91 million kg DM fresh grass
     expect(Math.abs(cattleAndSheep / 1000 / 1721 - 1)).toBeLessThan(0.1)
     expect(Math.abs(horsesAndPonies / 1000 / 91 - 1)).toBeLessThan(0.1)
@@ -123,7 +135,7 @@ describe("resolveGrazingDefaults", () => {
       2026: { groups: { dairy_cow: { nOnPastureKg: 15 } }, efNh3National: 0.035 },
     })
     expect(resolved[2026].groups.dairy_cow.nOnPastureKg).toBe(15)
-    expect(resolved[2026].groups.dairy_cow.grassIntakeKgDm).toBe(651)
+    expect(resolved[2026].groups.dairy_cow.grassIntakeKgDmPerHour).toBe(0.75)
     expect(resolved[2026].groups.sheep).toEqual(resolved[2025].groups.sheep)
     expect(resolved[2026].efNh3National).toBe(0.035)
     expect(resolved[2025].groups.dairy_cow.nOnPastureKg).toBe(14.8)
@@ -138,7 +150,7 @@ describe("resolveGrazingDefaults", () => {
 
 describe("getGrassIntakePerHour", () => {
   it("gives the grass intake per hour of the defaults of the year", () => {
-    expect(getGrassIntakePerHour(2025)).toBeCloseTo(651 / 866.45, 6)
+    expect(getGrassIntakePerHour(2025)).toBe(0.75)
     expect(getGrassIntakePerHour(2025, "sheep")).toBeCloseTo(550 / (330 * 24), 6)
   })
 })

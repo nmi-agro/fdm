@@ -2,7 +2,7 @@ import type { MultiPolygon, Polygon } from "geojson"
 import {
   calculateGrazingAllocationArea,
   GRASS_INTAKE_KG_DM_PER_HOUR,
-  GRASS_INTAKE_MAX_HOURS_PER_DAY,
+  GRASS_INTAKE_MAX_KG_DM_PER_DAY,
   grassIntakeForGrazingHours,
   GRAZING_SYSTEMS,
   GROWTH_DURING_GRAZING_KG_DM_HA_DAY,
@@ -1222,9 +1222,9 @@ function GrazingPlanAssistent() {
                                 {GRASS_INTAKE_KG_DM_PER_HOUR.toLocaleString("nl-NL", {
                                   maximumFractionDigits: 2,
                                 })}{" "}
-                                kg ds per weide-uur, voor ten hoogste{" "}
-                                {GRASS_INTAKE_MAX_HOURS_PER_DAY} weide-uren per dag (landelijk
-                                kengetal voor melkkoeien van het CBS, ook gebruikt in de balansen).
+                                kg ds per weide-uur, tot ten hoogste{" "}
+                                {GRASS_INTAKE_MAX_KG_DM_PER_DAY} kg ds per dag (kengetal voor
+                                melkkoeien uit de KringloopWijzer, ook gebruikt in de balansen).
                                 Grasaanbod: 1.700 kg ds/ha bij inscharen plus{" "}
                                 {GROWTH_DURING_GRAZING_KG_DM_HA_DAY} kg ds/ha bijgroei per weidedag
                                 (Handboek Melkveehouderij). Pas de waarden aan voor je eigen
