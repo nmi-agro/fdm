@@ -81,7 +81,7 @@ function getAnimalGroup(herd: GrazingBalanceHerd): GrazingAnimalGroup | undefine
  * groups):
  *
  * - grass eaten (kg DM) = n × grass intake per day for H hours (see `grassIntakePerDay`); for dairy
- *   and suckler cows as the KringloopWijzer counts: 1 kg DM per hour in the first 2 hours and
+ *   cows as the KringloopWijzer counts: 1 kg DM per hour in the first 2 hours and
  *   0.75 kg DM per further hour, at most 15.5 kg DM per day
  * - N and P₂O₅ excreted = n × h × excretion per hour
  * - TAN = N excreted × TAN share of the animal group
