@@ -26,7 +26,10 @@ export interface GrazingBalanceGrazing {
   l_id_grazing: string
   /** The herd that grazed. */
   l_id_herd: string
-  /** The field that was grazed. Grazings on another field, or without a field, are skipped. */
+  /**
+   * The field that was grazed. Grazings on another field are ignored; grazings without a field are
+   * skipped (`no_field`).
+   */
   b_id?: string | null
   /** First day of the grazing. */
   l_grazing_start: Date
@@ -97,7 +100,7 @@ export interface GrazingActivity {
 }
 
 /**
- * Why a grazing gets no activity, and so no balance terms: no field (or another one), a field
+ * Why a grazing gets no activity, and so no balance terms: no field, a field
  * without a positive area, no hours on pasture, a field without grassland, an unknown herd, or an
  * animal category without defaults.
  */
