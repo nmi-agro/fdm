@@ -147,7 +147,7 @@ Met de gemiddelde balans schat {{appName}} hoe P-AL en de fosfaatverzadiging ver
 - P-AL verandert met die balans gedeeld door een buffer: de hoeveelheid fosfaat die nodig is om P-AL met 1 te veranderen in de laag van 0 tot 25 cm. Die is 65 kg P₂O₅ per ha op zand en dalgrond, 50 op klei, moerige klei en löss en 45 op veen, met een bandbreedte. De buffer wordt omgerekend naar de bemonsteringsdiepte.
 - De fosfaatverzadiging verandert met dezelfde balans, omgerekend via de dichtheid van de grond, de bemonsteringsdiepte en de bindingscapaciteit.
 
-De bemonsteringsdiepte komt uit de meest recente bodemanalyse met een fosfaatwaarde, anders 10 cm op grasland en 25 cm op bouwland. Ontbreekt de dichtheid, dan gebruikt {{appName}} een standaardwaarde voor het bodemtype.
+De bemonsteringsdiepte komt uit de meest recente bodemanalyse met een fosfaatwaarde, anders 10 cm op grasland en 25 cm op bouwland. Een perceel is grasland als de hoofdteelt van het jaar grasland is, net als bij de fosfaatgebruiksnorm. Ontbreekt de dichtheid, dan gebruikt {{appName}} een standaardwaarde voor het bodemtype.
 
 ## Het oordeel {#oordeel}
 
