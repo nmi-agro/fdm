@@ -1,3 +1,4 @@
+import type { GrazingBalanceInfo } from "../shared/grazing/types"
 import type {
   PhosphateCultivationDetail,
   PhosphateFertilizerDetail,
@@ -6,7 +7,7 @@ import type {
   PhosphateSaturationThreshold,
 } from "./types"
 import { getMainCultivation } from "../../mineralization/prepare"
-import { calculatePhosphateGrazing, createEmptyPhosphateGrazing } from "./grazing"
+import { calculateGrazingActivityOfField, toGrazingBalanceInfo } from "../shared/grazing/balance"
 import { calculatePhosphateLeaching } from "./leaching"
 import { calculatePhosphateRemoval } from "./removal"
 import { calculatePhosphateSupply } from "./supply"
@@ -48,7 +49,7 @@ export function isGrasslandInYear(
 /**
  * The balance terms of a field for one timeframe (kg P2O5 / ha): supply, removal and balance, with
  * the leaching from its surplus. Supply and removal include grazing (see
- * `calculatePhosphateGrazing`). Used for the selected year and for each earlier year of the
+ * `calculateGrazingActivity`). Used for the selected year and for each earlier year of the
  * long-term average.
  *
  * @param fieldInput - The field input of the timeframe.
@@ -70,32 +71,26 @@ export function calculatePhosphateFieldTerms(
   warnings: string[],
 ) {
   const isGrassland = isGrasslandInYear(fieldInput, yearOfTimeFrame(timeFrame))
-  const otherSupply = calculatePhosphateSupply(
+  // What grazing animals ate and excreted on the field in the timeframe
+  const grazing = calculateGrazingActivityOfField(fieldInput, cultivationDetails, timeFrame)
+  const grazingActivity = grazing?.activity ?? []
+  const grazingFlags: GrazingBalanceInfo["flags"] = []
+  const supply = calculatePhosphateSupply(
     fieldInput,
     fertilizerDetails,
     cultivationDetails,
     isGrassland,
     timeFrame,
+    grazingActivity,
   )
-  const otherRemoval = calculatePhosphateRemoval(
+  const removal = calculatePhosphateRemoval(
     fieldInput,
     cultivationDetails,
     timeFrame,
     warnings,
+    grazingActivity,
+    grazingFlags,
   )
-  // Grazing: excreta on the field (supply) and the grass eaten (removal)
-  const grazingResult = calculatePhosphateGrazing(fieldInput, cultivationDetails, timeFrame)
-  const grazing = grazingResult ?? createEmptyPhosphateGrazing()
-  const supply = {
-    ...otherSupply,
-    total: otherSupply.total.add(grazing.supply.total),
-    grazing: grazing.supply,
-  }
-  const removal = {
-    ...otherRemoval,
-    total: otherRemoval.total.add(grazing.removal.total),
-    grazing: grazing.removal,
-  }
   const balance = supply.total.add(removal.total)
   const leaching = calculatePhosphateLeaching(balance, saturation, threshold)
   return {
@@ -104,6 +99,6 @@ export function calculatePhosphateFieldTerms(
     removal,
     balance,
     leaching,
-    grazingInfo: grazingResult?.info,
+    grazingInfo: grazing ? toGrazingBalanceInfo(grazing, grazingFlags) : undefined,
   }
 }

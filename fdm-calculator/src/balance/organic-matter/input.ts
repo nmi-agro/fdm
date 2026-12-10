@@ -88,12 +88,12 @@ async function collectInputForOrganicMatterBalanceForFarm(
           field.b_id,
           timeframe,
         )
-        const grazing = sharedGrazing
-          ? selectGrazingInputForField(sharedGrazing, field.b_id, grazingFrame(timeframe))
-          : selectGrazingInputForField(
-              await collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe, field.b_id),
-              field.b_id,
-            )
+        const grazing = selectGrazingInputForField(
+          sharedGrazing ??
+            (await collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe, field.b_id)),
+          field.b_id,
+          grazingFrame(timeframe),
+        )
         return [
           {
             field,
@@ -115,11 +115,7 @@ async function collectInputForOrganicMatterBalanceForFarm(
 
       // Assemble per-field results from the Maps (pure in-memory, no queries)
       return farmFields.map((field) => {
-        const grazing = selectGrazingInputForField(
-          farmGrazing,
-          field.b_id,
-          sharedGrazing ? grazingFrame(timeframe) : undefined,
-        )
+        const grazing = selectGrazingInputForField(farmGrazing, field.b_id, grazingFrame(timeframe))
         return {
           field,
           cultivations: cultivationsByField.get(field.b_id) ?? [],

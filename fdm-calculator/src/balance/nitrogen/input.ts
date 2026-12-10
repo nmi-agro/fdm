@@ -109,12 +109,12 @@ async function collectInputForNitrogenBalanceForFarm(
           timeframe,
         )
 
-        const grazing = sharedGrazing
-          ? selectGrazingInputForField(sharedGrazing, field.b_id, grazingFrame(timeframe))
-          : selectGrazingInputForField(
-              await collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe, field.b_id),
-              field.b_id,
-            )
+        const grazing = selectGrazingInputForField(
+          sharedGrazing ??
+            (await collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe, field.b_id)),
+          field.b_id,
+          grazingFrame(timeframe),
+        )
 
         return {
           farmFields,
@@ -149,7 +149,7 @@ async function collectInputForNitrogenBalanceForFarm(
           const grazing = selectGrazingInputForField(
             farmGrazing,
             field.b_id,
-            sharedGrazing ? grazingFrame(timeframe) : undefined,
+            grazingFrame(timeframe),
           )
           return {
             field,

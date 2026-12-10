@@ -6,6 +6,7 @@ import type {
   GrazingBalanceHerd,
   GrazingBalanceInfo,
   GrazingBalanceTerm,
+  GrazingFlagCode,
 } from "./types"
 import { calculateGrazingActivity, farmDay } from "./index"
 
@@ -102,6 +103,41 @@ export function selectGrassContent(
 /** The first item with the highest value of `score`. */
 function maxBy<T>(items: T[], score: (item: T) => number): T {
   return items.reduce((best, item) => (score(item) > score(best) ? item : best))
+}
+
+/**
+ * Sums the N or P₂O₅ removed with the grass that grazing animals ate on a field: grass eaten
+ * (kg DM / ha) × content (g / kg DM) / 1000, with the content of `selectGrassContent`. A grazing
+ * without a content removes nothing and is flagged once.
+ *
+ * @param grazingActivity - The grazing activity of the field.
+ * @param cultivations - The cultivations of the field.
+ * @param details - The cultivation details by `b_lu_catalogue`.
+ * @param key - The content: N (`b_lu_n_harvestable`) or P₂O₅ (`b_lu_p_harvestable`).
+ * @param code - The flag for a grazing without the content.
+ * @param flags - Receives the grazings without the content.
+ * @returns The removal in total and per grazing (kg per ha, negative).
+ */
+export function sumGrassRemoval(
+  grazingActivity: GrazingActivity[],
+  cultivations: GrazedCultivation[],
+  details: Map<string, GrazedCultivationDetail>,
+  key: "b_lu_n_harvestable" | "b_lu_p_harvestable",
+  code: GrazingFlagCode,
+  flags: GrazingBalanceInfo["flags"],
+): GrazingBalanceTerm {
+  const flagged = new Set<string>()
+  return sumGrazingTerm(grazingActivity, (activity) => {
+    const content = selectGrassContent(cultivations, details, activity.l_grazing_start, key)
+    if (content == null && !flagged.has(activity.l_id_grazing)) {
+      flagged.add(activity.l_id_grazing)
+      flags.push({ l_id_grazing: activity.l_id_grazing, b_id: activity.b_id, code })
+    }
+    return activity.grassIntake
+      .times(content ?? 0)
+      .dividedBy(1000)
+      .times(-1)
+  })
 }
 
 /**

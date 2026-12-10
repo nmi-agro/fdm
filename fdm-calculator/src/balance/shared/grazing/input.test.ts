@@ -1,34 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { getEndOfDutchDay, getStartOfDutchDay, selectGrazingInputForField } from "./input"
-
-describe("getEndOfDutchDay", () => {
-  it("should give the last moment of the Dutch day in winter and in summer", () => {
-    // Midnight UTC on 31 December is 01:00 in the Netherlands (UTC+1)
-    expect(getEndOfDutchDay(new Date("2025-12-31T00:00:00.000Z")).toISOString()).toBe(
-      "2025-12-31T22:59:59.999Z",
-    )
-    // 30 June in summer time (UTC+2)
-    expect(getEndOfDutchDay(new Date("2025-06-30T12:00:00.000Z")).toISOString()).toBe(
-      "2025-06-30T21:59:59.999Z",
-    )
-  })
-
-  it("should keep a moment that is already the end of the Dutch day", () => {
-    const end = new Date("2025-12-31T22:59:59.999Z")
-    expect(getEndOfDutchDay(end).toISOString()).toBe(end.toISOString())
-  })
-
-  it("should handle the days of the clock changes", () => {
-    // 30 March 2025: the clock goes forward at 02:00, the next midnight is in summer time
-    expect(getEndOfDutchDay(new Date("2025-03-30T10:00:00.000Z")).toISOString()).toBe(
-      "2025-03-30T21:59:59.999Z",
-    )
-    // 26 October 2025: the clock goes back at 03:00, the next midnight is in winter time
-    expect(getEndOfDutchDay(new Date("2025-10-26T10:00:00.000Z")).toISOString()).toBe(
-      "2025-10-26T22:59:59.999Z",
-    )
-  })
-})
+import { selectGrazingInputForField } from "./input"
 
 describe("selectGrazingInputForField", () => {
   const grazing = (l_id_grazing: string, b_id: string, start: string, end: string | null) => ({
@@ -96,20 +67,44 @@ describe("selectGrazingInputForField", () => {
       selectGrazingInputForField(edges, "f1", year2025)?.grazings.map((g) => g.l_id_grazing),
     ).toEqual(["firstDay"])
   })
-})
 
-describe("getStartOfDutchDay", () => {
-  it("should give the Dutch midnight that starts the day, in winter and in summer", () => {
-    // Midnight UTC on 1 January is 01:00 in Amsterdam; the day started at 23:00 UTC
-    expect(getStartOfDutchDay(new Date("2025-01-01T00:00:00Z")).toISOString()).toBe(
-      "2024-12-31T23:00:00.000Z",
-    )
-    expect(getStartOfDutchDay(new Date("2025-06-30T12:00:00Z")).toISOString()).toBe(
-      "2025-06-29T22:00:00.000Z",
-    )
-    // 30 March 2025: the day starts in winter time (the clock goes forward at 02:00)
-    expect(getStartOfDutchDay(new Date("2025-03-30T10:00:00Z")).toISOString()).toBe(
-      "2025-03-29T23:00:00.000Z",
-    )
+  it("should keep a grazing that starts on the last Dutch day of the timeframe", () => {
+    const year2025 = { start: new Date("2025-01-01"), end: new Date("2025-12-31T22:59:59.999Z") }
+    const edges = {
+      ...farm,
+      grazings: [
+        // 23:30 on 31 December in Amsterdam
+        grazing("lastDay", "f1", "2025-12-31T22:30:00Z", null),
+        // 00:30 on 1 January in Amsterdam: the day after the timeframe
+        grazing("dayAfter", "f1", "2025-12-31T23:30:00Z", null),
+      ],
+    }
+    expect(
+      selectGrazingInputForField(edges, "f1", year2025)?.grazings.map((g) => g.l_id_grazing),
+    ).toEqual(["lastDay"])
+  })
+
+  it("should select whole Dutch days on the days of the clock changes", () => {
+    // 30 March 2025 (the clock goes forward) up to 26 October 2025 (the clock goes back)
+    const summer = {
+      start: new Date("2025-03-30T10:00:00Z"),
+      end: new Date("2025-10-26T10:00:00Z"),
+    }
+    const edges = {
+      ...farm,
+      grazings: [
+        // 00:30 on 30 March in Amsterdam (winter time, UTC+1)
+        grazing("endsFirstDay", "f1", "2025-03-20", "2025-03-29T23:30:00Z"),
+        // 23:30 on 29 March in Amsterdam
+        grazing("endsDayBefore", "f1", "2025-03-20", "2025-03-29T22:30:00Z"),
+        // 23:30 on 26 October in Amsterdam (winter time again, UTC+1)
+        grazing("startsLastDay", "f1", "2025-10-26T22:30:00Z", null),
+        // 00:30 on 27 October in Amsterdam
+        grazing("startsDayAfter", "f1", "2025-10-26T23:30:00Z", null),
+      ],
+    }
+    expect(
+      selectGrazingInputForField(edges, "f1", summer)?.grazings.map((g) => g.l_id_grazing),
+    ).toEqual(["endsFirstDay", "startsLastDay"])
   })
 })

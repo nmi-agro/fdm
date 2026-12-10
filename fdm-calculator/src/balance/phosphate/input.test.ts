@@ -112,11 +112,11 @@ describe("collectInputForPhosphateBalance", () => {
     expect(input.fields[0].grazing).not.toHaveProperty("grassCutDates")
     // One collection over the timeframe and its 4 earlier years
     expect(fdmCore.getGrazingForFarm).toHaveBeenCalledTimes(1)
-    // Including the whole first and last day of the timeframe in the Netherlands, for all three
-    // queries
+    // A day more on each side, to include the whole first and last day of the timeframe in the
+    // Netherlands, for all three queries
     const window = {
-      start: new Date("2020-12-31T23:00:00Z"),
-      end: new Date("2025-12-31T22:59:59.999Z"),
+      start: new Date("2020-12-31T00:00:00Z"),
+      end: new Date("2026-01-01T00:00:00Z"),
     }
     expect(vi.mocked(fdmCore.getGrazingForFarm).mock.calls[0][3]).toEqual(window)
     expect(vi.mocked(fdmCore.getHerdsForFarmInPeriod).mock.calls[0][3]).toEqual(window)

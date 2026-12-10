@@ -2,6 +2,7 @@ import type { FdmType } from "@nmi-agro/fdm-core"
 import Decimal from "decimal.js"
 import { describe, expect, it, vi } from "vitest"
 import type {
+  CultivationDetail,
   FieldInput,
   OrganicMatterBalanceFieldNumeric,
   OrganicMatterBalanceFieldResultNumeric,
@@ -98,14 +99,8 @@ describe("Organic Matter Balance Calculation", () => {
       )
     })
 
-    it("should pass the supply by grazing and report what it was calculated without", () => {
-      vi.spyOn(supply, "calculateOrganicMatterSupply").mockReturnValue({
-        total: new Decimal(500),
-      } as any)
-      vi.spyOn(degradation, "calculateOrganicMatterDegradation").mockReturnValue({
-        total: new Decimal(-200),
-      })
-      const fieldInput = {
+    describe("grazing", () => {
+      const grazedFieldInput = {
         field: mockField,
         cultivations: [{ b_lu: "grass1", b_lu_catalogue: "nl_265" }] as FieldInput["cultivations"],
         fertilizerApplications: mockFertilizerApplications,
@@ -131,27 +126,75 @@ describe("Organic Matter Balance Calculation", () => {
           ],
         },
       }
-      const result = calculateOrganicMatterBalanceField({
-        fieldInput,
-        fertilizerDetails: [],
-        cultivationDetails: [
-          {
-            b_lu_catalogue: "nl_265",
-            b_lu_croprotation: "grass",
-            b_lu_eom: 3975,
-            b_lu_eom_residue: 0,
-          },
-        ],
-        timeFrame,
+      const calculate = (
+        field: Partial<FieldInput["field"]> = {},
+        croprotation: CultivationDetail["b_lu_croprotation"] = "grass",
+      ) => {
+        vi.spyOn(supply, "calculateOrganicMatterSupply").mockReturnValue({
+          total: new Decimal(500),
+        } as any)
+        vi.spyOn(degradation, "calculateOrganicMatterDegradation").mockReturnValue({
+          total: new Decimal(-200),
+        })
+        const result = calculateOrganicMatterBalanceField({
+          fieldInput: { ...grazedFieldInput, field: { ...mockField, ...field } },
+          fertilizerDetails: [],
+          cultivationDetails: [
+            {
+              b_lu_catalogue: "nl_265",
+              b_lu_croprotation: croprotation,
+              b_lu_eom: 3975,
+              b_lu_eom_residue: 0,
+            },
+          ],
+          timeFrame,
+        })
+        const grazingActivity =
+          vi.mocked(supply.calculateOrganicMatterSupply).mock.lastCall?.[5] ?? []
+        const volatileSolids = grazingActivity.reduce(
+          (sum, item) => sum + item.volatileSolids.toNumber(),
+          0,
+        )
+        return { result, grazingActivity, volatileSolids }
+      }
+
+      it("should pass the grazing activity and report what it was calculated without", () => {
+        const { result, grazingActivity, volatileSolids } = calculate()
+        expect(volatileSolids).toBeGreaterThan(0)
+        expect(grazingActivity.map((a) => a.l_id_grazing)).toEqual(["grazing1"])
+        // The flags are about grass contents, not about organic matter
+        expect(result.grazing).toEqual({
+          incompleteRecords: [],
+          flags: [],
+          grassCheckWarnings: [],
+          defaultsUsed: { years: [2025] },
+        })
       })
-      const grazingSupply = vi.mocked(supply.calculateOrganicMatterSupply).mock.lastCall?.[5]
-      expect(grazingSupply?.total.toNumber()).toBeGreaterThan(0)
-      expect(grazingSupply?.grazings.map((g) => g.id)).toEqual(["grazing1"])
-      expect(result.grazing).toEqual({
-        incompleteRecords: [],
-        flags: [],
-        grassCheckWarnings: [],
-        defaultsUsed: { years: [2025] },
+
+      it("should skip the grazings on a field without grassland", () => {
+        const { result, grazingActivity } = calculate({}, "cereal")
+        expect(grazingActivity).toEqual([])
+        expect(result.grazing?.incompleteRecords).toEqual([
+          { l_id_grazing: "grazing1", reason: "no_grassland" },
+        ])
+      })
+
+      it("should only count the grazing days within the period of the field", () => {
+        const full = calculate().volatileSolids
+        // The field ends during the grazing (1-10 May)
+        const endsDuring = calculate({ b_end: new Date("2023-05-05") }).volatileSolids
+        expect(endsDuring).toBeGreaterThan(0)
+        expect(endsDuring).toBeLessThan(full)
+        // A field that ended before the timeframe has no grazing days and no grazing information
+        const endedBefore = calculate({ b_end: new Date("2022-12-31") })
+        expect(endedBefore.grazingActivity).toEqual([])
+        expect(endedBefore.result.grazing).toBeUndefined()
+        // A field that ends on the first day of the timeframe has that day
+        expect(calculate({ b_end: timeFrame.start }).result.grazing).toBeDefined()
+        // A field that starts later on the last (Dutch) day of the timeframe still has that day
+        expect(
+          calculate({ b_start: new Date("2023-12-31T10:00:00Z") }).result.grazing,
+        ).toBeDefined()
       })
     })
 

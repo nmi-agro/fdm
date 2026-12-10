@@ -55,21 +55,32 @@ describe("calculateOrganicMatterSupply", () => {
     expect(result.residues.total.toNumber()).toBe(50)
     expect(result.grazing.total.toNumber()).toBe(0)
 
-    // With the supply by grazing
-    const grazing = {
-      total: new Decimal(25),
-      grazings: [{ id: "grazing1", value: new Decimal(25) }],
-    }
+    // With the supply by grazing: 100 kg volatile solids of dairy cows × 0,45
     const withGrazing = calculateOrganicMatterSupply(
       mockCultivations,
       mockFertilizerApplications,
       mockCultivationDetailsMap,
       mockFertilizerDetailsMap,
       timeFrame,
-      grazing,
+      [
+        {
+          l_id_grazing: "grazing1",
+          b_id: "field1",
+          l_grazing_start: new Date("2023-05-01"),
+          group: "dairy_cow",
+          defaultsYear: 2025,
+          grassIntake: new Decimal(0),
+          nExcreted: new Decimal(0),
+          p2o5Excreted: new Decimal(0),
+          tan: new Decimal(0),
+          volatileSolids: new Decimal(100),
+        },
+      ],
     )
-    expect(withGrazing.total.toNumber()).toBe(375)
-    expect(withGrazing.grazing).toBe(grazing)
+    expect(withGrazing.total.toNumber()).toBe(395)
+    expect(withGrazing.grazing.grazings.map((g) => [g.id, g.value.toNumber()])).toEqual([
+      ["grazing1", 45],
+    ])
   })
 
   it("should handle zero supply from all sources", () => {

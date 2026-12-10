@@ -1,6 +1,6 @@
 import type { GrazingActivity, GrazingBalanceInfo } from "../../shared/grazing/types"
 import type { CultivationDetail, FieldInput, NitrogenGrazingTerm } from "../types"
-import { selectGrassContent, sumGrazingTerm } from "../../shared/grazing/balance"
+import { sumGrassRemoval } from "../../shared/grazing/balance"
 
 /**
  * Calculates the nitrogen removal by grazing: the N in the grass that grazing animals ate on the
@@ -23,25 +23,12 @@ export function calculateNitrogenRemovalByGrazing(
   cultivationDetailsMap: Map<string, CultivationDetail>,
   flags: GrazingBalanceInfo["flags"] = [],
 ): NitrogenGrazingTerm {
-  const flagged = new Set<string>()
-  return sumGrazingTerm(grazingActivity, (activity) => {
-    const content = selectGrassContent(
-      cultivations,
-      cultivationDetailsMap,
-      activity.l_grazing_start,
-      "b_lu_n_harvestable",
-    )
-    if (content == null && !flagged.has(activity.l_id_grazing)) {
-      flagged.add(activity.l_id_grazing)
-      flags.push({
-        l_id_grazing: activity.l_id_grazing,
-        b_id: activity.b_id,
-        code: "n_content_missing",
-      })
-    }
-    return activity.grassIntake
-      .times(content ?? 0)
-      .dividedBy(1000)
-      .times(-1)
-  })
+  return sumGrassRemoval(
+    grazingActivity,
+    cultivations,
+    cultivationDetailsMap,
+    "b_lu_n_harvestable",
+    "n_content_missing",
+    flags,
+  )
 }

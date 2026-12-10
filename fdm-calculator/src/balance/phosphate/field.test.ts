@@ -1,7 +1,7 @@
 import type { FdmType, Harvest } from "@nmi-agro/fdm-core"
 import { describe, expect, it } from "vitest"
 import type { PhosphateBalanceInput } from "./types"
-import { calculateGrazingTerms } from "../shared/grazing/index"
+import { calculateGrazingActivity } from "../shared/grazing/index"
 import { calculatePhosphateBalanceField, calculatePhosphateBalancesFieldToFarm } from "./field"
 import { calculatePhosphateBalance } from "./index"
 import { determinePhosphateFrame } from "./target"
@@ -632,12 +632,19 @@ describe("calculatePhosphateBalanceField with grazing", () => {
     ...(grazing ? { grazing } : {}),
   })
   const timeFrame = { start: new Date("2025-01-01"), end: new Date("2025-12-31") }
-  // The terms of the shared grazing calculation for the grazing of 2025
-  const shared = calculateGrazingTerms({
-    fields: [{ b_id: "g1", b_area: 2, isGrassland: true, b_lu_p_harvestable: 6 }],
-    ...grazingInput("grazing2025", "2025-05-01", "2025-05-10"),
-    timeFrame,
-  }).fields.g1
+  // The P₂O₅ excreted and grass eaten of a grazing, from the shared grazing activity
+  const activityTotals = (year: number) => {
+    const { activity } = calculateGrazingActivity({
+      field: { b_id: "g1", b_area: 2, isGrassland: true },
+      ...grazingInput(`grazing${year}`, `${year}-05-01`, `${year}-05-10`),
+      timeFrame: { start: new Date(`${year}-01-01`), end: new Date(`${year}-12-31`) },
+    })
+    return {
+      p2o5Excreted: activity.reduce((sum, a) => sum + a.p2o5Excreted.toNumber(), 0),
+      grassIntake: activity.reduce((sum, a) => sum + a.grassIntake.toNumber(), 0),
+    }
+  }
+  const shared = activityTotals(2025)
   const calculate = (
     fieldInput: PhosphateBalanceInput["fields"][number],
     history?: { timeFrame: { start: Date; end: Date }; fieldInput: typeof fieldInput }[],
@@ -655,8 +662,8 @@ describe("calculatePhosphateBalanceField with grazing", () => {
     const result = calculate(
       grassField(2025, grazingInput("grazing2025", "2025-05-01", "2025-05-10")),
     )
-    const supply = shared.p2o5Supply.total.toNumber()
-    const intake = shared.grassIntake.total.toNumber()
+    const supply = shared.p2o5Excreted
+    const intake = shared.grassIntake
     expect(supply).toBeGreaterThan(0)
     expect(result.supply.grazing.total).toBeCloseTo(supply, 2)
     expect(result.supply.grazing.grazings.map((g) => g.id)).toEqual(["grazing2025"])
@@ -689,11 +696,7 @@ describe("calculatePhosphateBalanceField with grazing", () => {
     const withGrazing = calculate(grassField(2025), [past(2023, true)])
     // 2023 has no registered harvest: its default grassland removal includes the grass eaten, so
     // only the excreta of the grazing are added, averaged over the 2 years
-    const pastSupply = calculateGrazingTerms({
-      fields: [{ b_id: "g1", b_area: 2, isGrassland: true }],
-      ...grazingInput("grazing2023", "2023-05-01", "2023-05-10"),
-      timeFrame: { start: new Date("2023-01-01"), end: new Date("2023-12-31") },
-    }).fields.g1.p2o5Supply.total.toNumber()
+    const pastSupply = activityTotals(2023).p2o5Excreted
     expect(withGrazing.long_term.years).toEqual([2023, 2025])
     expect(withGrazing.long_term.balance).toBeCloseTo(
       withoutGrazing.long_term.balance + pastSupply / 2,
