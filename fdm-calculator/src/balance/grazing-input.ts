@@ -6,8 +6,8 @@ import { collectGrazingInputForFarm, type FarmGrazingInput } from "./shared/graz
 /**
  * Collects the grazing input once for the nitrogen, phosphate and organic matter balances of a farm
  * or one of its fields. Pass it as `options.grazing` to their input collections when one request
- * calculates more than one of these balances, so that the grazings, herds, animals and cuts are read
- * once instead of once per balance. It covers the timeframe and the earlier years of the long-term
+ * calculates more than one of these balances, so that the grazings, herds and animals are read once
+ * instead of once per balance. It covers the timeframe and the earlier years of the long-term
  * phosphate balance; each balance selects the part of its own timeframe.
  *
  * @param fdm - The FDM instance or transaction.

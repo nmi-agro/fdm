@@ -137,7 +137,7 @@ Per grazing and per day of the grazing inside the time frame (see Section 3.1.4)
 P removal = − n * h * grass intake per hour (kg DM) * P content of the grass (g P₂O₅ / kg DM) / 1000
 ```
 
-divided by the area of the whole field. The P content of the grass is the catalogue value (`b_lu_p_harvestable`) of a grassland cultivation, as for a harvest without its own analysis (as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing)): of the latest started grassland cultivation that covers the start of the grazing and has a P content, else of the first grassland cultivation of the field with a P content. Without any P content the removal is 0 and flagged (`p_content_missing`). The removal counts on every grazing day, also on a day with a recorded harvest (cut) of the grassland.
+divided by the area of the whole field. The P content of the grass is the catalogue value (`b_lu_p_harvestable`) of a grassland cultivation, as for a harvest without its own analysis (as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing)): of the latest started grassland cultivation that covers the start of the grazing and has a P content, else, by date, of the grassland cultivation with a P content that ended last before the grazing, or that starts first after it. Without any P content the removal is 0 and flagged (`p_content_missing`). The removal counts on every grazing day, also on a day with a recorded harvest (cut) of the grassland.
 
 ### 3.3. Leaching (kg P₂O₅ / ha)
 

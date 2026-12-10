@@ -23,8 +23,8 @@ import type {
   PhosphateFieldInput,
 } from "./types"
 import { getSoilParameterEstimates } from "../../estimates"
+import { collectGrazingInputForBalances } from "../grazing-input"
 import {
-  collectGrazingInputForFarm,
   type FarmGrazingInput,
   type GrazingInputOptions,
   selectGrazingInputForField,
@@ -273,12 +273,13 @@ async function addGrazing(
 ): Promise<{ fields: PhosphateFieldInput[]; history: PhosphateBalanceHistoryYear[] }> {
   const farmGrazing =
     sharedGrazing ??
-    (await collectGrazingInputForFarm(
+    (await collectGrazingInputForBalances(
       tx,
       principal_id,
       b_id_farm,
-      { start: subYears(timeFrame.start, Math.max(historyYears, 0)), end: timeFrame.end },
+      timeFrame,
       b_id,
+      historyYears,
     ))
   if (farmGrazing.grazings.length === 0) return { fields, history }
   const withGrazing = (fieldInputs: PhosphateFieldInput[], frame: { start: Date; end: Date }) =>

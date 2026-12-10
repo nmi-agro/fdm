@@ -12,10 +12,10 @@ import type {
 } from "./types"
 import pkg from "../../package"
 import { convertDecimalToNumberRecursive } from "../shared/conversion"
+import { calculateGrazingActivityOfField, toGrazingBalanceInfo } from "../shared/grazing/balance"
 import { resolveSoilParameters } from "../shared/soil"
 import { calculateOrganicMatterDegradation } from "./degradation"
 import { calculateOrganicMatterSupply } from "./supply"
-import { calculateOrganicMatterSupplyByGrazing } from "./supply/grazing"
 
 /**
  * Calculates the organic matter balance for a farm, aggregating results from all its fields.
@@ -182,22 +182,29 @@ export function calculateOrganicMatterBalanceField(
     true, // Enable estimation of missing values if possible
   )
 
-  // 2. Calculate the total supply of effective organic matter (EOM), including the dung of grazing animals.
-  const grazing = calculateOrganicMatterSupplyByGrazing(
-    fieldInput,
-    cultivationDetailsMap,
-    timeFrame,
-  )
+  // 2. What grazing animals ate and excreted on the field, only on the days the field exists within
+  // the timeframe, as in the nitrogen balance
+  const fieldPeriod = {
+    start: new Date(
+      Math.max(timeFrame.start.getTime(), field.b_start?.getTime() ?? Number.NEGATIVE_INFINITY),
+    ),
+    end: new Date(
+      Math.min(timeFrame.end.getTime(), field.b_end?.getTime() ?? Number.POSITIVE_INFINITY),
+    ),
+  }
+  const grazing = calculateGrazingActivityOfField(fieldInput, cultivationDetailsMap, fieldPeriod)
+
+  // 3. Calculate the total supply of effective organic matter (EOM), including the dung of grazing animals.
   const supply = calculateOrganicMatterSupply(
     cultivations,
     fertilizerApplications,
     cultivationDetailsMap,
     fertilizerDetailsMap,
     timeFrame,
-    grazing?.supply,
+    grazing?.activity ?? [],
   )
 
-  // 3. Calculate the total degradation of soil organic matter (SOM).
+  // 4. Calculate the total degradation of soil organic matter (SOM).
   const degradation = calculateOrganicMatterDegradation(
     soilAnalysis,
     cultivations,
@@ -205,13 +212,15 @@ export function calculateOrganicMatterBalanceField(
     timeFrame,
   )
 
-  // 4. Calculate the final balance: EOM Supply - SOM Degradation.
+  // 5. Calculate the final balance: EOM Supply - SOM Degradation.
   return convertDecimalToNumberRecursive({
     b_id: fieldDetails.b_id,
     balance: supply.total.plus(degradation.total),
     supply: supply,
     degradation: degradation,
-    ...(grazing ? { grazing: grazing.info } : {}),
+    // OM balance: the grass contents are not relevant, so no flags; the grass check is, as an
+    // overestimated number of animals, hours or area also overestimates the excreta
+    ...(grazing ? { grazing: toGrazingBalanceInfo(grazing, []) } : {}),
   }) as OrganicMatterBalanceFieldNumeric
 }
 

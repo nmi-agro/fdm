@@ -7,16 +7,15 @@ import type {
   NitrogenBalanceNumeric,
   NitrogenEmissionNitrousOxideFarmNumeric,
   NitrogenEmissionNitrousOxideNumeric,
+  NitrogenGrazingInfo,
   SoilAnalysisPicked,
 } from "./types"
 import { convertDecimalToNumberRecursive } from "../shared/conversion"
-import { farmDay } from "../shared/grazing/index"
+import { calculateGrazingActivityOfField, toGrazingBalanceInfo } from "../shared/grazing/balance"
 import { resolveSoilParameters } from "../shared/soil"
 import { calculateNitrogenEmission } from "./emission"
 import { calculateNitrogenEmissionViaNitrate } from "./emission/nitrate"
 import { createEmptyNitrousOxideEmission } from "./emission/nitrous-oxide"
-import { convertNitrousOxideToCo2Equivalent } from "./emission/nitrous-oxide/conversion"
-import { calculateNitrogenGrazing } from "./grazing"
 import { calculateNitrogenRemoval } from "./removal"
 import { calculateNitrogenSupply } from "./supply"
 import { calculateTargetForNitrogenBalance } from "./target"
@@ -166,6 +165,12 @@ export function calculateNitrogenBalanceField(
     timeFrameField.end = timeFrameField.start
   }
 
+  // What grazing animals ate and excreted on the field during the field period. A field without
+  // overlap with the timeframe gets no grazing days: its clamped period would still count as one
+  const grazing = calculateGrazingActivityOfField(fieldInput, cultivationDetailsMap, fieldPeriod)
+  const grazingActivity = grazing?.activity ?? []
+  const grazingFlags: NitrogenGrazingInfo["flags"] = []
+
   // Calculate the amount of Nitrogen supplied
   const supply = calculateNitrogenSupply(
     cultivations,
@@ -176,10 +181,17 @@ export function calculateNitrogenBalanceField(
     depositionSupply,
     timeFrameField,
     useEffectiveNitrogen,
+    grazingActivity,
   )
 
   // Calculate the amount of Nitrogen removed
-  const removal = calculateNitrogenRemoval(cultivations, harvests, cultivationDetailsMap)
+  const removal = calculateNitrogenRemoval(
+    cultivations,
+    harvests,
+    cultivationDetailsMap,
+    grazingActivity,
+    grazingFlags,
+  )
 
   // Calculate the amount of Nitrogen that is emitted as ammonia and as nitrous oxide (N₂O)
   const emission = calculateNitrogenEmission(
@@ -190,33 +202,8 @@ export function calculateNitrogenBalanceField(
     fertilizerDetailsMap,
     soilAnalysis,
     fieldPeriod,
+    grazingActivity,
   )
-
-  // Add the grazing terms: N excreted on the field, N removed with the grass eaten, and the NH₃ and
-  // N₂O emission from urine and dung on pasture. A field without overlap with the timeframe gets
-  // none: its clamped period would still count as one grazing day. The overlap is checked per Dutch
-  // calendar day, as the grazing calculation counts these days: bounds on the same day overlap
-  const fieldOverlapsTimeFrame = farmDay(fieldPeriod.end) >= farmDay(fieldPeriod.start)
-  const grazing = fieldOverlapsTimeFrame
-    ? calculateNitrogenGrazing(
-        fieldInput,
-        cultivationDetailsMap,
-        timeFrameField,
-        useEffectiveNitrogen,
-      )
-    : null
-  if (grazing) {
-    supply.grazing = grazing.supply
-    supply.total = supply.total.add(grazing.supply.total)
-    removal.grazing = grazing.removal
-    removal.total = removal.total.add(grazing.removal.total)
-    emission.ammonia.grazing = grazing.ammonia
-    emission.ammonia.total = emission.ammonia.total.add(grazing.ammonia.total)
-    emission.nitrous_oxide.grazing = grazing.nitrousOxide
-    emission.nitrous_oxide.total = emission.nitrous_oxide.total.add(grazing.nitrousOxide.total)
-    emission.nitrous_oxide.co2eq = convertNitrousOxideToCo2Equivalent(emission.nitrous_oxide.total)
-    emission.total = emission.total.add(grazing.ammonia.total).add(grazing.nitrousOxide.total)
-  }
 
   // Calculate the balance: supply, removal and the emission as ammonia and N₂O
   const gaseousEmission = emission.ammonia.total.add(emission.nitrous_oxide.total)
@@ -234,10 +221,9 @@ export function calculateNitrogenBalanceField(
         depositionSupply,
         timeFrameField,
         false,
+        grazingActivity,
       )
-        // The supply by grazing as total nitrogen
-        .total.add(grazing?.supplyTotalNitrogen ?? 0)
-        .add(removal.total)
+        .total.add(removal.total)
         .add(gaseousEmission)
     : balance
 
@@ -266,7 +252,7 @@ export function calculateNitrogenBalanceField(
     removal: removal,
     emission: emission,
     target: target,
-    ...(grazing ? { grazing: grazing.info } : {}),
+    ...(grazing ? { grazing: toGrazingBalanceInfo(grazing, grazingFlags) } : {}),
   }) as NitrogenBalanceFieldNumeric
   // The N₂O emission is small, so it keeps decimals instead of being rounded to a whole number
   balanceNumeric.emission.nitrous_oxide = convertDecimalToNumberRecursive(
