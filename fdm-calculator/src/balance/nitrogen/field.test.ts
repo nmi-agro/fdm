@@ -190,10 +190,11 @@ describe("calculateNitrogenBalanceField with grazing", () => {
 
   // 50 dairy cows × 8 hours × 10 days on 1 ha
   const animalHours = 50 * 8 * 10
-  const rates = getGrazingRatesPerHour(GRAZING_DEFAULTS_BY_YEAR[2025].groups.dairy_cow)
+  const dairyCow = GRAZING_DEFAULTS_BY_YEAR[2025].groups.dairy_cow
+  const rates = getGrazingRatesPerHour(dairyCow)
   const nExcreted = (animalHours * rates.nExcretionG) / 1000
   // 1 kg DM in each of the first 2 hours and 0.75 kg DM in each further hour
-  const grassEaten = 50 * 10 * (2 + 6 * rates.grassIntakeKgDm)
+  const grassEaten = 50 * 10 * (2 + 6 * dairyCow.grassIntakeKgDmPerHour)
 
   it("adds the supply, removal and emissions of grazing to the balance", () => {
     const without = calculateNitrogenBalanceField(input)
