@@ -91,8 +91,6 @@ describe("calculateGrazingActivity", () => {
       6,
     )
     expect(activity.tan.toNumber()).toBeCloseTo((excreted * 0.55) / 2, 6)
-    // VS = 10 cows × 4,75 kg × 8/24 × 3 days / 2 ha
-    expect(activity.volatileSolids.toNumber()).toBeCloseTo(23.75, 6)
     expect(result.incompleteRecords).toEqual([])
     expect(result.defaultsUsed).toEqual({ years: [2025] })
   })
@@ -214,7 +212,7 @@ describe("calculateGrazingActivity", () => {
       calculateGrazingActivity(input({ grazings: [{ ...grazingA, l_grazing_hours: hours }] }))
         .activity[0]
     expect(dairy.maxHoursPerDay).toBe(20)
-    for (const key of ["nExcreted", "p2o5Excreted", "volatileSolids"] as const) {
+    for (const key of ["nExcreted", "p2o5Excreted"] as const) {
       // 18 hours count in full, 24 hours as 20
       expect(excretion(18)[key].toNumber()).toBeCloseTo((excretion(9)[key].toNumber() * 18) / 9, 9)
       expect(excretion(24)[key].toNumber()).toBeCloseTo(excretion(20)[key].toNumber(), 9)

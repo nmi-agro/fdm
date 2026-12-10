@@ -89,7 +89,6 @@ function getAnimalGroup(herd: GrazingBalanceHerd): GrazingAnimalGroup | undefine
  *   0.75 kg DM per further hour, at most 15.5 kg DM per day
  * - N and P₂O₅ excreted = n × h × excretion per hour
  * - TAN = N excreted × TAN share of the animal group
- * - volatile solids = n × volatile solids per day × h / 24
  *
  * The rates come from the defaults of the animal group (see `GRAZING_DEFAULTS_BY_YEAR`).
  * The amounts are divided by the area of the whole field, also when only a zone was grazed,
@@ -193,7 +192,6 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
           nExcreted: new Decimal(0),
           p2o5Excreted: new Decimal(0),
           tan: new Decimal(0),
-          volatileSolids: new Decimal(0),
         }
         byDefaultsYear.set(defaults.year, activity)
       }
@@ -203,9 +201,6 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
         animalHours.times(rates.p2o5ExcretionG).div(1000),
       )
       activity.tan = activity.tan.add(nExcreted.times(factors.tanShare))
-      activity.volatileSolids = activity.volatileSolids.add(
-        new Decimal(animals).times(factors.vsKgPerDay).times(hours / 24),
-      )
       grassIntakeKgDm = grassIntakeKgDm.add(intake)
     }
 
@@ -219,7 +214,6 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
         nExcreted: activity.nExcreted.div(field.b_area),
         p2o5Excreted: activity.p2o5Excreted.div(field.b_area),
         tan: activity.tan.div(field.b_area),
-        volatileSolids: activity.volatileSolids.div(field.b_area),
       })
     }
 
@@ -271,15 +265,15 @@ export {
   GRAZING_DEFAULTS_BY_YEAR,
   GRAZING_FIGURES_BY_YEAR,
   resolveGrazingDefaults,
-  GRAZING_MANURE_COEFFICIENTS_BY_GROUP,
+  PASTURE_MANURE_COEFFICIENTS,
 } from "./constants"
 export type {
   GrazingAnimalGroup,
   GrazingDefaults,
   GrazingGroupFactors,
-  GrazingManureCoefficients,
   GrazingRatesPerHour,
   GrazingYearFigures,
+  PastureManureCoefficients,
 } from "./constants"
 export type {
   GrazingActivity,
