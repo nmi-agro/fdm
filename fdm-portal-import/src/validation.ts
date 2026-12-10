@@ -1,6 +1,5 @@
 import {
   type FdmType,
-  fdmSchema,
   getAnimalCategoriesFromCatalogues,
   getCultivationsFromCatalogues,
   getFertilizersFromPublicCatalogues,

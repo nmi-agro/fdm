@@ -417,7 +417,7 @@ export function autofixImportFarmSteps(
         if (!isKnown(knownFieldIds, step.arguments.b_id_source)) return false
         knownCultivationIds.add(step.arguments.b_lu_id_source)
         return true
-      case "addFertilizerApplication":
+      case "addFertilizerApplicationInKgHa":
       case "addMeasure":
       case "addSoilAnalysis":
         return isKnown(knownFieldIds, step.arguments.b_id_source)
