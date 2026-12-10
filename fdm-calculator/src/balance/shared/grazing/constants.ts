@@ -12,12 +12,13 @@
  * - Van Bruggen, C. & M. Gosseling (2019). Dierlijke mest en mineralen 1990–2018. CBS, annexes B5.7,
  *   B5.10, B5.22, B6.2 and B8.2.
  * - Van der Most, M. et al. (2025). Emissies naar lucht uit de landbouw berekend met NEMA voor
- *   1990-2023. WOT-technical report 283 (section 2.3, section 2.12, tables 2.6, 2.7, B3.4, B29.1,
- *   6.2), the same report as the N₂O factors of the nitrogen balance.
- * - De Wit, D. & W. Vervuurt (2023). Effect wijzigingen HC-waarde, C/N-org-ratio en OS-gehalte van
- *   verschillende veelgebruikte mestsoorten. WPR-OT 1044, table 22 (humification coefficients).
- * - The BAAT fertilizer catalogue of fdm-data (N working coefficient and humification coefficient
- *   of the manure of each animal group), as used for applied manure in the balances.
+ *   1990-2023. WOT-technical report 283 (section 2.3, section 2.12, tables 2.6, 2.7 and B3.4), the
+ *   same report as the N₂O factors of the nitrogen balance.
+ * - Van Dijk, W. et al. (2004). Onderbouwing N-werkingscoëfficiënt organische mest. PPO report 337,
+ *   chapter 5 (N working coefficient of pasture manure).
+ * - Van Dijk, W. et al. (2024). Rekenregels van de KringloopWijzer 2024. WPR-1396, sections 2.2.9,
+ *   2.2.12, 2.2.15 and 3.2.3.1 (grass intake and hours of dairy cows) and table 6.21 (organic
+ *   matter of pasture manure).
  */
 
 /**
