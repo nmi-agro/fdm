@@ -15,6 +15,6 @@ export const PORTAL_IMPORT_FLAG = "portal-import"
  * @returns `true` when the entry points should be shown.
  */
 export function usePortalImportEnabled(isPortalImportConfigured: boolean): boolean {
-  const flagEnabled = useFeatureFlagEnabled(PORTAL_IMPORT_FLAG) === true
+  const flagEnabled = useFeatureFlagEnabled(PORTAL_IMPORT_FLAG) ?? true
   return isPortalImportConfigured && flagEnabled
 }

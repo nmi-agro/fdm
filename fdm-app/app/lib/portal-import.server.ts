@@ -40,7 +40,7 @@ const NOT_ENABLED_MESSAGE = "Het importeren uit NMI Portal is voor uw account no
  */
 export async function isPortalImportEnabledForUser(principal_id: string): Promise<boolean> {
   try {
-    return (await PostHogClient()?.isFeatureEnabled(PORTAL_IMPORT_FLAG, principal_id)) === true
+    return (await PostHogClient()?.isFeatureEnabled(PORTAL_IMPORT_FLAG, principal_id)) ?? true
   } catch (err) {
     void handleActionError(err)
     return false
