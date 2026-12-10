@@ -33,29 +33,29 @@
  * excretion divided by the hours it belongs to.
  */
 export interface GrazingCategoryFactors {
-  /** The hours in which `nExcretedKg` and `p2o5ExcretedKg` are excreted. */
-  excretionHours: number
-  /** N excreted in `excretionHours` hours (kg N per animal). */
-  nExcretedKg: number
-  /** P₂O₅ excreted in `excretionHours` hours (kg P₂O₅ per animal). */
-  p2o5ExcretedKg: number
-  /** First hours on pasture of a day in which the animals eat `grassIntakeKgDmPerFirstHour`. */
-  grassIntakeFirstHours: number
+  /** The hours in which `l_excreting_n` and `l_excreting_p` are excreted. */
+  l_excreting_hours: number
+  /** N excreted in `l_excreting_hours` hours (kg N per animal). */
+  l_excreting_n: number
+  /** P₂O₅ excreted in `l_excreting_hours` hours (kg P₂O₅ per animal). */
+  l_excreting_p: number
+  /** First hours on pasture of a day in which the animals eat `l_grazing_intake_dm_first`. */
+  l_grazing_intake_hours_first: number
   /** Fresh grass eaten per hour in the first hours on pasture of a day (kg dry matter). */
-  grassIntakeKgDmPerFirstHour: number
+  l_grazing_intake_dm_first: number
   /** Fresh grass eaten per further hour on pasture (kg dry matter). */
-  grassIntakeKgDmPerHour: number
+  l_grazing_intake_dm: number
   /** Most fresh grass eaten on one day (kg dry matter); see {@link grassIntakePerDay}. */
-  grassIntakeMaxKgDmPerDay: number
+  l_grazing_intake_dm_max: number
   /** Share of the N excreted on pasture that is total ammoniacal nitrogen (TAN), as a fraction. */
-  tanShare: number
+  l_excreting_tan_fr: number
   /**
    * Most hours on pasture that count on one day for the excretion. Recorded hours above it count
    * as this value. For dairy cows the 20 hours of unlimited grazing in the KringloopWijzer, the
    * same hours as their grass intake rule; 24 hours for the other categories. The grass eaten has
-   * its own maximum per day (`grassIntakeMaxKgDmPerDay`).
+   * its own maximum per day (`l_grazing_intake_dm_max`).
    */
-  maxHoursPerDay: number
+  l_grazing_hours_max: number
 }
 
 /**
@@ -67,14 +67,14 @@ export interface GrazingDefaults {
   /** Factors per RVO animal category (`l_id_category`). A category without factors gets no terms. */
   categories: Readonly<Record<string, GrazingCategoryFactors>>
   /** N content of the fresh grass that grazing animals eat (g N per kg dry matter). */
-  grassNContent: number
+  b_lu_n_grazed: number
   /** P₂O₅ content of the fresh grass that grazing animals eat (g P₂O₅ per kg dry matter). */
-  grassP2o5Content: number
+  b_lu_p_grazed: number
   /**
    * National emission factor for NH₃ from grazing, as a fraction of TAN. Used for every field, as
    * the national factors per application method are for applied manure (no soil correction).
    */
-  efNh3National: number
+  l_grazing_ef_nh3: number
 }
 
 /**
@@ -86,11 +86,11 @@ export interface GrazingYearFigures {
   /** Factors per RVO animal category; per category only the factors that changed. */
   categories?: { readonly [category: string]: Partial<GrazingCategoryFactors> }
   /** N content of fresh grass (g N per kg dry matter). */
-  grassNContent?: number
+  b_lu_n_grazed?: number
   /** P₂O₅ content of fresh grass (g P₂O₅ per kg dry matter). */
-  grassP2o5Content?: number
+  b_lu_p_grazed?: number
   /** National NH₃ emission factor from grazing, as a fraction of TAN. */
-  efNh3National?: number
+  l_grazing_ef_nh3?: number
 }
 
 /**
@@ -138,10 +138,10 @@ export const KLW_FRESH_GRASS_VEM2022_PER_KG_DM = 943
 /** The grass intake factors of an animal category. */
 type GrassIntakeFactors = Pick<
   GrazingCategoryFactors,
-  | "grassIntakeFirstHours"
-  | "grassIntakeKgDmPerFirstHour"
-  | "grassIntakeKgDmPerHour"
-  | "grassIntakeMaxKgDmPerDay"
+  | "l_grazing_intake_hours_first"
+  | "l_grazing_intake_dm_first"
+  | "l_grazing_intake_dm"
+  | "l_grazing_intake_dm_max"
 >
 
 /**
@@ -153,10 +153,10 @@ type GrassIntakeFactors = Pick<
  * balance does not know.
  */
 const DAIRY_GRASS_INTAKE: GrassIntakeFactors = {
-  grassIntakeFirstHours: 2,
-  grassIntakeKgDmPerFirstHour: 1,
-  grassIntakeKgDmPerHour: 0.75,
-  grassIntakeMaxKgDmPerDay: 2 * 1 + (20 - 2) * 0.75,
+  l_grazing_intake_hours_first: 2,
+  l_grazing_intake_dm_first: 1,
+  l_grazing_intake_dm: 0.75,
+  l_grazing_intake_dm_max: 2 * 1 + (20 - 2) * 0.75,
 }
 
 /**
@@ -168,10 +168,10 @@ const DAIRY_GRASS_INTAKE: GrassIntakeFactors = {
  */
 function grassIntakeOfFullDays(kgDmPerDay: number): GrassIntakeFactors {
   return {
-    grassIntakeFirstHours: 0,
-    grassIntakeKgDmPerFirstHour: kgDmPerDay / 24,
-    grassIntakeKgDmPerHour: kgDmPerDay / 24,
-    grassIntakeMaxKgDmPerDay: kgDmPerDay,
+    l_grazing_intake_hours_first: 0,
+    l_grazing_intake_dm_first: kgDmPerDay / 24,
+    l_grazing_intake_dm: kgDmPerDay / 24,
+    l_grazing_intake_dm_max: kgDmPerDay,
   }
 }
 
@@ -185,32 +185,33 @@ function grassIntakeOfFullDays(kgDmPerDay: number): GrassIntakeFactors {
  *   grass.
  *
  * @param values - The values per animal per year.
- * @param values.nGrossKg - Gross N excretion (kg N, table 3.1).
- * @param values.tanPasturePct - TAN in the N excretion of pasture manure (%, table 3.1).
- * @param values.p2o5Kg - P₂O₅ excretion (kg P₂O₅, table 2.6, conventional farming).
- * @param values.kvem2022 - Total feed intake (kVEM2022, table 2.3, conventional farming).
+ * @param values.l_excreting_n - Gross N excretion (kg N, table 3.1).
+ * @param values.l_excreting_tan_fr - Share of TAN in the N excretion of pasture manure (fraction,
+ *   table 3.1).
+ * @param values.l_excreting_p - P₂O₅ excretion (kg P₂O₅, table 2.6, conventional farming).
+ * @param values.l_feed_kvem - Total feed intake (kVEM2022, table 2.3, conventional farming).
  * @returns The factors of the category.
  */
 function klwCategoryFactors(values: {
-  nGrossKg: number
-  tanPasturePct: number
-  p2o5Kg: number
-  kvem2022: number
+  l_excreting_n: number
+  l_excreting_tan_fr: number
+  l_excreting_p: number
+  l_feed_kvem: number
 }): GrazingCategoryFactors {
   return {
-    excretionHours: HOURS_PER_YEAR,
-    nExcretedKg: values.nGrossKg,
-    p2o5ExcretedKg: values.p2o5Kg,
-    ...grassIntakeOfFullDays((values.kvem2022 * 1000) / 365 / KLW_FRESH_GRASS_VEM2022_PER_KG_DM),
-    tanShare: values.tanPasturePct / 100,
-    maxHoursPerDay: 24,
+    l_excreting_hours: HOURS_PER_YEAR,
+    l_excreting_n: values.l_excreting_n,
+    l_excreting_p: values.l_excreting_p,
+    ...grassIntakeOfFullDays((values.l_feed_kvem * 1000) / 365 / KLW_FRESH_GRASS_VEM2022_PER_KG_DM),
+    l_excreting_tan_fr: values.l_excreting_tan_fr,
+    l_grazing_hours_max: 24,
   }
 }
 
 /**
  * The published figures per year. To add a year when new figures are published, add an entry with
  * only the values that changed, for example
- * `2026: { categories: { rvo_100: { nExcretedKg: …, p2o5ExcretedKg: … } } }`. The calculation uses
+ * `2026: { categories: { rvo_100: { l_excreting_n: …, l_excreting_p: … } } }`. The calculation uses
  * the most recent year that is not after the year of the balance (see {@link getGrazingDefaults}).
  *
  * 2025 values:
@@ -233,134 +234,154 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
       // Cattle
       rvo_100: {
         // Dairy and suckling cows
-        excretionHours: DAIRY_HOURS_ON_PASTURE_2025,
-        nExcretedKg: 14.8,
-        p2o5ExcretedKg: 4.3,
+        l_excreting_hours: DAIRY_HOURS_ON_PASTURE_2025,
+        l_excreting_n: 14.8,
+        l_excreting_p: 4.3,
         ...DAIRY_GRASS_INTAKE,
-        tanShare: 0.55,
-        maxHoursPerDay: DAIRY_MAX_HOURS_PER_DAY,
+        l_excreting_tan_fr: 0.55,
+        l_grazing_hours_max: DAIRY_MAX_HOURS_PER_DAY,
       },
       rvo_101: {
         // Young stock under 1 year
-        excretionHours: 30 * 24,
-        nExcretedKg: 3.5,
-        p2o5ExcretedKg: 0.8,
+        l_excreting_hours: 30 * 24,
+        l_excreting_n: 3.5,
+        l_excreting_p: 0.8,
         ...grassIntakeOfFullDays(114 / 30),
-        tanShare: 0.6,
-        maxHoursPerDay: 24,
+        l_excreting_tan_fr: 0.6,
+        l_grazing_hours_max: 24,
       },
       rvo_102: {
         // Female young stock from 1 year
-        excretionHours: 70 * 24,
-        nExcretedKg: 14.3,
-        p2o5ExcretedKg: 4.0,
+        l_excreting_hours: 70 * 24,
+        l_excreting_n: 14.3,
+        l_excreting_p: 4.0,
         // The grass intake of Van Bruggen & Gosseling 2019 (B5.10) belongs to 85 grazing days
         ...grassIntakeOfFullDays(700 / 85),
-        tanShare: 0.62,
-        maxHoursPerDay: 24,
+        l_excreting_tan_fr: 0.62,
+        l_grazing_hours_max: 24,
       },
       rvo_104: klwCategoryFactors({
-        nGrossKg: 82.6,
-        tanPasturePct: 62,
-        p2o5Kg: 25.9,
-        kvem2022: 2680,
+        l_excreting_n: 82.6,
+        l_excreting_tan_fr: 0.62,
+        l_excreting_p: 25.9,
+        l_feed_kvem: 2680,
       }),
       rvo_115: klwCategoryFactors({
-        nGrossKg: 12.3,
-        tanPasturePct: 53,
-        p2o5Kg: 3.4,
-        kvem2022: 767,
+        l_excreting_n: 12.3,
+        l_excreting_tan_fr: 0.53,
+        l_excreting_p: 3.4,
+        l_feed_kvem: 767,
       }),
       rvo_116: klwCategoryFactors({
-        nGrossKg: 30.9,
-        tanPasturePct: 53,
-        p2o5Kg: 9.4,
-        kvem2022: 2113,
+        l_excreting_n: 30.9,
+        l_excreting_tan_fr: 0.53,
+        l_excreting_p: 9.4,
+        l_feed_kvem: 2113,
       }),
       rvo_117: klwCategoryFactors({
-        nGrossKg: 25.2,
-        tanPasturePct: 53,
-        p2o5Kg: 7.6,
-        kvem2022: 1660,
+        l_excreting_n: 25.2,
+        l_excreting_tan_fr: 0.53,
+        l_excreting_p: 7.6,
+        l_feed_kvem: 1660,
       }),
       rvo_120: klwCategoryFactors({
-        nGrossKg: 79.4,
-        tanPasturePct: 63,
-        p2o5Kg: 26.9,
-        kvem2022: 3106,
+        l_excreting_n: 79.4,
+        l_excreting_tan_fr: 0.63,
+        l_excreting_p: 26.9,
+        l_feed_kvem: 3106,
       }),
       rvo_122: klwCategoryFactors({
-        nGrossKg: 31.97,
-        tanPasturePct: 56,
-        p2o5Kg: 9.7,
-        kvem2022: 2649,
+        l_excreting_n: 31.97,
+        l_excreting_tan_fr: 0.56,
+        l_excreting_p: 9.7,
+        l_feed_kvem: 2649,
       }),
       rvo_991: klwCategoryFactors({
-        nGrossKg: 83.2,
-        tanPasturePct: 55,
-        p2o5Kg: 29.9,
-        kvem2022: 4092,
+        l_excreting_n: 83.2,
+        l_excreting_tan_fr: 0.55,
+        l_excreting_p: 29.9,
+        l_feed_kvem: 4092,
       }),
       rvo_992: klwCategoryFactors({
-        nGrossKg: 30.5,
-        tanPasturePct: 55,
-        p2o5Kg: 10.1,
-        kvem2022: 1658,
+        l_excreting_n: 30.5,
+        l_excreting_tan_fr: 0.55,
+        l_excreting_p: 10.1,
+        l_feed_kvem: 1658,
       }),
       // Sheep and goats
       rvo_550: klwCategoryFactors({
-        nGrossKg: 13.4,
-        tanPasturePct: 75,
-        p2o5Kg: 3.3,
-        kvem2022: 439,
+        l_excreting_n: 13.4,
+        l_excreting_tan_fr: 0.75,
+        l_excreting_p: 3.3,
+        l_feed_kvem: 439,
       }),
-      rvo_551: klwCategoryFactors({ nGrossKg: 1.2, tanPasturePct: 75, p2o5Kg: 0.3, kvem2022: 59 }),
-      rvo_552: klwCategoryFactors({ nGrossKg: 9.8, tanPasturePct: 75, p2o5Kg: 2.2, kvem2022: 292 }),
+      rvo_551: klwCategoryFactors({
+        l_excreting_n: 1.2,
+        l_excreting_tan_fr: 0.75,
+        l_excreting_p: 0.3,
+        l_feed_kvem: 59,
+      }),
+      rvo_552: klwCategoryFactors({
+        l_excreting_n: 9.8,
+        l_excreting_tan_fr: 0.75,
+        l_excreting_p: 2.2,
+        l_feed_kvem: 292,
+      }),
       rvo_600: klwCategoryFactors({
-        nGrossKg: 16.0,
-        tanPasturePct: 63,
-        p2o5Kg: 4.7,
-        kvem2022: 811,
+        l_excreting_n: 16.0,
+        l_excreting_tan_fr: 0.63,
+        l_excreting_p: 4.7,
+        l_feed_kvem: 811,
       }),
-      rvo_601: klwCategoryFactors({ nGrossKg: 1.0, tanPasturePct: 63, p2o5Kg: 0.3, kvem2022: 223 }),
-      rvo_602: klwCategoryFactors({ nGrossKg: 7.9, tanPasturePct: 63, p2o5Kg: 2.6, kvem2022: 482 }),
+      rvo_601: klwCategoryFactors({
+        l_excreting_n: 1.0,
+        l_excreting_tan_fr: 0.63,
+        l_excreting_p: 0.3,
+        l_feed_kvem: 223,
+      }),
+      rvo_602: klwCategoryFactors({
+        l_excreting_n: 7.9,
+        l_excreting_tan_fr: 0.63,
+        l_excreting_p: 2.6,
+        l_feed_kvem: 482,
+      }),
       // Horses, ponies and donkeys
       rvo_941: klwCategoryFactors({
-        nGrossKg: 35.5,
-        tanPasturePct: 72,
-        p2o5Kg: 13.0,
-        kvem2022: 1401,
+        l_excreting_n: 35.5,
+        l_excreting_tan_fr: 0.72,
+        l_excreting_p: 13.0,
+        l_feed_kvem: 1401,
       }),
       rvo_943: klwCategoryFactors({
-        nGrossKg: 76.4,
-        tanPasturePct: 71,
-        p2o5Kg: 28.6,
-        kvem2022: 3031,
+        l_excreting_n: 76.4,
+        l_excreting_tan_fr: 0.71,
+        l_excreting_p: 28.6,
+        l_feed_kvem: 3031,
       }),
       rvo_961: klwCategoryFactors({
-        nGrossKg: 20.9,
-        tanPasturePct: 72,
-        p2o5Kg: 7.3,
-        kvem2022: 818,
+        l_excreting_n: 20.9,
+        l_excreting_tan_fr: 0.72,
+        l_excreting_p: 7.3,
+        l_feed_kvem: 818,
       }),
     },
-    grassNContent: 213 / 6.25,
-    grassP2o5Content: 4.4 * 2.291,
-    efNh3National: 0.04,
+    b_lu_n_grazed: 213 / 6.25,
+    b_lu_p_grazed: 4.4 * 2.291,
+    l_grazing_ef_nh3: 0.04,
   },
 }
 
 /** The factors of a category, all required. */
 const FACTOR_KEYS: readonly (keyof GrazingCategoryFactors)[] = [
-  "excretionHours",
-  "nExcretedKg",
-  "p2o5ExcretedKg",
-  "grassIntakeFirstHours",
-  "grassIntakeKgDmPerFirstHour",
-  "grassIntakeKgDmPerHour",
-  "grassIntakeMaxKgDmPerDay",
-  "tanShare",
-  "maxHoursPerDay",
+  "l_excreting_hours",
+  "l_excreting_n",
+  "l_excreting_p",
+  "l_grazing_intake_hours_first",
+  "l_grazing_intake_dm_first",
+  "l_grazing_intake_dm",
+  "l_grazing_intake_dm_max",
+  "l_excreting_tan_fr",
+  "l_grazing_hours_max",
 ]
 
 /**
@@ -398,16 +419,16 @@ export function resolveGrazingDefaults(
       }
       categories[category] = factors as GrazingCategoryFactors
     }
-    const grassNContent = entry.grassNContent ?? previous?.grassNContent
-    const grassP2o5Content = entry.grassP2o5Content ?? previous?.grassP2o5Content
-    if (grassNContent == null || grassP2o5Content == null) {
+    const b_lu_n_grazed = entry.b_lu_n_grazed ?? previous?.b_lu_n_grazed
+    const b_lu_p_grazed = entry.b_lu_p_grazed ?? previous?.b_lu_p_grazed
+    if (b_lu_n_grazed == null || b_lu_p_grazed == null) {
       throw new Error(`Grazing defaults of ${year} miss the content of fresh grass`)
     }
-    const efNh3National = entry.efNh3National ?? previous?.efNh3National
-    if (efNh3National == null) {
+    const l_grazing_ef_nh3 = entry.l_grazing_ef_nh3 ?? previous?.l_grazing_ef_nh3
+    if (l_grazing_ef_nh3 == null) {
       throw new Error(`Grazing defaults of ${year} miss the NH₃ emission factor`)
     }
-    previous = { year, categories, grassNContent, grassP2o5Content, efNh3National }
+    previous = { year, categories, b_lu_n_grazed, b_lu_p_grazed, l_grazing_ef_nh3 }
     resolved[year] = previous
   }
   return resolved
@@ -458,11 +479,10 @@ export function hasGrazingDefaults(category: string | null | undefined): categor
  */
 export function grassIntakePerDay(factors: GrassIntakeFactors, hours: number): number {
   const h = Math.max(hours, 0)
-  const firstHours = Math.min(h, factors.grassIntakeFirstHours)
+  const firstHours = Math.min(h, factors.l_grazing_intake_hours_first)
   const intake =
-    firstHours * factors.grassIntakeKgDmPerFirstHour +
-    (h - firstHours) * factors.grassIntakeKgDmPerHour
-  return Math.min(intake, factors.grassIntakeMaxKgDmPerDay)
+    firstHours * factors.l_grazing_intake_dm_first + (h - firstHours) * factors.l_grazing_intake_dm
+  return Math.min(intake, factors.l_grazing_intake_dm_max)
 }
 
 /**
@@ -484,8 +504,8 @@ export interface GrazingRatesPerHour {
  */
 export function getGrazingRatesPerHour(factors: GrazingCategoryFactors): GrazingRatesPerHour {
   return {
-    nExcretionG: (factors.nExcretedKg * 1000) / factors.excretionHours,
-    p2o5ExcretionG: (factors.p2o5ExcretedKg * 1000) / factors.excretionHours,
+    nExcretionG: (factors.l_excreting_n * 1000) / factors.l_excreting_hours,
+    p2o5ExcretionG: (factors.l_excreting_p * 1000) / factors.l_excreting_hours,
   }
 }
 
