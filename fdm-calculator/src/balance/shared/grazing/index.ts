@@ -1,3 +1,12 @@
+import { tz } from "@date-fns/tz"
+import {
+  differenceInCalendarDays,
+  eachDayOfInterval,
+  getYear,
+  max,
+  min,
+  startOfDay,
+} from "date-fns"
 import Decimal from "decimal.js"
 import type {
   GrazingActivity,
@@ -10,7 +19,6 @@ import type {
   GrazingSkipReason,
 } from "./types"
 import { calculateGrazingAllocationArea } from "../../../grazing/allocation"
-import { toDayKey } from "../../../livestock-units/day"
 import {
   type GrazingAnimalGroup,
   getGrazingDefaults,
@@ -19,19 +27,13 @@ import {
   grassIntakePerDay,
 } from "./constants"
 
-const MS_PER_DAY = 86_400_000
-
 /**
- * The calendar day in the Netherlands of a moment, as midnight UTC of that day in ms. Date-only
- * values (midnight UTC) and moments in Dutch time, such as a timeframe from 1 January 00:00 to
- * 31 December 23:59:59.999 in Amsterdam, both land on the intended day.
- *
- * @param date - The moment.
- * @returns Midnight UTC of the Dutch calendar day, in ms.
+ * date-fns options that count calendar days in the Netherlands (Europe/Amsterdam), whatever the
+ * time zone of the machine. A date-only value (midnight UTC) and a moment in Dutch time, such as a
+ * timeframe from 1 January 00:00 to 31 December 23:59:59.999 in Amsterdam, both fall on the
+ * intended day.
  */
-export function farmDay(date: Date): number {
-  return Date.parse(`${toDayKey(date, "Europe/Amsterdam")}T00:00:00.000Z`)
-}
+export const DUTCH_DAYS = { in: tz("Europe/Amsterdam") }
 
 interface AnimalCountPeriod {
   start: number
@@ -39,11 +41,13 @@ interface AnimalCountPeriod {
   count: number
 }
 
-/** The animal counts of a herd as day numbers (see {@link farmDay}); `end` is exclusive. */
+/**
+ * The animal counts of a herd, as the start of their first Dutch day in ms; `end` is exclusive.
+ */
 function toAnimalCountPeriods(herd: GrazingBalanceHerd): AnimalCountPeriod[] {
   return herd.animalCounts.map((period) => ({
-    start: farmDay(period.start),
-    end: period.end ? farmDay(period.end) : Number.POSITIVE_INFINITY,
+    start: startOfDay(period.start, DUTCH_DAYS).getTime(),
+    end: period.end ? startOfDay(period.end, DUTCH_DAYS).getTime() : Number.POSITIVE_INFINITY,
     count: period.count,
   }))
 }
@@ -113,8 +117,8 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
     grassCheckWarnings: [],
     defaultsUsed: { years: [] },
   }
-  const timeFrameStart = farmDay(input.timeFrame.start)
-  const timeFrameEnd = farmDay(input.timeFrame.end)
+  const timeFrameStart = startOfDay(input.timeFrame.start, DUTCH_DAYS)
+  const timeFrameEnd = startOfDay(input.timeFrame.end, DUTCH_DAYS)
   // A timeframe without a Dutch day, such as a field period without overlap with the timeframe
   if (timeFrameEnd < timeFrameStart) return result
 
@@ -150,10 +154,10 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
       continue
     }
 
-    const grazingStart = farmDay(grazing.l_grazing_start)
-    const grazingEnd = grazing.l_grazing_end ? farmDay(grazing.l_grazing_end) : timeFrameEnd
-    const firstDay = Math.max(grazingStart, timeFrameStart)
-    const lastDay = Math.min(grazingEnd, timeFrameEnd)
+    const firstDay = max([startOfDay(grazing.l_grazing_start, DUTCH_DAYS), timeFrameStart])
+    const lastDay = grazing.l_grazing_end
+      ? min([startOfDay(grazing.l_grazing_end, DUTCH_DAYS), timeFrameEnd])
+      : timeFrameEnd
     if (firstDay > lastDay) continue
 
     const animalCountPeriods = toAnimalCountPeriods(herd)
@@ -161,11 +165,11 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
     const byDefaultsYear = new Map<number, GrazingActivity>()
     let grassIntakeKgDm = new Decimal(0)
 
-    for (let day = firstDay; day <= lastDay; day += MS_PER_DAY) {
-      const animals = countAnimalsOnDay(animalCountPeriods, day)
+    for (const day of eachDayOfInterval({ start: firstDay, end: lastDay }, DUTCH_DAYS)) {
+      const animals = countAnimalsOnDay(animalCountPeriods, day.getTime())
       if (animals <= 0) continue
 
-      const defaults = getGrazingDefaults(new Date(day).getUTCFullYear())
+      const defaults = getGrazingDefaults(getYear(day, DUTCH_DAYS))
       const factors = defaults.groups[group]
       const rates = getGrazingRatesPerHour(factors)
       yearsUsed.add(defaults.year)
@@ -220,7 +224,7 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
     }
 
     // The grass regrows on every day of the grazing, also on days without animals
-    const windowDays = (lastDay - firstDay) / MS_PER_DAY + 1
+    const windowDays = differenceInCalendarDays(lastDay, firstDay, DUTCH_DAYS) + 1
     const check = checkGrass(grazing, field, windowDays, grassIntakeKgDm)
     if (check) result.grassCheckWarnings.push(check)
   }

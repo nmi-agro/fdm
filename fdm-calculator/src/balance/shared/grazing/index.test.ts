@@ -1,3 +1,4 @@
+import { differenceInCalendarDays, format } from "date-fns"
 import { describe, expect, it } from "vitest"
 import type {
   GrazingActivityInput,
@@ -6,7 +7,7 @@ import type {
   GrazingBalanceHerd,
 } from "./types"
 import { GRAZING_DEFAULTS_BY_YEAR, getGrazingRatesPerHour } from "./constants"
-import { calculateGrazingActivity, farmDay } from "./index"
+import { calculateGrazingActivity, DUTCH_DAYS } from "./index"
 
 // Synthetic grassland field of 2 ha
 const fieldA: GrazingBalanceField = { b_id: "field-a", b_area: 2 }
@@ -48,12 +49,21 @@ function nExcreted(overrides: Partial<GrazingActivityInput> = {}): number {
   )
 }
 
-describe("farmDay", () => {
-  it("returns the calendar day in the Netherlands as midnight UTC", () => {
+describe("DUTCH_DAYS", () => {
+  it("counts calendar days in the Netherlands, whatever the time zone of the machine", () => {
+    const dayOf = (date: Date) => format(date, "yyyy-MM-dd", DUTCH_DAYS)
     // 31 December 23:30 UTC is 1 January in Amsterdam
-    expect(farmDay(new Date("2025-12-31T23:30:00Z"))).toBe(Date.parse("2026-01-01T00:00:00Z"))
+    expect(dayOf(new Date("2025-12-31T23:30:00Z"))).toBe("2026-01-01")
     // A date-only value stays on its day
-    expect(farmDay(new Date("2025-06-15"))).toBe(Date.parse("2025-06-15T00:00:00Z"))
+    expect(dayOf(new Date("2025-06-15"))).toBe("2025-06-15")
+    // The night summer time starts has 23 hours, and is still one day
+    expect(
+      differenceInCalendarDays(
+        new Date("2025-03-31T00:00:00+02:00"),
+        new Date("2025-03-30T00:00:00+01:00"),
+        DUTCH_DAYS,
+      ),
+    ).toBe(1)
   })
 })
 
