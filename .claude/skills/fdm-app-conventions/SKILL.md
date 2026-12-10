@@ -1,7 +1,7 @@
 ---
 name: fdm-app-conventions
 description: Use when writing or changing code in the fdm-app package — adding or editing routes, loaders and actions, server/client module boundaries, session handling and permission checks in the UI, error handling with handleLoaderError and handleActionError, forms and toasts, Zustand stores, component placement under app/components, or integrations with external services. Covers React Router v8 framework mode, flat file-based routing, the .server.ts/.client.ts split, help links to the user manual, and the conventions that keep this large, lightly tested package consistent. Not for visual or UX design decisions (see the impeccable skill and DESIGN.md), the fdm-core data model (see fdm-schema), or REST endpoint design (see fdm-api).
-version: 1.5.1
+version: 1.6.0
 user-invocable: true
 argument-hint: "[explain|add-route|add-component|add-store|review] [target]"
 license: MIT
@@ -85,6 +85,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 - **Permission checks are explicit.** Reads are enforced by the core functions, but anything that renders or gates a write uses `checkPermission(fdm, resource, action, id, session.principal_id, "<caller>")` and either hides the affordance or throws 403.
 - **Missing or invalid params throw `data(message, { status })`**, which is the dominant convention in the route modules (288 uses against 20 raw `Response` throws). The error helpers understand both shapes, but `data()` keeps status and statusText where the rest of the codebase expects them.
 - **Wrap the body in `try/catch`**: loaders `throw handleLoaderError(error)`, actions `return handleActionError(error)` (it resolves to a toast response with the error, so the action returns it instead of throwing). These map 400/401/403/404 to Dutch user-facing messages, redirect to sign-in on 401, and for anything unexpected generate a short error id, report it to Sentry, and surface that id to the user. Never render a raw error message.
+- **Only unexpected errors (5xx) go to Sentry**; permission errors, invalid input and failed checks are 4xx and are never reported. A route that handles an unexpected failure itself calls `reportError` from `~/lib/error`. A 5xx response that no one reported, such as one passed on from another library, is reported once by the `reportUnreportedServerErrors` middleware in `root.tsx` (`app/lib/error-reporting.server.ts`), so don't report it a second time.
 - **Actions branch on an intent field** and end with `throw data("Ongeldige actie", { status: 400 })` for an unrecognised branch.
 - **Successful actions return `dataWithSuccess(...)`** from `remix-toast` so the user gets feedback; `dataWithError` / `dataWithWarning` are the failure equivalents.
 - **Bound external calls.** Loaders that fan out to an external API per field limit concurrency with an explicit constant rather than issuing unbounded `Promise.all`.

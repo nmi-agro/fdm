@@ -23,7 +23,7 @@ import { useAnalytics } from "~/hooks/use-analytics"
 import { auth } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { serverConfig } from "~/lib/config.server"
-import { handleLoaderError } from "~/lib/error"
+import { handleLoaderError, reportError } from "~/lib/error"
 import { FormSchema } from "../components/blocks/auth/auth-formschema"
 import { extractFormValuesFromRequest } from "../lib/form"
 import { modifySearchParams } from "../lib/url-utils"
@@ -190,25 +190,27 @@ export async function action({ request }: ActionFunctionArgs) {
     const response = await auth.handler(authRequest)
 
     if (response.status === 429) {
-      return {
-        errors: {
-          code: "Te veel pogingen. Probeer het later opnieuw.",
-        },
-      }
+      return { errors: { code: "Te veel pogingen. Probeer het later opnieuw." } }
     }
 
-    if (!response.ok) {
-      try {
-        const data = await response.clone().json()
-        if (data?.error) {
-          return {
-            errors: {
-              code: "Deze code is niet geldig of is verlopen. Vraag een nieuwe code aan.",
-            },
-          }
-        }
-      } catch {
-        console.error("Error parsing JSON")
+    if (response.status >= 400) {
+      const body = await readAuthErrorBody(response)
+
+      // An unexpected failure in better-auth: report it, and let the user retry
+      if (response.status >= 500) {
+        reportError(
+          new Error(`Sign-in code verification responded with status ${response.status}`),
+          { scope: "signin-verify" },
+          { status: response.status, code: body?.code, message: body?.message },
+        )
+        return { errors: { code: SOMETHING_WENT_WRONG } }
+      }
+
+      // The code was rejected: an expected outcome, not reported
+      return {
+        errors: {
+          code: body?.error ? INVALID_CODE : SOMETHING_WENT_WRONG,
+        },
       }
     }
 
@@ -226,11 +228,7 @@ export async function action({ request }: ActionFunctionArgs) {
         const isSigninError = locationUrl.pathname === "/signin" && error
 
         if (error || isErrorPage || isSigninError) {
-          return {
-            errors: {
-              code: "Deze code is niet geldig of is verlopen. Vraag een nieuwe code aan.",
-            },
-          }
+          return { errors: { code: INVALID_CODE } }
         }
       }
     }
@@ -239,11 +237,39 @@ export async function action({ request }: ActionFunctionArgs) {
     // We just return the response to the browser
     return response
   } catch (error) {
-    console.error("Verification error:", error)
-    return {
-      errors: {
-        code: "Er is iets misgegaan. Probeer het opnieuw of vraag een nieuwe code aan.",
-      },
+    reportError(error, { scope: "signin-verify" })
+    return { errors: { code: SOMETHING_WENT_WRONG } }
+  }
+}
+
+const INVALID_CODE = "Deze code is niet geldig of is verlopen. Vraag een nieuwe code aan."
+const SOMETHING_WENT_WRONG =
+  "Er is iets misgegaan. Probeer het opnieuw of vraag een nieuwe code aan."
+
+/**
+ * Reads the error fields of a better-auth error response. Only these short fields are kept, so
+ * that a report never carries the rest of the body.
+ *
+ * @param response - A response of `auth.handler` with a 4xx or 5xx status.
+ * @returns The `error`, `code` and `message` of a JSON body, or `null` when the body is not JSON.
+ */
+async function readAuthErrorBody(
+  response: Response,
+): Promise<{ error?: string; code?: string; message?: string } | null> {
+  if (!response.headers.get("Content-Type")?.includes("application/json")) {
+    return null
+  }
+  try {
+    const body: unknown = await response.clone().json()
+    if (typeof body !== "object" || body === null) {
+      return null
     }
+    const field = (key: string) => {
+      const value = (body as Record<string, unknown>)[key]
+      return typeof value === "string" ? value.slice(0, 200) : undefined
+    }
+    return { error: field("error"), code: field("code"), message: field("message") }
+  } catch {
+    return null
   }
 }
