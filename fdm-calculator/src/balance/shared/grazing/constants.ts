@@ -179,12 +179,13 @@ type GrassIntakeFactors = Pick<
 >
 
 /**
- * Grass intake of dairy and suckler cows, the rule of the KringloopWijzer: 1 kg DM per hour in the
- * first 2 hours on pasture of a day and 0.75 kg DM per further hour, for at most 20 hours, so at most
- * 15.5 kg DM per day (Rekenregels van de KringloopWijzer; Klootwijk et al. 2020, Wageningen
- * Livestock Research report 1261, formula 1).
+ * Grass intake of dairy cows, the rule of the KringloopWijzer: 1 kg DM per hour in the first 2 hours
+ * on pasture of a day and 0.75 kg DM per further hour, for at most 20 hours, so at most 15.5 kg DM
+ * per day (Van Dijk et al. 2024, Rekenregels van de KringloopWijzer 2024, Wageningen Research report
+ * WPR-1396, sections 2.2.12 and 2.2.15). The KringloopWijzer uses this rule for dairy cows only, and
+ * corrects it for the milk production and breed of the cows, which the balance does not know.
  */
-const COW_GRASS_INTAKE: GrassIntakeFactors = {
+const DAIRY_GRASS_INTAKE: GrassIntakeFactors = {
   grassIntakeFirstHours: 2,
   grassIntakeKgDmPerFirstHour: 1,
   grassIntakeKgDmPerHour: 0.75,
@@ -221,11 +222,11 @@ function grassIntakeDayAndNight(grassIntakeKgDm: number, grazingDays: number): G
  *   h (CBS 2025 table 3.3.3; the WUM assumes 24 h on pasture per grazing day, WOT 283 section 2.3);
  *   suckler cows 200 days × 24 h (period of the grazing ration, Van Bruggen & Gosseling 2019 B5.22);
  *   sheep 330 days × 24 h (B6.2); horses 50 % and ponies 60 % of the year (WOT 283 section 2.3).
- * - Grass intake: dairy and suckler cows as the KringloopWijzer counts, 1 kg DM per hour in the
- *   first 2 hours and 0.75 kg DM per further hour, at most 15.5 kg DM per day (see
- *   `COW_GRASS_INTAKE`); young stock, sheep, horses and ponies from Van Bruggen & Gosseling 2019
- *   (B5.7, B5.10, B6.2, B8.2), whose feed quantities CBS still uses (CBS 2025 annex 1 lists no
- *   changes for these groups), over 24 h per grazing day.
+ * - Grass intake: dairy cows as the KringloopWijzer counts, 1 kg DM per hour in the first 2 hours
+ *   and 0.75 kg DM per further hour, at most 15.5 kg DM per day (see `DAIRY_GRASS_INTAKE`); the
+ *   other groups from Van Bruggen & Gosseling 2019 (B5.7, B5.10, B5.22, B6.2, B8.2), whose feed
+ *   quantities CBS still uses (CBS 2025 annex 1 lists no changes for these groups), over 24 h per
+ *   grazing day.
  * - TAN share: WOT 283 table B3.4 (2023). Volatile solids: WOT 283 tables B29.1 and 6.2.
  * - NH₃ emission factor: WOT 283 table 2.6 (4.0 % of TAN, 2021–2023).
  * - Most hours per day for the excretion: dairy cows 16 h, the hours of day-and-night grazing
@@ -239,7 +240,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         hoursOnPasture: DAIRY_HOURS_ON_PASTURE_2025,
         nOnPastureKg: 14.8,
         p2o5OnPastureKg: 4.3,
-        ...COW_GRASS_INTAKE,
+        ...DAIRY_GRASS_INTAKE,
         tanShare: 0.55,
         vsKgPerDay: 4.75,
         maxHoursPerDay: DAIRY_DAY_AND_NIGHT_HOURS_2025,
@@ -267,7 +268,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         hoursOnPasture: hoursOnPastureDayAndNight(200),
         nOnPastureKg: 48.1,
         p2o5OnPastureKg: 14.7,
-        ...COW_GRASS_INTAKE,
+        ...grassIntakeDayAndNight(1991, 200),
         tanShare: 0.63,
         vsKgPerDay: 2.35,
         maxHoursPerDay: 24,
@@ -385,7 +386,7 @@ export function getGrazingDefaults(year: number): GrazingDefaults {
 /**
  * Fresh grass eaten by one animal on one day (kg DM) for the hours on pasture of that day: the
  * first hours at the rate of the first hours, the further hours at the rate per hour, and at most
- * the most grass per day. For dairy and suckler cows: 1 kg DM per hour in the first 2 hours and
+ * the most grass per day. For dairy cows: 1 kg DM per hour in the first 2 hours and
  * 0.75 kg DM per further hour, at most 15.5 kg DM, as the KringloopWijzer counts.
  *
  * @param factors - The factors of the group of grazing animals.
