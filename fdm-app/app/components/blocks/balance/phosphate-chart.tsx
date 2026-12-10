@@ -8,6 +8,7 @@ import { nl } from "date-fns/locale/nl"
 import { type JSX, useId, useState } from "react"
 import { Bar, BarChart, XAxis, YAxis, ZIndexLayer } from "recharts"
 import { ChartContainer, ChartLegend, ChartTooltip } from "~/components/ui/chart"
+import { GRAZING_USE_COLORS } from "~/lib/grazing-status"
 import {
   BALANCE_AXIS_WIDTH,
   BALANCE_BAR_GAP,
@@ -26,10 +27,11 @@ const TERMS = {
   manure: { label: "Dierlijke mest", color: "var(--color-yellow-600)" },
   compost: { label: "Compost", color: "var(--color-green-600)" },
   other: { label: "Overige meststoffen", color: "var(--color-gray-600)" },
-  harvests: { label: "Oogst", color: "var(--color-teal-600)" },
-  residues: { label: "Gewasresten", color: "var(--color-emerald-600)" },
+  // Harvest and grazing in the colours of mowing and grazing in the grazing calendar
+  harvests: { label: "Oogst", color: GRAZING_USE_COLORS.maaien },
+  residues: { label: "Gewasresten", color: "var(--color-pink-600)" },
   // Supply (manure dropped on pasture) and removal (grass eaten) share one legend item
-  grazing: { label: "Beweiding", color: "var(--color-orange-500)" },
+  grazing: { label: "Beweiding", color: GRAZING_USE_COLORS.weiden },
 } as const
 
 type Term = keyof typeof TERMS

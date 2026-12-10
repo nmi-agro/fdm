@@ -11,6 +11,7 @@ import { Bar, BarChart, XAxis, YAxis, ZIndexLayer } from "recharts"
 import { getCultivationColor } from "~/components/custom/cultivation-colors"
 import { ChartContainer, ChartLegend, ChartTooltip } from "~/components/ui/chart"
 import { formatBalanceValue } from "~/lib/format"
+import { GRAZING_USE_COLORS } from "~/lib/grazing-status"
 import {
   BALANCE_AXIS_WIDTH,
   BALANCE_BAR_GAP,
@@ -97,9 +98,10 @@ function buildChartDataAndLegend({
   }
 
   const farmRemovalLegend = {
+    // Harvest and grazing in the colours of mowing and grazing in the grazing calendar
     harvest: {
       label: "Oogsten",
-      color: "var(--color-teal-600)",
+      color: GRAZING_USE_COLORS.maaien,
     },
     residue: {
       label: "Gewasresten",
@@ -134,7 +136,7 @@ function buildChartDataAndLegend({
       color: "var(--color-gray-600)",
     },
     // Only on farms and fields with grazing, so arable balances keep their legend
-    ...(hasGrazing ? { grazing: { label: "Beweiding", color: "var(--color-orange-500)" } } : {}),
+    ...(hasGrazing ? { grazing: { label: "Beweiding", color: GRAZING_USE_COLORS.weiden } } : {}),
     ...(type === "farm" ? farmRemovalLegend : {}),
     emissionNitrousOxide: {
       label: "Lachgasemissie",
@@ -153,24 +155,22 @@ function buildChartDataAndLegend({
     removalHarvest: {
       ...farmRemovalLegend.harvest,
       label: "Afvoer via oogst",
-      color: "var(--color-teal-600)",
     },
     removalResidue: {
       ...farmRemovalLegend.residue,
       label: "Afvoer via gewasresten",
-      color: "var(--color-emerald-600)",
     },
     grazingSupply: {
       label: "Aanvoer met mest bij beweiding",
-      color: "var(--color-orange-500)",
+      color: GRAZING_USE_COLORS.weiden,
     },
     removalGrazing: {
       label: "Afvoer met grasopname bij beweiding",
-      color: "var(--color-orange-500)",
+      color: GRAZING_USE_COLORS.weiden,
     },
     grazingAmmonia: {
       label: "Ammoniakemissie door beweiding",
-      color: "var(--color-orange-500)",
+      color: GRAZING_USE_COLORS.weiden,
     },
     emissionNitrousOxide: {
       ...legend.emissionNitrousOxide,
