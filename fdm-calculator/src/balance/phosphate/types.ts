@@ -35,9 +35,14 @@ export type PhosphateSoilAnalysis = Pick<
 
 /** Input of one field for the phosphate balance. */
 export type PhosphateFieldInput = {
-  /** The field; `b_centroid` is used to add the NMI soil estimates and crop history */
+  /**
+   * The field; `b_centroid` is used to add the NMI soil estimates and crop history, `b_start` and
+   * `b_end` to count grazing only on the days the field exists
+   */
   field: Pick<Field, "b_id" | "b_area" | "b_bufferstrip"> & {
     b_centroid?: Field["b_centroid"]
+    b_start?: Field["b_start"]
+    b_end?: Field["b_end"]
   }
   cultivations: Pick<
     Cultivation,

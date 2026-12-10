@@ -698,6 +698,21 @@ describe("calculatePhosphateBalanceField with grazing", () => {
     expect(result.long_term.balance).toBeCloseTo(result.balance, 1)
   })
 
+  it("should count grazing only on the days the field exists", () => {
+    const closed = grazingInput("grazing2025", "2025-05-01", "2025-05-10")
+    const open = { ...closed, grazings: [{ ...closed.grazings[0], l_grazing_end: null }] }
+    const endedField = grassField(2025, open)
+    // An open grazing on a field that ends on the last day of the grazing above
+    const result = calculate({
+      ...endedField,
+      field: { ...endedField.field, b_end: new Date("2025-05-10") },
+    })
+    const supply = shared.p2o5Excreted
+    const intake = shared.grassIntake
+    expect(result.supply.grazing.total).toBeCloseTo(supply, 2)
+    expect(result.removal.grazing.total).toBeCloseTo((-intake * 6) / 1000, 2)
+  })
+
   it("should give zero grazing terms and no grazing information without grazing input", () => {
     const result = calculate(grassField(2025))
     expect(result.supply.grazing).toEqual({ total: 0, grazings: [] })
