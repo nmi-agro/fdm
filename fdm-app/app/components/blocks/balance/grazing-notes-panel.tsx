@@ -9,7 +9,6 @@ const TARGET_LABELS: Record<GrazingNoteTarget, string> = {
   grazing: "Beweiding",
   soil: "Bodemanalyses",
   cultivation: "Gewassen en oogsten",
-  field: "Perceelgegevens",
   livestock: "Koppels",
 }
 
@@ -51,7 +50,6 @@ export function GrazingNotesPanel({
     grazing: `${fieldHref}/grazing`,
     soil: `${fieldHref}/soil`,
     cultivation: `${fieldHref}/cultivation`,
-    field: `${fieldHref}/settings`,
     livestock: livestockHref,
   }
   return (

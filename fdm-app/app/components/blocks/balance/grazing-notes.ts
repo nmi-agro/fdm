@@ -1,4 +1,4 @@
-import type { GrazingBalanceInfo } from "@nmi-agro/fdm-calculator"
+import type { GrazingBalanceInfo, GrazingSkipReason } from "@nmi-agro/fdm-calculator"
 import { formatGrazingPeriod } from "./grazing-period"
 
 /** A grazing of the field input, for its period and herd. */
@@ -16,10 +16,10 @@ type GrazingHerd = { l_id_herd: string; l_id_category?: string | null }
 export type GrazingNotesBalance = "nitrogen" | "phosphate" | "organic-matter"
 
 /**
- * Where a note can be resolved: the grazing, the soil analyses, the cultivations or the settings of
- * the field, or the herds of the farm.
+ * Where a note can be resolved: the grazing, the soil analyses or the cultivations of the field, or
+ * the herds of the farm.
  */
-export type GrazingNoteTarget = "grazing" | "soil" | "cultivation" | "field" | "livestock"
+export type GrazingNoteTarget = "grazing" | "soil" | "cultivation" | "livestock"
 
 /** A note on the grazing terms, with the page where it can be resolved, if any. */
 export interface GrazingNote {
@@ -46,9 +46,10 @@ export interface GrazingNotes {
 }
 
 /** Why a grazing is left out, as the end of "Beweiding … telt niet mee: …". */
-const SKIP_REASONS: Record<string, GrazingNote> = {
+const SKIP_REASONS: Record<GrazingSkipReason, GrazingNote> = {
   no_field: { text: "de beweiding is niet aan dit perceel gekoppeld", target: "grazing" },
-  no_area: { text: "het perceel heeft geen oppervlakte", target: "field" },
+  // No link: the outline of a field cannot be changed after it was added
+  no_area: { text: "het perceel heeft geen oppervlakte" },
   no_hours: { text: "er zijn geen uren buiten ingevuld", target: "grazing" },
   no_herd: {
     text: "er is geen koppel gekozen, of de koppel bestaat niet meer",
@@ -116,7 +117,13 @@ export function getGrazingNotes(
     const herdId = byId.get(record.l_id_grazing)?.l_id_herd
     const herd = herdId ? herdsById.get(herdId) : undefined
     if (record.reason === "no_defaults" && herd && !herd.l_id_category) return NO_CATEGORY
-    return SKIP_REASONS[record.reason] ?? { text: "de gegevens zijn onvolledig", target: "grazing" }
+    // A cached result can hold a reason that is no longer used
+    return (
+      (SKIP_REASONS as Partial<Record<string, GrazingNote>>)[record.reason] ?? {
+        text: "de gegevens zijn onvolledig",
+        target: "grazing",
+      }
+    )
   }
 
   const fieldNotes: GrazingNote[] = []
