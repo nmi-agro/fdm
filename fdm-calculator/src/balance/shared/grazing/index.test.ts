@@ -209,16 +209,15 @@ describe("calculateGrazingActivity", () => {
     ).toEqual([{ l_id_grazing: "grazing-a", reason: "no_area" }])
   })
 
-  it("counts at most 16 hours a day for the excretion of dairy cows, the day length behind their rates", () => {
-    const [dayAndNight] = calculateGrazingActivity(
-      input({ grazings: [{ ...grazingA, l_grazing_hours: 24 }] }),
-    ).activity
-    const [sixteen] = calculateGrazingActivity(
-      input({ grazings: [{ ...grazingA, l_grazing_hours: 16 }] }),
-    ).activity
-    expect(dairy.maxHoursPerDay).toBe(16)
+  it("counts at most 20 hours a day for the excretion of dairy cows, as the KringloopWijzer", () => {
+    const excretion = (hours: number) =>
+      calculateGrazingActivity(input({ grazings: [{ ...grazingA, l_grazing_hours: hours }] }))
+        .activity[0]
+    expect(dairy.maxHoursPerDay).toBe(20)
     for (const key of ["nExcreted", "p2o5Excreted", "volatileSolids"] as const) {
-      expect(dayAndNight[key].toNumber()).toBeCloseTo(sixteen[key].toNumber(), 9)
+      // 18 hours count in full, 24 hours as 20
+      expect(excretion(18)[key].toNumber()).toBeCloseTo((excretion(9)[key].toNumber() * 18) / 9, 9)
+      expect(excretion(24)[key].toNumber()).toBeCloseTo(excretion(20)[key].toNumber(), 9)
     }
   })
 

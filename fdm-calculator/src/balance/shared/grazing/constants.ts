@@ -98,10 +98,10 @@ export interface GrazingGroupFactors {
   /** Volatile solids (excreted organic matter) per animal per day (kg). */
   vsKgPerDay: number
   /**
-   * Most hours on pasture that count on one day for the excretion: the hours per grazing day
-   * behind `hoursOnPasture`. Recorded hours above it count as this value, so that the excretion
-   * rates per hour are applied to the same day length as they were derived from. The grass eaten
-   * has its own maximum per day (`grassIntakeMaxKgDmPerDay`).
+   * Most hours on pasture that count on one day for the excretion. Recorded hours above it count
+   * as this value. For dairy cows the 20 hours of unlimited grazing in the KringloopWijzer, the
+   * same hours as their grass intake rule; 24 hours for the other groups. The grass eaten has its
+   * own maximum per day (`grassIntakeMaxKgDmPerDay`).
    */
   maxHoursPerDay: number
 }
@@ -162,6 +162,14 @@ export function hoursOnPastureDairy(
 
 /** Hours on pasture of dairy cows on a day of day-and-night grazing in 2025 (CBS 2025, table 3.3.3). */
 const DAIRY_DAY_AND_NIGHT_HOURS_2025 = 16
+
+/**
+ * Most hours on pasture per day that count for the excretion of dairy cows: unlimited grazing
+ * (day and night) lasts 10–20 hours in the KringloopWijzer, which puts the share U/24 of a day's
+ * excretion on the pasture for U hours of grazing (WPR-1396, sections 2.2.9 and 3.2.3.1). The
+ * excretion per hour of the WUM figures is about 1/24 of the excretion per day, so the same rule.
+ */
+const DAIRY_MAX_HOURS_PER_DAY = 20
 
 /** Dairy cows in 2025: 155 grazing days; 10 % day and night (16 h), 57 % limited grazing (7 h). */
 const DAIRY_HOURS_ON_PASTURE_2025 = hoursOnPastureDairy(155, [
@@ -229,9 +237,9 @@ function grassIntakeDayAndNight(grassIntakeKgDm: number, grazingDays: number): G
  *   grazing day.
  * - TAN share: WOT 283 table B3.4 (2023). Volatile solids: WOT 283 tables B29.1 and 6.2.
  * - NH₃ emission factor: WOT 283 table 2.6 (4.0 % of TAN, 2021–2023).
- * - Most hours per day for the excretion: dairy cows 16 h, the hours of day-and-night grazing
- *   behind their hours on pasture (CBS 2025 table 3.3.3); the other groups 24 h, as their hours on
- *   pasture count 24 h per grazing day.
+ * - Most hours per day for the excretion: dairy cows 20 h, the longest unlimited grazing in the
+ *   KringloopWijzer (WPR-1396, sections 2.2.9 and 3.2.3.1), as for their grass intake; the other
+ *   groups 24 h, as their hours on pasture count 24 h per grazing day.
  */
 export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures>> = {
   2025: {
@@ -243,7 +251,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         ...DAIRY_GRASS_INTAKE,
         tanShare: 0.55,
         vsKgPerDay: 4.75,
-        maxHoursPerDay: DAIRY_DAY_AND_NIGHT_HOURS_2025,
+        maxHoursPerDay: DAIRY_MAX_HOURS_PER_DAY,
       },
       young_stock_lt1: {
         hoursOnPasture: hoursOnPastureDayAndNight(30),
