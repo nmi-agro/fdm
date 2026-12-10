@@ -423,7 +423,7 @@ export const ExportedHarvestSchema = z
     "Arguments of fdm-core `addHarvest`. A legacy mowing is exported as a harvest of a grass cultivation on its field, with its dry matter yield as `b_lu_yield` and its crude protein as `b_lu_cp`. When the field has no grass cultivation on the mowing date, the export generates one (`missing_grass`).",
   )
 
-/** Arguments to call fdm-core's addFertilizerApplication */
+/** Arguments to call fdm-core's addFertilizerApplicationInKgHa */
 export const ExportedFertilizerApplicationSchema = z
   .object({
     p_app_id_source: ExportFertilizerApplicationIdSchema,
@@ -436,11 +436,11 @@ export const ExportedFertilizerApplicationSchema = z
       .describe(
         `Catalogue ID of the fertilizer. Must be mapped to the fertilizer_picking entry's p_id. ${NULL_WHEN_INVALID}`,
       ),
-    p_app_amount_display: z
+    p_app_amount: z
       .number()
       .nullable()
       .describe(
-        `Application amount in the display unit (\`p_app_amount_unit\` of the fertilizer). Must be greater than 0 and the kg/ha amount, when converted, must be less than 100000. ${NULL_WHEN_INVALID}`,
+        `Applied amount in kg/ha, whatever the display unit of the fertilizer. Greater than 0 and at most 100000; a higher legacy amount is capped at 100000 with the warning \`amount_too_high\`. ${NULL_WHEN_INVALID}`,
       ),
     p_app_method: z
       .enum([
@@ -461,7 +461,7 @@ export const ExportedFertilizerApplicationSchema = z
       `Date in YYYY-MM-DD format. ${NULL_WHEN_INVALID}`,
     ),
   })
-  .describe("Arguments of fdm-core `addFertilizerApplication`.")
+  .describe("Arguments of fdm-core `addFertilizerApplicationInKgHa`.")
 
 /** Arguments to call fdm-core's addMeasure */
 export const ExportedMeasureSchema = z
@@ -596,7 +596,7 @@ function exportStep<const N extends string, A extends z.ZodType>(functionName: N
       .string()
       .array()
       .describe(
-        "Codes of the problems in the legacy data that made this step `corrected` or `invalid`. Field: `invalid_geometry`. Link to a field: `unknown_field`, `invalid_field`. Cultivation: `unknown_cultivation`, `missing_start_date`, `invalid_start_date`, `invalid_end_date`, `cultivation_not_valid_in_year`, `harvests_dropped`, `cultivation_ended_by_harvest` (the end date of a cultivation that is harvested once is set to the date of its harvest step), `missing_grass` (a grass cultivation generated for the mowings of a field and year without one). Harvest: `missing_harvest_date`, `invalid_harvest_date`, `not_harvestable`, `invalid_cultivation`. Fertilizer application: `unknown_fertilizer`, `missing_application_method`, `unknown_application_method`, `application_method_not_allowed`, `invalid_amount`, `missing_date`, `invalid_date`. Measure: `unknown_measure`, `missing_start_date`. Soil analysis: `missing_soil_parameter`, `missing_date`. Grazing: `unknown_cattle_type`, `missing_grazing_count`, `invalid_grazing_count`, `missing_start_date`, `invalid_start_date`, `missing_end_date`, `invalid_end_date`, `field_of_other_farm` (the field and the herd belong to different farms). New codes can be added; show an unknown code as is.",
+        "Codes of the problems in the legacy data that made this step `corrected` or `invalid`. Field: `invalid_geometry`. Link to a field: `unknown_field`, `invalid_field`. Cultivation: `unknown_cultivation`, `missing_start_date`, `invalid_start_date`, `invalid_end_date`, `cultivation_not_valid_in_year`, `harvests_dropped`, `cultivation_ended_by_harvest` (the end date of a cultivation that is harvested once is set to the date of its harvest step), `missing_grass` (a grass cultivation generated for the mowings of a field and year without one). Harvest: `missing_harvest_date`, `invalid_harvest_date`, `not_harvestable`, `invalid_cultivation`. Fertilizer application: `unknown_fertilizer`, `missing_application_method`, `unknown_application_method`, `application_method_not_allowed`, `invalid_amount`, `amount_too_high` (capped at 100000 kg/ha), `missing_date`, `invalid_date`. Measure: `unknown_measure`, `missing_start_date`. Soil analysis: `missing_soil_parameter`, `missing_date`. Grazing: `unknown_cattle_type`, `missing_grazing_count`, `invalid_grazing_count`, `missing_start_date`, `invalid_start_date`, `missing_end_date`, `invalid_end_date`, `field_of_other_farm` (the field and the herd belong to different farms). New codes can be added; show an unknown code as is.",
       ),
     arguments: args,
   })
@@ -619,7 +619,7 @@ export const ExportFarmStepSchema = z.discriminatedUnion("functionName", [
   exportStep("addField", ExportedFieldSchema),
   exportStep("addCultivation", ExportedCultivationSchema),
   exportStep("addHarvest", ExportedHarvestSchema),
-  exportStep("addFertilizerApplication", ExportedFertilizerApplicationSchema),
+  exportStep("addFertilizerApplicationInKgHa", ExportedFertilizerApplicationSchema),
   exportStep("addMeasure", ExportedMeasureSchema),
   exportStep("addSoilAnalysis", ExportedSoilAnalysisSchema),
   exportStep("createHerdWithAnimals", ExportedHerdSchema),

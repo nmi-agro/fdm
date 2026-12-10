@@ -15,6 +15,7 @@ import { createFdmServer } from "./fdm-server"
 import {
   addFertilizer,
   addFertilizerApplication,
+  addFertilizerApplicationInKgHa,
   addFertilizerToCatalogue,
   getFertilizer,
   getFertilizerApplication,
@@ -30,7 +31,10 @@ import {
   updateFertilizerApplication,
   updateFertilizerFromCatalogue,
 } from "./fertilizer"
-import { AppAmountOutOfRangeError } from "./fertilizer-application-unit-conversion"
+import {
+  AppAmountOutOfRangeError,
+  P_APP_AMOUNT_MAX,
+} from "./fertilizer-application-unit-conversion"
 import { addField } from "./field"
 import { createId } from "./id"
 import { mockFdmThatThrowsOnSelectFrom } from "./test-util"
@@ -1223,6 +1227,58 @@ describe("Fertilizer Data Model", () => {
       expect(fertilizerApplication?.p_app_amount).toBe(144)
       expect(fertilizerApplication?.p_app_method).toBe("broadcasting")
       expect(fertilizerApplication?.p_app_date).toEqual(p_app_date)
+    })
+
+    it("should add a new fertilizer application with the amount in kg/ha", async () => {
+      const p_app_date = new Date("2024-03-15")
+
+      const new_p_app_id = await addFertilizerApplicationInKgHa(
+        fdm,
+        principal_id,
+        b_id,
+        p_id_liquid,
+        120,
+        "broadcasting",
+        p_app_date,
+      )
+
+      const fertilizerApplication = await getFertilizerApplication(fdm, principal_id, new_p_app_id)
+      expect(fertilizerApplication?.p_id).toBe(p_id_liquid)
+      // Stored as given, not converted from the display unit of the fertilizer
+      expect(fertilizerApplication?.p_app_amount).toBe(120)
+      expect(fertilizerApplication?.p_app_method).toBe("broadcasting")
+      expect(fertilizerApplication?.p_app_date).toEqual(p_app_date)
+    })
+
+    it.each([0, -1, P_APP_AMOUNT_MAX + 1])(
+      "should reject a new fertilizer application in kg/ha with an amount of %d",
+      async (amount) => {
+        const error = await addFertilizerApplicationInKgHa(
+          fdm,
+          principal_id,
+          b_id,
+          p_id,
+          amount,
+          "broadcasting",
+          new Date("2024-03-15"),
+        ).catch((err: unknown) => err)
+        expect((error as Error).message).toBe("Exception for addFertilizerApplicationInKgHa")
+        expect((error as Error).cause).toBeInstanceOf(AppAmountOutOfRangeError)
+      },
+    )
+
+    it("should reject a new fertilizer application in kg/ha without access to the field", async () => {
+      await expect(
+        addFertilizerApplicationInKgHa(
+          fdm,
+          createId(),
+          b_id,
+          p_id,
+          100,
+          "broadcasting",
+          new Date("2024-03-15"),
+        ),
+      ).rejects.toThrowError("Principal does not have permission to perform this action")
     })
 
     it("should reject a new fertilizer application in volume per ha with an amount of 0", async () => {

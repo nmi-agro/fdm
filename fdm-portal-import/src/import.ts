@@ -4,7 +4,7 @@ import {
   addFarm,
   addField,
   addFertilizer,
-  addFertilizerApplication,
+  addFertilizerApplicationInKgHa,
   addGrazing,
   addHarvest,
   addMeasure,
@@ -277,7 +277,7 @@ async function runImportStepsInTransaction(
           withoutNulls(a.properties),
         )
       }
-      case "addFertilizerApplication": {
+      case "addFertilizerApplicationInKgHa": {
         const a = step.arguments
         const field = created(fields, a.b_id_source, "field")
         const p_id_catalogue = required(a.p_id_catalogue, "p_id_catalogue")
@@ -289,12 +289,12 @@ async function runImportStepsInTransaction(
           fertilizers.set(pickKey, p_id)
         }
 
-        return await addFertilizerApplication(
+        return await addFertilizerApplicationInKgHa(
           fdm,
           principal_id,
           field.b_id,
           p_id,
-          required(a.p_app_amount_display, "p_app_amount_display"),
+          required(a.p_app_amount, "p_app_amount"),
           required(a.p_app_method, "p_app_method"),
           new Date(required(a.p_app_date, "p_app_date")),
         )

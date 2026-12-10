@@ -1,13 +1,12 @@
 import {
   type FdmType,
-  fromKgPerHa,
+  fdmSchema,
   getAnimalCategoriesFromCatalogues,
   getCultivationsFromCatalogues,
   getFertilizersFromPublicCatalogues,
   getDefaultsForHarvestParameters,
   getMeasuresFromCatalogue,
   P_APP_AMOUNT_MAX,
-  toKgPerHa,
 } from "@nmi-agro/fdm-core"
 import z from "zod"
 import type { ImportFarmStep } from "./schemas"
@@ -56,11 +55,7 @@ export type ImportCatalogues = {
     b_lu_ya: number[] | null
     b_lu_harvestable: "none" | "once" | "multiple"
   }[]
-  fertilizers: {
-    p_id_catalogue: string
-    p_app_amount_unit: "kg/ha" | "l/ha" | "m3/ha" | "ton/ha"
-    p_density: number | null
-  }[]
+  fertilizers: { p_id_catalogue: string }[]
   measures: { m_id: string; m_conflicts: string[] | null }[]
   animalCategories: { l_id_category: string }[]
 }
@@ -218,7 +213,7 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
         }
         break
       }
-      case "addFertilizerApplication":
+      case "addFertilizerApplicationInKgHa":
       case "addMeasure":
       case "addSoilAnalysis": {
         const warning = check(step, fields, step.arguments.b_id_source, "field")
@@ -485,16 +480,15 @@ export function fillImportedHarvestDefaults(
 }
 
 /**
- * Validates that each fertilizer exists in the catalogue and the displayed application amount,
- * when converted to kg/ha, is at most 100000 kg/ha (the maximum that fdm-core accepts) and
- * greater than 0.
+ * Validates that each fertilizer exists in the catalogue and that the applied amount in kg/ha is
+ * greater than 0 and at most 100000 kg/ha (the maximum that fdm-core accepts).
  *
  * Entries that have an unknown fertilizer become invalid and "unknown_fertilizer" is added to
- * their warnings. Entries with an amount that is missing, not greater than 0, or that cannot be
- * converted (a volume unit without density) become invalid and "invalid_amount" is added.
+ * their warnings. Entries with an amount that is missing, not a finite number or not greater than
+ * 0 become invalid and "invalid_amount" is added.
  *
- * Entries that have an amount too big become corrected, "invalid_amount" is added and the amount is
- * set to the display value equivalent to 100000 kg/ha, rounded down.
+ * Entries that have an amount above the maximum become corrected, "amount_too_high" is added and
+ * the amount is set to 100000 kg/ha.
  *
  * @param steps - Steps to validate.
  * @param catalogue - Fertilizer catalogue entries (the `baat` catalogue).
@@ -504,46 +498,23 @@ export function validateImportedFertilizerApplications(
   steps: ImportFarmStep[],
   catalogue: ImportCatalogues["fertilizers"],
 ): ImportFarmStep[] {
-  const byCode = new Map(catalogue.map((entry) => [entry.p_id_catalogue, entry]))
+  const codes = new Set(catalogue.map((entry) => entry.p_id_catalogue))
 
-  return mapSteps(steps, "addFertilizerApplication", (step) => {
-    const { p_id_catalogue, p_app_amount_display: amount } = step.arguments
-    const fertilizer = p_id_catalogue === null ? undefined : byCode.get(p_id_catalogue)
+  return mapSteps(steps, "addFertilizerApplicationInKgHa", (step) => {
+    const { p_id_catalogue, p_app_amount: amount } = step.arguments
 
-    if (!fertilizer) return withIssue(step, "invalid", "unknown_fertilizer")
-    if (amount === null || !(amount > 0)) return withIssue(step, "invalid", "invalid_amount")
-
-    // Same condition as fromKgPerHa and toKgPerHa
-    if (
-      (fertilizer.p_app_amount_unit === "l/ha" || fertilizer.p_app_amount_unit === "m3/ha") &&
-      (typeof fertilizer.p_density !== "number" || fertilizer.p_density <= 0)
-    ) {
+    if (p_id_catalogue === null || !codes.has(p_id_catalogue)) {
+      return withIssue(step, "invalid", "unknown_fertilizer")
+    }
+    if (amount === null || !Number.isFinite(amount) || !(amount > 0)) {
       return withIssue(step, "invalid", "invalid_amount")
     }
-
-    const amountKg = toKgPerHa(amount, fertilizer.p_app_amount_unit, fertilizer.p_density)
-
-    if (amountKg <= P_APP_AMOUNT_MAX) return step
-
-    // Rounding in the unit conversion can leave the amount a hair above the maximum when
-    // converted back, so step it down until it fits.
-    let corrected = fromKgPerHa(
-      P_APP_AMOUNT_MAX,
-      fertilizer.p_app_amount_unit,
-      fertilizer.p_density,
-    )
-    if (typeof corrected === "number") {
-      while (
-        toKgPerHa(corrected, fertilizer.p_app_amount_unit, fertilizer.p_density) > P_APP_AMOUNT_MAX
-      ) {
-        corrected = Math.floor(corrected * (1 - 1e-9) * 1e6) / 1e6
-      }
-    }
+    if (amount <= P_APP_AMOUNT_MAX) return step
 
     return withIssue(
-      { ...step, arguments: { ...step.arguments, p_app_amount_display: corrected } },
+      { ...step, arguments: { ...step.arguments, p_app_amount: P_APP_AMOUNT_MAX } },
       "corrected",
-      "invalid_amount",
+      "amount_too_high",
     )
   })
 }

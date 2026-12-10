@@ -3,7 +3,6 @@ import {
   getCultivationsFromCatalogues,
   getDefaultsForHarvestParameters,
   P_APP_AMOUNT_MAX,
-  toKgPerHa,
 } from "@nmi-agro/fdm-core"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 import type { ImportFarmStep } from "./schemas"
@@ -64,12 +63,12 @@ const harvest = (args: Partial<StepOf<"addHarvest">["arguments"]> = {}) =>
     b_lu_harvest_date: "2024-09-01",
     ...args,
   })
-const application = (args: Partial<StepOf<"addFertilizerApplication">["arguments"]> = {}) =>
-  step("addFertilizerApplication", {
+const application = (args: Partial<StepOf<"addFertilizerApplicationInKgHa">["arguments"]> = {}) =>
+  step("addFertilizerApplicationInKgHa", {
     p_app_id_source: "app1",
     b_id_source: "field1",
     p_id_catalogue: "BAAT002",
-    p_app_amount_display: 10,
+    p_app_amount: 10,
     ...args,
   })
 const measure = (
@@ -167,7 +166,7 @@ describe("validateImportStepLinkage", () => {
 
   it.each([
     ["addCultivation", cultivation()],
-    ["addFertilizerApplication", application()],
+    ["addFertilizerApplicationInKgHa", application()],
     ["addMeasure", measure("m1", "bln_BM1")],
     ["addSoilAnalysis", soil()],
     ["addGrazing", grazing({ l_id_herd_source: "herd1" })],
@@ -549,23 +548,21 @@ describe("validateImportedHarvests", () => {
 
 describe("validateImportedFertilizerApplications", () => {
   const catalogue: ImportCatalogues["fertilizers"] = [
-    { p_id_catalogue: "fert_kg", p_app_amount_unit: "kg/ha", p_density: null },
-    { p_id_catalogue: "fert_m3", p_app_amount_unit: "m3/ha", p_density: 1.05 },
-    { p_id_catalogue: "fert_l", p_app_amount_unit: "l/ha", p_density: null },
-    { p_id_catalogue: "fert_ton", p_app_amount_unit: "ton/ha", p_density: null },
+    { p_id_catalogue: "fert_a" },
+    { p_id_catalogue: "fert_b" },
   ]
 
   it("should keep an application of a known fertilizer", () => {
     const steps = [
-      application({ p_id_catalogue: "fert_kg", p_app_amount_display: 50 }),
-      application({ p_id_catalogue: "fert_kg", p_app_amount_display: 30 }),
+      application({ p_id_catalogue: "fert_a", p_app_amount: 50 }),
+      application({ p_id_catalogue: "fert_b", p_app_amount: 30 }),
     ]
 
     expect(validateImportedFertilizerApplications(steps, catalogue)).toEqual(steps)
   })
 
   it("should accept exactly 100000 kg/ha", () => {
-    const steps = [application({ p_id_catalogue: "fert_kg", p_app_amount_display: 100000 })]
+    const steps = [application({ p_id_catalogue: "fert_a", p_app_amount: 100000 })]
 
     expect(validateImportedFertilizerApplications(steps, catalogue)).toEqual(steps)
   })
@@ -589,66 +586,39 @@ describe("validateImportedFertilizerApplications", () => {
     expect(result.warnings).toEqual(["unknown_fertilizer"])
   })
 
-  it.each([[0], [-5], [null]])("should invalidate the amount %s", (amount) => {
+  it.each([[0], [-5], [null], [Number.NaN], [Number.POSITIVE_INFINITY]])(
+    "should invalidate the amount %s",
+    (amount) => {
+      const [result] = validateImportedFertilizerApplications(
+        [application({ p_id_catalogue: "fert_a", p_app_amount: amount })],
+        catalogue,
+      )
+
+      expect(result.status).toBe("invalid")
+      expect(result.warnings).toEqual(["invalid_amount"])
+    },
+  )
+
+  it.each([100000.001, 100001, 250000])("should cap the amount %s at 100000 kg/ha", (amount) => {
     const [result] = validateImportedFertilizerApplications(
-      [application({ p_id_catalogue: "fert_kg", p_app_amount_display: amount })],
+      [application({ p_id_catalogue: "fert_a", p_app_amount: amount })],
       catalogue,
     )
-
-    expect(result.status).toBe("invalid")
-    expect(result.warnings).toEqual(["invalid_amount"])
-  })
-
-  it("should invalidate a volume amount of a fertilizer without density", () => {
-    const [result] = validateImportedFertilizerApplications(
-      [application({ p_id_catalogue: "erroneous_fert_l", p_app_amount_display: 100 })],
-      [{ p_id_catalogue: "erroneous_fert_l", p_app_amount_unit: "l/ha", p_density: null }],
-    )
-
-    expect(result.status).toBe("invalid")
-    expect(result.warnings).toEqual(["invalid_amount"])
-  })
-
-  it.each([
-    ["fert_kg", 250000],
-    ["fert_ton", 250],
-    ["fert_m3", 200000],
-  ])("should correct a too big amount of %s to the maximum", (fertilizer, amount) => {
-    const [result] = validateImportedFertilizerApplications(
-      [application({ p_id_catalogue: fertilizer, p_app_amount_display: amount })],
-      catalogue,
-    )
-    const corrected = (result as StepOf<"addFertilizerApplication">).arguments.p_app_amount_display
-    const entry = catalogue.find((c) => c.p_id_catalogue === fertilizer)!
-    const kgPerHa = toKgPerHa(corrected as number, entry.p_app_amount_unit, entry.p_density)
 
     expect(result.status).toBe("corrected")
-    expect(result.warnings).toEqual(["invalid_amount"])
-    expect(kgPerHa).toBeLessThanOrEqual(100000)
-    expect(kgPerHa).toBeGreaterThan(99999.99)
-  })
-
-  it("should set a too big kg/ha amount to exactly 100000", () => {
-    const [result] = validateImportedFertilizerApplications(
-      [application({ p_id_catalogue: "fert_kg", p_app_amount_display: 100001 })],
-      catalogue,
-    )
-
-    expect((result as StepOf<"addFertilizerApplication">).arguments.p_app_amount_display).toBe(
-      100000,
+    expect(result.warnings).toEqual(["amount_too_high"])
+    expect((result as StepOf<"addFertilizerApplicationInKgHa">).arguments.p_app_amount).toBe(
+      P_APP_AMOUNT_MAX,
     )
   })
 
   it("should be idempotent for a corrected amount", () => {
     const once = validateImportedFertilizerApplications(
-      [application({ p_id_catalogue: "fert_kg", p_app_amount_display: 123456.789 })],
+      [application({ p_id_catalogue: "fert_a", p_app_amount: 123456.789 })],
       catalogue,
     )
 
     expect(once[0].status).toBe("corrected")
-    expect((once[0] as StepOf<"addFertilizerApplication">).arguments.p_app_amount_display).toBe(
-      P_APP_AMOUNT_MAX,
-    )
 
     const twice = validateImportedFertilizerApplications(once, catalogue)
 
@@ -659,8 +629,8 @@ describe("validateImportedFertilizerApplications", () => {
     const [result] = validateImportedFertilizerApplications(
       [
         step(
-          "addFertilizerApplication",
-          { p_id_catalogue: "fert_kg", p_app_amount_display: 200000 },
+          "addFertilizerApplicationInKgHa",
+          { p_id_catalogue: "fert_a", p_app_amount: 200000 },
           { status: "invalid", warnings: ["missing_date"] },
         ),
       ],
@@ -668,7 +638,7 @@ describe("validateImportedFertilizerApplications", () => {
     )
 
     expect(result.status).toBe("invalid")
-    expect(result.warnings).toEqual(["missing_date", "invalid_amount"])
+    expect(result.warnings).toEqual(["missing_date", "amount_too_high"])
   })
 })
 
@@ -1132,12 +1102,9 @@ describe("validators: shared guarantees", () => {
     ],
     [
       "validateImportedFertilizerApplications",
-      (steps) =>
-        validateImportedFertilizerApplications(steps, [
-          { p_id_catalogue: "BAAT002", p_app_amount_unit: "kg/ha", p_density: null },
-        ]),
-      application({ p_app_amount_display: 200000 }),
-      "invalid_amount",
+      (steps) => validateImportedFertilizerApplications(steps, [{ p_id_catalogue: "BAAT002" }]),
+      application({ p_app_amount: 200000 }),
+      "amount_too_high",
     ],
     [
       "validateImportedHarvests",
@@ -1200,22 +1167,4 @@ describe("validators: shared guarantees", () => {
 
     expect(validate(steps)).toEqual(steps)
   })
-})
-
-describe("validateImportedFertilizerApplications: round trip", () => {
-  it.each([0.7, 0.95, 1.01, 1.05, 1.1, 1.234, 1.3333, 0.333])(
-    "should never correct above the maximum for a density of %s",
-    (density) => {
-      for (const unit of ["l/ha", "m3/ha"] as const) {
-        const [result] = validateImportedFertilizerApplications(
-          [application({ p_id_catalogue: "f", p_app_amount_display: 1e9 })],
-          [{ p_id_catalogue: "f", p_app_amount_unit: unit, p_density: density }],
-        )
-        const corrected = (result as StepOf<"addFertilizerApplication">).arguments
-          .p_app_amount_display as number
-
-        expect(toKgPerHa(corrected, unit, density)).toBeLessThanOrEqual(P_APP_AMOUNT_MAX)
-      }
-    },
-  )
 })

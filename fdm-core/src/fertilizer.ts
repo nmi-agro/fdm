@@ -779,40 +779,16 @@ export async function addFertilizerApplication(
 ): Promise<schema.fertilizerApplicationTypeInsert["p_app_id"]> {
   try {
     await checkPermission(fdm, "field", "write", b_id, principal_id, "addFertilizerApplication")
-    // Validate that the field exists
-    const fieldExists = await fdm
-      .select()
-      .from(schema.fields)
-      .where(eq(schema.fields.b_id, b_id))
-      .limit(1)
-    if (fieldExists.length === 0) {
-      throw new Error(`Field with b_id ${b_id} does not exist`)
-    }
-
-    // Validate that the fertilizer exists and get it
-    const fertilizer = await getFertilizer(fdm, p_id, principal_id)
-
-    const p_app_id = createId()
-
-    const p_app_amount = toKgPerHa(
-      p_app_amount_display,
-      fertilizer.p_app_amount_unit,
-      fertilizer.p_density,
-    )
-    if (!isAppAmountInRange(p_app_amount)) {
-      throw new AppAmountOutOfRangeError(p_app_amount, fertilizer)
-    }
-
-    await fdm.insert(schema.fertilizerApplication).values({
-      p_app_id,
+    return await insertFertilizerApplication(
+      fdm,
+      principal_id,
       b_id,
       p_id,
-      p_app_amount,
       p_app_method,
       p_app_date,
-    })
-
-    return p_app_id
+      (fertilizer) =>
+        toKgPerHa(p_app_amount_display, fertilizer.p_app_amount_unit, fertilizer.p_density),
+    )
   } catch (err) {
     throw handleError(err, "Exception for addFertilizerApplication", {
       b_id,
@@ -822,6 +798,112 @@ export async function addFertilizerApplication(
       p_app_date,
     })
   }
+}
+
+/**
+ * Adds a fertilizer application record with the applied amount in kg/ha.
+ *
+ * The same as {@link addFertilizerApplication}, except that the amount is not in the display unit
+ * of the fertilizer but already in kg/ha, the unit in which it is stored. Use it when the amount
+ * comes from a source that records kg/ha; no density is needed for the conversion.
+ *
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param principal_id - The ID of the principal performing the operation.
+ * @param b_id - The ID of the field where the fertilizer application is recorded.
+ * @param p_id - The ID of the fertilizer to be applied.
+ * @param p_app_amount - The amount of fertilizer applied in kg/ha. It must be greater than 0 and
+ * at most 100,000 kg/ha (`P_APP_AMOUNT_MAX`).
+ * @param p_app_method - The method used for applying the fertilizer.
+ * @param p_app_date - The date of the fertilizer application.
+ * @returns A Promise that resolves with the unique ID of the newly created fertilizer application record.
+ *
+ * @throws {Error} When the specified field or fertilizer does not exist, when the applied amount
+ * is out of range (the `cause` is an {@link AppAmountOutOfRangeError}) or if the record insertion
+ * fails.
+ */
+export async function addFertilizerApplicationInKgHa(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id: schema.fertilizerApplicationTypeInsert["b_id"],
+  p_id: schema.fertilizerApplicationTypeInsert["p_id"],
+  p_app_amount: number,
+  p_app_method: schema.fertilizerApplicationTypeInsert["p_app_method"],
+  p_app_date: schema.fertilizerApplicationTypeInsert["p_app_date"],
+): Promise<schema.fertilizerApplicationTypeInsert["p_app_id"]> {
+  try {
+    await checkPermission(
+      fdm,
+      "field",
+      "write",
+      b_id,
+      principal_id,
+      "addFertilizerApplicationInKgHa",
+    )
+    return await insertFertilizerApplication(
+      fdm,
+      principal_id,
+      b_id,
+      p_id,
+      p_app_method,
+      p_app_date,
+      () => p_app_amount,
+    )
+  } catch (err) {
+    throw handleError(err, "Exception for addFertilizerApplicationInKgHa", {
+      b_id,
+      p_id,
+      p_app_amount,
+      p_app_method,
+      p_app_date,
+    })
+  }
+}
+
+/**
+ * Inserts a fertilizer application after checking that the field and fertilizer exist and that
+ * the amount in kg/ha is in range. The callers check the write permission on the field first.
+ *
+ * @param toAmountKgHa - Returns the applied amount in kg/ha, given the fertilizer.
+ * @returns The ID of the new fertilizer application.
+ */
+async function insertFertilizerApplication(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id: schema.fertilizerApplicationTypeInsert["b_id"],
+  p_id: schema.fertilizerApplicationTypeInsert["p_id"],
+  p_app_method: schema.fertilizerApplicationTypeInsert["p_app_method"],
+  p_app_date: schema.fertilizerApplicationTypeInsert["p_app_date"],
+  toAmountKgHa: (fertilizer: Fertilizer) => number,
+): Promise<schema.fertilizerApplicationTypeInsert["p_app_id"]> {
+  // Validate that the field exists
+  const fieldExists = await fdm
+    .select()
+    .from(schema.fields)
+    .where(eq(schema.fields.b_id, b_id))
+    .limit(1)
+  if (fieldExists.length === 0) {
+    throw new Error(`Field with b_id ${b_id} does not exist`)
+  }
+
+  // Validate that the fertilizer exists and get it
+  const fertilizer = await getFertilizer(fdm, p_id, principal_id)
+
+  const p_app_amount = toAmountKgHa(fertilizer)
+  if (!isAppAmountInRange(p_app_amount)) {
+    throw new AppAmountOutOfRangeError(p_app_amount, fertilizer)
+  }
+
+  const p_app_id = createId()
+  await fdm.insert(schema.fertilizerApplication).values({
+    p_app_id,
+    b_id,
+    p_id,
+    p_app_amount,
+    p_app_method,
+    p_app_date,
+  })
+
+  return p_app_id
 }
 
 /**
