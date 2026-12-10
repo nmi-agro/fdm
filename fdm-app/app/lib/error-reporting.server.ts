@@ -18,6 +18,9 @@ export class UnreportedServerErrorResponse extends Error {
   override name = "UnreportedServerErrorResponse"
 }
 
+/** Bad Gateway, Service Unavailable and Gateway Timeout: another service failed, not the app. */
+const UPSTREAM_FAILURE_STATUSES = new Set([502, 503, 504])
+
 /**
  * Server middleware that reports a 5xx response to Sentry when nothing else reported an error
  * while the request was handled.
@@ -26,7 +29,9 @@ export class UnreportedServerErrorResponse extends Error {
  * (`handleLoaderError`, `handleActionError`) call {@link reportError} themselves. A loader or
  * action that *returns* a 5xx `Response`, for example one passed on from another library, is
  * seen by neither: React Router treats it as data. This middleware closes that gap, and reports
- * each such response once. 4xx responses are expected outcomes and are never reported.
+ * each such response once. 4xx responses are expected outcomes and are never reported, and
+ * neither are 502, 503 and 504: they signal that another service is down or slow, which the app
+ * cannot fix.
  *
  * Register it first in the root route's `middleware`, so it wraps every other middleware.
  */
@@ -37,7 +42,12 @@ export const reportUnreportedServerErrors: MiddlewareFunction<Response> = async 
   const state = { reported: false }
   const response = await requestReports.run(state, () => next())
 
-  if (response.status >= 500 && !state.reported && !request.signal.aborted) {
+  if (
+    response.status >= 500 &&
+    !UPSTREAM_FAILURE_STATUSES.has(response.status) &&
+    !state.reported &&
+    !request.signal.aborted
+  ) {
     // The route pattern (not the URL), so that Sentry groups the reports per route
     const route = pattern.startsWith("/") ? pattern : `/${pattern}`
     reportError(

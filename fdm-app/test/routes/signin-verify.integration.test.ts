@@ -51,7 +51,10 @@ describe("sign-in code action", () => {
   it("shows the generic message for a 5xx from better-auth and reports it once, without the code or headers", async () => {
     vi.spyOn(auth, "handler").mockResolvedValue(
       Response.json(
-        { code: "FAILED_TO_CREATE_SESSION", message: "Failed to create session" },
+        {
+          code: "FAILED_TO_CREATE_SESSION",
+          message: "Failed to create session for user@example.com",
+        },
         { status: 500 },
       ),
     )
@@ -65,16 +68,13 @@ describe("sign-in code action", () => {
     expect(reports).toHaveLength(1)
     const [, error, context] = reports[0]
     expect((error as Error).message).toBe("Sign-in code verification responded with status 500")
-    expect(context).toEqual({
-      status: 500,
-      code: "FAILED_TO_CREATE_SESSION",
-      message: "Failed to create session",
-    })
+    expect(context).toEqual({ status: 500, code: "FAILED_TO_CREATE_SESSION" })
 
     const logged = JSON.stringify(reports, (_key, value: unknown) =>
       value instanceof Error ? value.message : value,
     )
     expect(logged).not.toContain(CODE)
+    expect(logged).not.toContain("user@example.com")
     expect(logged).not.toContain("synthetic-cookie-value")
   })
 
@@ -88,7 +88,7 @@ describe("sign-in code action", () => {
     expect(data).toEqual({ errors: { code: SOMETHING_WENT_WRONG } })
     const reports = reportedErrors(consoleError)
     expect(reports).toHaveLength(1)
-    expect(reports[0][2]).toEqual({ status: 503, code: undefined, message: undefined })
+    expect(reports[0][2]).toEqual({ status: 503, code: undefined })
   })
 
   it("reports an error thrown by better-auth", async () => {

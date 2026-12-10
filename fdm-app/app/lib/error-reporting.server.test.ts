@@ -74,7 +74,7 @@ describe("reportUnreportedServerErrors", () => {
     })
     const silent = run(async () => {
       await blocked
-      return new Response(null, { status: 502 })
+      return new Response(null, { status: 501 })
     })
     release()
     await Promise.all([reporting, silent])
@@ -82,15 +82,19 @@ describe("reportUnreportedServerErrors", () => {
     expect(sentry.captureException).toHaveBeenCalledTimes(2)
     const messages = sentry.captureException.mock.calls.map(([error]) => error.message)
     expect(messages).toEqual(
-      expect.arrayContaining(["Reported", "GET /farm responded with status 502"]),
+      expect.arrayContaining(["Reported", "GET /farm responded with status 501"]),
     )
   })
 
-  it.each([200, 302, 400, 403, 404])("does not report a %i response", async (status) => {
-    await run(async () => new Response(null, { status }))
+  // 4xx are expected outcomes; 502, 503 and 504 mean another service failed
+  it.each([200, 302, 400, 403, 404, 502, 503, 504])(
+    "does not report a %i response",
+    async (status) => {
+      await run(async () => new Response(null, { status }))
 
-    expect(sentry.captureException).not.toHaveBeenCalled()
-  })
+      expect(sentry.captureException).not.toHaveBeenCalled()
+    },
+  )
 
   it("does not report the response of an aborted request", async () => {
     const controller = new AbortController()

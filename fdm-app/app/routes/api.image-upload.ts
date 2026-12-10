@@ -5,6 +5,7 @@ import { parseFormData } from "@remix-run/form-data-parser"
 import { nanoid } from "nanoid"
 import { buildObjectKey, uploadObject } from "~/integrations/gcs.server"
 import { getSession } from "~/lib/auth.server"
+import { containsErrorMessage, PERMISSION_DENIED_MESSAGE, reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { readAndValidateFileUpload } from "~/lib/upload-utils.server"
 
@@ -133,7 +134,11 @@ export async function action({ request }: ActionFunctionArgs) {
 
     return Response.json({ success: true, a_id_image })
   } catch (err) {
-    console.error("Failed to upload soil image", err)
+    // A denied permission is expected: answer 403 and don't report it
+    if (containsErrorMessage(err, PERMISSION_DENIED_MESSAGE)) {
+      return Response.json({ error: "Forbidden" }, { status: 403 })
+    }
+    reportError(err, { scope: "soil-image-upload" })
     return Response.json({ error: "Failed to upload image" }, { status: 500 })
   }
 }
