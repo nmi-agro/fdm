@@ -76,6 +76,8 @@ export interface GrazingActivityInput {
 export interface GrazingActivity {
   /** The grazing. */
   l_id_grazing: string
+  /** The grazed field. */
+  b_id: string
   /** First day of the grazing, to select the grass content of the cultivation at its start. */
   l_grazing_start: Date
   /** The group of grazing animals of the herd. */
