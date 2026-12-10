@@ -7,6 +7,8 @@ import type {
   PhosphateSaturationThreshold,
 } from "./types"
 import { getMainCultivation } from "../../mineralization/prepare"
+import { isCultivationGrasland } from "../../shared/grassland"
+import { findHoofdteelt } from "../../shared/hoofdteelt"
 import { calculateGrazingActivityOfField, toGrazingBalanceInfo } from "../shared/grazing/balance"
 import { calculatePhosphateLeaching } from "./leaching"
 import { calculatePhosphateRemoval } from "./removal"
@@ -34,16 +36,26 @@ export function getMainCultivationOfField(
 }
 
 /**
- * Whether a field is grassland in a year: its main cultivation (see `getMainCultivation`) is in the
- * `grass` rotation group. A grass catch crop or a sward that ends in spring does not make an arable
- * field grassland, so the sampling depth (0–10 cm) and the mineralisation factor stay those of arable
- * land.
+ * Whether a field is grassland in a year, as the phosphate application standards decide it: its
+ * hoofdteelt (the cultivation present longest between 15 May and 15 July, see `findHoofdteelt`) is
+ * grassland (see `isCultivationGrasland`). A grass catch crop or a sward that ends in spring does
+ * not make an arable field grassland, so the sampling depth (0–10 cm) and the mineralisation factor
+ * stay those of arable land.
  */
 export function isGrasslandInYear(
   fieldInput: Pick<PhosphateFieldInput, "cultivations">,
   year: number,
 ): boolean {
-  return getMainCultivationOfField(fieldInput, year)?.b_lu_croprotation === "grass"
+  const hoofdteelt = findHoofdteelt(
+    fieldInput.cultivations.map((c) => ({
+      b_lu_catalogue: c.b_lu_catalogue,
+      b_lu_start: c.b_lu_start ? new Date(c.b_lu_start) : null,
+      b_lu_end: c.b_lu_end ? new Date(c.b_lu_end) : null,
+    })),
+    year,
+    true,
+  )
+  return hoofdteelt !== null && isCultivationGrasland(hoofdteelt.b_lu_catalogue)
 }
 
 /**

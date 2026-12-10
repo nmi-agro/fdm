@@ -163,6 +163,27 @@ describe("calculatePhosphateBalanceField", () => {
         source: "default_grassland",
       })
     })
+
+    it("should decide grassland as the phosphate standards: a crop of the grass rotation outside their grassland codes is arable", () => {
+      const depth = depthOf([{ ...grass("g1", "2020-04-01", null), b_lu_catalogue: "nl_383" }])
+      expect(depth).toEqual({ value: 0.25, source: "default_arable" })
+    })
+
+    it("should take the cultivation present longest between 15 May and 15 July as the main one", () => {
+      // Grass until 1 June, then maize: the maize covers most of the window
+      const depth = depthOf([
+        grass("g1", "2020-04-01", "2025-06-01"),
+        {
+          ...input.fields[0].cultivations[0],
+          b_lu: "m1",
+          b_lu_catalogue: "nl_259",
+          b_lu_croprotation: "maize",
+          b_lu_start: new Date("2025-06-02"),
+          b_lu_end: null,
+        },
+      ])
+      expect(depth).toEqual({ value: 0.25, source: "default_arable" })
+    })
   })
 
   it("should average the balance over the years with data, with default yields for missing harvests", () => {

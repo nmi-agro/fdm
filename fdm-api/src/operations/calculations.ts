@@ -166,7 +166,11 @@ const grazingTerm = (meaning: string, sign: "positive" | "negative", unit = "kg 
         .array(
           z.object({
             id: z.string().describe("Identifier of the grazing (`l_id_grazing`)."),
-            value: z.number().describe(`Contribution of this grazing (${unit}).`),
+            value: z
+              .number()
+              .describe(
+                `Contribution of this grazing (${unit}), with more decimals than the total so that a short grazing does not show as 0.`,
+              ),
           }),
         )
         .describe("Contribution per grazing on the field."),

@@ -4,18 +4,9 @@ import type { FosfaatGebruiksnormResult } from "../../types"
 import type { FosfaatKlasse, NL2025NormsInput } from "./types.d"
 import { NormNotApplicableError } from "../../../../error"
 import pkg from "../../../../package"
+import { isCultivationGrasland } from "../../../../shared/grassland"
 import { findHoofdteelt } from "../../../../shared/hoofdteelt"
 import { fosfaatNormsData } from "./fosfaatgebruiksnorm-data"
-
-/**
- * Determines if a cultivation is a type of grassland based on its catalogue entry.
- * @param b_lu_catalogue - The cultivation catalogue code.
- * @returns `true` if the catalogue code represents a grassland cultivation, otherwise `false`.
- */
-export function isCultivationGrasland(b_lu_catalogue: string): boolean {
-  const graslandCodes = ["nl_265", "nl_266", "nl_331", "nl_332", "nl_335"]
-  return graslandCodes.includes(b_lu_catalogue)
-}
 
 /**
  * Helper function to determine the phosphate class ('Arm', 'Laag', 'Neutraal', 'Ruim', 'Hoog')
