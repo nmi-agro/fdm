@@ -49,8 +49,6 @@ export interface GrazingBalanceField {
   b_id: string
   /** Area of the field (ha). The activity is per hectare of the whole field. */
   b_area: number
-  /** Whether the field has grassland (a cultivation with `b_lu_croprotation === "grass"`). */
-  isGrassland: boolean
 }
 
 /**
@@ -101,16 +99,11 @@ export interface GrazingActivity {
 
 /**
  * Why a grazing gets no activity, and so no balance terms: no field, a field
- * without a positive area, no hours on pasture, a field without grassland, an unknown herd, or an
- * animal category without defaults.
+ * without a positive area, no hours on pasture, an unknown herd, or an animal category without
+ * defaults. Whether the field has grassland on the grazing days is checked when the grazing is
+ * recorded.
  */
-export type GrazingSkipReason =
-  | "no_field"
-  | "no_area"
-  | "no_hours"
-  | "no_grassland"
-  | "no_herd"
-  | "no_defaults"
+export type GrazingSkipReason = "no_field" | "no_area" | "no_hours" | "no_herd" | "no_defaults"
 
 /** A grass check that failed: the herd ate more than the estimated grass on offer. */
 export interface GrazingGrassCheck {

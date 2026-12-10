@@ -542,6 +542,15 @@ export async function handleActionError(error: unknown) {
     return dataWithWarning(null, "Kies de laatste dag van de beweiding.")
   }
 
+  // Validation: a grazing lies on grassland on every day (checked by fdm-core)
+  if (containsErrorMessage(error, "no grassland on every day of the grazing")) {
+    console.warn("Grazing on days without grassland:", error)
+    return dataWithWarning(
+      null,
+      "Op een deel van die dagen staat er geen grasland op dit perceel. Pas de datum aan of leg eerst het grasland vast als gewas.",
+    )
+  }
+
   // Validation: a grazing lies within the period of its herd (checked by fdm-core)
   if (containsErrorMessage(error, "outside the period of the herd")) {
     console.warn("Grazing outside the period of its herd:", error)
