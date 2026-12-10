@@ -177,6 +177,7 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
       if (!activity) {
         activity = {
           l_id_grazing: grazing.l_id_grazing,
+          b_id: field.b_id,
           l_grazing_start: grazing.l_grazing_start,
           group,
           defaultsYear: defaults.year,

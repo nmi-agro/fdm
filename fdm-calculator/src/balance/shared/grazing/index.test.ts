@@ -67,6 +67,7 @@ describe("calculateGrazingActivity", () => {
     const [activity] = result.activity
     expect(activity).toMatchObject({
       l_id_grazing: "grazing-a",
+      b_id: "field-a",
       l_grazing_start: grazingA.l_grazing_start,
       group: "dairy_cow",
       defaultsYear: 2025,
