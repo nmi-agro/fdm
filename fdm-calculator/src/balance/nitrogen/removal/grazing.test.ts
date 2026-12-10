@@ -15,7 +15,6 @@ function activity(l_id_grazing: string, grassIntake: number, defaultsYear = 2025
     nExcreted: new Decimal(0),
     p2o5Excreted: new Decimal(0),
     tan: new Decimal(0),
-    volatileSolids: new Decimal(0),
   }
 }
 
