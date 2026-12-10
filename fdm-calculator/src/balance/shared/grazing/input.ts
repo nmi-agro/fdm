@@ -4,9 +4,9 @@ import {
   getGrazingForFarm,
   getHerdsForFarmInPeriod,
 } from "@nmi-agro/fdm-core"
-import { addDays, subDays } from "date-fns"
+import { addDays, differenceInCalendarDays, subDays } from "date-fns"
 import type { GrazingBalanceGrazing, GrazingBalanceHerd } from "./types"
-import { farmDay } from "./index"
+import { DUTCH_DAYS } from "./index"
 
 /**
  * The grazing of a field, as the balances take it in their field input: the grazings on the field
@@ -130,29 +130,28 @@ export function selectGrazingInputForField(
 ): FieldGrazingInput | undefined {
   // Whole Dutch days, as calculateGrazingActivity counts them: a grazing that ends on the first day
   // (also before the timeframe's own start) or starts on the last day is kept
-  const frame = timeFrame
-    ? { start: farmDay(timeFrame.start), end: farmDay(timeFrame.end) }
-    : undefined
+  const days = (later: Date, earlier: Date) => differenceInCalendarDays(later, earlier, DUTCH_DAYS)
   const grazings = farm.grazings.filter(
     (g) =>
       g.b_id === b_id &&
-      (!frame ||
-        (farmDay(g.l_grazing_start) <= frame.end &&
-          (g.l_grazing_end == null || farmDay(g.l_grazing_end) >= frame.start))),
+      (!timeFrame ||
+        (days(g.l_grazing_start, timeFrame.end) <= 0 &&
+          (g.l_grazing_end == null || days(g.l_grazing_end, timeFrame.start) >= 0))),
   )
   if (grazings.length === 0) return undefined
   const herdIds = new Set(grazings.map((g) => g.l_id_herd))
   const herds = farm.herds
     .filter((h) => herdIds.has(h.l_id_herd))
     .map((herd) =>
-      frame
+      timeFrame
         ? {
             ...herd,
             // An assignment runs up to, but not including, its end day: keep those with a day
             // within the timeframe
             animalCounts: herd.animalCounts.filter(
               (c) =>
-                farmDay(c.start) <= frame.end && (c.end == null || farmDay(c.end) > frame.start),
+                days(c.start, timeFrame.end) <= 0 &&
+                (c.end == null || days(c.end, timeFrame.start) > 0),
             ),
           }
         : herd,
