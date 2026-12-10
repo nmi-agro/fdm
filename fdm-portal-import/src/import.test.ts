@@ -103,12 +103,12 @@ const cultivation = (args: Partial<StepOf<"addCultivation">["arguments"]> = {}, 
     },
     extra,
   )
-const application = (args: Partial<StepOf<"addFertilizerApplication">["arguments"]> = {}) =>
-  step("addFertilizerApplication", {
+const application = (args: Partial<StepOf<"addFertilizerApplicationInKgHa">["arguments"]> = {}) =>
+  step("addFertilizerApplicationInKgHa", {
     p_app_id_source: "app1",
     b_id_source: "field1",
     p_id_catalogue: "fert1",
-    p_app_amount_display: 10,
+    p_app_amount: 10,
     p_app_method: "broadcasting",
     p_app_date: "2024-04-01",
     ...args,
@@ -370,7 +370,7 @@ describe("runImportSteps", () => {
       step("enableFertilizerCatalogue", null),
       field(),
       application({ p_app_id_source: "a1", p_id_catalogue: "BAAT002" }),
-      application({ p_app_id_source: "a2", p_id_catalogue: "BAAT002", p_app_amount_display: 20 }),
+      application({ p_app_id_source: "a2", p_id_catalogue: "BAAT002", p_app_amount: 20 }),
       application({ p_app_id_source: "a3", p_id_catalogue: "BAAT003" }),
     ])
 
