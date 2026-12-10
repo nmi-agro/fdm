@@ -47,6 +47,8 @@ describe("reportUnreportedServerErrors", () => {
     expect(error.message).toBe("GET /farm responded with status 500")
     expect(hint.tags.scope).toBe("response")
     expect(hint.extra).toMatchObject({ status: 500, method: "GET", route: "/farm" })
+    // Grouped per route and status, not by the shared stack of the middleware
+    expect(hint.fingerprint).toEqual(["unreported-server-error-response", "GET", "/farm", "500"])
   })
 
   it("does not report a 5xx again when the request already reported an error", async () => {

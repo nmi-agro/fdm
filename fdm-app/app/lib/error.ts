@@ -179,12 +179,15 @@ export function setReportErrorListener(listener: (() => void) | undefined): void
  * @param error - The caught value.
  * @param tags - Sentry tags, such as `scope`.
  * @param context - Extra data for the log line and the Sentry event. No secrets or personal data.
+ * @param fingerprint - How Sentry groups the event into issues, when grouping by stack trace would
+ *   lump different problems together. No ids or other parameter values.
  * @returns The error id, formatted as `XXXX-XXXX`.
  */
 export function reportError(
   error: unknown,
   tags: Record<string, string> = {},
   context?: Record<string, unknown>,
+  fingerprint?: string[],
 ): string {
   reportErrorListener?.()
 
@@ -213,6 +216,7 @@ export function reportError(
         ...context,
         errorId: errorId,
       },
+      fingerprint,
     })
   }
 

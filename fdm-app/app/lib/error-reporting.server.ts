@@ -48,7 +48,7 @@ export const reportUnreportedServerErrors: MiddlewareFunction<Response> = async 
     !state.reported &&
     !request.signal.aborted
   ) {
-    // The route pattern (not the URL), so that Sentry groups the reports per route
+    // The route pattern (not the URL), so no ids end up in the message or the fingerprint
     const route = pattern.startsWith("/") ? pattern : `/${pattern}`
     reportError(
       new UnreportedServerErrorResponse(
@@ -56,6 +56,9 @@ export const reportUnreportedServerErrors: MiddlewareFunction<Response> = async 
       ),
       { scope: "response" },
       { status: response.status, method: request.method, route },
+      // These errors all share the stack of this middleware, which is what Sentry groups on by
+      // default; group them per route and status instead
+      ["unreported-server-error-response", request.method, route, String(response.status)],
     )
   }
 
