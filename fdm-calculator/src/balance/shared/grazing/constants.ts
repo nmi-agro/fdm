@@ -85,18 +85,22 @@ export interface GrazingGroupFactors {
   nOnPastureKg: number
   /** P₂O₅ excreted on pasture per animal per year (kg P₂O₅). */
   p2o5OnPastureKg: number
-  /** Fresh grass eaten on pasture (kg dry matter) in the period of `grassIntakeHours`. */
-  grassIntakeKgDm: number
-  /** Hours on pasture that belong to `grassIntakeKgDm`. */
-  grassIntakeHours: number
+  /** Fresh grass eaten per hour on pasture (kg dry matter). */
+  grassIntakeKgDmPerHour: number
+  /**
+   * Most fresh grass eaten on one day (kg dry matter): the grass eaten per day counts the recorded
+   * hours on pasture times `grassIntakeKgDmPerHour`, up to this value.
+   */
+  grassIntakeMaxKgDmPerDay: number
   /** Share of the N excreted on pasture that is total ammoniacal nitrogen (TAN), as a fraction. */
   tanShare: number
   /** Volatile solids (excreted organic matter) per animal per day (kg). */
   vsKgPerDay: number
   /**
-   * Most hours on pasture that count on one day: the hours per grazing day behind
-   * `hoursOnPasture`. Recorded hours above it count as this value, so that the rates per hour are
-   * applied to the same day length as they were derived from.
+   * Most hours on pasture that count on one day for the excretion: the hours per grazing day
+   * behind `hoursOnPasture`. Recorded hours above it count as this value, so that the excretion
+   * rates per hour are applied to the same day length as they were derived from. The grass eaten
+   * has its own maximum per day (`grassIntakeMaxKgDmPerDay`).
    */
   maxHoursPerDay: number
 }
@@ -165,9 +169,36 @@ const DAIRY_HOURS_ON_PASTURE_2025 = hoursOnPastureDairy(155, [
 ])
 
 /**
+ * Grass intake of dairy and suckler cows: 0.75 kg DM per hour on pasture, at most 14 kg DM per day.
+ * 0.75 kg DM is the rate per hour of the KringloopWijzer after the first two hours; the grass intake
+ * of grazing dairy cows levels off at about 11 to 18 kg DM per day, depending on the grass on offer
+ * (Klootwijk et al. 2020, Wageningen Livestock Research report 1261, formula 1 and figure 4, after
+ * Delagarde et al. 2011). 14 kg DM is chosen within that range.
+ */
+const COW_GRASS_INTAKE = { grassIntakeKgDmPerHour: 0.75, grassIntakeMaxKgDmPerDay: 14 } as const
+
+/**
+ * Grass intake of animals that are on pasture day and night, from a published grass intake over a
+ * number of grazing days: the rate per hour over 24 h a day, and at most the intake of one full day.
+ *
+ * @param grassIntakeKgDm - The published grass intake (kg DM) over `grazingDays`.
+ * @param grazingDays - The grazing days that belong to the grass intake.
+ * @returns The grass intake per hour on pasture and the most per day (kg DM).
+ */
+function grassIntakeDayAndNight(
+  grassIntakeKgDm: number,
+  grazingDays: number,
+): Pick<GrazingGroupFactors, "grassIntakeKgDmPerHour" | "grassIntakeMaxKgDmPerDay"> {
+  return {
+    grassIntakeKgDmPerHour: grassIntakeKgDm / hoursOnPastureDayAndNight(grazingDays),
+    grassIntakeMaxKgDmPerDay: grassIntakeKgDm / grazingDays,
+  }
+}
+
+/**
  * The published figures per year. To add a year when CBS and WOT publish new figures, add an entry
  * with only the values that changed, for example
- * `2026: { groups: { dairy_cow: { nOnPastureKg: …, grassIntakeKgDm: … } } }`. The calculation uses
+ * `2026: { groups: { dairy_cow: { nOnPastureKg: …, p2o5OnPastureKg: … } } }`. The calculation uses
  * the most recent year that is not after the year of the balance (see {@link getGrazingDefaults}).
  *
  * 2025 values:
@@ -176,14 +207,15 @@ const DAIRY_HOURS_ON_PASTURE_2025 = hoursOnPastureDairy(155, [
  *   h (CBS 2025 table 3.3.3; the WUM assumes 24 h on pasture per grazing day, WOT 283 section 2.3);
  *   suckler cows 200 days × 24 h (period of the grazing ration, Van Bruggen & Gosseling 2019 B5.22);
  *   sheep 330 days × 24 h (B6.2); horses 50 % and ponies 60 % of the year (WOT 283 section 2.3).
- * - Grass intake: dairy cows 651 kg DM per year (CBS 2025 table 3.3.2); the other groups from
- *   Van Bruggen & Gosseling 2019 (B5.7, B5.10, B5.22, B6.2, B8.2), whose feed quantities CBS still
- *   uses (CBS 2025 annex 1 lists no changes for these groups).
+ * - Grass intake: dairy and suckler cows 0.75 kg DM per hour, at most 14 kg DM per day (see
+ *   `COW_GRASS_INTAKE`); young stock, sheep, horses and ponies from Van Bruggen & Gosseling 2019
+ *   (B5.7, B5.10, B6.2, B8.2), whose feed quantities CBS still uses (CBS 2025 annex 1 lists no
+ *   changes for these groups), over 24 h per grazing day.
  * - TAN share: WOT 283 table B3.4 (2023). Volatile solids: WOT 283 tables B29.1 and 6.2.
- * - NH₃ emission factor: WOT 283 table 2.6 (4,0 % of TAN, 2021–2023).
- * - Most hours per day: dairy cows 16 h, the hours of day-and-night grazing behind their hours on
- *   pasture (CBS 2025 table 3.3.3); the other groups 24 h, as their hours on pasture count 24 h per
- *   grazing day.
+ * - NH₃ emission factor: WOT 283 table 2.6 (4.0 % of TAN, 2021–2023).
+ * - Most hours per day for the excretion: dairy cows 16 h, the hours of day-and-night grazing
+ *   behind their hours on pasture (CBS 2025 table 3.3.3); the other groups 24 h, as their hours on
+ *   pasture count 24 h per grazing day.
  */
 export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures>> = {
   2025: {
@@ -192,8 +224,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         hoursOnPasture: DAIRY_HOURS_ON_PASTURE_2025,
         nOnPastureKg: 14.8,
         p2o5OnPastureKg: 4.3,
-        grassIntakeKgDm: 651,
-        grassIntakeHours: DAIRY_HOURS_ON_PASTURE_2025,
+        ...COW_GRASS_INTAKE,
         tanShare: 0.55,
         vsKgPerDay: 4.75,
         maxHoursPerDay: DAIRY_DAY_AND_NIGHT_HOURS_2025,
@@ -202,8 +233,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         hoursOnPasture: hoursOnPastureDayAndNight(30),
         nOnPastureKg: 3.5,
         p2o5OnPastureKg: 0.8,
-        grassIntakeKgDm: 114,
-        grassIntakeHours: hoursOnPastureDayAndNight(30),
+        ...grassIntakeDayAndNight(114, 30),
         tanShare: 0.6,
         vsKgPerDay: 0.96,
         maxHoursPerDay: 24,
@@ -213,8 +243,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         nOnPastureKg: 14.3,
         p2o5OnPastureKg: 4.0,
         // The grass intake of Van Bruggen & Gosseling 2019 (B5.10) belongs to 85 grazing days
-        grassIntakeKgDm: 700,
-        grassIntakeHours: hoursOnPastureDayAndNight(85),
+        ...grassIntakeDayAndNight(700, 85),
         tanShare: 0.62,
         vsKgPerDay: 2.0,
         maxHoursPerDay: 24,
@@ -223,8 +252,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         hoursOnPasture: hoursOnPastureDayAndNight(200),
         nOnPastureKg: 48.1,
         p2o5OnPastureKg: 14.7,
-        grassIntakeKgDm: 1991,
-        grassIntakeHours: hoursOnPastureDayAndNight(200),
+        ...COW_GRASS_INTAKE,
         tanShare: 0.63,
         vsKgPerDay: 2.35,
         maxHoursPerDay: 24,
@@ -233,8 +261,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         hoursOnPasture: hoursOnPastureDayAndNight(330),
         nOnPastureKg: 12.7,
         p2o5OnPastureKg: 3.9,
-        grassIntakeKgDm: 550,
-        grassIntakeHours: hoursOnPastureDayAndNight(330),
+        ...grassIntakeDayAndNight(550, 330),
         tanShare: 0.75,
         vsKgPerDay: 0.4,
         maxHoursPerDay: 24,
@@ -243,8 +270,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         hoursOnPasture: 0.5 * 365 * 24,
         nOnPastureKg: 35.7,
         p2o5OnPastureKg: 13.1,
-        grassIntakeKgDm: 1091,
-        grassIntakeHours: 0.5 * 365 * 24,
+        ...grassIntakeDayAndNight(1091, 0.5 * 365),
         tanShare: 0.71,
         vsKgPerDay: 2.13,
         maxHoursPerDay: 24,
@@ -253,8 +279,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         hoursOnPasture: 0.6 * 365 * 24,
         nOnPastureKg: 19.5,
         p2o5OnPastureKg: 6.9,
-        grassIntakeKgDm: 553,
-        grassIntakeHours: 0.6 * 365 * 24,
+        ...grassIntakeDayAndNight(553, 0.6 * 365),
         tanShare: 0.72,
         vsKgPerDay: 0.94,
         maxHoursPerDay: 24,
@@ -299,8 +324,8 @@ export function resolveGrazingDefaults(
         factors.hoursOnPasture != null &&
         factors.nOnPastureKg != null &&
         factors.p2o5OnPastureKg != null &&
-        factors.grassIntakeKgDm != null &&
-        factors.grassIntakeHours != null &&
+        factors.grassIntakeKgDmPerHour != null &&
+        factors.grassIntakeMaxKgDmPerDay != null &&
         factors.tanShare != null &&
         factors.vsKgPerDay != null &&
         factors.maxHoursPerDay != null
@@ -353,14 +378,15 @@ export interface GrazingRatesPerHour {
 }
 
 /**
- * Converts the yearly WUM factors of a group into rates per hour on pasture.
+ * Converts the yearly WUM factors of a group into rates per hour on pasture. The grass eaten per
+ * day is also capped by `grassIntakeMaxKgDmPerDay`.
  *
  * @param factors - The WUM factors of the group.
  * @returns The rates per animal per hour on pasture.
  */
 export function getGrazingRatesPerHour(factors: GrazingGroupFactors): GrazingRatesPerHour {
   return {
-    grassIntakeKgDm: factors.grassIntakeKgDm / factors.grassIntakeHours,
+    grassIntakeKgDm: factors.grassIntakeKgDmPerHour,
     nExcretionG: (factors.nOnPastureKg * 1000) / factors.hoursOnPasture,
     p2o5ExcretionG: (factors.p2o5OnPastureKg * 1000) / factors.hoursOnPasture,
   }
@@ -411,13 +437,13 @@ export interface GrazingManureCoefficients {
  * Manure coefficients per group of grazing animals.
  *
  * - N working coefficient: `p_n_wc` of the BAAT product of the group: cattle slurry
- *   (`BAAT050`, 0,6), sheep manure (`BAAT053`, 0,4), horse manure (`BAAT045`, 0,4). There is no
+ *   (`BAAT050`, 0.6), sheep manure (`BAAT053`, 0.4), horse manure (`BAAT045`, 0.4). There is no
  *   product for urine and dung on pasture; slurry is the mix of the two. The legal coefficients of
  *   RVO table 9 are for the norms only and are not used in the balance.
- * - Humification coefficient: all cattle groups (dairy cows, young stock, suckler cows) 0,45 (fresh
+ * - Humification coefficient: all cattle groups (dairy cows, young stock, suckler cows) 0.45 (fresh
  *   cattle feces, WPR-OT 1044 table 22, the only value there for excreta that are not stored; not
- *   the 0,57 of stored slurry, `p_hc` of `BAAT050`); sheep 0,7 (sheep manure, WPR-OT 1044 table 22
- *   and `p_hc` of `BAAT053`); horses, ponies and donkeys 0,5 (`p_hc` of horse manure, `BAAT045`;
+ *   the 0.57 of stored slurry, `p_hc` of `BAAT050`); sheep 0.7 (sheep manure, WPR-OT 1044 table 22
+ *   and `p_hc` of `BAAT053`); horses, ponies and donkeys 0.5 (`p_hc` of horse manure, `BAAT045`;
  *   WPR-OT 1044 gives no value for horses). Applied to the volatile solids of urine and dung
  *   together; the organic matter in urine is a small part.
  */

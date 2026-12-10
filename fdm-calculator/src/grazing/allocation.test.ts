@@ -7,6 +7,7 @@ import {
 import {
   GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY,
   GRASS_INTAKE_KG_DM_PER_HOUR,
+  GRASS_INTAKE_MAX_KG_DM_PER_DAY,
   grassIntakeForGrazingHours,
 } from "./constants"
 
@@ -70,7 +71,10 @@ describe("estimateGrassIntake", () => {
       expect(result.grassAvailableKgDmPerDay).toBe(available)
       expect(result.grassIntakeKgDmPerAnimal).toBe(intake)
       expect(result.supplementationKgDmPerAnimal).toBe(supplementation)
-      expect(result.minGrazingHoursPerDay).toBeCloseTo(intake / GRASS_INTAKE_KG_DM_PER_HOUR, 1)
+      expect(result.minGrazingHoursPerDay).toBeCloseTo(
+        available / 120 / GRASS_INTAKE_KG_DM_PER_HOUR,
+        1,
+      )
     },
   )
 
@@ -115,9 +119,12 @@ describe("calculatePlatformArea", () => {
 })
 
 describe("grassIntakeForGrazingHours", () => {
-  it("counts at most 16 grazing hours a day, as the balances do", () => {
-    expect(grassIntakeForGrazingHours(8)).toBeCloseTo(8 * GRASS_INTAKE_KG_DM_PER_HOUR, 9)
-    expect(grassIntakeForGrazingHours(24)).toBeCloseTo(16 * GRASS_INTAKE_KG_DM_PER_HOUR, 9)
-    expect(grassIntakeForGrazingHours(24)).toBeCloseTo(12.0, 1)
+  it("counts the grazing hours up to 14 kg DM a day, as the balances do", () => {
+    expect(GRASS_INTAKE_KG_DM_PER_HOUR).toBe(0.75)
+    expect(GRASS_INTAKE_MAX_KG_DM_PER_DAY).toBe(14)
+    expect(grassIntakeForGrazingHours(8)).toBeCloseTo(6, 9)
+    expect(grassIntakeForGrazingHours(16)).toBeCloseTo(12, 9)
+    expect(grassIntakeForGrazingHours(24)).toBe(14)
+    expect(grassIntakeForGrazingHours(-1)).toBe(0)
   })
 })

@@ -85,7 +85,7 @@ When crop residues (stems, leaves) are incorporated into the soil after harvest,
 
 #### 3.1.4. Grazing
 
-The urine and dung of grazing animals add organic matter to the field. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day and _h_ hours on pasture (at most 16 a day for dairy cows, as in the [nitrogen balance](./01-nitrogen-balance.md); 24 for the other groups):
+The urine and dung of grazing animals add organic matter to the field. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day and _h_ hours on pasture (for the excreta at most 16 a day for dairy cows, as in the [nitrogen balance](./01-nitrogen-balance.md); 24 for the other groups):
 
 ```text
 EOM (kg EOM) = n * VS excretion per day (kg) * h / 24 * HC

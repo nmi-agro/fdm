@@ -99,7 +99,7 @@ A fixed deposition of 0.7 kg P₂O₅ / ha / year, scaled to the length of the t
 
 #### 3.1.4. Grazing
 
-Grazing animals drop urine and dung on the field and eat its grass. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day and _h_ hours on pasture (at most 16 a day for dairy cows, as in the [nitrogen balance](./01-nitrogen-balance.md); 24 for the other groups), the supply is `n * h * P₂O₅ excretion per hour / 1000` (kg P₂O₅), divided by the area of the whole field; the removal is in Section 3.2.3. The excretion and grass intake per hour on pasture, the animal groups and the skipped grazings are the same as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). All phosphate in the excreta counts, as for fertilizers. Days after the current date count, as future fertilizer applications do.
+Grazing animals drop urine and dung on the field and eat its grass. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day and _h_ hours on pasture (for the excreta at most 16 a day for dairy cows, as in the [nitrogen balance](./01-nitrogen-balance.md); 24 for the other groups), the supply is `n * h * P₂O₅ excretion per hour / 1000` (kg P₂O₅), divided by the area of the whole field; the removal is in Section 3.2.3. The excretion and grass intake per hour on pasture, the animal groups and the skipped grazings are the same as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). All phosphate in the excreta counts, as for fertilizers. Days after the current date count, as future fertilizer applications do.
 
 #### 3.1.5. Not Included
 
@@ -134,10 +134,11 @@ where `yield` is the average yield of the harvests of the cultivation, or the ca
 Per grazing and per day of the grazing inside the time frame (see Section 3.1.4):
 
 ```text
-P removal = − n * h * grass intake per hour (kg DM) * P content of the grass (g P₂O₅ / kg DM) / 1000
+grass eaten (kg DM) = n * min(H * grass intake per hour, most grass intake per day)
+P removal           = − grass eaten * P content of the grass (g P₂O₅ / kg DM) / 1000
 ```
 
-divided by the area of the whole field. The P content of the grass is the catalogue value (`b_lu_p_harvestable`) of a grassland cultivation, as for a harvest without its own analysis (as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing)): of the latest started grassland cultivation that covers the start of the grazing and has a P content, else, by date, of the grassland cultivation with a P content that ended last before the grazing, or that starts first after it. Without any P content the removal is 0 and flagged (`p_content_missing`). The removal counts on every grazing day, also on a day with a recorded harvest (cut) of the grassland.
+with _H_ the recorded hours on pasture per day, divided by the area of the whole field. Dairy and suckler cows eat 0.75 kg DM per hour, at most 14 kg DM a day, as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). The P content of the grass is the catalogue value (`b_lu_p_harvestable`) of a grassland cultivation, as for a harvest without its own analysis (as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing)): of the latest started grassland cultivation that covers the start of the grazing and has a P content, else, by date, of the grassland cultivation with a P content that ended last before the grazing, or that starts first after it. Without any P content the removal is 0 and flagged (`p_content_missing`). The removal counts on every grazing day, also on a day with a recorded harvest (cut) of the grassland.
 
 ### 3.3. Leaching (kg P₂O₅ / ha)
 
