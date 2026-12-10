@@ -95,10 +95,11 @@ function getAnimalGroup(herd: GrazingBalanceHerd): GrazingAnimalGroup | undefine
  * and a moment in Dutch time both count on their Dutch calendar day, so a timeframe from 1 January
  * 00:00 to 31 December 23:59:59.999 in Amsterdam covers exactly that year.
  *
- * Grazings on another field are ignored. Grazings without a field, on a field without an area or
- * without grassland, without hours, of an unknown herd or of an animal category without defaults
- * get no activity and are listed in `incompleteRecords`. A grass check warns when the grass eaten during a grazing
- * exceeds the estimated grass on offer.
+ * Grazings on another field are ignored. Grazings without a field, on a field without an area,
+ * without hours, of an unknown herd or of an animal category without defaults get no activity and
+ * are listed in `incompleteRecords`. Whether the field has grassland on the grazing days is checked
+ * when the grazing is recorded (see `addGrazing` in fdm-core), not here. A grass check warns when
+ * the grass eaten during a grazing exceeds the estimated grass on offer.
  *
  * @param input - The field, its grazings with their herds, and the timeframe.
  * @returns The activity per grazing and year of the defaults used (per hectare), the skipped
@@ -136,10 +137,6 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
     }
     if (!grazing.l_grazing_hours || grazing.l_grazing_hours <= 0) {
       skip("no_hours")
-      continue
-    }
-    if (!field.isGrassland) {
-      skip("no_grassland")
       continue
     }
     const herd = herdsById.get(grazing.l_id_herd)

@@ -142,11 +142,9 @@ export function sumGrassRemoval(
 
 /**
  * Calculates the grazing activity of a field from its balance input (see
- * `calculateGrazingActivity`). The field is grassland when one of its cultivations is grassland:
- * its own crop rotation, else that of the catalogue, is `grass`.
+ * `calculateGrazingActivity`).
  *
- * @param fieldInput - The field, its cultivations and the grazing collected by the input collection.
- * @param details - The cultivation details by `b_lu_catalogue`.
+ * @param fieldInput - The field and the grazing collected by the input collection.
  * @param timeFrame - The period of the field in the timeframe. When its end is on a day before its
  *   start (no overlap), no grazing day counts.
  * @returns The grazing activity, or `null` for a field without grazing input or without a day in
@@ -155,21 +153,15 @@ export function sumGrassRemoval(
 export function calculateGrazingActivityOfField(
   fieldInput: {
     field: { b_id: string; b_area?: number | null }
-    cultivations: GrazedCultivation[]
     grazing?: { grazings: GrazingBalanceGrazing[]; herds: GrazingBalanceHerd[] }
   },
-  details: Map<string, GrazedCultivationDetail>,
   timeFrame: { start: Date; end: Date },
 ): GrazingActivityResult | null {
-  const { field, cultivations, grazing } = fieldInput
+  const { field, grazing } = fieldInput
   if (!grazing || grazing.grazings.length === 0) return null
   if (farmDay(timeFrame.end) < farmDay(timeFrame.start)) return null
   return calculateGrazingActivity({
-    field: {
-      b_id: field.b_id,
-      b_area: field.b_area ?? 0,
-      isGrassland: cultivations.some((c) => isGrassCultivation(c, details)),
-    },
+    field: { b_id: field.b_id, b_area: field.b_area ?? 0 },
     herds: grazing.herds,
     grazings: grazing.grazings,
     timeFrame,

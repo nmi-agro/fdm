@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, inject, it } from "vitest"
 import type { FdmType } from "./fdm.types"
 import { leaveHerd } from "./animal"
 import { enableAnimalCategoryCatalogue, syncAnimalCategoryCatalogueArray } from "./catalogues"
+import { addCultivation, addCultivationToCatalogue } from "./cultivation"
 import { addFarm } from "./farm"
 import { createFdmServer } from "./fdm-server"
 import { addField } from "./field"
@@ -21,6 +22,67 @@ import {
 } from "./grazing"
 import { getGrazingIntention, setGrazingIntention } from "./grazing_intention"
 import { addHerd, updateHerd } from "./herd"
+import { createId } from "./id"
+
+/** Catalogue codes of the synthetic crops that the tests sow, added once per test run. */
+const testCatalogue: Partial<Record<"grass" | "maize", string>> = {}
+
+/**
+ * Sows grassland on a field, so that grazings on it are allowed: from `start` (default 2020) up to
+ * `end` (default: not ended).
+ */
+async function addGrassland(
+  fdm: FdmType,
+  principal_id: string,
+  b_id: string,
+  start = new Date("2020-01-01"),
+  end?: Date,
+): Promise<string> {
+  return sow(fdm, principal_id, b_id, "grass", start, end)
+}
+
+/** Sows a synthetic crop with the given crop rotation on a field. */
+async function sow(
+  fdm: FdmType,
+  principal_id: string,
+  b_id: string,
+  croprotation: "grass" | "maize",
+  start: Date,
+  end?: Date,
+): Promise<string> {
+  let b_lu_catalogue = testCatalogue[croprotation]
+  if (!b_lu_catalogue) {
+    b_lu_catalogue = `grazing_test_${croprotation}_${createId()}`
+    testCatalogue[croprotation] = b_lu_catalogue
+    await addCultivationToCatalogue(fdm, {
+      b_lu_catalogue,
+      b_lu_source: "grazing_test",
+      b_lu_name: croprotation,
+      b_lu_name_en: croprotation,
+      b_lu_harvestable: "multiple",
+      b_lu_hcat3: "test-hcat3",
+      b_lu_hcat3_name: "test-hcat3-name",
+      b_lu_croprotation: croprotation,
+      b_lu_harvestcat: "HC050",
+      b_lu_dm: 200,
+      b_lu_eom: null,
+      b_lu_eom_residue: null,
+      b_lu_yield: 11000,
+      b_lu_hi: 1,
+      b_lu_n_harvestable: 30,
+      b_lu_n_residue: 2,
+      b_lu_p_harvestable: 4,
+      b_lu_p_residue: 1,
+      b_n_fixation: 0,
+      b_lu_rest_oravib: false,
+      b_lu_variety_options: [],
+      b_lu_start_default: "01-01",
+      b_date_harvest_default: "10-01",
+      b_lu_ya: null,
+    })
+  }
+  return addCultivation(fdm, principal_id, b_lu_catalogue, b_id, start, end)
+}
 
 describe("Grazing Domain", () => {
   let fdm: FdmType
@@ -76,6 +138,100 @@ describe("Grazing Domain", () => {
       new Date("2020-01-01"),
       "nl_01",
     )
+    await addGrassland(fdm, principal_id, b_id)
+  })
+
+  describe("grassland on the grazing days", () => {
+    const noGrassland = {
+      cause: { message: expect.stringContaining("no grassland on every day of the grazing") },
+    }
+    const day = (month: number, d: number) => new Date(Date.UTC(2025, month - 1, d))
+    let field: string
+
+    beforeEach(async () => {
+      field = await addField(
+        fdm,
+        principal_id,
+        b_id_farm,
+        "Akker",
+        "src_akker",
+        {
+          type: "Polygon" as const,
+          coordinates: [
+            [
+              [-1, -1],
+              [-1, 1],
+              [1, 1],
+              [1, -1],
+              [-1, -1],
+            ],
+          ],
+        },
+        new Date("2020-01-01"),
+        "nl_01",
+      )
+    })
+
+    it("refuses a grazing on a field without grassland", async () => {
+      const grazing = { b_id: field, l_grazing_end: day(5, 2), l_grazing_hours: 8 }
+      await expect(
+        addGrazing(fdm, principal_id, l_id_herd, day(5, 1), grazing),
+      ).rejects.toMatchObject(noGrassland)
+      await expect(
+        addGrazings(fdm, principal_id, [{ l_id_herd, l_grazing_start: day(5, 1), ...grazing }]),
+      ).rejects.toMatchObject(noGrassland)
+    })
+
+    it("refuses a grazing with a day before or after the grass", async () => {
+      await addGrassland(fdm, principal_id, field, day(4, 1), day(8, 31))
+      // The first and the last day of the grass both count
+      await addGrazing(fdm, principal_id, l_id_herd, day(4, 1), {
+        b_id: field,
+        l_grazing_end: day(4, 1),
+      })
+      await addGrazing(fdm, principal_id, l_id_herd, day(8, 31), {
+        b_id: field,
+        l_grazing_end: day(8, 31),
+      })
+      await expect(
+        addGrazing(fdm, principal_id, l_id_herd, day(3, 31), {
+          b_id: field,
+          l_grazing_end: day(4, 2),
+        }),
+      ).rejects.toMatchObject(noGrassland)
+      await expect(
+        addGrazing(fdm, principal_id, l_id_herd, day(8, 30), {
+          b_id: field,
+          l_grazing_end: day(9, 1),
+        }),
+      ).rejects.toMatchObject(noGrassland)
+    })
+
+    it("counts grass that is not the main cultivation and grass cultivations that follow each other", async () => {
+      // Maize as the main crop, with grass from April to June and new grass from July
+      await sow(fdm, principal_id, field, "maize", day(4, 15), day(10, 1))
+      await addGrassland(fdm, principal_id, field, day(4, 1), day(6, 30))
+      await addGrassland(fdm, principal_id, field, day(7, 1))
+      await expect(
+        addGrazing(fdm, principal_id, l_id_herd, day(6, 25), {
+          b_id: field,
+          l_grazing_end: day(7, 5),
+        }),
+      ).resolves.toEqual(expect.any(String))
+    })
+
+    it("refuses a correction that moves the grazing outside the grass", async () => {
+      await addGrassland(fdm, principal_id, field, day(4, 1), day(8, 31))
+      const l_id_grazing = await addGrazing(fdm, principal_id, l_id_herd, day(5, 1), {
+        b_id: field,
+        l_grazing_end: day(5, 2),
+      })
+      await expect(
+        updateGrazing(fdm, principal_id, l_id_grazing, { l_grazing_end: day(9, 2) }),
+      ).rejects.toMatchObject(noGrassland)
+      await updateGrazing(fdm, principal_id, l_id_grazing, { l_grazing_end: day(5, 10) })
+      expect((await getGrazing(fdm, principal_id, l_id_grazing)).l_grazing_end).toEqual(day(5, 10))
+    })
   })
 
   it("should record grazing action and retrieve for herd and farm", async () => {
@@ -252,6 +408,7 @@ describe("Grazing Domain", () => {
       new Date(),
       "nl_01",
     )
+    await addGrassland(fdm, principal_id, b_id)
 
     await addGrazing(fdm, principal_id, l_id_herd, new Date("2025-05-15"), {
       b_id,
@@ -366,6 +523,7 @@ describe("Grazing Domain", () => {
       new Date(),
       "nl_01",
     )
+    await addGrassland(fdm, principal_id, field1)
     const field2 = await addField(
       fdm,
       principal_id,
@@ -387,6 +545,7 @@ describe("Grazing Domain", () => {
       new Date(),
       "nl_01",
     )
+    await addGrassland(fdm, principal_id, field2)
 
     const start = new Date("2025-07-01T00:00:00.000Z")
     const end = new Date("2025-07-10T00:00:00.000Z")
@@ -436,6 +595,7 @@ describe("Grazing Domain", () => {
       new Date(),
       "nl_01",
     )
+    await addGrassland(fdm, principal_id, field1)
 
     await setGrazingIntention(fdm, principal_id, b_id_farm, 2027, false)
     expect(await getGrazingIntention(fdm, principal_id, b_id_farm, 2027)).toBe(false)
@@ -510,6 +670,7 @@ describe("Grazing Domain", () => {
       new Date(),
       "nl_01",
     )
+    await addGrassland(fdm, principal_id, field)
 
     await addGrazing(fdm, principal_id, l_id_herd, new Date("2025-08-01T00:00:00.000Z"), {
       b_id: field,
@@ -692,6 +853,7 @@ describe("Grazing Domain", () => {
       new Date(),
       "nl_01",
     )
+    await addGrassland(fdm, principal_id, b_id)
 
     await addGrazing(fdm, principal_id, l_id_herd, new Date("2025-05-15"), {
       b_id,
@@ -782,6 +944,7 @@ describe("Grazing zones", () => {
       new Date("2025-01-01"),
       "nl_01",
     )
+    await addGrassland(fdm, principal_id, b_id)
 
     // The whole-field grazed area equals the field area
     await addGrazing(fdm, principal_id, l_id_herd, day(1), { b_id, l_grazing_end: day(2) })
