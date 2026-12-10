@@ -6,7 +6,6 @@ import {
   GRAZING_DEFAULTS_BY_YEAR,
   GRAZING_FIGURES_BY_YEAR,
   GRAZING_MANURE_COEFFICIENTS_BY_GROUP,
-  getGrassIntakePerHour,
   getGrazingDefaults,
   getGrazingRatesPerHour,
   grassIntakePerDay,
@@ -36,7 +35,7 @@ describe("GRAZING_DEFAULTS_BY_YEAR", () => {
 
   it("gives the grass intake per hour on pasture: 0.75 kg DM for dairy cows, else the published intake", () => {
     const intake = (group: keyof typeof defaults2025.groups) =>
-      getGrazingRatesPerHour(defaults2025.groups[group]).grassIntakeKgDm
+      defaults2025.groups[group].grassIntakeKgDmPerHour
     expect(intake("dairy_cow")).toBe(0.75)
     expect(intake("young_stock_lt1")).toBeCloseTo(0.16, 2)
     expect(intake("young_stock_ge1")).toBeCloseTo(0.34, 2)
@@ -151,13 +150,6 @@ describe("resolveGrazingDefaults", () => {
     expect(() => resolveGrazingDefaults({ 2025: { efNh3National: 0.04 } })).toThrow(
       /miss factors of dairy_cow/,
     )
-  })
-})
-
-describe("getGrassIntakePerHour", () => {
-  it("gives the grass intake per hour of the defaults of the year", () => {
-    expect(getGrassIntakePerHour(2025)).toBe(0.75)
-    expect(getGrassIntakePerHour(2025, "sheep")).toBeCloseTo(550 / (330 * 24), 6)
   })
 })
 

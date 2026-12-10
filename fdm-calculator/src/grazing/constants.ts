@@ -11,11 +11,7 @@
  * Values that are not stated in these sources are marked as assumptions.
  */
 
-import {
-  getGrassIntakePerHour,
-  getGrazingDefaults,
-  grassIntakePerDay,
-} from "../balance/shared/grazing/constants"
+import { getGrazingDefaults, grassIntakePerDay } from "../balance/shared/grazing/constants"
 
 /**
  * Weidemelk criteria: at least 120 days of grazing with at least 6 hours per day for the dairy
@@ -209,7 +205,7 @@ const DAIRY_FACTORS = getGrazingDefaults(Number.MAX_SAFE_INTEGER).groups.dairy_c
  *   upper value for grass alone.
  * - 0.5 to 1 kg DM per hour reported for practice (KNMvD, Kringlooplandbouw en diergezondheid).
  */
-export const GRASS_INTAKE_KG_DM_PER_HOUR = getGrassIntakePerHour(Number.MAX_SAFE_INTEGER)
+export const GRASS_INTAKE_KG_DM_PER_HOUR = DAIRY_FACTORS.grassIntakeKgDmPerHour
 
 /** First hours on pasture of a day in which a dairy cow eats {@link GRASS_INTAKE_KG_DM_PER_FIRST_HOUR}: 2. */
 export const GRASS_INTAKE_FIRST_HOURS = DAIRY_FACTORS.grassIntakeFirstHours
