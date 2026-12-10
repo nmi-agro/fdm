@@ -1,3 +1,4 @@
+import { differenceInCalendarDays, startOfDay } from "date-fns"
 import Decimal from "decimal.js"
 import type {
   GrazingActivity,
@@ -7,9 +8,9 @@ import type {
   GrazingBalanceInfo,
   GrazingBalanceTerm,
 } from "./types"
-import { calculateGrazingActivity, farmDay } from "./index"
+import { calculateGrazingActivity, DUTCH_DAYS } from "./index"
 
-/** A cultivation of a field, as the balances have it, for the grassland check and grass content. */
+/** A cultivation of a field, as the balances have it, for the grass content. */
 interface GrazedCultivation {
   b_lu_catalogue: string
   b_lu_croprotation?: string | null
@@ -81,12 +82,14 @@ export function selectGrassContent(
   grazingStart: Date,
   key: "b_lu_n_harvestable" | "b_lu_p_harvestable",
 ): number | null {
-  const day = farmDay(grazingStart)
+  // Days as the start of their Dutch calendar day, in ms
+  const dayOf = (date: Date | string) => startOfDay(date, DUTCH_DAYS).getTime()
+  const day = dayOf(grazingStart)
   const grass = cultivations
     .filter((c) => isGrassCultivation(c, details))
     .map((c) => ({
-      start: c.b_lu_start ? farmDay(new Date(c.b_lu_start)) : Number.NEGATIVE_INFINITY,
-      end: c.b_lu_end ? farmDay(new Date(c.b_lu_end)) : Number.POSITIVE_INFINITY,
+      start: c.b_lu_start ? dayOf(c.b_lu_start) : Number.NEGATIVE_INFINITY,
+      end: c.b_lu_end ? dayOf(c.b_lu_end) : Number.POSITIVE_INFINITY,
       content: details.get(c.b_lu_catalogue)?.[key] ?? null,
     }))
     .filter((c): c is { start: number; end: number; content: number } => c.content != null)
@@ -123,7 +126,7 @@ export function calculateGrazingActivityOfField(
 ): GrazingActivityResult | null {
   const { field, grazing } = fieldInput
   if (!grazing || grazing.grazings.length === 0) return null
-  if (farmDay(timeFrame.end) < farmDay(timeFrame.start)) return null
+  if (differenceInCalendarDays(timeFrame.end, timeFrame.start, DUTCH_DAYS) < 0) return null
   return calculateGrazingActivity({
     field: { b_id: field.b_id, b_area: field.b_area ?? 0 },
     herds: grazing.herds,
