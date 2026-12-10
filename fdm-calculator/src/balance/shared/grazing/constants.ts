@@ -85,12 +85,13 @@ export interface GrazingGroupFactors {
   nOnPastureKg: number
   /** P₂O₅ excreted on pasture per animal per year (kg P₂O₅). */
   p2o5OnPastureKg: number
-  /** Fresh grass eaten per hour on pasture (kg dry matter). */
+  /** First hours on pasture of a day in which the animals eat `grassIntakeKgDmPerFirstHour`. */
+  grassIntakeFirstHours: number
+  /** Fresh grass eaten per hour in the first hours on pasture of a day (kg dry matter). */
+  grassIntakeKgDmPerFirstHour: number
+  /** Fresh grass eaten per further hour on pasture (kg dry matter). */
   grassIntakeKgDmPerHour: number
-  /**
-   * Most fresh grass eaten on one day (kg dry matter): the grass eaten per day counts the recorded
-   * hours on pasture times `grassIntakeKgDmPerHour`, up to this value.
-   */
+  /** Most fresh grass eaten on one day (kg dry matter); see {@link grassIntakePerDay}. */
   grassIntakeMaxKgDmPerDay: number
   /** Share of the N excreted on pasture that is total ammoniacal nitrogen (TAN), as a fraction. */
   tanShare: number
@@ -168,29 +169,42 @@ const DAIRY_HOURS_ON_PASTURE_2025 = hoursOnPastureDairy(155, [
   { share: 0.57, hoursPerDay: 7 },
 ])
 
+/** The grass intake factors of a group of grazing animals. */
+type GrassIntakeFactors = Pick<
+  GrazingGroupFactors,
+  | "grassIntakeFirstHours"
+  | "grassIntakeKgDmPerFirstHour"
+  | "grassIntakeKgDmPerHour"
+  | "grassIntakeMaxKgDmPerDay"
+>
+
 /**
- * Grass intake of dairy and suckler cows: 0.75 kg DM per hour on pasture, at most 14 kg DM per day.
- * 0.75 kg DM is the rate per hour of the KringloopWijzer after the first two hours; the grass intake
- * of grazing dairy cows levels off at about 11 to 18 kg DM per day, depending on the grass on offer
- * (Klootwijk et al. 2020, Wageningen Livestock Research report 1261, formula 1 and figure 4, after
- * Delagarde et al. 2011). 14 kg DM is chosen within that range.
+ * Grass intake of dairy and suckler cows, the rule of the KringloopWijzer: 1 kg DM per hour in the
+ * first 2 hours on pasture of a day and 0.75 kg DM per further hour, for at most 20 hours, so at most
+ * 15.5 kg DM per day (Rekenregels van de KringloopWijzer; Klootwijk et al. 2020, Wageningen
+ * Livestock Research report 1261, formula 1).
  */
-const COW_GRASS_INTAKE = { grassIntakeKgDmPerHour: 0.75, grassIntakeMaxKgDmPerDay: 14 } as const
+const COW_GRASS_INTAKE: GrassIntakeFactors = {
+  grassIntakeFirstHours: 2,
+  grassIntakeKgDmPerFirstHour: 1,
+  grassIntakeKgDmPerHour: 0.75,
+  grassIntakeMaxKgDmPerDay: 2 * 1 + (20 - 2) * 0.75,
+}
 
 /**
  * Grass intake of animals that are on pasture day and night, from a published grass intake over a
- * number of grazing days: the rate per hour over 24 h a day, and at most the intake of one full day.
+ * number of grazing days: one rate per hour over 24 h a day, and at most the intake of one full day.
  *
  * @param grassIntakeKgDm - The published grass intake (kg DM) over `grazingDays`.
  * @param grazingDays - The grazing days that belong to the grass intake.
- * @returns The grass intake per hour on pasture and the most per day (kg DM).
+ * @returns The grass intake factors.
  */
-function grassIntakeDayAndNight(
-  grassIntakeKgDm: number,
-  grazingDays: number,
-): Pick<GrazingGroupFactors, "grassIntakeKgDmPerHour" | "grassIntakeMaxKgDmPerDay"> {
+function grassIntakeDayAndNight(grassIntakeKgDm: number, grazingDays: number): GrassIntakeFactors {
+  const perHour = grassIntakeKgDm / hoursOnPastureDayAndNight(grazingDays)
   return {
-    grassIntakeKgDmPerHour: grassIntakeKgDm / hoursOnPastureDayAndNight(grazingDays),
+    grassIntakeFirstHours: 0,
+    grassIntakeKgDmPerFirstHour: perHour,
+    grassIntakeKgDmPerHour: perHour,
     grassIntakeMaxKgDmPerDay: grassIntakeKgDm / grazingDays,
   }
 }
@@ -207,7 +221,8 @@ function grassIntakeDayAndNight(
  *   h (CBS 2025 table 3.3.3; the WUM assumes 24 h on pasture per grazing day, WOT 283 section 2.3);
  *   suckler cows 200 days × 24 h (period of the grazing ration, Van Bruggen & Gosseling 2019 B5.22);
  *   sheep 330 days × 24 h (B6.2); horses 50 % and ponies 60 % of the year (WOT 283 section 2.3).
- * - Grass intake: dairy and suckler cows 0.75 kg DM per hour, at most 14 kg DM per day (see
+ * - Grass intake: dairy and suckler cows as the KringloopWijzer counts, 1 kg DM per hour in the
+ *   first 2 hours and 0.75 kg DM per further hour, at most 15.5 kg DM per day (see
  *   `COW_GRASS_INTAKE`); young stock, sheep, horses and ponies from Van Bruggen & Gosseling 2019
  *   (B5.7, B5.10, B6.2, B8.2), whose feed quantities CBS still uses (CBS 2025 annex 1 lists no
  *   changes for these groups), over 24 h per grazing day.
@@ -324,6 +339,8 @@ export function resolveGrazingDefaults(
         factors.hoursOnPasture != null &&
         factors.nOnPastureKg != null &&
         factors.p2o5OnPastureKg != null &&
+        factors.grassIntakeFirstHours != null &&
+        factors.grassIntakeKgDmPerFirstHour != null &&
         factors.grassIntakeKgDmPerHour != null &&
         factors.grassIntakeMaxKgDmPerDay != null &&
         factors.tanShare != null &&
@@ -366,10 +383,32 @@ export function getGrazingDefaults(year: number): GrazingDefaults {
 }
 
 /**
+ * Fresh grass eaten by one animal on one day (kg DM) for the hours on pasture of that day: the
+ * first hours at the rate of the first hours, the further hours at the rate per hour, and at most
+ * the most grass per day. For dairy and suckler cows: 1 kg DM per hour in the first 2 hours and
+ * 0.75 kg DM per further hour, at most 15.5 kg DM, as the KringloopWijzer counts.
+ *
+ * @param factors - The factors of the group of grazing animals.
+ * @param hours - The hours on pasture of the day.
+ * @returns The grass eaten (kg DM per animal per day).
+ */
+export function grassIntakePerDay(factors: GrassIntakeFactors, hours: number): number {
+  const h = Math.max(hours, 0)
+  const firstHours = Math.min(h, factors.grassIntakeFirstHours)
+  const intake =
+    firstHours * factors.grassIntakeKgDmPerFirstHour +
+    (h - firstHours) * factors.grassIntakeKgDmPerHour
+  return Math.min(intake, factors.grassIntakeMaxKgDmPerDay)
+}
+
+/**
  * Rates of one group of grazing animals per hour on pasture.
  */
 export interface GrazingRatesPerHour {
-  /** Fresh grass eaten (kg DM per animal per hour on pasture). */
+  /**
+   * Fresh grass eaten (kg DM per animal per further hour on pasture, after the first hours; see
+   * {@link grassIntakePerDay}).
+   */
   grassIntakeKgDm: number
   /** N excreted (g N per animal per hour on pasture). */
   nExcretionG: number
@@ -379,7 +418,7 @@ export interface GrazingRatesPerHour {
 
 /**
  * Converts the yearly WUM factors of a group into rates per hour on pasture. The grass eaten per
- * day is also capped by `grassIntakeMaxKgDmPerDay`.
+ * day follows {@link grassIntakePerDay}.
  *
  * @param factors - The WUM factors of the group.
  * @returns The rates per animal per hour on pasture.
@@ -393,10 +432,10 @@ export function getGrazingRatesPerHour(factors: GrazingGroupFactors): GrazingRat
 }
 
 /**
- * Fresh grass eaten per animal per hour on pasture (kg DM) of a group in a year, from the defaults
- * of that year (see {@link getGrazingDefaults}). The balances count the grass eaten with this rate,
- * and the grazing planner uses the rate of dairy cows, so that both give the same intake for the
- * same grazing hours. The choice and the range of the rate in other sources are described at
+ * Fresh grass eaten per animal per further hour on pasture (kg DM), after the first hours of the
+ * day, of a group in a year, from the defaults of that year (see {@link getGrazingDefaults} and
+ * {@link grassIntakePerDay}). The grazing planner uses the intake of dairy cows, as the balances do,
+ * so that both give the same intake for the same grazing hours. The choice and the range of the rate in other sources are described at
  * `GRASS_INTAKE_KG_DM_PER_HOUR` of the planner.
  *
  * @param year - The year.
