@@ -74,16 +74,18 @@ function getAnimalGroup(herd: GrazingBalanceHerd): GrazingAnimalGroup | undefine
  * factors to it, as they do to the amount of an applied fertilizer. Pure: it needs no database
  * and runs in the browser.
  *
- * Per grazing and per day of the grazing inside the timeframe, with n animals on that day and h
- * hours on pasture (the recorded hours per day, at most the most hours per day of the animal group:
- * 16 for dairy cows, as CBS counts day-and-night grazing as 16 hours; 24 for the other groups):
+ * Per grazing and per day of the grazing inside the timeframe, with n animals on that day, H the
+ * recorded hours on pasture per day and h those hours up to the most hours per day of the animal
+ * group (16 for dairy cows, as CBS counts day-and-night grazing as 16 hours; 24 for the other
+ * groups):
  *
- * - grass eaten (kg DM) = n × h × grass intake per hour
+ * - grass eaten (kg DM) = n × min(H × grass intake per hour, most grass intake per day); for dairy
+ *   and suckler cows 0.75 kg DM per hour, at most 14 kg DM per day
  * - N and P₂O₅ excreted = n × h × excretion per hour
  * - TAN = N excreted × TAN share of the animal group
  * - volatile solids = n × volatile solids per day × h / 24
  *
- * The rates per hour come from the WUM factors of the animal group (see `GRAZING_DEFAULTS_BY_YEAR`).
+ * The rates come from the defaults of the animal group (see `GRAZING_DEFAULTS_BY_YEAR`).
  * The amounts are divided by the area of the whole field, also when only a zone was grazed,
  * because the balance is a field average.
  *
@@ -91,9 +93,9 @@ function getAnimalGroup(herd: GrazingBalanceHerd): GrazingAnimalGroup | undefine
  * and a moment in Dutch time both count on their Dutch calendar day, so a timeframe from 1 January
  * 00:00 to 31 December 23:59:59.999 in Amsterdam covers exactly that year.
  *
- * Grazings on another field or without one, on a field without an area or without grassland,
- * without hours, of an unknown herd or of an animal category without defaults get no activity and
- * are listed in `incompleteRecords`. A grass check warns when the grass eaten during a grazing
+ * Grazings on another field are ignored. Grazings without a field, on a field without an area or
+ * without grassland, without hours, of an unknown herd or of an animal category without defaults
+ * get no activity and are listed in `incompleteRecords`. A grass check warns when the grass eaten during a grazing
  * exceeds the estimated grass on offer.
  *
  * @param input - The field, its grazings with their herds, and the timeframe.
@@ -169,10 +171,14 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
       const rates = getGrazingRatesPerHour(factors)
       yearsUsed.add(defaults.year)
 
-      // The rates per hour belong to the day length behind the WUM hours on pasture
+      // The excretion rates per hour belong to the day length behind the WUM hours on pasture
       const hours = Math.min(grazing.l_grazing_hours, factors.maxHoursPerDay)
       const animalHours = new Decimal(animals).times(hours)
-      const intake = animalHours.times(rates.grassIntakeKgDm)
+      // The grass eaten has its own maximum per day instead
+      const intake = Decimal.min(
+        new Decimal(grazing.l_grazing_hours).times(rates.grassIntakeKgDm),
+        factors.grassIntakeMaxKgDmPerDay,
+      ).times(animals)
       const nExcreted = animalHours.times(rates.nExcretionG).div(1000)
 
       let activity = byDefaultsYear.get(defaults.year)

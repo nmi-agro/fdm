@@ -205,7 +205,7 @@ describe("calculateGrazingActivity", () => {
     ).toEqual([{ l_id_grazing: "grazing-a", reason: "no_grassland" }])
   })
 
-  it("counts at most 16 hours a day for dairy cows, the day length behind their rates", () => {
+  it("counts at most 16 hours a day for the excretion of dairy cows, the day length behind their rates", () => {
     const [dayAndNight] = calculateGrazingActivity(
       input({ grazings: [{ ...grazingA, l_grazing_hours: 24 }] }),
     ).activity
@@ -213,15 +213,21 @@ describe("calculateGrazingActivity", () => {
       input({ grazings: [{ ...grazingA, l_grazing_hours: 16 }] }),
     ).activity
     expect(dairy.maxHoursPerDay).toBe(16)
-    for (const key of ["grassIntake", "nExcreted", "p2o5Excreted", "volatileSolids"] as const) {
+    for (const key of ["nExcreted", "p2o5Excreted", "volatileSolids"] as const) {
       expect(dayAndNight[key].toNumber()).toBeCloseTo(sixteen[key].toNumber(), 9)
     }
-    // 10 cows × 16 h × 3 days on 2 ha: 12 kg DM grass per cow per day
-    expect(dayAndNight.grassIntake.toNumber()).toBeCloseTo(
-      (10 * 16 * 3 * dairyRates.grassIntakeKgDm) / 2,
-      6,
-    )
-    expect(16 * dairyRates.grassIntakeKgDm).toBeCloseTo(12.0, 1)
+  })
+
+  it("counts 0.75 kg DM grass per hour for dairy cows, at most 14 kg DM a day", () => {
+    const grassIntake = (hours: number) =>
+      calculateGrazingActivity(
+        input({ grazings: [{ ...grazingA, l_grazing_hours: hours }] }),
+      ).activity[0].grassIntake.toNumber()
+    // 10 cows × 3 days on 2 ha
+    expect(grassIntake(16)).toBeCloseTo((10 * 3 * 16 * 0.75) / 2, 9)
+    expect(grassIntake(18)).toBeCloseTo((10 * 3 * 13.5) / 2, 9)
+    expect(grassIntake(20)).toBeCloseTo((10 * 3 * 14) / 2, 9)
+    expect(grassIntake(24)).toBeCloseTo((10 * 3 * 14) / 2, 9)
   })
 
   it("counts up to 24 hours a day for the groups that graze day and night in the WUM", () => {
