@@ -60,7 +60,7 @@ import { clientConfig } from "~/lib/config"
 import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { getGrazingDialogData } from "~/lib/grazing-calendar.server"
-import { farmDayDate, farmTodayKey } from "~/lib/grazing-dates"
+import { farmDayDate, farmTodayKey, toDayKey } from "~/lib/grazing-dates"
 import { handleGrazingEvent } from "~/lib/grazing-events.server"
 import {
   clampToYear,
@@ -85,11 +85,6 @@ export const meta: MetaFunction = () => {
         "Bekijk per dag welke percelen worden beweid, gemaaid of rusten, en leg vast waar je koeien lopen.",
     },
   ]
-}
-
-/** A calendar date as `YYYY-MM-DD`, as the grazing and harvest dates are stored (UTC midnight). */
-function toIsoDate(date: Date): string {
-  return date.toISOString().slice(0, 10)
 }
 
 /**
@@ -172,7 +167,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           h.b_lu_harvest_date
             ? [
                 {
-                  harvestDate: toIsoDate(farmDayDate(h.b_lu_harvest_date)),
+                  harvestDate: toDayKey(farmDayDate(h.b_lu_harvest_date)),
                   yield: h.harvestable?.harvestable_analyses?.[0]?.b_lu_yield ?? null,
                 },
               ]
@@ -185,8 +180,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       l_id_herd: g.l_id_herd,
       l_herd_name: g.l_herd_name ?? "Koppel",
       b_id: g.b_id ?? null,
-      l_grazing_start: toIsoDate(new Date(g.l_grazing_start)),
-      l_grazing_end: g.l_grazing_end ? toIsoDate(new Date(g.l_grazing_end)) : null,
+      l_grazing_start: toDayKey(new Date(g.l_grazing_start)),
+      l_grazing_end: g.l_grazing_end ? toDayKey(new Date(g.l_grazing_end)) : null,
       l_grazing_hours: g.l_grazing_hours ?? null,
       l_grazing_geometry_zone: g.l_grazing_geometry_zone ?? null,
     }))

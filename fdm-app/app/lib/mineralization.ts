@@ -18,6 +18,8 @@ import type {
  */
 import type { HarvestParameters } from "@nmi-agro/fdm-core"
 import type { ShouldRevalidateFunctionArgs } from "react-router"
+import { addDays as addDaysToDate, differenceInCalendarDays, parseISO } from "date-fns"
+import { toDayKey, UTC_DAYS } from "~/lib/grazing-dates"
 
 /**
  * Parameters of a harvest for the harvest class of the main cultivation, with their usual values
@@ -101,7 +103,7 @@ export function getHarvestsTooClose(dates: string[]): string[] {
     const days =
       lastKept === null
         ? Number.POSITIVE_INFINITY
-        : (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${lastKept}T00:00:00Z`)) / 86_400_000
+        : differenceInCalendarDays(parseISO(date, UTC_DAYS), parseISO(lastKept, UTC_DAYS), UTC_DAYS)
     if (days < DYNA_V2_MIN_DAYS_BETWEEN_HARVESTS) {
       tooClose.push(date)
     } else {
@@ -213,9 +215,7 @@ export function formatLongDate(date: string): string {
 
 /** Adds days to a calendar date (`YYYY-MM-DD`). */
 export function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
+  return toDayKey(addDaysToDate(parseISO(date, UTC_DAYS), days, UTC_DAYS))
 }
 
 /** Returns the simulation days within a calendar year. */

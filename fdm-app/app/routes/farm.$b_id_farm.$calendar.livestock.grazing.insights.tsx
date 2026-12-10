@@ -1,6 +1,6 @@
 import { getFarm, getFarms } from "@nmi-agro/fdm-core"
 import { cn } from "cn"
-import { getDaysInMonth } from "date-fns"
+import { differenceInCalendarDays, getDaysInMonth, max } from "date-fns"
 import { ArrowRight, CheckCircle2, FileQuestion } from "lucide-react"
 import {
   data,
@@ -26,6 +26,7 @@ import { getCalendar } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
+import { UTC_DAYS } from "~/lib/grazing-dates"
 import { fetchGrazingInsightsData } from "~/lib/grazing-insights.server"
 import {
   GRAZING_SEASON_FIRST_MONTH,
@@ -79,11 +80,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     // Weidemelk counts every day of the year with enough grazing hours. The target is out of reach
     // once the missing days no longer fit in the days left in the year after today.
     // The same day the figures were calculated for
-    const todayTime = Date.parse(`${insightsData.today.toISOString().slice(0, 10)}T00:00:00.000Z`)
-    const countFrom = Math.max(todayTime, Date.UTC(calendarYear, 0, 0))
+    const countFrom = max([insightsData.today, new Date(Date.UTC(calendarYear, 0, 0))])
     const daysLeft = Math.max(
       0,
-      Math.round((Date.UTC(calendarYear, 11, 31) - countFrom) / 86_400_000),
+      differenceInCalendarDays(new Date(Date.UTC(calendarYear, 11, 31)), countFrom, UTC_DAYS),
     )
     const seasonOver =
       !insightsData.metrics.weidemelk.isMet && -insightsData.metrics.weidemelk.marginDays > daysLeft

@@ -5,6 +5,8 @@
  */
 
 import type { MultiPolygon } from "geojson"
+import { addDays, differenceInCalendarDays, parseISO } from "date-fns"
+import { toDayKey, UTC_DAYS } from "~/lib/grazing-dates"
 
 /** Status of a field on the grazing map. */
 export type GrazingMapStatus = "weiden" | "maaien" | "rust" | "unused" | "disabled"
@@ -52,16 +54,14 @@ export interface FieldGrazingState {
   restDays?: number
 }
 
-const MS_PER_DAY = 86_400_000
-
 /** Number of days from `from` to `to` (both YYYY-MM-DD). */
 export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(to) - Date.parse(from)) / MS_PER_DAY)
+  return differenceInCalendarDays(parseISO(to, UTC_DAYS), parseISO(from, UTC_DAYS), UTC_DAYS)
 }
 
 /** The day `days` days after `day` (YYYY-MM-DD); negative to go back. */
 export function shiftDay(day: string, days: number): string {
-  return new Date(Date.parse(day) + days * MS_PER_DAY).toISOString().slice(0, 10)
+  return toDayKey(addDays(parseISO(day, UTC_DAYS), days, UTC_DAYS))
 }
 
 /** Keeps a day (YYYY-MM-DD) within the calendar year. */
