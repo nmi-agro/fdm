@@ -18,7 +18,6 @@ function activity(
     nExcreted: new Decimal(nExcreted),
     p2o5Excreted: new Decimal(0),
     tan: new Decimal(0),
-    volatileSolids: new Decimal(0),
   }
 }
 
@@ -34,14 +33,14 @@ describe("calculateNitrogenSupplyByGrazing", () => {
     ])
   })
 
-  it("applies the N working coefficient of the animal group with effective nitrogen", () => {
+  it("applies the N working coefficient of pasture manure with effective nitrogen", () => {
     const supply = calculateNitrogenSupplyByGrazing(grazingActivity, true)
-    // Cattle 0,6 and sheep 0,4
+    // 0,15 for every animal group
     expect(supply.grazings.map((g) => [g.id, g.value.toNumber()])).toEqual([
-      ["g-cows", 60],
-      ["g-sheep", 20],
+      ["g-cows", 15],
+      ["g-sheep", 7.5],
     ])
-    expect(supply.total.toNumber()).toBe(80)
+    expect(supply.total.toNumber()).toBe(22.5)
   })
 
   it("has no supply without grazing", () => {

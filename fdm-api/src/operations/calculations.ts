@@ -217,7 +217,7 @@ const NitrogenSupplyFieldSchema = z.object({
     .object({ total: nitrogenTotal("Nitrogen released by mineralisation of soil organic matter") })
     .describe("Nitrogen released by mineralisation of soil organic matter."),
   grazing: nitrogenGrazingTerm(
-    "Nitrogen excreted in urine and dung by grazing animals on the field; with `effective_nitrogen=true` multiplied by the N working coefficient of the matching manure of the animal group (0.6 for cattle, 0.4 for sheep and horses)",
+    "Nitrogen excreted in urine and dung by grazing animals on the field; with `effective_nitrogen=true` multiplied by the N working coefficient of pasture manure (0.15 for all animal groups)",
     "positive",
   ),
 })
