@@ -79,7 +79,7 @@ Met **Ja** of **Nee** bij "Is dit bemestingsplan van Gerrit behulpzaam?" help je
 
 ## Het plan toepassen {#toepassen}
 
-Tevreden? Klik op **Plan definitief maken en toepassen**. Gerrit zet de bemestingen dan in je bedrijf, en je gaat naar het [bouwplan](/manual/bouwplan).
+Tevreden? Klik op **Plan definitief maken en toepassen**. Gerrit zet de bemestingen dan in je bedrijf, en je gaat naar het [bouwplan](/manual/bouwplan). Heb je Gerrit geopend vanuit [Plan volgend seizoen](/manual/plan-volgend-seizoen#bemesting), dan kom je terug in de stap **Bemesting**.
 
 > Let op: toepassen vervangt _alle_ bemestingen van dat jaar op _alle_ percelen van het bedrijf door het voorstel van Gerrit, ook op percelen die niet in het plan staan. Er volgt geen extra bevestiging. Heb je al bemestingen ingevoerd die je wilt houden? Kijk het voorstel dan extra goed na, of voer die bemestingen daarna opnieuw in.
 

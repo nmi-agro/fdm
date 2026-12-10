@@ -48,11 +48,17 @@ A kind of crop from the catalogue, such as winter wheat or grassland.
 The growing of one crop on one field, from sowing or planting until it ends.
 _Avoid_: land use, crop (for one occurrence)
 
+**Main crop** (_Hoofdteelt_):
+The cultivation that is on a field for the longest time between 15 May and 15 July of a year; it determines the norms of that field for the year.
+
+**Catch crop** (_Vanggewas_, together with green manures shown as _Vanggewas/groenbemester_):
+A cultivation sown after the main crop to take up the nitrogen left in the soil, from the statutory list of catch crops or the catch crop category of the catalogue. On sand and loess, a late or missing catch crop reduces the nitrogen norm of the next year.
+
 **Crop residues** (_Gewasresten_):
 The remains of a cultivation that are left on the field after it ends.
 
-**Crop rotation** (_Bouwplan_):
-The overview of which crops a farm grows on which fields.
+**Crop rotation** (_Bouwplan_; on a single field over the years shown as _Rotatie_):
+The overview of which crops a farm grows on which fields. Over the years, it is also the order in which main crops follow each other on a field, such as potato, wheat, beet, after which the order repeats.
 
 **Catalogue**:
 A standard reference list of crops, fertilizers or measures with their properties, that farms choose from.
@@ -115,6 +121,9 @@ How much of a norm the fertilizer applications use.
 
 **Fertilizer plan** (_Bemestingsplan_):
 A farm's plan of fertilizer applications for a year.
+
+**Season plan** (_Plan volgend seizoen_):
+The fields, main crops, catch crops, measures, fertilizer applications and expected harvests of a farm for a coming year, proposed from earlier years and recorded as ordinary records. There is no separate draft.
 
 ### Calculated results
 

@@ -115,3 +115,51 @@ export function toFdmDateString(date: Date): string {
   const { year, month, day } = getZonedParts(date)
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
 }
+
+/**
+ * Returns the calendar year of a moment in Europe/Amsterdam.
+ *
+ * @param date - The moment.
+ * @returns The calendar year in Europe/Amsterdam.
+ *
+ * @example
+ * ```ts
+ * getYearInFdmTimeZone(new Date("2026-12-31T23:30:00Z")) // 2027
+ * ```
+ */
+export function getYearInFdmTimeZone(date: Date): number {
+  return getZonedParts(date).year
+}
+
+/**
+ * Moves a moment to the same calendar date and time of day in another year, in Europe/Amsterdam.
+ * 29 February becomes 28 February in a year that is not a leap year.
+ *
+ * @param date - The moment to move.
+ * @param year - The year to move it to.
+ * @returns The moment in the given year.
+ *
+ * @example
+ * ```ts
+ * shiftDateToYear(new Date("2026-03-15T09:30:00Z"), 2027) // 2027-03-15T09:30:00.000Z
+ * ```
+ */
+export function shiftDateToYear(date: Date, year: number): Date {
+  const { month, day, hour, minute, second } = getZonedParts(date)
+  const isLeapYear = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+  const targetDay = month === 2 && day === 29 && !isLeapYear ? 28 : day
+  // The wall-clock time as if it were UTC, then corrected for the offset of Europe/Amsterdam
+  // at that moment (applied twice, as in startOfDayInFdmTimeZone, for days with a DST change)
+  const wallClock = Date.UTC(
+    year,
+    month - 1,
+    targetDay,
+    hour,
+    minute,
+    second,
+    date.getUTCMilliseconds(),
+  )
+  let result = wallClock - getZoneOffset(new Date(wallClock))
+  result = wallClock - getZoneOffset(new Date(result))
+  return new Date(result)
+}

@@ -1,5 +1,53 @@
 import { describe, expect, it } from "vitest"
-import { adjustEndDateAtYearStart, startOfDayInFdmTimeZone, toFdmDateString } from "./date"
+import {
+  adjustEndDateAtYearStart,
+  getYearInFdmTimeZone,
+  shiftDateToYear,
+  startOfDayInFdmTimeZone,
+  toFdmDateString,
+} from "./date"
+
+describe("getYearInFdmTimeZone", () => {
+  it("should return the year in Europe/Amsterdam around the turn of the year", () => {
+    expect(getYearInFdmTimeZone(new Date("2026-12-31T23:30:00Z"))).toBe(2027)
+    expect(getYearInFdmTimeZone(new Date("2026-12-31T22:30:00Z"))).toBe(2026)
+  })
+})
+
+describe("shiftDateToYear", () => {
+  it("should keep the calendar date and time of day", () => {
+    expect(shiftDateToYear(new Date("2026-03-15T09:30:00Z"), 2027).toISOString()).toBe(
+      "2027-03-15T09:30:00.000Z",
+    )
+  })
+
+  it("should keep the start of the day in Europe/Amsterdam", () => {
+    // 1 January starts at 23:00 UTC the day before
+    expect(shiftDateToYear(startOfDayInFdmTimeZone(2026, 1, 1), 2027).toISOString()).toBe(
+      "2026-12-31T23:00:00.000Z",
+    )
+  })
+
+  it("should keep the wall-clock time across a DST difference", () => {
+    // Summer time starts on 29 March 2026 and on 28 March 2027, so noon on 28 March is
+    // 11:00 UTC in 2026 and 10:00 UTC in 2027
+    expect(shiftDateToYear(new Date("2026-03-28T11:00:00Z"), 2027).toISOString()).toBe(
+      "2027-03-28T10:00:00.000Z",
+    )
+  })
+
+  it("should move 29 February to 28 February in a year that is not a leap year", () => {
+    expect(shiftDateToYear(startOfDayInFdmTimeZone(2028, 2, 29), 2029).getTime()).toBe(
+      startOfDayInFdmTimeZone(2029, 2, 28).getTime(),
+    )
+  })
+
+  it("should keep 29 February in a leap year", () => {
+    expect(shiftDateToYear(startOfDayInFdmTimeZone(2028, 2, 29), 2032).getTime()).toBe(
+      startOfDayInFdmTimeZone(2032, 2, 29).getTime(),
+    )
+  })
+})
 
 describe("startOfDayInFdmTimeZone", () => {
   it("should return the start of a winter day in Europe/Amsterdam", () => {

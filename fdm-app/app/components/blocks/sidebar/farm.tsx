@@ -5,6 +5,7 @@ import {
   Bubbles,
   Calendar,
   CalendarDays,
+  CalendarPlus,
   ChartColumn,
   Check,
   ChevronRight,
@@ -387,6 +388,24 @@ export function SidebarFarm({
                 </Tooltip>
               </SidebarMenuItem>
             )}
+            {/* Opens the wizard in the year the farm can plan; no prefetch, its loader calculates */}
+            {isFarmSelected ? (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={
+                    location.pathname.includes(`/farm/${farmId}/`) &&
+                    location.pathname.includes("/plan-next")
+                  }
+                  tooltip="Plan volgend seizoen"
+                  render={
+                    <NavLink to={`/farm/${farmId}/plan-next`}>
+                      <CalendarPlus />
+                      <span>Plan volgend seizoen</span>
+                    </NavLink>
+                  }
+                />
+              </SidebarMenuItem>
+            ) : null}
             {isFarmSelected ? (
               <SidebarMenuItem>
                 <SidebarMenuButton

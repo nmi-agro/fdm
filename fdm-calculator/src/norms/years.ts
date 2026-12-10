@@ -19,3 +19,16 @@ export type NormsYear = (typeof NORMS_YEARS)[number]
 export function isNormsYear(year: unknown): year is NormsYear {
   return (NORMS_YEARS as readonly unknown[]).includes(year)
 }
+
+/** The years of {@link NORMS_YEARS} whose norms are provisional (the official tables are not yet published). */
+export const PROVISIONAL_NORMS_YEARS: readonly NormsYear[] = ["2027"]
+
+/**
+ * Checks whether the norms of a year are provisional.
+ *
+ * @param year - The year to check.
+ * @returns `true` when `year` is one of {@link PROVISIONAL_NORMS_YEARS}.
+ */
+export function isProvisionalNormsYear(year: unknown): boolean {
+  return (PROVISIONAL_NORMS_YEARS as readonly unknown[]).includes(year)
+}

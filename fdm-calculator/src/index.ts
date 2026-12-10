@@ -244,12 +244,51 @@ export type {
 } from "./norms/filling"
 export { calculateFertilizerApplicationFillingsWithRegion } from "./norms/filling"
 export type { NormsYear } from "./norms/years"
-export { isNormsYear, NORMS_YEARS } from "./norms/years"
+export {
+  isNormsYear,
+  isProvisionalNormsYear,
+  NORMS_YEARS,
+  PROVISIONAL_NORMS_YEARS,
+} from "./norms/years"
 export {
   isFieldInGWGBGebied,
   isFieldInNatura2000Gebied,
 } from "./norms/nl/2025/value/dierlijke-mest-gebruiksnorm"
 export { getRegion, isFieldInNVGebied } from "./norms/nl/2025/value/stikstofgebruiksnorm"
+export { isVanggewas } from "./norms/nl/2025/value/vanggewas-winterteelt"
+export {
+  getFieldStatus,
+  getFollowCrops,
+  getMainCultivationHistory,
+  getSeasonPlanCatchCrops,
+  getSeasonPlanData,
+  getSeasonPlanProposal,
+  groupMeasures,
+  isArable,
+  isCatchCrop,
+  isHarvestExpected,
+  isUnfertilized,
+  SEASON_PLAN_HISTORY_YEARS,
+} from "./season-plan"
+export type {
+  SeasonPlanCatchCropField,
+  SeasonPlanCropRotation,
+  SeasonPlanCultivation,
+  SeasonPlanData,
+  SeasonPlanFertilizerApplication,
+  SeasonPlanFertilizerTemplate,
+  SeasonPlanField,
+  SeasonPlanFieldProposal,
+  SeasonPlanFieldStatus,
+  SeasonPlanFieldType,
+  SeasonPlanHarvest,
+  SeasonPlanHistoryEntry,
+  SeasonPlanMeasure,
+  SeasonPlanMeasureGroups,
+  SeasonPlanProposal,
+  SeasonPlanProposedApplication,
+  SeasonPlanSequenceWarning,
+} from "./season-plan"
 export type { NL2025NormsInput, RegionKey } from "./norms/nl/2025/value/types"
 export type { GebruiksnormResult, NormFilling } from "./norms/nl/types"
 export { getNutrientAdvice, requestNutrientAdvice } from "./nutrient-advice"

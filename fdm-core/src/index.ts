@@ -185,6 +185,8 @@ export type {
 export {
   adjustEndDateAtYearStart,
   FDM_TIME_ZONE,
+  getYearInFdmTimeZone,
+  shiftDateToYear,
   startOfDayInFdmTimeZone,
   toFdmDateString,
 } from "./date"
