@@ -100,8 +100,9 @@ function assertGrazingExtent(
  * rather than stored here.
  * A herd can have several grazings on a day, also on the same field (two zones, or the same zone
  * twice), as long as their hours add up to at most 24 on every calendar day; a grazing without
- * hours counts as 0. Every grazing is on a field that has grassland on every day of the grazing
- * (see {@link assertGrasslandOnGrazingDays}).
+ * hours counts as 0. Every grazing is on a field that has grassland on every day of the grazing:
+ * on each day a cultivation of the field whose catalogue crop rotation is `grass` has started and
+ * not yet ended. That grass need not be the main cultivation.
  *
  * @param fdm - The FDM instance providing connection to the database.
  * @param principal_id - Identifier of the principal recording the grazing action.
@@ -195,7 +196,7 @@ export async function addGrazing(
  *
  * @param fdm - The FDM instance providing connection to the database.
  * @param principal_id - Identifier of the principal recording the grazing actions.
- * @param rows - Array of grazing rows to insert.
+ * @param input - Array of grazing rows to insert.
  */
 export async function addGrazings(
   fdm: FdmType,
