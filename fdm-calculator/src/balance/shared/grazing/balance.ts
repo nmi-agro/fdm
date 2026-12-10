@@ -7,7 +7,9 @@ import type {
   GrazingBalanceHerd,
   GrazingBalanceInfo,
   GrazingBalanceTerm,
+  GrazingBalanceTermNumeric,
 } from "./types"
+import { convertDecimalToNumberRecursive } from "../conversion"
 import { calculateGrazingActivity, DUTCH_DAYS } from "./index"
 
 /** A cultivation of a field, as the balances have it, for the grass content. */
@@ -133,6 +135,29 @@ export function calculateGrazingActivityOfField(
     grazings: grazing.grazings,
     timeFrame,
   })
+}
+
+/**
+ * Decimals of the contribution per grazing in a numeric balance. A grazing of a few days often adds
+ * well below 1 kg per ha, which a whole number would show as 0.
+ */
+export const GRAZING_ITEM_DECIMALS = 1
+
+/**
+ * Converts a grazing term to numbers: the total rounded to a whole number like the other terms of
+ * the balance, the contribution per grazing with {@link GRAZING_ITEM_DECIMALS} decimals.
+ *
+ * @param term - The grazing term.
+ * @returns The numeric grazing term.
+ */
+export function toGrazingTermNumeric(term: GrazingBalanceTerm): GrazingBalanceTermNumeric {
+  return {
+    total: convertDecimalToNumberRecursive(term.total) as number,
+    grazings: term.grazings.map((item) => ({
+      id: item.id,
+      value: convertDecimalToNumberRecursive(item.value, GRAZING_ITEM_DECIMALS) as number,
+    })),
+  }
 }
 
 /**
