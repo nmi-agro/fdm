@@ -10,29 +10,23 @@ import type {
 } from "@nmi-agro/fdm-core"
 import type { Decimal } from "decimal.js"
 import type { FieldGrazingInput } from "../shared/grazing/input"
-import type { GrazingFlagCode, GrazingGrassCheck, GrazingSkipReason } from "../shared/grazing/types"
+import type {
+  GrazingBalanceInfo,
+  GrazingBalanceTerm,
+  GrazingBalanceTermNumeric,
+} from "../shared/grazing/types"
 
 /**
  * A grazing term of the nitrogen balance: the total and the contribution per grazing, in kg N / ha.
  * Supply is positive; removal and emissions are negative, like the other terms.
  */
-export type NitrogenGrazingTerm = {
-  /** The total of all grazings on the field. */
-  total: Decimal
-  /** The contribution per grazing (`id` is the grazing). */
-  grazings: { id: string; value: Decimal }[]
-}
+export type NitrogenGrazingTerm = GrazingBalanceTerm
 
 /**
- * What the grazing terms of a field were calculated without, as reported by the grazing
- * calculation: skipped grazings, missing data, grass-check warnings and the defaults used.
+ * What the grazing terms of a field were calculated without: skipped grazings, grazings without an
+ * N content of the grass, grass-check warnings and the defaults used.
  */
-export type NitrogenGrazingInfo = {
-  incompleteRecords: { l_id_grazing: string; reason: GrazingSkipReason }[]
-  flags: { l_id_grazing: string; b_id: string; code: GrazingFlagCode }[]
-  grassCheckWarnings: GrazingGrassCheck[]
-  defaultsUsed: { years: number[] }
-}
+export type NitrogenGrazingInfo = GrazingBalanceInfo
 
 /**
  * Represents the nitrogen supply derived from various fertilizer applications.
@@ -170,7 +164,8 @@ export type NitrogenSupply = {
   mineralisation: NitrogenSupplyMineralization
   /**
    * The nitrogen excreted by grazing animals on the field (urine and dung). With effective nitrogen,
-   * the working coefficient for manure of grazing animals on a farm with grazing (45 %) is applied.
+   * the agronomic N working coefficient of the matching manure of the animal group is applied (see
+   * `GRAZING_MANURE_COEFFICIENTS_BY_GROUP`: 0,6 for cattle, 0,4 for sheep and horses).
    */
   grazing: NitrogenGrazingTerm
 }
@@ -648,8 +643,8 @@ export type FieldInput = {
   fertilizerApplications: BaseFertilizerApplication[]
   depositionSupply?: NitrogenSupplyDeposition
   /**
-   * The grazings on the field with their herds and the current date, as collected by the input
-   * collection. Leave it out for a field without grazing.
+   * The grazings on the field with their herds, as collected by the input collection. Leave it out
+   * for a field without grazing.
    */
   grazing?: FieldGrazingInput
 }
@@ -725,10 +720,7 @@ export type NitrogenBalanceFieldInput = {
 }
 
 // Numeric version of NitrogenGrazingTerm
-export type NitrogenGrazingTermNumeric = {
-  total: number
-  grazings: { id: string; value: number }[]
-}
+export type NitrogenGrazingTermNumeric = GrazingBalanceTermNumeric
 
 // Numeric version of NitrogenSupplyFertilizers
 export type NitrogenSupplyFertilizersNumeric = {

@@ -61,6 +61,14 @@ export const EF_N2O_OTHER_ORGANIC = 0.004
 export const EF_N2O_CROP_RESIDUES = 0.01
 
 /**
+ * Emission factors for the N excreted by grazing animals on pasture, applied to the gross N excreted
+ * (no deduction of NH₃), by soil (NEMA WOT-283, table 2.7, Velthof & Mosquera, 2011): grassland on
+ * peat 6,0 % and on mineral soils 2,5 %. Peat is `b_soiltype_agr === "veen"`, as for the emission of
+ * applied fertilizers.
+ */
+export const EF_N2O_GRAZING = { peat: 0.06, mineral: 0.025 } as const
+
+/**
  * Yearly emission from the mineralisation of organic soils, in kg N (as N₂O-N) per ha per year
  * (NEMA WOT-283, section 3.4):
  * - peat (`veen`): 233.5 kg N mineralised × 0.02 = 4.67

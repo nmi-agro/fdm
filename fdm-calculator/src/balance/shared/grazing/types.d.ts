@@ -138,3 +138,37 @@ export interface GrazingActivityResult {
     years: number[]
   }
 }
+
+/**
+ * Data that a grazing term of a balance was calculated without.
+ *
+ * - `n_content_missing`, `p_content_missing`: no N or P content of the grass; that removal is 0,
+ *   as for a harvest without N or P content, while the excreta still count.
+ */
+export type GrazingFlagCode = "n_content_missing" | "p_content_missing"
+
+/**
+ * A grazing term in a balance (kg per ha, with the sign of the balance): the total of the field and
+ * the contribution per grazing (`id` is the grazing).
+ */
+export interface GrazingBalanceTerm {
+  total: Decimal
+  grazings: { id: string; value: Decimal }[]
+}
+
+/** Numeric version of {@link GrazingBalanceTerm}. */
+export interface GrazingBalanceTermNumeric {
+  total: number
+  grazings: { id: string; value: number }[]
+}
+
+/**
+ * What the grazing terms of a field in a balance were calculated without: skipped grazings, missing
+ * data that matters for that balance, grass-check warnings and the defaults used.
+ */
+export interface GrazingBalanceInfo {
+  incompleteRecords: { l_id_grazing: string; reason: GrazingSkipReason }[]
+  flags: { l_id_grazing: string; b_id: string; code: GrazingFlagCode }[]
+  grassCheckWarnings: GrazingGrassCheck[]
+  defaultsUsed: { years: number[] }
+}
