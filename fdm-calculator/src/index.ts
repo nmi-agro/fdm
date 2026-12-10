@@ -378,7 +378,7 @@ export {
   GRAZING_DEFAULTS_BY_YEAR,
   GRAZING_FIGURES_BY_YEAR,
   resolveGrazingDefaults,
-  GRAZING_MANURE_COEFFICIENTS_BY_GROUP,
+  PASTURE_MANURE_COEFFICIENTS,
 } from "./balance/shared/grazing/index"
 export type {
   GrazingActivity,
@@ -396,9 +396,9 @@ export type {
   GrazingYearFigures,
   GrazingGrassCheck,
   GrazingGroupFactors,
-  GrazingManureCoefficients,
   GrazingRatesPerHour,
   GrazingSkipReason,
+  PastureManureCoefficients,
 } from "./balance/shared/grazing/index"
 export * from "./livestock-units/index"
 export type { FieldExclusionReason } from "./shared/field-exclusion"
