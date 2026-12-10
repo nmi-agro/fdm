@@ -101,7 +101,7 @@ export {
 } from "./grazing/constants"
 export type { GrazingSystemKey } from "./grazing/constants"
 export {
-  calculateGrazingTerms,
+  calculateGrazingActivity,
   getGrassIntakePerHour,
   getGrazingDefaults,
   getGrazingRatesPerHour,
@@ -111,10 +111,8 @@ export {
   resolveGrazingDefaults,
 } from "./balance/shared/grazing/index"
 export type {
-  GrazingFieldTerms,
-  GrazingTerm,
-  GrazingTermItem,
-  GrazingTermsInput,
-  GrazingTermsResult,
+  GrazingActivity,
+  GrazingActivityInput,
+  GrazingActivityResult,
 } from "./balance/shared/grazing/index"
 export * from "./livestock-units/index"
