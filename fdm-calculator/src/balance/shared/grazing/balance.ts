@@ -65,8 +65,9 @@ function isGrassCultivation(
 
 /**
  * The catalogue N or P₂O₅ content of the grass eaten during a grazing, as for a harvest without its
- * own analysis: the value of the grassland cultivation that applies at the start of the grazing
- * (the latest started one), else the first value of a grassland cultivation of the field.
+ * own analysis. Only grassland cultivations with a value count, chosen by date so that their order
+ * does not matter: the one that applies at the start of the grazing (the latest started one), else
+ * the one that ended last before it, else the one that starts first after it.
  *
  * @param cultivations - The cultivations of the field.
  * @param details - The cultivation details by `b_lu_catalogue`.
@@ -84,23 +85,23 @@ export function selectGrassContent(
   const grass = cultivations
     .filter((c) => isGrassCultivation(c, details))
     .map((c) => ({
-      start: c.b_lu_start ? new Date(c.b_lu_start) : null,
-      end: c.b_lu_end ? new Date(c.b_lu_end) : null,
+      start: c.b_lu_start ? farmDay(new Date(c.b_lu_start)) : Number.NEGATIVE_INFINITY,
+      end: c.b_lu_end ? farmDay(new Date(c.b_lu_end)) : Number.POSITIVE_INFINITY,
       content: details.get(c.b_lu_catalogue)?.[key] ?? null,
     }))
-    .filter((c) => c.content != null)
-  const atStart = grass
-    .filter(
-      (c) =>
-        (c.start == null || farmDay(c.start) <= day) && (c.end == null || day <= farmDay(c.end)),
-    )
-    .sort(
-      (a, b) =>
-        (b.start?.getTime() ?? Number.MIN_SAFE_INTEGER) -
-        (a.start?.getTime() ?? Number.MIN_SAFE_INTEGER),
-    )
+    .filter((c): c is { start: number; end: number; content: number } => c.content != null)
+  const atStart = grass.filter((c) => c.start <= day && day <= c.end)
+  if (atStart.length > 0) return maxBy(atStart, (c) => c.start).content
   // Fallback for a grazing outside the period of every grassland cultivation
-  return atStart[0]?.content ?? grass[0]?.content ?? null
+  const before = grass.filter((c) => c.end < day)
+  if (before.length > 0) return maxBy(before, (c) => c.end).content
+  const after = grass.filter((c) => c.start > day)
+  return after.length > 0 ? maxBy(after, (c) => -c.start).content : null
+}
+
+/** The first item with the highest value of `score`. */
+function maxBy<T>(items: T[], score: (item: T) => number): T {
+  return items.reduce((best, item) => (score(item) > score(best) ? item : best))
 }
 
 /**

@@ -65,7 +65,7 @@ describe("selectGrassContent", () => {
     expect(content).toBe(35)
   })
 
-  it("falls back to the first grassland cultivation with a content", () => {
+  it("skips a grassland cultivation without a content at the start of the grazing", () => {
     const content = selectGrassContent(
       [
         { b_lu_catalogue: "grass-none", b_lu_start: new Date("2025-01-01") },
@@ -76,6 +76,24 @@ describe("selectGrassContent", () => {
       "b_lu_n_harvestable",
     )
     expect(content).toBe(30)
+  })
+
+  it("falls back by date, whatever the order of the cultivations", () => {
+    const earlier = {
+      b_lu_catalogue: "grass-a",
+      b_lu_start: new Date("2019-01-01"),
+      b_lu_end: new Date("2023-12-31"),
+    }
+    const later = { b_lu_catalogue: "grass-b", b_lu_start: new Date("2025-01-01") }
+    const select = (cultivations: (typeof earlier | typeof later)[], start: string) =>
+      selectGrassContent(cultivations, details, new Date(start), "b_lu_n_harvestable")
+    // Between the two: the one that ended last before the grazing
+    expect(select([earlier, later], "2024-05-01")).toBe(30)
+    expect(select([later, earlier], "2024-05-01")).toBe(30)
+    // Before both: the one that starts first after the grazing
+    const first = { ...earlier, b_lu_start: new Date("2020-01-01") }
+    expect(select([later, first], "2018-05-01")).toBe(30)
+    expect(select([first, later], "2018-05-01")).toBe(30)
   })
 
   it("uses the crop rotation of the cultivation before that of the catalogue", () => {

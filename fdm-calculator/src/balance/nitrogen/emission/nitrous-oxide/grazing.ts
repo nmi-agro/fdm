@@ -7,7 +7,7 @@ import { toEmission } from "./conversion"
 /**
  * Calculates the direct nitrous oxide (N₂O) emission from the N excreted by grazing animals on the
  * field: N excreted × the emission factor for urine and dung on pasture (see `EF_N2O_GRAZING`),
- * 0,060 on peat (`veen`) and 0,025 on other soils.
+ * 0.060 on peat (`veen`) and 0.025 on other soils.
  *
  * @param grazingActivity - The grazing activity of the field.
  * @param soilAnalysis - The soil parameters of the field; `b_soiltype_agr` is used.
