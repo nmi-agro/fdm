@@ -85,15 +85,16 @@ When crop residues (stems, leaves) are incorporated into the soil after harvest,
 
 #### 3.1.4. Grazing
 
-The urine and dung of grazing animals add organic matter to the field. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day and _h_ hours on pasture (for the excreta at most 20 a day for dairy cows, as in the [nitrogen balance](./01-nitrogen-balance.md); 24 for the other groups):
+The urine and dung of grazing animals (pasture manure) add organic matter to the field. The balance counts it as the KringloopWijzer does, from the N excreted on pasture. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day and _h_ hours on pasture (for the excreta at most 20 a day for dairy cows, as in the [nitrogen balance](./01-nitrogen-balance.md); 24 for the other groups):
 
 ```text
-EOM (kg EOM) = n * VS excretion per day (kg) * h / 24 * HC
-per ha       = sum / area of the whole field (also when only a zone was grazed)
+N excreted (kg N) = n * h * N excretion per hour / 1000
+EOM (kg EOM)      = N excreted * OS/N * HC
+per ha            = sum / area of the whole field (also when only a zone was grazed)
 ```
 
-- **VS excretion:** the volatile solids excreted per animal per day by animal group (WOT-technical report 283, tables B29.1 for cattle and 6.2 for the other animals), counted for the share of the day on pasture.
-- **Humification coefficient (HC):** the share of the organic matter that remains in the soil after one year, per animal group, as for applied manure: cattle 0.45 (fresh cattle feces, De Wit & Vervuurt, 2023, WPR-OT 1044, table 22), sheep 0.7 (sheep manure, table 22 and the BAAT catalogue) and horses and ponies 0.5 (horse manure, BAAT catalogue). The volatile solids include the organic matter of urine, which is a small part.
+- **N excretion per hour on pasture:** the same rates per animal group as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing).
+- **OS/N and humification coefficient (HC):** 17.8 kg organic matter per kg total N and an HC of 0.70, so about 12 kg EOM per kg N, for all animal groups. These are the values with which the KringloopWijzer counts pasture manure, as slurry of grazing animals (Van Dijk et al., 2024, _Rekenregels van de KringloopWijzer 2024_, WPR-1396, table 6.21 and section 6.5).
 - The animal groups and the selection of grazings are the same as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing); grazing days after the current date count, as future fertilizer applications do. Grazings without hours, or of an animal category without values, are skipped and listed in `grazing.incompleteRecords` of the field. A grazing can only be recorded on days when its field has grassland, so the balance does not check that again.
 - **Grass check:** as in the nitrogen and phosphate balances, `grazing.grassCheckWarnings` lists the grazings whose animals ate more grass than was estimated to be on offer. Such a grazing often has too many animals, too many hours or too small an area, which also overestimates the organic matter from urine and dung.
 - Grass left on the field after grazing is not counted, as it is not after mowing: the grassland cultivations supply their `b_lu_eom` whether the grass is mown or grazed.

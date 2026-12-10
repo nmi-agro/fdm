@@ -1,15 +1,15 @@
 import type { GrazingActivity } from "../../shared/grazing/types"
 import type { NitrogenGrazingTerm } from "../types"
 import { sumGrazingTerm } from "../../shared/grazing/balance"
-import { GRAZING_MANURE_COEFFICIENTS_BY_GROUP } from "../../shared/grazing/constants"
+import { PASTURE_MANURE_COEFFICIENTS } from "../../shared/grazing/constants"
 
 /**
  * Calculates the nitrogen supply by grazing animals: the N they excreted in urine and dung on the
  * field (see `calculateGrazingActivity`).
  *
- * With effective nitrogen, the N excreted is multiplied by the agronomic N working coefficient
- * (`p_n_wc`) of the matching manure of the animal group in the BAAT catalogue (see
- * `GRAZING_MANURE_COEFFICIENTS_BY_GROUP`), as the supply by applied manure is.
+ * With total nitrogen, all N excreted counts. With effective nitrogen, it is multiplied by the
+ * agronomic N working coefficient of pasture manure, 0.15 for all animal groups (see
+ * `PASTURE_MANURE_COEFFICIENTS`), as the supply by applied manure is multiplied by its `p_n_wc`.
  *
  * @param grazingActivity - The grazing activity of the field.
  * @param useEffectiveNitrogen - When `true`, the effective nitrogen is used. Defaults to `false`.
@@ -21,9 +21,7 @@ export function calculateNitrogenSupplyByGrazing(
 ): NitrogenGrazingTerm {
   return sumGrazingTerm(grazingActivity, (activity) =>
     useEffectiveNitrogen
-      ? activity.nExcreted.times(
-          GRAZING_MANURE_COEFFICIENTS_BY_GROUP[activity.group].nWorkingCoefficient,
-        )
+      ? activity.nExcreted.times(PASTURE_MANURE_COEFFICIENTS.nWorkingCoefficient)
       : activity.nExcreted,
   )
 }

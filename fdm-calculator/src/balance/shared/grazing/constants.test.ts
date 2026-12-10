@@ -1,14 +1,13 @@
-import { getFertilizersCatalogue } from "@nmi-agro/fdm-data"
 import { describe, expect, it } from "vitest"
 import { NL_RVO_CATEGORIES } from "../../../livestock-units/nl-rvo/categories"
 import {
   GRAZING_ANIMAL_GROUP_BY_CATEGORY,
   GRAZING_DEFAULTS_BY_YEAR,
   GRAZING_FIGURES_BY_YEAR,
-  GRAZING_MANURE_COEFFICIENTS_BY_GROUP,
   getGrazingDefaults,
   getGrazingRatesPerHour,
   grassIntakePerDay,
+  PASTURE_MANURE_COEFFICIENTS,
   resolveGrazingDefaults,
 } from "./constants"
 
@@ -113,23 +112,18 @@ describe("GRAZING_ANIMAL_GROUP_BY_CATEGORY", () => {
   })
 })
 
-describe("GRAZING_MANURE_COEFFICIENTS_BY_GROUP", () => {
-  it("uses the N working coefficient of the BAAT product of each group, as for applied manure", async () => {
-    const catalogue = await getFertilizersCatalogue("baat")
-    for (const coefficients of Object.values(GRAZING_MANURE_COEFFICIENTS_BY_GROUP)) {
-      const product = catalogue.find((p) => p.p_id_catalogue === coefficients.p_id_catalogue)
-      expect(product?.p_n_wc).toBe(coefficients.nWorkingCoefficient)
-    }
+describe("PASTURE_MANURE_COEFFICIENTS", () => {
+  it("uses the N working coefficient of pasture manure on the N yield (PPO 337)", () => {
+    expect(PASTURE_MANURE_COEFFICIENTS.nWorkingCoefficient).toBe(0.15)
   })
 
-  it("uses the humification coefficient of the catalogue for sheep and horses, of feces for cattle", async () => {
-    const catalogue = await getFertilizersCatalogue("baat")
-    const hc = (id: string) => catalogue.find((p) => p.p_id_catalogue === id)?.p_hc
-    expect(GRAZING_MANURE_COEFFICIENTS_BY_GROUP.sheep.humificationCoefficient).toBe(hc("BAAT053"))
-    expect(GRAZING_MANURE_COEFFICIENTS_BY_GROUP.horse.humificationCoefficient).toBe(hc("BAAT045"))
-    expect(GRAZING_MANURE_COEFFICIENTS_BY_GROUP.pony.humificationCoefficient).toBe(hc("BAAT045"))
-    // Cattle: fresh feces (WPR-OT 1044 table 22), not the slurry value of the catalogue
-    expect(GRAZING_MANURE_COEFFICIENTS_BY_GROUP.dairy_cow.humificationCoefficient).toBe(0.45)
+  it("gives about 12 kg effective organic matter per kg N, as the KringloopWijzer (WPR-1396 table 6.21)", () => {
+    expect(PASTURE_MANURE_COEFFICIENTS.organicMatterPerN).toBe(17.8)
+    expect(PASTURE_MANURE_COEFFICIENTS.humificationCoefficient).toBe(0.7)
+    expect(
+      PASTURE_MANURE_COEFFICIENTS.organicMatterPerN *
+        PASTURE_MANURE_COEFFICIENTS.humificationCoefficient,
+    ).toBeCloseTo(12, 0)
   })
 })
 

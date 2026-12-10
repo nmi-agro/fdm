@@ -254,9 +254,9 @@ describe("calculateNitrogenBalanceField with grazing", () => {
     expect(result.supply.grazing.total).toBe(Math.round(perGrazing * 3))
   })
 
-  it("applies the agronomic working coefficient of cattle slurry to the supply with effective nitrogen", () => {
+  it("applies the agronomic working coefficient of pasture manure to the supply with effective nitrogen", () => {
     const result = calculateNitrogenBalanceField({ ...withGrazing, useEffectiveNitrogen: true })
-    expect(result.supply.grazing.total).toBe(Math.round(nExcreted * 0.6))
+    expect(result.supply.grazing.total).toBe(Math.round(nExcreted * 0.15))
     // The nitrate leaching still uses the total nitrogen of the excreta
     const totalNitrogen = calculateNitrogenBalanceField(withGrazing)
     expect(result.emission.nitrate.total).toBe(totalNitrogen.emission.nitrate.total)

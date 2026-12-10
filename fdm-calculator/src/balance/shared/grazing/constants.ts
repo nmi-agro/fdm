@@ -12,12 +12,13 @@
  * - Van Bruggen, C. & M. Gosseling (2019). Dierlijke mest en mineralen 1990–2018. CBS, annexes B5.7,
  *   B5.10, B5.22, B6.2 and B8.2.
  * - Van der Most, M. et al. (2025). Emissies naar lucht uit de landbouw berekend met NEMA voor
- *   1990-2023. WOT-technical report 283 (section 2.3, section 2.12, tables 2.6, 2.7, B3.4, B29.1,
- *   6.2), the same report as the N₂O factors of the nitrogen balance.
- * - De Wit, D. & W. Vervuurt (2023). Effect wijzigingen HC-waarde, C/N-org-ratio en OS-gehalte van
- *   verschillende veelgebruikte mestsoorten. WPR-OT 1044, table 22 (humification coefficients).
- * - The BAAT fertilizer catalogue of fdm-data (N working coefficient and humification coefficient
- *   of the manure of each animal group), as used for applied manure in the balances.
+ *   1990-2023. WOT-technical report 283 (section 2.3, section 2.12, tables 2.6, 2.7 and B3.4), the
+ *   same report as the N₂O factors of the nitrogen balance.
+ * - Van Dijk, W. et al. (2004). Onderbouwing N-werkingscoëfficiënt organische mest. PPO report 337,
+ *   chapter 5 (N working coefficient of pasture manure).
+ * - Van Dijk, W. et al. (2024). Rekenregels van de KringloopWijzer 2024. WPR-1396, sections 2.2.9,
+ *   2.2.12, 2.2.15 and 3.2.3.1 (grass intake and hours of dairy cows) and table 6.21 (organic
+ *   matter of pasture manure).
  */
 
 /**
@@ -95,8 +96,6 @@ export interface GrazingGroupFactors {
   grassIntakeMaxKgDmPerDay: number
   /** Share of the N excreted on pasture that is total ammoniacal nitrogen (TAN), as a fraction. */
   tanShare: number
-  /** Volatile solids (excreted organic matter) per animal per day (kg). */
-  vsKgPerDay: number
   /**
    * Most hours on pasture that count on one day for the excretion. Recorded hours above it count
    * as this value. For dairy cows the 20 hours of unlimited grazing in the KringloopWijzer, the
@@ -235,7 +234,7 @@ function grassIntakeDayAndNight(grassIntakeKgDm: number, grazingDays: number): G
  *   other groups from Van Bruggen & Gosseling 2019 (B5.7, B5.10, B5.22, B6.2, B8.2), whose feed
  *   quantities CBS still uses (CBS 2025 annex 1 lists no changes for these groups), over 24 h per
  *   grazing day.
- * - TAN share: WOT 283 table B3.4 (2023). Volatile solids: WOT 283 tables B29.1 and 6.2.
+ * - TAN share: WOT 283 table B3.4 (2023).
  * - NH₃ emission factor: WOT 283 table 2.6 (4.0 % of TAN, 2021–2023).
  * - Most hours per day for the excretion: dairy cows 20 h, the longest unlimited grazing in the
  *   KringloopWijzer (WPR-1396, sections 2.2.9 and 3.2.3.1), as for their grass intake; the other
@@ -250,7 +249,6 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         p2o5OnPastureKg: 4.3,
         ...DAIRY_GRASS_INTAKE,
         tanShare: 0.55,
-        vsKgPerDay: 4.75,
         maxHoursPerDay: DAIRY_MAX_HOURS_PER_DAY,
       },
       young_stock_lt1: {
@@ -259,7 +257,6 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         p2o5OnPastureKg: 0.8,
         ...grassIntakeDayAndNight(114, 30),
         tanShare: 0.6,
-        vsKgPerDay: 0.96,
         maxHoursPerDay: 24,
       },
       young_stock_ge1: {
@@ -269,7 +266,6 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         // The grass intake of Van Bruggen & Gosseling 2019 (B5.10) belongs to 85 grazing days
         ...grassIntakeDayAndNight(700, 85),
         tanShare: 0.62,
-        vsKgPerDay: 2.0,
         maxHoursPerDay: 24,
       },
       suckler_cow: {
@@ -278,7 +274,6 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         p2o5OnPastureKg: 14.7,
         ...grassIntakeDayAndNight(1991, 200),
         tanShare: 0.63,
-        vsKgPerDay: 2.35,
         maxHoursPerDay: 24,
       },
       sheep: {
@@ -287,7 +282,6 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         p2o5OnPastureKg: 3.9,
         ...grassIntakeDayAndNight(550, 330),
         tanShare: 0.75,
-        vsKgPerDay: 0.4,
         maxHoursPerDay: 24,
       },
       horse: {
@@ -296,7 +290,6 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         p2o5OnPastureKg: 13.1,
         ...grassIntakeDayAndNight(1091, 0.5 * 365),
         tanShare: 0.71,
-        vsKgPerDay: 2.13,
         maxHoursPerDay: 24,
       },
       pony: {
@@ -305,7 +298,6 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         p2o5OnPastureKg: 6.9,
         ...grassIntakeDayAndNight(553, 0.6 * 365),
         tanShare: 0.72,
-        vsKgPerDay: 0.94,
         maxHoursPerDay: 24,
       },
     },
@@ -353,7 +345,6 @@ export function resolveGrazingDefaults(
         factors.grassIntakeKgDmPerHour != null &&
         factors.grassIntakeMaxKgDmPerDay != null &&
         factors.tanShare != null &&
-        factors.vsKgPerDay != null &&
         factors.maxHoursPerDay != null
       )) {
         throw new Error(`Grazing defaults of ${year} miss factors of ${group}`)
@@ -435,62 +426,42 @@ export function getGrazingRatesPerHour(factors: GrazingGroupFactors): GrazingRat
 }
 
 /**
- * Coefficients of the manure of one group of grazing animals, taken from the values that FDM uses
- * for applied manure, so that excreta on pasture and applied manure of the same animals are treated
- * alike.
+ * Coefficients of pasture manure: the urine and dung that grazing animals drop on the field. It is
+ * a manure type of its own, with other coefficients than the same animals' manure from storage.
  */
-export interface GrazingManureCoefficients {
+export interface PastureManureCoefficients {
   /**
-   * The BAAT catalogue product (`p_id_catalogue`) of the manure of the group, the source of
-   * `nWorkingCoefficient`.
-   */
-  p_id_catalogue: string
-  /**
-   * Agronomic N working coefficient (`p_n_wc` of the catalogue product), used for the grazing supply
-   * in the balance with effective nitrogen, as `p_n_wc` is for applied manure.
+   * Agronomic N working coefficient: the share of the total N in pasture manure that saves
+   * fertilizer N. Used for the grazing supply in the balance with effective nitrogen, as `p_n_wc` is
+   * for applied manure. Not the legal working coefficient of the norms.
    */
   nWorkingCoefficient: number
+  /** Organic matter in pasture manure per kg total N (kg organic matter / kg N). */
+  organicMatterPerN: number
   /**
-   * Humification coefficient: the share of the excreted organic matter (volatile solids) that is
-   * left as effective organic matter after one year.
+   * Humification coefficient: the share of the organic matter that is left as effective organic
+   * matter after one year.
    */
   humificationCoefficient: number
 }
 
 /**
- * Manure coefficients per group of grazing animals.
+ * Coefficients of pasture manure, the same for all groups of grazing animals.
  *
- * - N working coefficient: `p_n_wc` of the BAAT product of the group: cattle slurry
- *   (`BAAT050`, 0.6), sheep manure (`BAAT053`, 0.4), horse manure (`BAAT045`, 0.4). There is no
- *   product for urine and dung on pasture; slurry is the mix of the two. The legal coefficients of
- *   RVO table 9 are for the norms only and are not used in the balance.
- * - Humification coefficient: all cattle groups (dairy cows, young stock, suckler cows) 0.45 (fresh
- *   cattle feces, WPR-OT 1044 table 22, the only value there for excreta that are not stored; not
- *   the 0.57 of stored slurry, `p_hc` of `BAAT050`); sheep 0.7 (sheep manure, WPR-OT 1044 table 22
- *   and `p_hc` of `BAAT053`); horses, ponies and donkeys 0.5 (`p_hc` of horse manure, `BAAT045`;
- *   WPR-OT 1044 gives no value for horses). Applied to the volatile solids of urine and dung
- *   together; the organic matter in urine is a small part.
+ * - N working coefficient 0.15: the working of pasture manure on the N yield of grassland at usual
+ *   N rates, about 14–15 % (Van Dijk et al., 2004, *Onderbouwing N-werkingscoëfficiënt organische
+ *   mest*, PPO report 337, chapter 5 and section 7.2). On the dry-matter yield the working is about
+ *   0 %: urine and dung fall on patches that get more N than the grass can use. The values are for
+ *   dairy cattle; for the other groups no values are known, so they get the same coefficient. The
+ *   legal working coefficients of RVO table 9 are for the norms only and are not used in the
+ *   balance.
+ * - Organic matter: as the KringloopWijzer counts pasture manure, as slurry of grazing animals,
+ *   with 17.8 kg organic matter per kg total N and a humification coefficient of 0.70, about 12 kg
+ *   effective organic matter per kg N (Van Dijk et al., 2024, *Rekenregels van de KringloopWijzer
+ *   2024*, WPR-1396, table 6.21 and section 6.5).
  */
-export const GRAZING_MANURE_COEFFICIENTS_BY_GROUP: Readonly<
-  Record<GrazingAnimalGroup, GrazingManureCoefficients>
-> = {
-  dairy_cow: { p_id_catalogue: "BAAT050", nWorkingCoefficient: 0.6, humificationCoefficient: 0.45 },
-  young_stock_lt1: {
-    p_id_catalogue: "BAAT050",
-    nWorkingCoefficient: 0.6,
-    humificationCoefficient: 0.45,
-  },
-  young_stock_ge1: {
-    p_id_catalogue: "BAAT050",
-    nWorkingCoefficient: 0.6,
-    humificationCoefficient: 0.45,
-  },
-  suckler_cow: {
-    p_id_catalogue: "BAAT050",
-    nWorkingCoefficient: 0.6,
-    humificationCoefficient: 0.45,
-  },
-  sheep: { p_id_catalogue: "BAAT053", nWorkingCoefficient: 0.4, humificationCoefficient: 0.7 },
-  horse: { p_id_catalogue: "BAAT045", nWorkingCoefficient: 0.4, humificationCoefficient: 0.5 },
-  pony: { p_id_catalogue: "BAAT045", nWorkingCoefficient: 0.4, humificationCoefficient: 0.5 },
+export const PASTURE_MANURE_COEFFICIENTS: Readonly<PastureManureCoefficients> = {
+  nWorkingCoefficient: 0.15,
+  organicMatterPerN: 17.8,
+  humificationCoefficient: 0.7,
 }

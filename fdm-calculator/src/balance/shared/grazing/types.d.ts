@@ -93,8 +93,6 @@ export interface GrazingActivity {
   p2o5Excreted: Decimal
   /** Total ammoniacal nitrogen (TAN) excreted (kg N/ha). */
   tan: Decimal
-  /** Volatile solids (excreted organic matter) in urine and dung (kg/ha). */
-  volatileSolids: Decimal
 }
 
 /**

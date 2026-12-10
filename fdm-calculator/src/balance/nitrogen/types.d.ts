@@ -164,8 +164,8 @@ export type NitrogenSupply = {
   mineralisation: NitrogenSupplyMineralization
   /**
    * The nitrogen excreted by grazing animals on the field (urine and dung). With effective nitrogen,
-   * the agronomic N working coefficient of the matching manure of the animal group is applied (see
-   * `GRAZING_MANURE_COEFFICIENTS_BY_GROUP`: 0.6 for cattle, 0.4 for sheep and horses).
+   * the agronomic N working coefficient of pasture manure is applied, 0.15 for all animal groups
+   * (see `PASTURE_MANURE_COEFFICIENTS`).
    */
   grazing: NitrogenGrazingTerm
 }
