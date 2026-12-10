@@ -314,7 +314,7 @@ The indirect N₂O emission (formed outside the field from the ammonia volatilis
 
 ### 3.4. Grazing
 
-Grazing animals eat grass on the field and drop urine and dung on it. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day, _H_ the recorded hours on pasture per day and _h_ those hours up to 16 for dairy cows and 24 for the other animal groups (see below):
+Grazing animals eat grass on the field and drop urine and dung on it. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day, _H_ the recorded hours on pasture per day and _h_ those hours up to 20 for dairy cows and 24 for the other animal groups (see below):
 
 ```text
 N supply (kg N)     = n * h * N excretion per hour / 1000
