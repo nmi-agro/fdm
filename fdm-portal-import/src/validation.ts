@@ -29,7 +29,11 @@ export async function parseResponseBody<T>(schema: z.ZodType<T>, response: Respo
   let parsedBody: unknown
   try {
     parsedBody = await response.json()
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+      // This can happen if the body had started arriving and then the request was aborted.
+      throw err
+    }
     // No cause: the parser error can quote part of the response body.
     throw new InvalidBackendResponseError()
   }

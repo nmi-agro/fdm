@@ -102,15 +102,10 @@ describe("isPortalImportConfigured", () => {
 
 describe("portal-import feature flag", () => {
   it("refuses lookup and import when the flag is off, but still claims an imported farm", async () => {
-    for (const off of [false, undefined]) {
-      setFlag(off)
-      expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toMatchObject({ result: "error" })
-      expect(await importLegacyFarmOfUser(fdm, principal_id)).toMatchObject({ result: "error" })
-    }
-    vi.mocked(PostHogClient).mockReturnValue(null)
-    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toMatchObject({ result: "error" })
-
     setFlag(false)
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toMatchObject({ result: "error" })
+    expect(await importLegacyFarmOfUser(fdm, principal_id)).toMatchObject({ result: "error" })
+
     vi.mocked(service.runImportSteps).mockResolvedValue({
       results: [],
       b_id_farms: ["farm-1"],
@@ -121,6 +116,19 @@ describe("portal-import feature flag", () => {
     expect(service.claimLegacyFarmOfUser).toHaveBeenCalledWith(fdm, principal_id, "farm-1", {
       signal: expect.any(AbortSignal),
     })
+  })
+
+  it("allows lookup and import without PostHog or when the flag is not set", async () => {
+    vi.mocked(service.lookupLegacyFarmOfUser).mockResolvedValue({ result: "none" } as never)
+    vi.mocked(service.importLegacyFarmOfUser).mockResolvedValue({} as never)
+
+    setFlag(undefined)
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({ result: "none" })
+    expect(await importLegacyFarmOfUser(fdm, principal_id)).toMatchObject({ result: "success" })
+
+    vi.mocked(PostHogClient).mockReturnValue(null)
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({ result: "none" })
+    expect(await importLegacyFarmOfUser(fdm, principal_id)).toMatchObject({ result: "success" })
   })
 })
 
@@ -503,7 +511,7 @@ describe("autofixImportFarmSteps", () => {
       "addFarm:farm1",
       "addField:f1",
       "addCultivation:lu1",
-      "addFertilizerApplication:f1",
+      "addFertilizerApplicationInKgHa:f1",
       "addSoilAnalysis:f1",
     ])
   })

@@ -33,8 +33,9 @@ export function assertPortalImportConfigured() {
 const NOT_ENABLED_MESSAGE = "Het importeren uit NMI Portal is voor uw account nog niet beschikbaar."
 
 /**
- * Whether the PostHog feature flag {@link PORTAL_IMPORT_FLAG} is on for the user. Without PostHog,
- * or when the flag can't be evaluated, it is off, like the entry points in the app.
+ * Whether the PostHog feature flag {@link PORTAL_IMPORT_FLAG} allows the import for the user. Without
+ * PostHog, or when the flag is not set, it is on, like the entry points in the app. When PostHog
+ * throws while evaluating the flag, the error is reported and it is off.
  *
  * @param principal_id ID of the user, which is also their PostHog distinct ID.
  */
