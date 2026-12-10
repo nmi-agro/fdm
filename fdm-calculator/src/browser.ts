@@ -105,7 +105,6 @@ export {
 export type { GrazingSystemKey } from "./grazing/constants"
 export {
   calculateGrazingActivity,
-  getGrassIntakePerHour,
   grassIntakePerDay,
   getGrazingDefaults,
   getGrazingRatesPerHour,

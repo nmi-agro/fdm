@@ -406,11 +406,6 @@ export function grassIntakePerDay(factors: GrassIntakeFactors, hours: number): n
  * Rates of one group of grazing animals per hour on pasture.
  */
 export interface GrazingRatesPerHour {
-  /**
-   * Fresh grass eaten (kg DM per animal per further hour on pasture, after the first hours; see
-   * {@link grassIntakePerDay}).
-   */
-  grassIntakeKgDm: number
   /** N excreted (g N per animal per hour on pasture). */
   nExcretionG: number
   /** P₂O₅ excreted (g P₂O₅ per animal per hour on pasture). */
@@ -418,36 +413,17 @@ export interface GrazingRatesPerHour {
 }
 
 /**
- * Converts the yearly WUM factors of a group into rates per hour on pasture. The grass eaten per
- * day follows {@link grassIntakePerDay}.
+ * Converts the yearly WUM excretion of a group into rates per hour on pasture. The grass eaten per
+ * day has its own rule, {@link grassIntakePerDay}.
  *
  * @param factors - The WUM factors of the group.
  * @returns The rates per animal per hour on pasture.
  */
 export function getGrazingRatesPerHour(factors: GrazingGroupFactors): GrazingRatesPerHour {
   return {
-    grassIntakeKgDm: factors.grassIntakeKgDmPerHour,
     nExcretionG: (factors.nOnPastureKg * 1000) / factors.hoursOnPasture,
     p2o5ExcretionG: (factors.p2o5OnPastureKg * 1000) / factors.hoursOnPasture,
   }
-}
-
-/**
- * Fresh grass eaten per animal per further hour on pasture (kg DM), after the first hours of the
- * day, of a group in a year, from the defaults of that year (see {@link getGrazingDefaults} and
- * {@link grassIntakePerDay}). The grazing planner uses the intake of dairy cows, as the balances do,
- * so that both give the same intake for the same grazing hours. The choice and the range of the rate in other sources are described at
- * `GRASS_INTAKE_KG_DM_PER_HOUR` of the planner.
- *
- * @param year - The year.
- * @param group - The group of grazing animals; dairy cows by default.
- * @returns The grass intake (kg DM per animal per hour on pasture).
- */
-export function getGrassIntakePerHour(
-  year: number,
-  group: GrazingAnimalGroup = "dairy_cow",
-): number {
-  return getGrazingRatesPerHour(getGrazingDefaults(year).groups[group]).grassIntakeKgDm
 }
 
 /**
