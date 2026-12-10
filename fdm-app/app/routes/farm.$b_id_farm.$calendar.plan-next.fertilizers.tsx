@@ -1,15 +1,14 @@
-import { type FarmNutrientAdviceRow, startFarmNutrientAdviceRows } from "@nmi-agro/fdm-calculator"
+import { getSeasonPlanProposal } from "@nmi-agro/fdm-calculator"
 import {
   checkPermission,
-  copyFertilizerApplications,
   getFertilizerApplicationsForFarm,
   getFields,
-  getSeasonPlanProposal,
-  startOfDayInFdmTimeZone,
   toFdmDateString,
 } from "@nmi-agro/fdm-core"
+import { Suspense } from "react"
 import {
   type ActionFunctionArgs,
+  Await,
   data,
   Form,
   type LoaderFunctionArgs,
@@ -19,18 +18,38 @@ import {
   useNavigation,
 } from "react-router"
 import { dataWithError, redirectWithSuccess } from "remix-toast"
-import { PlanNextNormsCard } from "~/components/blocks/plan-next/norms-card"
+import { PlanNextNorms } from "~/components/blocks/plan-next/season-norms"
 import { PlanNextStepFooter } from "~/components/blocks/plan-next/step-footer"
-import { getPlanNextPath, getPlanNextStep } from "~/components/blocks/plan-next/steps"
+import {
+  getPlanNextHandle,
+  getPlanNextMeta,
+  getPlanNextPath,
+  getPlanNextStep,
+} from "~/components/blocks/plan-next/steps"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { Checkbox } from "~/components/ui/checkbox"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
-import { getNmiApiKey } from "~/integrations/nmi.server"
 import { getSession } from "~/lib/auth.server"
-import { handleActionError, handleLoaderError } from "~/lib/error"
+import { getTimeframeForYears } from "~/lib/calendar"
+import { handleActionError, handleLoaderError, reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
-import { getCandidatePlanYears, getPlanNormsSummary, parsePlanYear } from "~/lib/season-plan.server"
+import { formatBalanceValue } from "~/lib/format"
+import { formatLongDate } from "~/lib/mineralization"
+import { startFarmNutrientAdviceRows } from "~/lib/nutrient-advice.server"
+import {
+  copyFertilizerApplicationsToYear,
+  getPlanYear,
+  getProvisionalNormsBase,
+  getSeasonPlanNorms,
+} from "~/lib/season-plan.server"
+
+export const handle = getPlanNextHandle("fertilizers")
+
+export const meta = () => getPlanNextMeta("fertilizers")
+
+/** Number of earlier years whose fertilizer applications can be copied. */
+const COPY_HISTORY_YEARS = 6
 
 /** A fertilizer application as shown in the step. */
 type ApplicationItem = {
@@ -58,20 +77,22 @@ type FertilizerRow = {
     sameField: boolean
     applications: ApplicationItem[]
   } | null
-  /** Remaining nutrient advice when there is no template, or `null`. */
-  advice: { N?: number; P?: number; K?: number } | null
-  adviceError: boolean
+  /** Whether the remaining nutrient advice is shown: no template and nothing recorded yet. */
+  showAdvice: boolean
 }
 
-/** Formats an amount with Dutch number formatting. */
-function formatNumber(value: number, digits = 0): string {
-  return value.toLocaleString("nl-NL", { maximumFractionDigits: digits })
+/** The remaining nutrient advice of a field (kg/ha), or an error. */
+type AdviceItem = {
+  b_id: string
+  error: boolean
+  N?: number
+  P?: number
+  K?: number
 }
 
-/** Formats a date input value (YYYY-MM-DD) as DD-MM-YYYY. */
-function formatDate(value: string): string {
-  const [y, m, d] = value.split("-")
-  return `${d}-${m}-${y}`
+/** Returns the advice that is not yet covered by the applied dose (kg/ha). */
+function getRemaining(value: { filling: number; advice: number } | undefined): number | undefined {
+  return value ? Math.max(value.advice - value.filling, 0) : undefined
 }
 
 /**
@@ -85,23 +106,23 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400, statusText: "Farm ID is required" })
     }
-    const year = parsePlanYear(params.year, getCandidatePlanYears())
+    const year = getPlanYear(params)
     if (year === null) {
-      return redirect(getPlanNextPath(b_id_farm))
+      return redirect(`/farm/${b_id_farm}`)
     }
     const session = await getSession(request)
-    const targetTimeframe = {
-      start: startOfDayInFdmTimeZone(year, 1, 1),
-      end: new Date(startOfDayInFdmTimeZone(year + 1, 1, 1).getTime() - 1),
-    }
+    const calendar = String(year)
+    const targetTimeframe = getTimeframeForYears(year, year)
 
     const [proposal, fields, applicationsByField, canWrite] = await Promise.all([
       getSeasonPlanProposal(fdm, session.principal_id, b_id_farm, year),
       getFields(fdm, session.principal_id, b_id_farm, targetTimeframe),
-      getFertilizerApplicationsForFarm(fdm, session.principal_id, b_id_farm, {
-        start: startOfDayInFdmTimeZone(year - 6, 1, 1),
-        end: targetTimeframe.end,
-      }),
+      getFertilizerApplicationsForFarm(
+        fdm,
+        session.principal_id,
+        b_id_farm,
+        getTimeframeForYears(year - COPY_HISTORY_YEARS, year),
+      ),
       checkPermission(fdm, "farm", "write", b_id_farm, session.principal_id, url.pathname, false),
     ])
     const fieldById = new Map(fields.map((field) => [field.b_id, field]))
@@ -127,51 +148,35 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
 
     const planFields = proposal.fields.filter((field) => !fieldById.get(field.b_id)?.b_bufferstrip)
 
-    // Remaining nutrient advice for fields without a proposal and without applications
-    const adviceFields = planFields.filter(
-      (field) => !field.fertilizerTemplate && field.existingApplications === 0,
+    // Remaining nutrient advice for fields without a proposal and without applications. It calls
+    // an external API, so it is streamed to the page instead of awaited here.
+    const adviceFieldIds = new Set(
+      planFields
+        .filter((field) => !field.fertilizerTemplate && field.existingApplications === 0)
+        .map((field) => field.b_id),
     )
-    const adviceRows = new Map<string, FarmNutrientAdviceRow>()
-    const adviceInput = adviceFields.flatMap((field) => {
-      const details = fieldById.get(field.b_id)
-      return details
-        ? [
-            {
-              b_id: details.b_id,
-              b_name: details.b_name,
-              b_area: details.b_area,
-              b_centroid: details.b_centroid,
-              b_bufferstrip: details.b_bufferstrip,
-            },
-          ]
-        : []
-    })
-    if (adviceInput.length > 0) {
-      const rows = await Promise.all(
-        startFarmNutrientAdviceRows({
-          fdm,
-          principal_id: session.principal_id,
-          b_id_farm,
-          year,
-          timeframe: targetTimeframe,
-          fields: adviceInput,
-          nmiApiKey: getNmiApiKey(),
-        }),
-      )
-      for (const row of rows) adviceRows.set(row.b_id, row)
-    }
+    const advice: Promise<AdviceItem[]> = Promise.all(
+      startFarmNutrientAdviceRows(
+        { principal_id: session.principal_id, b_id_farm, calendar, timeframe: targetTimeframe },
+        fields.filter((field) => adviceFieldIds.has(field.b_id)),
+      ),
+    ).then((adviceRows) =>
+      adviceRows.map((row) => ({
+        b_id: row.b_id,
+        error: row.errorMessage !== undefined,
+        N: getRemaining(row.values.N),
+        P: getRemaining(row.values.P),
+        K: getRemaining(row.values.K),
+      })),
+    )
 
     const rows: FertilizerRow[] = planFields.map((field) => {
       const existing = (applicationsByField.get(field.b_id) ?? [])
-        .filter(
-          (application) =>
-            application.p_app_date.getTime() >= targetTimeframe.start.getTime() &&
-            application.p_app_date.getTime() <= targetTimeframe.end.getTime(),
-        )
+        // Only the applications of the planned year (calendar date in Europe/Amsterdam)
+        .filter((application) => toFdmDateString(application.p_app_date).startsWith(`${year}-`))
         .sort((a, b) => a.p_app_date.getTime() - b.p_app_date.getTime())
         .flatMap((application) => toItem(application.p_app_id) ?? [])
       const template = field.fertilizerTemplate
-      const advice = adviceRows.get(field.b_id)
       return {
         b_id: field.b_id,
         b_name: field.b_name,
@@ -188,27 +193,22 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
               ),
             }
           : null,
-        advice:
-          advice && !advice.error
-            ? {
-                N: advice.values.N?.remaining,
-                P: advice.values.P?.remaining,
-                K: advice.values.K?.remaining,
-              }
-            : null,
-        adviceError: advice !== undefined && advice.error !== undefined,
+        showAdvice: adviceFieldIds.has(field.b_id),
       }
     })
 
-    // Filling of the legal norms of the farm (provisional for a year without own norms)
-    const norms = await getPlanNormsSummary(fdm, session.principal_id, b_id_farm, year, fields)
+    // Filling of the usage norms of the farm (provisional for a year without published norms),
+    // streamed to the page
+    const norms = getSeasonPlanNorms(fdm, session.principal_id, b_id_farm, calendar, fields)
 
     return {
       b_id_farm,
       year,
       rows,
+      advice,
       bufferstrips: proposal.fields.length - planFields.length,
       norms,
+      provisionalBase: getProvisionalNormsBase(calendar),
       canWrite,
     }
   } catch (error) {
@@ -227,7 +227,7 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400, statusText: "Farm ID is required" })
     }
-    const year = parsePlanYear(params.year, getCandidatePlanYears())
+    const year = getPlanYear(params)
     if (year === null) {
       throw data("Ongeldig jaar", { status: 400, statusText: "Ongeldig jaar" })
     }
@@ -242,7 +242,7 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
       false,
     )
     if (!canWrite) {
-      throw data("U heeft geen schrijfrechten op dit bedrijf.", { status: 403 })
+      throw data("Je hebt geen schrijfrechten op dit bedrijf.", { status: 403 })
     }
 
     const formData = await request.formData()
@@ -250,7 +250,23 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
       throw data("Ongeldige actie", { status: 400 })
     }
 
-    const proposal = await getSeasonPlanProposal(fdm, session.principal_id, b_id_farm, year)
+    // The proposal decides which applications of which field and year are copied, so only
+    // applications of this farm can be copied
+    const [proposal, applicationsByField] = await Promise.all([
+      getSeasonPlanProposal(fdm, session.principal_id, b_id_farm, year),
+      getFertilizerApplicationsForFarm(
+        fdm,
+        session.principal_id,
+        b_id_farm,
+        getTimeframeForYears(year - COPY_HISTORY_YEARS, year - 1),
+      ),
+    ])
+    const applicationById = new Map(
+      [...applicationsByField.values()]
+        .flat()
+        .map((application) => [application.p_app_id, application]),
+    )
+
     const failed: string[] = []
     let copiedFields = 0
     let copiedApplications = 0
@@ -258,19 +274,23 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
       const template = field.fertilizerTemplate
       if (!template || formData.get(`copy.${field.b_id}`) !== "on") continue
       try {
-        const inserted = await copyFertilizerApplications(
+        const added = await copyFertilizerApplicationsToYear(
           fdm,
           session.principal_id,
-          template.b_id,
           field.b_id,
-          template.year,
+          template.applications.flatMap(
+            (application) => applicationById.get(application.p_app_id) ?? [],
+          ),
           year,
-          template.applications.map((application) => application.p_app_id),
         )
-        if (inserted.length > 0) copiedFields++
-        copiedApplications += inserted.length
+        if (added > 0) copiedFields++
+        copiedApplications += added
       } catch (error) {
-        console.warn(`[plan-next] Copying fertilizer applications to ${field.b_id} failed:`, error)
+        reportError(
+          error,
+          { page: "farm/{b_id_farm}/{calendar}/plan-next/fertilizers", scope: "action" },
+          { b_id_farm, b_id: field.b_id },
+        )
         failed.push(field.b_name)
       }
     }
@@ -295,13 +315,16 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
 /** Formats an application as one line of text. */
 function formatApplication(application: ApplicationItem): string {
   const amount =
-    application.amount !== null ? `${formatNumber(application.amount, 1)} ${application.unit}` : ""
-  return `${formatDate(application.date)} · ${application.p_name_nl}${amount ? ` · ${amount}` : ""}`
+    application.amount !== null
+      ? `${formatBalanceValue(application.amount)} ${application.unit}`
+      : ""
+  return `${formatLongDate(application.date)} ·${application.p_name_nl}${amount ? ` · ${amount}` : ""}`
 }
 
 /** Step 6: the fertilizer plan of each field and the filling of the legal norms. */
 export default function PlanNextFertilizers() {
-  const { b_id_farm, year, rows, bufferstrips, norms, canWrite } = useLoaderData<typeof loader>()
+  const { b_id_farm, year, rows, advice, bufferstrips, norms, provisionalBase, canWrite } =
+    useLoaderData<typeof loader>()
   const navigation = useNavigation()
   const step = getPlanNextStep("fertilizers")
   const isSaving = navigation.state === "submitting"
@@ -313,7 +336,7 @@ export default function PlanNextFertilizers() {
         <p className="text-muted-foreground text-sm">{step.description}</p>
       </div>
 
-      <PlanNextNormsCard year={year} norms={norms} />
+      <PlanNextNorms calendar={String(year)} provisionalBase={provisionalBase} norms={norms} />
 
       <Tabs defaultValue="previous">
         <TabsList>
@@ -339,6 +362,7 @@ export default function PlanNextFertilizers() {
                     <FertilizerField
                       key={row.b_id}
                       row={row}
+                      advice={advice}
                       b_id_farm={b_id_farm}
                       year={year}
                       canWrite={canWrite}
@@ -349,7 +373,7 @@ export default function PlanNextFertilizers() {
             </Card>
             <PlanNextStepFooter
               b_id_farm={b_id_farm}
-              year={year}
+              calendar={String(year)}
               step="fertilizers"
               primary={
                 canWrite ? (
@@ -369,12 +393,12 @@ export default function PlanNextFertilizers() {
             <CardHeader>
               <CardTitle>Bemestingsplan met Gerrit</CardTitle>
               <CardDescription>
-                {`Gerrit, de AI-assistent, stelt een bemestingsplan voor ${year} op dat rekening houdt met het bemestingsadvies en de gebruiksnormen${norms?.provisional ? ` (voorlopig de normen van ${norms.normsYear})` : ""}. Dit kan enkele minuten duren. Let op: als u het plan van Gerrit toepast, vervangt het alle bemestingen van ${year} op dit bedrijf, ook de bemestingen die u hier hebt overgenomen. Na het toepassen komt u terug in deze stap.`}
+                {`Gerrit, de AI-assistent, stelt een bemestingsplan voor ${year} op dat rekening houdt met het bemestingsadvies en de gebruiksnormen${provisionalBase ? ` (voorlopig de normen van ${provisionalBase})` : ""}. Dit kan enkele minuten duren. Let op: als je het plan van Gerrit toepast, vervangt het alle bemestingen van ${year} op dit bedrijf, ook de bemestingen die je hier hebt overgenomen. Na het toepassen kom je terug in deze stap.`}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <NavLink
-                to={`/farm/${b_id_farm}/${year}/gerrit?returnTo=${encodeURIComponent(getPlanNextPath(b_id_farm, year, "fertilizers"))}`}
+                to={`/farm/${b_id_farm}/${year}/gerrit?returnUrl=${encodeURIComponent(getPlanNextPath(b_id_farm, year, "fertilizers"))}`}
                 className={buttonVariants()}
               >
                 <span>{`Gerrit openen voor ${year}`}</span>
@@ -392,7 +416,7 @@ function getIntroduction(year: number, bufferstrips: number): string {
   const parts = [
     "Neem de bemesting van een eerder jaar over.",
     "Is het gewas gelijk aan het uitgangsjaar van het perceel, dan is dat de bemesting van hetzelfde perceel; is het gewas veranderd, dan de bemesting van het meest recente perceel met hetzelfde gewas.",
-    `De data worden verschoven naar ${year}. Zonder voorbeeld blijft het plan leeg en ziet u het resterende bemestingsadvies.`,
+    `De data worden verschoven naar ${year}. Zonder voorbeeld blijft het plan leeg en zie je het resterende bemestingsadvies.`,
   ]
   if (bufferstrips > 0) {
     parts.push(
@@ -405,11 +429,13 @@ function getIntroduction(year: number, bufferstrips: number): string {
 /** A field with its recorded and proposed applications, or the remaining nutrient advice. */
 function FertilizerField({
   row,
+  advice,
   b_id_farm,
   year,
   canWrite,
 }: {
   row: FertilizerRow
+  advice: Promise<AdviceItem[]>
   b_id_farm: string
   year: number
   canWrite: boolean
@@ -471,25 +497,54 @@ function FertilizerField({
           <span className="text-muted-foreground">
             Geen eerdere bemesting met dit gewas om over te nemen.
           </span>
-          {row.advice ? (
-            <p className="text-xs">
-              {`Resterend bemestingsadvies: ${[
-                row.advice.N !== undefined ? `N ${formatNumber(row.advice.N)} kg/ha` : null,
-                row.advice.P !== undefined ? `P2O5 ${formatNumber(row.advice.P)} kg/ha` : null,
-                row.advice.K !== undefined ? `K2O ${formatNumber(row.advice.K)} kg/ha` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}`}
-            </p>
-          ) : (
-            <p className="text-muted-foreground text-xs">
-              {row.adviceError
-                ? "Het bemestingsadvies is niet beschikbaar voor dit perceel (controleer hoofdteelt en bodemgegevens)."
-                : "Leg eerst de hoofdteelt vast om het bemestingsadvies te zien."}
-            </p>
-          )}
+          {row.showAdvice ? (
+            <Suspense
+              fallback={
+                <p className="text-muted-foreground text-xs">Bemestingsadvies wordt berekend...</p>
+              }
+            >
+              <Await
+                resolve={advice}
+                errorElement={
+                  <p className="text-muted-foreground text-xs">
+                    Het bemestingsadvies is niet beschikbaar.
+                  </p>
+                }
+              >
+                {(items) => <RemainingAdvice item={items.find((item) => item.b_id === row.b_id)} />}
+              </Await>
+            </Suspense>
+          ) : null}
         </div>
       )}
     </div>
   )
+}
+
+/** The nutrient advice of a field that is not yet covered by its applications. */
+function RemainingAdvice({ item }: { item: AdviceItem | undefined }) {
+  const parts = item
+    ? [
+        item.N !== undefined ? `N ${formatBalanceValue(item.N)} kg/ha` : null,
+        item.P !== undefined ? `P₂O₅ ${formatBalanceValue(item.P)} kg/ha` : null,
+        item.K !== undefined ? `K₂O ${formatBalanceValue(item.K)} kg/ha` : null,
+      ].filter((part) => part !== null)
+    : []
+
+  if (item?.error) {
+    return (
+      <p className="text-muted-foreground text-xs">
+        Het bemestingsadvies is niet beschikbaar voor dit perceel (controleer hoofdteelt en
+        bodemgegevens).
+      </p>
+    )
+  }
+  if (parts.length === 0) {
+    return (
+      <p className="text-muted-foreground text-xs">
+        Leg eerst de hoofdteelt vast om het bemestingsadvies te zien.
+      </p>
+    )
+  }
+  return <p className="text-xs">{`Resterend bemestingsadvies: ${parts.join(" · ")}`}</p>
 }

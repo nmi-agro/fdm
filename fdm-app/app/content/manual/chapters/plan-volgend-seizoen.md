@@ -2,15 +2,16 @@
 title: Plan volgend seizoen
 description: Stel het plan voor een nieuw seizoen samen op basis van eerdere jaren, met percelen, gewassen, vanggewassen, maatregelen, bemesting en oogst.
 section: Gegevens vastleggen
-order: 8
+order: 10
 inApp:
   - Plan volgend seizoen
 routes:
   - farm.$b_id_farm.plan-next*
+  - farm.$b_id_farm.$calendar.plan-next*
 watch:
   - fdm-app/app/components/blocks/plan-next/**
-  - fdm-app/app/lib/season-plan.server.ts
-  - fdm-core/src/season-plan*.ts
+  - fdm-app/app/lib/season-plan*.ts
+  - fdm-calculator/src/season-plan/**
 keywords:
   - seizoensplan
   - teeltplan volgend jaar
@@ -22,14 +23,14 @@ related:
   - gerrit
   - bemestingsplan
   - gebruiksruimte
-updated: 2026-11-09
+updated: 2026-12-10
 ---
 
 Met **Plan volgend seizoen** zet je een nieuw seizoen klaar zonder alles opnieuw in te vullen. {{appName}} gaat uit van wat je in eerdere jaren hebt vastgelegd en stelt per perceel een plan voor. Jij past alleen aan wat anders wordt. Je doorloopt zeven stappen; elke stap wordt apart opgeslagen, dus je kunt stoppen en later verdergaan.
 
 ## Zo open je het plan {#openen}
 
-Je opent het plan via **Plan volgend seizoen** in de [zijbalk](/manual/zo-werkt-het#zijbalk) of via de kaart op het bedrijfsdashboard. {{appName}} kiest zelf het jaar: het huidige jaar zolang dat nog niet compleet is, anders volgend jaar. In de stap **Start** kun je wisselen tussen dit jaar en volgend jaar.
+Je opent het plan via **Plan volgend seizoen** in de [zijbalk](/manual/zo-werkt-het#zijbalk), direct onder **Kalender**, of via de kaart onder **Overzichten** op het [bedrijfsdashboard](/manual/zo-werkt-het#bedrijfsdashboard). {{appName}} kiest zelf het jaar: het huidige jaar zolang dat nog niet compleet is, anders volgend jaar. Dat kan alleen voor een jaar waarvoor {{appName}} gebruiksnormen heeft, ook als die nog voorlopig zijn. In de stap **Start** kun je wisselen tussen dit jaar en volgend jaar.
 
 Ben je al eerder begonnen? Dan opent het plan bij de eerste stap waar nog iets open staat. Links zie je per stap een vinkje als de stap klaar is, of het aantal open punten. Je kunt elke stap altijd opnieuw openen en aanpassen.
 
@@ -43,7 +44,7 @@ Hier zie je per perceel waar het voorstel op is gebaseerd: de gewassen van de vo
 
 ### Percelen {#percelen}
 
-Percelen lopen door naar het nieuwe jaar. Stopt de pacht of verkoop je een perceel, dan kies je **Niet beschikbaar**. Het perceel eindigt dan op 31 december van het jaar ervoor en de lopende maatregelen op dat perceel eindigen op dezelfde dag. De gegevens van eerdere jaren blijven bewaard. Met **Toch behouden** maak je dit ongedaan.
+Percelen lopen door naar het nieuwe jaar. Stopt de pacht of verkoop je een perceel, dan kies je **Niet beschikbaar**. Het perceel eindigt dan op 31 december van het jaar ervoor en de lopende maatregelen op dat perceel eindigen op dezelfde dag. De gegevens van eerdere jaren blijven bewaard. Met **Toch behouden** maak je dit ongedaan: het perceel loopt weer door en de maatregelen die op 31 december eindigden, lopen ook weer door. Heeft een perceel een einddatum op een andere dag, dan is die buiten het plan om vastgelegd; die pas je aan bij het perceel zelf.
 
 Ga je nieuwe percelen gebruiken? Voeg ze toe met **Kies op de kaart**, **Ophalen bij RVO** of **Shapefile uploaden**. Ze beginnen op 1 januari van het geplande jaar. Let op: bij RVO staat de registratie voor een nieuw jaar meestal pas in het voorjaar klaar.
 
@@ -53,7 +54,18 @@ Per perceel kies je de hoofdteelt. Het voorstel komt uit het **Uitgangsjaar**; k
 
 ### Vanggewas/groenbemester {#vanggewas}
 
-Voor elk bouwlandperceel kun je een vanggewas of groenbemester na de hoofdteelt vastleggen, met zaaidatum en einddatum. Dat mag ook als het niet verplicht is. Op zand- en lössgrond zie je per perceel de verwachte korting op de stikstofgebruiksnorm van het jaar erna (artikel 28d Uitvoeringsregeling Meststoffenwet): geen vanggewas of inzaai na 1 oktober geeft een korting, net als vernietigen vóór 1 februari.
+Voor elk bouwlandperceel kun je een vanggewas of groenbemester na de hoofdteelt vastleggen, met zaaidatum en einddatum. Dat mag ook als het niet verplicht is. De lijst bevat de gewassen die als vanggewas tellen. De zaaidatum ligt in het geplande jaar en na het einde van de hoofdteelt.
+
+Op zand- en lössgrond zie je per perceel de verwachte korting op de stikstofgebruiksnorm van het jaar erna (artikel 28d Uitvoeringsregeling Meststoffenwet):
+
+| Situatie | Korting |
+| --- | --- |
+| Ingezaaid van 2 tot en met 14 oktober | 5 kg N/ha |
+| Ingezaaid van 15 tot en met 31 oktober | 10 kg N/ha |
+| Ingezaaid vanaf 1 november, of geen vanggewas | 20 kg N/ha |
+| Vanggewas vernietigd vóór 1 februari | 20 kg N/ha |
+
+Het artikel kent ook uitzonderingen, zoals een wintergewas onder voorwaarden, en een meldplicht. Die neemt {{appName}} niet mee; controleer ze bij RVO. Zijn de normen voor het jaar erna nog niet bekend, dan berekent {{appName}} de korting nog niet en staat er "Korting nog niet bekend".
 
 ### Maatregelen {#maatregelen}
 

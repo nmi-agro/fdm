@@ -1,104 +1,118 @@
-import { resolveNormsYear } from "@nmi-agro/fdm-calculator"
+import type { Params } from "react-router"
+import { isNormsYear, isProvisionalNormsYear, NORMS_YEARS } from "@nmi-agro/fdm-calculator"
 import {
+  addFertilizerApplication,
   type CultivationCatalogue,
   type FdmType,
+  type FertilizerApplication,
   type Field,
   getCultivationsFromCatalogue,
-  getSeasonPlanProgress,
+  getFertilizerApplications,
   type PrincipalId,
-  resolveSeasonPlanTarget,
-  type SeasonPlanProgress,
-  type SeasonPlanStep,
-  toFdmDateString,
+  shiftDateToYear,
+  startOfDayInFdmTimeZone,
 } from "@nmi-agro/fdm-core"
 import { getLastCultivationAvailabilityYear } from "@nmi-agro/fdm-data"
-import { calculateFarmNorms, collectFarmNormsContext } from "~/integrations/farm-norms.server"
+import {
+  calculateFarmNorms,
+  collectFarmNormsContext,
+  type FarmNormsResult,
+} from "~/integrations/farm-norms.server"
+import { getCalendar, getTimeframeForYears } from "~/lib/calendar"
+import { reportError } from "~/lib/error"
+import { parseDateInput } from "~/lib/farm-groups"
 
-/** The progress of one step, reduced to what the app shows. */
-export type SeasonPlanStepSummary = {
-  step: SeasonPlanStep
-  done: boolean
-  /** Number of items that block completion of the step. */
-  pending: number
-  /** Number of items to review that do not block completion. */
-  notices: number
-}
-
-/** The progress of the season plan of a year, reduced to what the app shows. */
-export type SeasonPlanSummary = {
-  year: number
-  complete: boolean
-  started: boolean
-  firstIncompleteStep: SeasonPlanStep | null
-  /** Total number of blocking items. */
-  openItems: number
-  steps: SeasonPlanStepSummary[]
-}
-
-/** Reduces the progress of a season plan to plain, serializable data for a loader. */
-export function summarizeSeasonPlanProgress(progress: SeasonPlanProgress): SeasonPlanSummary {
-  const steps = progress.steps.map((step) => ({
-    step: step.step,
-    done: step.done,
-    pending: step.pending.length,
-    notices: step.notices.length,
-  }))
-  return {
-    year: progress.targetYear,
-    complete: progress.complete,
-    started: progress.started,
-    firstIncompleteStep: progress.firstIncompleteStep,
-    openItems: steps.reduce((total, step) => total + step.pending, 0),
-    steps,
-  }
+/** Key of a fertilizer application for the duplicate check when copying. */
+function getApplicationKey(
+  application: Pick<FertilizerApplication, "p_id" | "p_app_amount_display" | "p_app_method">,
+  p_app_date: Date,
+): string {
+  return `${application.p_id}|${p_app_date.getTime()}|${application.p_app_amount_display}|${application.p_app_method}`
 }
 
 /**
- * Returns the step the wizard opens for a year: the start step when nothing has been recorded
- * for the year yet, else the first incomplete step, or the last step when the plan is complete.
- */
-export function getResumeStep(summary: SeasonPlanSummary): SeasonPlanStep {
-  if (!summary.started) return "start"
-  return summary.firstIncompleteStep ?? "harvests"
-}
-
-/**
- * Returns the default year of the season planning wizard with its progress and the years that
- * can be chosen, or `null` when the farm has no main cultivations to plan from.
+ * Copies fertilizer applications of an earlier year to a field in the planned year, with their
+ * dates moved to that year. An application is skipped when the field already has one with the
+ * same fertilizer, date, amount and method, so copying twice adds nothing; split applications
+ * (the same fertilizer twice on one day) are each copied once. All applications of the field are
+ * added in one transaction.
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The ID of the principal.
- * @param b_id_farm - The ID of the farm.
+ * @param b_id - The field that receives the applications.
+ * @param applications - The applications to copy.
+ * @param year - The planned year.
+ * @returns The number of applications added.
  */
-export async function getSeasonPlanEntry(
+export async function copyFertilizerApplicationsToYear(
   fdm: FdmType,
   principal_id: PrincipalId,
-  b_id_farm: string,
-): Promise<{ summary: SeasonPlanSummary; availableYears: number[] } | null> {
-  const target = await resolveSeasonPlanTarget(fdm, principal_id, b_id_farm)
-  if (!target) return null
-  const progress = await getSeasonPlanProgress(fdm, principal_id, b_id_farm, target.targetYear)
-  return { summary: summarizeSeasonPlanProgress(progress), availableYears: target.availableYears }
+  b_id: string,
+  applications: FertilizerApplication[],
+  year: number,
+): Promise<number> {
+  return fdm.transaction(async (tx) => {
+    const existing = await getFertilizerApplications(
+      tx,
+      principal_id,
+      b_id,
+      getTimeframeForYears(year, year),
+    )
+    const existingCounts = new Map<string, number>()
+    for (const application of existing) {
+      const key = getApplicationKey(application, application.p_app_date)
+      existingCounts.set(key, (existingCounts.get(key) ?? 0) + 1)
+    }
+
+    let added = 0
+    for (const application of applications) {
+      if (application.p_app_amount_display === null) continue
+      const p_app_date = shiftDateToYear(application.p_app_date, year)
+      const key = getApplicationKey(application, p_app_date)
+      const count = existingCounts.get(key) ?? 0
+      if (count > 0) {
+        existingCounts.set(key, count - 1)
+        continue
+      }
+      await addFertilizerApplication(
+        tx,
+        principal_id,
+        b_id,
+        application.p_id,
+        application.p_app_amount_display,
+        application.p_app_method,
+        p_app_date,
+      )
+      added++
+    }
+    return added
+  })
 }
 
 /**
- * Parses the year in the URL of the wizard. Returns `null` when it is not four digits or not one
- * of the years that can be planned.
+ * Parses a calendar date posted by a form (`YYYY-MM-DD`) as the start of that day in
+ * Europe/Amsterdam, the time cultivation dates are stored at. Validation is that of
+ * `parseDateInput`, which returns midnight UTC instead.
+ *
+ * @param value - The form value.
+ * @returns The date, or `null` when the value is missing or not a calendar date.
  */
-export function parsePlanYear(value: string | undefined, availableYears: number[]): number | null {
-  if (!value || !/^\d{4}$/.test(value)) return null
-  const year = Number(value)
-  return availableYears.includes(year) ? year : null
+export function parseFormDate(value: FormDataEntryValue | null): Date | null {
+  const date = parseDateInput(value)
+  if (!date) return null
+  return startOfDayInFdmTimeZone(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate())
 }
 
 /**
- * Returns the years the wizard can plan at most: the current year and the next year
- * (Europe/Amsterdam). Child routes use it to reject a year before querying; the layout checks
- * the years that can actually be planned for the farm.
+ * Returns the year planned in the wizard: the calendar in the URL, when it is a year with norms.
+ * The layout of the wizard also checks that the farm can plan it.
+ *
+ * @param params - The route params.
+ * @returns The year, or `null` when the calendar is not a year with norms.
  */
-export function getCandidatePlanYears(now: Date = new Date()): number[] {
-  const currentYear = Number(toFdmDateString(now).slice(0, 4))
-  return [currentYear, currentYear + 1]
+export function getPlanYear(params: Params): number | null {
+  const calendar = getCalendar(params)
+  return isNormsYear(calendar) ? Number(calendar) : null
 }
 
 /**
@@ -134,91 +148,55 @@ export async function getCultivationCatalogueForPlanYear(
   )
 }
 
-/** A legal norm of the farm and how much of it is filled, in kg for the whole farm. */
-export type PlanNormBar = {
-  key: string
-  label: string
-  unit: string
-  norm: number
-  filling: number
+/**
+ * Returns the year whose norms are used for a year with provisional norms, such as `"2026"` for
+ * 2027, or `null` when the year has its own norms.
+ *
+ * @param calendar - The planned year.
+ */
+export function getProvisionalNormsBase(calendar: string): string | null {
+  if (!isProvisionalNormsYear(calendar)) return null
+  return NORMS_YEARS.filter((year) => !isProvisionalNormsYear(year)).at(-1) ?? null
 }
 
-/** The filling of the legal norms of a farm in a planned year. */
-export type PlanNormsSummary = {
-  bars: PlanNormBar[]
-  /** The norm year whose tables are used. */
-  normsYear: string
-  /** `true` when the planned year has no own norms yet. */
-  provisional: boolean
-}
+/** The farm norms and fillings shown in the wizard, with the messages per field. */
+export type SeasonPlanNorms = Omit<FarmNormsResult, "fieldNorms">
 
 /**
- * Calculates the filling of the legal norms of a farm in a planned year with the recorded
- * fertilizer applications. A year without own norms uses the newest norms provisionally.
+ * Calculates the norms and fillings of the farm in the planned year with the recorded fertilizer
+ * applications, as on the Gebruiksruimte page. Errors are reported, and `null` is returned.
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The ID of the principal.
  * @param b_id_farm - The ID of the farm.
- * @param year - The planned year.
+ * @param calendar - The planned year.
  * @param fields - The fields of the farm in the planned year.
  * @returns The norms and fillings, or `null` when they could not be calculated.
  */
-export async function getPlanNormsSummary(
+export async function getSeasonPlanNorms(
   fdm: FdmType,
   principal_id: PrincipalId,
   b_id_farm: string,
-  year: number,
+  calendar: string,
   fields: Pick<Field, "b_id" | "b_name" | "b_area">[],
-): Promise<PlanNormsSummary | null> {
+): Promise<SeasonPlanNorms | null> {
+  if (!isNormsYear(calendar)) return null
   try {
-    const resolution = resolveNormsYear("NL", year)
     const context = await collectFarmNormsContext({
       fdm,
       principal_id,
       b_id_farm,
-      calendar: String(year) as `${number}`,
-      fields: fields.map((field) => ({
-        b_id: field.b_id,
-        b_name: field.b_name,
-        b_area: field.b_area,
-      })),
+      calendar,
+      fields,
     })
-    const result = await calculateFarmNorms(fdm, context)
-    const bars: PlanNormBar[] = [
-      {
-        key: "manure",
-        label: "Stikstof uit dierlijke mest",
-        unit: "kg N",
-        norm: result.farmNorms.manure,
-        filling: result.farmFillings.manure,
-      },
-      {
-        key: "nitrogen",
-        label: "Werkzame stikstof",
-        unit: "kg N",
-        norm: result.farmNorms.nitrogen,
-        filling: result.farmFillings.nitrogen,
-      },
-      {
-        key: "phosphate",
-        label: "Fosfaat",
-        unit: "kg P2O5",
-        norm: result.farmNorms.phosphate,
-        filling: result.farmFillings.phosphate,
-      },
-    ]
-    if (result.farmNorms.renure !== undefined) {
-      bars.push({
-        key: "renure",
-        label: "Renure",
-        unit: "kg N",
-        norm: result.farmNorms.renure,
-        filling: result.farmFillings.renure,
-      })
-    }
-    return { bars, normsYear: resolution.normsYear, provisional: resolution.provisional }
+    const { fieldNorms: _fieldNorms, ...result } = await calculateFarmNorms(fdm, context)
+    return result
   } catch (error) {
-    console.warn("[plan-next] Norms could not be calculated:", error)
+    reportError(
+      error,
+      { page: "farm/{b_id_farm}/{calendar}/plan-next", scope: "loader" },
+      { b_id_farm, calendar },
+    )
     return null
   }
 }

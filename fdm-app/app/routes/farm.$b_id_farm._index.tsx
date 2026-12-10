@@ -15,6 +15,7 @@ import {
   // BadgeAlert,
   // BadgeCheck,
   BookOpenText,
+  CalendarPlus,
   ChevronUp,
   CloudDownload,
   CloudUpload,
@@ -522,6 +523,23 @@ export default function FarmDashboardIndex() {
                             <CardDescription>
                               Uitgebreide tabel met o.a. zaaidata, oogstdata en gebruikte
                               meststoffen per gewas.
+                            </CardDescription>
+                          </div>
+                        </div>
+                      </CardHeader>
+                    </Card>
+                  </NavLink>
+                  <NavLink to="plan-next">
+                    <Card className="h-full transition-all hover:shadow-md">
+                      <CardHeader>
+                        <div className="flex items-center gap-4">
+                          <div className="bg-primary text-primary-foreground rounded-lg p-3.5">
+                            <CalendarPlus className="h-7 w-7" />
+                          </div>
+                          <div>
+                            <CardTitle className="text-lg">Plan volgend seizoen</CardTitle>
+                            <CardDescription>
+                              Stel het seizoen samen op basis van eerdere jaren.
                             </CardDescription>
                           </div>
                         </div>

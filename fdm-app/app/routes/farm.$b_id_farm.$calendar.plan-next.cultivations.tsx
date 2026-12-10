@@ -1,13 +1,12 @@
+import { getSeasonPlanProposal, type SeasonPlanFieldType } from "@nmi-agro/fdm-calculator"
 import {
   addCultivation,
   checkPermission,
   getDefaultDatesOfCultivation,
-  getSeasonPlanProposal,
   removeCultivation,
-  startOfDayInFdmTimeZone,
-  toFdmDateString,
   updateCultivation,
 } from "@nmi-agro/fdm-core"
+import { addDays } from "date-fns"
 import { useState } from "react"
 import {
   type ActionFunctionArgs,
@@ -20,10 +19,16 @@ import {
   useSearchParams,
 } from "react-router"
 import { dataWithError, redirectWithSuccess } from "remix-toast"
-import { PeriodDateField } from "~/components/blocks/farm-groups/period-date-field"
 import { CropPicker, type CropOption } from "~/components/blocks/plan-next/crop-picker"
+import { getFieldTypeLabel } from "~/components/blocks/plan-next/format"
 import { PlanNextStepFooter } from "~/components/blocks/plan-next/step-footer"
-import { getPlanNextPath, getPlanNextStep } from "~/components/blocks/plan-next/steps"
+import {
+  getPlanNextHandle,
+  getPlanNextMeta,
+  getPlanNextPath,
+  getPlanNextStep,
+} from "~/components/blocks/plan-next/steps"
+import { PeriodDateField } from "~/components/custom/period-date-field"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
@@ -43,13 +48,17 @@ import {
   TableRow,
 } from "~/components/ui/table"
 import { getSession } from "~/lib/auth.server"
-import { handleActionError, handleLoaderError } from "~/lib/error"
+import { handleActionError, handleLoaderError, reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import {
-  getCandidatePlanYears,
   getCultivationCatalogueForPlanYear,
-  parsePlanYear,
+  getPlanYear,
+  parseFormDate,
 } from "~/lib/season-plan.server"
+
+export const handle = getPlanNextHandle("cultivations")
+
+export const meta = () => getPlanNextMeta("cultivations")
 
 /** Prefix of the search parameters with the source year chosen per field. */
 const SOURCE_PARAM_PREFIX = "source."
@@ -59,15 +68,15 @@ type PlanCultivationRow = {
   b_id: string
   b_name: string
   status: "kept" | "new"
-  fieldType: "permanent" | "rotation" | "new"
-  rotationCycle: number | null
+  fieldType: SeasonPlanFieldType
+  sequenceCycle: number | null
   sourceYear: number | null
   availableSourceYears: number[]
   history: { year: number; b_lu_name: string }[]
   current: { b_lu: string; b_lu_catalogue: string; b_lu_name: string } | null
   continuing: boolean
   suggested: { b_lu_catalogue: string; b_lu_name: string } | null
-  rotationWarnings: { minYearsBetween: number; lastYear: number }[]
+  sequenceWarnings: { minYearsBetween: number; lastYear: number }[]
 }
 
 /** Reads the source years chosen per field from the search parameters. */
@@ -88,9 +97,9 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400, statusText: "Farm ID is required" })
     }
-    const year = parsePlanYear(params.year, getCandidatePlanYears())
+    const year = getPlanYear(params)
     if (year === null) {
-      return redirect(getPlanNextPath(b_id_farm))
+      return redirect(`/farm/${b_id_farm}`)
     }
     const session = await getSession(request)
 
@@ -111,7 +120,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       b_name: field.b_name,
       status: field.status === "new" ? "new" : "kept",
       fieldType: field.fieldType,
-      rotationCycle: field.rotationCycle,
+      sequenceCycle: field.sequenceCycle,
       sourceYear: field.sourceYear,
       availableSourceYears: field.availableSourceYears,
       history: field.history.slice(-3).map((entry) => ({
@@ -129,7 +138,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       suggested: field.suggested
         ? { b_lu_catalogue: field.suggested.b_lu_catalogue, b_lu_name: field.suggested.b_lu_name }
         : null,
-      rotationWarnings: field.rotationWarnings.map((warning) => ({
+      sequenceWarnings: field.sequenceWarnings.map((warning) => ({
         minYearsBetween: warning.minYearsBetween,
         lastYear: warning.lastYear,
       })),
@@ -146,12 +155,6 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
   }
 }
 
-/** Returns the start of the day a number of days after the calendar date of a moment (Europe/Amsterdam). */
-function addDays(date: Date, days: number): Date {
-  const [y, m, d] = toFdmDateString(date).split("-").map(Number)
-  return startOfDayInFdmTimeZone(y, m, d + days)
-}
-
 /**
  * Saves the main cultivation of each field for the target year:
  * - a field without a main cultivation gets the chosen cultivation with its default dates;
@@ -164,7 +167,7 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400, statusText: "Farm ID is required" })
     }
-    const year = parsePlanYear(params.year, getCandidatePlanYears())
+    const year = getPlanYear(params)
     if (year === null) {
       throw data("Ongeldig jaar", { status: 400, statusText: "Ongeldig jaar" })
     }
@@ -179,7 +182,7 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
       false,
     )
     if (!canWrite) {
-      throw data("U heeft geen schrijfrechten op dit bedrijf.", { status: 403 })
+      throw data("Je hebt geen schrijfrechten op dit bedrijf.", { status: 403 })
     }
 
     const formData = await request.formData()
@@ -229,13 +232,8 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
 
         if (field.continuing) {
           // End the continuing cultivation on the chosen date, or the day before the new one starts
-          const endValue = formData.get(`end.${field.b_id}`)
-          const [y, m, d] =
-            typeof endValue === "string" && /^\d{4}-\d{2}-\d{2}$/.test(endValue)
-              ? endValue.split("-").map(Number)
-              : [0, 0, 0]
           const b_lu_end_current =
-            y > 0 ? startOfDayInFdmTimeZone(y, m, d) : addDays(dates.b_lu_start, -1)
+            parseFormDate(formData.get(`end.${field.b_id}`)) ?? addDays(dates.b_lu_start, -1)
           const b_lu_start =
             dates.b_lu_start.getTime() > b_lu_end_current.getTime()
               ? dates.b_lu_start
@@ -277,7 +275,11 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
         })
         saved++
       } catch (error) {
-        console.warn(`[plan-next] Saving the cultivation of ${field.b_id} failed:`, error)
+        reportError(
+          error,
+          { page: "farm/{b_id_farm}/{calendar}/plan-next/cultivations", scope: "action" },
+          { b_id_farm, b_id: field.b_id },
+        )
         failed.push(field.b_name)
       }
     }
@@ -297,15 +299,6 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
   } catch (error) {
     return handleActionError(error)
   }
-}
-
-/** Returns the label of the kind of field. */
-function getFieldTypeLabel(row: PlanCultivationRow): string {
-  if (row.fieldType === "permanent") {
-    return row.continuing ? "Doorlopende teelt" : "Elk jaar hetzelfde gewas"
-  }
-  if (row.fieldType === "new") return "Nieuw perceel"
-  return row.rotationCycle ? `Rotatie (${row.rotationCycle} jaar)` : "Rotatie"
 }
 
 /** Step 3: the main cultivation of each field in the target year. */
@@ -331,8 +324,8 @@ export default function PlanNextCultivations() {
               Het voorstel gaat uit van het uitgangsjaar van het perceel: vorig jaar bij doorlopende
               teelten, het jaar dat in de vruchtwisseling terugkomt bij rotatiepercelen. Kies een
               ander uitgangsjaar om het voorstel aan te passen. Doorlopende teelten, zoals grasland,
-              kunt u beëindigen en vervangen door een ander gewas. Zaai- en oogstdata worden de
-              standaarddata in {year}; u kunt ze daarna in het bouwplan aanpassen. Bij Opslaan en
+              kun je beëindigen en vervangen door een ander gewas. Zaai- en oogstdata worden de
+              standaarddata in {year}; je kunt ze daarna in het bouwplan aanpassen. Bij Opslaan en
               verder worden de gekozen en voorgestelde gewassen opgeslagen.
             </CardDescription>
           </CardHeader>
@@ -368,7 +361,7 @@ export default function PlanNextCultivations() {
 
         <PlanNextStepFooter
           b_id_farm={b_id_farm}
-          year={year}
+          calendar={String(year)}
           step="cultivations"
           primary={
             canWrite ? (
@@ -412,7 +405,9 @@ function CultivationRow({
       <TableCell className="font-medium">
         <div className="flex flex-col gap-1">
           <span className="whitespace-nowrap">{row.b_name}</span>
-          <span className="text-muted-foreground text-xs">{getFieldTypeLabel(row)}</span>
+          <span className="text-muted-foreground text-xs">
+            {getFieldTypeLabel(row.fieldType, row.sequenceCycle, row.continuing)}
+          </span>
         </div>
       </TableCell>
       <TableCell className="text-muted-foreground text-xs">
@@ -449,7 +444,10 @@ function CultivationRow({
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <span>{row.current.b_lu_name}</span>
-                <Badge variant={row.continuing ? "outline" : "secondary"}>
+                <Badge
+                  key={row.continuing ? "continuing" : "recorded"}
+                  variant={row.continuing ? "outline" : "secondary"}
+                >
                   {row.continuing ? "Loopt door" : "Vastgelegd"}
                 </Badge>
                 {canWrite ? (
@@ -515,7 +513,7 @@ function CultivationRow({
               )}
             </>
           )}
-          {row.rotationWarnings.map((warning) => (
+          {row.sequenceWarnings.map((warning) => (
             <span
               key={`${warning.lastYear}-${warning.minYearsBetween}`}
               className="text-xs text-amber-700 dark:text-amber-400"

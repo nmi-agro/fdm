@@ -1,11 +1,13 @@
-import {
-  getSeasonPlanProgress,
-  getSeasonPlanProposal,
-  resolveSeasonPlanTarget,
-} from "@nmi-agro/fdm-core"
+import { getSeasonPlanProposal } from "@nmi-agro/fdm-calculator"
 import { data, type LoaderFunctionArgs, NavLink, redirect, useLoaderData } from "react-router"
+import { getFieldTypeLabel } from "~/components/blocks/plan-next/format"
 import { PlanNextStepFooter } from "~/components/blocks/plan-next/step-footer"
-import { getPlanNextPath, getPlanNextStep } from "~/components/blocks/plan-next/steps"
+import {
+  getPlanNextHandle,
+  getPlanNextMeta,
+  getPlanNextPath,
+  getPlanNextStep,
+} from "~/components/blocks/plan-next/steps"
 import { Badge } from "~/components/ui/badge"
 import { buttonVariants } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
@@ -21,37 +23,42 @@ import { getSession } from "~/lib/auth.server"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import {
-  getCandidatePlanYears,
-  parsePlanYear,
+  getSeasonPlanProgress,
+  resolveSeasonPlanTarget,
   summarizeSeasonPlanProgress,
-} from "~/lib/season-plan.server"
+} from "~/lib/season-plan-progress.server"
+import { getPlanYear } from "~/lib/season-plan.server"
+
+export const handle = getPlanNextHandle("start")
+
+export const meta = () => getPlanNextMeta("start")
 
 /**
  * Loads the proposal per field and, when the farm can also plan the other year, the progress of
  * that year.
  */
-export async function loader({ request, params }: LoaderFunctionArgs) {
+export async function loader({ request, params, context }: LoaderFunctionArgs) {
   try {
     const b_id_farm = params.b_id_farm
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400, statusText: "Farm ID is required" })
     }
-    const candidateYears = getCandidatePlanYears()
-    const year = parsePlanYear(params.year, candidateYears)
+    // The layout redirects a year the farm cannot plan
+    const year = getPlanYear(params)
     if (year === null) {
-      return redirect(getPlanNextPath(b_id_farm))
+      return redirect(`/farm/${b_id_farm}`)
     }
     const session = await getSession(request)
 
     const [proposal, target] = await Promise.all([
       getSeasonPlanProposal(fdm, session.principal_id, b_id_farm, year),
-      resolveSeasonPlanTarget(fdm, session.principal_id, b_id_farm),
+      resolveSeasonPlanTarget(fdm, session.principal_id, b_id_farm, context),
     ])
     // The other year only when the farm has history to plan it from
     const otherYear = target?.availableYears.find((candidate) => candidate !== year)
     const otherProgress =
       otherYear !== undefined
-        ? await getSeasonPlanProgress(fdm, session.principal_id, b_id_farm, otherYear)
+        ? await getSeasonPlanProgress(fdm, session.principal_id, b_id_farm, otherYear, context)
         : null
 
     return {
@@ -63,7 +70,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         b_name: field.b_name,
         status: field.status,
         fieldType: field.fieldType,
-        rotationCycle: field.rotationCycle,
+        sequenceCycle: field.sequenceCycle,
         sourceYear: field.sourceYear,
         history: field.history.slice(-3).map((entry) => ({
           year: entry.year,
@@ -72,7 +79,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         current: field.current?.b_lu_name ?? null,
         continuing: field.continuing,
         suggested: field.suggested?.b_lu_name ?? null,
-        rotationWarnings: field.rotationWarnings,
+        sequenceWarnings: field.sequenceWarnings,
       })),
       droppedFields: proposal.droppedFields.map((field) => ({
         b_id: field.b_id,
@@ -82,18 +89,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   } catch (error) {
     throw handleLoaderError(error)
   }
-}
-
-/** Returns the label of the kind of field. */
-function getFieldTypeLabel(
-  fieldType: string,
-  rotationCycle: number | null,
-  continuing: boolean,
-): string {
-  if (fieldType === "permanent")
-    return continuing ? "Doorlopende teelt" : "Elk jaar hetzelfde gewas"
-  if (fieldType === "new") return "Nieuw perceel"
-  return rotationCycle ? `Rotatie (${rotationCycle} jaar)` : "Rotatie"
 }
 
 /** Start step: the year to plan and the source of the proposal of each field. */
@@ -115,7 +110,7 @@ export default function PlanNextStart() {
         <CardHeader>
           <CardTitle>Seizoen</CardTitle>
           <CardDescription>
-            U plant het seizoen {year}. Kies een ander jaar als u een eerder seizoen nog wilt
+            Je plant het seizoen {year}. Kies een ander jaar als je een eerder seizoen nog wilt
             afmaken of al verder vooruit wilt plannen.
           </CardDescription>
         </CardHeader>
@@ -147,7 +142,7 @@ export default function PlanNextStart() {
         <CardHeader>
           <CardTitle>Uitgangssituatie</CardTitle>
           <CardDescription>
-            {`${kept} ${kept === 1 ? "perceel loopt" : "percelen lopen"} door, ${added} ${added === 1 ? "perceel is" : "percelen zijn"} nieuw en ${droppedFields.length} ${droppedFields.length === 1 ? "perceel is" : "percelen zijn"} niet meer beschikbaar in ${year}. Doorlopende teelten, zoals grasland, lopen door tenzij u ze beëindigt; bij rotatiepercelen gaat het voorstel uit van het jaar dat in de vruchtwisseling terugkomt. In de stap Gewassen kunt u dit per perceel aanpassen.`}
+            {`${kept} ${kept === 1 ? "perceel loopt" : "percelen lopen"} door, ${added} ${added === 1 ? "perceel is" : "percelen zijn"} nieuw en ${droppedFields.length} ${droppedFields.length === 1 ? "perceel is" : "percelen zijn"} niet meer beschikbaar in ${year}. Doorlopende teelten, zoals grasland, lopen door tenzij je ze beëindigt; bij rotatiepercelen gaat het voorstel uit van het jaar dat in de vruchtwisseling terugkomt. In de stap Gewassen kun je dit per perceel aanpassen.`}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -172,7 +167,7 @@ export default function PlanNextStart() {
                     <TableCell className="font-medium whitespace-nowrap">{field.b_name}</TableCell>
                     <TableCell>
                       <span>
-                        {getFieldTypeLabel(field.fieldType, field.rotationCycle, field.continuing)}
+                        {getFieldTypeLabel(field.fieldType, field.sequenceCycle, field.continuing)}
                       </span>
                     </TableCell>
                     <TableCell className="text-muted-foreground text-xs">
@@ -198,7 +193,7 @@ export default function PlanNextStart() {
                               <Badge variant="outline">Loopt door</Badge>
                             </div>
                             <span className="text-muted-foreground text-xs">
-                              Loopt door uit eerdere jaren. In de stap Gewassen kunt u deze teelt
+                              Loopt door uit eerdere jaren. In de stap Gewassen kun je deze teelt
                               beëindigen en een ander gewas kiezen.
                             </span>
                           </div>
@@ -215,7 +210,7 @@ export default function PlanNextStart() {
                         ) : (
                           <span className="text-muted-foreground">Zelf kiezen</span>
                         )}
-                        {field.rotationWarnings.map((warning) => (
+                        {field.sequenceWarnings.map((warning) => (
                           <span
                             key={warning.b_lu_croprotation}
                             className="text-xs text-amber-700 dark:text-amber-400"
@@ -238,7 +233,7 @@ export default function PlanNextStart() {
         </CardContent>
       </Card>
 
-      <PlanNextStepFooter b_id_farm={b_id_farm} year={year} step="start" />
+      <PlanNextStepFooter b_id_farm={b_id_farm} calendar={String(year)} step="start" />
     </div>
   )
 }

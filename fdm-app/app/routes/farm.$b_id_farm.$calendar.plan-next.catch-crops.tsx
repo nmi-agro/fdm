@@ -1,21 +1,23 @@
 import {
-  calculateVanggewasWinterteeltKorting,
-  getRegion,
-  isVanggewas,
-  type RegionKey,
+  findHoofdteelt,
+  getFieldStatus,
+  getFollowCrops,
+  getSeasonPlanCatchCrops,
+  getSeasonPlanData,
+  getSeasonPlanProposal,
+  isArable,
+  isCatchCrop,
+  isNormsYear,
 } from "@nmi-agro/fdm-calculator"
 import {
   addCultivation,
   checkPermission,
-  findHoofdteelt,
-  getCultivationsForFarm,
-  getFields,
-  getSeasonPlanProposal,
+  getYearInFdmTimeZone,
   removeCultivation,
-  resolveSeasonPlanRules,
   startOfDayInFdmTimeZone,
   toFdmDateString,
 } from "@nmi-agro/fdm-core"
+import { addDays } from "date-fns"
 import { useState } from "react"
 import {
   type ActionFunctionArgs,
@@ -25,28 +27,31 @@ import {
   useFetcher,
   useLoaderData,
 } from "react-router"
-import { dataWithSuccess } from "remix-toast"
-import { PeriodDateField } from "~/components/blocks/farm-groups/period-date-field"
+import { dataWithSuccess, dataWithWarning } from "remix-toast"
 import { CropPicker, type CropOption } from "~/components/blocks/plan-next/crop-picker"
 import { PlanNextStepFooter } from "~/components/blocks/plan-next/step-footer"
-import { getPlanNextPath, getPlanNextStep } from "~/components/blocks/plan-next/steps"
+import {
+  getPlanNextHandle,
+  getPlanNextMeta,
+  getPlanNextStep,
+} from "~/components/blocks/plan-next/steps"
+import { PeriodDateField } from "~/components/custom/period-date-field"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { getSession } from "~/lib/auth.server"
 import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
+import { formatLongDate } from "~/lib/mineralization"
 import {
-  getCandidatePlanYears,
   getCultivationCatalogueForPlanYear,
-  parsePlanYear,
+  getPlanYear,
+  parseFormDate,
 } from "~/lib/season-plan.server"
 
-/** Number of fields whose soil region is looked up at the same time. */
-const REGION_CONCURRENCY = 4
+export const handle = getPlanNextHandle("catch_crops")
 
-/** Soil regions where article 28d Urm (catch crops on sand and loess) applies. */
-const SAND_OR_LOESS: RegionKey[] = ["zand_nwc", "zand_zuid", "loess"]
+export const meta = () => getPlanNextMeta("catch_crops")
 
 /** A cultivation that follows the main cultivation, as shown in the step. */
 type FollowCrop = {
@@ -76,26 +81,6 @@ type CatchCropRow = {
   defaultEnd: string
 }
 
-/** Splits an array into consecutive chunks of at most `size` items. */
-function chunk<T>(items: T[], size: number): T[][] {
-  const chunks: T[][] = []
-  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size))
-  return chunks
-}
-
-/** Returns the start of the day a number of days after the calendar date of a moment. */
-function addDays(date: Date, days: number): Date {
-  const [y, m, d] = toFdmDateString(date).split("-").map(Number)
-  return startOfDayInFdmTimeZone(y, m, d + days)
-}
-
-/** Parses a date input (YYYY-MM-DD) as the start of that day in Europe/Amsterdam. */
-function parseDateInput(value: FormDataEntryValue | null): Date | null {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
-  const [y, m, d] = value.split("-").map(Number)
-  return startOfDayInFdmTimeZone(y, m, d)
-}
-
 /**
  * Loads the arable fields of the target year with their main cultivation, the crops that follow
  * it, and the expected catch crop reduction (art. 28d Urm) on sand and loess.
@@ -106,93 +91,39 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400, statusText: "Farm ID is required" })
     }
-    const year = parsePlanYear(params.year, getCandidatePlanYears())
+    const year = getPlanYear(params)
     if (year === null) {
-      return redirect(getPlanNextPath(b_id_farm))
+      return redirect(`/farm/${b_id_farm}`)
     }
     const session = await getSession(request)
-    const rules = resolveSeasonPlanRules(year)
-    const timeframe = {
-      start: startOfDayInFdmTimeZone(year - 1, 1, 1),
-      end: new Date(startOfDayInFdmTimeZone(year + 2, 1, 1).getTime() - 1),
-    }
-
-    const [proposal, fields, cultivationsByField, catalogue, canWrite] = await Promise.all([
+    // The arable fields with their main cultivation, follow crops and expected reduction
+    const [catchCropFields, proposal, catalogue, canWrite] = await Promise.all([
+      getSeasonPlanCatchCrops(fdm, session.principal_id, b_id_farm, year),
       getSeasonPlanProposal(fdm, session.principal_id, b_id_farm, year),
-      getFields(fdm, session.principal_id, b_id_farm, timeframe),
-      getCultivationsForFarm(fdm, session.principal_id, b_id_farm, timeframe),
       getCultivationCatalogueForPlanYear(fdm, session.principal_id, b_id_farm, year),
       checkPermission(fdm, "farm", "write", b_id_farm, session.principal_id, url.pathname, false),
     ])
-    const fieldById = new Map(fields.map((field) => [field.b_id, field]))
 
-    const arable = proposal.fields.filter((field) => {
-      const main = findHoofdteelt(cultivationsByField.get(field.b_id) ?? [], year, true)
-      return (
-        main !== null &&
-        !(main.b_lu_croprotation && rules.nonArableCropRotations.includes(main.b_lu_croprotation))
-      )
-    })
-
-    const regions = new Map<string, RegionKey | null>()
-    for (const group of chunk(arable, REGION_CONCURRENCY)) {
-      await Promise.all(
-        group.map(async (field) => {
-          const centroid = fieldById.get(field.b_id)?.b_centroid
-          try {
-            regions.set(field.b_id, centroid ? await getRegion(centroid) : null)
-          } catch {
-            regions.set(field.b_id, null)
-          }
-        }),
-      )
-    }
-
-    const rows: CatchCropRow[] = arable.map((field) => {
-      const cultivations = cultivationsByField.get(field.b_id) ?? []
-      const main = findHoofdteelt(cultivations, year, true)
-      const yearEnd = startOfDayInFdmTimeZone(year + 1, 1, 1).getTime()
-      const followCrops = cultivations
-        .filter(
-          (c) =>
-            c.b_lu !== main?.b_lu &&
-            c.b_lu_start !== null &&
-            c.b_lu_start.getTime() < yearEnd &&
-            (!main?.b_lu_start || c.b_lu_start.getTime() >= main.b_lu_start.getTime()),
-        )
-        .map((c) => ({
-          b_lu: c.b_lu,
-          b_lu_name: c.b_lu_name,
-          b_lu_start: c.b_lu_start ? toFdmDateString(c.b_lu_start) : null,
-          b_lu_end: c.b_lu_end ? toFdmDateString(c.b_lu_end) : null,
-        }))
-
-      const region = regions.get(field.b_id) ?? null
-      let korting: number | null = null
-      let kortingDescription: string | null = null
-      if (region && SAND_OR_LOESS.includes(region)) {
-        const descriptions: string[] = []
-        korting = calculateVanggewasWinterteeltKorting(
-          cultivations,
-          region,
-          year + 1,
-          descriptions,
-        ).toNumber()
-        kortingDescription = descriptions.join("; ") || null
-      }
-
-      const defaultStart = main?.b_lu_end
+    const rows: CatchCropRow[] = catchCropFields.map((field) => {
+      const { main } = field
+      const defaultStart = main.b_lu_end
         ? addDays(main.b_lu_end, 1)
         : startOfDayInFdmTimeZone(year, 9, 1)
       return {
         b_id: field.b_id,
         b_name: field.b_name,
-        mainCrop: main?.b_lu_name ?? "",
-        mainEnd: main?.b_lu_end ? toFdmDateString(main.b_lu_end) : null,
-        followCrops,
-        sandOrLoess: region ? SAND_OR_LOESS.includes(region) : null,
-        korting,
-        kortingDescription,
+        mainCrop: main.b_lu_name,
+        mainEnd: main.b_lu_end ? toFdmDateString(main.b_lu_end) : null,
+        followCrops: field.followCrops.map((crop) => ({
+          b_lu: crop.b_lu,
+          b_lu_name: crop.b_lu_name,
+          b_lu_start: crop.b_lu_start ? toFdmDateString(crop.b_lu_start) : null,
+          b_lu_end: crop.b_lu_end ? toFdmDateString(crop.b_lu_end) : null,
+        })),
+        // The reduction is only calculated on sand and loess
+        sandOrLoess: field.sandOrLoess,
+        korting: field.korting,
+        kortingDescription: field.kortingDescription,
         defaultStart: toFdmDateString(defaultStart),
         // After 1 February, so destroying it does not cause a reduction (art. 28d lid 3)
         defaultEnd: `${year + 1}-03-01`,
@@ -201,12 +132,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
 
     // Catch crops and green manures: the catch crop category and the statutory catch crop list
     const options: CropOption[] = catalogue
-      .filter(
-        (entry) =>
-          (entry.b_lu_croprotation !== null &&
-            rules.catchCropRotations.includes(entry.b_lu_croprotation)) ||
-          isVanggewas(entry.b_lu_catalogue, year),
-      )
+      .filter((entry) => isCatchCrop(entry, year))
       .map((entry) => ({ value: entry.b_lu_catalogue, label: entry.b_lu_name }))
 
     return {
@@ -214,7 +140,8 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       year,
       rows,
       options,
-      nonArableCount: proposal.fields.length - arable.length,
+      nonArableCount: proposal.fields.length - rows.length,
+      reductionKnown: isNormsYear(String(year + 1)),
       canWrite,
     }
   } catch (error) {
@@ -222,14 +149,18 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
   }
 }
 
-/** Adds a catch crop after the main cultivation of a field, or removes a following crop. */
+/**
+ * Adds a catch crop after the main cultivation of an arable field, or removes a crop that follows
+ * the main cultivation. Only crops that count as a catch crop can be added, sown in the planned
+ * year after the main cultivation ends.
+ */
 export async function action({ request, params, url }: ActionFunctionArgs) {
   try {
     const b_id_farm = params.b_id_farm
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400, statusText: "Farm ID is required" })
     }
-    const year = parsePlanYear(params.year, getCandidatePlanYears())
+    const year = getPlanYear(params)
     if (year === null) {
       throw data("Ongeldig jaar", { status: 400, statusText: "Ongeldig jaar" })
     }
@@ -244,7 +175,7 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
       false,
     )
     if (!canWrite) {
-      throw data("U heeft geen schrijfrechten op dit bedrijf.", { status: 403 })
+      throw data("Je hebt geen schrijfrechten op dit bedrijf.", { status: 403 })
     }
 
     const formData = await request.formData()
@@ -253,24 +184,50 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
     if (typeof b_id !== "string") {
       throw data("Ongeldige actie", { status: 400 })
     }
-    const proposal = await getSeasonPlanProposal(fdm, session.principal_id, b_id_farm, year)
-    const field = proposal.fields.find((f) => f.b_id === b_id)
-    if (!field) {
+    // The field must be in use in the planned year and have an arable main cultivation
+    const farmData = await getSeasonPlanData(fdm, session.principal_id, b_id_farm, year, year + 1)
+    const field = farmData.fields.find((f) => f.b_id === b_id)
+    const status = field ? getFieldStatus(field, year) : null
+    if (!field || !status || status === "dropped") {
       throw data("Perceel niet gevonden", { status: 404 })
+    }
+    const cultivations = farmData.cultivations.get(b_id) ?? []
+    const main = findHoofdteelt(cultivations, year, true)
+    if (!main || !isArable(main)) {
+      return dataWithWarning(
+        null,
+        `${field.b_name} heeft geen bouwlandteelt in ${year}. Leg eerst de hoofdteelt vast in de stap Gewassen.`,
+      )
     }
 
     if (intent === "add_catch_crop") {
       const crop = formData.get("crop")
-      const start = parseDateInput(formData.get("start"))
-      const end = parseDateInput(formData.get("end"))
+      const start = parseFormDate(formData.get("start"))
+      const end = parseFormDate(formData.get("end"))
       if (typeof crop !== "string" || crop === "") {
-        throw data("Kies een vanggewas of groenbemester.", { status: 400 })
+        return dataWithWarning(null, "Kies een vanggewas of groenbemester.")
       }
-      if (!start || toFdmDateString(start).slice(0, 4) !== String(year)) {
-        throw data(`Kies een zaaidatum in ${year}.`, { status: 400 })
+      const catalogue = await getCultivationCatalogueForPlanYear(
+        fdm,
+        session.principal_id,
+        b_id_farm,
+        year,
+      )
+      const entry = catalogue.find((c) => c.b_lu_catalogue === crop)
+      if (!entry || !isCatchCrop(entry, year)) {
+        return dataWithWarning(null, "Kies een vanggewas of groenbemester uit de lijst.")
+      }
+      if (!start || getYearInFdmTimeZone(start) !== year) {
+        return dataWithWarning(null, `Kies een zaaidatum in ${year}.`)
+      }
+      if (main.b_lu_end && start.getTime() <= main.b_lu_end.getTime()) {
+        return dataWithWarning(
+          null,
+          `De zaaidatum moet na het einde van de hoofdteelt liggen (${formatLongDate(toFdmDateString(main.b_lu_end))}).`,
+        )
       }
       if (!end || end.getTime() <= start.getTime()) {
-        throw data("De einddatum moet na de zaaidatum liggen.", { status: 400 })
+        return dataWithWarning(null, "De einddatum moet na de zaaidatum liggen.")
       }
       await addCultivation(fdm, session.principal_id, crop, b_id, start, end)
       return dataWithSuccess(null, `Vanggewas toegevoegd aan ${field.b_name}.`)
@@ -281,15 +238,8 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
       if (typeof b_lu !== "string") {
         throw data("Ongeldige actie", { status: 400 })
       }
-      // Only crops of this field, never its main cultivation
-      if (field.current?.b_lu === b_lu) {
-        throw data("De hoofdteelt kan hier niet worden verwijderd.", { status: 400 })
-      }
-      const cultivations = await getCultivationsForFarm(fdm, session.principal_id, b_id_farm, {
-        start: startOfDayInFdmTimeZone(year, 1, 1),
-        end: new Date(startOfDayInFdmTimeZone(year + 2, 1, 1).getTime() - 1),
-      })
-      if (!(cultivations.get(b_id) ?? []).some((c) => c.b_lu === b_lu)) {
+      // Only crops that follow the main cultivation, never the main cultivation of a year
+      if (!getFollowCrops(cultivations, main, year).some((c) => c.b_lu === b_lu)) {
         throw data("Teelt niet gevonden", { status: 404 })
       }
       await removeCultivation(fdm, session.principal_id, b_lu)
@@ -303,11 +253,14 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
 }
 
 /** Returns the explanation at the top of the step. */
-function getIntroduction(year: number, nonArableCount: number): string {
+function getIntroduction(year: number, nonArableCount: number, reductionKnown: boolean): string {
   const parts = [
     "Leg per bouwlandperceel een vanggewas of groenbemester vast; dat mag ook als het niet verplicht is.",
     `Op zand- en lössgrond geldt artikel 28d Urm: zonder vanggewas na de hoofdteelt, of bij inzaai na 1 oktober, volgt een korting op de stikstofgebruiksnorm van ${year + 1} (2–14 oktober 5, 15–31 oktober 10, vanaf 1 november of geen vanggewas 20 kg N/ha; vernietigen vóór 1 februari ${year + 1} geeft 20 kg N/ha).`,
-    "De korting wordt berekend met de regels die nu in de app beschikbaar zijn.",
+    "Het artikel noemt ook uitzonderingen, zoals een wintergewas uit tabel 7 onder voorwaarden (lid 4), en een meldplicht (lid 5); die neemt de app niet mee.",
+    reductionKnown
+      ? "De korting wordt berekend met de regels die nu in de app beschikbaar zijn."
+      : `De normen voor ${year + 1} zijn nog niet bekend, dus de korting wordt nog niet berekend.`,
   ]
   if (nonArableCount > 0) {
     parts.push(
@@ -317,16 +270,9 @@ function getIntroduction(year: number, nonArableCount: number): string {
   return parts.join(" ")
 }
 
-/** Formats a date input value (YYYY-MM-DD) as DD-MM-YYYY. */
-function formatDate(value: string | null): string {
-  if (!value) return "–"
-  const [y, m, d] = value.split("-")
-  return `${d}-${m}-${y}`
-}
-
 /** Step 4: catch crops and green manures after the main cultivation. */
 export default function PlanNextCatchCrops() {
-  const { b_id_farm, year, rows, options, nonArableCount, canWrite } =
+  const { b_id_farm, year, rows, options, nonArableCount, reductionKnown, canWrite } =
     useLoaderData<typeof loader>()
   const step = getPlanNextStep("catch_crops")
 
@@ -340,7 +286,7 @@ export default function PlanNextCatchCrops() {
       <Card>
         <CardHeader>
           <CardTitle>Na de hoofdteelt in {year}</CardTitle>
-          <CardDescription>{getIntroduction(year, nonArableCount)}</CardDescription>
+          <CardDescription>{getIntroduction(year, nonArableCount, reductionKnown)}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {rows.length === 0 ? (
@@ -356,7 +302,7 @@ export default function PlanNextCatchCrops() {
         </CardContent>
       </Card>
 
-      <PlanNextStepFooter b_id_farm={b_id_farm} year={year} step="catch_crops" />
+      <PlanNextStepFooter b_id_farm={b_id_farm} calendar={String(year)} step="catch_crops" />
     </div>
   )
 }
@@ -382,7 +328,7 @@ function CatchCropField({
         <div className="flex flex-col">
           <span className="font-medium whitespace-nowrap">{row.b_name}</span>
           <span className="text-muted-foreground text-xs">
-            {`Hoofdteelt: ${row.mainCrop}${row.mainEnd ? ` (tot ${formatDate(row.mainEnd)})` : ""}`}
+            {`Hoofdteelt: ${row.mainCrop}${row.mainEnd ? ` (tot ${formatLongDate(row.mainEnd)})` : ""}`}
           </span>
         </div>
         {row.korting !== null ? (
@@ -394,8 +340,12 @@ function CatchCropField({
             {row.korting > 0 ? `Verwachte korting ${row.korting} kg N/ha` : "Geen korting"}
           </Badge>
         ) : (
-          <Badge key="region" variant="secondary">
-            {row.sandOrLoess === false ? "Geen zand of löss" : "Grondsoort onbekend"}
+          <Badge key={`region-${row.sandOrLoess}`} variant="secondary">
+            {row.sandOrLoess === true
+              ? "Korting nog niet bekend"
+              : row.sandOrLoess === false
+                ? "Geen zand of löss"
+                : "Grondsoort onbekend"}
           </Badge>
         )}
       </div>
@@ -409,7 +359,7 @@ function CatchCropField({
             <li key={crop.b_lu} className="flex flex-wrap items-center gap-2">
               <span>{crop.b_lu_name}</span>
               <span className="text-muted-foreground text-xs">
-                {`${formatDate(crop.b_lu_start)} – ${formatDate(crop.b_lu_end)}`}
+                {`${crop.b_lu_start ? formatLongDate(crop.b_lu_start) : "–"} – ${crop.b_lu_end ? formatLongDate(crop.b_lu_end) : "–"}`}
               </span>
               {canWrite ? (
                 <fetcher.Form method="post">

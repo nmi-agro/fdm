@@ -1,7 +1,6 @@
+import { getSeasonPlanProposal, type SeasonPlanMeasure } from "@nmi-agro/fdm-calculator"
 import {
   checkPermission,
-  getSeasonPlanProposal,
-  type SeasonPlanMeasure,
   startOfDayInFdmTimeZone,
   toFdmDateString,
   updateMeasure,
@@ -17,14 +16,23 @@ import {
 } from "react-router"
 import { dataWithSuccess } from "remix-toast"
 import { PlanNextStepFooter } from "~/components/blocks/plan-next/step-footer"
-import { getPlanNextPath, getPlanNextStep } from "~/components/blocks/plan-next/steps"
+import {
+  getPlanNextHandle,
+  getPlanNextMeta,
+  getPlanNextStep,
+} from "~/components/blocks/plan-next/steps"
 import { Badge } from "~/components/ui/badge"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { getSession } from "~/lib/auth.server"
 import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
-import { getCandidatePlanYears, parsePlanYear } from "~/lib/season-plan.server"
+import { formatLongDate } from "~/lib/mineralization"
+import { getPlanYear } from "~/lib/season-plan.server"
+
+export const handle = getPlanNextHandle("measures")
+
+export const meta = () => getPlanNextMeta("measures")
 
 /** A measure as shown in the step. */
 type MeasureItem = {
@@ -62,9 +70,9 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400, statusText: "Farm ID is required" })
     }
-    const year = parsePlanYear(params.year, getCandidatePlanYears())
+    const year = getPlanYear(params)
     if (year === null) {
-      return redirect(getPlanNextPath(b_id_farm))
+      return redirect(`/farm/${b_id_farm}`)
     }
     const session = await getSession(request)
 
@@ -109,7 +117,7 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400, statusText: "Farm ID is required" })
     }
-    const year = parsePlanYear(params.year, getCandidatePlanYears())
+    const year = getPlanYear(params)
     if (year === null) {
       throw data("Ongeldig jaar", { status: 400, statusText: "Ongeldig jaar" })
     }
@@ -124,7 +132,7 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
       false,
     )
     if (!canWrite) {
-      throw data("U heeft geen schrijfrechten op dit bedrijf.", { status: 403 })
+      throw data("Je hebt geen schrijfrechten op dit bedrijf.", { status: 403 })
     }
 
     const formData = await request.formData()
@@ -165,17 +173,11 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
   }
 }
 
-/** Formats a date input value (YYYY-MM-DD) as DD-MM-YYYY. */
-function formatDate(value: string | null): string {
-  if (!value) return "–"
-  const [y, m, d] = value.split("-")
-  return `${d}-${m}-${y}`
-}
-
 /** Returns the period of a measure as text. */
 function formatPeriod(measure: MeasureItem): string {
-  if (!measure.m_end) return `Sinds ${formatDate(measure.m_start)}, doorlopend`
-  return `${formatDate(measure.m_start)} – ${formatDate(measure.m_end)}`
+  const start = measure.m_start ? formatLongDate(measure.m_start) : "–"
+  if (!measure.m_end) return `Sinds ${start}, doorlopend`
+  return `${start} – ${formatLongDate(measure.m_end)}`
 }
 
 /** Step 5: review the measures that continue, expire or have ended. */
@@ -195,7 +197,7 @@ export default function PlanNextMeasures() {
         <CardHeader>
           <CardTitle>Maatregelen in {year}</CardTitle>
           <CardDescription>
-            {`Doorlopende maatregelen gaan automatisch mee naar ${year}. Maatregelen die in ${year - 1} zijn geëindigd kunt u verlengen; doet u niets, dan vervallen ze en worden ze in het overzicht gemeld.${expiringCount > 0 ? ` ${expiringCount} ${expiringCount === 1 ? "maatregel vraagt" : "maatregelen vragen"} een keuze.` : ""}`}
+            {`Doorlopende maatregelen gaan automatisch mee naar ${year}. Maatregelen die in ${year - 1} zijn geëindigd kun je verlengen; doe je niets, dan vervallen ze en worden ze in het overzicht gemeld.${expiringCount > 0 ? ` ${expiringCount} ${expiringCount === 1 ? "maatregel vraagt" : "maatregelen vragen"} een keuze.` : ""}`}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -235,7 +237,7 @@ export default function PlanNextMeasures() {
         </Card>
       ) : null}
 
-      <PlanNextStepFooter b_id_farm={b_id_farm} year={year} step="measures" />
+      <PlanNextStepFooter b_id_farm={b_id_farm} calendar={String(year)} step="measures" />
     </div>
   )
 }

@@ -1,11 +1,14 @@
+import { getSeasonPlanProposal } from "@nmi-agro/fdm-calculator"
 import {
+  adjustEndDateAtYearStart,
   checkPermission,
-  closeOngoingMeasuresOfField,
+  getField,
   getFields,
-  getSeasonPlanProposal,
+  getMeasures,
   startOfDayInFdmTimeZone,
   toFdmDateString,
   updateField,
+  updateMeasure,
 } from "@nmi-agro/fdm-core"
 import { useState } from "react"
 import {
@@ -19,7 +22,11 @@ import {
 } from "react-router"
 import { dataWithSuccess, dataWithWarning } from "remix-toast"
 import { PlanNextStepFooter } from "~/components/blocks/plan-next/step-footer"
-import { getPlanNextPath, getPlanNextStep } from "~/components/blocks/plan-next/steps"
+import {
+  getPlanNextHandle,
+  getPlanNextMeta,
+  getPlanNextStep,
+} from "~/components/blocks/plan-next/steps"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,9 +49,23 @@ import {
   TableRow,
 } from "~/components/ui/table"
 import { getSession } from "~/lib/auth.server"
+import { getTimeframeForYears } from "~/lib/calendar"
 import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
-import { getCandidatePlanYears, parsePlanYear } from "~/lib/season-plan.server"
+import { formatHa } from "~/lib/format"
+import { getPlanYear } from "~/lib/season-plan.server"
+
+export const handle = getPlanNextHandle("fields")
+
+export const meta = () => getPlanNextMeta("fields")
+
+/**
+ * Returns whether an end date is 31 December of the year before the planned year: the end date
+ * the wizard sets when a field or measure is no longer available.
+ */
+function isEndedByPlan(end: Date | null | undefined, year: number): boolean {
+  return !!end && toFdmDateString(adjustEndDateAtYearStart(end)) === `${year - 1}-12-31`
+}
 
 /** What happens with a field in the target year. */
 type FieldChoice = "keep" | "drop"
@@ -63,6 +84,8 @@ type PlanFieldRow = {
   targetYearData: boolean
   /** Number of ongoing measures. */
   measures: number
+  /** Whether the field ends on 31 December of the year before, so the drop can be undone. */
+  endedByPlan: boolean
 }
 
 /** Loads the fields of the year before and of the target year with their status. */
@@ -72,18 +95,15 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400, statusText: "Farm ID is required" })
     }
-    const year = parsePlanYear(params.year, getCandidatePlanYears())
+    const year = getPlanYear(params)
     if (year === null) {
-      return redirect(getPlanNextPath(b_id_farm))
+      return redirect(`/farm/${b_id_farm}`)
     }
     const session = await getSession(request)
 
     const [proposal, fields, canWrite] = await Promise.all([
       getSeasonPlanProposal(fdm, session.principal_id, b_id_farm, year),
-      getFields(fdm, session.principal_id, b_id_farm, {
-        start: startOfDayInFdmTimeZone(year - 1, 1, 1),
-        end: new Date(startOfDayInFdmTimeZone(year + 1, 1, 1).getTime() - 1),
-      }),
+      getFields(fdm, session.principal_id, b_id_farm, getTimeframeForYears(year - 1, year)),
       checkPermission(fdm, "farm", "write", b_id_farm, session.principal_id, url.pathname, false),
     ])
     const fieldById = new Map(fields.map((field) => [field.b_id, field]))
@@ -103,6 +123,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
           targetYearData:
             (field.current !== null && !field.continuing) || field.existingApplications > 0,
           measures: field.measures.ongoing.length,
+          endedByPlan: false,
         }
       }),
       ...proposal.droppedFields.map((field): PlanFieldRow => {
@@ -117,6 +138,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
           continuing: false,
           targetYearData: false,
           measures: 0,
+          endedByPlan: isEndedByPlan(details?.b_end, year),
         }
       }),
     ]
@@ -129,7 +151,9 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
 
 /**
  * Saves what happens with a field in the target year:
- * - `keep`: the field stays in use (no end date);
+ * - `keep`: undoes `drop`. Only a field that ends on 31 December of the year before gets its end
+ *   date cleared, together with the measures that end on that day; an end date on another day was
+ *   set outside the planning and stays.
  * - `drop`: the field is not available in the target year; it ends on 31 December of the year
  *   before and its ongoing measures end on the same day. Data of earlier years stays.
  */
@@ -139,7 +163,7 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400, statusText: "Farm ID is required" })
     }
-    const year = parsePlanYear(params.year, getCandidatePlanYears())
+    const year = getPlanYear(params)
     if (year === null) {
       throw data("Ongeldig jaar", { status: 400, statusText: "Ongeldig jaar" })
     }
@@ -154,7 +178,7 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
       false,
     )
     if (!canWrite) {
-      throw data("U heeft geen schrijfrechten op dit bedrijf.", { status: 403 })
+      throw data("Je hebt geen schrijfrechten op dit bedrijf.", { status: 403 })
     }
 
     const formData = await request.formData()
@@ -178,27 +202,69 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
     }
 
     if (choice === "keep") {
-      await updateField(
-        fdm,
-        session.principal_id,
-        b_id,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
+      const reopened = await fdm.transaction(async (tx) => {
+        const details = await getField(tx, session.principal_id, b_id)
+        if (!isEndedByPlan(details.b_end, year)) return null
+        // Reopen the measures that end on the same day, as the drop ended them
+        const measures = await getMeasures(tx, session.principal_id, b_id)
+        let count = 0
+        for (const measure of measures) {
+          if (!isEndedByPlan(measure.m_end, year)) continue
+          await updateMeasure(tx, session.principal_id, measure.b_id_measure, undefined, null)
+          count++
+        }
+        await updateField(
+          tx,
+          session.principal_id,
+          b_id,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          null,
+        )
+        return count
+      })
+      if (reopened === null) {
+        return dataWithWarning(
+          null,
+          `De einddatum van ${field.b_name} is buiten de planning vastgelegd. Pas die aan bij het perceel.`,
+        )
+      }
+      return dataWithSuccess(
         null,
+        `${field.b_name} blijft in gebruik in ${year}.${reopened > 0 ? ` ${reopened} ${reopened === 1 ? "maatregel loopt" : "maatregelen lopen"} weer door.` : ""}`,
       )
-      return dataWithSuccess(null, `${field.b_name} blijft in gebruik in ${year}.`)
     }
 
     // drop: only fields that were already in use in the year before
     if ("status" in field && field.status === "new") {
-      throw data("Een nieuw perceel kan niet vóór het plan-jaar eindigen.", { status: 400 })
+      return dataWithWarning(null, "Een nieuw perceel kan niet vóór het plan-jaar eindigen.")
     }
     const endOfPrevious = startOfDayInFdmTimeZone(year - 1, 12, 31)
-    // End the field and its ongoing measures together, or not at all
+    // End the field and its ongoing measures together, or not at all. A measure that starts after
+    // the end is left for the user to review at Maatregelen.
     const { closed, startingAfterEnd } = await fdm.transaction(async (tx) => {
+      const end = adjustEndDateAtYearStart(endOfPrevious).getTime()
+      const measures = await getMeasures(tx, session.principal_id, b_id)
+      const closed: string[] = []
+      const startingAfterEnd: string[] = []
+      for (const measure of measures) {
+        if (measure.m_end && adjustEndDateAtYearStart(measure.m_end).getTime() <= end) continue
+        if (measure.m_start && measure.m_start.getTime() > end) {
+          startingAfterEnd.push(measure.b_id_measure)
+          continue
+        }
+        await updateMeasure(
+          tx,
+          session.principal_id,
+          measure.b_id_measure,
+          undefined,
+          endOfPrevious,
+        )
+        closed.push(measure.b_id_measure)
+      }
       await updateField(
         tx,
         session.principal_id,
@@ -210,7 +276,7 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
         undefined,
         endOfPrevious,
       )
-      return closeOngoingMeasuresOfField(tx, session.principal_id, b_id, endOfPrevious)
+      return { closed, startingAfterEnd }
     })
     if (startingAfterEnd.length > 0) {
       return dataWithWarning(
@@ -247,7 +313,7 @@ function getDropDescription(row: PlanFieldRow, year: number): string {
 /** Formats an area in hectares. */
 function formatArea(b_area: number | null): string {
   if (b_area === null) return "–"
-  return `${b_area.toLocaleString("nl-NL", { maximumFractionDigits: 2 })} ha`
+  return `${formatHa(b_area)} ha`
 }
 
 /** Step 2: keep, drop or add fields for the target year. */
@@ -267,7 +333,7 @@ export default function PlanNextFields() {
         <CardHeader>
           <CardTitle>Percelen in {year}</CardTitle>
           <CardDescription>
-            Percelen lopen door, tenzij u aangeeft dat ze niet meer beschikbaar zijn (bijvoorbeeld
+            Percelen lopen door, tenzij je aangeeft dat ze niet meer beschikbaar zijn (bijvoorbeeld
             omdat de pacht stopt). Een perceel dat niet meer beschikbaar is, eindigt op 31 december{" "}
             {year - 1}; lopende maatregelen eindigen dan ook. Gegevens van eerdere jaren blijven
             bewaard.
@@ -305,7 +371,7 @@ export default function PlanNextFields() {
         <CardHeader>
           <CardTitle>Nieuwe percelen</CardTitle>
           <CardDescription>
-            Gaat u in {year} nieuwe percelen gebruiken, bijvoorbeeld door pacht? Voeg ze toe voor{" "}
+            Ga je in {year} nieuwe percelen gebruiken, bijvoorbeeld door pacht? Voeg ze toe voor{" "}
             {year}; ze beginnen op 1 januari {year} en verschijnen daarna hier als nieuw perceel.
           </CardDescription>
         </CardHeader>
@@ -333,13 +399,13 @@ export default function PlanNextFields() {
             </>
           ) : (
             <p className="text-muted-foreground text-sm">
-              U heeft geen schrijfrechten om percelen toe te voegen.
+              Je hebt geen schrijfrechten om percelen toe te voegen.
             </p>
           )}
         </CardContent>
       </Card>
 
-      <PlanNextStepFooter b_id_farm={b_id_farm} year={year} step="fields" />
+      <PlanNextStepFooter b_id_farm={b_id_farm} calendar={String(year)} step="fields" />
     </div>
   )
 }
@@ -381,27 +447,27 @@ function FieldRow({ row, year, canWrite }: { row: PlanFieldRow; year: number; ca
       </TableCell>
       <TableCell className="text-right">
         <div className="flex flex-wrap justify-end gap-2">
-          {row.status === "dropped" ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!canWrite || isBusy}
-              onClick={() => submit("keep")}
-            >
-              <span>Toch behouden</span>
-            </Button>
-          ) : (
-            row.status === "kept" && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!canWrite || isBusy}
-                onClick={() => setConfirmDrop(true)}
-              >
-                <span>Niet beschikbaar</span>
-              </Button>
-            )
-          )}
+          {row.status === "dropped"
+            ? row.endedByPlan && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!canWrite || isBusy}
+                  onClick={() => submit("keep")}
+                >
+                  <span>Toch behouden</span>
+                </Button>
+              )
+            : row.status === "kept" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!canWrite || isBusy}
+                  onClick={() => setConfirmDrop(true)}
+                >
+                  <span>Niet beschikbaar</span>
+                </Button>
+              )}
         </div>
         <AlertDialog open={confirmDrop} onOpenChange={setConfirmDrop}>
           <AlertDialogContent>

@@ -1,4 +1,4 @@
-import { useLocation, useParams } from "react-router"
+import { useLocation } from "react-router"
 import { getPlanNextPath, getPlanNextStepBySlug } from "~/components/blocks/plan-next/steps"
 import {
   BreadcrumbItem,
@@ -7,34 +7,19 @@ import {
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb"
 
-/** Breadcrumbs of the season planning wizard: "Plan volgend seizoen" › year › step. */
-export function HeaderPlanNext({ b_id_farm }: { b_id_farm: string }) {
-  const { year } = useParams()
+/** Breadcrumbs of the season planning wizard: "Plan volgend seizoen" › step. */
+export function HeaderPlanNext({ b_id_farm, calendar }: { b_id_farm: string; calendar: string }) {
   const { pathname } = useLocation()
-  const segments = pathname.split("/").filter(Boolean)
-  const yearIndex = year ? segments.indexOf(year) : -1
-  const step = yearIndex >= 0 ? getPlanNextStepBySlug(segments[yearIndex + 1]) : undefined
+  const step = getPlanNextStepBySlug(pathname.split("/plan-next/")[1]?.split("/")[0])
 
   return (
     <>
       <BreadcrumbSeparator className="hidden xl:block" />
       <BreadcrumbItem className="hidden xl:block">
-        <BreadcrumbLink href={getPlanNextPath(b_id_farm)}>Plan volgend seizoen</BreadcrumbLink>
+        <BreadcrumbLink href={getPlanNextPath(b_id_farm, calendar)}>
+          Plan volgend seizoen
+        </BreadcrumbLink>
       </BreadcrumbItem>
-      {year ? (
-        <>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            {step ? (
-              <BreadcrumbLink href={getPlanNextPath(b_id_farm, year, "start")}>
-                {year}
-              </BreadcrumbLink>
-            ) : (
-              <BreadcrumbPage>{year}</BreadcrumbPage>
-            )}
-          </BreadcrumbItem>
-        </>
-      ) : null}
       {step ? (
         <>
           <BreadcrumbSeparator />

@@ -1,21 +1,23 @@
+import { getSeasonPlanProposal } from "@nmi-agro/fdm-calculator"
 import {
   addHarvest,
   checkPermission,
-  findHoofdteelt,
+  type Cultivation,
   getCultivationsForFarm,
   getCultivationsFromCatalogue,
   getDefaultsForHarvestParameters,
   getFields,
   getHarvestsForFarm,
-  getSeasonPlanProgress,
-  getSeasonPlanProposal,
+  getYearInFdmTimeZone,
   type Harvest,
   shiftDateToYear,
   startOfDayInFdmTimeZone,
   toFdmDateString,
 } from "@nmi-agro/fdm-core"
+import { Suspense } from "react"
 import {
   type ActionFunctionArgs,
+  Await,
   data,
   Form,
   type LoaderFunctionArgs,
@@ -25,9 +27,12 @@ import {
   useNavigation,
 } from "react-router"
 import { dataWithError, dataWithSuccess } from "remix-toast"
-import { PlanNextNormsCard } from "~/components/blocks/plan-next/norms-card"
+import { getHarvestTerm } from "~/components/blocks/harvest/utils"
+import { PlanNextNorms } from "~/components/blocks/plan-next/season-norms"
 import { PlanNextStepFooter } from "~/components/blocks/plan-next/step-footer"
 import {
+  getPlanNextHandle,
+  getPlanNextMeta,
   getPlanNextPath,
   getPlanNextStep,
   PLAN_NEXT_STEPS,
@@ -45,14 +50,21 @@ import {
 } from "~/components/ui/table"
 import { getNitrogenBalanceForFarm } from "~/integrations/calculator"
 import { getSession } from "~/lib/auth.server"
-import { handleActionError, handleLoaderError } from "~/lib/error"
+import { getTimeframeForYears } from "~/lib/calendar"
+import { handleActionError, handleLoaderError, reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
+import { formatBalanceValue } from "~/lib/format"
+import { getMainCultivation } from "~/lib/hoofdteelt.server"
+import { formatLongDate } from "~/lib/mineralization"
 import {
-  getCandidatePlanYears,
-  getPlanNormsSummary,
-  parsePlanYear,
+  getSeasonPlanProgress,
   summarizeSeasonPlanProgress,
-} from "~/lib/season-plan.server"
+} from "~/lib/season-plan-progress.server"
+import { getProvisionalNormsBase, getSeasonPlanNorms, getPlanYear } from "~/lib/season-plan.server"
+
+export const handle = getPlanNextHandle("harvests")
+
+export const meta = () => getPlanNextMeta("harvests")
 
 /** A harvest as shown in the step. */
 type HarvestItem = {
@@ -69,6 +81,8 @@ type HarvestRow = {
   b_name: string
   b_lu: string
   b_lu_name: string
+  b_lu_croprotation: Cultivation["b_lu_croprotation"]
+  b_lu_harvestable: Cultivation["b_lu_harvestable"]
   harvests: HarvestItem[]
   /** Whether a harvest is expected but none is recorded yet. */
   missing: boolean
@@ -79,21 +93,12 @@ type HarvestRow = {
 /** Nitrogen balance figures of the farm (kg N/ha) for one year. */
 type BalanceFigures = { balance: number; ammonia: number; nitrate: number }
 
-/** Timeframe of a calendar year in Europe/Amsterdam. */
-function yearTimeframe(year: number) {
-  return {
-    start: startOfDayInFdmTimeZone(year, 1, 1),
-    end: new Date(startOfDayInFdmTimeZone(year + 1, 1, 1).getTime() - 1),
-  }
-}
+/** The nitrogen balance of the planned year and the year before; `null` when not calculated. */
+type BalanceComparison = { target: BalanceFigures | null; previous: BalanceFigures | null }
 
-/** Returns whether a moment lies within a timeframe. */
-function isWithin(date: Date | null, timeframe: { start: Date; end: Date }): boolean {
-  return (
-    date !== null &&
-    date.getTime() >= timeframe.start.getTime() &&
-    date.getTime() <= timeframe.end.getTime()
-  )
+/** Returns whether a moment lies in a calendar year (Europe/Amsterdam). */
+function isInYear(date: Date | null, year: number): date is Date {
+  return date !== null && getYearInFdmTimeZone(date) === year
 }
 
 /** The analysis values of a harvest that are copied to the target year. */
@@ -131,23 +136,23 @@ function getHarvestProperties(harvest: Harvest) {
  * progress per step, filling of the legal norms, nitrogen balance compared to the year before,
  * and the points that need attention.
  */
-export async function loader({ request, params, url }: LoaderFunctionArgs) {
+export async function loader({ request, params, url, context }: LoaderFunctionArgs) {
   try {
     const b_id_farm = params.b_id_farm
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400, statusText: "Farm ID is required" })
     }
-    const year = parsePlanYear(params.year, getCandidatePlanYears())
+    const year = getPlanYear(params)
     if (year === null) {
-      return redirect(getPlanNextPath(b_id_farm))
+      return redirect(`/farm/${b_id_farm}`)
     }
     const session = await getSession(request)
-    const target = yearTimeframe(year)
-    const both = { start: yearTimeframe(year - 1).start, end: target.end }
+    const target = getTimeframeForYears(year, year)
+    const both = getTimeframeForYears(year - 1, year)
 
     const [progress, proposal, fields, cultivationsByField, harvestsByCultivation, canWrite] =
       await Promise.all([
-        getSeasonPlanProgress(fdm, session.principal_id, b_id_farm, year),
+        getSeasonPlanProgress(fdm, session.principal_id, b_id_farm, year, context),
         getSeasonPlanProposal(fdm, session.principal_id, b_id_farm, year),
         getFields(fdm, session.principal_id, b_id_farm, target),
         getCultivationsForFarm(fdm, session.principal_id, b_id_farm, both),
@@ -161,15 +166,13 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
 
     const rows: HarvestRow[] = proposal.fields.flatMap((field) => {
       const cultivations = cultivationsByField.get(field.b_id) ?? []
-      const main = findHoofdteelt(cultivations, year, true)
+      const main = getMainCultivation(cultivations, String(year))
       if (!main || main.b_lu_harvestable === "none") return []
       const harvests = harvestsByCultivation.get(main.b_lu) ?? []
-      const previousMain = findHoofdteelt(cultivations, year - 1, true)
+      const previousMain = getMainCultivation(cultivations, String(year - 1))
       const previousHarvests =
         previousMain?.b_lu === main.b_lu
-          ? harvests.filter((harvest) =>
-              isWithin(harvest.b_lu_harvest_date, yearTimeframe(year - 1)),
-            )
+          ? harvests.filter((harvest) => isInYear(harvest.b_lu_harvest_date, year - 1))
           : []
       return [
         {
@@ -177,8 +180,10 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
           b_name: field.b_name,
           b_lu: main.b_lu,
           b_lu_name: main.b_lu_name,
+          b_lu_croprotation: main.b_lu_croprotation,
+          b_lu_harvestable: main.b_lu_harvestable,
           harvests: harvests
-            .filter((harvest) => isWithin(harvest.b_lu_harvest_date, target))
+            .filter((harvest) => isInYear(harvest.b_lu_harvest_date, year))
             .sort(
               (a, b) =>
                 (a.b_lu_harvest_date?.getTime() ?? 0) - (b.b_lu_harvest_date?.getTime() ?? 0),
@@ -214,7 +219,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
           fdm,
           principal_id: session.principal_id,
           b_id_farm,
-          timeframe: yearTimeframe(balanceYear),
+          timeframe: getTimeframeForYears(balanceYear, balanceYear),
         })
         return {
           balance: result.balance,
@@ -222,15 +227,21 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
           nitrate: result.emission.nitrate,
         }
       } catch (error) {
-        console.warn(`[plan-next] Nitrogen balance ${balanceYear} could not be calculated:`, error)
+        // The overview is still useful without the balance
+        reportError(
+          error,
+          { page: "farm/{b_id_farm}/{calendar}/plan-next/harvests", scope: "loader" },
+          { b_id_farm, balanceYear },
+        )
         return null
       }
     }
-    const [norms, balanceTarget, balancePrevious] = await Promise.all([
-      getPlanNormsSummary(fdm, session.principal_id, b_id_farm, year, fields),
+    // The norms and the balances are calculated on the fly, so they are streamed to the page
+    const norms = getSeasonPlanNorms(fdm, session.principal_id, b_id_farm, String(year), fields)
+    const balance: Promise<BalanceComparison> = Promise.all([
       getBalance(year),
       getBalance(year - 1),
-    ])
+    ]).then(([target, previous]) => ({ target, previous }))
 
     return {
       b_id_farm,
@@ -238,11 +249,11 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       rows,
       summary,
       norms,
-      balance: { target: balanceTarget, previous: balancePrevious },
+      provisionalBase: getProvisionalNormsBase(String(year)),
+      balance,
       attention: {
         fieldsWithoutCrop: namesOf("cultivations"),
         fieldsWithoutFertilizer: namesOf("fertilizers"),
-        requiredCatchCrops: namesOf("catch_crops"),
         withoutCatchCrop,
         expiredMeasures,
       },
@@ -265,7 +276,7 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400, statusText: "Farm ID is required" })
     }
-    const year = parsePlanYear(params.year, getCandidatePlanYears())
+    const year = getPlanYear(params)
     if (year === null) {
       throw data("Ongeldig jaar", { status: 400, statusText: "Ongeldig jaar" })
     }
@@ -280,15 +291,14 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
       false,
     )
     if (!canWrite) {
-      throw data("U heeft geen schrijfrechten op dit bedrijf.", { status: 403 })
+      throw data("Je hebt geen schrijfrechten op dit bedrijf.", { status: 403 })
     }
     const formData = await request.formData()
     if (formData.get("intent") !== "add_missing_harvests") {
       throw data("Ongeldige actie", { status: 400 })
     }
 
-    const target = yearTimeframe(year)
-    const both = { start: yearTimeframe(year - 1).start, end: target.end }
+    const both = getTimeframeForYears(year - 1, year)
     const [progress, cultivationsByField, harvestsByCultivation, catalogue] = await Promise.all([
       getSeasonPlanProgress(fdm, session.principal_id, b_id_farm, year),
       getCultivationsForFarm(fdm, session.principal_id, b_id_farm, both),
@@ -300,14 +310,14 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
     let added = 0
     const failed: string[] = []
     for (const [, cultivations] of cultivationsByField) {
-      const main = findHoofdteelt(cultivations, year, true)
+      const main = getMainCultivation(cultivations, String(year))
       if (!main || !missing.has(main.b_lu)) continue
       try {
-        const previousMain = findHoofdteelt(cultivations, year - 1, true)
+        const previousMain = getMainCultivation(cultivations, String(year - 1))
         const previousHarvests =
           previousMain?.b_lu === main.b_lu
             ? (harvestsByCultivation.get(main.b_lu) ?? []).filter((harvest) =>
-                isWithin(harvest.b_lu_harvest_date, yearTimeframe(year - 1)),
+                isInYear(harvest.b_lu_harvest_date, year - 1),
               )
             : []
         if (previousHarvests.length > 0) {
@@ -333,8 +343,8 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
         // One harvest with the standard values of the catalogue
         const entry = catalogue.find((item) => item.b_lu_catalogue === main.b_lu_catalogue)
         const [month, day] = (entry?.b_date_harvest_default ?? "09-15").split("-").map(Number)
-        const date = isWithin(main.b_lu_end, target)
-          ? (main.b_lu_end as Date)
+        const date = isInYear(main.b_lu_end, year)
+          ? main.b_lu_end
           : startOfDayInFdmTimeZone(year, month, day)
         await addHarvest(
           fdm,
@@ -345,7 +355,11 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
         )
         added++
       } catch (error) {
-        console.warn(`[plan-next] Adding the harvest of ${main.b_lu} failed:`, error)
+        reportError(
+          error,
+          { page: "farm/{b_id_farm}/{calendar}/plan-next/harvests", scope: "action" },
+          { b_id_farm, b_lu: main.b_lu },
+        )
         failed.push(main.b_lu_name)
       }
     }
@@ -367,21 +381,9 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
   }
 }
 
-/** Formats a date input value (YYYY-MM-DD) as DD-MM-YYYY. */
-function formatDate(value: string | null): string {
-  if (!value) return "–"
-  const [y, m, d] = value.split("-")
-  return `${d}-${m}-${y}`
-}
-
-/** Formats a number with Dutch number formatting. */
-function formatNumber(value: number): string {
-  return value.toLocaleString("nl-NL", { maximumFractionDigits: 0 })
-}
-
 /** Step 7: expected harvests and the overview of the plan. */
 export default function PlanNextHarvests() {
-  const { b_id_farm, year, rows, summary, norms, balance, attention, canWrite } =
+  const { b_id_farm, year, rows, summary, norms, provisionalBase, balance, attention, canWrite } =
     useLoaderData<typeof loader>()
   const navigation = useNavigation()
   const step = getPlanNextStep("harvests")
@@ -427,14 +429,14 @@ export default function PlanNextHarvests() {
                         <ul className="space-y-0.5 text-xs">
                           {row.harvests.map((harvest) => (
                             <li key={harvest.b_id_harvesting}>
-                              {`${formatDate(harvest.date)} · ${harvest.yield !== null ? `${formatNumber(harvest.yield)} kg DS/ha` : "geen opbrengst"}`}
+                              {`${harvest.date ? formatLongDate(harvest.date) : "–"} ·${harvest.yield !== null ? `${formatBalanceValue(harvest.yield)} kg DS/ha` : "geen opbrengst"}`}
                             </li>
                           ))}
                         </ul>
                       ) : (
                         <span className="text-muted-foreground text-xs">
                           {row.copyCount > 0
-                            ? `Wordt aangevuld met ${row.copyCount} ${row.copyCount === 1 ? "oogst" : "oogsten"} van ${year - 1}`
+                            ? `Wordt aangevuld met ${row.copyCount} ${getHarvestTerm(row.b_lu_croprotation, row.copyCount !== 1, row.b_lu_harvestable)} van ${year - 1}`
                             : "Wordt aangevuld met de standaardopbrengst"}
                         </span>
                       )}
@@ -444,7 +446,7 @@ export default function PlanNextHarvests() {
                         to={`/farm/${b_id_farm}/${year}/field/${row.b_id}/cultivation/${row.b_lu}`}
                         className={buttonVariants({ size: "sm", variant: "ghost" })}
                       >
-                        <span>Oogst bewerken</span>
+                        <span>{`${getHarvestTerm(row.b_lu_croprotation, false, row.b_lu_harvestable, true)} bewerken`}</span>
                       </NavLink>
                     </TableCell>
                   </TableRow>
@@ -472,7 +474,7 @@ export default function PlanNextHarvests() {
           <CardTitle>Overzicht {year}</CardTitle>
           <CardDescription>
             {summary.complete
-              ? `Het plan voor ${year} is compleet. U kunt elke stap blijven aanpassen.`
+              ? `Het plan voor ${year} is compleet. Je kunt elke stap blijven aanpassen.`
               : `Het plan voor ${year} heeft nog ${summary.openItems} open ${summary.openItems === 1 ? "punt" : "punten"}.`}
           </CardDescription>
         </CardHeader>
@@ -501,7 +503,7 @@ export default function PlanNextHarvests() {
         </CardContent>
       </Card>
 
-      <PlanNextNormsCard year={year} norms={norms} />
+      <PlanNextNorms calendar={String(year)} provisionalBase={provisionalBase} norms={norms} />
 
       <Card>
         <CardHeader>
@@ -511,41 +513,15 @@ export default function PlanNextHarvests() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {balance.target || balance.previous ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>kg N/ha</TableHead>
-                  <TableHead className="text-right">{year - 1}</TableHead>
-                  <TableHead className="text-right">{year}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(
-                  [
-                    ["Balans", "balance"],
-                    ["Ammoniakemissie", "ammonia"],
-                    ["Nitraatuitspoeling", "nitrate"],
-                  ] as const
-                ).map(([label, key]) => (
-                  <TableRow key={key}>
-                    <TableCell>{label}</TableCell>
-                    <TableCell className="text-right">
-                      {balance.previous ? formatNumber(balance.previous[key]) : "–"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {balance.target ? formatNumber(balance.target[key]) : "–"}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              De stikstofbalans kon niet worden berekend. Bekijk de details op de pagina
-              Stikstofbalans.
-            </p>
-          )}
+          <Suspense
+            fallback={
+              <p className="text-muted-foreground text-sm">Stikstofbalans wordt berekend...</p>
+            }
+          >
+            <Await resolve={balance} errorElement={<BalanceUnavailable />}>
+              {(resolved) => <BalanceTable year={year} balance={resolved} />}
+            </Await>
+          </Suspense>
         </CardContent>
       </Card>
 
@@ -574,8 +550,52 @@ export default function PlanNextHarvests() {
         </CardContent>
       </Card>
 
-      <PlanNextStepFooter b_id_farm={b_id_farm} year={year} step="harvests" />
+      <PlanNextStepFooter b_id_farm={b_id_farm} calendar={String(year)} step="harvests" />
     </div>
+  )
+}
+
+/** The message shown when the nitrogen balance could not be calculated. */
+function BalanceUnavailable() {
+  return (
+    <p className="text-muted-foreground text-sm">
+      De stikstofbalans kon niet worden berekend. Bekijk de details op de pagina Stikstofbalans.
+    </p>
+  )
+}
+
+/** The nitrogen balance of the planned year next to the year before. */
+function BalanceTable({ year, balance }: { year: number; balance: BalanceComparison }) {
+  if (!balance.target && !balance.previous) return <BalanceUnavailable />
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>kg N/ha</TableHead>
+          <TableHead className="text-right">{year - 1}</TableHead>
+          <TableHead className="text-right">{year}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {(
+          [
+            ["Balans", "balance"],
+            ["Ammoniakemissie", "ammonia"],
+            ["Nitraatuitspoeling", "nitrate"],
+          ] as const
+        ).map(([label, key]) => (
+          <TableRow key={key}>
+            <TableCell>{label}</TableCell>
+            <TableCell className="text-right">
+              {balance.previous ? formatBalanceValue(balance.previous[key]) : "–"}
+            </TableCell>
+            <TableCell className="text-right">
+              {balance.target ? formatBalanceValue(balance.target[key]) : "–"}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   )
 }
 
@@ -585,7 +605,6 @@ function getAttentionLines(
   attention: {
     fieldsWithoutCrop: string[]
     fieldsWithoutFertilizer: string[]
-    requiredCatchCrops: string[]
     withoutCatchCrop: string[]
     expiredMeasures: string[]
   },
@@ -596,9 +615,6 @@ function getAttentionLines(
   }
   if (attention.fieldsWithoutFertilizer.length > 0) {
     lines.push(`Nog geen bemesting in ${year}: ${attention.fieldsWithoutFertilizer.join(", ")}.`)
-  }
-  if (attention.requiredCatchCrops.length > 0) {
-    lines.push(`Verplicht vanggewas ontbreekt: ${attention.requiredCatchCrops.join(", ")}.`)
   }
   if (attention.withoutCatchCrop.length > 0) {
     lines.push(

@@ -1,10 +1,9 @@
-import type { SeasonPlanStep } from "@nmi-agro/fdm-core"
 import type { ReactNode } from "react"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 import { NavLink } from "react-router"
 import { buttonVariants } from "~/components/ui/button"
 import { Separator } from "~/components/ui/separator"
-import { getAdjacentPlanNextSteps, getPlanNextPath } from "./steps"
+import { getAdjacentPlanNextSteps, getPlanNextPath, type SeasonPlanStep } from "./steps"
 
 /**
  * Footer of a step of the season planning wizard: back to the previous step, skip to the next
@@ -13,12 +12,12 @@ import { getAdjacentPlanNextSteps, getPlanNextPath } from "./steps"
  */
 export function PlanNextStepFooter({
   b_id_farm,
-  year,
+  calendar,
   step,
   primary,
 }: {
   b_id_farm: string
-  year: number
+  calendar: string
   step: SeasonPlanStep
   /** The primary action, such as a submit button "Opslaan en verder". */
   primary?: ReactNode
@@ -31,7 +30,7 @@ export function PlanNextStepFooter({
       <div className="flex flex-wrap items-center gap-2">
         {previous ? (
           <NavLink
-            to={getPlanNextPath(b_id_farm, year, previous.key)}
+            to={getPlanNextPath(b_id_farm, calendar, previous.key)}
             className={buttonVariants({ variant: "ghost" })}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -41,7 +40,7 @@ export function PlanNextStepFooter({
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {next && primary ? (
             <NavLink
-              to={getPlanNextPath(b_id_farm, year, next.key)}
+              to={getPlanNextPath(b_id_farm, calendar, next.key)}
               className={buttonVariants({ variant: "outline" })}
             >
               <span>Overslaan</span>
@@ -49,7 +48,10 @@ export function PlanNextStepFooter({
           ) : null}
           {primary ??
             (next ? (
-              <NavLink to={getPlanNextPath(b_id_farm, year, next.key)} className={buttonVariants()}>
+              <NavLink
+                to={getPlanNextPath(b_id_farm, calendar, next.key)}
+                className={buttonVariants()}
+              >
                 <span>Verder</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </NavLink>
