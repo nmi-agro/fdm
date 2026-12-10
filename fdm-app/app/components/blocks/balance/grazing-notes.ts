@@ -50,7 +50,6 @@ const SKIP_REASONS: Record<string, GrazingNote> = {
   no_field: { text: "de beweiding is niet aan dit perceel gekoppeld", target: "grazing" },
   no_area: { text: "het perceel heeft geen oppervlakte", target: "field" },
   no_hours: { text: "er zijn geen uren buiten ingevuld", target: "grazing" },
-  no_grassland: { text: "er staat geen grasland op het perceel", target: "cultivation" },
   no_herd: {
     text: "er is geen koppel gekozen, of de koppel bestaat niet meer",
     target: "grazing",

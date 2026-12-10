@@ -96,7 +96,7 @@ De grondwaterfactor is 2 bij een hoge grondwaterstand (gemiddeld hoogste grondwa
 
 Eén jaar zegt weinig over de bodem: in het ene jaar bemest je meer, in het andere minder, en gewassen wisselen elkaar af. Voor de verwachting gebruikt {{appName}} daarom de gemiddelde balans over het gekozen jaar en de vier jaren ervoor.
 
-- Een eerder jaar telt alleen mee als er bemesting, een oogst of een beweiding is geregistreerd die meetelt in de balans. Een beweiding telt niet mee zonder uren buiten, op een perceel zonder grasland of van een diercategorie zonder kengetallen.
+- Een eerder jaar telt alleen mee als er bemesting, een oogst of een beweiding is geregistreerd die meetelt in de balans. Een beweiding telt niet mee zonder uren buiten of van een diercategorie zonder kengetallen.
 - Staat er voor een eerder jaar geen gewas in {{appName}}, dan wordt het gewas uit het BRP gebruikt, en als dat er ook niet is het hoofdgewas van het gekozen jaar.
 - Heeft een gewas in een eerder jaar geen geregistreerde oogst, dan rekent {{appName}} met de standaardopbrengst en het standaardfosfaatgehalte van het gewas. Bij grasland geldt die standaardopbrengst voor het hele jaar, dus telt het gras dat dieren dat jaar aten niet nog eens mee; de mest uit beweiding wel.
 - De bemesting wordt gemiddeld over de jaren met geregistreerde bemestingen. Het gekozen jaar telt altijd mee.
