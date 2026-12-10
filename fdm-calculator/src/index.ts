@@ -369,7 +369,6 @@ export type {
 } from "./grazing/index"
 export {
   calculateGrazingActivity,
-  getGrassIntakePerHour,
   grassIntakePerDay,
   getGrazingDefaults,
   getGrazingRatesPerHour,
