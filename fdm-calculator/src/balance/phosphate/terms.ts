@@ -72,7 +72,7 @@ export function calculatePhosphateFieldTerms(
 ) {
   const isGrassland = isGrasslandInYear(fieldInput, yearOfTimeFrame(timeFrame))
   // What grazing animals ate and excreted on the field in the timeframe
-  const grazing = calculateGrazingActivityOfField(fieldInput, cultivationDetails, timeFrame)
+  const grazing = calculateGrazingActivityOfField(fieldInput, timeFrame)
   const grazingActivity = grazing?.activity ?? []
   const grazingFlags: GrazingBalanceInfo["flags"] = []
   const supply = calculatePhosphateSupply(

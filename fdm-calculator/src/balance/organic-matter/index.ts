@@ -192,7 +192,7 @@ export function calculateOrganicMatterBalanceField(
       Math.min(timeFrame.end.getTime(), field.b_end?.getTime() ?? Number.POSITIVE_INFINITY),
     ),
   }
-  const grazing = calculateGrazingActivityOfField(fieldInput, cultivationDetailsMap, fieldPeriod)
+  const grazing = calculateGrazingActivityOfField(fieldInput, fieldPeriod)
 
   // 3. Calculate the total supply of effective organic matter (EOM), including the dung of grazing animals.
   const supply = calculateOrganicMatterSupply(

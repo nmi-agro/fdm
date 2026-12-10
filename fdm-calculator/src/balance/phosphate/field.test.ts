@@ -635,7 +635,7 @@ describe("calculatePhosphateBalanceField with grazing", () => {
   // The P₂O₅ excreted and grass eaten of a grazing, from the shared grazing activity
   const activityTotals = (year: number) => {
     const { activity } = calculateGrazingActivity({
-      field: { b_id: "g1", b_area: 2, isGrassland: true },
+      field: { b_id: "g1", b_area: 2 },
       ...grazingInput(`grazing${year}`, `${year}-05-01`, `${year}-05-10`),
       timeFrame: { start: new Date(`${year}-01-01`), end: new Date(`${year}-12-31`) },
     })

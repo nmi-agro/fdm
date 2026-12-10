@@ -2,7 +2,6 @@ import type { FdmType } from "@nmi-agro/fdm-core"
 import Decimal from "decimal.js"
 import { describe, expect, it, vi } from "vitest"
 import type {
-  CultivationDetail,
   FieldInput,
   OrganicMatterBalanceFieldNumeric,
   OrganicMatterBalanceFieldResultNumeric,
@@ -126,10 +125,7 @@ describe("Organic Matter Balance Calculation", () => {
           ],
         },
       }
-      const calculate = (
-        field: Partial<FieldInput["field"]> = {},
-        croprotation: CultivationDetail["b_lu_croprotation"] = "grass",
-      ) => {
+      const calculate = (field: Partial<FieldInput["field"]> = {}) => {
         vi.spyOn(supply, "calculateOrganicMatterSupply").mockReturnValue({
           total: new Decimal(500),
         } as any)
@@ -142,7 +138,7 @@ describe("Organic Matter Balance Calculation", () => {
           cultivationDetails: [
             {
               b_lu_catalogue: "nl_265",
-              b_lu_croprotation: croprotation,
+              b_lu_croprotation: "grass",
               b_lu_eom: 3975,
               b_lu_eom_residue: 0,
             },
@@ -169,14 +165,6 @@ describe("Organic Matter Balance Calculation", () => {
           grassCheckWarnings: [],
           defaultsUsed: { years: [2025] },
         })
-      })
-
-      it("should skip the grazings on a field without grassland", () => {
-        const { result, grazingActivity } = calculate({}, "cereal")
-        expect(grazingActivity).toEqual([])
-        expect(result.grazing?.incompleteRecords).toEqual([
-          { l_id_grazing: "grazing1", reason: "no_grassland" },
-        ])
       })
 
       it("should only count the grazing days within the period of the field", () => {
