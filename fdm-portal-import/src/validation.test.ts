@@ -14,6 +14,7 @@ import {
   TEST_MEASURES,
 } from "./test-utils"
 import {
+  CATALOGUE_STEPS,
   type ImportCatalogues,
   REQUIRED_ESTIMATE_SOIL_PARAMETERS,
   revalidateImportSteps,
@@ -901,9 +902,46 @@ describe("revalidateImportSteps", () => {
     await createFarmWithFertilizers(fdm, principal_id)
   })
 
+  const catalogueSteps = CATALOGUE_STEPS.map((name) => step(name, null as never))
+
+  /**
+   * Revalidates the steps with the catalogue steps appended, which every import must contain,
+   * and returns the results of the given steps.
+   */
+  async function revalidate(principal_id: string, steps: ImportFarmStep[]) {
+    const result = await revalidateImportSteps(fdm, principal_id, [...steps, ...catalogueSteps])
+    expect(result.slice(steps.length)).toEqual(catalogueSteps)
+    return result.slice(0, steps.length)
+  }
+
   it("should make a copy of the steps array", async () => {
-    const steps = [farm()]
+    const steps = [farm(), ...catalogueSteps]
     expect(await revalidateImportSteps(fdm, principal_id, steps)).not.toBe(steps)
+  })
+
+  it.each(CATALOGUE_STEPS)("should throw when %s is missing", async (missing) => {
+    await expect(
+      revalidateImportSteps(fdm, principal_id, [
+        farm(),
+        ...catalogueSteps.filter((s) => s.functionName !== missing),
+      ]),
+    ).rejects.toMatchObject({
+      code: "invalid_backend_response",
+      status: 500,
+      message: `The import steps do not enable every catalogue, missing: ${missing}.`,
+    })
+  })
+
+  it("should throw when a catalogue step is invalid", async () => {
+    await expect(
+      revalidateImportSteps(fdm, principal_id, [
+        farm(),
+        ...catalogueSteps.map((s, i) => (i === 0 ? { ...s, status: "invalid" as const } : s)),
+      ]),
+    ).rejects.toMatchObject({
+      code: "invalid_backend_response",
+      message: `The import steps do not enable every catalogue, missing: ${CATALOGUE_STEPS[0]}.`,
+    })
   })
 
   it("should load the catalogues and keep a valid import as it is", async () => {
@@ -919,20 +957,20 @@ describe("revalidateImportSteps", () => {
       grazing(),
     ]
 
-    await expect(revalidateImportSteps(fdm, principal_id, steps)).resolves.toEqual(steps)
+    await expect(revalidate(principal_id, steps)).resolves.toEqual(steps)
   })
 
   it("should know the baat fertilizers for a principal without a farm", async () => {
     const { principal_id: other } = await createTestUser(fdm)
     const steps = [farm(), field(), application({ p_id_catalogue: "BAAT002" })]
 
-    await expect(revalidateImportSteps(fdm, other, steps)).resolves.toEqual(steps)
+    await expect(revalidate(other, steps)).resolves.toEqual(steps)
   })
 
   it("should still invalidate an unknown fertilizer for a principal without a farm", async () => {
     const { principal_id: other } = await createTestUser(fdm)
 
-    const [, , result] = await revalidateImportSteps(fdm, other, [
+    const [, , result] = await revalidate(other, [
       farm(),
       field(),
       application({ p_id_catalogue: "nope" }),
@@ -949,7 +987,7 @@ describe("revalidateImportSteps", () => {
       measure("m2", TEST_MEASURES[1].m_id),
     ]
 
-    const result = await revalidateImportSteps(fdm, principal_id, steps)
+    const result = await revalidate(principal_id, steps)
 
     expect(result[1].warnings).toEqual(["unknown_field"])
     expect(result[3]).toEqual(steps[3])
@@ -958,7 +996,7 @@ describe("revalidateImportSteps", () => {
   it("should invalidate the harvests of a cultivation that fails the catalogue check", async () => {
     const steps = [farm(), field(), cultivation({ b_lu_catalogue: "nl_0" }), harvest()]
 
-    const result = await revalidateImportSteps(fdm, principal_id, steps)
+    const result = await revalidate(principal_id, steps)
 
     expect(result[2].warnings).toEqual(["unknown_cultivation"])
     expect(result[3].status).toBe("invalid")
@@ -973,7 +1011,7 @@ describe("revalidateImportSteps", () => {
       harvest({ b_lu_harvest_date: "2027-01-15" }),
     ]
 
-    const result = await revalidateImportSteps(fdm, principal_id, steps)
+    const result = await revalidate(principal_id, steps)
 
     expect((result[2] as StepOf<"addCultivation">).arguments.b_lu_end).toBe("2027-01-15")
     expect(result[2].warnings).toEqual([
@@ -991,7 +1029,7 @@ describe("revalidateImportSteps", () => {
       harvest({ properties: { b_lu_yield: null, b_lu_cp: 180 } as never }),
     ]
 
-    const result = await revalidateImportSteps(fdm, principal_id, steps)
+    const result = await revalidate(principal_id, steps)
 
     const defaults = getDefaultsForHarvestParameters(
       "nl_265",
@@ -1012,7 +1050,7 @@ describe("revalidateImportSteps", () => {
       harvest({ properties: { b_lu_yield: null } as never }),
     ]
 
-    const result = await revalidateImportSteps(fdm, principal_id, steps)
+    const result = await revalidate(principal_id, steps)
 
     expect((result[3] as StepOf<"addHarvest">).arguments.properties).toEqual({ b_lu_yield: null })
   })
@@ -1025,7 +1063,7 @@ describe("revalidateImportSteps", () => {
       measure("m2", TEST_MEASURES[1].m_id),
     ]
 
-    const result = await revalidateImportSteps(fdm, principal_id, steps)
+    const result = await revalidate(principal_id, steps)
 
     expect(result.slice(2).map((s) => s.warnings)).toEqual([
       ["conflicting_measure"],
@@ -1043,7 +1081,7 @@ describe("revalidateImportSteps", () => {
       soil({}),
     ]
 
-    const result = await revalidateImportSteps(fdm, principal_id, steps)
+    const result = await revalidate(principal_id, steps)
 
     expect(result.map((s) => s.functionName)).toEqual(steps.map((s) => s.functionName))
     expect(result.map((s) => s.status)).toEqual([
@@ -1064,7 +1102,7 @@ describe("revalidateImportSteps", () => {
     })
 
     try {
-      await expect(revalidateImportSteps(fdm, principal_id, [farm()])).rejects.toMatchObject({
+      await expect(revalidate(principal_id, [farm()])).rejects.toMatchObject({
         message: "Exception for revalidateImportSteps",
         code: "unknown_error",
       })

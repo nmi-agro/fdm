@@ -43,6 +43,37 @@ export async function parseResponseBody<T>(schema: z.ZodType<T>, response: Respo
 }
 
 type StepName = ImportFarmStep["functionName"]
+
+/** The catalogue steps that every import must contain, each at least once and not `invalid`. */
+export const CATALOGUE_STEPS = [
+  "enableCultivationCatalogue",
+  "enableFertilizerCatalogue",
+  "enableMeasureCatalogue",
+  "enableAnimalCategoryCatalogue",
+] as const satisfies readonly StepName[]
+
+/** One of {@link CATALOGUE_STEPS}. */
+export type CatalogueStepName = (typeof CATALOGUE_STEPS)[number]
+
+/**
+ * Throws an `invalid_backend_response` error unless every catalogue step is present and not
+ * `invalid`. A catalogue step has no arguments, so unlike other steps it can't be marked invalid
+ * on its own: an export without it is broken, and the import can't run.
+ *
+ * @param steps - The import steps.
+ * @throws An error with code `invalid_backend_response` naming the missing catalogue steps.
+ */
+export function assertCatalogueSteps(steps: ImportFarmStep[]): void {
+  const present = new Set(
+    steps.filter((step) => step.status !== "invalid").map((step) => step.functionName),
+  )
+  const missing = CATALOGUE_STEPS.filter((name) => !present.has(name))
+  if (missing.length > 0) {
+    throw new InvalidBackendResponseError(
+      `The import steps do not enable every catalogue, missing: ${missing.join(", ")}.`,
+    )
+  }
+}
 type StepOf<N extends StepName> = Extract<ImportFarmStep, { functionName: N }>
 type StepStatus = ImportFarmStep["status"]
 
@@ -679,7 +710,8 @@ async function getImportFertilizerCatalogue(
 /**
  * Validates the steps of an export against the FDM catalogues, and the links between the steps.
  * Nothing is thrown for invalid data: the steps are marked `invalid` or `corrected`, with a
- * warning, so the user can review them. A harvest parameter that a harvest leaves `null` gets the
+ * warning, so the user can review them. The exception is a missing catalogue step, which no step
+ * can be marked for: then an `invalid_backend_response` error is thrown. A harvest parameter that a harvest leaves `null` gets the
  * default of its cultivation in the `brp` catalogue (see {@link fillImportedHarvestDefaults}).
  *
  * The fertilizers are checked against the whole `baat` catalogue, which the import enables on the
@@ -692,6 +724,8 @@ async function getImportFertilizerCatalogue(
  *   the same for every principal, so they don't depend on it.
  * @param steps - The steps of the export.
  * @returns A copy of the validated steps array, in the same order.
+ * @throws An error with code `invalid_backend_response` if the steps don't enable every
+ *   catalogue.
  */
 export async function revalidateImportSteps(
   fdm: FdmType,
@@ -699,6 +733,8 @@ export async function revalidateImportSteps(
   steps: ImportFarmStep[],
 ): Promise<ImportFarmStep[]> {
   try {
+    assertCatalogueSteps(steps)
+
     const [cultivations, fertilizers, measures, animalCategories] = await Promise.all([
       getCultivationsFromCatalogues(fdm, ["brp"]),
       getImportFertilizerCatalogue(fdm),

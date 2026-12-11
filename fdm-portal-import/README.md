@@ -66,11 +66,11 @@ try {
 }
 ```
 
-`revalidateImportSteps` checks the steps against the FDM catalogues of this environment and the links between the steps. It does not throw for bad data: it marks steps `invalid` or `corrected` with a warning code, so the user can review them. Fertilizers are checked against the whole `baat` catalogue, also for a user who has no farm yet.
+`revalidateImportSteps` checks the steps against the FDM catalogues of this environment and the links between the steps. It does not throw for bad data: it marks steps `invalid` or `corrected` with a warning code, so the user can review them. The one exception is a missing catalogue step: every import must contain `enableCultivationCatalogue`, `enableFertilizerCatalogue`, `enableMeasureCatalogue` and `enableAnimalCategoryCatalogue`, not `invalid`, or an `invalid_backend_response` error is thrown. Fertilizers are checked against the whole `baat` catalogue, also for a user who has no farm yet.
 
 #### 5. Running the Import
 
-After the user has reviewed the steps, `runImportSteps(fdm, principal_id, steps)` runs the `valid` and `corrected` steps in one database transaction: either the whole import is committed or nothing is. It returns the ids of the new farms (`b_id_farms`, in the order of their `addFarm` steps) and the outcome of each step. The catalogue steps enable their catalogue on every farm of the import, and each farm gets every fertilizer of its enabled fertilizer catalogues, as a farm created in fdm-app does.
+After the user has reviewed the steps, `runImportSteps(fdm, principal_id, steps)` runs the `valid` and `corrected` steps in one database transaction: either the whole import is committed or nothing is. It returns the ids of the new farms (`b_id_farms`, in the order of their `addFarm` steps) and the outcome of each step. It checks the catalogue steps again, with the same error, before running anything. The catalogues are enabled on every farm of the import, and each farm gets every fertilizer of its enabled fertilizer catalogues, as a farm created in fdm-app does. A fertilizer application whose fertilizer the farm doesn't have is skipped.
 
 ### TypeDoc Generation
 

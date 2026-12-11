@@ -1,7 +1,7 @@
 ---
 name: fdm-portal-import
 description: Use when working on the fdm-portal-import package — the legacy portal farm import: looking up a legacy farm by email, fetching the export as a sequence of fdm-core calls, validating the steps against the FDM catalogues, running them with runImportSteps, the step and warning schemas, the error codes, or writing fdm-portal-import tests. Covers the data-minimisation rule (legacy farm ids and other unnecessary data never reach fdm-app, except in the helpdesk), the step status model, the single-transaction runner and the mocking pattern of its tests. Not for the fdm-core functions the steps call (see fdm-schema and the fdm-core conventions in AGENTS.md), the import screens in fdm-app (fdm-app-conventions), REST endpoints (fdm-api), or the fdm-rvo field import.
-version: 1.4.1
+version: 1.5.0
 user-invocable: true
 argument-hint: "[explain|add-step|review|test] [target]"
 license: MIT
@@ -44,7 +44,7 @@ lookupLegacyFarmOfUser ─▶ importLegacyFarmOfUser ─▶ revalidateImportStep
 |---|---|
 | `lookupLegacyFarmOfUser(fdm, principal_id)` / `lookupLegacyFarmByEmail(email)` | Summary of the legacy farm: name, years, counts. `LegacyFarmNotFoundError` when there is none. |
 | `importLegacyFarmOfUser(fdm, principal_id)` / `importLegacyFarmByEmail(email)` | Fetches the export (`ExportFarmResponseSchema`): `stats`, `steps`, `invitationSuggestions`. |
-| `revalidateImportSteps(fdm, principal_id, steps)` | Checks the steps against the FDM catalogues and links; marks steps `invalid` or `corrected` with a warning. Never throws for bad data. |
+| `revalidateImportSteps(fdm, principal_id, steps)` | Checks the steps against the FDM catalogues and links; marks steps `invalid` or `corrected` with a warning. Never throws for bad data, except `invalid_backend_response` when one of the four catalogue steps is missing or `invalid`. |
 | `runImportSteps(fdm, principal_id, steps, onProgress?)` | Runs the `valid` and `corrected` steps in fdm-core in one transaction; `onProgress({ completed, total })` is called after each step that runs (imported or skipped), inside the transaction. |
 
 The `…OfUser` variants look up the email address of the principal first (`getPrincipals`); organizations are refused (`OrganizationNotAllowedError`). The `…ByEmail` variants skip that lookup and trust the caller to pass an email address that was verified server side (for example in a helpdesk override); they are also what the tests call.
@@ -81,7 +81,8 @@ The fdm-core fertilizer getters only return catalogues enabled on a farm of the 
 - **Missing parent → skip.** A step whose farm, field, cultivation or herd was not imported is skipped (`missing_parent`); so is an `invalid` step (`invalid`). Result: `{ b_id_farms, results[] }` (the steps may add several farms) with `imported` or `skipped` per step.
 - **Any other error → abort.** It is rethrown as `Exception for runImportSteps: step N (functionName) failed, nothing was imported` with the original error as `cause`, and the database rolls back. Steps without a farm also throw.
 - **Ids are mapped.** The runner keeps maps from the obfuscated ids to the ids fdm-core creates. They live for one call only.
-- **Gaps it bridges:** the catalogue steps enable `brp`, `baat`, `bln` and `rvo` on every farm of the import as the farm is added (collected before any step runs, so a measure or cultivation step before its catalogue step still finds the catalogue enabled); a fertilizer application first picks its fertilizer once per farm (`addFertilizer(..., null, null)`); a harvest of a once-harvested cultivation first removes the harvest(s) it already has (`removeHarvest`, which clears the end date), so the default harvest that `addCultivation` adds on the end date doesn't make `addHarvest` fail; dates `YYYY-MM-DD` are read as midnight UTC (as in fdm-api).
+- **Catalogue steps are required.** All four (`CATALOGUE_STEPS` in `validation.ts`) must be present and not `invalid`; `assertCatalogueSteps` throws `invalid_backend_response` otherwise (the export is broken). `revalidateImportSteps` checks it so a bad export fails before the review, and `runImportSteps` checks it again before it runs anything, because the steps come back from fdm-app.
+- **Gaps it bridges:** the four catalogues `brp`, `baat`, `bln` and `rvo` are enabled on every farm of the import as the farm is added, wherever the catalogue steps are placed (so a measure or cultivation step before its catalogue step still finds the catalogue enabled); right after that, each farm gets every fertilizer of its enabled catalogues (`getFertilizersFromCatalogue`, then `addFertilizer(..., null, null)` one at a time, as `farm.create._index.tsx` in fdm-app does); a fertilizer application uses the farm's fertilizer with its catalogue code, and is skipped (`missing_parent`) when the farm has none; a harvest of a once-harvested cultivation first removes the harvest(s) it already has (`removeHarvest`, which clears the end date), so the default harvest that `addCultivation` adds on the end date doesn't make `addHarvest` fail; dates `YYYY-MM-DD` are read as midnight UTC (as in fdm-api).
 - The runner calls fdm-core with the principal, so fdm-core's permission checks apply; the user becomes owner through `addFarm`.
 
 ## Errors
