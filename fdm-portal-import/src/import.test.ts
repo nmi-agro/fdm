@@ -9,6 +9,7 @@ import {
   getFarms,
   getFertilizerApplications,
   getFertilizers,
+  getFertilizersFromCatalogue,
   getFields,
   getGrazingForHerd,
   getHarvests,
@@ -364,7 +365,24 @@ describe("runImportSteps", () => {
     ).toContain("brp")
   })
 
-  it("should pick a fertilizer once per farm and apply it with the picked id", async () => {
+  it("should add every fertilizer of the enabled catalogues to each farm", async () => {
+    const result = await runImportSteps(fdm, principal_id, [
+      farm(),
+      step("addFarm", { ...farm().arguments, b_id_farm_source: "farm2" }),
+      step("enableFertilizerCatalogue", null),
+    ])
+
+    for (const b_id_farm of result.b_id_farms) {
+      const catalogue = await getFertilizersFromCatalogue(fdm, principal_id, b_id_farm)
+      const fertilizers = await getFertilizers(fdm, principal_id, b_id_farm)
+      expect(catalogue.length).toBeGreaterThan(0)
+      expect(fertilizers.map((f) => f.p_id_catalogue).sort()).toEqual(
+        catalogue.map((f) => f.p_id_catalogue).sort(),
+      )
+    }
+  })
+
+  it("should apply the farm's fertilizer of the catalogue code without adding it again", async () => {
     const result = await runImportSteps(fdm, principal_id, [
       farm(),
       step("enableFertilizerCatalogue", null),
@@ -375,10 +393,15 @@ describe("runImportSteps", () => {
     ])
 
     const fertilizers = await getFertilizers(fdm, principal_id, result.b_id_farms[0])
-    expect(fertilizers.map((f) => f.p_id_catalogue).sort()).toEqual(["BAAT002", "BAAT003"])
+    const codes = fertilizers.map((f) => f.p_id_catalogue)
+    expect(new Set(codes).size).toBe(codes.length)
+    const p_id_of = (code: string) => fertilizers.find((f) => f.p_id_catalogue === code)?.p_id
     const [f] = await getFields(fdm, principal_id, result.b_id_farms[0])
     const applications = await getFertilizerApplications(fdm, principal_id, f.b_id)
     expect(applications).toHaveLength(3)
+    expect(applications.map((a) => a.p_id).sort()).toEqual(
+      [p_id_of("BAAT002"), p_id_of("BAAT002"), p_id_of("BAAT003")].sort(),
+    )
     expect(applications.map((a) => a.p_app_amount)).toContain(20)
     expect(applications[0].p_app_method).toBe("broadcasting")
   })
@@ -396,7 +419,9 @@ describe("runImportSteps", () => {
 
     const picks = await Promise.all(
       result.b_id_farms.map(async (b_id_farm) => {
-        const [fertilizer] = await getFertilizers(fdm, principal_id, b_id_farm)
+        const fertilizer = (await getFertilizers(fdm, principal_id, b_id_farm)).find(
+          (f) => f.p_id_catalogue === "BAAT002",
+        )!
         const [f] = await getFields(fdm, principal_id, b_id_farm)
         const [app] = await getFertilizerApplications(fdm, principal_id, f.b_id)
         return { p_id: fertilizer.p_id, applied: app.p_id }

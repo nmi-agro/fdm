@@ -16,6 +16,7 @@ import {
   enableMeasureCatalogue,
   type FdmType,
   getCultivation,
+  getFertilizersFromCatalogue,
   getHarvests,
   removeHarvest,
 } from "@nmi-agro/fdm-core"
@@ -111,8 +112,9 @@ function withoutNulls<T extends Record<string, unknown>>(record: T): Partial<T> 
  * - The catalogue steps have no arguments. They enable the `brp` cultivation, `baat`
  *   fertilizer, `bln` measure and `rvo` animal category catalogues on every farm of the import as
  *   the farm is added, wherever the catalogue step is placed in the steps.
- * - A fertilizer application picks its fertilizer once per farm, without amount or date, then
- *   applies it.
+ * - Each farm gets every fertilizer of its enabled fertilizer catalogues as it is added, as a
+ *   farm created in fdm-app does. A fertilizer application applies the farm's fertilizer with
+ *   that catalogue code, and adds it first if the farm doesn't have it yet.
  * - A harvest of a cultivation that is harvested once first removes the harvest that fdm-core
  *   added on the end date of the cultivation, or an earlier harvest step. The cultivation then
  *   ends on the date of this harvest.
@@ -203,6 +205,17 @@ async function runImportStepsInTransaction(
         farms.set(a.b_id_farm_source, b_id_farm)
         farmIds.push(b_id_farm)
         for (const catalogue of catalogues) await enablers[catalogue](b_id_farm)
+
+        // Like a farm created in fdm-app, the farm starts with every fertilizer of its enabled
+        // catalogues. One at a time: they share the connection of the transaction.
+        for (const { p_id_catalogue } of await getFertilizersFromCatalogue(
+          fdm,
+          principal_id,
+          b_id_farm,
+        )) {
+          const p_id = await addFertilizer(fdm, principal_id, p_id_catalogue, b_id_farm, null, null)
+          fertilizers.set(`${b_id_farm}|${p_id_catalogue}`, p_id)
+        }
         return b_id_farm
       }
       case "addDerogation": {
