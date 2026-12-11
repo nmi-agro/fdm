@@ -57,8 +57,9 @@ function buildChartDataAndLegend({
   const grazingRemovalBar: BarDataType = []
   const grazingAmmoniaBar: BarDataType = []
 
-  // Field results from before the grazing terms have no grazing; treat them as 0
-  const grazingTotals =
+  // Field results from before the grazing terms have no grazing; treat them as 0. On a field, a
+  // grazing item (1 decimal) can be drawn while the whole-number total rounds to 0
+  const grazingValues =
     type === "farm"
       ? [
           balanceData.supply.grazing,
@@ -66,11 +67,11 @@ function buildChartDataAndLegend({
           balanceData.emission.ammonia.grazing,
         ]
       : [
-          balanceData.supply.grazing?.total,
-          balanceData.removal.grazing?.total,
-          balanceData.emission.ammonia.grazing?.total,
-        ]
-  const hasGrazing = grazingTotals.some((value) => !!value)
+          balanceData.supply.grazing,
+          balanceData.removal.grazing,
+          balanceData.emission.ammonia.grazing,
+        ].flatMap((term) => [term?.total, ...(term?.grazings ?? []).map((item) => item.value)])
+  const hasGrazing = grazingValues.some((value) => !!value)
 
   const nitrateEmission =
     type === "farm" ? balanceData.emission.nitrate : balanceData.emission.nitrate.total
