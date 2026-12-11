@@ -100,7 +100,9 @@ function assertGrazingExtent(
  * rather than stored here.
  * A herd can have several grazings on a day, also on the same field (two zones, or the same zone
  * twice), as long as their hours add up to at most 24 on every calendar day; a grazing without
- * hours counts as 0. Every grazing is on a field.
+ * hours counts as 0. Every grazing is on a field that has grassland on every day of the grazing:
+ * on each day a cultivation of the field whose catalogue crop rotation is `grass` has started and
+ * not yet ended. That grass need not be the main cultivation.
  *
  * @param fdm - The FDM instance providing connection to the database.
  * @param principal_id - Identifier of the principal recording the grazing action.
@@ -109,8 +111,8 @@ function assertGrazingExtent(
  * @param properties - The field ID and the end timestamp, and optionally the hours, and the
  *   grazed zone (WGS84) or area (ha).
  * @returns The ID of the new grazing.
- * @throws {Error} If the field or the end is missing, both a zone and an area are given, or the
- *   zone is invalid.
+ * @throws {Error} If the field or the end is missing, both a zone and an area are given, the
+ *   zone is invalid, or the field has no grassland on a day of the grazing.
  */
 export async function addGrazing(
   fdm: FdmType,
@@ -143,6 +145,7 @@ export async function addGrazing(
 
       if (properties?.b_id) {
         await assertSameFarm(tx, { l_id_herd }, { b_id: properties.b_id })
+        await assertGrasslandOnGrazingDays(tx, properties.b_id, l_grazing_start, grazingEnd)
       }
 
       await assertGrazingFitsHerd(tx, l_id_herd, {
@@ -187,13 +190,13 @@ export async function addGrazing(
 
 /**
  * Records multiple outdoor pasture grazing actions for herds on farm field parcels
- * in a single atomic transaction. Applies all permission, interval, farm-consistency,
+ * in a single atomic transaction. Applies all permission, interval, farm-consistency, grassland,
  * overlap and hours-per-day validations across all rows (see {@link addGrazing}), counting the
  * rows of the batch together, as well as automatic first-of-year grazing intention side-effects.
  *
  * @param fdm - The FDM instance providing connection to the database.
  * @param principal_id - Identifier of the principal recording the grazing actions.
- * @param rows - Array of grazing rows to insert.
+ * @param input - Array of grazing rows to insert.
  */
 export async function addGrazings(
   fdm: FdmType,
@@ -284,6 +287,7 @@ export async function addGrazings(
           if (!fieldFarm || fieldFarm !== b_id_farm) {
             throw new Error(`Field ${row.b_id} does not belong to the herd's farm`)
           }
+          await assertGrasslandOnGrazingDays(tx, row.b_id, row.l_grazing_start, grazingEnd)
         }
 
         await assertGrazingFitsHerd(
@@ -561,7 +565,9 @@ export async function getGrazing(
 /**
  * Corrects an existing grazing record identified by its ID.
  * The corrected grazing must still fit next to the other grazings of the herd: at most 24 hours per
- * calendar day in total, and no overlap with a herd-level grazing (see {@link addGrazing}).
+ * calendar day in total, and no overlap with a herd-level grazing (see {@link addGrazing}). Its
+ * field must have grassland on every day of the corrected grazing, also when only the hours or the
+ * grazed part change.
  * To switch between a zone and an area, pass `null` for the one that no longer applies.
  *
  * @param fdm - The FDM instance.
@@ -569,7 +575,8 @@ export async function getGrazing(
  * @param l_id_grazing - Grazing record ID.
  * @param properties - Fields to correct. Omitted fields stay unchanged; `null` clears the hours,
  *   the area or the zone. The end cannot be cleared: every grazing has an end date.
- * @throws {Error} If the result would have both a zone and an area, or the zone is invalid.
+ * @throws {Error} If the result would have both a zone and an area, the zone is invalid, or the
+ *   field has no grassland on a day of the grazing.
  */
 export async function updateGrazing(
   fdm: FdmType,
@@ -635,6 +642,9 @@ export async function updateGrazing(
           : properties.l_grazing_area,
         existing[0].b_id,
       )
+      if (existing[0].b_id) {
+        await assertGrasslandOnGrazingDays(tx, existing[0].b_id, nextStart, nextEnd)
+      }
 
       await assertGrazingFitsHerd(
         tx,
@@ -784,6 +794,63 @@ function assertGrazingWithinHerdPeriod(herd: HerdPeriod, start: Date, end: Date)
   if (startsTooEarly || endsTooLate) {
     throw new Error("Grazing is outside the period of the herd")
   }
+}
+
+/**
+ * Checks that a field has grassland on every day of a grazing: on each day a cultivation of the
+ * field whose catalogue crop rotation is `grass` has started and not yet ended. The grass need not
+ * be the main cultivation, and consecutive grass cultivations together may cover the grazing. Days
+ * are calendar days as in {@link dayNumber}; the start and end day of a cultivation both count.
+ *
+ * @param tx - The transaction.
+ * @param b_id - The field of the grazing.
+ * @param start - The first day of the grazing.
+ * @param end - The last day of the grazing.
+ * @throws When the field has no grassland on one of the days.
+ */
+async function assertGrasslandOnGrazingDays(
+  tx: FdmType,
+  b_id: schema.fieldsTypeSelect["b_id"],
+  start: Date,
+  end: Date,
+): Promise<void> {
+  const grass = await tx
+    .select({
+      b_lu_start: schema.cultivationStarting.b_lu_start,
+      b_lu_end: schema.cultivationEnding.b_lu_end,
+    })
+    .from(schema.cultivationStarting)
+    .innerJoin(schema.cultivations, eq(schema.cultivationStarting.b_lu, schema.cultivations.b_lu))
+    .innerJoin(
+      schema.cultivationsCatalogue,
+      eq(schema.cultivations.b_lu_catalogue, schema.cultivationsCatalogue.b_lu_catalogue),
+    )
+    .leftJoin(
+      schema.cultivationEnding,
+      eq(schema.cultivationStarting.b_lu, schema.cultivationEnding.b_lu),
+    )
+    .where(
+      and(
+        eq(schema.cultivationStarting.b_id, b_id),
+        eq(schema.cultivationsCatalogue.b_lu_croprotation, "grass"),
+      ),
+    )
+
+  // Walk from the first day of the grazing through the grass periods in order of their start
+  const lastDay = dayNumber(end)
+  let firstUncovered = dayNumber(start)
+  const periods = grass
+    .map((c) => ({
+      start: c.b_lu_start ? dayNumber(c.b_lu_start) : Number.NEGATIVE_INFINITY,
+      end: c.b_lu_end ? dayNumber(c.b_lu_end) : Number.POSITIVE_INFINITY,
+    }))
+    .sort((a, b) => a.start - b.start)
+  for (const period of periods) {
+    if (period.start > firstUncovered) break
+    firstUncovered = Math.max(firstUncovered, period.end + 1)
+    if (firstUncovered > lastDay) return
+  }
+  throw new Error("Field has no grassland on every day of the grazing")
 }
 
 /**

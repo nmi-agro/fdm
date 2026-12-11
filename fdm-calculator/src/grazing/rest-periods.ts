@@ -1,7 +1,9 @@
 import type { MultiPolygon, Polygon } from "geojson"
+import { tz } from "@date-fns/tz"
 import area from "@turf/area"
 import { feature, featureCollection } from "@turf/helpers"
 import intersect from "@turf/intersect"
+import { differenceInCalendarDays } from "date-fns"
 
 /** A use of a grassland field: a grazing or a mowing (cut). */
 export interface FieldUse<T = unknown> {
@@ -39,8 +41,6 @@ export interface FieldUseRest<T = unknown> {
  */
 const MIN_OVERLAP_SHARE = 0.05
 
-const MS_PER_DAY = 86_400_000
-
 /**
  * Whether two uses concern the same part of a field. A use without a zone covers the whole field,
  * so it overlaps every other use; two zones overlap when at least 5% of the smaller one lies
@@ -61,14 +61,20 @@ export function zonesOverlap(
   return smaller > 0 && area(overlap) / smaller >= MIN_OVERLAP_SHARE
 }
 
-const dayOf = (date: Date) => Math.floor(date.getTime() / MS_PER_DAY)
+/**
+ * The free days between the end of one use and the start of a later one: the whole calendar days
+ * in between, counted in UTC as the uses are UTC midnights of their day. Negative when they overlap.
+ */
+function daysBetweenUses(end: Date, start: Date): number {
+  return differenceInCalendarDays(start, end, { in: tz("UTC") }) - 1
+}
 
 /**
  * Whether a use continues an earlier use of the same part of the field, without a rest period in
  * between: the uses overlap or meet on one day, or a grazing follows a grazing on the next day.
  */
 function continuesUse(earlier: FieldUse, later: FieldUse): boolean {
-  const freeDays = dayOf(later.start) - dayOf(earlier.end) - 1
+  const freeDays = daysBetweenUses(earlier.end, later.start)
   if (freeDays < 0) return true
   return freeDays === 0 && earlier.type === "weiden" && later.type === "weiden"
 }
@@ -121,7 +127,7 @@ export function calculateRestBeforeUses<T>(uses: FieldUse<T>[]): FieldUseRest<T>
       if (period.has(candidate)) continue
       if (!previous || candidate.end.getTime() > previous.end.getTime()) previous = candidate
     }
-    const restDays = previous ? Math.max(0, dayOf(first.start) - dayOf(previous.end) - 1) : null
+    const restDays = previous ? Math.max(0, daysBetweenUses(previous.end, first.start)) : null
     return { use, previous, restDays }
   })
 }

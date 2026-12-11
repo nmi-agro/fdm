@@ -13,6 +13,7 @@ import {
   syncAnimalCategoryCatalogueArray,
   syncFeedCatalogueArray,
 } from "./catalogues"
+import { addCultivation, addCultivationToCatalogue } from "./cultivation"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
@@ -900,6 +901,35 @@ describe("Farm Functions", () => {
         new Date(),
         "unknown",
       )
+      // A grazing needs grassland on its days
+      const grassCatalogue = `grass_${createId()}`
+      await addCultivationToCatalogue(fdm, {
+        b_lu_catalogue: grassCatalogue,
+        b_lu_source: "custom",
+        b_lu_name: "Grasland",
+        b_lu_name_en: "Grassland",
+        b_lu_harvestable: "multiple",
+        b_lu_hcat3: "test-hcat3",
+        b_lu_hcat3_name: "test-hcat3-name",
+        b_lu_croprotation: "grass",
+        b_lu_harvestcat: "HC050",
+        b_lu_dm: 200,
+        b_lu_eom: null,
+        b_lu_eom_residue: null,
+        b_lu_yield: 11000,
+        b_lu_hi: 1,
+        b_lu_n_harvestable: 30,
+        b_lu_n_residue: 2,
+        b_lu_p_harvestable: 4,
+        b_lu_p_residue: 1,
+        b_n_fixation: 0,
+        b_lu_rest_oravib: false,
+        b_lu_variety_options: [],
+        b_lu_start_default: "01-01",
+        b_date_harvest_default: "10-01",
+        b_lu_ya: null,
+      })
+      await addCultivation(fdm, testPrincipalId, grassCatalogue, b_id, new Date("2025-01-01"))
 
       const l_id_herd = await addHerd(fdm, testPrincipalId, livestockFarmId, {
         l_herd_name: "Melkkoeien",
