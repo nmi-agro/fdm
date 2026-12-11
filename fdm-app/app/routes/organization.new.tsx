@@ -5,7 +5,12 @@ import { redirectWithSuccess } from "remix-toast"
 import z from "zod"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { OrganizationSettingsForm } from "~/components/blocks/organization/form"
-import { OrganizationInfoSchema } from "~/components/blocks/organization/schema"
+import {
+  AcceptedFarmRolesFormFields,
+  OrganizationInfoSchema,
+  parseAcceptedFarmRoles,
+  parseDefaultFarmRole,
+} from "~/components/blocks/organization/schema"
 import { MAX_DIMENSIONS, MAX_SIZE_BYTES } from "~/components/blocks/profile/profile-picture-manager"
 import {
   ProfilePictureFields,
@@ -47,7 +52,12 @@ export default function AddOrganizationPage() {
         }
       />
       <div className="mx-auto max-w-3xl px-4">
-        <OrganizationSettingsForm method="post" canModify={true} profilePictureField={true} />
+        <OrganizationSettingsForm
+          method="post"
+          canModify={true}
+          profilePictureField={true}
+          acceptedFarmRolesField={true}
+        />
       </div>
     </div>
   )
@@ -57,7 +67,7 @@ const ActionSchema = OrganizationInfoSchema.extend(
   Object.fromEntries(
     Object.entries(ProfilePictureFields).map(([k, v]) => [k, v.optional()]),
   ) as Partial<z.infer<typeof ProfilePictureSchema>>,
-)
+).extend(AcceptedFarmRolesFormFields)
 
 export async function action({ request }: Route.ActionArgs) {
   try {
@@ -125,6 +135,8 @@ export async function action({ request }: Route.ActionArgs) {
         metadata: {
           description,
         },
+        acceptedFarmRoles: parseAcceptedFarmRoles(formValues),
+        defaultFarmRole: parseDefaultFarmRole(formValues),
       },
     })
 

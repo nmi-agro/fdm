@@ -12,6 +12,8 @@ const core = vi.hoisted(() => ({
   isDerogationGrantedForYear: vi.fn(),
   isOrganicCertificationValid: vi.fn(),
   getGrazingIntention: vi.fn(),
+  getDataRequestForFarm: vi.fn(),
+  getMatchingFieldIds: vi.fn(),
 }))
 // Cached calculator functions have a `many` method; here it calls the single mock per input
 const { cached } = vi.hoisted(() => ({
@@ -43,9 +45,10 @@ vi.mock("@nmi-agro/fdm-calculator", async (importOriginal) => ({
 
 const { collectFertilizerPlanInput, computeFertilizerPlanData, getFertilizerPlanInputHash } =
   await import("./data")
+const { fertilizerPlanReportSchema } = await import("./schema")
 
 const fdm = {} as FdmType
-const options = { nmiApiKey: "key", branding: { name: "FDM" } }
+const options = { nmiApiKey: "key" }
 
 const norm = (normValue: number) => ({ normValue, normSource: "test" })
 const filling = (normFilling: number) => ({ normFilling, applicationFilling: [] })
@@ -187,6 +190,22 @@ describe("collectFertilizerPlanInput", () => {
     expect(result.fields[1]?.normInput).toBeUndefined()
   })
 
+  it("leaves the reader's ID and roles out, so the hash is the same for every reader", async () => {
+    const asReader = async (principal_id: string, role: string) => {
+      core.getFarm.mockResolvedValueOnce({
+        b_id_farm: "farm-1",
+        b_name_farm: "Testbedrijf",
+        b_id_principal: principal_id,
+        roles: [{ principal_id, role }],
+      })
+      return collectFertilizerPlanInput(fdm, principal_id, "farm-1", 2025)
+    }
+    const farmer = await asReader("p1", "owner")
+    const advisor = await asReader("p2", "advisor")
+    expect(farmer.farm).toEqual({ b_id_farm: "farm-1", b_name_farm: "Testbedrijf" })
+    expect(getFertilizerPlanInputHash(advisor)).toBe(getFertilizerPlanInputHash(farmer))
+  })
+
   it("collects the norm input with the collector of the norm year", async () => {
     await collectFertilizerPlanInput(fdm, "p1", "farm-1", 2027)
     expect(calculator.createFunctionsForNorms).toHaveBeenCalledWith("NL", "2027")
@@ -217,6 +236,37 @@ describe("collectFertilizerPlanInput", () => {
     const result = await collectFertilizerPlanInput(fdm, "p1", "farm-1", 2026)
     expect(result.derogationGranted).toBeNull()
     expect(core.isDerogationGrantedForYear).not.toHaveBeenCalled()
+  })
+
+  it("collects the matching fields for a data request of only the matching fields", async () => {
+    const request = {
+      b_request_matching_fields_only: true,
+      b_request_region: null,
+      b_request_cultivations: null,
+      b_request_croprotations: ["grass"],
+    }
+    core.getDataRequestForFarm.mockResolvedValue({ request })
+    core.getMatchingFieldIds.mockResolvedValue(["f2", "f1"])
+
+    const result = await collectFertilizerPlanInput(fdm, "p1", "farm-1", 2026, {
+      b_id_request: "request-1",
+    })
+
+    expect(result.scope).toEqual({ b_id_request: "request-1", b_ids: ["f1", "f2"] })
+    expect(core.getDataRequestForFarm).toHaveBeenCalledWith(fdm, "p1", "request-1", "farm-1")
+    expect(core.getMatchingFieldIds).toHaveBeenCalledWith(fdm, "p1", "farm-1", request, 2026)
+    // Without a data request, the plan covers the whole farm
+    expect((await collectFertilizerPlanInput(fdm, "p1", "farm-1", 2026)).scope).toBeUndefined()
+  })
+
+  it("refuses a data request that asks for the whole farm", async () => {
+    core.getDataRequestForFarm.mockResolvedValue({
+      request: { b_request_matching_fields_only: false },
+    })
+    await expect(
+      collectFertilizerPlanInput(fdm, "p1", "farm-1", 2026, { b_id_request: "request-1" }),
+    ).rejects.toThrow("The data request asks for a report of the whole farm")
+    expect(core.getMatchingFieldIds).not.toHaveBeenCalled()
   })
 })
 
@@ -285,6 +335,8 @@ describe("computeFertilizerPlanData", () => {
           value: 3,
           sources: [{ b_sampling_date: new Date("2023-02-01") }],
         },
+        // A missing value: left out of the report, so the content still matches its schema
+        { parameter: "a_k_cc", value: null, sources: [] },
       ],
     })
     const buffer = field("f2", { b_area: 1, b_bufferstrip: true })
@@ -299,10 +351,10 @@ describe("computeFertilizerPlanData", () => {
       options,
     )
 
-    expect(data.farm).toEqual({ name: "Testbedrijf", kvk: "12345678" })
+    expect(data.farm).toEqual({ b_name_farm: "Testbedrijf", b_businessid_farm: "12345678" })
     expect(data.totalArea).toBe(3)
     expect(data.productiveArea).toBe(2)
-    const f1 = data.fields.find((f) => f.id === "f1")
+    const f1 = data.fields.find((f) => f.b_id === "f1")
     expect(f1).toMatchObject({
       mainCrop: "Grasland",
       catchCrop: "Bladrammenas",
@@ -329,8 +381,8 @@ describe("computeFertilizerPlanData", () => {
       }),
       expect.objectContaining({ date: "-", product: "onbekend", p_dose_n: 0 }),
     ])
-    const f2 = data.fields.find((f) => f.id === "f2")
-    expect(f2).toMatchObject({ mainCrop: "Geen gewas", isBufferstrip: true, omBalance: undefined })
+    const f2 = data.fields.find((f) => f.b_id === "f2")
+    expect(f2).toMatchObject({ mainCrop: "Geen gewas", b_bufferstrip: true, omBalance: undefined })
     expect(f2?.soil.b_sampling_date).toBe("-")
     // Without a main cultivation there is no advice.
     expect(calculator.getNutrientAdvice).toHaveBeenCalledTimes(1)
@@ -345,7 +397,34 @@ describe("computeFertilizerPlanData", () => {
     // The farm balance is weighted by area over all fields.
     expect(data.omBalance?.balance).toBeCloseTo((500 * 2) / 3)
     expect(data.totalAdvice.d_n_req).toBeGreaterThan(0)
-    expect(data.config).toEqual({ name: "FDM" })
+    // The content is the JSON rendition of the report and matches its published schema
+    expect(fertilizerPlanReportSchema.safeParse(data).error).toBeUndefined()
+    expect(data).not.toHaveProperty("config")
+  })
+
+  it("holds only the matching fields for a data request, with the totals of the whole farm", async () => {
+    const fields = [
+      field("f1", { cultivations: [mainCultivation] }),
+      field("f2", { cultivations: [mainCultivation] }),
+      field("f3", { cultivations: [mainCultivation] }),
+    ]
+    const wholeFarm = await computeFertilizerPlanData(fdm, input(2026, fields, null), options)
+    const scoped = await computeFertilizerPlanData(
+      fdm,
+      {
+        ...(input(2026, fields, null) as object),
+        scope: { b_id_request: "r1", b_ids: ["f1", "f3"] },
+      } as never,
+      options,
+    )
+
+    expect(scoped.fields.map((f) => f.b_id)).toEqual(["f1", "f3"])
+    expect(scoped.scope).toEqual({ b_id_request: "r1", matching_fields: 2, total_fields: 3 })
+    expect(scoped.totalArea).toBe(wholeFarm.totalArea)
+    expect(scoped.norms).toEqual(wholeFarm.norms)
+    expect(scoped.plannedUsage).toEqual(wholeFarm.plannedUsage)
+    expect(wholeFarm.scope).toBeUndefined()
+    expect(fertilizerPlanReportSchema.safeParse(scoped).error).toBeUndefined()
   })
 
   it("uses the collected norm input, and handles norms without a renure norm", async () => {
@@ -385,7 +464,7 @@ describe("computeFertilizerPlanData", () => {
     )
     expect(calculator.calculateNormsForFields).not.toHaveBeenCalled()
     expect(data.fields[0]).toMatchObject({
-      area: 0,
+      b_area: 0,
       norms: { nitrogen: 0, manure: 0, phosphate: 0, renure: 0 },
       normsFilling: { nitrogen: 0, manure: 0, phosphate: 0 },
       advice: { d_n_req: 0 },
@@ -449,7 +528,7 @@ describe("computeFertilizerPlanData", () => {
     expect(adviceMany.mock.calls[0]?.[1]).toHaveLength(2)
     expect(omMany).toHaveBeenCalledTimes(1)
     expect(omMany.mock.calls[0]?.[1]).toHaveLength(2)
-    expect(data.fields.map((f) => [f.id, f.mainCrop])).toEqual([
+    expect(data.fields.map((f) => [f.b_id, f.mainCrop])).toEqual([
       ["f1", "Grasland"],
       ["f2", "Fout bij laden"],
       ["f3", "Grasland"],
@@ -473,7 +552,7 @@ describe("computeFertilizerPlanData", () => {
       ),
       options,
     )
-    expect(data.fields.map((f) => [f.id, f.mainCrop])).toEqual([
+    expect(data.fields.map((f) => [f.b_id, f.mainCrop])).toEqual([
       ["f1", "Grasland"],
       ["f2", "Fout bij laden"],
     ])
@@ -487,8 +566,8 @@ describe("computeFertilizerPlanData", () => {
       options,
     )
     expect(data.fields[0]).toMatchObject({
-      id: "f1",
-      area: 0,
+      b_id: "f1",
+      b_area: 0,
       mainCrop: "Fout bij laden",
       applications: [],
     })
@@ -500,7 +579,7 @@ describe("computeFertilizerPlanData", () => {
       farm: { b_id_farm: "farm-1", b_name_farm: null, b_businessid_farm: null },
     }
     const data = await computeFertilizerPlanData(fdm, farmless as never, options)
-    expect(data.farm).toEqual({ name: "Onbekend", kvk: undefined })
+    expect(data.farm).toEqual({ b_name_farm: "Onbekend", b_businessid_farm: undefined })
     expect(data.fields).toEqual([])
   })
 })

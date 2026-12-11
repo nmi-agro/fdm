@@ -23,6 +23,9 @@ export const createErrorId = customAlphabet(customErrorAlphabet, errorIdSize)
 // duplicate the string.
 export const PERMISSION_DENIED_MESSAGE = "Principal does not have permission to perform this action"
 
+/** The message of fdm-core for a data request that does not exist or that a farm may not see. */
+const DATA_REQUEST_NOT_FOUND = "Data request not found"
+
 /**
  * Checks whether an error is a 404 or 405 created by React Router itself, i.e. the request did
  * not match any route or used an unsupported method (e.g. `OPTIONS`, or `POST` to a route without
@@ -248,9 +251,12 @@ export function handleLoaderError(error: unknown) {
     const userMessage = "Ongeldige waarde"
     return data({ warning: userMessage }, { status: 400, statusText: userMessage })
   }
-  // Not found errors
-  if (error instanceof Error && error.message.startsWith("not found")) {
-    console.warn(error.message, error)
+  // Not found errors; a data request that a farm may not see is "not found" too
+  if (
+    (error instanceof Error && error.message.startsWith("not found")) ||
+    containsErrorMessage(error, DATA_REQUEST_NOT_FOUND)
+  ) {
+    console.warn("Not found:", error)
     const userMessage = "Pagina is niet gevonden"
     return data({ warning: userMessage }, { status: 404, statusText: userMessage })
   }
@@ -568,6 +574,115 @@ export async function handleActionError(error: unknown) {
   if (containsErrorMessage(error, "A grazing needs a field")) {
     console.warn("Grazing without a field:", error)
     return dataWithWarning(null, "Kies een perceel voor de beweiding.")
+  }
+
+  // Validation: rules for shared reports (checked by fdm-core)
+  const reportSharingMessages: [string, string][] = [
+    [
+      "Report is shared; withdraw it first",
+      "Dit rapport is gedeeld. Trek het eerst in bij alle organisaties en verwijder het daarna.",
+    ],
+    [
+      "A newer report of this type and year is shared with this organization",
+      "Deze organisatie heeft al een nieuwer rapport van dit soort en teeltjaar.",
+    ],
+    [
+      "Report is already shared with this organization",
+      "Dit rapport is al gedeeld met deze organisatie.",
+    ],
+    [
+      "Reports can only be shared with an organization",
+      "Een rapport kan alleen met een organisatie worden gedeeld.",
+    ],
+    [
+      "Report is not shared with this organization",
+      "Dit rapport is niet (meer) gedeeld met deze organisatie.",
+    ],
+    ["Report not found", "Dit rapport bestaat niet (meer)."],
+  ]
+  for (const [message, dutch] of reportSharingMessages) {
+    if (containsErrorMessage(error, message)) {
+      return dataWithWarning(null, dutch)
+    }
+  }
+
+  // Validation: rules for data requests (checked by fdm-core)
+  const dataRequestMessages: [string, string][] = [
+    [DATA_REQUEST_NOT_FOUND, "Deze uitvraag bestaat niet of is niet voor dit bedrijf."],
+    [
+      "Only verified organizations can place data requests",
+      "Alleen geverifieerde organisaties kunnen een uitvraag plaatsen.",
+    ],
+    [
+      "The organization already has a data request for this report type in",
+      "Uw organisatie heeft al een uitvraag voor dit soort rapport in een van deze jaren. Kies andere jaren of wijzig de bestaande uitvraag.",
+    ],
+    [
+      "The end date of access must be after the deadline",
+      "Het einde van de toegang moet na de deadline liggen.",
+    ],
+    ["A KvK number has 8 digits", "Een KvK-nummer bestaat uit 8 cijfers."],
+    [
+      "Only the matching fields needs a region or crop criterion",
+      "Alleen passende percelen kiest u met een gebied, gewassen of gewasgroepen.",
+    ],
+    ["A data request asks for years up to and including next year", "Kies geldige jaren."],
+    ["b_request_title: the title is empty", "Vul een titel in."],
+    [
+      "An approved data request only changes",
+      "Van een goedgekeurde uitvraag kunt u alleen de titel en de uitnodigingslink wijzigen.",
+    ],
+    ["An ended data request cannot change", "Een beëindigde uitvraag kunt u niet meer wijzigen."],
+    [
+      "Only an approved data request can be ended",
+      "Alleen een goedgekeurde uitvraag kan worden beëindigd.",
+    ],
+    ["The farm already takes part in this data request", "Dit bedrijf neemt al deel."],
+    ["The farm does not take part in this data request", "Dit bedrijf neemt niet (meer) deel."],
+    [
+      "The farm takes or took part in this data request",
+      "Dit bedrijf neemt of nam deel aan deze uitvraag.",
+    ],
+    ["The farm does not fit the data request", "Dit bedrijf hoort niet bij de doelgroep."],
+    [
+      "This data request has ended",
+      "Deze uitvraag is beëindigd; er kan niets meer worden ingediend.",
+    ],
+    ["This data request is closed", "Deze uitvraag is gesloten: de toegang is geëindigd."],
+    [
+      "The end date of access of this data request has passed",
+      "De toegang van deze uitvraag is geëindigd; er kan niets meer worden ingediend.",
+    ],
+    [
+      "The data request does not ask for this report",
+      "De uitvraag vraagt niet om dit rapport. Kies een rapport van het gevraagde soort en jaar.",
+    ],
+    [
+      "The data request asks for a report of only the matching fields",
+      "De uitvraag vraagt om een rapport van alleen de passende percelen. Maak het rapport bij de uitvraag.",
+    ],
+    [
+      "The data request asks for a report of the whole farm",
+      "De uitvraag vraagt om een rapport van het hele bedrijf.",
+    ],
+    ["The report is not a report of this farm", "Dit rapport hoort niet bij dit bedrijf."],
+    // Last: the specific validation messages above name what is wrong
+    ["Invalid data request", "Controleer de gegevens van de uitvraag."],
+  ]
+  for (const [message, dutch] of dataRequestMessages) {
+    if (containsErrorMessage(error, message)) {
+      // Refused, not saved: a 400 with the reason as toast
+      return dataWithWarning(null, dutch, { status: 400 })
+    }
+  }
+
+  // Validation: an organization only accepts the farm roles its admins chose (checked by fdm-core)
+  if (containsErrorMessage(error, "Organization does not accept this farm role")) {
+    console.warn("Farm role not accepted by the organization:", error)
+    return dataWithWarning(
+      null,
+      "Deze organisatie neemt deze rol niet (meer) aan. Kies een andere rol, of laat de organisatie de rol aanzetten bij Instellingen > Toegang van bedrijven.",
+    )
   }
 
   // Validation: the same measure already runs on the field in an overlapping period

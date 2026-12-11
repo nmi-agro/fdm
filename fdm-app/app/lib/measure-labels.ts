@@ -161,6 +161,22 @@ export function getImpactedIndicators(
 
 // ── Applicability conditions ───────────────────────────────────────────────
 
+/** Dutch names of the crop groups (`b_lu_croprotation`) of the cultivation catalogue. */
+export const CROPROTATION_LABELS: Record<string, string> = {
+  grass: "Grasland",
+  clover: "Klaver",
+  alfalfa: "Luzerne",
+  maize: "Maïs",
+  cereal: "Granen",
+  potato: "Aardappel",
+  starch: "Zetmeelaardappel",
+  sugarbeet: "Suikerbiet",
+  rapeseed: "Koolzaad",
+  catchcrop: "Vanggewas",
+  nature: "Natuur",
+  other: "Overig",
+}
+
 /** Variables that are shown elsewhere on the page and not as a condition. */
 const HIDDEN_CONDITION_VARIABLES = new Set(["M_STAGE_APPLICABILITY"])
 
@@ -200,19 +216,8 @@ const CONDITION_VALUE_LABELS: Record<string, Record<string, string>> = {
     vanggewas: "Vanggewas",
     eiwitgewas: "Eiwitgewas",
   },
-  B_LU_CROPROTATION: {
-    grass: "Grasland",
-    clover: "Klaver",
-    alfalfa: "Luzerne",
-    maize: "Maïs",
-    mais: "Maïs",
-    cereal: "Granen",
-    potato: "Aardappel",
-    sugarbeet: "Suikerbiet",
-    rapeseed: "Koolzaad",
-    starch: "Zetmeelaardappel",
-    other: "Overig",
-  },
+  // Measure conditions also spell maize as "mais"
+  B_LU_CROPROTATION: { ...CROPROTATION_LABELS, mais: "Maïs" },
   B_LU_CULTCAT4: {
     akkerbouw: "Akkerbouw",
     grasland: "Grasland",

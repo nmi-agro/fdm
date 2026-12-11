@@ -105,6 +105,22 @@ describe("farm group aggregations", () => {
     ])
   })
 
+  it("leaves out farms of the group that only shared a report with the organization", async () => {
+    const getNitrogenBalanceForFarms = vi
+      .fn()
+      .mockResolvedValue({ total: { balance: 1 }, farms: [] })
+    const app = makeApp({
+      getNitrogenBalanceForFarms,
+      // farm-b is in the group, but the organization has no role on it
+      getFarmIdsOfOrganization: vi.fn().mockResolvedValue(["farm-a"]),
+    } as any)
+    const res = await app.request("/farm-groups/g-1/calculations/nitrogen-balance?year=2026", {
+      headers,
+    })
+    expect(res.status).toBe(200)
+    expect(getNitrogenBalanceForFarms.mock.calls[0]?.[2]).toEqual(["farm-a"])
+  })
+
   it("limits the farms to the requested ones", async () => {
     const getOrganicMatterBalanceForFarms = vi
       .fn()

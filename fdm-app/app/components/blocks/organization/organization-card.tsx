@@ -7,12 +7,14 @@ import {
   type ParseOrganizationMetadataResult,
 } from "~/lib/organization-helpers"
 import { OrganizationAvatar } from "./organization-avatar"
+import { OrganizationName } from "./organization-name"
 
 type OrganizationRole = "owner" | "admin" | "member"
 export interface OrganizationWithRoles {
   slug: string
   name: string
   logo?: string | null | undefined
+  isVerified?: boolean | null
   metadata: ParseOrganizationMetadataResult
   userRoles: OrganizationRole[]
 }
@@ -31,7 +33,9 @@ export function OrganizationCard({ organization }: { organization: OrganizationW
                 className="size-10"
               />
               <div>
-                <CardTitle className="text-xl">{organization.name}</CardTitle>
+                <CardTitle className="text-xl">
+                  <OrganizationName name={organization.name} isVerified={organization.isVerified} />
+                </CardTitle>
                 <div className="mt-1 flex gap-1">
                   {organization.userRoles.map((role) => (
                     <Badge
