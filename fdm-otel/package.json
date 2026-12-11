@@ -54,7 +54,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
-    "react-router": "^8.5.3",
+    "react-router": "^8.5.4",
     "tsdown": "catalog:",
     "typedoc": "catalog:",
     "typedoc-plugin-missing-exports": "catalog:",
