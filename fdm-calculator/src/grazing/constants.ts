@@ -204,20 +204,20 @@ const DAIRY_FACTORS = getGrazingDefaults(Number.MAX_SAFE_INTEGER).categories.rvo
  *   upper value for grass alone.
  * - 0.5 to 1 kg DM per hour reported for practice (KNMvD, Kringlooplandbouw en diergezondheid).
  */
-export const GRASS_INTAKE_KG_DM_PER_HOUR = DAIRY_FACTORS.grassIntakeKgDmPerHour
+export const GRASS_INTAKE_KG_DM_PER_HOUR = DAIRY_FACTORS.l_grazing_intake_dm
 
 /** First hours on pasture of a day in which a dairy cow eats {@link GRASS_INTAKE_KG_DM_PER_FIRST_HOUR}: 2. */
-export const GRASS_INTAKE_FIRST_HOURS = DAIRY_FACTORS.grassIntakeFirstHours
+export const GRASS_INTAKE_FIRST_HOURS = DAIRY_FACTORS.l_grazing_intake_hours_first
 
 /** Fresh grass a dairy cow eats per hour in the first hours on pasture of a day (kg DM/h): 1. */
-export const GRASS_INTAKE_KG_DM_PER_FIRST_HOUR = DAIRY_FACTORS.grassIntakeKgDmPerFirstHour
+export const GRASS_INTAKE_KG_DM_PER_FIRST_HOUR = DAIRY_FACTORS.l_grazing_intake_dm_first
 
 /**
  * Most fresh grass a dairy cow eats on one day (kg DM): 15.5, the intake at 20 hours on pasture,
  * the most hours a day that the KringloopWijzer counts (Van Dijk et al. 2026, WPR-1591, section
  * 2.2.15).
  */
-export const GRASS_INTAKE_MAX_KG_DM_PER_DAY = DAIRY_FACTORS.grassIntakeMaxKgDmPerDay
+export const GRASS_INTAKE_MAX_KG_DM_PER_DAY = DAIRY_FACTORS.l_grazing_intake_dm_max
 
 /**
  * Grass intake of a dairy cow per day (kg DM) for a number of grazing hours per day, as the

@@ -210,7 +210,7 @@ describe("calculateGrazingActivity", () => {
     const excretion = (hours: number) =>
       calculateGrazingActivity(input({ grazings: [{ ...grazingA, l_grazing_hours: hours }] }))
         .activity[0]
-    expect(dairy.maxHoursPerDay).toBe(20)
+    expect(dairy.l_grazing_hours_max).toBe(20)
     for (const key of ["nExcreted", "p2o5Excreted"] as const) {
       // 18 hours count in full, 24 hours as 20
       expect(excretion(18)[key].toNumber()).toBeCloseTo((excretion(9)[key].toNumber() * 18) / 9, 9)

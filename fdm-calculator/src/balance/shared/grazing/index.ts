@@ -166,7 +166,7 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
       yearsUsed.add(defaults.year)
 
       // The hours of excretion on pasture, up to the most hours per day of the category
-      const hours = Math.min(grazing.l_grazing_hours, factors.maxHoursPerDay)
+      const hours = Math.min(grazing.l_grazing_hours, factors.l_grazing_hours_max)
       const animalHours = new Decimal(animals).times(hours)
       // The grass eaten has its own rule per day instead
       const intake = new Decimal(grassIntakePerDay(factors, grazing.l_grazing_hours)).times(animals)
@@ -191,7 +191,7 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
       activity.p2o5Excreted = activity.p2o5Excreted.add(
         animalHours.times(rates.p2o5ExcretionG).div(1000),
       )
-      activity.tan = activity.tan.add(nExcreted.times(factors.tanShare))
+      activity.tan = activity.tan.add(nExcreted.times(factors.l_excreting_tan_fr))
       grassIntakeKgDm = grassIntakeKgDm.add(intake)
     }
 
