@@ -22,6 +22,8 @@ import {
 } from "./farm-group"
 import { createFdmServer } from "./fdm-server"
 import { createId } from "./id"
+import { addReport } from "./report"
+import { shareReport, withdrawReport } from "./report-sharing"
 
 const DENIED = "Principal does not have permission to perform this action"
 
@@ -798,6 +800,99 @@ describe("Farm group functions", () => {
 
     it("rejects a user who is not a member", async () => {
       await expect(getFarmIdsOfOrganization(fdm, outsider_id, b_id_organization)).rejects.toThrow()
+    })
+  })
+
+  describe("farms the organization only holds a report of", () => {
+    /**
+     * A farm of another owner that submitted a report for a data request of the organization and
+     * left the request since, so only the report links it to the organization.
+     */
+    async function farmWithSharedReport() {
+      const farm_owner = createId()
+      const b_id_farm = await addFarm(fdm, farm_owner, "Farm with report", null, null, null)
+      const b_id_report = await addReport(fdm, farm_owner, b_id_farm, {
+        b_report_type: "fertilizer_plan",
+        b_report_year: 2030,
+        b_report_parameters: {},
+        b_report_hash: "hash",
+        b_report_input: null,
+        b_report_output: {},
+        b_report_schema_version: "1.0.0",
+        b_report_file_path: "reports/test.pdf",
+      })
+      const b_id_request = createId()
+      await fdm.insert(schema.dataRequests).values({
+        b_id_request,
+        b_id_organization,
+        b_request_title: "Test request",
+        b_request_purpose: "Testing",
+        b_report_type: "fertilizer_plan",
+        b_request_years: [2030],
+        b_created_by: member_id,
+      })
+      await fdm
+        .insert(schema.dataRequestApproving)
+        .values({ b_id_request, b_approved_by: "operator" })
+      await fdm
+        .insert(schema.dataRequestJoining)
+        .values({ b_id_request, b_id_farm, b_joined_by: farm_owner })
+      await shareReport(fdm, farm_owner, b_id_report, b_id_organization, b_id_request)
+      await fdm
+        .insert(schema.dataRequestLeaving)
+        .values({ b_id_request, b_id_farm, b_leaved_by: farm_owner })
+      return { farm_owner, b_id_farm, b_id_report }
+    }
+
+    it("can be put in a group of the organization", async () => {
+      const { b_id_farm } = await farmWithSharedReport()
+      const b_id_group = await createFarmGroup(fdm, member_id, b_id_organization, "Reports only")
+
+      await addFarmToGroup(fdm, member_id, b_id_group, b_id_farm)
+
+      const group = await getFarmGroup(fdm, member_id, b_id_group)
+      expect(group.b_id_farms).toEqual([b_id_farm])
+      // The group grants nothing on the farm
+      await expect(
+        getFarmIdsOfOrganization(fdm, member_id, b_id_organization),
+      ).resolves.not.toContain(b_id_farm)
+    })
+
+    it("are refused once the report is withdrawn", async () => {
+      const { farm_owner, b_id_farm, b_id_report } = await farmWithSharedReport()
+      await withdrawReport(fdm, farm_owner, b_id_report, b_id_organization)
+      const b_id_group = await createFarmGroup(fdm, member_id, b_id_organization, "Withdrawn")
+
+      await expectCause(
+        addFarmToGroup(fdm, member_id, b_id_group, b_id_farm),
+        "does not belong to the organization",
+      )
+    })
+
+    it("leave the groups of the organization when the last report is withdrawn", async () => {
+      const { farm_owner, b_id_farm, b_id_report } = await farmWithSharedReport()
+      const b_id_group = await createFarmGroup(fdm, member_id, b_id_organization, "Leaving")
+      await addFarmToGroup(fdm, member_id, b_id_group, b_id_farm)
+
+      await withdrawReport(fdm, farm_owner, b_id_report, b_id_organization)
+
+      const group = await getFarmGroup(fdm, member_id, b_id_group)
+      expect(group.b_id_farms).toEqual([])
+      expect(group.memberships).toEqual([
+        expect.objectContaining({ b_id_farm, b_group_leaved: expect.any(Date) }),
+      ])
+    })
+
+    it("lose a planned membership when the last report is withdrawn", async () => {
+      const { farm_owner, b_id_farm, b_id_report } = await farmWithSharedReport()
+      const b_id_group = await createFarmGroup(fdm, member_id, b_id_organization, "Planned")
+      const nextYear = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1))
+      await addFarmToGroup(fdm, member_id, b_id_group, b_id_farm, nextYear)
+
+      await withdrawReport(fdm, farm_owner, b_id_report, b_id_organization)
+
+      const group = await getFarmGroup(fdm, member_id, b_id_group)
+      expect(group.memberships).toEqual([])
     })
   })
 })

@@ -1,11 +1,5 @@
-import { getFarms, getPrincipal } from "@nmi-agro/fdm-core"
-import {
-  assignTicketToAnAdmin,
-  autoAssignTicket,
-  createTicket,
-  getMessagesForTicket,
-  getTicket,
-} from "@nmi-agro/fdm-helpdesk"
+import { getFarms } from "@nmi-agro/fdm-core"
+import { createTicket, getMessagesForTicket } from "@nmi-agro/fdm-helpdesk"
 import { FileUpload, parseFormData } from "@remix-run/form-data-parser"
 import { useLoaderData } from "react-router"
 import { dataWithError, redirectWithSuccess, redirectWithWarning } from "remix-toast"
@@ -19,11 +13,10 @@ import { TicketSchema } from "~/components/blocks/helpdesk/ticket-schema"
 import { getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { serverConfig } from "~/lib/config.server"
-import { sendHelpdeskNewMessageEmail } from "~/lib/email.server"
 import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { checkRateLimit } from "~/lib/rate-limit.server"
-import { performTicketTriage } from "~/lib/support.server"
+import { assignNewTicket, performTicketTriage } from "~/lib/support.server"
 import {
   ALLOWED_ATTACHMENT_MIME_TYPES,
   MAX_ATTACHMENT_SIZE,
@@ -165,43 +158,7 @@ export async function action({ request }: Route.ActionArgs) {
     }
 
     // Assign the ticket to an agent and send an email to them
-    try {
-      let assigned_agent_id: string | null = null
-
-      // First try to assign based on agent availability
-      try {
-        const auto_assignment_result = await autoAssignTicket(fdm, ticket_id, new Date())
-        assigned_agent_id = auto_assignment_result.assigned ? auto_assignment_result.agent_id : null
-      } catch (autoAssignError) {
-        void handleActionError(autoAssignError)
-      }
-
-      // If auto assigning doesn't work due to error or no agent being available, assign to an admin
-      if (!assigned_agent_id) {
-        assigned_agent_id = await assignTicketToAnAdmin(fdm, ticket_id)
-      }
-
-      if (assigned_agent_id) {
-        const ticket = await getTicket(fdm, assigned_agent_id, ticket_id)
-        const messages = await getMessagesForTicket(fdm, assigned_agent_id, ticket_id)
-        const agentPrincipal = await getPrincipal(fdm, assigned_agent_id)
-        if (messages.length >= 1 && agentPrincipal?.email) {
-          await sendHelpdeskNewMessageEmail(
-            agentPrincipal.email,
-            agentPrincipal.displayUserName ?? agentPrincipal.email,
-            session.user.displayUsername ?? "Een gebruiker",
-            ticket.ticket_ref,
-            ticket.subject,
-            ticket_id,
-            messages[0].message_id,
-            messages[0].body,
-            attachedFiles,
-          )
-        }
-      }
-    } catch (assignmentError) {
-      void handleActionError(assignmentError)
-    }
+    await assignNewTicket(ticket_id, session.user.displayUsername ?? "Een gebruiker", attachedFiles)
 
     // Generate subject and priority if Gemini is configured
     if (serverConfig.helpdesk.enableTicketTriage && serverConfig.integrations.gemini) {

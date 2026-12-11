@@ -157,7 +157,7 @@ describe("manual content", () => {
     const required = new Set([
       "chapter/gebruiksruimte",
       "chapter/bemesting",
-      "chapter/bemestingsplan",
+      "chapter/rapporten",
       "chapter/gerrit",
       "background/gebruiksruimte",
       "background/gerrit",

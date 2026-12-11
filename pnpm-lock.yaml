@@ -919,6 +919,9 @@ importers:
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
+      '@turf/boolean-intersects':
+        specifier: ^7.4.0
+        version: 7.5.1
       '@types/geojson':
         specifier: ^7946.0.16
         version: 7946.0.16
@@ -1382,6 +1385,9 @@ importers:
       react:
         specifier: ^19.3.1
         version: 19.3.1
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@dotenvx/dotenvx':
         specifier: 'catalog:'
@@ -6299,6 +6305,12 @@ packages:
   '@turf/boolean-clockwise@5.1.5':
     resolution: {integrity: sha512-FqbmEEOJ4rU4/2t7FKx0HUWmjFEVqR+NJrFP7ymGSjja2SQ7Q91nnBihGuT+yuHHl6ElMjQ3ttsB/eTmyCycxA==}
 
+  '@turf/boolean-disjoint@7.5.1':
+    resolution: {integrity: sha512-34LLIwnelycPYxuKSNG3v479JFhB6oUzhqUDQokr04dHHEGQ4ZgpJ9XUWfBV1VRSQSHJ/n03W+9s4aEmLoOk+g==}
+
+  '@turf/boolean-intersects@7.5.1':
+    resolution: {integrity: sha512-6BGMvln8XxjWdtKmZIIFHkZ5Tpx6iq5VNRV26EcRPItvE+8TCddq571SEIuyBQTZYlIY/WPAnSrm/yGY5kHrig==}
+
   '@turf/boolean-point-in-polygon@7.5.1':
     resolution: {integrity: sha512-CNyNDgYHaBoLNZN4huhQl0dGrRAoN1bKFsBIQFkVPmsvYNtFbGMITqhCad2iinu2MPGrANhYWMA1qUWi7+WEUA==}
 
@@ -6341,11 +6353,17 @@ packages:
   '@turf/length@7.5.1':
     resolution: {integrity: sha512-dHXRJUGTsqfQ8Cvrpuv2a3qrTs45ljv/yAS/+m5zsDkNZUNfxgiiTHJHrGrff14rpxhVFE4TcJloQWkNrvGfGA==}
 
+  '@turf/line-intersect@7.5.1':
+    resolution: {integrity: sha512-75keW8kxJ0Y1YkCd2gAb4leb56mvwvcLhk4zNM7GpyIX5t6vvXeqPPpGDKSI8XH8EfnFraeV1hVqdtsB0EMfYw==}
+
   '@turf/meta@5.2.0':
     resolution: {integrity: sha512-ZjQ3Ii62X9FjnK4hhdsbT+64AYRpaI8XMBMcyftEOGSmPMUVnkbvuv3C9geuElAXfQU7Zk1oWGOcrGOD9zr78Q==}
 
   '@turf/meta@7.5.1':
     resolution: {integrity: sha512-yx99toFmfcnE8QR6hPHY5PD8h2dPjZnljbWSxqPqeH/lB3lyGPVDtMLCxAkVk2j0nhktPJkszQinti5T6A2fMg==}
+
+  '@turf/polygon-to-line@7.5.1':
+    resolution: {integrity: sha512-/gUwixTanALeeIgG079vywnHsG0KKWNS6DI9ZljuRLC/Mr+FVNWOfnWfuvsleuai1GbWArilQURChSoZ91cO/Q==}
 
   '@turf/rewind@5.1.5':
     resolution: {integrity: sha512-Gdem7JXNu+G4hMllQHXRFRihJl3+pNl7qY+l4qhQFxq+hiU1cQoVFnyoleIqWKIrdK/i2YubaSwc3SCM7N5mMw==}
@@ -11304,6 +11322,9 @@ packages:
     resolution: {integrity: sha512-g6QUff04oZpHs0eG5p83rFLhHeV00ug/Yf9nZM6fLeUrPguBTkTQOdpAWWspMh55TZfVQDPaN3NQJfbVRAxdIw==}
     engines: {iojs: '>=1.0.0', node: '>=0.10.0'}
 
+  robust-predicates@2.0.4:
+    resolution: {integrity: sha512-l4NwboJM74Ilm4VKfbAtFeGq7aEjWL+5kVFcmgFA2MrdnQWx9iE/tUGvxY5HyMI7o/WpSIUFLbC5fbeaHgSCYg==}
+
   robust-predicates@3.0.3:
     resolution: {integrity: sha512-NS3levdsRIUOmiJ8FZWCP7LG3QpJyrs/TE0Zpf1yvZu8cAJJ6QMW92H1c7kWpdIHo8RvmLxN/o2JXTKHp74lUA==}
 
@@ -11889,6 +11910,9 @@ packages:
 
   tinyps@0.5.2:
     resolution: {integrity: sha512-sYhvdbpuo2rGE7u/jPUMiZz4H2LCaOodUtRD9ot4DLNFQbr884g9zozoJnxLI+1r4hXqWkmdHUl8Yig2Rllxxw==}
+
+  tinyqueue@2.0.3:
+    resolution: {integrity: sha512-ppJZNDuKGgxzkHihX8v9v9G5f+18gzaTfrukGrq6ueg0lmH4nqVnA2IPG0AEH3jKEk2GRJCUhDoqpoiw3PHLBA==}
 
   tinyqueue@3.0.0:
     resolution: {integrity: sha512-gRa9gwYU3ECmQYv3lslts5hxuIa90veaEcxDYuu3QGOIAEM2mOZkVHp48ANJuu1CURtRdHKUBY5Lm1tHV+sD4g==}
@@ -18233,6 +18257,22 @@ snapshots:
       '@turf/helpers': 5.1.5
       '@turf/invariant': 5.2.0
 
+  '@turf/boolean-disjoint@7.5.1':
+    dependencies:
+      '@turf/boolean-point-in-polygon': 7.5.1
+      '@turf/helpers': 7.5.1
+      '@turf/line-intersect': 7.5.1
+      '@turf/meta': 7.5.1
+      '@turf/polygon-to-line': 7.5.1
+      '@types/geojson': 7946.0.16
+      tslib: 2.9.1
+
+  '@turf/boolean-intersects@7.5.1':
+    dependencies:
+      '@turf/boolean-disjoint': 7.5.1
+      '@types/geojson': 7946.0.16
+      tslib: 2.9.1
+
   '@turf/boolean-point-in-polygon@7.5.1':
     dependencies:
       '@turf/helpers': 7.5.1
@@ -18321,6 +18361,14 @@ snapshots:
       '@types/geojson': 7946.0.16
       tslib: 2.9.1
 
+  '@turf/line-intersect@7.5.1':
+    dependencies:
+      '@turf/helpers': 7.5.1
+      '@types/geojson': 7946.0.16
+      robust-predicates: 2.0.4
+      tinyqueue: 2.0.3
+      tslib: 2.9.1
+
   '@turf/meta@5.2.0':
     dependencies:
       '@turf/helpers': 5.1.5
@@ -18328,6 +18376,13 @@ snapshots:
   '@turf/meta@7.5.1':
     dependencies:
       '@turf/helpers': 7.5.1
+      '@types/geojson': 7946.0.16
+      tslib: 2.9.1
+
+  '@turf/polygon-to-line@7.5.1':
+    dependencies:
+      '@turf/helpers': 7.5.1
+      '@turf/invariant': 7.5.1
       '@types/geojson': 7946.0.16
       tslib: 2.9.1
 
@@ -23756,6 +23811,8 @@ snapshots:
 
   reusify@1.1.0: {}
 
+  robust-predicates@2.0.4: {}
+
   robust-predicates@3.0.3: {}
 
   rolldown-plugin-dts@0.30.5(rolldown@1.4.0)(tsrs@7.1.0-rc.3)(typescript@7.0.2):
@@ -24391,6 +24448,8 @@ snapshots:
   tinypool@2.2.0: {}
 
   tinyps@0.5.2: {}
+
+  tinyqueue@2.0.3: {}
 
   tinyqueue@3.0.0: {}
 
