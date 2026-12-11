@@ -16,11 +16,13 @@ import {
   enableMeasureCatalogue,
   type FdmType,
   getCultivation,
+  getFertilizersFromCatalogue,
   getHarvests,
   removeHarvest,
 } from "@nmi-agro/fdm-core"
 import { handleError } from "./error"
 import { type ImportFarmStep, soilParameterDescriptions } from "./schemas"
+import { assertCatalogueSteps, CATALOGUE_STEPS, type CatalogueStepName } from "./validation"
 
 /** Cultivation catalogue that the `enableCultivationCatalogue` step enables. */
 const CULTIVATION_CATALOGUE = "brp"
@@ -110,9 +112,11 @@ function withoutNulls<T extends Record<string, unknown>>(record: T): Partial<T> 
  *
  * - The catalogue steps have no arguments. They enable the `brp` cultivation, `baat`
  *   fertilizer, `bln` measure and `rvo` animal category catalogues on every farm of the import as
- *   the farm is added, wherever the catalogue step is placed in the steps.
- * - A fertilizer application picks its fertilizer once per farm, without amount or date, then
- *   applies it.
+ *   the farm is added, wherever the catalogue step is placed in the steps. All four must be
+ *   present and not `invalid`, or nothing is run (code `invalid_backend_response`).
+ * - Each farm gets every fertilizer of its enabled fertilizer catalogues as it is added, as a
+ *   farm created in fdm-app does. A fertilizer application applies the farm's fertilizer with
+ *   that catalogue code; it is skipped when the farm has no such fertilizer.
  * - A harvest of a cultivation that is harvested once first removes the harvest that fdm-core
  *   added on the end date of the cultivation, or an earlier harvest step. The cultivation then
  *   ends on the date of this harvest.
@@ -127,8 +131,10 @@ function withoutNulls<T extends Record<string, unknown>>(record: T): Partial<T> 
  *   The progress is reported inside the transaction: the import can still fail and roll back
  *   after the last call.
  * @returns The ids of the new farms and the outcome of each step.
- * @throws If a step fails or the steps do not add a farm. The error names the step. Nothing has
- *   been imported then.
+ * @throws An error with code `invalid_backend_response` if the steps do not enable every
+ *   catalogue. Otherwise if
+ *   a step fails or the steps do not add a farm; the error names the step. Nothing has been
+ *   imported then.
  */
 export async function runImportSteps(
   fdm: FdmType,
@@ -173,20 +179,13 @@ async function runImportStepsInTransaction(
       enableMeasureCatalogue(fdm, principal_id, b_id_farm, MEASURE_CATALOGUE),
     enableAnimalCategoryCatalogue: (b_id_farm: string) =>
       enableAnimalCategoryCatalogue(fdm, principal_id, b_id_farm, ANIMAL_CATEGORY_CATALOGUE),
-  } satisfies Partial<Record<ImportFarmStep["functionName"], (b_id_farm: string) => Promise<void>>>
+  } satisfies Record<CatalogueStepName, (b_id_farm: string) => Promise<void>>
 
-  /**
-   * The catalogues of the catalogue steps that will run. They are collected before any step runs
-   * and enabled on each farm as it is added, so a step that needs a catalogue (a measure, for
-   * example) finds it enabled wherever the catalogue step is placed. As a set, a catalogue step
-   * given twice enables its catalogue only once per farm.
-   */
-  const catalogues = new Set<keyof typeof enablers>()
-  for (const step of steps) {
-    if (step.status !== "invalid" && step.functionName in enablers) {
-      catalogues.add(step.functionName as keyof typeof enablers)
-    }
-  }
+  // Every catalogue step must be there, also when the steps were not revalidated. They are all
+  // enabled on each farm as it is added, so a step that needs a catalogue (a measure, for
+  // example) finds it enabled wherever the catalogue step is placed, and a catalogue step given
+  // twice enables its catalogue only once per farm.
+  assertCatalogueSteps(steps)
 
   async function run(step: ImportFarmStep): Promise<string | undefined> {
     switch (step.functionName) {
@@ -202,7 +201,18 @@ async function runImportStepsInTransaction(
         )
         farms.set(a.b_id_farm_source, b_id_farm)
         farmIds.push(b_id_farm)
-        for (const catalogue of catalogues) await enablers[catalogue](b_id_farm)
+        for (const catalogue of CATALOGUE_STEPS) await enablers[catalogue](b_id_farm)
+
+        // Like a farm created in fdm-app, the farm starts with every fertilizer of its enabled
+        // catalogues. One at a time: they share the connection of the transaction.
+        for (const { p_id_catalogue } of await getFertilizersFromCatalogue(
+          fdm,
+          principal_id,
+          b_id_farm,
+        )) {
+          const p_id = await addFertilizer(fdm, principal_id, p_id_catalogue, b_id_farm, null, null)
+          fertilizers.set(`${b_id_farm}|${p_id_catalogue}`, p_id)
+        }
         return b_id_farm
       }
       case "addDerogation": {
@@ -218,7 +228,7 @@ async function runImportStepsInTransaction(
       case "enableFertilizerCatalogue":
       case "enableMeasureCatalogue":
       case "enableAnimalCategoryCatalogue":
-        // Already enabled on every farm when it was added, see `catalogues`.
+        // Already enabled on every farm when it was added, see `addFarm`.
         return undefined
       case "addField": {
         const a = step.arguments
@@ -281,13 +291,8 @@ async function runImportStepsInTransaction(
         const a = step.arguments
         const field = created(fields, a.b_id_source, "field")
         const p_id_catalogue = required(a.p_id_catalogue, "p_id_catalogue")
-
-        const pickKey = `${field.b_id_farm}|${p_id_catalogue}`
-        let p_id = fertilizers.get(pickKey)
-        if (p_id === undefined) {
-          p_id = await addFertilizer(fdm, principal_id, p_id_catalogue, field.b_id_farm, null, null)
-          fertilizers.set(pickKey, p_id)
-        }
+        // Added with the farm, see `addFarm`.
+        const p_id = created(fertilizers, `${field.b_id_farm}|${p_id_catalogue}`, "fertilizer")
 
         return await addFertilizerApplicationInKgHa(
           fdm,

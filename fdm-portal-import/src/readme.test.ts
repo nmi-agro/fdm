@@ -153,6 +153,12 @@ describe("examples in README.md", () => {
             b_postalcode_farm: "1234XY",
           },
         },
+        ...[
+          "enableCultivationCatalogue",
+          "enableFertilizerCatalogue",
+          "enableMeasureCatalogue",
+          "enableAnimalCategoryCatalogue",
+        ].map((functionName) => ({ functionName, status: "valid", warnings: [], arguments: null })),
       ],
       invitationSuggestions: [],
     }
