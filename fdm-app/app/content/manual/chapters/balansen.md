@@ -51,7 +51,7 @@ Onder **Percelen** zie je per perceel de balans tegenover het doel, zodat je sne
 
 Is een perceel beweid, dan staat in de grafiek een extra kleur voor beweiding: bij de aanvoer de mest bij beweiding (de mest die de dieren tijdens het weiden op het land laten vallen), bij de afvoer de grasopname bij beweiding (het gras dat ze eten) en bij de emissie de ammoniak uit die mest. Per beweiding zie je de periode. Beweidingen die nog moeten komen tellen mee, net als geplande bemestingen. Het lachgas uit beweiding zit in de lachgasemissie.
 
-Telt een beweiding niet mee in de balans, dan staat dat onder de posten van het perceel. Dat geldt ook voor de fosfaat- en de organische-stofbalans. Klap **Aandachtspunten beweiding** open om te zien wat er mist, bijvoorbeeld de uren buiten, het gehalte van het gras of de diercategorie van de koppel, en of de dieren meer gras aten dan er naar schatting stond. Daaronder staan links naar de pagina's waar je het aanvult, zoals de beweiding, het gewas of de koppels.
+Telt een beweiding niet mee in de balans, dan staat dat onder de posten van het perceel. Dat geldt ook voor de fosfaat- en de organische-stofbalans. Klap **Aandachtspunten beweiding** open om te zien wat er mist, bijvoorbeeld de uren buiten of de diercategorie van de koppel, en of de dieren meer gras aten dan er naar schatting stond. Daaronder staan links naar de pagina's waar je het aanvult, zoals de beweiding of de koppels.
 
 Hoe de posten en het doel worden bepaald, lees je in [Stikstofbalans](/manual/background/stikstofbalans).
 

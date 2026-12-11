@@ -12,29 +12,23 @@ type GrazingPeriod = {
 /** A herd of the field input, for its animal category. */
 type GrazingHerd = { l_id_herd: string; l_id_category?: string | null }
 
-/** The balances that show grazing notes; each shows only what matters for it. */
-export type GrazingNotesBalance = "nitrogen" | "phosphate" | "organic-matter"
-
-/**
- * Where a note can be resolved: the grazing, the soil analyses or the cultivations of the field, or
- * the herds of the farm.
- */
-export type GrazingNoteTarget = "grazing" | "soil" | "cultivation" | "livestock"
+/** Where a note can be resolved: the grazing of the field, or the herds of the farm. */
+export type GrazingNoteTarget = "grazing" | "livestock"
 
 /** A note on the grazing terms, with the page where it can be resolved, if any. */
 export interface GrazingNote {
   text: string
   target?: GrazingNoteTarget
-  /** The grazing of the note; absent for a note of the field. */
-  l_id_grazing?: string
+  /** The grazing of the note. */
+  l_id_grazing: string
 }
 
 /**
  * Notes on how the grazing terms of a field were calculated, as short Dutch text: what to check or
- * complete (skipped grazings, missing data, grass check).
+ * complete (skipped grazings, grass check).
  */
 export interface GrazingNotes {
-  /** Things the user can check or complete: notes of the field first, then per grazing. */
+  /** Things the user can check or complete, per grazing. */
   attention: GrazingNote[]
   /** Number of grazings that are left out of the balance. */
   skipped: number
@@ -42,8 +36,11 @@ export interface GrazingNotes {
   targets: GrazingNoteTarget[]
 }
 
+/** The text and page of a reason why a grazing is left out. */
+type SkipReasonNote = Omit<GrazingNote, "l_id_grazing">
+
 /** Why a grazing is left out, as the end of "Beweiding … telt niet mee: …". */
-const SKIP_REASONS: Record<GrazingSkipReason, GrazingNote> = {
+const SKIP_REASONS: Record<GrazingSkipReason, SkipReasonNote> = {
   no_field: { text: "de beweiding is niet aan dit perceel gekoppeld", target: "grazing" },
   // No link: the outline of a field cannot be changed after it was added
   no_area: { text: "het perceel heeft geen oppervlakte" },
@@ -53,35 +50,15 @@ const SKIP_REASONS: Record<GrazingSkipReason, GrazingNote> = {
     target: "grazing",
   },
   no_defaults: {
-    text: "voor deze diercategorie zijn geen landelijke kengetallen beschikbaar",
+    text: "voor deze diercategorie zijn geen kengetallen beschikbaar",
     target: "livestock",
   },
 }
 
 /** Shown instead of `no_defaults` when the herd has no animal category at all. */
-const NO_CATEGORY: GrazingNote = {
+const NO_CATEGORY: SkipReasonNote = {
   text: "de koppel heeft geen diercategorie, vul die in bij de koppel",
   target: "livestock",
-}
-
-/**
- * The flags per grazing. Flags of the field (`field: true`, from its soil analysis) are the same for
- * every grazing and are shown once as a whole sentence, without a grazing.
- */
-const FLAGS: Record<
-  string,
-  { text: string; target?: GrazingNoteTarget; balances: GrazingNotesBalance[]; field?: boolean }
-> = {
-  n_content_missing: {
-    text: "het grasland heeft geen standaardwaarde voor het stikstofgehalte van het gras, dus de grasopname telt niet mee. Controleer het gewas van het grasland",
-    target: "cultivation",
-    balances: ["nitrogen"],
-  },
-  p_content_missing: {
-    text: "het grasland heeft geen standaardwaarde voor het fosfaatgehalte van het gras, dus de grasopname telt niet mee. Controleer het gewas van het grasland",
-    target: "cultivation",
-    balances: ["phosphate"],
-  },
 }
 
 const formatKg = (value: number) =>
@@ -92,7 +69,6 @@ const formatKg = (value: number) =>
  *
  * @param info - The grazing information of the field balance (`balance.grazing`).
  * @param grazings - The grazings of the field input, for their periods and herds.
- * @param balance - The balance the notes are for.
  * @param herds - The herds of the field input, to tell a herd without animal category from a
  *   category without defaults.
  * @returns The notes, or `null` for a field without grazing information.
@@ -100,7 +76,6 @@ const formatKg = (value: number) =>
 export function getGrazingNotes(
   info: GrazingBalanceInfo | undefined,
   grazings: GrazingPeriod[],
-  balance: GrazingNotesBalance,
   herds: GrazingHerd[] = [],
 ): GrazingNotes | null {
   if (!info) return null
@@ -110,61 +85,38 @@ export function getGrazingNotes(
     const grazing = byId.get(id)
     return grazing ? `Beweiding ${formatGrazingPeriod(grazing)}` : "Een beweiding"
   }
-  const skipReason = (record: GrazingBalanceInfo["incompleteRecords"][number]): GrazingNote => {
+  const skipReason = (record: GrazingBalanceInfo["incompleteRecords"][number]): SkipReasonNote => {
     const herdId = byId.get(record.l_id_grazing)?.l_id_herd
     const herd = herdId ? herdsById.get(herdId) : undefined
     if (record.reason === "no_defaults" && herd && !herd.l_id_category) return NO_CATEGORY
     // A cached result can hold a reason that is no longer used
     return (
-      (SKIP_REASONS as Partial<Record<string, GrazingNote>>)[record.reason] ?? {
+      (SKIP_REASONS as Partial<Record<string, SkipReasonNote>>)[record.reason] ?? {
         text: "de gegevens zijn onvolledig",
         target: "grazing",
       }
     )
   }
 
-  const fieldNotes: GrazingNote[] = []
-  const grazingNotes: GrazingNote[] = []
+  const attention: GrazingNote[] = []
   for (const record of info.incompleteRecords) {
     const reason = skipReason(record)
-    grazingNotes.push({
+    attention.push({
       text: `${label(record.l_id_grazing)} telt niet mee: ${reason.text}.`,
       target: reason.target,
       l_id_grazing: record.l_id_grazing,
     })
   }
-  for (const flag of info.flags) {
-    const known = FLAGS[flag.code]
-    if (!known || !known.balances.includes(balance)) continue
-    if (known.field) {
-      fieldNotes.push({ text: known.text, target: known.target })
-    } else {
-      grazingNotes.push({
-        text: `${label(flag.l_id_grazing)}: ${known.text}.`,
-        target: known.target,
-        l_id_grazing: flag.l_id_grazing,
-      })
-    }
-  }
   // The grass check matters for every balance: too many animals or hours, or too small an area,
   // also overestimates the excreta
   for (const warning of info.grassCheckWarnings) {
-    grazingNotes.push({
+    attention.push({
       text: `${label(warning.l_id_grazing)}: de dieren aten meer gras (${formatKg(warning.grassIntakeKgDm)} kg ds) dan er naar schatting stond (${formatKg(warning.grassOnOfferKgDm)} kg ds). Controleer het aantal dieren, de uren buiten en de beweide oppervlakte.`,
       target: "grazing",
       l_id_grazing: warning.l_id_grazing,
     })
   }
 
-  // A note of the field is flagged for every grazing: show it once. Notes of grazings are kept per
-  // grazing, also when two grazings share a period and so get the same text
-  const seen = new Set<string>()
-  const attention = [...fieldNotes, ...grazingNotes].filter((note) => {
-    const key = `${note.l_id_grazing ?? ""}|${note.text}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
   const targets = [...new Set(attention.flatMap((note) => (note.target ? [note.target] : [])))]
   return {
     attention,

@@ -12,7 +12,6 @@ describe("getGrazingNotes", () => {
   ]
   const info = {
     incompleteRecords: [{ l_id_grazing: "g2", reason: "no_hours" as const }],
-    flags: [{ l_id_grazing: "g1", b_id: "f1", code: "p_content_missing" as const }],
     grassCheckWarnings: [
       { l_id_grazing: "g1", b_id: "f1", grassIntakeKgDm: 3200.4, grassOnOfferKgDm: 2100 },
     ],
@@ -21,8 +20,8 @@ describe("getGrazingNotes", () => {
   const texts = (notes: ReturnType<typeof getGrazingNotes>) =>
     notes?.attention.map((note) => note.text)
 
-  it("should list the skipped grazings, the flags of the balance and the grass check", () => {
-    const notes = getGrazingNotes(info, grazings, "nitrogen")
+  it("should list the skipped grazings and the grass check", () => {
+    const notes = getGrazingNotes(info, grazings)
     expect(texts(notes)).toEqual([
       "Beweiding vanaf 1 jun. 2025 telt niet mee: er zijn geen uren buiten ingevuld.",
       "Beweiding 1 – 10 mei 2025: de dieren aten meer gras (3.200 kg ds) dan er naar schatting stond (2.100 kg ds). Controleer het aantal dieren, de uren buiten en de beweide oppervlakte.",
@@ -32,24 +31,11 @@ describe("getGrazingNotes", () => {
     expect(notes?.targets).toEqual(["grazing"])
   })
 
-  it("should only show the flags and checks that matter for the balance", () => {
-    const phosphate = getGrazingNotes(info, grazings, "phosphate")
-    expect(texts(phosphate)?.some((note) => note.includes("fosfaatgehalte"))).toBe(true)
-    expect(phosphate?.targets).toEqual(["grazing", "cultivation"])
-    const organicMatter = getGrazingNotes(info, grazings, "organic-matter")
-    // No grass-content flags, but the grass check, as too many animals also overestimate the excreta
-    expect(texts(organicMatter)).toEqual([
-      "Beweiding vanaf 1 jun. 2025 telt niet mee: er zijn geen uren buiten ingevuld.",
-      "Beweiding 1 – 10 mei 2025: de dieren aten meer gras (3.200 kg ds) dan er naar schatting stond (2.100 kg ds). Controleer het aantal dieren, de uren buiten en de beweide oppervlakte.",
-    ])
-  })
-
   it("should keep one note per grazing, also when two grazings have the same period", () => {
     const samePeriod = [grazings[1], { ...grazings[1], l_id_grazing: "g3" }]
     const notes = getGrazingNotes(
       {
         ...info,
-        flags: [],
         grassCheckWarnings: [],
         incompleteRecords: [
           { l_id_grazing: "g2", reason: "no_hours" },
@@ -57,7 +43,6 @@ describe("getGrazingNotes", () => {
         ],
       },
       samePeriod,
-      "nitrogen",
     )
     expect(notes?.attention).toHaveLength(2)
     expect(notes?.skipped).toBe(2)
@@ -71,7 +56,6 @@ describe("getGrazingNotes", () => {
     const notes = getGrazingNotes(
       {
         ...info,
-        flags: [],
         grassCheckWarnings: [],
         incompleteRecords: [
           { l_id_grazing: "g1", reason: "no_defaults" },
@@ -79,7 +63,6 @@ describe("getGrazingNotes", () => {
         ],
       },
       grazingsWithHerds,
-      "nitrogen",
       [
         { l_id_herd: "no-category", l_id_category: null },
         { l_id_herd: "goats", l_id_category: "rvo_975" },
@@ -87,13 +70,13 @@ describe("getGrazingNotes", () => {
     )
     expect(texts(notes)).toEqual([
       "Beweiding 1 – 10 mei 2025 telt niet mee: de koppel heeft geen diercategorie, vul die in bij de koppel.",
-      "Beweiding vanaf 1 jun. 2025 telt niet mee: voor deze diercategorie zijn geen landelijke kengetallen beschikbaar.",
+      "Beweiding vanaf 1 jun. 2025 telt niet mee: voor deze diercategorie zijn geen kengetallen beschikbaar.",
     ])
     expect(notes?.skipped).toBe(2)
     expect(notes?.targets).toEqual(["livestock"])
   })
 
   it("should give no notes for a field without grazing information", () => {
-    expect(getGrazingNotes(undefined, grazings, "nitrogen")).toBeNull()
+    expect(getGrazingNotes(undefined, grazings)).toBeNull()
   })
 })

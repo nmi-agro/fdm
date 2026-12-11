@@ -360,7 +360,6 @@ function OrganicMatterBalance({
               info={result.grazing}
               grazings={fieldInput.grazing?.grazings ?? []}
               herds={fieldInput.grazing?.herds ?? []}
-              balance="organic-matter"
               fieldHref={`/farm/${farm.b_id_farm}/${calendar}/field/${field.b_id}`}
               livestockHref={`/farm/${farm.b_id_farm}/${calendar}/livestock`}
             />

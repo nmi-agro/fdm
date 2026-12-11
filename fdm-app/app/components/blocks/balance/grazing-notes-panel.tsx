@@ -2,13 +2,11 @@ import type { GrazingBalanceInfo } from "@nmi-agro/fdm-calculator"
 import { ChevronDown, TriangleAlert } from "lucide-react"
 import { NavLink } from "react-router"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible"
-import { type GrazingNotesBalance, type GrazingNoteTarget, getGrazingNotes } from "./grazing-notes"
+import { type GrazingNoteTarget, getGrazingNotes } from "./grazing-notes"
 
 /** The link of each page where a note can be resolved, as in the phosphate card. */
 const TARGET_LABELS: Record<GrazingNoteTarget, string> = {
   grazing: "Beweiding",
-  soil: "Bodemanalyses",
-  cultivation: "Gewassen en oogsten",
   livestock: "Koppels",
 }
 
@@ -20,7 +18,6 @@ const TARGET_LABELS: Record<GrazingNoteTarget, string> = {
  * @param info - The grazing information of the field balance (`balance.grazing`).
  * @param grazings - The grazings of the field input, for their periods and herds.
  * @param herds - The herds of the field input, for their animal categories.
- * @param balance - The balance the notes are for.
  * @param fieldHref - The page of the field, e.g. `/farm/…/2025/field/…`.
  * @param livestockHref - The livestock page of the farm, where the herds are.
  */
@@ -28,7 +25,6 @@ export function GrazingNotesPanel({
   info,
   grazings,
   herds,
-  balance,
   fieldHref,
   livestockHref,
 }: {
@@ -40,16 +36,13 @@ export function GrazingNotesPanel({
     l_grazing_end?: Date | null
   }[]
   herds: { l_id_herd: string; l_id_category?: string | null }[]
-  balance: GrazingNotesBalance
   fieldHref: string
   livestockHref: string
 }) {
-  const notes = getGrazingNotes(info, grazings, balance, herds)
+  const notes = getGrazingNotes(info, grazings, herds)
   if (!notes || (notes.skipped === 0 && notes.attention.length === 0)) return null
   const hrefs: Record<GrazingNoteTarget, string> = {
     grazing: `${fieldHref}/grazing`,
-    soil: `${fieldHref}/soil`,
-    cultivation: `${fieldHref}/cultivation`,
     livestock: livestockHref,
   }
   return (
@@ -81,10 +74,7 @@ export function GrazingNotesPanel({
           <CollapsibleContent className="space-y-2 pt-2 pl-5 text-xs">
             <ul className="max-w-[75ch] space-y-2">
               {notes.attention.map((note) => (
-                <li
-                  key={`${note.l_id_grazing ?? ""}|${note.text}`}
-                  className="text-muted-foreground"
-                >
+                <li key={`${note.l_id_grazing}|${note.text}`} className="text-muted-foreground">
                   {note.text}
                 </li>
               ))}
