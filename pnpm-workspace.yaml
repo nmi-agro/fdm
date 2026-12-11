@@ -46,10 +46,6 @@ blockExoticSubdeps: true
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - "@nmi-agro/*"
-  # Temporary: Better Auth 1.7.16 security release (2026-11-03). Remove once matured.
-  - better-auth
-  - "@better-auth/*"
-  - better-call
 allowBuilds:
   "@google/genai": true
   "@nmi-agro/fdm-agents@file:fdm-agents": true
