@@ -23,6 +23,7 @@ import {
 } from "react-router"
 import { BufferStripWarning } from "~/components/blocks/balance/buffer-strip-warning"
 import { isEffectiveNitrogenRequested } from "~/components/blocks/balance/effective-nitrogen-toggle"
+import { GrazingNotesPanel } from "~/components/blocks/balance/grazing-notes-panel"
 import { NitrogenBalanceChart } from "~/components/blocks/balance/nitrogen-chart"
 import NitrogenBalanceDetails from "~/components/blocks/balance/nitrogen-details"
 import {
@@ -444,6 +445,13 @@ function NitrogenBalance({
             <div className="space-y-8">
               <NitrogenBalanceDetails balanceData={result} fieldInput={fieldInput} />
             </div>
+            <GrazingNotesPanel
+              info={result.grazing}
+              grazings={fieldInput.grazing?.grazings ?? []}
+              herds={fieldInput.grazing?.herds ?? []}
+              fieldHref={`/farm/${farm.b_id_farm}/${calendar}/field/${field.b_id}`}
+              livestockHref={`/farm/${farm.b_id_farm}/${calendar}/livestock`}
+            />
           </CardContent>
         </Card>
       </div>

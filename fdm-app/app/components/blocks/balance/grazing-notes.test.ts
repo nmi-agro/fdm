@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest"
+import { getGrazingNotes } from "./grazing-notes"
+
+describe("getGrazingNotes", () => {
+  const grazings = [
+    {
+      l_id_grazing: "g1",
+      l_grazing_start: new Date(2025, 4, 1),
+      l_grazing_end: new Date(2025, 4, 10),
+    },
+    { l_id_grazing: "g2", l_grazing_start: new Date(2025, 5, 1), l_grazing_end: null },
+  ]
+  const info = {
+    incompleteRecords: [{ l_id_grazing: "g2", reason: "no_hours" as const }],
+    grassCheckWarnings: [
+      { l_id_grazing: "g1", b_id: "f1", grassIntakeKgDm: 3200.4, grassOnOfferKgDm: 2100 },
+    ],
+    defaultsUsed: { years: [2025] },
+  }
+  const texts = (notes: ReturnType<typeof getGrazingNotes>) =>
+    notes?.attention.map((note) => note.text)
+
+  it("should list the skipped grazings and the grass check", () => {
+    const notes = getGrazingNotes(info, grazings)
+    expect(texts(notes)).toEqual([
+      "Beweiding vanaf 1 jun. 2025 telt niet mee: er zijn geen uren buiten ingevuld.",
+      "Beweiding 1 – 10 mei 2025: de dieren aten meer gras (3.200 kg ds) dan er naar schatting stond (2.100 kg ds). Controleer het aantal dieren, de uren buiten en de beweide oppervlakte.",
+    ])
+    expect(notes?.skipped).toBe(1)
+    // The pages to resolve them, each once in the order of the notes
+    expect(notes?.targets).toEqual(["grazing"])
+  })
+
+  it("should keep one note per grazing, also when two grazings have the same period", () => {
+    const samePeriod = [grazings[1], { ...grazings[1], l_id_grazing: "g3" }]
+    const notes = getGrazingNotes(
+      {
+        ...info,
+        grassCheckWarnings: [],
+        incompleteRecords: [
+          { l_id_grazing: "g2", reason: "no_hours" },
+          { l_id_grazing: "g3", reason: "no_hours" },
+        ],
+      },
+      samePeriod,
+    )
+    expect(notes?.attention).toHaveLength(2)
+    expect(notes?.skipped).toBe(2)
+  })
+
+  it("should tell a herd without animal category from a category without defaults", () => {
+    const grazingsWithHerds = [
+      { ...grazings[0], l_id_herd: "no-category" },
+      { ...grazings[1], l_id_herd: "goats" },
+    ]
+    const notes = getGrazingNotes(
+      {
+        ...info,
+        grassCheckWarnings: [],
+        incompleteRecords: [
+          { l_id_grazing: "g1", reason: "no_defaults" },
+          { l_id_grazing: "g2", reason: "no_defaults" },
+        ],
+      },
+      grazingsWithHerds,
+      [
+        { l_id_herd: "no-category", l_id_category: null },
+        { l_id_herd: "goats", l_id_category: "rvo_975" },
+      ],
+    )
+    expect(texts(notes)).toEqual([
+      "Beweiding 1 – 10 mei 2025 telt niet mee: de koppel heeft geen diercategorie, vul die in bij de koppel.",
+      "Beweiding vanaf 1 jun. 2025 telt niet mee: voor deze diercategorie zijn geen kengetallen beschikbaar.",
+    ])
+    expect(notes?.skipped).toBe(2)
+    expect(notes?.targets).toEqual(["livestock"])
+  })
+
+  it("should give no notes for a field without grazing information", () => {
+    expect(getGrazingNotes(undefined, grazings)).toBeNull()
+  })
+})

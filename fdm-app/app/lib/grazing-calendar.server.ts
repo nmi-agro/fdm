@@ -11,13 +11,21 @@ import {
   getGrazingCalendarForFarm,
   getHarvestsForFarm,
 } from "@nmi-agro/fdm-core"
+import { differenceInCalendarDays, eachDayOfInterval, endOfDay, getDate, getMonth } from "date-fns"
 import {
   type FertilizerKind,
   getFertilizerCategoryFromRvoCode,
 } from "~/components/blocks/fertilizer/utils"
 import { getTimeframeForYears } from "~/lib/calendar"
 import { fdm } from "~/lib/fdm.server"
-import { censusDateForYear, farmDayDate, farmToday } from "~/lib/grazing-dates"
+import {
+  censusDateForYear,
+  dayKeysBetween,
+  farmDayDate,
+  farmToday,
+  toDayKey,
+  UTC_DAYS,
+} from "~/lib/grazing-dates"
 import { herdsOfYear, type YearHerd, zoneWithinField } from "~/lib/grazing-herds"
 import { GRAZING_SEASON_FIRST_MONTH, GRAZING_SEASON_LAST_MONTH } from "~/lib/grazing-status"
 import { getAssignmentsForPeriod, livestockUnitPeriodForYear } from "~/lib/livestock-units.server"
@@ -196,13 +204,6 @@ export interface GrazingCalendarMatrix {
   }
 }
 
-function toIsoDate(d: Date): string {
-  const y = d.getUTCFullYear()
-  const m = String(d.getUTCMonth() + 1).padStart(2, "0")
-  const day = String(d.getUTCDate()).padStart(2, "0")
-  return `${y}-${m}-${day}`
-}
-
 /**
  * The last day a grazing covers in the calendar: its end date. Every grazing has one; a record
  * without it covers its start day only.
@@ -218,27 +219,24 @@ function grazingEnd(start: Date, end: Date | string | null | undefined): Date {
 function getCalendarColumns(
   calendarYear: number,
 ): Array<GrazingCalendarColumn & { start: Date; end: Date }> {
-  const columns: Array<GrazingCalendarColumn & { start: Date; end: Date }> = []
-  const last = new Date(Date.UTC(calendarYear, GRAZING_SEASON_LAST_MONTH, 0))
-  for (
-    let start = new Date(Date.UTC(calendarYear, GRAZING_SEASON_FIRST_MONTH - 1, 1));
-    start <= last;
-    start = new Date(start.getTime() + 86_400_000)
-  ) {
-    const end = new Date(start)
-    end.setUTCHours(23, 59, 59, 999)
-    const isMonthStart = start.getUTCDate() === 1
-    columns.push({
-      key: `d-${toIsoDate(start)}`,
-      label: isMonthStart ? MONTH_NAMES[start.getUTCMonth()] : "",
-      dateStart: toIsoDate(start),
-      dateEnd: toIsoDate(start),
-      groupStart: isMonthStart,
-      start,
-      end,
-    })
+  const season = {
+    start: new Date(Date.UTC(calendarYear, GRAZING_SEASON_FIRST_MONTH - 1, 1)),
+    end: new Date(Date.UTC(calendarYear, GRAZING_SEASON_LAST_MONTH, 0)),
   }
-  return columns
+  return eachDayOfInterval(season, UTC_DAYS).map((day) => {
+    const dayKey = toDayKey(day)
+    const isMonthStart = getDate(day, UTC_DAYS) === 1
+    return {
+      key: `d-${dayKey}`,
+      label: isMonthStart ? MONTH_NAMES[getMonth(day, UTC_DAYS)] : "",
+      dateStart: dayKey,
+      dateEnd: dayKey,
+      groupStart: isMonthStart,
+      // Plain dates, like the other dates of the calendar
+      start: new Date(day.getTime()),
+      end: new Date(endOfDay(day, UTC_DAYS).getTime()),
+    }
+  })
 }
 
 export async function fetchGrazingCalendarMatrix(
@@ -255,7 +253,7 @@ export async function fetchGrazingCalendarMatrix(
   // Today's calendar day in the Netherlands, as a date-only value like the grazing dates
   const now = serverNow()
   const today = farmToday(now)
-  const todayKey = toIsoDate(today)
+  const todayKey = toDayKey(today)
   // The day up to which rest is counted: today, or the last day of a past year
   const restReference = today < yearEnd ? today : yearEnd
 
@@ -350,15 +348,8 @@ export async function fetchGrazingCalendarMatrix(
     for (const g of fieldGrazings) {
       const gStart = new Date(g.l_grazing_start)
       const gEnd = grazingEnd(gStart, g.l_grazing_end)
-      const cur = new Date(
-        Date.UTC(gStart.getUTCFullYear(), gStart.getUTCMonth(), gStart.getUTCDate()),
-      )
-      const last = new Date(Date.UTC(gEnd.getUTCFullYear(), gEnd.getUTCMonth(), gEnd.getUTCDate()))
-      while (cur <= last) {
-        if (cur.getUTCFullYear() === calendarYear) {
-          grazingDaysSet.add(toIsoDate(cur))
-        }
-        cur.setUTCDate(cur.getUTCDate() + 1)
+      for (const day of dayKeysBetween(gStart, gEnd)) {
+        if (day.startsWith(`${calendarYear}-`)) grazingDaysSet.add(day)
       }
     }
     const totalGrazingDays = grazingDaysSet.size
@@ -390,13 +381,13 @@ export async function fetchGrazingCalendarMatrix(
       const grazingEntries = cellGrazings.map((g) => {
         const gStart = new Date(g.l_grazing_start)
         // A grazing that starts after today is planned as a whole
-        const isFuture = toIsoDate(gStart) > todayKey
+        const isFuture = toDayKey(gStart) > todayKey
         return {
           l_id_grazing: g.l_id_grazing,
           l_id_herd: g.l_id_herd,
           l_herd_name: g.l_herd_name ?? "Koppel",
-          l_grazing_start: toIsoDate(gStart),
-          l_grazing_end: g.l_grazing_end ? toIsoDate(new Date(g.l_grazing_end)) : null,
+          l_grazing_start: toDayKey(gStart),
+          l_grazing_end: g.l_grazing_end ? toDayKey(new Date(g.l_grazing_end)) : null,
           l_grazing_hours: g.l_grazing_hours,
           l_grazing_area: g.l_grazing_area,
           l_grazing_geometry_zone: g.l_grazing_geometry_zone ?? null,
@@ -410,7 +401,7 @@ export async function fetchGrazingCalendarMatrix(
         b_id_harvesting: h.b_id_harvesting,
         b_lu: h.b_lu,
         b_lu_name: h.b_lu_name,
-        harvestDate: toIsoDate(h.harvestDate),
+        harvestDate: toDayKey(h.harvestDate),
       }))
 
       const fertilizerEntries = (fertilizerApplicationsByField.get(field.b_id) ?? [])
@@ -424,7 +415,7 @@ export async function fetchGrazingCalendarMatrix(
           p_type: fertilizerKinds.get(a.p_id) ?? ("other" as const),
           p_app_amount_display: a.p_app_amount_display,
           p_app_amount_unit: a.p_app_amount_unit,
-          p_app_date: toIsoDate(farmDayDate(a.p_app_date)),
+          p_app_date: toDayKey(farmDayDate(a.p_app_date)),
         }))
 
       return {
@@ -454,10 +445,7 @@ export async function fetchGrazingCalendarMatrix(
         ...fieldHarvests.map((h) => h.harvestDate).filter((date) => date <= restReference),
       ].reduce<Date | null>((latest, date) => (!latest || date > latest ? date : latest), null)
       if (lastUse && lastUse >= yearStart) {
-        recentRestDays = Math.max(
-          0,
-          Math.floor((restReference.getTime() - lastUse.getTime()) / 86400000),
-        )
+        recentRestDays = Math.max(0, differenceInCalendarDays(restReference, lastUse, UTC_DAYS))
       }
     }
 
