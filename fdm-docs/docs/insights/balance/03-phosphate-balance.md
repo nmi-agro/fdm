@@ -262,7 +262,7 @@ The farm output (`PhosphateBalance`) provides:
 The field output (`PhosphateBalanceField`) contains:
 
 - `balance`, `supply` (total, fertilizers per type with their applications, mineralisation with its track and notes, deposition, grazing) and `removal` (total, harvests, residues, grazing). The grazing terms have a breakdown per grazing (`grazings`, with `id` and `value`).
-- `grazing`, only for a field with grazing: the skipped grazings, flags for a missing P content, grass-check warnings and the defaults used.
+- `grazing`, only for a field with grazing: the skipped grazings, grass-check warnings and the defaults used.
 - `leaching` (total, saturation class, fraction, groundwater factor and factor).
 - `long_term` (average balance, fertilizer supply and leaching per year, and the years included).
 - `saturation` (source, PSC, PSD, P-ox, P-AL, soil-type note and warnings) and `projection` (effective balance, fixation, depth, bulk density, P-AL track and PSD track with threshold and year class).

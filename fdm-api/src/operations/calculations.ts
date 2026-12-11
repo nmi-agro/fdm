@@ -164,14 +164,16 @@ const grazingTerm = (meaning: string, sign: "positive" | "negative", unit = "kg 
       total: z.number().describe(`${meaning}, as a ${sign} number (${unit}).`),
       grazings: z
         .array(
-          z.object({
-            id: z.string().describe("Identifier of the grazing (`l_id_grazing`)."),
-            value: z
-              .number()
-              .describe(
-                `Contribution of this grazing (${unit}), with more decimals than the total so that a short grazing does not show as 0.`,
-              ),
-          }),
+          z
+            .object({
+              id: z.string().describe("Identifier of the grazing (`l_id_grazing`)."),
+              value: z
+                .number()
+                .describe(
+                  `Contribution of this grazing (${unit}), with more decimals than the total so that a short grazing does not show as 0.`,
+                ),
+            })
+            .describe("The contribution of one grazing."),
         )
         .describe("Contribution per grazing on the field."),
     })
@@ -352,33 +354,39 @@ const GrazingInfoSchema = z
   .object({
     incompleteRecords: z
       .array(
-        z.object({
-          l_id_grazing: z.string().describe("Identifier of the grazing."),
-          reason: z
-            .string()
-            .describe(
-              "Why the grazing got no terms: `no_field`, `no_area`, `no_hours`, `no_grassland`, `no_herd` or `no_defaults`.",
-            ),
-        }),
+        z
+          .object({
+            l_id_grazing: z.string().describe("Identifier of the grazing."),
+            reason: z
+              .string()
+              .describe(
+                "Why the grazing got no terms: `no_field`, `no_area`, `no_hours`, `no_herd` or `no_defaults`.",
+              ),
+          })
+          .describe("A skipped grazing and why it was skipped."),
       )
       .describe("Grazings on the field that were skipped."),
     grassCheckWarnings: z
       .array(
-        z.object({
-          l_id_grazing: z.string().describe("Identifier of the grazing."),
-          b_id: z.string().describe("Identifier of the field."),
-          grassIntakeKgDm: z.number().describe("Grass eaten during the grazing (kg DM)."),
-          grassOnOfferKgDm: z
-            .number()
-            .describe("Estimated grass on offer on the grazed area (kg DM)."),
-        }),
+        z
+          .object({
+            l_id_grazing: z.string().describe("Identifier of the grazing."),
+            b_id: z.string().describe("Identifier of the field."),
+            grassIntakeKgDm: z.number().describe("Grass eaten during the grazing (kg DM)."),
+            grassOnOfferKgDm: z
+              .number()
+              .describe("Estimated grass on offer on the grazed area (kg DM)."),
+          })
+          .describe("A grazing whose animals ate more grass than was estimated to be on offer."),
       )
       .describe("Grazings where the grass eaten exceeds the estimated grass on offer."),
     defaultsUsed: z
       .object({
-        years: z.array(z.number()).describe("Years of the national default values that were used."),
+        years: z
+          .array(z.number().describe("Publication year of the default values."))
+          .describe("Years of the default values that were used."),
       })
-      .describe("Which national default values were used."),
+      .describe("Which default values were used."),
   })
   .optional()
   .describe(
