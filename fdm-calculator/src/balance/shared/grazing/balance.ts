@@ -10,6 +10,7 @@ import type {
   GrazingBalanceTermNumeric,
 } from "./types"
 import { convertDecimalToNumberRecursive } from "../conversion"
+import { getGrazingDefaults } from "./constants"
 import { calculateGrazingActivity, DUTCH_DAYS } from "./index"
 
 /**
@@ -36,6 +37,27 @@ export function sumGrazingTerm(
     total: grazings.reduce((sum, item) => sum.add(item.value), new Decimal(0)),
     grazings,
   }
+}
+
+/**
+ * Sums the N or P₂O₅ removed with the grass that grazing animals ate on a field: grass eaten
+ * (kg DM / ha) × content (g / kg DM) / 1000, with the content of fresh grass of the KringloopWijzer
+ * in the grazing defaults of the year (see `getGrazingDefaults`).
+ *
+ * @param grazingActivity - The grazing activity of the field.
+ * @param content - The content: N (`b_lu_n_grazed`) or P₂O₅ (`b_lu_p_grazed`).
+ * @returns The removal in total and per grazing (kg per ha, negative).
+ */
+export function sumGrassRemoval(
+  grazingActivity: GrazingActivity[],
+  content: "b_lu_n_grazed" | "b_lu_p_grazed",
+): GrazingBalanceTerm {
+  return sumGrazingTerm(grazingActivity, (activity) =>
+    activity.grassIntake
+      .times(getGrazingDefaults(activity.defaultsYear)[content])
+      .dividedBy(1000)
+      .times(-1),
+  )
 }
 
 /**

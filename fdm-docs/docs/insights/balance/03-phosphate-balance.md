@@ -99,7 +99,7 @@ A fixed deposition of 0.7 kg P₂O₅ / ha / year, scaled to the length of the t
 
 #### 3.1.4. Grazing
 
-Grazing animals drop urine and dung on the field and eat its grass. Per grazing and per day of the grazing inside the time frame and the period of the field, with _n_ animals of the herd on that day and _h_ hours on pasture (for the excreta at most 20 a day for dairy cows, as in the [nitrogen balance](./01-nitrogen-balance.md); 24 for the other groups), the supply is `n * h * P₂O₅ excretion per hour / 1000` (kg P₂O₅), divided by the area of the whole field; the removal is in Section 3.2.3. The excretion and grass intake per hour on pasture, the animal groups and the skipped grazings are the same as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). All phosphate in the excreta counts, as for fertilizers. Days after the current date count, as future fertilizer applications do.
+Grazing animals drop urine and dung on the field and eat its grass. Per grazing and per day of the grazing inside the time frame and the period of the field, with _n_ animals of the herd on that day and _h_ hours on pasture (for the excreta at most 20 a day for dairy cows, as in the [nitrogen balance](./01-nitrogen-balance.md); 24 for the other animal categories), the supply is `n * h * P₂O₅ excretion per hour / 1000` (kg P₂O₅), divided by the area of the whole field; the removal is in Section 3.2.3. The excretion and grass intake per hour on pasture, the animal categories and the skipped grazings are the same as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). All phosphate in the excreta counts, as for fertilizers. Days after the current date count, as future fertilizer applications do.
 
 #### 3.1.5. Not Included
 
@@ -135,11 +135,11 @@ Per grazing and per day of the grazing inside the time frame (see Section 3.1.4)
 
 ```text
 grass eaten (kg DM) = n * grass intake per day for H hours
-P removal (kg P₂O₅) = − grass eaten * P content of the grass (g P₂O₅ / kg DM) / 1000
+P removal (kg P₂O₅) = − grass eaten * 10.08 g P₂O₅ / kg DM / 1000
 per ha              = sum / area of the whole field (also when only a zone was grazed)
 ```
 
-with _H_ the recorded hours on pasture per day. Dairy cows eat grass as the KringloopWijzer counts it (Rekenregels van de KringloopWijzer 2024, WPR-1396), 1 kg DM per hour in the first 2 hours and 0.75 kg DM per further hour, at most 15.5 kg DM a day, as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). The P content of the grass is the catalogue value (`b_lu_p_harvestable`) of a grassland cultivation, as for a harvest without its own analysis (as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing)): of the latest started grassland cultivation that covers the start of the grazing and has a P content, else, by date, of the grassland cultivation with a P content that ended last before the grazing, or that starts first after it. Without any P content the removal is 0 and flagged (`p_content_missing`). The removal counts on every grazing day, also on a day with a recorded harvest (cut) of the grassland.
+with _H_ the recorded hours on pasture per day. Dairy cows eat grass as the KringloopWijzer counts it (Rekenregels van de KringloopWijzer 2026, WPR-1591), 1 kg DM per hour in the first 2 hours and 0.75 kg DM per further hour, at most 15.5 kg DM a day, as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). The P content of the grass is that of fresh production grass in the KringloopWijzer, 4.4 g P per kg DM, so 4.4 × 2.291 = 10.08 g P₂O₅ per kg DM (WPR-1591, section 2.2.15), for every grazing, as the N content in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing). The removal counts on every grazing day, also on a day with a recorded harvest (cut) of the grassland.
 
 ### 3.3. Leaching (kg P₂O₅ / ha)
 
@@ -276,7 +276,7 @@ Values are not rounded by the calculator.
 - **Leaching depends on the surplus only.** P-saturated soils keep losing phosphate when the balance is negative, because losses are driven by the phosphate intensity of the soil (P-CaCl₂, PSD) and the connection to surface water (shallow groundwater, open trenches), not by the yearly surplus (van Doorn et al., 2026). These losses are not estimated. Open ditches and trenches, soil organic matter (which increases dissolved P) and land use are not taken into account.
 - **Draft parameters.** The leaching fractions, the groundwater factor, the peat mineralisation factors, the P-AL buffers and the fixation of 20 kg P₂O₅ / ha / year are provisional and have to be reviewed.
 - **Estimated soil data.** Where no soil analysis is available, the NMI estimates of P-ox, Fe-ox and Al-ox are used. Their uncertainty is not shown, and the PSD may be less reliable on peat, dalgrond, moerige klei and calcareous soils.
-- **Grazing with national values.** Excretion and grass intake per hour on pasture are national averages per animal group, not the values of the farm. The P content of the grass is the catalogue value of the grassland cultivation, as for a harvest without its own analysis.
+- **Grazing with fixed values.** Excretion and grass intake per hour on pasture are the fixed values of the KringloopWijzer per animal category, and national averages for dairy cows and their young stock, not the values of the farm. The P content of the grass is the default of fresh grass of the KringloopWijzer, also when a grass silage analysis of the farm is known.
 - **Not modelled:** the release of iron-bound phosphate when peat is rewetted (only flagged).
 - **Average repeated.** The projection repeats the long-term average balance (up to five years); it is an illustration of the direction and the time scale, not a prediction. Changes in soil data between years are not taken into account.
 

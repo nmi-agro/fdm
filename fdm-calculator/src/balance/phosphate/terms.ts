@@ -1,4 +1,3 @@
-import type { GrazingBalanceInfo } from "../shared/grazing/types"
 import type {
   PhosphateCultivationDetail,
   PhosphateFertilizerDetail,
@@ -86,7 +85,6 @@ export function calculatePhosphateFieldTerms(
   // What grazing animals ate and excreted on the field in the timeframe
   const grazing = calculateGrazingActivityOfField(fieldInput, timeFrame)
   const grazingActivity = grazing?.activity ?? []
-  const grazingFlags: GrazingBalanceInfo["flags"] = []
   const supply = calculatePhosphateSupply(
     fieldInput,
     fertilizerDetails,
@@ -101,7 +99,6 @@ export function calculatePhosphateFieldTerms(
     timeFrame,
     warnings,
     grazingActivity,
-    grazingFlags,
   )
   const balance = supply.total.add(removal.total)
   const leaching = calculatePhosphateLeaching(balance, saturation, threshold)
@@ -111,6 +108,6 @@ export function calculatePhosphateFieldTerms(
     removal,
     balance,
     leaching,
-    grazingInfo: grazing ? toGrazingBalanceInfo(grazing, grazingFlags) : undefined,
+    grazingInfo: grazing ? toGrazingBalanceInfo(grazing) : undefined,
   }
 }

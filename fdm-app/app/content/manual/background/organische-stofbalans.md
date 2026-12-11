@@ -41,7 +41,7 @@ Is de balans positief, dan bouw je organische stof op. Is hij negatief, dan neem
 | Bemesting          | Hoeveelheid × gehalte effectieve organische stof (EOS) van de meststof, apart voor dierlijke mest, compost en overige meststoffen |
 | Gewassen           | Een vaste EOS-waarde per jaar per gewas, voor wortels en wortelresten                                                             |
 | Gewasresten        | Een vaste EOS-waarde per gewas, als de resten op het land blijven                                                                 |
-| Mest bij beweiding | De mest die tijdens het weiden op het land komt, met landelijke kengetallen per diercategorie                                     |
+| Mest bij beweiding | De mest die tijdens het weiden op het land komt, met kengetallen per diercategorie                                                |
 | Afbraak            | Organischestofgehalte en dichtheid uit je bodemanalyse, en of het perceel grasland of bouwland is                                 |
 
 Ontbreekt de dichtheid in je bodemanalyse, dan schat {{appName}} die uit het organischestofgehalte en het bodemtype.
@@ -55,7 +55,7 @@ Niet alle organische stof die je aanvoert blijft in de bodem. Een groot deel wor
 - Bemesting: aanvoer = hoeveelheid (kg/ha) × EOS-gehalte (g/kg) / 1000. Kunstmest bevat geen organische stof en telt dus niet mee.
 - Gewassen: elk gewas in de periode levert zijn vaste EOS-waarde per jaar.
 - Gewasresten: tellen mee als je hebt aangegeven dat ze op het land blijven, of als je dat niet hebt ingevuld, en als het gewas binnen de gekozen periode eindigt.
-- Beweiding: per weidedag de organische stof in de mest van de dieren (aantal dieren × landelijk kengetal per dier per dag × het deel van de dag dat ze buiten zijn), waarvan na een jaar een deel in de bodem over is: 45 % voor runderen, 70 % voor schapen en 50 % voor paarden en pony's, net als bij hun mest. Dit telt alleen op grasland. Weidedagen die nog moeten komen tellen mee, net als geplande bemestingen. Gras dat na het weiden op het land blijft telt niet extra mee, net als na maaien: het grasland levert zijn vaste EOS-waarde.
+- Beweiding: per weidedag de organische stof in de mest die de dieren laten vallen, zoals de KringloopWijzer weidemest rekent: de stikstof in die mest × 17,8 kg organische stof per kg stikstof, waarvan na een jaar 70 % in de bodem over is. Dit telt alleen op grasland. Weidedagen die nog moeten komen tellen mee, net als geplande bemestingen. Gras dat na het weiden op het land blijft telt niet extra mee, net als na maaien: het grasland levert zijn vaste EOS-waarde.
 
 ### Afbraak {#afbraak}
 
@@ -81,7 +81,7 @@ Kijk bij de posten welke bijdrage het grootst is. Vaak maken gewasresten en het 
 
 - De afbraak is een vereenvoudigde rekenregel met een vaste temperatuur. Weer, grondbewerking en bodemleven kunnen de werkelijke afbraak flink beïnvloeden.
 - Gewassen leveren altijd hun volledige jaarwaarde, ook als ze maar een deel van het jaar op het perceel staan.
-- Beweiding telt mee met landelijke kengetallen per diercategorie. De werkelijke mestproductie op je bedrijf kan daarvan afwijken. Diercategorieën zonder kengetallen, zoals geiten, tellen niet mee.
+- Beweiding telt mee met kengetallen van de KringloopWijzer per diercategorie (melkvee: landelijke kengetallen van het CBS). De werkelijke mestproductie op je bedrijf kan daarvan afwijken. Diercategorieën zonder kengetallen, zoals herten en witvleeskalveren, tellen niet mee.
 - Aanvoer en afbraak hebben een andere tijdschaal: de EOS-waarde gaat over één jaar, terwijl organische stof in de bodem over vele jaren verandert. Zie de balans als een trend, niet als een exacte voorspelling van je gehalte.
 - Ontbreken het organischestofgehalte of de dichtheid en kunnen ze niet worden geschat, dan rekent {{appName}} geen afbraak.
 

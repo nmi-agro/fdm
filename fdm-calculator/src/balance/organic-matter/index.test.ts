@@ -172,10 +172,8 @@ describe("Organic Matter Balance Calculation", () => {
             { id: "grazing2", value: 0.3 },
           ],
         })
-        // The flags are about grass contents, not about organic matter
         expect(result.grazing).toEqual({
           incompleteRecords: [],
-          flags: [],
           grassCheckWarnings: [],
           defaultsUsed: { years: [2025] },
         })

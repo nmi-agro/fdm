@@ -1,7 +1,6 @@
 import type { GrazingActivity } from "../../shared/grazing/types"
 import type { NitrogenGrazingTerm } from "../types"
-import { sumGrazingTerm } from "../../shared/grazing/balance"
-import { getGrazingDefaults } from "../../shared/grazing/constants"
+import { sumGrassRemoval } from "../../shared/grazing/balance"
 
 /**
  * Calculates the nitrogen removal by grazing: the N in the grass that grazing animals ate on the
@@ -17,10 +16,5 @@ import { getGrazingDefaults } from "../../shared/grazing/constants"
 export function calculateNitrogenRemovalByGrazing(
   grazingActivity: GrazingActivity[],
 ): NitrogenGrazingTerm {
-  return sumGrazingTerm(grazingActivity, (activity) =>
-    activity.grassIntake
-      .times(getGrazingDefaults(activity.defaultsYear).b_lu_n_grazed)
-      .dividedBy(1000)
-      .times(-1),
-  )
+  return sumGrassRemoval(grazingActivity, "b_lu_n_grazed")
 }

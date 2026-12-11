@@ -45,7 +45,7 @@ Naast de balans schat {{appName}} de uitspoeling van fosfaat. Die wordt niet van
 | Kunstmest, dierlijke mest, compost, overige meststoffen | Je bemestingen: hoeveelheid × fosfaatgehalte van de meststof                       |
 | Mineralisatie                                           | De afbraak van organische stof in de bodem, of de afbraak van veen (zie hieronder) |
 | Depositie                                               | Een vaste waarde van 0,7 kg P₂O₅ per ha per jaar                                   |
-| Mest bij beweiding                                      | Mest die tijdens het weiden op het land komt, met landelijke kengetallen per dier  |
+| Mest bij beweiding                                      | Mest die tijdens het weiden op het land komt, met kengetallen per diercategorie    |
 | Afvoer via oogst                                        | Opbrengst × fosfaatgehalte van het geoogste product                                |
 | Afvoer via gewasresten                                  | Alleen als je de gewasresten van het perceel afvoert                               |
 | Grasopname bij beweiding                                | Gras dat de dieren eten × fosfaatgehalte van het gras                              |
@@ -67,7 +67,7 @@ Op veen onderschat de organische-stofbalans de afbraak sterk. Daar rekent {{appN
 
 Ontbreekt het organischestofgehalte, dan is de mineralisatie 0 en meldt de app dat. De depositie is een jaarwaarde die naar rato van het aantal dagen in de periode meetelt.
 
-Weiden er dieren op het perceel, dan telt het fosfaat in de mest die ze daar laten vallen mee als aanvoer. {{appName}} rekent per weidedag met het aantal dieren in de koppel, de uren buiten en een landelijk kengetal voor de uitscheiding per uur weiden per diercategorie. Dat zijn dezelfde kengetallen als in de [stikstofbalans](/manual/background/stikstofbalans). Weidedagen die nog moeten komen tellen mee, net als geplande bemestingen.
+Weiden er dieren op het perceel, dan telt het fosfaat in de mest die ze daar laten vallen mee als aanvoer. {{appName}} rekent per weidedag met het aantal dieren in de koppel, de uren buiten en een kengetal voor de uitscheiding per uur weiden per diercategorie. Dat zijn dezelfde kengetallen als in de [stikstofbalans](/manual/background/stikstofbalans). Weidedagen die nog moeten komen tellen mee, net als geplande bemestingen.
 
 ### Afvoer {#afvoer}
 
@@ -75,7 +75,7 @@ De afvoer via de oogst is opbrengst × fosfaatgehalte van het product. Heb je bi
 
 Gewasresten tellen alleen als afvoer mee als je hebt aangegeven dat je ze afvoert. De hoeveelheid gewasrest wordt dan geschat uit de opbrengst en de oogstindex van het gewas.
 
-Het gras dat dieren tijdens het weiden eten, telt als afvoer: opgenomen gras (landelijk kengetal per uur weiden) × fosfaatgehalte van het gras. Voor het fosfaatgehalte van het gras gebruikt {{appName}} de standaardwaarde van het grasland, net als bij een oogst zonder eigen analyse. Ook op een dag waarop je een maaisnede van hetzelfde grasland registreert, telt de opname mee: de dieren eten die dag ook gras, en de maaisnede is een aparte afvoer.
+Het gras dat dieren tijdens het weiden eten, telt als afvoer: opgenomen gras (kengetal per uur weiden) × fosfaatgehalte van het gras. Voor het fosfaatgehalte van het gras gebruikt {{appName}} de waarde van vers weidegras uit de KringloopWijzer: 10,1 g fosfaat per kg droge stof. Ook op een dag waarop je een maaisnede van hetzelfde grasland registreert, telt de opname mee: de dieren eten die dag ook gras, en de maaisnede is een aparte afvoer.
 
 ### Uitspoeling {#uitspoeling}
 
@@ -170,7 +170,7 @@ Op de bedrijfspagina zie je hoeveel hectare elk oordeel heeft. In een organisati
 
 - De fosfaatbalans is experimenteel. De parameters voor mineralisatie, uitspoeling, buffer en vastlegging zijn eerste schattingen en worden nog verbeterd.
 - De uitspoeling wordt geschat uit het overschot. Bij fosfaat hangen verliezen eigenlijk af van de concentratie fosfaat in het bodemvocht en de waterstroom naar sloot en drains, en ze treden ook op bij een tekort. Dat wordt nog niet berekend, net als afspoeling en erosie.
-- Beweiding telt mee met landelijke kengetallen per diercategorie: het fosfaat in de mest die tijdens het weiden op het land komt en in het gras dat de dieren eten. De werkelijke opname en uitscheiding op je bedrijf kunnen daarvan afwijken. Diercategorieën zonder kengetallen, zoals geiten, tellen niet mee.
+- Beweiding telt mee met kengetallen van de KringloopWijzer per diercategorie (melkvee: landelijke kengetallen van het CBS): het fosfaat in de mest die tijdens het weiden op het land komt en in het gras dat de dieren eten. De werkelijke opname en uitscheiding op je bedrijf kunnen daarvan afwijken. Diercategorieën zonder kengetallen, zoals herten en witvleeskalveren, tellen niet mee.
 - Opbrengsten en fosfaatgehalten variëren. De balans van één perceel is daardoor al gauw 15 tot 25 kg P₂O₅ per ha onzeker.
 - De verwachting voor de bodem gaat ervan uit dat de gemiddelde balans elk jaar gelijk blijft.
 - De balans is een hulpmiddel voor je eigen bedrijfsvoering, geen wettelijke verantwoording. Voor de fosfaatgebruiksnorm, zie [Gebruiksruimte](/manual/background/gebruiksruimte).

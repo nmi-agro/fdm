@@ -688,11 +688,14 @@ describe("calculatePhosphateBalanceField with grazing", () => {
     expect(supply).toBeGreaterThan(0)
     expect(result.supply.grazing.total).toBeCloseTo(supply, 2)
     expect(result.supply.grazing.grazings.map((g) => g.id)).toEqual(["grazing2025"])
-    // Grass eaten × catalogue P content (6 g P2O5 / kg DM)
-    expect(result.removal.grazing.total).toBeCloseTo((-intake * 6) / 1000, 2)
+    // Grass eaten × P2O5 content of fresh grass of the KringloopWijzer (4.4 g P × 2.291 per kg DM)
+    expect(result.removal.grazing.total).toBeCloseTo((-intake * 4.4 * 2.291) / 1000, 2)
     expect(result.supply.total).toBeCloseTo(without.supply.total + supply, 1)
-    expect(result.removal.total).toBeCloseTo(without.removal.total - (intake * 6) / 1000, 1)
-    expect(result.balance).toBeCloseTo(without.balance + supply - (intake * 6) / 1000, 1)
+    expect(result.removal.total).toBeCloseTo(
+      without.removal.total - (intake * 4.4 * 2.291) / 1000,
+      1,
+    )
+    expect(result.balance).toBeCloseTo(without.balance + supply - (intake * 4.4 * 2.291) / 1000, 1)
     expect(result.grazing?.incompleteRecords).toEqual([])
     // The long-term balance of this year only includes grazing
     expect(result.long_term.balance).toBeCloseTo(result.balance, 1)
@@ -710,7 +713,7 @@ describe("calculatePhosphateBalanceField with grazing", () => {
     const supply = shared.p2o5Excreted
     const intake = shared.grassIntake
     expect(result.supply.grazing.total).toBeCloseTo(supply, 2)
-    expect(result.removal.grazing.total).toBeCloseTo((-intake * 6) / 1000, 2)
+    expect(result.removal.grazing.total).toBeCloseTo((-intake * 4.4 * 2.291) / 1000, 2)
   })
 
   it("should give zero grazing terms and no grazing information without grazing input", () => {
