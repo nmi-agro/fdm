@@ -1,22 +1,26 @@
+import type { GrazingActivity } from "../../shared/grazing/types"
 import type { PhosphateCultivationDetail, PhosphateFieldInput } from "../types"
+import { calculatePhosphateRemovalByGrazing } from "./grazing"
 import { calculatePhosphateRemovalByHarvests } from "./harvest"
 import { calculatePhosphateRemovalByResidues } from "./residue"
 
 /**
- * Calculates the phosphate removal of a field (kg P2O5 / ha for the timeframe, negative): harvests
- * and removed crop residues.
+ * Calculates the phosphate removal of a field (kg P2O5 / ha for the timeframe, negative): harvests,
+ * removed crop residues and the grass eaten by grazing animals.
  *
  * @param fieldInput - The field input (cultivations and harvests).
  * @param cultivationDetailsMap - The cultivation details by `b_lu_catalogue`.
  * @param timeFrame - The timeframe of the balance.
  * @param warnings - Receives the missing data that set a removal to 0 (Dutch, for display).
- * @returns The total removal and the removal by harvests and by residues.
+ * @param grazingActivity - The grazing activity of the field (see `calculateGrazingActivity`); none by default.
+ * @returns The total removal and the removal by harvests, residues and grazing.
  */
 export function calculatePhosphateRemoval(
   fieldInput: PhosphateFieldInput,
   cultivationDetailsMap: Map<string, PhosphateCultivationDetail>,
   timeFrame: { start: Date; end: Date },
   warnings: string[],
+  grazingActivity: GrazingActivity[] = [],
 ) {
   const harvests = calculatePhosphateRemovalByHarvests(
     fieldInput,
@@ -25,5 +29,11 @@ export function calculatePhosphateRemoval(
     warnings,
   )
   const residues = calculatePhosphateRemovalByResidues(fieldInput, cultivationDetailsMap)
-  return { total: harvests.total.add(residues.total), harvests, residues }
+  const grazing = calculatePhosphateRemovalByGrazing(grazingActivity)
+  return {
+    total: harvests.total.add(residues.total).add(grazing.total),
+    harvests,
+    residues,
+    grazing,
+  }
 }

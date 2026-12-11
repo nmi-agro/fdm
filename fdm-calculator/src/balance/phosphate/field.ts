@@ -49,7 +49,8 @@ export function getPhosphateFieldExclusion(
  * Calculates the phosphate balance of one field (kg P2O5 / ha for the timeframe), the phosphorus
  * saturation of the topsoil and the effect of the balance on the soil phosphorus stock.
  *
- * Balance = fertilizers + mineralisation + deposition − harvest − removed crop residues. Leaching is
+ * Balance = fertilizers + mineralisation + deposition + grazing excreta − harvest − removed crop
+ * residues − grass eaten by grazing animals. Leaching is
  * estimated from the surplus and reported separately, not subtracted from the balance (as nitrate in
  * the nitrogen balance). The projection uses the long-term average balance (this year and the
  * earlier years in `history` that have data, see `long_term`) plus leaching minus fixation.
@@ -87,11 +88,13 @@ export function calculatePhosphateBalanceField(
         },
         mineralization: { total: 0, track: "none", warnings: [] },
         deposition: { total: 0 },
+        grazing: { total: 0, grazings: [] },
       },
       removal: {
         total: 0,
         harvests: { total: 0, harvests: [] },
         residues: { total: 0, cultivations: [] },
+        grazing: { total: 0, grazings: [] },
       },
       leaching: { total: 0, risk: "unknown", fraction: 0, groundwater_factor: 0, factor: 0 },
       long_term: {
@@ -169,11 +172,13 @@ export function calculatePhosphateBalanceField(
         },
         mineralization: supply.mineralization,
         deposition: supply.deposition,
+        grazing: supply.grazing,
       },
       removal: {
         total: removal.total,
         harvests: { total: removal.harvests.total, harvests: removal.harvests.items },
         residues: { total: removal.residues.total, cultivations: removal.residues.items },
+        grazing: removal.grazing,
       },
       leaching: terms.leaching,
       long_term,
@@ -181,6 +186,7 @@ export function calculatePhosphateBalanceField(
       saturation,
       projection,
       warnings: [...new Set(warnings)],
+      ...(terms.grazingInfo ? { grazing: terms.grazingInfo } : {}),
     },
     PHOSPHATE_DECIMALS,
   ) as PhosphateBalanceField
@@ -240,10 +246,13 @@ export function calculatePhosphateBalancesFieldToFarm(
           other: weighted((f) => f.supply.fertilizers.other.total),
           mineralization: weighted((f) => f.supply.mineralization.total),
           deposition: weighted((f) => f.supply.deposition.total),
+          // Cached field results from before the grazing terms have no grazing; they count as 0
+          grazing: weighted((f) => f.supply.grazing?.total ?? 0),
         },
         removal: {
           harvests: weighted((f) => f.removal.harvests.total),
           residues: weighted((f) => f.removal.residues.total),
+          grazing: weighted((f) => f.removal.grazing?.total ?? 0),
         },
       },
       fields,

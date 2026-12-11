@@ -4,7 +4,9 @@ import {
   getGrazingForFarm,
   getHerdsForFarmInPeriod,
 } from "@nmi-agro/fdm-core"
+import { addDays, differenceInCalendarDays, subDays } from "date-fns"
 import type { GrazingBalanceGrazing, GrazingBalanceHerd } from "./types"
+import { DUTCH_DAYS } from "./index"
 
 /**
  * The grazing of a field, as the balances take it in their field input: the grazings on the field
@@ -22,9 +24,33 @@ export interface FieldGrazingInput {
  */
 export type FarmGrazingInput = FieldGrazingInput
 
+/** Options of the balance input collections for grazing. */
+export interface GrazingInputOptions {
+  /**
+   * The grazing input from {@link collectGrazingInputForBalances}, when one request calculates
+   * more than one balance: the input collection then selects its timeframe from it and reads no
+   * grazing data itself. It must be collected for the same farm, and for the same field when the
+   * input is collected for one field.
+   */
+  grazing?: FarmGrazingInput
+}
+
+/**
+ * The timeframe to select from a shared grazing input, or `undefined` when the timeframe is open.
+ */
+export function grazingFrame(timeframe: Timeframe): { start: Date; end: Date } | undefined {
+  return timeframe.start && timeframe.end
+    ? { start: timeframe.start, end: timeframe.end }
+    : undefined
+}
+
 /**
  * Collects the grazings of a farm that overlap a timeframe, with the herds that grazed and their
  * number of animals over time (one period with count 1 per herd assignment of an animal).
+ *
+ * The queries read one day more on each side of the timeframe, so that they include the whole first
+ * and last Dutch day; select the grazing of a field with the timeframe (see
+ * {@link selectGrazingInputForField}) to keep exactly the Dutch days of the timeframe.
  *
  * Call it inside the transaction of the balance input collection.
  *
@@ -46,7 +72,8 @@ export async function collectGrazingInputForFarm(
   if (!timeframe.start || !timeframe.end) {
     return { grazings: [], herds: [] }
   }
-  const period = { start: timeframe.start, end: timeframe.end }
+  // A day more on each side covers the whole first and last Dutch day of the timeframe
+  const period = { start: subDays(timeframe.start, 1), end: addDays(timeframe.end, 1) }
 
   const grazingRows = (
     (await getGrazingForFarm(fdm, principal_id, b_id_farm, period)) ?? []
@@ -90,18 +117,44 @@ export async function collectGrazingInputForFarm(
  *
  * @param farm - The grazing input of the farm.
  * @param b_id - The field.
+ * @param timeFrame - Optional: only the Dutch days of this timeframe (for example one year of a
+ *   longer collected period): the grazings and herd assignments with a day in it. The selection
+ *   then equals a collection for the timeframe itself.
  * @returns The grazings on the field with their herds, or `undefined` when the field has no
  *   grazing, so that the field input stays as it was.
  */
 export function selectGrazingInputForField(
   farm: FarmGrazingInput,
   b_id: string,
+  timeFrame?: { start: Date; end: Date },
 ): FieldGrazingInput | undefined {
-  const grazings = farm.grazings.filter((g) => g.b_id === b_id)
+  // Whole Dutch days, as calculateGrazingActivity counts them: a grazing that ends on the first day
+  // (also before the timeframe's own start) or starts on the last day is kept
+  const days = (later: Date, earlier: Date) => differenceInCalendarDays(later, earlier, DUTCH_DAYS)
+  const grazings = farm.grazings.filter(
+    (g) =>
+      g.b_id === b_id &&
+      (!timeFrame ||
+        (days(g.l_grazing_start, timeFrame.end) <= 0 &&
+          (g.l_grazing_end == null || days(g.l_grazing_end, timeFrame.start) >= 0))),
+  )
   if (grazings.length === 0) return undefined
   const herdIds = new Set(grazings.map((g) => g.l_id_herd))
-  return {
-    grazings,
-    herds: farm.herds.filter((h) => herdIds.has(h.l_id_herd)),
-  }
+  const herds = farm.herds
+    .filter((h) => herdIds.has(h.l_id_herd))
+    .map((herd) =>
+      timeFrame
+        ? {
+            ...herd,
+            // An assignment runs up to, but not including, its end day: keep those with a day
+            // within the timeframe
+            animalCounts: herd.animalCounts.filter(
+              (c) =>
+                days(c.start, timeFrame.end) <= 0 &&
+                (c.end == null || days(c.end, timeFrame.start) > 0),
+            ),
+          }
+        : herd,
+    )
+  return { grazings, herds }
 }

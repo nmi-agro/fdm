@@ -287,11 +287,12 @@ The ammonia emission from the urine and dung of grazing animals on the field (`e
 
 Nitrous oxide is a strong greenhouse gas that is formed in the soil during nitrification and denitrification. The calculator estimates the N₂O emission with the emission factors of the NEMA model, as described in _Emissies naar lucht uit de landbouw berekend met NEMA voor 1990-2023_ (WOT-technical report 283). The emission is the nitrogen that leaves the field as N₂O (N₂O-N), reported in kg N / ha as a negative value like the other nitrogen losses, together with its CO₂-equivalent.
 
-Like the ammonia emission, the N₂O emission is subtracted in the balance, and the nitrate leaching is calculated from the surplus after it. It is also included in the total emission (`emission.total`). Only the direct emission from the field is calculated. It is reported in `emission.nitrous_oxide`, as the sum of three parts:
+Like the ammonia emission, the N₂O emission is subtracted in the balance, and the nitrate leaching is calculated from the surplus after it. It is also included in the total emission (`emission.total`). Only the direct emission from the field is calculated. It is reported in `emission.nitrous_oxide`, as the sum of four parts:
 
 - **Fertilizers:** per application, `N2O (kg N / ha) = Application Amount (kg / ha) * Total N Content (g N / kg) / 1000 * Emission Factor`. The total nitrogen applied is used; the ammonia emission is not subtracted.
 - **Crop residues:** `N2O (kg N / ha) = Residue N Content (kg N / ha) * 0.01`, with the same residue N as in Section 3.3.3. Only residues that are left on the field (`m_cropresidue` is `true`) are counted.
 - **Organic soils:** a yearly emission from the mineralisation of organic soils: 4.67 kg N / ha / year for `veen` (233.5 kg N mineralised × 0.02) and 4.09 kg N / ha / year for `moerige_klei` (204.5 kg N mineralised × 0.02). It is pro-rated for the time frame like the deposition: `Annual_Emission * (Days_in_TimeFrame + 1) / 365`. Other soil types have no emission from mineralisation.
+- **Grazing** (`nitrous_oxide.grazing`): `N2O (kg N / ha) = − N excreted on pasture (kg N) / field area (ha) * 0.025` (mineral soils) or `0.060` (peat), see Section 3.4. These factors come from the same NEMA table as those for manure (WOT-technical report 283, table 2.7, "weidemest", grassland).
 
 **Emission factors for fertilizers** (fraction of the total nitrogen applied):
 
@@ -308,7 +309,7 @@ Like the ammonia emission, the N₂O emission is subtracted in the balance, and 
 
 **CO₂-equivalent:** `CO2-eq (kg CO2-eq / ha) = |N2O-N (kg N / ha)| * 44 / 28 * 265`, with a global warming potential of 265 for N₂O (IPCC AR5), as used by NEMA. The CO₂-equivalent is reported as a positive value.
 
-The N₂O emission from the excreta of grazing animals (`nitrous_oxide.grazing`) is described in Section 3.4; it is part of the total N₂O emission and of the CO₂-equivalent. Its emission factors come from the same NEMA table as those for manure above (WOT-technical report 283, table 2.7, "weidemest"): 0.06 on peat and 0.025 on mineral soils, for grassland.
+All four parts, including the N₂O emission from the excreta of grazing animals (`nitrous_oxide.grazing`), are part of the total N₂O emission and of the CO₂-equivalent.
 
 The indirect N₂O emission (formed outside the field from the ammonia volatilised and the nitrate leached from it) is not calculated. The emission factors are national averages; differences between types of mineral fertilizer, inhibitors and the timing of application are not taken into account.
 
@@ -337,7 +338,7 @@ per ha              = sum / area of the whole field (also when only a zone was g
 - **Total and effective nitrogen:** urine and dung on pasture are a manure type of their own, pasture manure. With total nitrogen, the supply by grazing is all N excreted, as the KringloopWijzer counts pasture manure in its soil balance (WPR-1591, table 4.1). With `useEffectiveNitrogen`, it is multiplied by the agronomic N working coefficient of pasture manure, 0.15 for all animal categories, as applied manure is multiplied by its `p_n_wc`. The coefficient is the working of pasture manure on the N yield of grassland at usual N rates, about 14–15 %; on the dry-matter yield it is about 0 %, because urine and dung fall on patches that get more N than the grass can use (Van Dijk et al., 2004, _Onderbouwing N-werkingscoëfficiënt organische mest_, PPO report 337, chapter 5). These values are for dairy cattle; for the other grazing animals no values are known, so they get the same coefficient. The legal working coefficients of RVO table 9 are for the norms only. The nitrate leaching keeps using the total nitrogen.
 - **Days with a cut:** the removal by grazing counts on every grazing day, also on a day with a recorded harvest (cut) of the grassland: the animals eat grass on that day as well, and the cut is a separate removal.
 - **Future grazing:** days after the current date count, as future fertilizer applications do.
-- **Skipped grazings:** grazings without a field or hours, or of an animal category without values get no terms. A grazing can only be recorded on days when its field has grassland, so the balance does not check that again. Skipped grazings are listed in `grazing.incompleteRecords` of the field, with a warning when the grass eaten exceeds the estimated grass on offer.
+- **Skipped grazings:** a grazing without a field gets no terms and appears in the `grazing.incompleteRecords` of no field, as the grazings are collected per field. Grazings on a field but without hours, or of an animal category without values get no terms and are listed in `grazing.incompleteRecords` of that field. A grazing can only be recorded on days when its field has grassland, so the balance does not check that again. The field also gets a warning when the grass eaten exceeds the estimated grass on offer.
 
 ## 4. Field and Farm Level Balance
 
