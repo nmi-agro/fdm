@@ -161,11 +161,39 @@ function toSafeLogValue(value: unknown): unknown {
   }
 }
 
+let reportErrorListener: (() => void) | undefined
+
+/**
+ * Registers a function that {@link reportError} calls on every report. The server uses it to
+ * remember that the current request already reported its error, so that a 5xx response is not
+ * reported a second time (see `error-reporting.server.ts`).
+ *
+ * @param listener - Called on every report; `undefined` removes the listener.
+ */
+export function setReportErrorListener(listener: (() => void) | undefined): void {
+  reportErrorListener = listener
+}
+
+/**
+ * Logs an unexpected error and sends it to Sentry, tagged with a short error id that the user can
+ * quote to support. Only use it for errors that need a fix: expected outcomes such as a denied
+ * permission, invalid input or a failed check are 4xx and are not reported.
+ *
+ * @param error - The caught value.
+ * @param tags - Sentry tags, such as `scope`.
+ * @param context - Extra data for the log line and the Sentry event. No secrets or personal data.
+ * @param fingerprint - How Sentry groups the event into issues, when grouping by stack trace would
+ *   lump different problems together. No ids or other parameter values.
+ * @returns The error id, formatted as `XXXX-XXXX`.
+ */
 export function reportError(
   error: unknown,
   tags: Record<string, string> = {},
   context?: Record<string, unknown>,
+  fingerprint?: string[],
 ): string {
+  reportErrorListener?.()
+
   const errorId =
     createErrorId()
       .match(/.{1,4}/g)
@@ -191,6 +219,7 @@ export function reportError(
         ...context,
         errorId: errorId,
       },
+      fingerprint,
     })
   }
 

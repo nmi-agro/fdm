@@ -304,8 +304,9 @@ export function RouteErrorFallback({ error }: { error: unknown }) {
       return <ClientErrorPage status={error.status} />
     }
 
-    // Server-side errors are already captured in Sentry via handleError / reportError.
-    // No need to capture again client-side.
+    // A 5xx is reported server-side: thrown errors through handleError, the error helpers
+    // through reportError, and returned 5xx responses by the reportUnreportedServerErrors
+    // middleware. 4xx responses are expected and not reported. So don't capture it here.
     return (
       <UnexpectedErrorPage
         status={error.status}
