@@ -1345,10 +1345,10 @@ importers:
         version: 5.1.2(vitest@5.1.2)
       postgres:
         specifier: ^4.1.1
-        version: 4.2.0
+        version: 4.3.0
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.8(tsrs@7.1.0-beta.tsrs9)(tsx@4.23.15)(typescript@7.0.2)
+        version: 0.23.9(tsrs@7.1.0-rc.3)(tsx@4.23.15)(typescript@7.0.2)
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(typescript@7.0.2)
@@ -1357,7 +1357,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
 
   fdm-reports:
     dependencies:
