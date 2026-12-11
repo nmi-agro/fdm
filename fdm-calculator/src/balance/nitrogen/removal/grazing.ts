@@ -8,7 +8,7 @@ import { getGrazingDefaults } from "../../shared/grazing/constants"
  * field, grass eaten (kg DM / ha) × N content (g N / kg DM) / 1000.
  *
  * The N content is that of fresh production grass in the KringloopWijzer, 34.08 g N per kg DM
- * (`grassNContent` of the grazing defaults of the year, see `getGrazingDefaults`). The removal
+ * (`b_lu_n_grazed` of the grazing defaults of the year, see `getGrazingDefaults`). The removal
  * counts on every grazing day, also on a day with a cut of the grassland.
  *
  * @param grazingActivity - The grazing activity of the field.
@@ -19,7 +19,7 @@ export function calculateNitrogenRemovalByGrazing(
 ): NitrogenGrazingTerm {
   return sumGrazingTerm(grazingActivity, (activity) =>
     activity.grassIntake
-      .times(getGrazingDefaults(activity.defaultsYear).grassNContent)
+      .times(getGrazingDefaults(activity.defaultsYear).b_lu_n_grazed)
       .dividedBy(1000)
       .times(-1),
   )

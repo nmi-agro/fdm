@@ -194,7 +194,7 @@ describe("calculateNitrogenBalanceField with grazing", () => {
   const rates = getGrazingRatesPerHour(dairyCow)
   const nExcreted = (animalHours * rates.nExcretionG) / 1000
   // 1 kg DM in each of the first 2 hours and 0.75 kg DM in each further hour, at 213 / 6.25 g N per kg DM
-  const grassEaten = 50 * 10 * (2 + 6 * dairyCow.grassIntakeKgDmPerHour)
+  const grassEaten = 50 * 10 * (2 + 6 * dairyCow.l_grazing_intake_dm)
 
   it("adds the supply, removal and emissions of grazing to the balance", () => {
     const without = calculateNitrogenBalanceField(input)

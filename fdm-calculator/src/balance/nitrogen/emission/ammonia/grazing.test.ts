@@ -19,7 +19,7 @@ function activity(l_id_grazing: string, tan: number): GrazingActivity {
 
 describe("calculateNitrogenEmissionViaAmmoniaByGrazing", () => {
   it("emits the national share of the TAN excreted", () => {
-    const ef = getGrazingDefaults(2025).efNh3National
+    const ef = getGrazingDefaults(2025).l_grazing_ef_nh3
     const ammonia = calculateNitrogenEmissionViaAmmoniaByGrazing([
       activity("g1", 50),
       activity("g2", 25),
