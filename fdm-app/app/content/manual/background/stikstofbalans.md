@@ -138,7 +138,7 @@ Met de schakelaar _Totale stikstof_ / _Werkzame stikstof_ kies je hoe de bemesti
 
 ## Beperkingen {#beperkingen}
 
-- Beweiding telt mee met landelijke kengetallen per diercategorie: de stikstof in de mest die tijdens het weiden op het land komt, de stikstof in het gras dat de dieren eten en de ammoniak en het lachgas uit die mest. De werkelijke opname en uitscheiding op je bedrijf kunnen daarvan afwijken. Lammeren tellen mee via hun moeders: de kengetallen per ooi bevatten haar lammeren. Diercategorieën zonder kengetallen, zoals geiten en opfok-, weide- en vleesschapen vanaf ongeveer 4 maanden, tellen niet mee.
+- Beweiding telt mee met kengetallen van de KringloopWijzer per diercategorie (melkvee: landelijke kengetallen van het CBS): de stikstof in de mest die tijdens het weiden op het land komt, de stikstof in het gras dat de dieren eten en de ammoniak en het lachgas uit die mest. Voor het gras rekent {{appName}} met het stikstofgehalte van vers weidegras uit de KringloopWijzer. De werkelijke opname en uitscheiding op je bedrijf kunnen daarvan afwijken. Diercategorieën zonder kengetallen, zoals herten en witvleeskalveren, tellen niet mee.
 - De ammoniak uit beweiding is een landelijk gemiddelde (4 % van de ammoniumstikstof in de mest), net als bij uitgereden mest; bodem, weer en beheer tellen niet mee. Deze schatting is erg onzeker.
 - De lachgasemissie is een schatting met landelijk gemiddelde factoren en heeft een grote onzekerheid. Verschillen tussen kunstmestsoorten, remmers en het tijdstip van bemesten worden (nog) niet meegenomen.
 - De indirecte lachgasemissie telt (nog) niet mee: het lachgas dat elders ontstaat uit stikstof die als ammoniak is vervlogen of als nitraat is uitgespoeld.

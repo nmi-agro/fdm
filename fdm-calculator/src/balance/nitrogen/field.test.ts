@@ -190,10 +190,10 @@ describe("calculateNitrogenBalanceField with grazing", () => {
 
   // 50 dairy cows × 8 hours × 10 days on 1 ha
   const animalHours = 50 * 8 * 10
-  const dairyCow = GRAZING_DEFAULTS_BY_YEAR[2025].groups.dairy_cow
+  const dairyCow = GRAZING_DEFAULTS_BY_YEAR[2025].categories.rvo_100
   const rates = getGrazingRatesPerHour(dairyCow)
   const nExcreted = (animalHours * rates.nExcretionG) / 1000
-  // 1 kg DM in each of the first 2 hours and 0.75 kg DM in each further hour
+  // 1 kg DM in each of the first 2 hours and 0.75 kg DM in each further hour, at 213 / 6.25 g N per kg DM
   const grassEaten = 50 * 10 * (2 + 6 * dairyCow.grassIntakeKgDmPerHour)
 
   it("adds the supply, removal and emissions of grazing to the balance", () => {
@@ -201,18 +201,17 @@ describe("calculateNitrogenBalanceField with grazing", () => {
     const result = calculateNitrogenBalanceField(withGrazing)
 
     expect(result.supply.grazing.total).toBe(Math.round(nExcreted))
-    expect(result.removal.grazing.total).toBe(Math.round((-grassEaten * 28.6) / 1000))
+    expect(result.removal.grazing.total).toBe(Math.round((-grassEaten * 34.08) / 1000))
     // The national NH₃ factor of 4.0 % of the TAN (55 % of the N), as for applied manure
     expect(result.emission.ammonia.grazing.total).toBe(Math.round(-nExcreted * 0.55 * 0.04))
     expect(result.emission.nitrous_oxide.grazing.total).toBeCloseTo(-nExcreted * 0.025, 3)
     expect(result.supply.grazing.grazings[0]).toMatchObject({ id: "grazing1" })
     expect(result.grazing?.incompleteRecords).toEqual([])
-    expect(result.grazing?.flags).toEqual([])
 
     // The totals and the balance include the grazing terms (rounding of 1 allowed)
     expect(Math.abs(result.supply.total - without.supply.total - nExcreted)).toBeLessThanOrEqual(1)
     const expectedChange =
-      nExcreted - (grassEaten * 28.6) / 1000 - nExcreted * 0.55 * 0.04 - nExcreted * 0.025
+      nExcreted - (grassEaten * 34.08) / 1000 - nExcreted * 0.55 * 0.04 - nExcreted * 0.025
     expect(Math.abs(result.balance - without.balance - expectedChange)).toBeLessThanOrEqual(1)
     expect(result.emission.nitrous_oxide.co2eq).toBeGreaterThan(
       without.emission.nitrous_oxide.co2eq,

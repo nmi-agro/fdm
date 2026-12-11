@@ -276,7 +276,6 @@ export type {
   GrazingBalanceInfo,
   GrazingBalanceTerm,
   GrazingBalanceTermNumeric,
-  GrazingFlagCode,
   GrazingGrassCheck,
   GrazingSkipReason,
 } from "./types"

@@ -392,7 +392,6 @@ export type {
   GrazingBalanceTermNumeric,
   GrazingCategoryFactors,
   GrazingDefaults,
-  GrazingFlagCode,
   GrazingYearFigures,
   GrazingGrassCheck,
   GrazingRatesPerHour,

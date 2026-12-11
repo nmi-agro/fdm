@@ -8,8 +8,7 @@ function activity(l_id_grazing: string, tan: number): GrazingActivity {
   return {
     l_id_grazing,
     b_id: "field-a",
-    l_grazing_start: new Date("2025-05-01T00:00:00+02:00"),
-    group: "dairy_cow",
+    l_id_category: "rvo_100",
     defaultsYear: 2025,
     grassIntake: new Decimal(0),
     nExcreted: new Decimal(0),
