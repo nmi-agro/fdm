@@ -179,17 +179,16 @@ export const GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY = {
 export type GrassGrowthSeason = keyof typeof GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY
 
 /** The grass intake factors of a dairy cow in the most recent year of the balance defaults. */
-const DAIRY_FACTORS = getGrazingDefaults(Number.MAX_SAFE_INTEGER).groups.dairy_cow
+const DAIRY_FACTORS = getGrazingDefaults(Number.MAX_SAFE_INTEGER).categories.rvo_100
 
 /**
  * Fresh grass a dairy cow eats per hour on pasture after the first hours of the day (kg DM/h):
  * 0.75. With {@link GRASS_INTAKE_FIRST_HOURS}, {@link GRASS_INTAKE_KG_DM_PER_FIRST_HOUR} and
  * {@link GRASS_INTAKE_MAX_KG_DM_PER_DAY} it is the rule of the KringloopWijzer: 1 kg DM per hour in
  * the first 2 hours on pasture and 0.75 kg DM per further hour, for at most 20 hours a day
- * (Van Dijk et al. 2024, Rekenregels van de KringloopWijzer 2024, Wageningen Research report
- * WPR-1396, sections 2.2.12 and 2.2.15; still the rule in 2025 according to Ferwerda & De Haan
- * 2025, Koeien & Kansen). Unlike the KringloopWijzer, the planner does not correct it for the milk
- * production and breed of the cows. The nitrogen, phosphate and organic matter balances count the same intake for
+ * (Van Dijk et al. 2026, Rekenregels van de KringloopWijzer 2026, Wageningen Research report
+ * WPR-1591, sections 2.2.12 and 2.2.15). Unlike the KringloopWijzer, the planner does not correct it
+ * for the milk production, the breed and automatic milking of the cows. The nitrogen, phosphate and organic matter balances count the same intake for
  * dairy cows (see `grassIntakePerDay`), so that the planned and the recorded grazing give the same
  * grass intake for the same hours. At 7 hours a cow eats 5.75 kg DM, at 16 hours 12.5 kg DM.
  *
@@ -215,7 +214,7 @@ export const GRASS_INTAKE_KG_DM_PER_FIRST_HOUR = DAIRY_FACTORS.grassIntakeKgDmPe
 
 /**
  * Most fresh grass a dairy cow eats on one day (kg DM): 15.5, the intake at 20 hours on pasture,
- * the most hours a day that the KringloopWijzer counts (Van Dijk et al. 2024, WPR-1396, section
+ * the most hours a day that the KringloopWijzer counts (Van Dijk et al. 2026, WPR-1591, section
  * 2.2.15).
  */
 export const GRASS_INTAKE_MAX_KG_DM_PER_DAY = DAIRY_FACTORS.grassIntakeMaxKgDmPerDay

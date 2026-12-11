@@ -1,5 +1,4 @@
 import type Decimal from "decimal.js"
-import type { GrazingAnimalGroup } from "./constants"
 
 /**
  * A herd that grazes, with its animal category and the number of animals over time.
@@ -79,10 +78,8 @@ export interface GrazingActivity {
   l_id_grazing: string
   /** The grazed field. */
   b_id: string
-  /** First day of the grazing, to select the grass content of the cultivation at its start. */
-  l_grazing_start: Date
-  /** The group of grazing animals of the herd. */
-  group: GrazingAnimalGroup
+  /** The RVO animal category of the herd. */
+  l_id_category: string
   /** The year of the defaults used for these days (see `getGrazingDefaults`). */
   defaultsYear: number
   /** Fresh grass eaten (kg DM/ha). */

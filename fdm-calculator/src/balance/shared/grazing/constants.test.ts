@@ -1,52 +1,72 @@
 import { describe, expect, it } from "vitest"
 import { NL_RVO_CATEGORIES } from "../../../livestock-units/nl-rvo/categories"
 import {
-  GRAZING_ANIMAL_GROUP_BY_CATEGORY,
   GRAZING_DEFAULTS_BY_YEAR,
   GRAZING_FIGURES_BY_YEAR,
   getGrazingDefaults,
   getGrazingRatesPerHour,
   grassIntakePerDay,
+  hasGrazingDefaults,
+  KLW_FRESH_GRASS_VEM2022_PER_KG_DM,
   PASTURE_MANURE_COEFFICIENTS,
   resolveGrazingDefaults,
 } from "./constants"
 
 const defaults2025 = GRAZING_DEFAULTS_BY_YEAR[2025]
+const categories = defaults2025.categories
+
+/** Excretion per year (kg) of a category from its rate per hour, over a whole year. */
+const perYear = (category: string) => {
+  const rates = getGrazingRatesPerHour(categories[category])
+  return { n: (rates.nExcretionG * 8760) / 1000, p2o5: (rates.p2o5ExcretionG * 8760) / 1000 }
+}
 
 describe("GRAZING_DEFAULTS_BY_YEAR", () => {
-  it("reproduces the CBS 2025 excretion on pasture per animal (table 3.3.1) from rate × hours", () => {
+  it("reproduces the CBS 2025 excretion on pasture of dairy cattle (table 3.3.1) from rate × hours", () => {
     const expected = {
-      dairy_cow: { n: 14.8, p2o5: 4.3 },
-      young_stock_lt1: { n: 3.5, p2o5: 0.8 },
-      young_stock_ge1: { n: 14.3, p2o5: 4.0 },
-      suckler_cow: { n: 48.1, p2o5: 14.7 },
-      sheep: { n: 12.7, p2o5: 3.9 },
-      horse: { n: 35.7, p2o5: 13.1 },
-      pony: { n: 19.5, p2o5: 6.9 },
+      rvo_100: { n: 14.8, p2o5: 4.3 },
+      rvo_101: { n: 3.5, p2o5: 0.8 },
+      rvo_102: { n: 14.3, p2o5: 4.0 },
     }
-    for (const [group, values] of Object.entries(expected)) {
-      const factors = defaults2025.groups[group as keyof typeof expected]
+    for (const [category, values] of Object.entries(expected)) {
+      const factors = categories[category]
       const rates = getGrazingRatesPerHour(factors)
-      expect((rates.nExcretionG * factors.hoursOnPasture) / 1000).toBeCloseTo(values.n, 1)
-      expect((rates.p2o5ExcretionG * factors.hoursOnPasture) / 1000).toBeCloseTo(values.p2o5, 1)
+      expect((rates.nExcretionG * factors.excretionHours) / 1000).toBeCloseTo(values.n, 1)
+      expect((rates.p2o5ExcretionG * factors.excretionHours) / 1000).toBeCloseTo(values.p2o5, 1)
     }
   })
 
-  it("gives the grass intake per hour on pasture: 0.75 kg DM for dairy cows, else the published intake", () => {
-    const intake = (group: keyof typeof defaults2025.groups) =>
-      defaults2025.groups[group].grassIntakeKgDmPerHour
-    expect(intake("dairy_cow")).toBe(0.75)
-    expect(intake("young_stock_lt1")).toBeCloseTo(0.16, 2)
-    expect(intake("young_stock_ge1")).toBeCloseTo(0.34, 2)
-    expect(intake("suckler_cow")).toBeCloseTo(0.41, 2)
-    expect(intake("sheep")).toBeCloseTo(0.069, 3)
-    expect(intake("horse")).toBeCloseTo(0.25, 2)
-    expect(intake("pony")).toBeCloseTo(0.105, 3)
+  it("reproduces the yearly excretion of the KringloopWijzer 2026 for the other grazing animals", () => {
+    // WPR-1591, table 3.1 (gross N) and table 2.6 (P₂O₅)
+    expect(perYear("rvo_120")).toEqual({
+      n: expect.closeTo(79.4, 6),
+      p2o5: expect.closeTo(26.9, 6),
+    })
+    expect(perYear("rvo_550")).toEqual({ n: expect.closeTo(13.4, 6), p2o5: expect.closeTo(3.3, 6) })
+    expect(perYear("rvo_600")).toEqual({ n: expect.closeTo(16, 6), p2o5: expect.closeTo(4.7, 6) })
+    expect(perYear("rvo_943")).toEqual({
+      n: expect.closeTo(76.4, 6),
+      p2o5: expect.closeTo(28.6, 6),
+    })
+    expect(perYear("rvo_961")).toEqual({ n: expect.closeTo(20.9, 6), p2o5: expect.closeTo(7.3, 6) })
+    expect(categories.rvo_550.tanShare).toBe(0.75)
+    expect(categories.rvo_122.tanShare).toBe(0.56)
+  })
+
+  it("gives the grass of a full grazing day from the feed intake of the KringloopWijzer 2026", () => {
+    // WPR-1591 table 2.3: kVEM2022 per year / 365 days / 943 VEM2022 per kg DM of fresh grass
+    const fullDay = (category: string) => grassIntakePerDay(categories[category], 24)
+    expect(KLW_FRESH_GRASS_VEM2022_PER_KG_DM).toBe(943)
+    expect(fullDay("rvo_550")).toBeCloseTo(439_000 / 365 / 943, 9)
+    expect(fullDay("rvo_550")).toBeCloseTo(1.275, 3)
+    expect(fullDay("rvo_120")).toBeCloseTo(9.02, 2)
+    expect(fullDay("rvo_943")).toBeCloseTo(8.81, 2)
+    expect(fullDay("rvo_941")).toBeCloseTo(4.07, 2)
   })
 
   it("counts the grass intake of dairy cows as the KringloopWijzer, of the others over a full day", () => {
-    for (const [group, factors] of Object.entries(defaults2025.groups)) {
-      if (group === "dairy_cow") {
+    for (const [category, factors] of Object.entries(categories)) {
+      if (category === "rvo_100") {
         // 2 + 0.75 × (hours − 2), for at most 20 hours
         expect(grassIntakePerDay(factors, 1)).toBe(1)
         expect(grassIntakePerDay(factors, 7)).toBe(5.75)
@@ -54,61 +74,56 @@ describe("GRAZING_DEFAULTS_BY_YEAR", () => {
         expect(grassIntakePerDay(factors, 20)).toBe(15.5)
         expect(grassIntakePerDay(factors, 24)).toBe(15.5)
       } else {
-        expect(grassIntakePerDay(factors, 10)).toBeCloseTo(factors.grassIntakeKgDmPerHour * 10, 9)
+        expect(grassIntakePerDay(factors, 10)).toBeCloseTo(
+          factors.grassIntakeMaxKgDmPerDay * (10 / 24),
+          9,
+        )
         expect(grassIntakePerDay(factors, 24)).toBeCloseTo(factors.grassIntakeMaxKgDmPerDay, 9)
       }
       expect(grassIntakePerDay(factors, -1)).toBe(0)
     }
   })
 
-  it("matches the national grass intake of CBS 2025 within 10 % (tables 3.1.4 and 5.3.1)", () => {
-    const groups = defaults2025.groups
-    const perYear = (group: keyof typeof groups, days: number, hoursPerDay: number) =>
-      days * grassIntakePerDay(groups[group], hoursPerDay)
-    // Animal numbers (thousands) from CBS 2025 table 5.3.1; days and hours from the WUM assumptions:
-    // dairy cows 155 days, 10 % day and night (16 h) and 57 % limited grazing (7 h)
-    const cattleAndSheep =
-      1526 * (0.1 * perYear("dairy_cow", 155, 16) + 0.57 * perYear("dairy_cow", 155, 7)) +
-      451 * perYear("young_stock_lt1", 30, 24) +
-      524 * perYear("young_stock_ge1", 70, 24) +
-      49 * perYear("suckler_cow", 200, 24) +
-      447 * perYear("sheep", 330, 24)
-    const horsesAndPonies =
-      65 * perYear("horse", 0.5 * 365, 24) + 38 * perYear("pony", 0.6 * 365, 24)
-    // CBS 2025 table 3.1.4: 1.721 and 91 million kg DM fresh grass
-    expect(Math.abs(cattleAndSheep / 1000 / 1721 - 1)).toBeLessThan(0.1)
-    expect(Math.abs(horsesAndPonies / 1000 / 91 - 1)).toBeLessThan(0.1)
+  it("keeps the CBS grass intake of young stock per grazing day", () => {
+    expect(grassIntakePerDay(categories.rvo_101, 24)).toBeCloseTo(114 / 30, 9)
+    expect(grassIntakePerDay(categories.rvo_102, 24)).toBeCloseTo(700 / 85, 9)
   })
 
-  it("counts at most 20 hours a day for dairy cows and 24 hours for the other groups", () => {
-    for (const [group, factors] of Object.entries(defaults2025.groups)) {
-      expect(factors.maxHoursPerDay).toBe(group === "dairy_cow" ? 20 : 24)
+  it("counts at most 20 hours a day for dairy cows and 24 hours for the other categories", () => {
+    for (const [category, factors] of Object.entries(categories)) {
+      expect(factors.maxHoursPerDay).toBe(category === "rvo_100" ? 20 : 24)
     }
   })
 
   it("gives the hours on pasture of dairy cows from the grazing systems of CBS table 3.3.3", () => {
     // 155 days × (10 % × 16 h + 57 % × 7 h)
-    expect(defaults2025.groups.dairy_cow.hoursOnPasture).toBeCloseTo(866.45, 2)
+    expect(categories.rvo_100.excretionHours).toBeCloseTo(866.45, 2)
+  })
+
+  it("gives the N and P₂O₅ content of fresh grass of the KringloopWijzer 2026", () => {
+    expect(defaults2025.grassNContent).toBeCloseTo(34.08, 2)
+    expect(defaults2025.grassP2o5Content).toBeCloseTo(10.08, 2)
   })
 })
 
-describe("GRAZING_ANIMAL_GROUP_BY_CATEGORY", () => {
+describe("hasGrazingDefaults", () => {
   const grazingClasses = new Set(["sheep_and_goats", "equidae", "deer"])
+  const rvoGrazing = Object.entries(NL_RVO_CATEGORIES)
+    .filter(([, c]) => c.kind === "cattle" || grazingClasses.has(c.class))
+    .map(([id]) => id)
 
-  it("lists the same grazing animals as the RVO categories of the livestock units", () => {
-    const rvoGrazing = Object.entries(NL_RVO_CATEGORIES)
-      .filter(([, c]) => c.kind === "cattle" || grazingClasses.has(c.class))
-      .map(([id]) => id)
-      .sort()
-    expect(Object.keys(GRAZING_ANIMAL_GROUP_BY_CATEGORY).sort()).toEqual(rvoGrazing)
+  it("has defaults for every grazing animal of RVO except white veal calves and deer", () => {
+    const without = rvoGrazing.filter((category) => !hasGrazingDefaults(category)).sort()
+    expect(without).toEqual(["rvo_112", "rvo_971", "rvo_973", "rvo_974", "rvo_981", "rvo_982"])
+    // Only RVO grazing animals have defaults
+    expect(Object.keys(categories).every((category) => rvoGrazing.includes(category))).toBe(true)
   })
 
-  it("has no defaults for meat lambs, rearing sheep, goats, bulls, veal calves and deer", () => {
-    for (const category of ["rvo_551", "rvo_552", "rvo_600", "rvo_104", "rvo_122", "rvo_112"]) {
-      expect(GRAZING_ANIMAL_GROUP_BY_CATEGORY[category]).toBeNull()
-    }
-    expect(GRAZING_ANIMAL_GROUP_BY_CATEGORY.rvo_971).toBeNull()
-    expect(GRAZING_ANIMAL_GROUP_BY_CATEGORY.rvo_961).toBe("pony")
+  it("has no defaults without a category or for an inherited key", () => {
+    expect(hasGrazingDefaults(undefined)).toBe(false)
+    expect(hasGrazingDefaults(null)).toBe(false)
+    expect(hasGrazingDefaults("constructor")).toBe(false)
+    expect(hasGrazingDefaults("rvo_961")).toBe(true)
   })
 })
 
@@ -117,7 +132,7 @@ describe("PASTURE_MANURE_COEFFICIENTS", () => {
     expect(PASTURE_MANURE_COEFFICIENTS.nWorkingCoefficient).toBe(0.15)
   })
 
-  it("gives about 12 kg effective organic matter per kg N, as the KringloopWijzer (WPR-1396 table 6.21)", () => {
+  it("gives about 12 kg effective organic matter per kg N, as the KringloopWijzer (WPR-1591 table 6.22)", () => {
     expect(PASTURE_MANURE_COEFFICIENTS.organicMatterPerN).toBe(17.8)
     expect(PASTURE_MANURE_COEFFICIENTS.humificationCoefficient).toBe(0.7)
     expect(
@@ -131,19 +146,38 @@ describe("resolveGrazingDefaults", () => {
   it("keeps the values of the year before that a new year does not list", () => {
     const resolved = resolveGrazingDefaults({
       ...GRAZING_FIGURES_BY_YEAR,
-      2026: { groups: { dairy_cow: { nOnPastureKg: 15 } }, efNh3National: 0.035 },
+      2026: { categories: { rvo_100: { nExcretedKg: 15 } }, efNh3National: 0.035 },
     })
-    expect(resolved[2026].groups.dairy_cow.nOnPastureKg).toBe(15)
-    expect(resolved[2026].groups.dairy_cow.grassIntakeKgDmPerHour).toBe(0.75)
-    expect(resolved[2026].groups.sheep).toEqual(resolved[2025].groups.sheep)
+    expect(resolved[2026].categories.rvo_100.nExcretedKg).toBe(15)
+    expect(resolved[2026].categories.rvo_100.grassIntakeKgDmPerHour).toBe(0.75)
+    expect(resolved[2026].categories.rvo_550).toEqual(resolved[2025].categories.rvo_550)
+    expect(resolved[2026].grassNContent).toBe(resolved[2025].grassNContent)
     expect(resolved[2026].efNh3National).toBe(0.035)
-    expect(resolved[2025].groups.dairy_cow.nOnPastureKg).toBe(14.8)
+    expect(resolved[2025].categories.rvo_100.nExcretedKg).toBe(14.8)
   })
 
   it("throws when the first year misses a value", () => {
+    const first = GRAZING_FIGURES_BY_YEAR[2025]
     expect(() => resolveGrazingDefaults({ 2025: { efNh3National: 0.04 } })).toThrow(
-      /miss factors of dairy_cow/,
+      /list no categories/,
     )
+    expect(() =>
+      resolveGrazingDefaults({
+        2025: { ...first, categories: { ...first.categories, rvo_550: { tanShare: 0.75 } } },
+      }),
+    ).toThrow(/miss factors of rvo_550/)
+    expect(() => resolveGrazingDefaults({ 2025: { ...first, grassNContent: undefined } })).toThrow(
+      /content of fresh grass/,
+    )
+  })
+
+  it("throws when a later year adds a category", () => {
+    expect(() =>
+      resolveGrazingDefaults({
+        ...GRAZING_FIGURES_BY_YEAR,
+        2026: { categories: { rvo_112: { nExcretedKg: 1 } } },
+      }),
+    ).toThrow(/add the category rvo_112/)
   })
 })
 
