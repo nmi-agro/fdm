@@ -25,6 +25,7 @@ import { Sidebar, SidebarContent, SidebarInset, SidebarProvider } from "~/compon
 import { checkSession, getSession } from "~/lib/auth.server"
 import { getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
+import { countRequestsNeedingAttention } from "~/lib/data-request.server"
 import { containsErrorMessage, handleLoaderError, PERMISSION_DENIED_MESSAGE } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { buildFieldOptions } from "~/lib/hoofdteelt.server"
@@ -111,6 +112,12 @@ export async function loader({ params, request, url }: LoaderFunctionArgs) {
     const accessibleFarmId =
       hasFarmParam && !farmAccessDenied && params.b_id_farm ? params.b_id_farm : undefined
 
+    // Not awaited: it checks every open data request against the farm, so the pages and saves of
+    // the farm do not wait for it; the sidebar shows the count when it arrives. It never rejects.
+    const requestsNeedingAttention: Promise<number> = accessibleFarmId
+      ? countRequestsNeedingAttention(session.principal_id, accessibleFarmId)
+      : Promise.resolve(0)
+
     const [farmWritePermission, fields, cultivationsByField, hasNotification] = await Promise.all([
       accessibleFarmId
         ? checkPermission(
@@ -153,6 +160,7 @@ export async function loader({ params, request, url }: LoaderFunctionArgs) {
       farmWritePermission: farmWritePermission,
       fieldOptions: fieldOptions,
       hasHerds: hasHerds,
+      requestsNeedingAttention: requestsNeedingAttention,
     }
   } catch (error) {
     // If getSession throws (e.g., invalid token), it might result in a 401
@@ -224,6 +232,7 @@ function FarmShell({
             fieldWritePermission={fieldWritePermission}
             hasHerds={loaderData.hasHerds}
             farmWritePermission={loaderData.farmWritePermission}
+            requestsNeedingAttention={loaderData.requestsNeedingAttention}
           />
           <SidebarApps farms={loaderData.farmOptions} />
           <SidebarLabs farms={loaderData.farmOptions} />

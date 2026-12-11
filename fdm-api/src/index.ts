@@ -62,8 +62,6 @@ import {
   getFertilizerApplication,
   getFertilizerApplications,
   getFertilizerApplicationsForFarm,
-  getFertilizerPlan,
-  getFertilizerPlans,
   getFertilizers,
   getFertilizersFromCatalogue,
   getFertilizersFromCatalogues,
@@ -83,6 +81,8 @@ import {
   getSoilAnalysis,
   getSoilImage,
   getSoilImageAnnotation,
+  getReport,
+  getReports,
   getSoilImages,
   listDerogations,
   listFarmGroups,
@@ -118,10 +118,10 @@ import {
   updateSoilImageAnnotation,
 } from "@nmi-agro/fdm-core"
 import {
-  createFertilizerPlanStatusChecker,
-  establishFertilizerPlan,
+  createReportStatusChecker,
+  establishReport,
   type ReportBranding,
-  removeFertilizerPlanWithFile,
+  removeReportWithFile,
 } from "@nmi-agro/fdm-reports"
 import { applyRvoImport, reviewShapefileImport } from "@nmi-agro/fdm-rvo"
 import { createGcsStorage, type FileStorage, isGcsConfigured } from "@nmi-agro/fdm-storage"
@@ -148,7 +148,7 @@ export interface FdmApiConfig {
    */
   allowedOrigins?: string[]
   /**
-   * Storage for uploaded and generated files (soil images, lab reports, fertilizer plans).
+   * Storage for uploaded and generated files (soil images, lab reports, report PDFs).
    * Defaults to Google Cloud Storage when `GCS_BUCKET_NAME` is set. When no storage is
    * available, file endpoints respond with `503 Service Unavailable`.
    */
@@ -301,13 +301,13 @@ export interface FdmApiServices {
   applyRvoImport: typeof applyRvoImport
   // Soil estimates
   addSoilParameterEstimatesToField: typeof addSoilParameterEstimatesToField
-  // Fertilizer plans
-  establishFertilizerPlan: typeof establishFertilizerPlan
-  removeFertilizerPlanWithFile: typeof removeFertilizerPlanWithFile
-  createFertilizerPlanStatusChecker: typeof createFertilizerPlanStatusChecker
-  // Fertilizer plans (core)
-  getFertilizerPlans: typeof getFertilizerPlans
-  getFertilizerPlan: typeof getFertilizerPlan
+  // Reports
+  establishReport: typeof establishReport
+  removeReportWithFile: typeof removeReportWithFile
+  createReportStatusChecker: typeof createReportStatusChecker
+  // Reports (core)
+  getReports: typeof getReports
+  getReport: typeof getReport
   // Farm group aggregations
   getNitrogenBalanceForFarms: typeof getNitrogenBalanceForFarms
   getOrganicMatterBalanceForFarms: typeof getOrganicMatterBalanceForFarms
@@ -436,11 +436,11 @@ export const defaultServices: Omit<FdmApiServices, "getReportBranding"> = {
   reviewShapefileImport,
   applyRvoImport,
   addSoilParameterEstimatesToField,
-  establishFertilizerPlan,
-  removeFertilizerPlanWithFile,
-  createFertilizerPlanStatusChecker,
-  getFertilizerPlans,
-  getFertilizerPlan,
+  establishReport,
+  removeReportWithFile,
+  createReportStatusChecker,
+  getReports,
+  getReport,
   getNitrogenBalanceForFarms,
   getOrganicMatterBalanceForFarms,
   getFarmMeasureSummary,

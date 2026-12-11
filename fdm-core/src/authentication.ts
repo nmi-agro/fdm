@@ -1,6 +1,7 @@
 import type { GoogleOptions, User } from "better-auth"
 import { apiKey } from "@better-auth/api-key"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
+import { APIError } from "better-auth/api"
 import { betterAuth } from "better-auth/minimal"
 import { magicLink, organization, username } from "better-auth/plugins"
 import { eq } from "drizzle-orm"
@@ -8,9 +9,11 @@ import { customAlphabet } from "nanoid"
 import { generateFromEmail } from "unique-username-generator"
 import type { FdmType } from "./fdm.types"
 import { createMicrosoftSocialConfig, type MicrosoftCertConfig } from "./authentication-ms"
+import { roles } from "./authorization"
 import * as authNSchema from "./db/schema-authn"
 import { handleError } from "./error"
 import { autoAcceptInvitationsForNewUser } from "./invitation"
+import { listFarmsOwnedOnlyByOrganization, revokeRolesOfOrganization } from "./organization"
 
 export type BetterAuth = FdmAuth
 
@@ -132,16 +135,63 @@ export function createFdmAuth(
       }),
       username(),
       organization({
+        schema: {
+          organization: {
+            additionalFields: {
+              // Farm roles the organization accepts; null means all roles (see toAcceptedFarmRoles)
+              acceptedFarmRoles: {
+                type: "string[]",
+                required: false,
+                input: true,
+              },
+              // Farm role that is preselected when a farm invites the organization (see toDefaultFarmRole)
+              defaultFarmRole: {
+                type: "string",
+                required: false,
+                input: true,
+              },
+              // Whether the platform operator verified the organization, which it needs to place
+              // data requests. Not accepted as input, so admins of the organization cannot set it.
+              isVerified: {
+                type: "boolean",
+                required: false,
+                defaultValue: false,
+                input: false,
+              },
+            },
+          },
+        },
         organizationHooks: {
+          beforeUpdateOrganization: async ({ organization }) => {
+            assertValidFarmRoleSettings(organization)
+            return { data: organization }
+          },
+          beforeDeleteOrganization: async ({ organization }) => {
+            // Its members reach a farm through the organization; the farm needs another owner first
+            if ((await listFarmsOwnedOnlyByOrganization(fdm, organization.id)).length > 0) {
+              throw new APIError("BAD_REQUEST", {
+                message:
+                  "The organization is the only owner of a farm; give that farm another owner first",
+              })
+            }
+          },
+          afterDeleteOrganization: async ({ organization }) => {
+            // A deleted organization keeps no access to farms or shared reports
+            await revokeRolesOfOrganization(fdm, organization.id)
+          },
           beforeCreateOrganization: async ({ organization }) => {
+            // A new organization accepts advisor and researcher, not owner, unless it chooses otherwise.
+            // Organizations created before this setting existed have null, which means all roles.
+            const acceptedFarmRoles = (organization as { acceptedFarmRoles?: string[] | null })
+              .acceptedFarmRoles ?? ["advisor", "researcher"]
+            assertValidFarmRoleSettings({ ...organization, acceptedFarmRoles })
             return {
               data: {
                 ...organization,
+                acceptedFarmRoles,
                 metadata: {
                   description: "",
                   ...organization.metadata,
-                  // isVerified is forced to be false and cannot be overridden
-                  isVerified: false,
                 },
               },
             }
@@ -424,4 +474,43 @@ const generateCodeWithNanoId = customAlphabet(ALPHABET, 6)
  */
 function generateReadSafeOTP(): string {
   return generateCodeWithNanoId()
+}
+
+/**
+ * Rejects an organization create or update with invalid farm role settings. Without this check a
+ * typo such as "Advisor" would be stored and silently mean "no roles".
+ *
+ * `acceptedFarmRoles` must be a list of farm roles and `defaultFarmRole` a farm role. When both are
+ * in the request, the default must be one of the accepted roles. An update that only changes one
+ * of them is not compared with the stored value; a default that is no longer accepted is ignored
+ * when it is read (see `toDefaultFarmRole`).
+ *
+ * @param organization - The organization data of the request.
+ * @throws {APIError} 400 when a setting holds anything other than owner, advisor and researcher, or the default is not accepted.
+ */
+function assertValidFarmRoleSettings(organization: object): void {
+  const { acceptedFarmRoles: accepted, defaultFarmRole } = organization as {
+    acceptedFarmRoles?: unknown
+    defaultFarmRole?: unknown
+  }
+  const isRole = (value: unknown) => (roles as readonly unknown[]).includes(value)
+  if (accepted !== undefined && accepted !== null) {
+    if (!Array.isArray(accepted) || !accepted.every(isRole)) {
+      throw new APIError("BAD_REQUEST", {
+        message: "acceptedFarmRoles may only contain owner, advisor and researcher",
+      })
+    }
+  }
+  // An empty string means no default role (the auth library's text fields do not take null)
+  if (defaultFarmRole === undefined || defaultFarmRole === null || defaultFarmRole === "") return
+  if (!isRole(defaultFarmRole)) {
+    throw new APIError("BAD_REQUEST", {
+      message: "defaultFarmRole must be owner, advisor or researcher",
+    })
+  }
+  if (Array.isArray(accepted) && !accepted.includes(defaultFarmRole)) {
+    throw new APIError("BAD_REQUEST", {
+      message: "defaultFarmRole must be one of the accepted farm roles",
+    })
+  }
 }

@@ -97,6 +97,36 @@ export {
   soilTypesOptions,
   visualImageTypeOptions,
 } from "./db/schema"
+export {
+  createDataRequest,
+  declineDataRequest,
+  endDataRequest,
+  getDataRequest,
+  getDataRequestForFarm,
+  getDataRequestNotification,
+  joinDataRequest,
+  leaveDataRequest,
+  listDataRequestParticipants,
+  listDataRequests,
+  listDataRequestsForFarm,
+  removeDataRequest,
+  submitReport,
+  updateDataRequest,
+} from "./data-request"
+export { checkEligibility, getMatchingFieldIds } from "./data-request-eligibility"
+export { isDataRequestOpen } from "./data-request-state"
+export type {
+  DataRequest,
+  DataRequestDefinition,
+  DataRequestEligibility,
+  DataRequestForFarm,
+  DataRequestNotification,
+  DataRequestOrganization,
+  DataRequestParticipant,
+  DataRequestParticipation,
+  DataRequestStatus,
+  DataRequestUpdate,
+} from "./data-request.types"
 export { rateLimit } from "./db/schema-authn"
 export type {
   farmVerificationTypeInsert,
@@ -138,6 +168,7 @@ export {
   listPendingInvitationsForUser,
   listPrincipalsForFarm,
   removeFarm,
+  revokeOrganizationFromFarm,
   revokePrincipalFromFarm,
   updateFarm,
   updateRoleOfInvitationForFarm,
@@ -165,14 +196,15 @@ export {
   updateFertilizerApplication,
   updateFertilizerFromCatalogue,
 } from "./fertilizer"
+export { addReport, getReport, getReports, removeReport } from "./report"
+export type { Report, ReportToAdd, ReportWithOutput } from "./report.types"
 export {
-  addFertilizerPlan,
-  getFertilizerPlan,
-  getFertilizerPlans,
-  removeFertilizerPlan,
-  updateFertilizerPlanFilePath,
-} from "./fertilizer-plan"
-export type { FertilizerPlan, FoundFertilizerPlan } from "./fertilizer-plan.types"
+  getSharingNotification,
+  listReceivedReports,
+  listReportSharings,
+  withdrawReport,
+} from "./report-sharing"
+export type { ReceivedReport, ReportSharing, SharingNotification } from "./report-sharing.types"
 export type {
   BaseFertilizerApplication,
   Fertilizer,
@@ -267,7 +299,7 @@ export {
   listOrganicCertifications,
   removeOrganicCertification,
 } from "./organic"
-export { listOrganizationRolesOfUser } from "./organization"
+export { listFarmsWithUnacceptedRole, listOrganizationRolesOfUser } from "./organization"
 export type { OrganicCertification } from "./organic.types"
 export {
   getPrincipal,

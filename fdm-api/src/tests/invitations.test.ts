@@ -113,6 +113,7 @@ describe.each([
     ["Invitation has expired", 409, "conflict"],
     ["This invitation is not for you", 403, "forbidden"],
     ["Email must be verified before accepting an invitation", 422, "unprocessable-entity"],
+    ["Organization does not accept this farm role", 422, "unprocessable-entity"],
   ])("maps '%s' to %i", async (message, status, slug) => {
     const fn = vi.fn().mockRejectedValue(coreError(message))
     const res = await request(makeApp({ [service]: fn }))
