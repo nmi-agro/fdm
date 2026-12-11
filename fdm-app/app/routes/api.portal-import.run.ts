@@ -7,10 +7,15 @@ import { fdm } from "~/lib/fdm.server"
 import {
   assertPortalImportConfigured,
   autofixImportFarmSteps,
+  finishPortalImport,
   getLookupRefusal,
+  IN_PROGRESS_MESSAGE,
   importLegacyFarmOfUser,
   lookupLegacyFarmOfUser,
+  type PortalImportProgress,
   runImportSteps,
+  startPortalImport,
+  summarizePortalImport,
 } from "~/lib/portal-import.server"
 
 const GENERIC_ERROR = "Het importeren is mislukt. Probeer het later opnieuw."
@@ -22,7 +27,8 @@ const GENERIC_ERROR = "Het importeren is mislukt. Probeer het later opnieuw."
  * once, and the import of a large farm takes a while. The route streams its progress as NDJSON
  * (one {@link PortalImportEvent} per line), so the page can show a progress bar.
  *
- * When the user leaves the page, the stream closes but the import still runs to its end.
+ * When the user leaves the page, the stream closes but the import still runs to its end. While it
+ * runs, a second request of the same user is refused, so a reload doesn't import the farm twice.
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertPortalImportConfigured()
@@ -44,19 +50,27 @@ export async function action({ request }: ActionFunctionArgs) {
 
       // Only whole percentages are sent, so a farm with thousands of steps sends at most 100 lines.
       let lastPercentage = -1
-      const sendProgress = ({ completed, total }: { completed: number; total: number }) => {
+      const sendProgress = ({ phase, completed, total }: PortalImportProgress) => {
         const percentage = total > 0 ? Math.floor((completed / total) * 100) : 100
         if (percentage === lastPercentage) return
         lastPercentage = percentage
-        send({ type: "progress", completed, total })
+        send({ type: "progress", phase, completed, total })
       }
 
+      let started = false
       try {
         send({ type: "export" })
         // Also checked here, not only on the review page: a farm is imported only once.
-        const refusal = getLookupRefusal(await lookupLegacyFarmOfUser(fdm, session.principal_id))
+        const lookup = await lookupLegacyFarmOfUser(fdm, session.principal_id)
+        const refusal = getLookupRefusal(lookup)
         if (refusal !== undefined) {
           send({ type: "error", error: refusal })
+          return
+        }
+        // Two requests can both find the farm before either has claimed it; only one may run.
+        started = startPortalImport(session.principal_id)
+        if (!started) {
+          send({ type: "error", error: IN_PROGRESS_MESSAGE })
           return
         }
 
@@ -89,11 +103,16 @@ export async function action({ request }: ActionFunctionArgs) {
           return
         }
 
-        send({ type: "done", b_id_farm: runResult.b_id_farm })
+        send({
+          type: "done",
+          b_id_farm: runResult.b_id_farm,
+          summary: summarizePortalImport(b_id_farm_source, correctedSteps, runResult.imported),
+        })
       } catch (err) {
         await handleActionError(err)
         send({ type: "error", error: GENERIC_ERROR })
       } finally {
+        if (started) finishPortalImport(session.principal_id)
         if (open) controller.close()
       }
     },

@@ -2,6 +2,12 @@ import { addSoilParameterEstimatesToField } from "@nmi-agro/fdm-calculator"
 import { type FdmType, getFarm, getFields } from "@nmi-agro/fdm-core"
 import * as service from "@nmi-agro/fdm-portal-import"
 import { data } from "react-router"
+import {
+  PORTAL_IMPORT_KINDS,
+  type PortalImportCounts,
+  type PortalImportKind,
+  type PortalImportSummary,
+} from "~/components/blocks/portal-import/run-import"
 import { PORTAL_IMPORT_FLAG } from "~/hooks/use-portal-import-enabled"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import PostHogClient from "~/posthog.server"
@@ -31,6 +37,33 @@ export function assertPortalImportConfigured() {
 
 /** Message for a user who may not use the farm import from the NMI Portal. */
 const NOT_ENABLED_MESSAGE = "Het importeren uit NMI Portal is voor uw account nog niet beschikbaar."
+
+/** Message for a user whose farm is being imported right now. */
+export const IN_PROGRESS_MESSAGE =
+  "Uw bedrijf wordt op dit moment al geïmporteerd. U vindt het straks bij uw bedrijven."
+
+/**
+ * Principals whose farm is being imported right now, so a reload or a second tab doesn't import the
+ * farm a second time before the first import has claimed it. Kept in this server process only.
+ */
+const runningImports = new Set<string>()
+
+/**
+ * Marks the import of the user's farm as started, unless one is already running.
+ *
+ * @param principal_id ID of the user.
+ * @returns `false` when an import of this user is already running; then nothing is marked.
+ */
+export function startPortalImport(principal_id: string): boolean {
+  if (runningImports.has(principal_id)) return false
+  runningImports.add(principal_id)
+  return true
+}
+
+/** Marks the import of the user's farm as finished, whether it succeeded or not. */
+export function finishPortalImport(principal_id: string) {
+  runningImports.delete(principal_id)
+}
 
 /**
  * Whether the PostHog feature flag {@link PORTAL_IMPORT_FLAG} allows the import for the user. Without
@@ -75,7 +108,7 @@ function isTimeout(err: unknown) {
 
 function getErrorMessage(err: unknown) {
   if (isTimeout(err)) {
-    return "Verzoek duurde te lang."
+    return "NMI Portal gaf niet op tijd antwoord."
   }
   const code = err instanceof Error && "code" in err ? err.code : undefined
   if (typeof code === "string" && code in ERROR_MESSAGES) {
@@ -88,6 +121,16 @@ interface ErrorResult {
   result: "error"
   error: string
 }
+/**
+ * Result of looking up the legacy farm of the user.
+ *
+ * - `none`: no legacy farm belongs to the user's email address.
+ * - `already_imported`: the legacy farm was imported before, into `farm` when the user can read it.
+ * - `found`: the legacy farm can be imported.
+ * - `not_enabled`: the import is switched off for this user.
+ * - `in_progress`: the farm of this user is being imported right now.
+ * - `error`: the lookup failed; `error` is a Dutch message.
+ */
 export type AppLookupResult =
   | {
       result: "none"
@@ -99,13 +142,18 @@ export type AppLookupResult =
   | ({
       result: "found"
     } & service.LookupResult)
+  | { result: "not_enabled" }
+  | { result: "in_progress" }
   | ErrorResult
 export async function lookupLegacyFarmOfUser(
   fdm: FdmType,
   principal_id: string,
 ): Promise<AppLookupResult> {
   if (!(await isPortalImportEnabledForUser(principal_id))) {
-    return { result: "error", error: NOT_ENABLED_MESSAGE }
+    return { result: "not_enabled" }
+  }
+  if (runningImports.has(principal_id)) {
+    return { result: "in_progress" }
   }
   try {
     const result = await service.lookupLegacyFarmOfUser(fdm, principal_id, {
@@ -149,9 +197,71 @@ export function getLookupRefusal(lookup: AppLookupResult): string | undefined {
       return "Er is geen bedrijf in NMI Portal gevonden bij uw e-mailadres."
     case "already_imported":
       return "U heeft uw bedrijf uit NMI Portal al geïmporteerd. Een bedrijf kunt u één keer importeren."
+    case "not_enabled":
+      return NOT_ENABLED_MESSAGE
+    case "in_progress":
+      return IN_PROGRESS_MESSAGE
     case "error":
       return lookup.error
   }
+}
+
+/** The step of the import that adds each kind of farm data the user is told about. */
+const KIND_OF_STEP: Partial<Record<service.ImportFarmStep["functionName"], PortalImportKind>> = {
+  addField: "fields",
+  addCultivation: "cultivations",
+  addHarvest: "harvests",
+  addFertilizerApplicationInKgHa: "fertilizer_applications",
+  addSoilAnalysis: "soil_analyses",
+  addMeasure: "measures",
+}
+
+/**
+ * Counts the farm data that the given import steps add, per kind. NMI soil estimates are not
+ * counted: they are created by the system and not shown as soil analyses.
+ *
+ * @param steps Import steps, whatever their status.
+ * @returns The number of steps per kind.
+ */
+export function countImportItems(steps: service.ImportFarmStep[]): PortalImportCounts {
+  const counts = Object.fromEntries(PORTAL_IMPORT_KINDS.map((kind) => [kind, 0])) as Record<
+    PortalImportKind,
+    number
+  >
+  for (const step of steps) {
+    const kind = KIND_OF_STEP[step.functionName]
+    if (!kind) continue
+    if (step.functionName === "addSoilAnalysis" && step.arguments.a_source === "nl-other-nmi") {
+      continue
+    }
+    counts[kind]++
+  }
+  return counts
+}
+
+/**
+ * Summarizes an import for the user: what was added to the new farm and what was left out.
+ *
+ * Left out is every step of the farm that was not imported: invalid steps, steps whose field or
+ * cultivation was left out, and steps that were skipped while running.
+ *
+ * @param b_id_farm_source Surrogate ID of the imported farm in the export.
+ * @param steps All revalidated steps of the export, including the invalid ones and those of other
+ *   farms.
+ * @param imported Counts of the steps that were imported, from {@link runImportSteps}.
+ */
+export function summarizePortalImport(
+  b_id_farm_source: string,
+  steps: service.ImportFarmStep[],
+  imported: PortalImportCounts,
+): PortalImportSummary {
+  // Seen as valid, the farm keeps all of its own steps, also those that could not be imported.
+  const asValid = steps.map((step) => ({ ...step, status: "valid" })) as service.ImportFarmStep[]
+  const ofFarm = countImportItems(autofixImportFarmSteps(b_id_farm_source, asValid))
+  const skipped = Object.fromEntries(
+    PORTAL_IMPORT_KINDS.map((kind) => [kind, Math.max(0, ofFarm[kind] - imported[kind])]),
+  ) as PortalImportCounts
+  return { imported, skipped }
 }
 
 export type AppImportFarmResponse =
@@ -180,7 +290,9 @@ export async function importLegacyFarmOfUser(
   }
 }
 
-export type AppRunImportStepsResponse = { result: "success"; b_id_farm: string } | ErrorResult
+export type AppRunImportStepsResponse =
+  | { result: "success"; b_id_farm: string; imported: PortalImportCounts }
+  | ErrorResult
 
 /** Progress of {@link runImportSteps}: the import steps first, then the soil estimates per field. */
 export interface PortalImportProgress {
@@ -243,7 +355,8 @@ async function claimImportedFarm(fdm: FdmType, principal_id: string, b_id_farm: 
  * @param steps Steps to import the farm, as returned from the NMI Portal farm export service.
  * @param onProgress Optional. Called after each import step and each field's soil estimate, with
  *   one total for both phases.
- * @returns the b_id_farm and result "success" on success. Result "error" and the error message on failure.
+ * @returns On success, result "success", the b_id_farm and the number of imported items per kind
+ *   (see {@link countImportItems}). Result "error" and the error message on failure.
  */
 export async function runImportSteps(
   fdm: FdmType,
@@ -263,6 +376,9 @@ export async function runImportSteps(
         onProgress?.({ phase: "import", completed, total: total + expectedEstimates }),
     )
     const importTotal = analysis.results.filter((r) => r.reason !== "invalid").length
+    const imported = countImportItems(
+      analysis.results.filter((r) => r.outcome === "imported").map((r) => steps[r.index]),
+    )
 
     await claimImportedFarm(fdm, principal_id, analysis.b_id_farms[0])
 
@@ -323,7 +439,7 @@ export async function runImportSteps(
         )
       } catch (err) {
         void handleActionError(err)
-        return { result: "success", b_id_farm: analysis.b_id_farms[0] }
+        return { result: "success", b_id_farm: analysis.b_id_farms[0], imported }
       }
 
       const batchSize = 50
@@ -364,6 +480,7 @@ export async function runImportSteps(
     return {
       result: "success",
       b_id_farm: analysis.b_id_farms[0],
+      imported,
     }
   } catch (err) {
     void handleActionError(err)

@@ -1,6 +1,5 @@
 import { cowHead } from "@lucide/lab"
 import {
-  addCultivation,
   checkPermission,
   getCultivationsForFarm,
   getFarm,
@@ -72,11 +71,15 @@ import { Separator } from "~/components/ui/separator"
 import { useFarmWarmup } from "~/hooks/use-farm-warmup"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import { getRvoCredentials } from "~/integrations/rvo.server"
-import { captureEvent } from "~/lib/analytics.server"
 import { getSession } from "~/lib/auth.server"
 import { getCalendarSelection, getTimeframe, isSupportedYear } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
-import { getCultivationSuggestionResultsForFarm } from "~/lib/cultivation-suggestion.server"
+import {
+  acceptCultivationSuggestions,
+  acceptedCultivationSuggestionsMessage,
+  CULTIVATION_SUGGESTION_CONCURRENCY,
+  getCultivationSuggestionResultsForFarm,
+} from "~/lib/cultivation-suggestion.server"
 import { handleActionError, handleLoaderError, isToastResponse } from "~/lib/error"
 // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
 // import { getFarmVerificationStatus } from "~/lib/farm-verification.server"
@@ -86,21 +89,6 @@ import { getMainCultivation } from "~/lib/hoofdteelt.server"
 import { serverNow } from "~/lib/server-now.server"
 import { useCalendarStore } from "~/store/calendar"
 import type { loader as farmLayoutLoader } from "./farm"
-
-// Cap on simultaneous cultivation-suggestion lookups per farm, so farms with many fields
-// missing a main cultivation don't overload the external NMI API with unbounded parallel
-// requests (same concurrency-limiting approach as the nutrient advice overview loader). Also
-// caps the cultivations that are added at the same time when suggestions are accepted.
-const CULTIVATION_SUGGESTION_CONCURRENCY = 4
-
-/** Splits an array into consecutive chunks of at most `size` items each. */
-function chunk<T>(items: T[], size: number): T[][] {
-  const chunks: T[][] = []
-  for (let i = 0; i < items.length; i += size) {
-    chunks.push(items.slice(i, i + size))
-  }
-  return chunks
-}
 
 // Meta
 
@@ -250,7 +238,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
 /**
  * Handles action requests for the farm dashboard, such as batch-accepting BRP cultivation suggestions in a single step.
  */
-export async function action({ request, params, url }: ActionFunctionArgs) {
+export async function action({ request, params }: ActionFunctionArgs) {
   try {
     const b_id_farm = params.b_id_farm
     if (!b_id_farm) {
@@ -258,20 +246,6 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
     }
 
     const session = await getSession(request)
-
-    const farmWritePermission = await checkPermission(
-      fdm,
-      "farm",
-      "write",
-      b_id_farm,
-      session.principal_id,
-      url.pathname,
-      false,
-    )
-    if (!farmWritePermission) {
-      throw data("U heeft geen schrijfrechten op dit bedrijf.", { status: 403 })
-    }
-
     const formData = await request.formData()
     const intent = formData.get("intent")
 
@@ -284,91 +258,21 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
           activeYear = calendarValue
         }
       }
-      const timeframe = getTimeframe({ calendar: activeYear })
-
       const selectedBIds = formData.getAll("selected_b_id").map(String)
       if (selectedBIds.length === 0) {
         throw data("Geen percelen geselecteerd.", { status: 400 })
       }
 
-      // Fetch fields and cultivations for the farm
-      const [fields, cultivationsByField] = await Promise.all([
-        getFields(fdm, session.principal_id, b_id_farm, timeframe),
-        getCultivationsForFarm(fdm, session.principal_id, b_id_farm, timeframe),
-      ])
-
-      const fieldsMissingCultivation = fields
-        .filter((field) => selectedBIds.includes(field.b_id))
-        .filter(
-          (field) => !getMainCultivation(cultivationsByField.get(field.b_id) ?? [], activeYear),
-        )
-
-      // The suggestions of all selected fields, with one database read for the farm and a limited
-      // number of NMI API requests at the same time
-      const suggestions = await getCultivationSuggestionResultsForFarm(
-        fdm,
+      const accepted = await acceptCultivationSuggestions(
         session.principal_id,
         b_id_farm,
-        fieldsMissingCultivation.map((field) => field.b_id),
         activeYear,
-        getNmiApiKey(),
-        { concurrency: CULTIVATION_SUGGESTION_CONCURRENCY },
+        selectedBIds,
+        "batch_brp_suggestion",
       )
-      const suggestedFields = fieldsMissingCultivation.flatMap((field) => {
-        const result = suggestions.get(field.b_id)
-        return result?.status === "suggested" ? [{ b_id: field.b_id, ...result.suggestion }] : []
+      return dataWithSuccess(accepted, {
+        message: acceptedCultivationSuggestionsMessage(accepted),
       })
-
-      let acceptedCount = 0
-      let failedCount = 0
-
-      for (const fieldsChunk of chunk(suggestedFields, CULTIVATION_SUGGESTION_CONCURRENCY)) {
-        const results = await Promise.allSettled(
-          fieldsChunk.map(async (suggestion) => {
-            await addCultivation(
-              fdm,
-              session.principal_id,
-              suggestion.b_lu_catalogue,
-              suggestion.b_id,
-              suggestion.b_lu_start,
-              suggestion.b_lu_end,
-            )
-
-            captureEvent(session.principal_id, "cultivation_added", {
-              b_id_farm,
-              b_id: suggestion.b_id,
-              b_lu_catalogue: suggestion.b_lu_catalogue,
-              calendar: activeYear,
-              source: "batch_brp_suggestion",
-            })
-          }),
-        )
-
-        for (const res of results) {
-          if (res.status === "fulfilled") {
-            acceptedCount++
-          } else {
-            failedCount++
-          }
-        }
-      }
-
-      let message: string
-      if (failedCount > 0) {
-        if (acceptedCount > 0) {
-          message = `${acceptedCount} ${acceptedCount === 1 ? "hoofdteelt" : "hoofdteelten"} toegevoegd, ${failedCount} ${failedCount === 1 ? "perceel" : "percelen"} mislukt.`
-        } else {
-          message = `Het toevoegen van BRP-hoofdteelten is mislukt voor ${failedCount} ${failedCount === 1 ? "perceel" : "percelen"}.`
-        }
-      } else {
-        if (acceptedCount > 0) {
-          message = `${acceptedCount} ${acceptedCount === 1 ? "hoofdteelt" : "hoofdteelten"} succesvol toegevoegd! 🎉`
-        } else {
-          message = "Geen BRP-voorstellen beschikbaar om toe te voegen."
-        }
-      }
-
-      return dataWithSuccess({ acceptedCount, failedCount }, { message })
     }
 
     throw data("Ongeldige actie", { status: 400 })

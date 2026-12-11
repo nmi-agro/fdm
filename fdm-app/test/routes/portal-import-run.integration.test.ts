@@ -1,16 +1,17 @@
 /**
  * The NMI Portal import route (`api.portal-import.run`) streams the progress of an import as
- * NDJSON. These tests run the real import steps against the database; only the legacy portal is
+ * NDJSON; the lookup route (`api.portal-import.lookup`) tells the pages whether to offer it. These tests run the real import steps against the database; only the legacy portal is
  * replaced: the export returns synthetic steps, and the claim of the imported farm is recorded.
  * Only this file imports the portal import modules, so the mock applies to it even when the
  * files share a worker (`isolate: false`).
  */
-import type { ActionFunctionArgs } from "react-router"
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router"
 import { getFarms, getFields } from "@nmi-agro/fdm-core"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import type { PortalImportEvent } from "~/components/blocks/portal-import/run-import"
 import { serverConfig } from "~/lib/config.server"
 import { fdm } from "~/lib/fdm.server"
+import { loader as lookupLoader } from "~/routes/api.portal-import.lookup"
 import { action } from "~/routes/api.portal-import.run"
 import { runRoute, type SeededUser, seedUserWithFarm, setNmiApiKey, TEST_ORIGIN } from "../helpers"
 import { signInAs } from "../session"
@@ -114,6 +115,16 @@ const exportSteps = [
   cultivationStep("f3", "nl_265"),
 ]
 
+/** Counts of an import summary with no items of any kind. */
+const noItems = {
+  fields: 0,
+  cultivations: 0,
+  harvests: 0,
+  fertilizer_applications: 0,
+  soil_analyses: 0,
+  measures: 0,
+}
+
 function exportOf(steps: ImportFarmStep[]) {
   return { stats: {}, steps, invitationSuggestions: [] }
 }
@@ -178,13 +189,21 @@ describe("NMI Portal import route", () => {
 
     expect(events[0]).toEqual({ type: "export" })
     const last = events.at(-1)
-    expect(last).toEqual({ type: "done", b_id_farm: expect.any(String) })
+    // The summary counts the first farm only, not the field and cultivation of the second
+    expect(last).toEqual({
+      type: "done",
+      b_id_farm: expect.any(String),
+      summary: {
+        imported: { ...noItems, fields: 2, cultivations: 1 },
+        skipped: noItems,
+      },
+    })
     const b_id_farm = (last as { b_id_farm: string }).b_id_farm
 
     // Progress over the 5 steps of the first farm, ending at the total
     const progress = events.filter((e) => e.type === "progress")
     expect(progress.length).toBeGreaterThan(0)
-    expect(progress.at(-1)).toEqual({ type: "progress", completed: 5, total: 5 })
+    expect(progress.at(-1)).toEqual({ type: "progress", phase: "import", completed: 5, total: 5 })
 
     // Only the first farm of the export is added, with its own fields
     const farmsAfter = await farmIdsOfUser()
@@ -210,7 +229,34 @@ describe("NMI Portal import route", () => {
 
     const events = await runImport()
 
-    expect(events.at(-1)).toEqual({ type: "done", b_id_farm: expect.any(String) })
+    expect(events.at(-1)).toMatchObject({ type: "done", b_id_farm: expect.any(String) })
+  })
+
+  it("refuses a second import while the first one runs", async () => {
+    portal.importLegacyFarmOfUser.mockResolvedValue(exportOf(exportSteps.slice(0, 1)))
+    // The first import waits for the export until the second request has been answered
+    let releaseExport = () => {}
+    portal.importLegacyFarmOfUser.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseExport = () => resolve(exportOf(exportSteps.slice(0, 1)))
+        }),
+    )
+
+    const first = action(runArgs()).then((response) => response.text())
+    await vi.waitFor(() => expect(portal.importLegacyFarmOfUser).toHaveBeenCalledTimes(1))
+
+    const second = await runImport()
+    expect(second.at(-1)).toEqual({
+      type: "error",
+      error: expect.stringContaining("al geïmporteerd"),
+    })
+    expect(portal.importLegacyFarmOfUser).toHaveBeenCalledTimes(1)
+
+    releaseExport()
+    expect(await first).toContain('"type":"done"')
+    // Once finished, the user is no longer held up
+    expect((await runImport()).at(-1)).toMatchObject({ type: "done" })
   })
 
   it("reports a failed export without importing anything", async () => {
@@ -287,5 +333,41 @@ describe("NMI Portal import route", () => {
 
     expect(status).toBe(401)
     expect(portal.importLegacyFarmOfUser).not.toHaveBeenCalled()
+  })
+})
+
+function lookupArgs(): LoaderFunctionArgs {
+  const url = new URL("/api/portal-import/lookup", TEST_ORIGIN)
+  return { request: new Request(url), params: {}, context: {} } as unknown as LoaderFunctionArgs
+}
+
+describe("NMI Portal lookup route", () => {
+  it("returns only the summary of a farm that can be imported", async () => {
+    const lookup = await lookupLoader(lookupArgs())
+
+    // Without the advisors or anything else of the legacy farm
+    expect(lookup).toEqual({
+      result: "found",
+      farm: {
+        b_name_farm: "Proefbedrijf Import",
+        b_years_farm: [2024],
+        counts: { fields: 2, cultivations: 1, fertilizer_applications: 0, measures: 0 },
+      },
+    })
+  })
+
+  it("returns a failed lookup without its message", async () => {
+    portal.lookupLegacyFarmOfUser.mockRejectedValue(new Error("legacy service down"))
+
+    expect(await lookupLoader(lookupArgs())).toEqual({ result: "error" })
+  })
+
+  it("requires a session", async () => {
+    signInAs(null)
+
+    const { status } = await runRoute(() => lookupLoader(lookupArgs()))
+
+    expect(status).toBe(302)
+    expect(portal.lookupLegacyFarmOfUser).not.toHaveBeenCalled()
   })
 })

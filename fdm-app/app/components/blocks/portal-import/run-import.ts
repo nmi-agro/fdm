@@ -1,15 +1,37 @@
+/** The kinds of farm data that the import reports on to the user, in the order they are shown. */
+export const PORTAL_IMPORT_KINDS = [
+  "fields",
+  "cultivations",
+  "harvests",
+  "fertilizer_applications",
+  "soil_analyses",
+  "measures",
+] as const
+
+export type PortalImportKind = (typeof PORTAL_IMPORT_KINDS)[number]
+
+/** Number of items per kind. */
+export type PortalImportCounts = Record<PortalImportKind, number>
+
+/** What the import added to the new farm, and what it left out because it could not be added. */
+export interface PortalImportSummary {
+  imported: PortalImportCounts
+  skipped: PortalImportCounts
+}
+
 /**
  * One line of the NDJSON stream of `/api/portal-import/run`.
  *
  * - `export`: the farm is being fetched from NMI Portal.
- * - `progress`: steps of the import or soil estimates done so far, of `total`.
- * - `done`: the farm was imported.
+ * - `progress`: steps of the import (`phase: "import"`) or soil estimates per field
+ *   (`phase: "estimates"`) done so far, of `total` for both phases together.
+ * - `done`: the farm was imported, with a summary of what was and was not added.
  * - `error`: the import failed and nothing was imported. `error` is a Dutch message.
  */
 export type PortalImportEvent =
   | { type: "export" }
-  | { type: "progress"; completed: number; total: number }
-  | { type: "done"; b_id_farm: string }
+  | { type: "progress"; phase: "import" | "estimates"; completed: number; total: number }
+  | { type: "done"; b_id_farm: string; summary: PortalImportSummary }
   | { type: "error"; error: string }
 
 /** Message for an import whose stream ended without a result, such as a lost connection. */

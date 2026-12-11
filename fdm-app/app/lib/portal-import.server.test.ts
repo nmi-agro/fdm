@@ -46,12 +46,27 @@ const { handleActionError, handleLoaderError } = await import("./error")
 const {
   assertPortalImportConfigured,
   autofixImportFarmSteps,
+  countImportItems,
+  finishPortalImport,
   getLookupRefusal,
   importLegacyFarmOfUser,
+  IN_PROGRESS_MESSAGE,
   isPortalImportConfigured,
   lookupLegacyFarmOfUser,
   runImportSteps,
+  startPortalImport,
+  summarizePortalImport,
 } = await import("./portal-import.server")
+
+/** Imported counts of the three fields and one lab soil analysis of the runImportSteps farm. */
+const importedOfFarm = {
+  fields: 3,
+  cultivations: 0,
+  harvests: 0,
+  fertilizer_applications: 0,
+  soil_analyses: 1,
+  measures: 0,
+}
 
 const fdm = {} as never
 const principal_id = "user-1"
@@ -103,7 +118,7 @@ describe("isPortalImportConfigured", () => {
 describe("portal-import feature flag", () => {
   it("refuses lookup and import when the flag is off, but still claims an imported farm", async () => {
     setFlag(false)
-    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toMatchObject({ result: "error" })
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({ result: "not_enabled" })
     expect(await importLegacyFarmOfUser(fdm, principal_id)).toMatchObject({ result: "error" })
 
     vi.mocked(service.runImportSteps).mockResolvedValue({
@@ -199,7 +214,7 @@ describe("lookupLegacyFarmOfUser", () => {
     )
     expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({
       result: "error",
-      error: "Verzoek duurde te lang.",
+      error: "NMI Portal gaf niet op tijd antwoord.",
     })
 
     vi.mocked(service.lookupLegacyFarmOfUser).mockRejectedValueOnce("boom")
@@ -222,9 +237,85 @@ describe("getLookupRefusal", () => {
     expect(getLookupRefusal({ result: "none" })).toBe(
       "Er is geen bedrijf in NMI Portal gevonden bij uw e-mailadres.",
     )
-    expect(getLookupRefusal({ result: "error", error: "Verzoek duurde te lang." })).toBe(
-      "Verzoek duurde te lang.",
-    )
+    expect(
+      getLookupRefusal({ result: "error", error: "NMI Portal gaf niet op tijd antwoord." }),
+    ).toBe("NMI Portal gaf niet op tijd antwoord.")
+  })
+
+  it("refuses when the import is off for the user or already running", () => {
+    expect(getLookupRefusal({ result: "not_enabled" })).toContain("nog niet beschikbaar")
+    expect(getLookupRefusal({ result: "in_progress" })).toBe(IN_PROGRESS_MESSAGE)
+  })
+})
+
+describe("running imports", () => {
+  it("lets one import of a user run at a time and reports it in the lookup", async () => {
+    vi.mocked(service.lookupLegacyFarmOfUser).mockResolvedValue({ result: "none" } as never)
+
+    expect(startPortalImport(principal_id)).toBe(true)
+    expect(startPortalImport(principal_id)).toBe(false)
+    // Another user is not held up
+    expect(startPortalImport("user-2")).toBe(true)
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({ result: "in_progress" })
+    expect(service.lookupLegacyFarmOfUser).not.toHaveBeenCalled()
+
+    finishPortalImport(principal_id)
+    finishPortalImport("user-2")
+    expect(await lookupLegacyFarmOfUser(fdm, principal_id)).toEqual({ result: "none" })
+    expect(startPortalImport(principal_id)).toBe(true)
+    finishPortalImport(principal_id)
+  })
+})
+
+describe("countImportItems and summarizePortalImport", () => {
+  const exportSteps = [
+    step("addFarm", { b_id_farm_source: "farm1" }),
+    step("addFarm", { b_id_farm_source: "farm2" }),
+    step("addField", { b_id_farm_source: "farm1", b_id_source: "f1" }),
+    step("addField", { b_id_farm_source: "farm1", b_id_source: "f2" }, "invalid"),
+    step("addField", { b_id_farm_source: "farm2", b_id_source: "f3" }),
+    step("addCultivation", { b_id_source: "f1", b_lu_id_source: "lu1" }),
+    step("addCultivation", { b_id_source: "f2", b_lu_id_source: "lu2" }),
+    step("addCultivation", { b_id_source: "f3", b_lu_id_source: "lu3" }),
+    step("addHarvest", { b_lu_id_source: "lu1" }),
+    step("addFertilizerApplicationInKgHa", { b_id_source: "f1" }, "invalid"),
+    step("addSoilAnalysis", { b_id_source: "f1", a_source: "nl-other-nmi" }),
+    step("addSoilAnalysis", { b_id_source: "f1", a_source: "nl-rva-l122" }),
+    step("addMeasure", { b_id_source: "f1" }),
+  ]
+
+  it("counts the items per kind, without NMI soil estimates", () => {
+    expect(countImportItems(exportSteps)).toEqual({
+      fields: 3,
+      cultivations: 3,
+      harvests: 1,
+      fertilizer_applications: 1,
+      soil_analyses: 1,
+      measures: 1,
+    })
+  })
+
+  it("counts as left out the items of the farm that were not imported, not those of other farms", () => {
+    const imported = {
+      fields: 1,
+      cultivations: 1,
+      harvests: 1,
+      fertilizer_applications: 0,
+      soil_analyses: 1,
+      measures: 0,
+    }
+    expect(summarizePortalImport("farm1", exportSteps, imported)).toEqual({
+      imported,
+      // f2 was invalid, with its cultivation; the application was invalid; the measure skipped.
+      skipped: {
+        fields: 1,
+        cultivations: 1,
+        harvests: 0,
+        fertilizer_applications: 1,
+        soil_analyses: 0,
+        measures: 1,
+      },
+    })
   })
 })
 
@@ -297,6 +388,7 @@ describe("runImportSteps", () => {
     expect(await runImportSteps(fdm, principal_id, steps, onProgress)).toEqual({
       result: "success",
       b_id_farm: "farm-1",
+      imported: importedOfFarm,
     })
 
     expect(service.claimLegacyFarmOfUser).toHaveBeenCalledWith(fdm, principal_id, "farm-1", {
@@ -366,6 +458,7 @@ describe("runImportSteps", () => {
     expect(await runImportSteps(fdm, principal_id, steps)).toEqual({
       result: "success",
       b_id_farm: "farm-1",
+      imported: importedOfFarm,
     })
     expect(calculator.addSoilParameterEstimatesToField).toHaveBeenCalledTimes(2)
     expect(handleActionError).toHaveBeenCalledWith(error)
@@ -380,6 +473,7 @@ describe("runImportSteps", () => {
     expect(await runImportSteps(fdm, principal_id, steps)).toEqual({
       result: "success",
       b_id_farm: "farm-1",
+      imported: importedOfFarm,
     })
     expect(calculator.addSoilParameterEstimatesToField).not.toHaveBeenCalled()
     expect(handleActionError).toHaveBeenCalledWith(error)
