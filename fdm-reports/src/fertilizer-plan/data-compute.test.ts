@@ -190,6 +190,22 @@ describe("collectFertilizerPlanInput", () => {
     expect(result.fields[1]?.normInput).toBeUndefined()
   })
 
+  it("leaves the reader's ID and roles out, so the hash is the same for every reader", async () => {
+    const asReader = async (principal_id: string, role: string) => {
+      core.getFarm.mockResolvedValueOnce({
+        b_id_farm: "farm-1",
+        b_name_farm: "Testbedrijf",
+        b_id_principal: principal_id,
+        roles: [{ principal_id, role }],
+      })
+      return collectFertilizerPlanInput(fdm, principal_id, "farm-1", 2025)
+    }
+    const farmer = await asReader("p1", "owner")
+    const advisor = await asReader("p2", "advisor")
+    expect(farmer.farm).toEqual({ b_id_farm: "farm-1", b_name_farm: "Testbedrijf" })
+    expect(getFertilizerPlanInputHash(advisor)).toBe(getFertilizerPlanInputHash(farmer))
+  })
+
   it("collects the norm input with the collector of the norm year", async () => {
     await collectFertilizerPlanInput(fdm, "p1", "farm-1", 2027)
     expect(calculator.createFunctionsForNorms).toHaveBeenCalledWith("NL", "2027")

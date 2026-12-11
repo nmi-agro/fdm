@@ -216,10 +216,14 @@ export async function collectFertilizerPlanInput(
       : undefined,
   ])
 
+  // The reader's own ID and roles are not data of the farm. Left out, the hash is the same for
+  // every reader, so a plan made by the farmer is not outdated for an advisor.
+  const { b_id_principal: _reader, roles: _roles, ...farmData } = farm
+
   // `config` is not part of this since it is purely stylistic and it doesn't affect the contemporary data
   return {
     year: year,
-    farm: farm,
+    farm: farmData,
     fields: fields.map((field) => ({
       ...field,
       fertilizerApplications: fertilizerApplicationsMap.get(field.b_id) ?? [],
