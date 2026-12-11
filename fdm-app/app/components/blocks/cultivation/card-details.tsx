@@ -164,8 +164,10 @@ export function CultivationDetailsCard({
                   name="m_cropresidue"
                   render={({ field, fieldState }) => (
                     <Field
+                      orientation="horizontal"
+                      data-invalid={fieldState.invalid}
                       className={cn(
-                        "flex flex-row items-start space-y-0 space-x-3 rounded-md border p-4",
+                        "rounded-md border p-4",
                         /* Hide for non-cereals */ cultivation.b_lu_croprotation !== "cereal" &&
                           "invisible",
                       )}
@@ -178,10 +180,10 @@ export function CultivationDetailsCard({
                           !editable || form.formState.isSubmitting || fetcher.state !== "idle"
                         }
                       />
-                      <div className="space-y-1 leading-none">
+                      <FieldContent>
                         <FieldLabel htmlFor={field.name}>Gewasresten achterlaten</FieldLabel>
                         <FieldError errors={[fieldState.error]} />
-                      </div>
+                      </FieldContent>
                     </Field>
                   )}
                 />
@@ -201,7 +203,7 @@ export function CultivationDetailsCard({
                             <SelectValue
                               placeholder={
                                 b_lu_variety_options.length === 0
-                                  ? "Geen varieteiten beschikbaar"
+                                  ? "Geen variëteiten beschikbaar"
                                   : "Selecteer een variëteit"
                               }
                             />
