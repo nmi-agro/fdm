@@ -7,7 +7,7 @@ Users can import their farm from NMI Portal, using the `@nmi-agro/fdm-portal-imp
 - An "Importeer uit NMI Portal" button on `/farm` (when the user has no farms yet) and on `/farm/create`, and an announcement in the farm sidebar that stays until the user closes it or follows its link (remembered in localStorage).
 - The import page first shows the farm that can be imported. When the user continues, the import steps are requested from the legacy farm export service and run against the fdm-app database, with a real-time progress bar. After a successful import, `/farm/create/:b_id_farm/:calendar/fields` is shown.
 - After a successful import, the legacy farm is claimed for the new farm, so it is not offered again. The import page looks the farm up before it starts, so a farm that was already imported can't be imported again.
-- If no legacy farm is found, the lookup fails or the farm was imported before, the user can open a new support ticket pre-filled with the reason and, when known, the farm name. `/support/new` accepts a `body` search parameter for this message; it is masked in analytics and error reports.
+- If no legacy farm is found, the lookup fails or the farm was imported before, the user can open a new support ticket pre-filled with the reason and, when known, the farm name. `/support/new` accepts a `message` search parameter for this message; it is masked in analytics and error reports.
 
 To enable the portal import feature
 

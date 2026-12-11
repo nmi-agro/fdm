@@ -11,7 +11,7 @@ export type PortalImportSupportIntent = (typeof PORTAL_IMPORT_SUPPORT_INTENTS)[n
 
 /** A pre-filled support ticket: the message and, if known, the farm it is about. */
 export interface PortalImportSupportMessage {
-  body: string
+  message: string
   context_farm_id?: string
 }
 
@@ -24,7 +24,8 @@ export interface PortalImportSupportMessage {
  *
  * @param intent - The reason the user asks for help.
  * @param lookup - The result of a fresh lookup of the user's legacy farm.
- * @returns The message body and, for a farm that was imported before, its id as ticket context.
+ * @returns The message to be pre-filled and, for a farm that was imported before, its id as ticket
+ * context.
  */
 export function buildPortalImportSupportMessage(
   intent: PortalImportSupportIntent,
@@ -67,5 +68,5 @@ export function buildPortalImportSupportMessage(
 
   lines.push("", "Mijn vraag:", "")
 
-  return { body: lines.join("\n"), ...(context_farm_id ? { context_farm_id } : {}) }
+  return { message: lines.join("\n"), ...(context_farm_id ? { context_farm_id } : {}) }
 }

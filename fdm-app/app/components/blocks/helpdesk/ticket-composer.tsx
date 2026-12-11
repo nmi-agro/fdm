@@ -32,7 +32,7 @@ export function TicketComposer({
 }: {
   farmOptions: FarmOptions
   initial_context_farm_id?: string | null
-  /** Message to start with, for example when another screen sends the user here. */
+  /** A message to start from, such as a request to verify an organization. */
   initial_body?: string | null
 }) {
   const submit = useSubmit()

@@ -73,8 +73,8 @@ export async function loader({ request, url }: Route.LoaderArgs) {
     return {
       farmOptions: farmOptions,
       initial_context_farm_id: url.searchParams.get("context_farm_id"),
-      // Other screens can pre-fill the message; the user still reviews it before sending.
-      initial_body: url.searchParams.get("body")?.slice(0, MAX_INITIAL_BODY_LENGTH) ?? null,
+      // A prefilled message, for example from "Verificatie aanvragen"; the user can still change it
+      initial_body: url.searchParams.get("message")?.slice(0, MAX_INITIAL_BODY_LENGTH) ?? null,
     }
   } catch (err) {
     throw handleLoaderError(err)

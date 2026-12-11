@@ -19,14 +19,14 @@ const alreadyImported = {
 describe("buildPortalImportSupportMessage", () => {
   it("explains that no farm was found", () => {
     const message = buildPortalImportSupportMessage("support_none", { result: "none" })
-    expect(message.body).toContain("geen bedrijf gevonden")
-    expect(message.body).toContain("Mijn vraag:")
+    expect(message.message).toContain("geen bedrijf gevonden")
+    expect(message.message).toContain("Mijn vraag:")
     expect(message.context_farm_id).toBeUndefined()
   })
 
   it("mentions the farm when a new lookup does find it", () => {
     const message = buildPortalImportSupportMessage("support_none", found)
-    expect(message.body).toContain("Proefbedrijf Zonneveld wel gevonden")
+    expect(message.message).toContain("Proefbedrijf Zonneveld wel gevonden")
   })
 
   it("includes the error message of a failed lookup", () => {
@@ -34,19 +34,19 @@ describe("buildPortalImportSupportMessage", () => {
       result: "error",
       error: "Verzoek duurde te lang.",
     })
-    expect(message.body).toContain("ging iets mis")
-    expect(message.body).toContain("Foutmelding: Verzoek duurde te lang.")
+    expect(message.message).toContain("ging iets mis")
+    expect(message.message).toContain("Foutmelding: Verzoek duurde te lang.")
   })
 
   it("names the farm when the lookup succeeds after an error", () => {
     const message = buildPortalImportSupportMessage("support_error", found)
-    expect(message.body).toContain("Het gaat om het bedrijf Proefbedrijf Zonneveld.")
-    expect(message.body).not.toContain("Foutmelding")
+    expect(message.message).toContain("Het gaat om het bedrijf Proefbedrijf Zonneveld.")
+    expect(message.message).not.toContain("Foutmelding")
   })
 
   it("names the imported farm and links it as ticket context", () => {
     const message = buildPortalImportSupportMessage("support_already_imported", alreadyImported)
-    expect(message.body).toContain("Mijn bedrijf Proefbedrijf Zonneveld uit NMI Portal")
+    expect(message.message).toContain("Mijn bedrijf Proefbedrijf Zonneveld uit NMI Portal")
     expect(message.context_farm_id).toBe("farm_test_1")
   })
 
@@ -55,7 +55,7 @@ describe("buildPortalImportSupportMessage", () => {
       result: "already_imported",
       farm: null,
     })
-    expect(message.body).toContain("Mijn bedrijf uit NMI Portal is al geïmporteerd.")
+    expect(message.message).toContain("Mijn bedrijf uit NMI Portal is al geïmporteerd.")
     expect(message.context_farm_id).toBeUndefined()
   })
 })

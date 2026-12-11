@@ -48,7 +48,7 @@ export async function action({ request }: Route.ActionArgs) {
     const lookup = await lookupLegacyFarmOfUser(fdm, session.principal_id)
     const message = buildPortalImportSupportMessage(intent.data, lookup)
 
-    const searchParams = new URLSearchParams({ body: message.body })
+    const searchParams = new URLSearchParams({ message: message.message })
     if (message.context_farm_id) {
       searchParams.set("context_farm_id", message.context_farm_id)
     }
