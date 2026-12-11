@@ -3,6 +3,7 @@ import { CircleAlert, CircleCheck, Clock, Lock, SearchX } from "lucide-react"
 import { Suspense, use } from "react"
 import { Form, NavLink, useNavigation, useRevalidator } from "react-router"
 import type { AppLookupResult } from "~/lib/portal-import.server"
+import { PortalFarmFacts } from "~/components/blocks/portal-import/farm-facts"
 import { Button, buttonVariants } from "~/components/ui/button"
 import {
   Card,
@@ -111,14 +112,6 @@ function LookupState({
       </Form>
     </Empty>
   )
-}
-
-/** "2019–2026" for a range of years, "2026" for one year, or `null` for none. */
-function formatYears(years: number[]) {
-  if (years.length === 0) return null
-  const first = years[0]
-  const last = years[years.length - 1]
-  return first === last ? String(first) : `${first}–${last}`
 }
 
 function LookupResultInner({ calendar, email, result: resultPromise }: LookupResultProps) {
@@ -251,13 +244,6 @@ function LookupResultInner({ calendar, email, result: resultPromise }: LookupRes
   }
 
   const { farm } = result
-  const years = formatYears(farm.b_years_farm)
-  const counts = [
-    { label: "Percelen", value: farm.counts.fields },
-    { label: "Gewassen", value: farm.counts.cultivations },
-    { label: "Bemestingen", value: farm.counts.fertilizer_applications },
-    { label: "Maatregelen", value: farm.counts.measures },
-  ]
 
   return (
     <Card className="mx-auto w-full max-w-2xl">
@@ -270,22 +256,7 @@ function LookupResultInner({ calendar, email, result: resultPromise }: LookupRes
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-5">
-          {years && (
-            <div>
-              <dt className="text-muted-foreground">Jaren</dt>
-              <dd className="text-base font-medium tabular-nums">{years}</dd>
-            </div>
-          )}
-          {counts.map(({ label, value }) => (
-            <div key={label}>
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="text-base font-medium tabular-nums">
-                {value.toLocaleString("nl-NL")}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <PortalFarmFacts farm={farm} />
         <div className="text-muted-foreground space-y-2">
           <p>
             Dit wordt een nieuw bedrijf met de percelen, gewassen, oogsten, bemestingen, maatregelen

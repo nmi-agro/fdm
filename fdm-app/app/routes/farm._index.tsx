@@ -10,7 +10,6 @@ import {
   ArrowRight,
   BookOpen,
   Check,
-  Import,
   Layers,
   LifeBuoy,
   MapIcon,
@@ -35,7 +34,7 @@ import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
 import { OrganizationCard } from "~/components/blocks/organization/organization-card"
 import { PendingOrganizationInvitationCard } from "~/components/blocks/organization/pending-organization-invitation"
-import { portalImportPath } from "~/components/blocks/portal-import/paths"
+import { PortalImportBanner, PortalImportWelcome } from "~/components/blocks/portal-import/offer"
 import { PageContainer } from "~/components/custom/page-container"
 import { buttonVariants } from "~/components/ui/button"
 import {
@@ -48,7 +47,7 @@ import {
 } from "~/components/ui/card"
 import { Separator } from "~/components/ui/separator"
 import { useAnalytics } from "~/hooks/use-analytics"
-import { usePortalImportEnabled } from "~/hooks/use-portal-import-enabled"
+import { usePortalImportOffer } from "~/hooks/use-portal-import-offer"
 import { auth, getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError, reportError } from "~/lib/error"
@@ -62,6 +61,7 @@ import { withOrganizationVerification } from "~/lib/organization-verification.se
 import { isPortalImportConfigured } from "~/lib/portal-import.server"
 import { AccessFormSchema } from "~/lib/schemas/access.schema"
 import { useCalendarStore } from "~/store/calendar"
+import { usePortalImportDismissedStore } from "~/store/portal-import-dismissed"
 
 // Meta
 
@@ -313,29 +313,6 @@ function ManualStartNote() {
   )
 }
 
-/** Offers users of NMI Portal to bring their farm along instead of starting from scratch. */
-function PortalImportNote({ calendar }: { calendar: string }) {
-  return (
-    <div className="bg-muted/50 flex w-full flex-col items-start gap-4 rounded-xl border p-5 text-left sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-start gap-3">
-        <Import className="text-primary mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-        <div className="space-y-1">
-          <p className="font-semibold">Werkte u al met NMI Portal?</p>
-          <p className="text-muted-foreground text-sm">
-            Neem uw bedrijf mee, met percelen, gewassen, bemestingen en bodemanalyses.
-          </p>
-        </div>
-      </div>
-      <NavLink
-        to={portalImportPath(calendar)}
-        className={buttonVariants({ variant: "outline", className: "shrink-0" })}
-      >
-        Importeer uit NMI Portal
-      </NavLink>
-    </div>
-  )
-}
-
 function SupportNote() {
   return (
     <div className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm">
@@ -360,7 +337,9 @@ function SupportNote() {
 export default function AppIndex() {
   const loaderData = useLoaderData<typeof loader>()
   const calendar = useCalendarStore((state) => state.calendar)
-  const showPortalImport = usePortalImportEnabled(loaderData.isPortalImportConfigured)
+  const portalFarm = usePortalImportOffer(loaderData.isPortalImportConfigured)
+  const portalImportDismissed = usePortalImportDismissedStore((state) => state.dismissed)
+  const dismissPortalImport = usePortalImportDismissedStore((state) => state.dismiss)
 
   const [userFarms, organizationFarms] = useMemo(() => {
     const userFarms = loaderData.farms
@@ -390,8 +369,11 @@ export default function AppIndex() {
                   Welkom bij {clientConfig.name}
                 </h1>
                 <p className="text-foreground/70 mx-auto max-w-162.5 text-lg sm:text-xl">
-                  Richt uw eerste bedrijf in en ontdek direct uw stikstofbalans, bemestingsadvies,
-                  gebruiksruimte en bodemgezondheidscores.
+                  <span key={portalFarm ? "portal" : "new"}>
+                    {portalFarm
+                      ? "Uw bedrijf staat in NMI Portal. Neem het mee en ontdek direct uw stikstofbalans, bemestingsadvies, gebruiksruimte en bodemgezondheidscores."
+                      : "Richt uw eerste bedrijf in en ontdek direct uw stikstofbalans, bemestingsadvies, gebruiksruimte en bodemgezondheidscores."}
+                  </span>
                 </p>
               </div>
 
@@ -416,140 +398,142 @@ export default function AppIndex() {
                 </div>
               )}
 
-              {/* Above the cards, so users coming from NMI Portal see it without scrolling. */}
-              {showPortalImport && <PortalImportNote calendar={calendar} />}
+              {/* A farm found in NMI Portal takes the place of the cards to start from scratch. */}
+              {portalFarm ? (
+                <PortalImportWelcome farm={portalFarm} calendar={calendar} />
+              ) : (
+                <div className="grid w-full gap-6 sm:grid-cols-2">
+                  <Card className="group hover:border-primary/50 relative flex flex-col overflow-hidden border transition-all hover:shadow-md">
+                    <NavLink to="/farm/create" className="flex h-full flex-col gap-6">
+                      <CardHeader>
+                        <div
+                          aria-hidden="true"
+                          className="bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-left transition-colors"
+                        >
+                          <Plus className="h-7 w-7" />
+                        </div>
+                        <CardTitle className="text-left text-2xl">Bedrijf aanmaken</CardTitle>
+                        <CardDescription className="text-left text-base">
+                          Beheer uw percelen en bereken bemestingsadviezen conform de actuele
+                          gebruiksnormen.
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="text-muted-foreground grow text-left text-sm">
+                        <ul className="space-y-3">
+                          <li className="flex items-start gap-3">
+                            <Check
+                              className="text-primary mt-1 h-4 w-4 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              <b>Balansen:</b> Inzicht in stikstof- en organische stofbalansen voor
+                              effectieve doelsturing.
+                            </span>
+                          </li>
+                          <li className="flex items-start gap-3">
+                            <Check
+                              className="text-primary mt-1 h-4 w-4 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              <b>Bemestingsadvies:</b> Adviezen op basis van bodemanalyse en
+                              gewasbehoefte.
+                            </span>
+                          </li>
+                          <li className="flex items-start gap-3">
+                            <Check
+                              className="text-primary mt-1 h-4 w-4 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              <b>Gebruiksruimte:</b> Houd uw gebruiksruimte voor stikstof, dierlijke
+                              mest en fosfaat in de gaten.
+                            </span>
+                          </li>
+                        </ul>
+                      </CardContent>
+                      <CardFooter>
+                        <span
+                          className={buttonVariants({
+                            size: "lg",
+                            className: "w-full",
+                          })}
+                          aria-hidden="true"
+                        >
+                          Maak een bedrijf aan
+                          <ArrowRight className="ml-2 h-4 w-4" />
+                        </span>
+                      </CardFooter>
+                    </NavLink>
+                  </Card>
 
-              <div className="grid w-full gap-6 sm:grid-cols-2">
-                <Card className="group hover:border-primary/50 relative flex flex-col overflow-hidden border transition-all hover:shadow-md">
-                  <NavLink to="/farm/create" className="flex h-full flex-col gap-6">
-                    <CardHeader>
-                      <div
-                        aria-hidden="true"
-                        className="bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-left transition-colors"
-                      >
-                        <Plus className="h-7 w-7" />
-                      </div>
-                      <CardTitle className="text-left text-2xl">Bedrijf aanmaken</CardTitle>
-                      <CardDescription className="text-left text-base">
-                        Beheer uw percelen en bereken bemestingsadviezen conform de actuele
-                        gebruiksnormen.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="text-muted-foreground grow text-left text-sm">
-                      <ul className="space-y-3">
-                        <li className="flex items-start gap-3">
-                          <Check
-                            className="text-primary mt-1 h-4 w-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <b>Balansen:</b> Inzicht in stikstof- en organische stofbalansen voor
-                            effectieve doelsturing.
-                          </span>
-                        </li>
-                        <li className="flex items-start gap-3">
-                          <Check
-                            className="text-primary mt-1 h-4 w-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <b>Bemestingsadvies:</b> Adviezen op basis van bodemanalyse en
-                            gewasbehoefte.
-                          </span>
-                        </li>
-                        <li className="flex items-start gap-3">
-                          <Check
-                            className="text-primary mt-1 h-4 w-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <b>Gebruiksruimte:</b> Houd uw gebruiksruimte voor stikstof, dierlijke
-                            mest en fosfaat in de gaten.
-                          </span>
-                        </li>
-                      </ul>
-                    </CardContent>
-                    <CardFooter>
-                      <span
-                        className={buttonVariants({
-                          size: "lg",
-                          className: "w-full",
-                        })}
-                        aria-hidden="true"
-                      >
-                        Maak een bedrijf aan
-                        <ArrowRight className="ml-2 h-4 w-4" />
-                      </span>
-                    </CardFooter>
-                  </NavLink>
-                </Card>
-
-                <Card className="group hover:border-primary/50 relative flex flex-col overflow-hidden border transition-all hover:shadow-md">
-                  <NavLink
-                    to={`/farm/${atlasBaseFarmId}/${calendar}/atlas/fields`}
-                    className="flex h-full flex-col gap-6"
-                  >
-                    <CardHeader>
-                      <div
-                        aria-hidden="true"
-                        className="bg-muted text-muted-foreground group-hover:bg-primary group-hover:text-primary-foreground mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-left transition-colors"
-                      >
-                        <MapIcon className="h-7 w-7" />
-                      </div>
-                      <CardTitle className="text-left text-2xl">Atlas verkennen</CardTitle>
-                      <CardDescription className="text-left text-base">
-                        Verken openbare kaartdata over percelen, bodem en hoogte in Nederland. Dit
-                        kan ook zonder een bedrijf aan te maken.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="text-muted-foreground grow text-left text-sm">
-                      <ul className="space-y-3">
-                        <li className="flex items-start gap-3">
-                          <Check
-                            className="text-primary mt-1 h-4 w-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <b>Percelen:</b> Gewashistorie en ruimtelijke kenmerken van alle
-                            percelen in Nederland.
-                          </span>
-                        </li>
-                        <li className="flex items-start gap-3">
-                          <Check
-                            className="text-primary mt-1 h-4 w-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <b>Hoogtekaart:</b> AHN4-data voor inzicht in het microreliëf van uw
-                            percelen.
-                          </span>
-                        </li>
-                        <li className="flex items-start gap-3">
-                          <Check
-                            className="text-primary mt-1 h-4 w-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <b>Bodemkaart:</b> Bodemtype en grondwatertrappen op perceel niveau.
-                          </span>
-                        </li>
-                      </ul>
-                    </CardContent>
-                    <CardFooter>
-                      <span
-                        className={buttonVariants({
-                          variant: "outline",
-                          size: "lg",
-                          className: "w-full",
-                        })}
-                        aria-hidden="true"
-                      >
-                        Verken de Atlas
-                      </span>
-                    </CardFooter>
-                  </NavLink>
-                </Card>
-              </div>
+                  <Card className="group hover:border-primary/50 relative flex flex-col overflow-hidden border transition-all hover:shadow-md">
+                    <NavLink
+                      to={`/farm/${atlasBaseFarmId}/${calendar}/atlas/fields`}
+                      className="flex h-full flex-col gap-6"
+                    >
+                      <CardHeader>
+                        <div
+                          aria-hidden="true"
+                          className="bg-muted text-muted-foreground group-hover:bg-primary group-hover:text-primary-foreground mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-left transition-colors"
+                        >
+                          <MapIcon className="h-7 w-7" />
+                        </div>
+                        <CardTitle className="text-left text-2xl">Atlas verkennen</CardTitle>
+                        <CardDescription className="text-left text-base">
+                          Verken openbare kaartdata over percelen, bodem en hoogte in Nederland. Dit
+                          kan ook zonder een bedrijf aan te maken.
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="text-muted-foreground grow text-left text-sm">
+                        <ul className="space-y-3">
+                          <li className="flex items-start gap-3">
+                            <Check
+                              className="text-primary mt-1 h-4 w-4 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              <b>Percelen:</b> Gewashistorie en ruimtelijke kenmerken van alle
+                              percelen in Nederland.
+                            </span>
+                          </li>
+                          <li className="flex items-start gap-3">
+                            <Check
+                              className="text-primary mt-1 h-4 w-4 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              <b>Hoogtekaart:</b> AHN4-data voor inzicht in het microreliëf van uw
+                              percelen.
+                            </span>
+                          </li>
+                          <li className="flex items-start gap-3">
+                            <Check
+                              className="text-primary mt-1 h-4 w-4 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              <b>Bodemkaart:</b> Bodemtype en grondwatertrappen op perceel niveau.
+                            </span>
+                          </li>
+                        </ul>
+                      </CardContent>
+                      <CardFooter>
+                        <span
+                          className={buttonVariants({
+                            variant: "outline",
+                            size: "lg",
+                            className: "w-full",
+                          })}
+                          aria-hidden="true"
+                        >
+                          Verken de Atlas
+                        </span>
+                      </CardFooter>
+                    </NavLink>
+                  </Card>
+                </div>
+              )}
             </div>
 
             <ManualStartNote />
@@ -567,6 +551,15 @@ export default function AppIndex() {
                 label: "Nieuw bedrijf",
               }}
             />
+            {portalFarm && !portalImportDismissed && (
+              <div className="px-4 pb-6 md:px-8">
+                <PortalImportBanner
+                  farm={portalFarm}
+                  calendar={calendar}
+                  onDismiss={dismissPortalImport}
+                />
+              </div>
+            )}
             <div className="grid gap-6 px-4 pb-8 md:px-8 md:pb-10 lg:grid-cols-2 xl:grid-cols-3">
               {userFarms.map((farm) => (
                 <FarmCard key={farm.b_id_farm} farm={farm} />

@@ -1,16 +1,17 @@
 /**
  * The NMI Portal import route (`api.portal-import.run`) streams the progress of an import as
- * NDJSON. These tests run the real import steps against the database; only the legacy portal is
+ * NDJSON; the lookup route (`api.portal-import.lookup`) tells the pages whether to offer it. These tests run the real import steps against the database; only the legacy portal is
  * replaced: the export returns synthetic steps, and the claim of the imported farm is recorded.
  * Only this file imports the portal import modules, so the mock applies to it even when the
  * files share a worker (`isolate: false`).
  */
-import type { ActionFunctionArgs } from "react-router"
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router"
 import { getFarms, getFields } from "@nmi-agro/fdm-core"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import type { PortalImportEvent } from "~/components/blocks/portal-import/run-import"
 import { serverConfig } from "~/lib/config.server"
 import { fdm } from "~/lib/fdm.server"
+import { loader as lookupLoader } from "~/routes/api.portal-import.lookup"
 import { action } from "~/routes/api.portal-import.run"
 import { runRoute, type SeededUser, seedUserWithFarm, setNmiApiKey, TEST_ORIGIN } from "../helpers"
 import { signInAs } from "../session"
@@ -332,5 +333,41 @@ describe("NMI Portal import route", () => {
 
     expect(status).toBe(401)
     expect(portal.importLegacyFarmOfUser).not.toHaveBeenCalled()
+  })
+})
+
+function lookupArgs(): LoaderFunctionArgs {
+  const url = new URL("/api/portal-import/lookup", TEST_ORIGIN)
+  return { request: new Request(url), params: {}, context: {} } as unknown as LoaderFunctionArgs
+}
+
+describe("NMI Portal lookup route", () => {
+  it("returns only the summary of a farm that can be imported", async () => {
+    const lookup = await lookupLoader(lookupArgs())
+
+    // Without the advisors or anything else of the legacy farm
+    expect(lookup).toEqual({
+      result: "found",
+      farm: {
+        b_name_farm: "Proefbedrijf Import",
+        b_years_farm: [2024],
+        counts: { fields: 2, cultivations: 1, fertilizer_applications: 0, measures: 0 },
+      },
+    })
+  })
+
+  it("returns a failed lookup without its message", async () => {
+    portal.lookupLegacyFarmOfUser.mockRejectedValue(new Error("legacy service down"))
+
+    expect(await lookupLoader(lookupArgs())).toEqual({ result: "error" })
+  })
+
+  it("requires a session", async () => {
+    signInAs(null)
+
+    const { status } = await runRoute(() => lookupLoader(lookupArgs()))
+
+    expect(status).toBe(302)
+    expect(portal.lookupLegacyFarmOfUser).not.toHaveBeenCalled()
   })
 })

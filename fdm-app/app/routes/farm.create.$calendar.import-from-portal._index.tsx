@@ -1,4 +1,3 @@
-import { useEffect } from "react"
 import { data, type MetaFunction, redirect, useLoaderData } from "react-router"
 import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
@@ -14,7 +13,6 @@ import {
   PORTAL_IMPORT_SUPPORT_INTENTS,
 } from "~/lib/portal-import-support"
 import { assertPortalImportConfigured, lookupLegacyFarmOfUser } from "~/lib/portal-import.server"
-import { usePortalImportSeenStore } from "~/store/portal-import-seen"
 import { Route } from "./+types/farm.create.$calendar.import-from-portal._index"
 
 export const handle: HelpHandle = { help: "nmi-portal" }
@@ -81,12 +79,6 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function ImportFromPortalLookupPage() {
   const { calendar, email, lookedUpAt, result } = useLoaderData<typeof loader>()
-  const markAnnouncementAsSeen = usePortalImportSeenStore((state) => state.markAsSeen)
-
-  // The user found the import, so the sidebar no longer needs to announce it.
-  useEffect(() => {
-    markAnnouncementAsSeen()
-  }, [markAnnouncementAsSeen])
 
   return (
     <PortalImportPage>

@@ -12,7 +12,7 @@ import {
   getFertilizersFromCatalogue,
   setGrazingIntention,
 } from "@nmi-agro/fdm-core"
-import { ArrowRight, Import, Pencil } from "lucide-react"
+import { ArrowRight, Pencil } from "lucide-react"
 import { useEffect, useState } from "react"
 import {
   Controller,
@@ -21,7 +21,7 @@ import {
   type FieldValues,
   type Resolver,
 } from "react-hook-form"
-import { Form, NavLink, useLoaderData } from "react-router"
+import { Form, useLoaderData } from "react-router"
 import { RemixFormProvider, useRemixForm } from "remix-hook-form"
 import { redirectWithSuccess } from "remix-toast"
 import validator from "validator"
@@ -36,10 +36,10 @@ import {
 } from "~/components/blocks/farm/kvk-lookup"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarmCreate } from "~/components/blocks/header/create-farm"
-import { portalImportPath } from "~/components/blocks/portal-import/paths"
+import { PortalImportBanner } from "~/components/blocks/portal-import/offer"
 import { DatePicker } from "~/components/custom/date-picker-v2"
 import { PageContainer } from "~/components/custom/page-container"
-import { Button, buttonVariants } from "~/components/ui/button"
+import { Button } from "~/components/ui/button"
 import {
   Card,
   CardContent,
@@ -60,7 +60,7 @@ import {
 } from "~/components/ui/select"
 import { Spinner } from "~/components/ui/spinner"
 import { Textarea } from "~/components/ui/textarea"
-import { usePortalImportEnabled } from "~/hooks/use-portal-import-enabled"
+import { usePortalImportOffer } from "~/hooks/use-portal-import-offer"
 import { isKvkConfigured } from "~/integrations/kvk.server"
 import { captureEvent } from "~/lib/analytics.server"
 import { getSession } from "~/lib/auth.server"
@@ -182,7 +182,7 @@ export async function loader() {
 export default function AddFarmPage() {
   const { year, yearSelection, isKvkConfigured, isPortalImportConfigured } =
     useLoaderData<typeof loader>()
-  const showPortalImport = usePortalImportEnabled(isPortalImportConfigured)
+  const portalFarm = usePortalImportOffer(isPortalImportConfigured)
 
   // Without KvK the whole form is shown at once; with KvK the user starts by looking up the KvK number
   const [step, setStep] = useState<"kvk" | "details">(isKvkConfigured ? "kvk" : "details")
@@ -295,6 +295,12 @@ export default function AddFarmPage() {
       </Header>
       <div className="bg-muted/20 flex-1 overflow-y-auto">
         <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 p-4 lg:grid-cols-3 lg:p-8">
+          {/* Above the form, so it is seen before anything is entered by hand. */}
+          {portalFarm && (
+            <div className="lg:col-span-3">
+              <PortalImportBanner farm={portalFarm} calendar={String(selectedYear ?? year)} />
+            </div>
+          )}
           {/* Left Column: Form */}
           <div className="lg:col-span-2">
             <Card className="w-full">
@@ -699,26 +705,6 @@ export default function AddFarmPage() {
 
           {/* Right Column: Help & Info */}
           <div className="space-y-6">
-            {showPortalImport && (
-              <div className="bg-card text-card-foreground space-y-4 rounded-lg border p-6 shadow-sm">
-                <div className="space-y-1.5">
-                  <h3 className="flex items-center gap-2 leading-none font-semibold tracking-tight">
-                    <Import className="text-primary h-4 w-4" aria-hidden="true" />
-                    Al een bedrijf in NMI Portal?
-                  </h3>
-                  <p className="text-muted-foreground text-sm">
-                    Importeer het in één keer, met percelen, gewassen, bemestingen en bodemanalyses.
-                  </p>
-                </div>
-                <NavLink
-                  to={portalImportPath(String(selectedYear ?? year))}
-                  className={buttonVariants({ variant: "outline", className: "w-full" })}
-                >
-                  Importeer uit NMI Portal
-                </NavLink>
-              </div>
-            )}
-
             <div className="bg-card text-card-foreground rounded-lg border shadow-sm">
               <div className="flex flex-col space-y-1.5 p-6">
                 <h3 className="leading-none font-semibold tracking-tight">

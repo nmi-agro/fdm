@@ -50,9 +50,11 @@ Heb je labrapporten van je bodemanalyses als PDF? Houd die ook bij de hand: in s
 
 ## Je bedrijf importeren uit NMI Portal {#nmi-portal}
 
-Werkte je al met NMI Portal? Dan hoef je je bedrijf niet opnieuw in te voeren. Klik op **Importeer uit NMI Portal**: op **Mijn bedrijven** als je nog geen bedrijven hebt, of rechts op de pagina die opent na **Nieuw bedrijf**. Zie je de knop niet, dan is importeren uit NMI Portal hier niet beschikbaar.
+Werkte je al met NMI Portal? Dan hoef je je bedrijf niet opnieuw in te voeren. {{appName}} zoekt na het inloggen of er in NMI Portal een bedrijf bij je e-mailadres hoort. Is dat zo, dan zie je de naam van dat bedrijf met de knop **Importeer uit NMI Portal**: als hoofdkeuze op **Mijn bedrijven** als je nog geen bedrijven hebt, als melding boven je bedrijven als je er al wel hebt, en boven het formulier na **Nieuw bedrijf**. De melding op **Mijn bedrijven** kun je sluiten; boven het formulier blijft de knop staan tot je het bedrijf hebt geïmporteerd.
 
-1. {{appName}} zoekt het bedrijf dat in NMI Portal bij je e-mailadres hoort. Je ziet de naam van het bedrijf, de jaren en hoeveel percelen, gewassen, bemestingen en maatregelen het heeft. NMI Portal bewaart een perceel per jaar apart. Bij het importeren worden die jaren samengevoegd tot één perceel, dus je nieuwe bedrijf kan minder percelen hebben.
+Zie je de knop niet, dan vond {{appName}} geen bedrijf bij je e-mailadres, heb je het al geïmporteerd, of is importeren uit NMI Portal hier niet beschikbaar. Gebruikte je in NMI Portal een ander e-mailadres? Neem dan contact op met de helpdesk via **Ondersteuning**.
+
+1. Na een klik op **Importeer uit NMI Portal** zie je het bedrijf nog eens voordat je begint: de naam van het bedrijf, de jaren en hoeveel percelen, gewassen, bemestingen en maatregelen het heeft. NMI Portal bewaart een perceel per jaar apart. Bij het importeren worden die jaren samengevoegd tot één perceel, dus je nieuwe bedrijf kan minder percelen hebben.
 2. Klik op **Bedrijf importeren**. {{appName}} maakt een nieuw bedrijf aan en neemt je percelen, gewassen, oogsten, bemestingen, maatregelen en bodemanalyses over. Bij een groot bedrijf duurt dat enkele minuten; houd de pagina open tot het klaar is. Ga je toch weg, dan gaat het importeren door en vind je het bedrijf daarna bij **Mijn bedrijven**.
 3. Daarna kom je bij de percelen van je nieuwe bedrijf. Bovenaan zie je wat er is overgenomen en wat niet. Controleer je percelen zoals in [stap 3](#percelen-controleren).
 

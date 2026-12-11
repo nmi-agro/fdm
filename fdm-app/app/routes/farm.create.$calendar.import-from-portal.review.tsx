@@ -32,6 +32,7 @@ import {
 } from "~/components/ui/empty"
 import { Progress } from "~/components/ui/progress"
 import { Spinner } from "~/components/ui/spinner"
+import { useMarkPortalImportDone } from "~/hooks/use-portal-import-offer"
 import { getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
@@ -110,6 +111,7 @@ function PortalImportProgress({ refusal }: { refusal: string | null }) {
   const { calendar } = useParams()
   const navigate = useNavigate()
   const setSummary = usePortalImportSummaryStore((state) => state.setSummary)
+  const markImportDone = useMarkPortalImportDone()
   // When the farm can't be imported, the import is never started.
   const [state, setState] = useState<ImportState>(
     refusal === null ? { status: "export" } : { status: "error", error: refusal },
@@ -158,10 +160,12 @@ function PortalImportProgress({ refusal }: { refusal: string | null }) {
         finished.current = true
         // Shown on the field pages of the new farm until the user closes it.
         setSummary(event.b_id_farm, event.summary)
+        // No page offers the import any more.
+        markImportDone()
         void navigate(`/farm/create/${event.b_id_farm}/${calendar}/fields`, { replace: true })
       }
     })
-  }, [calendar, navigate, refusal, setSummary])
+  }, [calendar, markImportDone, navigate, refusal, setSummary])
 
   const percentage =
     state.status === "running" && state.total > 0
