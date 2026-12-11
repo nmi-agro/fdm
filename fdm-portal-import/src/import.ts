@@ -4,12 +4,13 @@ import {
   addFarm,
   addField,
   addFertilizer,
+  addAnimalsToHerd,
   addFertilizerApplicationInKgHa,
   addGrazing,
   addHarvest,
+  addHerd,
   addMeasure,
   addSoilAnalysis,
-  createHerdWithAnimals,
   enableAnimalCategoryCatalogue,
   enableCultivationCatalogue,
   enableFertilizerCatalogue,
@@ -18,6 +19,7 @@ import {
   getCultivation,
   getFertilizersFromCatalogue,
   getHarvests,
+  removeAnimalsFromHerd,
   removeHarvest,
 } from "@nmi-agro/fdm-core"
 import { handleError } from "./error"
@@ -339,23 +341,36 @@ async function runImportStepsInTransaction(
           a.a_depth_upper,
         )
       }
-      case "createHerdWithAnimals": {
+      case "addHerd": {
         const a = step.arguments
-        const b_id_farm = created(farms, a.b_id_farm_source, "farm")
-        const { l_id_herd } = await createHerdWithAnimals(
+        const l_id_herd = await addHerd(
           fdm,
           principal_id,
-          b_id_farm,
+          created(farms, a.b_id_farm_source, "farm"),
           {
             l_herd_name: a.l_herd_name,
             l_id_category: a.l_id_category,
             l_start: new Date(a.l_start),
           },
-          a.count,
-          { l_arriving_date: new Date(a.l_arriving_date) },
         )
         herds.set(a.l_id_herd_source, { l_id_herd })
         return l_id_herd
+      }
+      case "addAnimalsToHerd": {
+        const a = step.arguments
+        const herd = created(herds, a.l_id_herd_source, "herd")
+        await addAnimalsToHerd(fdm, principal_id, herd.l_id_herd, a.count, {
+          l_arriving_date: new Date(a.l_arriving_date),
+        })
+        return undefined
+      }
+      case "removeAnimalsFromHerd": {
+        const a = step.arguments
+        const herd = created(herds, a.l_id_herd_source, "herd")
+        await removeAnimalsFromHerd(fdm, principal_id, herd.l_id_herd, a.count, {
+          l_leaving_date: new Date(a.l_leaving_date),
+        })
+        return undefined
       }
       case "addGrazing": {
         const a = step.arguments

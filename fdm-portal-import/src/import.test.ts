@@ -1,5 +1,6 @@
 import {
   type FdmType,
+  getAnimalsForHerd,
   getCultivations,
   getEnabledAnimalCategoryCatalogues,
   getEnabledCultivationCatalogues,
@@ -571,17 +572,20 @@ describe("runImportSteps", () => {
     })
   })
 
-  it("should create herds and graze fields with them", async () => {
+  it("should create herds, change their animals and graze fields with them", async () => {
     const result = await importSteps(principal_id, [
       farm(),
       step("enableAnimalCategoryCatalogue", null),
       field(),
-      step("createHerdWithAnimals", {
+      step("addHerd", {
         l_id_herd_source: "herd1",
         b_id_farm_source: "farm1",
-        l_herd_name: "100 Koeien",
+        l_herd_name: "Koeien",
         l_id_category: "rvo_100",
         l_start: "2024-05-01",
+      }),
+      step("addAnimalsToHerd", {
+        l_id_herd_source: "herd1",
         count: 100,
         l_arriving_date: "2024-05-01",
       }),
@@ -592,21 +596,78 @@ describe("runImportSteps", () => {
         l_grazing_start: "2024-05-01",
         l_grazing_end: "2024-06-01",
       }),
+      step("removeAnimalsFromHerd", {
+        l_id_herd_source: "herd1",
+        count: 40,
+        l_leaving_date: "2024-07-01",
+      }),
+      step("addGrazing", {
+        l_id_grazing_source: "g2",
+        l_id_herd_source: "herd1",
+        b_id_source: "field1",
+        l_grazing_start: "2024-07-01",
+        l_grazing_end: "2024-08-01",
+      }),
     ])
 
     expect(result.results.every((r) => r.outcome === "imported")).toBe(true)
+    expect(result.results[4].resource_id).toBeUndefined()
     const herds = await getHerdsForFarm(fdm, principal_id, result.b_id_farms[0])
     expect(herds).toHaveLength(1)
-    expect(herds[0]).toMatchObject({ l_herd_name: "100 Koeien", l_id_category: "rvo_100" })
+    expect(herds[0]).toMatchObject({ l_herd_name: "Koeien", l_id_category: "rvo_100" })
+    // 100 animals arrived, 40 of them left before the second grazing.
+    expect(await getAnimalsForHerd(fdm, principal_id, herds[0].l_id_herd)).toHaveLength(60)
     const [f] = await getFields(fdm, principal_id, result.b_id_farms[0])
     const grazings = await getGrazingForHerd(fdm, principal_id, herds[0].l_id_herd)
-    expect(grazings).toHaveLength(1)
-    expect(grazings[0]).toMatchObject({
-      b_id: f.b_id,
-      l_id_herd: herds[0].l_id_herd,
-      l_grazing_start: new Date("2024-05-01"),
-      l_grazing_end: new Date("2024-06-01"),
-    })
+    expect(grazings).toHaveLength(2)
+    expect(grazings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          b_id: f.b_id,
+          l_id_herd: herds[0].l_id_herd,
+          l_grazing_start: new Date("2024-05-01"),
+          l_grazing_end: new Date("2024-06-01"),
+        }),
+        expect.objectContaining({
+          l_grazing_start: new Date("2024-07-01"),
+          l_grazing_end: new Date("2024-08-01"),
+        }),
+      ]),
+    )
+  })
+
+  it("should skip the animal changes of a herd that was not imported", async () => {
+    const result = await importSteps(principal_id, [
+      farm(),
+      step(
+        "addHerd",
+        {
+          l_id_herd_source: "herd1",
+          b_id_farm_source: "farm1",
+          l_herd_name: "Koeien",
+          l_id_category: "rvo_100",
+          l_start: "2024-05-01",
+        },
+        { status: "invalid", warnings: ["unknown_cattle_type"] },
+      ),
+      step("addAnimalsToHerd", {
+        l_id_herd_source: "herd1",
+        count: 10,
+        l_arriving_date: "2024-05-01",
+      }),
+      step("removeAnimalsFromHerd", {
+        l_id_herd_source: "herd1",
+        count: 5,
+        l_leaving_date: "2024-07-01",
+      }),
+    ])
+
+    expect(result.results.slice(1, 4).map((r) => [r.outcome, r.reason])).toEqual([
+      ["skipped", "invalid"],
+      ["skipped", "missing_parent"],
+      ["skipped", "missing_parent"],
+    ])
+    expect(await getHerdsForFarm(fdm, principal_id, result.b_id_farms[0])).toEqual([])
   })
 
   it("should skip invalid steps and not import them", async () => {
