@@ -23,8 +23,8 @@ import type {
 export type NitrogenGrazingTerm = GrazingBalanceTerm
 
 /**
- * What the grazing terms of a field were calculated without: skipped grazings, grazings without an
- * N content of the grass, grass-check warnings and the defaults used.
+ * What the grazing terms of a field were calculated without: skipped grazings, grass-check warnings
+ * and the defaults used.
  */
 export type NitrogenGrazingInfo = GrazingBalanceInfo
 
@@ -164,7 +164,7 @@ export type NitrogenSupply = {
   mineralisation: NitrogenSupplyMineralization
   /**
    * The nitrogen excreted by grazing animals on the field (urine and dung). With effective nitrogen,
-   * the agronomic N working coefficient of pasture manure is applied, 0.15 for all animal groups
+   * the agronomic N working coefficient of pasture manure is applied, 0.15 for all animal categories
    * (see `PASTURE_MANURE_COEFFICIENTS`).
    */
   grazing: NitrogenGrazingTerm

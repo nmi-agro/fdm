@@ -222,7 +222,7 @@ const NitrogenSupplyFieldSchema = z.object({
     .object({ total: nitrogenTotal("Nitrogen released by mineralisation of soil organic matter") })
     .describe("Nitrogen released by mineralisation of soil organic matter."),
   grazing: grazingTerm(
-    "Nitrogen excreted in urine and dung by grazing animals on the field; with `effective_nitrogen=true` multiplied by the N working coefficient of pasture manure (0.15 for all animal groups)",
+    "Nitrogen excreted in urine and dung by grazing animals on the field; with `effective_nitrogen=true` multiplied by the N working coefficient of pasture manure (0.15 for all animal categories)",
     "positive",
   ),
 })
@@ -244,7 +244,7 @@ const NitrogenRemovalFieldSchema = z.object({
     })
     .describe("Nitrogen removed with crop residues taken off the field."),
   grazing: grazingTerm(
-    "Nitrogen removed with the fresh grass eaten by grazing animals",
+    "Nitrogen removed with the fresh grass eaten by grazing animals, at the N content of fresh grass of the KringloopWijzer (34.08 g N per kg DM)",
     "negative",
   ),
 })
@@ -362,19 +362,6 @@ const GrazingInfoSchema = z
         }),
       )
       .describe("Grazings on the field that were skipped."),
-    flags: z
-      .array(
-        z.object({
-          l_id_grazing: z.string().describe("Identifier of the grazing."),
-          b_id: z.string().describe("Identifier of the field."),
-          code: z
-            .string()
-            .describe(
-              "Missing data: `n_content_missing` (no N content of the grass in the catalogue of the grassland cultivation; that removal is 0).",
-            ),
-        }),
-      )
-      .describe("Data that a grazing was calculated without."),
     grassCheckWarnings: z
       .array(
         z.object({

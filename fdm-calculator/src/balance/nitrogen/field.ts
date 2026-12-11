@@ -7,7 +7,6 @@ import type {
   NitrogenBalanceNumeric,
   NitrogenEmissionNitrousOxideFarmNumeric,
   NitrogenEmissionNitrousOxideNumeric,
-  NitrogenGrazingInfo,
   SoilAnalysisPicked,
 } from "./types"
 import { convertDecimalToNumberRecursive } from "../shared/conversion"
@@ -173,7 +172,6 @@ export function calculateNitrogenBalanceField(
   // overlap with the timeframe gets no grazing days: its clamped period would still count as one
   const grazing = calculateGrazingActivityOfField(fieldInput, fieldPeriod)
   const grazingActivity = grazing?.activity ?? []
-  const grazingFlags: NitrogenGrazingInfo["flags"] = []
 
   // Calculate the amount of Nitrogen supplied
   const supply = calculateNitrogenSupply(
@@ -194,7 +192,6 @@ export function calculateNitrogenBalanceField(
     harvests,
     cultivationDetailsMap,
     grazingActivity,
-    grazingFlags,
   )
 
   // Calculate the amount of Nitrogen that is emitted as ammonia and as nitrous oxide (N₂O)
@@ -256,7 +253,7 @@ export function calculateNitrogenBalanceField(
     removal: removal,
     emission: emission,
     target: target,
-    ...(grazing ? { grazing: toGrazingBalanceInfo(grazing, grazingFlags) } : {}),
+    ...(grazing ? { grazing: toGrazingBalanceInfo(grazing) } : {}),
   }) as NitrogenBalanceFieldNumeric
   // The N₂O emission is small, so it keeps decimals instead of being rounded to a whole number
   balanceNumeric.emission.nitrous_oxide = convertDecimalToNumberRecursive(

@@ -3,16 +3,11 @@ import { describe, expect, it } from "vitest"
 import type { GrazingActivity } from "../../shared/grazing/types"
 import { calculateNitrogenSupplyByGrazing } from "./grazing"
 
-function activity(
-  l_id_grazing: string,
-  group: GrazingActivity["group"],
-  nExcreted: number,
-): GrazingActivity {
+function activity(l_id_grazing: string, l_id_category: string, nExcreted: number): GrazingActivity {
   return {
     l_id_grazing,
     b_id: "field-a",
-    l_grazing_start: new Date("2025-05-01T00:00:00+02:00"),
-    group,
+    l_id_category,
     defaultsYear: 2025,
     grassIntake: new Decimal(0),
     nExcreted: new Decimal(nExcreted),
@@ -22,7 +17,7 @@ function activity(
 }
 
 describe("calculateNitrogenSupplyByGrazing", () => {
-  const grazingActivity = [activity("g-cows", "dairy_cow", 100), activity("g-sheep", "sheep", 50)]
+  const grazingActivity = [activity("g-cows", "rvo_100", 100), activity("g-sheep", "rvo_550", 50)]
 
   it("supplies the N excreted", () => {
     const supply = calculateNitrogenSupplyByGrazing(grazingActivity)
@@ -35,7 +30,7 @@ describe("calculateNitrogenSupplyByGrazing", () => {
 
   it("applies the N working coefficient of pasture manure with effective nitrogen", () => {
     const supply = calculateNitrogenSupplyByGrazing(grazingActivity, true)
-    // 0,15 for every animal group
+    // 0,15 for every animal category
     expect(supply.grazings.map((g) => [g.id, g.value.toNumber()])).toEqual([
       ["g-cows", 15],
       ["g-sheep", 7.5],

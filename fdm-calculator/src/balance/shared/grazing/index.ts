@@ -20,11 +20,10 @@ import type {
 } from "./types"
 import { calculateGrazingAllocationArea } from "../../../grazing/allocation"
 import {
-  type GrazingAnimalGroup,
   getGrazingDefaults,
   getGrazingRatesPerHour,
-  GRAZING_ANIMAL_GROUP_BY_CATEGORY,
   grassIntakePerDay,
+  hasGrazingDefaults,
 } from "./constants"
 
 /**
@@ -64,15 +63,6 @@ function countAnimalsOnDay(periods: AnimalCountPeriod[], day: number): number {
   return count
 }
 
-/** The group of grazing animals of a herd, or `undefined` for a category without defaults. */
-function getAnimalGroup(herd: GrazingBalanceHerd): GrazingAnimalGroup | undefined {
-  // Own keys only, so that a category such as `constructor` gets no inherited value
-  return herd.l_id_category &&
-    Object.prototype.hasOwnProperty.call(GRAZING_ANIMAL_GROUP_BY_CATEGORY, herd.l_id_category)
-    ? (GRAZING_ANIMAL_GROUP_BY_CATEGORY[herd.l_id_category] ?? undefined)
-    : undefined
-}
-
 /**
  * Calculates what grazing animals ate and excreted on a field: the activity behind the grazing
  * terms of the nitrogen, phosphate and organic matter balances. The balances apply their own
@@ -81,16 +71,18 @@ function getAnimalGroup(herd: GrazingBalanceHerd): GrazingAnimalGroup | undefine
  *
  * Per grazing and per day of the grazing inside the timeframe, with n animals on that day, H the
  * recorded hours on pasture per day and h those hours up to the most hours per day of the animal
- * group (20 for dairy cows, the longest unlimited grazing in the KringloopWijzer, as for their
- * grass intake; 24 for the other groups):
+ * category (20 for dairy cows, the longest unlimited grazing in the KringloopWijzer, as for their
+ * grass intake; 24 for the other categories):
  *
  * - grass eaten (kg DM) = n × grass intake per day for H hours (see `grassIntakePerDay`); for dairy
  *   cows as the KringloopWijzer counts: 1 kg DM per hour in the first 2 hours and
- *   0.75 kg DM per further hour, at most 15.5 kg DM per day
+ *   0.75 kg DM per further hour, at most 15.5 kg DM per day; for the other categories H / 24 of
+ *   the grass eaten on a full grazing day
  * - N and P₂O₅ excreted = n × h × excretion per hour
- * - TAN = N excreted × TAN share of the animal group
+ * - TAN = N excreted × TAN share of the animal category
  *
- * The rates come from the defaults of the animal group (see `GRAZING_DEFAULTS_BY_YEAR`).
+ * The rates come from the defaults of the RVO animal category of the herd (see
+ * `GRAZING_DEFAULTS_BY_YEAR`).
  * The amounts are divided by the area of the whole field, also when only a zone was grazed,
  * because the balance is a field average.
  *
@@ -147,8 +139,8 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
       skip("no_herd")
       continue
     }
-    const group = getAnimalGroup(herd)
-    if (!group) {
+    const category = herd.l_id_category
+    if (!hasGrazingDefaults(category)) {
       skip("no_defaults")
       continue
     }
@@ -169,12 +161,12 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
       if (animals <= 0) continue
 
       const defaults = getGrazingDefaults(getYear(day, DUTCH_DAYS))
-      const factors = defaults.groups[group]
+      const factors = defaults.categories[category]
       const rates = getGrazingRatesPerHour(factors)
       yearsUsed.add(defaults.year)
 
-      // The hours of excretion on pasture, up to the most hours per day of the group
-      const hours = Math.min(grazing.l_grazing_hours, factors.maxHoursPerDay)
+      // The hours of excretion on pasture, up to the most hours per day of the category
+      const hours = Math.min(grazing.l_grazing_hours, factors.l_grazing_hours_max)
       const animalHours = new Decimal(animals).times(hours)
       // The grass eaten has its own rule per day instead
       const intake = new Decimal(grassIntakePerDay(factors, grazing.l_grazing_hours)).times(animals)
@@ -185,8 +177,7 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
         activity = {
           l_id_grazing: grazing.l_id_grazing,
           b_id: field.b_id,
-          l_grazing_start: grazing.l_grazing_start,
-          group,
+          l_id_category: category,
           defaultsYear: defaults.year,
           grassIntake: new Decimal(0),
           nExcreted: new Decimal(0),
@@ -200,7 +191,7 @@ export function calculateGrazingActivity(input: GrazingActivityInput): GrazingAc
       activity.p2o5Excreted = activity.p2o5Excreted.add(
         animalHours.times(rates.p2o5ExcretionG).div(1000),
       )
-      activity.tan = activity.tan.add(nExcreted.times(factors.tanShare))
+      activity.tan = activity.tan.add(nExcreted.times(factors.l_excreting_tan_fr))
       grassIntakeKgDm = grassIntakeKgDm.add(intake)
     }
 
@@ -261,16 +252,16 @@ export {
   grassIntakePerDay,
   getGrazingDefaults,
   getGrazingRatesPerHour,
-  GRAZING_ANIMAL_GROUP_BY_CATEGORY,
   GRAZING_DEFAULTS_BY_YEAR,
   GRAZING_FIGURES_BY_YEAR,
+  hasGrazingDefaults,
+  KLW_FRESH_GRASS_VEM2022_PER_KG_DM,
   resolveGrazingDefaults,
   PASTURE_MANURE_COEFFICIENTS,
 } from "./constants"
 export type {
-  GrazingAnimalGroup,
+  GrazingCategoryFactors,
   GrazingDefaults,
-  GrazingGroupFactors,
   GrazingRatesPerHour,
   GrazingYearFigures,
   PastureManureCoefficients,
@@ -285,7 +276,6 @@ export type {
   GrazingBalanceInfo,
   GrazingBalanceTerm,
   GrazingBalanceTermNumeric,
-  GrazingFlagCode,
   GrazingGrassCheck,
   GrazingSkipReason,
 } from "./types"
