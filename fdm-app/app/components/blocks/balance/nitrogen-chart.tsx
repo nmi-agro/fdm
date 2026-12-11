@@ -11,6 +11,7 @@ import { Bar, BarChart, XAxis, YAxis, ZIndexLayer } from "recharts"
 import { getCultivationColor } from "~/components/custom/cultivation-colors"
 import { ChartContainer, ChartLegend, ChartTooltip } from "~/components/ui/chart"
 import { formatBalanceValue } from "~/lib/format"
+import { GRAZING_USE_COLORS } from "~/lib/grazing-status"
 import {
   BALANCE_AXIS_WIDTH,
   BALANCE_BAR_GAP,
@@ -18,6 +19,7 @@ import {
   BalanceRowTick,
   toBalanceRows,
 } from "./balance-chart-parts"
+import { formatGrazingPeriod } from "./grazing-period"
 
 type FieldInput = FdmFieldInput
 type FarmBalanceData = NitrogenBalanceNumeric
@@ -51,6 +53,25 @@ function buildChartDataAndLegend({
   const removalBar: BarDataType = []
   const fertilizerAmmoniaBar: BarDataType = []
   const residueAmmoniaBar: BarDataType = []
+  const grazingSupplyBar: BarDataType = []
+  const grazingRemovalBar: BarDataType = []
+  const grazingAmmoniaBar: BarDataType = []
+
+  // Field results from before the grazing terms have no grazing; treat them as 0. On a field, a
+  // grazing item (1 decimal) can be drawn while the whole-number total rounds to 0
+  const grazingValues =
+    type === "farm"
+      ? [
+          balanceData.supply.grazing,
+          balanceData.removal.grazing,
+          balanceData.emission.ammonia.grazing,
+        ]
+      : [
+          balanceData.supply.grazing,
+          balanceData.removal.grazing,
+          balanceData.emission.ammonia.grazing,
+        ].flatMap((term) => [term?.total, ...(term?.grazings ?? []).map((item) => item.value)])
+  const hasGrazing = grazingValues.some((value) => !!value)
 
   const nitrateEmission =
     type === "farm" ? balanceData.emission.nitrate : balanceData.emission.nitrate.total
@@ -78,9 +99,10 @@ function buildChartDataAndLegend({
   }
 
   const farmRemovalLegend = {
+    // Harvest and grazing in the colours of mowing and grazing in the grazing calendar
     harvest: {
       label: "Oogsten",
-      color: "var(--color-teal-600)",
+      color: GRAZING_USE_COLORS.maaien,
     },
     residue: {
       label: "Gewasresten",
@@ -114,6 +136,8 @@ function buildChartDataAndLegend({
       label: "Overige meststoffen",
       color: "var(--color-gray-600)",
     },
+    // Only on farms and fields with grazing, so arable balances keep their legend
+    ...(hasGrazing ? { grazing: { label: "Beweiding", color: GRAZING_USE_COLORS.weiden } } : {}),
     ...(type === "farm" ? farmRemovalLegend : {}),
     emissionNitrousOxide: {
       label: "Lachgasemissie",
@@ -132,12 +156,22 @@ function buildChartDataAndLegend({
     removalHarvest: {
       ...farmRemovalLegend.harvest,
       label: "Afvoer via oogst",
-      color: "var(--color-teal-600)",
     },
     removalResidue: {
       ...farmRemovalLegend.residue,
       label: "Afvoer via gewasresten",
-      color: "var(--color-emerald-600)",
+    },
+    grazingSupply: {
+      label: "Aanvoer met mest bij beweiding",
+      color: GRAZING_USE_COLORS.weiden,
+    },
+    removalGrazing: {
+      label: "Afvoer met grasopname bij beweiding",
+      color: GRAZING_USE_COLORS.weiden,
+    },
+    grazingAmmonia: {
+      label: "Ammoniakemissie door beweiding",
+      color: GRAZING_USE_COLORS.weiden,
     },
     emissionNitrousOxide: {
       ...legend.emissionNitrousOxide,
@@ -185,6 +219,14 @@ function buildChartDataAndLegend({
         balanceData.emission.ammonia.fertilizers[p_type],
       )
     })
+    if (hasGrazing) {
+      chartData.grazingSupply = Math.abs(balanceData.supply.grazing ?? 0)
+      grazingSupplyBar.push("grazingSupply")
+      chartData.removalGrazing = Math.abs(balanceData.removal.grazing ?? 0)
+      grazingRemovalBar.push("removalGrazing")
+      chartData.grazingAmmonia = Math.abs(balanceData.emission.ammonia.grazing ?? 0)
+      grazingAmmoniaBar.push("grazingAmmonia")
+    }
   }
 
   if (type === "field") {
@@ -382,14 +424,63 @@ function buildChartDataAndLegend({
     })
 
     Object.assign(chartConfig, residueAmmoniaStyles)
+
+    // One segment per grazing, with its period in the tooltip
+    const grazingsById = new Map(
+      (fieldInput.grazing?.grazings ?? []).map((g) => [g.l_id_grazing, g]),
+    )
+    function addGrazings(
+      dataKeyPrefix: string,
+      label: string,
+      term: { grazings: { id: string; value: number }[] } | undefined,
+      bar: BarDataType,
+    ) {
+      const items: string[] = []
+      for (const item of term?.grazings ?? []) {
+        if (!item.value) continue
+        const dataKey = `${dataKeyPrefix}_${item.id}`
+        const grazing = grazingsById.get(item.id)
+        const detail = [grazing ? formatGrazingPeriod(grazing) : "onbekende beweiding"]
+        chartData[dataKey] = Math.abs(item.value)
+        chartConfig[dataKey] = { styleId: dataKeyPrefix, label, unit: "kg N / ha", detail }
+        items.push(dataKey)
+      }
+      if (items.length > 0) bar.push(items)
+    }
+    addGrazings(
+      "grazingSupply",
+      "Aanvoer met mest bij beweiding",
+      balanceData.supply.grazing,
+      grazingSupplyBar,
+    )
+    addGrazings(
+      "removalGrazing",
+      "Afvoer met grasopname bij beweiding",
+      balanceData.removal.grazing,
+      grazingRemovalBar,
+    )
+    addGrazings(
+      "grazingAmmonia",
+      "Ammoniakemissie door beweiding",
+      balanceData.emission.ammonia.grazing,
+      grazingAmmoniaBar,
+    )
   }
 
   // Bar Graph Layout
-  const supplyBar = ["deposition", ...fixationBar, "mineralization", ...fertilizerSupplyBar]
+  const supplyBar = [
+    "deposition",
+    ...fixationBar,
+    "mineralization",
+    ...fertilizerSupplyBar,
+    ...grazingSupplyBar,
+  ]
   const allRemovalBar = [
     ...removalBar,
+    ...grazingRemovalBar,
     ...fertilizerAmmoniaBar,
     ...residueAmmoniaBar,
+    ...grazingAmmoniaBar,
     // N₂O is part of the balance, so it comes before the nitrate leaching, which is not
     "emissionNitrousOxide",
     "emissionNitrate",

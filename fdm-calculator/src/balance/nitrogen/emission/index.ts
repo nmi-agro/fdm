@@ -1,4 +1,5 @@
 import Decimal from "decimal.js"
+import type { GrazingActivity } from "../../shared/grazing/types"
 import type {
   CultivationDetail,
   FertilizerDetail,
@@ -12,10 +13,10 @@ import { calculateNitrogenEmissionViaNitrousOxide } from "./nitrous-oxide"
 /**
  * Calculates the nitrogen emission from a field through ammonia and nitrous oxide (N₂O).
  *
- * This function orchestrates the calculation of the ammonia emission (fertilizer applications and
- * crop residues) and the N₂O emission (fertilizer applications, crop residues and organic soils),
- * then aggregates the results. The nitrate leaching depends on the surplus of the balance, so it is
- * set to zero here and calculated once the surplus is known.
+ * This function orchestrates the calculation of the ammonia emission (fertilizer applications,
+ * crop residues and grazing) and the N₂O emission (fertilizer applications, crop residues, organic
+ * soils and grazing), then aggregates the results. The nitrate leaching depends on the surplus of
+ * the balance, so it is set to zero here and calculated once the surplus is known.
  * @param cultivations - A list of cultivations on the field.
  * @param harvests - A list of harvests from the field.
  * @param fertilizerApplications - A list of fertilizer applications on the field.
@@ -23,6 +24,7 @@ import { calculateNitrogenEmissionViaNitrousOxide } from "./nitrous-oxide"
  * @param fertilizerDetailsMap - A map containing details for each fertilizer.
  * @param soilAnalysis - The soil parameters of the field; `b_soiltype_agr` is used for the N₂O emission.
  * @param timeFrame - The period of the calculation for this field, used for the N₂O emission of organic soils.
+ * @param grazingActivity - The grazing activity of the field (see `calculateGrazingActivity`); none by default.
  * @returns The NitrogenEmission object with the ammonia and N₂O emission, and their total.
  */
 export function calculateNitrogenEmission(
@@ -33,6 +35,7 @@ export function calculateNitrogenEmission(
   fertilizerDetailsMap: Map<string, FertilizerDetail>,
   soilAnalysis: Pick<SoilAnalysisPicked, "b_soiltype_agr">,
   timeFrame: { start: Date; end: Date },
+  grazingActivity: GrazingActivity[] = [],
 ): NitrogenEmission {
   /** Calculate the total amount of Nitrogen volatilized as Ammonia */
   const ammonia = calculateNitrogenEmissionViaAmmonia(
@@ -41,6 +44,7 @@ export function calculateNitrogenEmission(
     fertilizerApplications,
     cultivationDetailsMap,
     fertilizerDetailsMap,
+    grazingActivity,
   )
 
   /** Calculate the total amount of Nitrogen emitted as N₂O */
@@ -52,6 +56,7 @@ export function calculateNitrogenEmission(
     fertilizerDetailsMap,
     soilAnalysis,
     timeFrame,
+    grazingActivity,
   )
 
   const emission = {

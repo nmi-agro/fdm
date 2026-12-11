@@ -57,6 +57,9 @@ Accurate N balance calculation relies on comprehensive input data that captures 
 - **Fertilizer Application Data (per field):** These represent direct, managed inputs of nitrogen to the field, crucial for meeting crop nutrient demands.
   - Application amount (`p_app_amount`, kg / ha).
   - Link to fertilizer type via `p_id_catalogue`.
+- **Grazing Data (per field):** Grazing animals eat grass on the field and drop urine and dung on it.
+  - The grazings on the field that overlap the time frame (`herd_grazing`): herd, start and end date, and hours on pasture per day (`l_grazing_hours`).
+  - The animal category of each herd (`l_id_category`) and the number of animals per day, from the herd assignments of the animals.
 - **Catalogue Data:** Standardized data from catalogues ensures consistency and provides default values for various crop and fertilizer characteristics, which are essential for modeling when specific field-level data is unavailable.
   - `FertilizerCatalogue` (`FertilizerDetail`):
     - Total N content (`p_n_rt`, g N / kg).
@@ -78,7 +81,7 @@ Accurate N balance calculation relies on comprehensive input data that captures 
 
 Nitrogen supply encompasses all pathways by which nitrogen becomes available to the crop and the soil system. Understanding these inputs is crucial for optimizing nutrient management and ensuring adequate nitrogen for crop growth while minimizing environmental losses.
 
-Total N supply is the sum of N from fertilizers, biological fixation, atmospheric deposition, and soil mineralization.
+Total N supply is the sum of N from fertilizers, biological fixation, atmospheric deposition, soil mineralization and the excreta of grazing animals (Section 3.4).
 
 #### 3.1.1. Fertilizers
 
@@ -278,7 +281,7 @@ _Note: Ammonia emissions from crop residues are only calculated if the `m_cropre
 
 #### 3.3.4. Ammonia from Grazing
 
-Ammonia emissions from grazing are currently not calculated in the FDM Calculator and are set to `0`.
+The ammonia emission from the urine and dung of grazing animals on the field (`emission.ammonia.grazing`) is calculated per grazing as described in Section 3.4.
 
 #### 3.3.5. Nitrous Oxide (N₂O)
 
@@ -305,7 +308,36 @@ Like the ammonia emission, the N₂O emission is subtracted in the balance, and 
 
 **CO₂-equivalent:** `CO2-eq (kg CO2-eq / ha) = |N2O-N (kg N / ha)| * 44 / 28 * 265`, with a global warming potential of 265 for N₂O (IPCC AR5), as used by NEMA. The CO₂-equivalent is reported as a positive value.
 
-N₂O from grazing and the indirect N₂O emission (formed outside the field from the ammonia volatilised and the nitrate leached from it) are not calculated. The emission factors are national averages; differences between types of mineral fertilizer, inhibitors and the timing of application are not taken into account.
+The N₂O emission from the excreta of grazing animals (`nitrous_oxide.grazing`) is described in Section 3.4; it is part of the total N₂O emission and of the CO₂-equivalent. Its emission factors come from the same NEMA table as those for manure above (WOT-technical report 283, table 2.7, "weidemest"): 0.06 on peat and 0.025 on mineral soils, for grassland.
+
+The indirect N₂O emission (formed outside the field from the ammonia volatilised and the nitrate leached from it) is not calculated. The emission factors are national averages; differences between types of mineral fertilizer, inhibitors and the timing of application are not taken into account.
+
+### 3.4. Grazing
+
+Grazing animals eat grass on the field and drop urine and dung on it. Per grazing and per day of the grazing inside the time frame, with _n_ animals of the herd on that day, _H_ the recorded hours on pasture per day and _h_ those hours up to 20 for dairy cows and 24 for the other animal categories (see below):
+
+```text
+N excreted (kg N)   = n * h * N excretion per hour / 1000
+N supply (kg N)     = N excreted (* 0.15 with useEffectiveNitrogen, see below)
+grass eaten (kg DM) = n * grass intake per day for H hours (see below)
+N removal (kg N)    = grass eaten * 34.08 g N / kg DM / 1000 * -1
+TAN (kg N)          = N excreted * TAN share of the animal category
+NH3-N (kg N)        = TAN * EF_national * -1
+N2O-N (kg N)        = N excreted * 0.025 (mineral soils) or 0.060 (peat, veen) * -1
+per ha              = sum / area of the whole field (also when only a zone was grazed)
+```
+
+- **Values per animal category:** the values are per RVO animal category and follow the calculation rules of the KringloopWijzer 2026 (Van Dijk et al., 2026, _Rekenregels van de KringloopWijzer 2026_, Wageningen Research report WPR-1591). The figures of each year are kept per publication year; a new year lists only the values that changed.
+- **Grazing animals other than dairy cattle:** bulls, suckler and beef cattle, rosé calves, water buffalo, sheep, lambs, goats, horses, ponies and donkeys get the fixed values of the KringloopWijzer per animal per year: gross N excretion and the TAN share of pasture manure (table 3.1), P₂O₅ excretion (table 2.6) and total feed intake (table 2.3). The KringloopWijzer counts a grazing day as a whole day on pasture with all feed from grass on that day (sections 2.2.17 and 3.2.3.2), so the N excretion per hour is the yearly gross excretion / 8,760 hours, and the grass eaten on a full grazing day is the yearly feed intake / 365 days, converted at 943 VEM2022 per kg DM of fresh grass (section 2.2.15). A grazing of _H_ hours counts _H_/24 of that day. White veal calves and deer have no values in the KringloopWijzer and are skipped.
+- **Dairy cows and their young stock:** the KringloopWijzer calculates their excretion per farm from the feed and the milk production, which the balance does not have. Their N excretion on pasture per hour comes from the national calculation of manure and minerals instead (CBS, _Dierlijke mest en mineralen 2025_, tables 3.3.1 and 3.3.3), with the TAN share of WOT-technical report 283 (table B3.4). Young stock eat the grass of the national feed figures per grazing day (Van Bruggen & Gosseling, 2019).
+- **Grass intake of dairy cows:** dairy cows eat grass as the KringloopWijzer counts it: 1 kg DM per hour in the first 2 hours on pasture of a day and 0.75 kg DM per further hour, for at most 20 hours, so _H_ kg DM a day up to 2 hours and 2 + 0.75 × (_H_ − 2) kg DM above, at most 15.5 kg DM (WPR-1591, sections 2.2.12 and 2.2.15). That is 5.75 kg DM at 7 hours and 12.5 kg DM at 16 hours. The KringloopWijzer also corrects this intake for the milk production and breed of the cows, lowers it to 85 % (unlimited grazing) or 75 % (limited grazing) for cows milked by an automatic milking system, and then corrects it with the measured use of grass silage and maize silage; the balance has no data on these and leaves them out. The grazing planner uses the same intake, so that planned and recorded grazings give the same intake. Other sources give a range: the national calculation comes to 0.75 kg DM per hour for dairy cows in 2025 (651 kg DM over 866 hours), with regional figures for 2025 of 0.47 (south-east) to 0.99 kg DM per hour (north-west), as CBS calculates the grass intake as what is left of the feed need after all other feed; the rule of thumb of 1 kg DM per hour applies to grass alone with ample grass on offer; and farmers often find the intake of the KringloopWijzer too high (Klootwijk et al., 2020).
+- **Hours on pasture for the excreta:** a dairy grazing counts at most 20 hours of excreta a day, as the KringloopWijzer counts unlimited grazing at 10 to 20 hours and puts the share _U_/24 of a day's excretion on the pasture for _U_ hours of grazing (WPR-1591, sections 2.2.9 and 3.2.3.1). The excretion rates per hour of the national calculation come to about 1/24 of the excretion per day, so the same rule; the grass intake counts the same hours. The other animal categories count up to 24 hours.
+- **N content of the grass:** fresh production grass of the KringloopWijzer, 213 g crude protein per kg DM, so 213 / 6.25 = 34.08 g N per kg DM (WPR-1591, section 2.2.15), for every grazing. The KringloopWijzer derives the content from the farm's own grass silage when it has an analysis; the balance does not and uses the default.
+- **Ammonia emission factor:** `EF_national` is the national factor of the balance year, 4.0 % of the TAN (WOT-technical report 283, table 2.6; the same factor as the KringloopWijzer, WPR-1591 section 3.2.8), on every field. Like the national factors for applied manure (Section 3.3.2), it has no correction for soil, weather or management; NEMA gives it an uncertainty of 100 %.
+- **Total and effective nitrogen:** urine and dung on pasture are a manure type of their own, pasture manure. With total nitrogen, the supply by grazing is all N excreted, as the KringloopWijzer counts pasture manure in its soil balance (WPR-1591, table 4.1). With `useEffectiveNitrogen`, it is multiplied by the agronomic N working coefficient of pasture manure, 0.15 for all animal categories, as applied manure is multiplied by its `p_n_wc`. The coefficient is the working of pasture manure on the N yield of grassland at usual N rates, about 14–15 %; on the dry-matter yield it is about 0 %, because urine and dung fall on patches that get more N than the grass can use (Van Dijk et al., 2004, _Onderbouwing N-werkingscoëfficiënt organische mest_, PPO report 337, chapter 5). These values are for dairy cattle; for the other grazing animals no values are known, so they get the same coefficient. The legal working coefficients of RVO table 9 are for the norms only. The nitrate leaching keeps using the total nitrogen.
+- **Days with a cut:** the removal by grazing counts on every grazing day, also on a day with a recorded harvest (cut) of the grassland: the animals eat grass on that day as well, and the cut is a separate removal.
+- **Future grazing:** days after the current date count, as future fertilizer applications do.
+- **Skipped grazings:** grazings without a field or hours, or of an animal category without values get no terms. A grazing can only be recorded on days when its field has grassland, so the balance does not check that again. Skipped grazings are listed in `grazing.incompleteRecords` of the field, with a warning when the grass eaten exceeds the estimated grass on offer.
 
 ## 4. Field and Farm Level Balance
 
@@ -341,8 +373,9 @@ The final output (`NitrogenBalanceNumeric`) provides:
 - A list of balances for each field (`NitrogenBalanceFieldNumeric`), which includes:
   - Field ID.
   - Field-specific **N Surplus** (reported as `balance`, in kg N / ha). This is calculated as `N Supply - N Removal - Ammonia Emission - N2O Emission`.
-  - Supply breakdown (total, fertilizers by type, fixation, deposition, mineralization).
-  - Removal breakdown (total, harvests, residues).
-  - Emission breakdown (total, plus sub-components for ammonia, nitrate and nitrous oxide). The nitrous oxide emission (`nitrous_oxide`) is split into fertilizers (by type and per application), crop residues and organic soils, with the CO₂-equivalent (`co2eq`).
+  - Supply breakdown (total, fertilizers by type, fixation, deposition, mineralization, grazing).
+  - Removal breakdown (total, harvests, residues, grazing).
+  - Emission breakdown (total, plus sub-components for ammonia, nitrate and nitrous oxide). The ammonia emission is split into fertilizers, crop residues and grazing. The nitrous oxide emission (`nitrous_oxide`) is split into fertilizers (by type and per application), crop residues, organic soils and grazing, with the CO₂-equivalent (`co2eq`).
+  - The grazing terms have a breakdown per grazing (`grazings`, with `id` and `value`). A field with grazing also has `grazing`, with the skipped grazings, grass-check warnings and the defaults used.
 
 All values are rounded to whole numbers, except the nitrous oxide emission and its CO₂-equivalent. These have three decimals in the field results, so that the farm average is not built from rounded values, and one decimal in the farm results. The total emission is the sum of its rounded parts, with the nitrous oxide emission rounded to one decimal.

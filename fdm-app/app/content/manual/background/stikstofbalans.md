@@ -6,7 +6,7 @@ order: 1
 inApp:
   - Balans
   - Stikstof
-lastReviewed: 2026-11-05
+lastReviewed: 2026-12-01
 routes: []
 watch:
   - fdm-calculator/src/balance/nitrogen/**
@@ -128,7 +128,7 @@ Kies je een kortere periode dan een jaar, dan wordt het doel naar rato verlaagd.
 
 ## Totale of werkzame stikstof {#werkzame-stikstof}
 
-Met de schakelaar _Totale stikstof_ / _Werkzame stikstof_ kies je hoe de bemesting meetelt. Bij werkzame stikstof wordt de stikstof uit elke meststof vermenigvuldigd met de werkingscoëfficiënt. De mineralisatie komt dan niet uit de tabel hierboven, maar wordt berekend met het MINIP-model uit je bodemanalyse (zie [Mineralisatie](/manual/background/mineralisatie)). De nitraatuitspoeling blijft gebaseerd op de balans met totale stikstof. Het doel is bedoeld voor de balans met totale stikstof en wordt bij werkzame stikstof daarom niet getoond.
+Met de schakelaar _Totale stikstof_ / _Werkzame stikstof_ kies je hoe de bemesting meetelt. Bij werkzame stikstof wordt de stikstof uit elke meststof vermenigvuldigd met de werkingscoëfficiënt. Voor de mest die tijdens het weiden op het land komt (weidemest) is dat 15 %, voor alle diersoorten: urine en mest vallen op plekken die meer stikstof krijgen dan het gras kan gebruiken, en besparen daardoor weinig kunstmest (Van Dijk e.a., 2004). Bij totale stikstof telt alle stikstof uit de weidemest mee. De mineralisatie komt dan niet uit de tabel hierboven, maar wordt berekend met het MINIP-model uit je bodemanalyse (zie [Mineralisatie](/manual/background/mineralisatie)). De nitraatuitspoeling blijft gebaseerd op de balans met totale stikstof. Het doel is bedoeld voor de balans met totale stikstof en wordt bij werkzame stikstof daarom niet getoond.
 
 ## Hoe lees je de uitkomst? {#uitkomst-lezen}
 
@@ -138,7 +138,8 @@ Met de schakelaar _Totale stikstof_ / _Werkzame stikstof_ kies je hoe de bemesti
 
 ## Beperkingen {#beperkingen}
 
-- Mest die tijdens het weiden op het land komt en de ammoniak en het lachgas daaruit tellen (nog) niet mee. Alleen ingevoerde bemestingen tellen.
+- Beweiding telt mee met kengetallen van de KringloopWijzer per diercategorie (melkvee: landelijke kengetallen van het CBS): de stikstof in de mest die tijdens het weiden op het land komt, de stikstof in het gras dat de dieren eten en de ammoniak en het lachgas uit die mest. Voor het gras rekent {{appName}} met het stikstofgehalte van vers weidegras uit de KringloopWijzer. De werkelijke opname en uitscheiding op je bedrijf kunnen daarvan afwijken. Diercategorieën zonder kengetallen, zoals herten en witvleeskalveren, tellen niet mee.
+- De ammoniak uit beweiding is een landelijk gemiddelde (4 % van de ammoniumstikstof in de mest), net als bij uitgereden mest; bodem, weer en beheer tellen niet mee. Deze schatting is erg onzeker.
 - De lachgasemissie is een schatting met landelijk gemiddelde factoren en heeft een grote onzekerheid. Verschillen tussen kunstmestsoorten, remmers en het tijdstip van bemesten worden (nog) niet meegenomen.
 - De indirecte lachgasemissie telt (nog) niet mee: het lachgas dat elders ontstaat uit stikstof die als ammoniak is vervlogen of als nitraat is uitgespoeld.
 - Mineralisatie, depositie, fixatie en de uitspoelingsfracties zijn vaste of gemiddelde waarden. Het werkelijke jaar kan door weer en beheer flink afwijken.
