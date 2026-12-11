@@ -216,7 +216,13 @@ function klwCategoryFactors(values: {
  *
  * 2025 values:
  * - Dairy cows (`rvo_100`) and young stock (`rvo_101`, `rvo_102`): N and P₂O₅ on pasture from CBS
- *   2025 table 3.3.1 ("weideperiode") over the hours on pasture: dairy cows from CBS 2025 table
+ *   2025 table 3.3.1 ("weideperiode"): for dairy cows the row "excretie in de wei" (the excretion
+ *   in the barn during the grazing season is a row of its own), for young stock the rows "jonger dan
+ *   1 jaar" and "1-2 jaar"; the RVO category from 1 year also holds young stock of 2 years and older,
+ *   whose CBS row (14.4 kg N, 4.1 kg P₂O₅) hardly differs. CBS counts the excretion before gaseous
+ *   losses (CBS 2025, section 2.2), as the KringloopWijzer counts pasture manure from the gross N
+ *   excretion (WPR-1591, section 4.2.1.1). These amounts are spread over the hours on pasture:
+ *   dairy cows from CBS 2025 table
  *   3.3.3, young stock 30 and 70 grazing days × 24 h (CBS 2025 table 3.3.3; the WUM assumes 24 h on
  *   pasture per grazing day, WOT 283 section 2.3). Grass intake of dairy cows as the KringloopWijzer
  *   counts (see `DAIRY_GRASS_INTAKE`), of young stock from Van Bruggen & Gosseling 2019 (B5.7 and
@@ -251,7 +257,7 @@ export const GRAZING_FIGURES_BY_YEAR: Readonly<Record<number, GrazingYearFigures
         l_grazing_hours_max: 24,
       },
       rvo_102: {
-        // Female young stock from 1 year
+        // Female young stock from 1 year (CBS row "1-2 jaar")
         l_excreting_hours: 70 * 24,
         l_excreting_n: 14.3,
         l_excreting_p: 4.0,
