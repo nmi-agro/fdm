@@ -36,6 +36,7 @@ import {
 } from "~/components/blocks/farm/kvk-lookup"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarmCreate } from "~/components/blocks/header/create-farm"
+import { PortalImportBanner } from "~/components/blocks/portal-import/offer"
 import { DatePicker } from "~/components/custom/date-picker-v2"
 import { PageContainer } from "~/components/custom/page-container"
 import { Button } from "~/components/ui/button"
@@ -59,6 +60,7 @@ import {
 } from "~/components/ui/select"
 import { Spinner } from "~/components/ui/spinner"
 import { Textarea } from "~/components/ui/textarea"
+import { usePortalImportOffer } from "~/hooks/use-portal-import-offer"
 import { isKvkConfigured } from "~/integrations/kvk.server"
 import { captureEvent } from "~/lib/analytics.server"
 import { getSession } from "~/lib/auth.server"
@@ -66,6 +68,7 @@ import { clientConfig } from "~/lib/config"
 import { handleActionError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
+import { isPortalImportConfigured } from "~/lib/portal-import.server"
 import { getCalendarSelection } from "../lib/calendar"
 
 const { isPostalCode } = validator
@@ -167,6 +170,7 @@ export async function loader() {
     year: new Date().getFullYear(),
     yearSelection: yearSelection,
     isKvkConfigured: isKvkConfigured(),
+    isPortalImportConfigured: isPortalImportConfigured(),
   }
 }
 
@@ -176,7 +180,9 @@ export async function loader() {
  * @returns The JSX element representing the add farm page.
  */
 export default function AddFarmPage() {
-  const { year, yearSelection, isKvkConfigured } = useLoaderData<typeof loader>()
+  const { year, yearSelection, isKvkConfigured, isPortalImportConfigured } =
+    useLoaderData<typeof loader>()
+  const portalFarm = usePortalImportOffer(isPortalImportConfigured)
 
   // Without KvK the whole form is shown at once; with KvK the user starts by looking up the KvK number
   const [step, setStep] = useState<"kvk" | "details">(isKvkConfigured ? "kvk" : "details")
@@ -289,6 +295,12 @@ export default function AddFarmPage() {
       </Header>
       <div className="bg-muted/20 flex-1 overflow-y-auto">
         <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 p-4 lg:grid-cols-3 lg:p-8">
+          {/* Above the form, so it is seen before anything is entered by hand. */}
+          {portalFarm && (
+            <div className="lg:col-span-3">
+              <PortalImportBanner farm={portalFarm} calendar={String(selectedYear ?? year)} />
+            </div>
+          )}
           {/* Left Column: Form */}
           <div className="lg:col-span-2">
             <Card className="w-full">

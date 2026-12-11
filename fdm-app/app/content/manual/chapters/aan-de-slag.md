@@ -43,7 +43,7 @@ De eerste keer vraagt {{appName}} om je **Voornaam** en **Achternaam**. Een foto
 
 Na het inloggen kom je op **Mijn bedrijven**. Wat je daar ziet, hangt af van je situatie:
 
-- Nog geen bedrijven? Klik op **Bedrijf aanmaken**. In [Een bedrijf aanmaken](/manual/bedrijf-aanmaken) lees je hoe dat gaat.
+- Nog geen bedrijven? Klik op **Bedrijf aanmaken**. In [Een bedrijf aanmaken](/manual/bedrijf-aanmaken) lees je hoe dat gaat. Werkte je al met NMI Portal? Dan kun je je bedrijf daaruit [importeren](/manual/bedrijf-aanmaken#nmi-portal).
 - Ben je uitgenodigd? Dan staat de uitnodiging onder **Openstaande uitnodigingen**. Klik op **Accepteren** en het bedrijf verschijnt in je lijst.
 - Heb je al bedrijven? Elk bedrijf staat op een kaart met je rol erbij: **Eigenaar**, **Adviseur** of **Onderzoeker**. Bedrijven waar je via een organisatie bij kunt, staan apart onder **Bedrijven van uw organisaties**.
 

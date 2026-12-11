@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest"
 import type { FdmServerType } from "./fdm-server.types"
 import { grantRole } from "./authorization"
@@ -24,6 +25,7 @@ import {
   getFertilizers,
   getFertilizersFromCatalogue,
   getFertilizersFromCatalogues,
+  getFertilizersFromPublicCatalogues,
   removeFertilizer,
   removeFertilizerApplication,
   updateFertilizerApplication,
@@ -455,6 +457,44 @@ describe("Fertilizer Data Model", () => {
         expect(err).toBeInstanceOf(Error)
         expect((err as Error).message).toBe("Exception for getFertilizersFromCatalogues")
       }
+    })
+
+    it("should get fertilizers from public catalogues without enabling them", async () => {
+      // A synthetic entry of a public catalogue, which no farm has enabled.
+      const p_id_catalogue = createId()
+      await fdm.insert(schema.fertilizersCatalogue).values({
+        p_id_catalogue,
+        p_source: "srm",
+        p_name_nl: "Synthetic public fertilizer",
+        p_type_rvo: "115",
+      })
+
+      try {
+        const publicFertilizers = await getFertilizersFromPublicCatalogues(fdm, ["srm"])
+        expect(publicFertilizers.map((f) => f.p_id_catalogue)).toContain(p_id_catalogue)
+        expect(publicFertilizers.every((f) => f.p_source === "srm")).toBe(true)
+        expect(publicFertilizers.find((f) => f.p_id_catalogue === p_id_catalogue)).toHaveProperty(
+          "p_type",
+        )
+      } finally {
+        await fdm
+          .delete(schema.fertilizersCatalogue)
+          .where(eq(schema.fertilizersCatalogue.p_id_catalogue, p_id_catalogue))
+      }
+    })
+
+    it("should not get fertilizers from the catalogue of a farm as a public catalogue", async () => {
+      expect(await getFertilizersFromPublicCatalogues(fdm, [b_id_farm as "baat"])).toEqual([])
+      expect(await getFertilizersFromPublicCatalogues(fdm, [])).toEqual([])
+    })
+
+    it("(getFertilizersFromPublicCatalogues) should wrap errors with the correct message", async () => {
+      await expect(
+        getFertilizersFromPublicCatalogues(
+          mockFdmThatThrowsOnSelectFrom(fdm, schema.fertilizersCatalogue),
+          ["baat"],
+        ),
+      ).rejects.toThrow("Exception for getFertilizersFromPublicCatalogues")
     })
 
     it("should remove a fertilizer", async () => {

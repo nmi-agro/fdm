@@ -143,6 +143,17 @@ describe("validateImportStepLinkage", () => {
     expect(steps).toEqual(copy)
   })
 
+  it("should invalidate a derogation whose farm comes later and keep its farm id", () => {
+    const derogation = step("addDerogation", { b_id_farm_source: "farm1", b_derogation_year: 2025 })
+
+    const [result] = validateImportStepLinkage([derogation, farm()])
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["unknown_farm"])
+    expect(result.arguments).toEqual(derogation.arguments)
+    expect(validateImportStepLinkage([farm(), derogation])[1]).toEqual(derogation)
+  })
+
   it("should invalidate a field without a farm and keep its farm id", () => {
     const [result] = validateImportStepLinkage([field()])
 
@@ -303,10 +314,7 @@ describe("validateImportStepLinkage", () => {
   })
 
   it("should not touch the steps without parents", () => {
-    const steps = [
-      step("enableCultivationCatalogue", null as never),
-      step("addDerogation", { b_id_farm_source: "farm1", b_derogation_year: 2024 }),
-    ]
+    const steps = [step("enableCultivationCatalogue", null as never)]
 
     expect(validateImportStepLinkage(steps)).toEqual(steps)
   })

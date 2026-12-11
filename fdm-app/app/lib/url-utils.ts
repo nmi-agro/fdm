@@ -63,6 +63,8 @@ function isOpaqueToken(segment: string): boolean {
  * a pathname or a breadcrumb message, while leaving the rest readable:
  * - long opaque path segments (see `normalizePage`) → `:token`
  * - values of the `code`, `token` and `secret` query parameters → `:token`
+ * - values of the `message` query parameter, a pre-filled message that may contain
+ *   names → `:token`
  *
  * @param text - Text that may contain URLs or paths.
  * @returns The text with secrets replaced.
@@ -75,7 +77,7 @@ export function maskUrlSecrets(text: string): string {
       .replace(/(?<=\/)[\w-]{20,}(?![\w-]|\.(?!data\b))/g, (segment) =>
         isOpaqueToken(segment) ? ":token" : segment,
       )
-      .replace(/(?<=(?:^|[?&])(?:code|token|secret)=)[^&#\s"'`]+/gi, ":token")
+      .replace(/(?<=(?:^|[?&])(?:code|token|secret|message)=)[^&#\s"'`]+/gi, ":token")
   )
 }
 

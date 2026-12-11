@@ -38,9 +38,12 @@ export function CultivationAssistant({
   fieldsMissingCultivation,
   fields,
   canWrite,
+  manualCultivationPath = (b_id) => `${cultivationYear}/field/${b_id}/cultivation`,
 }: {
   b_id_farm: string
   cultivationYear: string
+  /** Link to add the main cultivation of a field by hand; by default relative to the farm page. */
+  manualCultivationPath?: (b_id: string) => string
   /** Number of fields without a main cultivation in the year. */
   fieldsMissingCultivation: number
   /** The suggestion per field, or `undefined` while they are being loaded. */
@@ -167,7 +170,7 @@ export function CultivationAssistant({
                 />
                 {field.result.status !== "suggested" && (
                   <NavLink
-                    to={`${cultivationYear}/field/${field.b_id}/cultivation`}
+                    to={manualCultivationPath(field.b_id)}
                     className="block text-xs text-amber-800/80 underline underline-offset-2 hover:text-amber-950 dark:text-amber-300/80 dark:hover:text-amber-100"
                   >
                     {field.b_name}: hoofdteelt handmatig toevoegen →

@@ -1,0 +1,373 @@
+/**
+ * The NMI Portal import route (`api.portal-import.run`) streams the progress of an import as
+ * NDJSON; the lookup route (`api.portal-import.lookup`) tells the pages whether to offer it. These tests run the real import steps against the database; only the legacy portal is
+ * replaced: the export returns synthetic steps, and the claim of the imported farm is recorded.
+ * Only this file imports the portal import modules, so the mock applies to it even when the
+ * files share a worker (`isolate: false`).
+ */
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router"
+import { getFarms, getFields } from "@nmi-agro/fdm-core"
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import type { PortalImportEvent } from "~/components/blocks/portal-import/run-import"
+import { serverConfig } from "~/lib/config.server"
+import { fdm } from "~/lib/fdm.server"
+import { loader as lookupLoader } from "~/routes/api.portal-import.lookup"
+import { action } from "~/routes/api.portal-import.run"
+import { runRoute, type SeededUser, seedUserWithFarm, setNmiApiKey, TEST_ORIGIN } from "../helpers"
+import { signInAs } from "../session"
+
+const portal = vi.hoisted(() => ({
+  lookupLegacyFarmOfUser: vi.fn(),
+  importLegacyFarmOfUser: vi.fn(),
+  claimLegacyFarmOfUser: vi.fn(),
+}))
+
+/** The lookup result of a user with a legacy farm that was not imported yet. */
+const foundFarm = {
+  result: "found",
+  farm: {
+    b_name_farm: "Proefbedrijf Import",
+    b_years_farm: [2024],
+    counts: { fields: 2, cultivations: 1, measures: 0, fertilizer_applications: 0, advisors: 0 },
+  },
+}
+
+vi.mock("~/posthog.server", () => ({
+  default: () => ({ isFeatureEnabled: async () => true }),
+}))
+
+vi.mock("@nmi-agro/fdm-portal-import", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@nmi-agro/fdm-portal-import")>()
+  return { ...actual, ...portal }
+})
+
+type ImportFarmStep = import("@nmi-agro/fdm-portal-import").ImportFarmStep
+
+function step(
+  functionName: ImportFarmStep["functionName"],
+  args: Record<string, unknown> | null,
+  status: ImportFarmStep["status"] = "valid",
+): ImportFarmStep {
+  return { functionName, status, warnings: [], arguments: args } as unknown as ImportFarmStep
+}
+
+const geometry = {
+  type: "Polygon",
+  coordinates: [
+    [
+      [5, 52],
+      [5.001, 52],
+      [5.001, 52.001],
+      [5, 52],
+    ],
+  ],
+}
+
+function farmStep(source: string, name: string, status: ImportFarmStep["status"] = "valid") {
+  return step(
+    "addFarm",
+    {
+      b_id_farm_source: source,
+      b_name_farm: name,
+      b_businessid_farm: null,
+      b_address_farm: null,
+      b_postalcode_farm: null,
+    },
+    status,
+  )
+}
+
+function fieldStep(farm: string, field: string, name: string) {
+  return step("addField", {
+    b_id_farm_source: farm,
+    b_id_source: field,
+    b_id_source_rvo: null,
+    b_name: name,
+    b_bufferstrip: false,
+    b_acquiring_method: "nl_01",
+    b_geometry: geometry,
+    b_start: "2024-01-01T00:00:00.000+01:00",
+    b_end: null,
+  })
+}
+
+function cultivationStep(field: string, b_lu_catalogue: string) {
+  return step("addCultivation", {
+    b_lu_id_source: `lu-${field}`,
+    b_id_source: field,
+    b_lu_catalogue,
+    b_lu_start: "2024-03-01",
+    b_lu_end: "2024-09-01",
+    b_lu_variety: null,
+    m_cropresidue: true,
+  })
+}
+
+/** An export with two farms: only the first one is imported. */
+const exportSteps = [
+  farmStep("farm1", "Proefbedrijf Import"),
+  farmStep("farm2", "Tweede bedrijf"),
+  step("enableCultivationCatalogue", null),
+  fieldStep("farm1", "f1", "Perceel 1"),
+  fieldStep("farm1", "f2", "Perceel 2"),
+  fieldStep("farm2", "f3", "Perceel van het tweede bedrijf"),
+  cultivationStep("f1", "nl_265"),
+  cultivationStep("f3", "nl_265"),
+]
+
+/** Counts of an import summary with no items of any kind. */
+const noItems = {
+  fields: 0,
+  cultivations: 0,
+  harvests: 0,
+  fertilizer_applications: 0,
+  soil_analyses: 0,
+  measures: 0,
+}
+
+function exportOf(steps: ImportFarmStep[]) {
+  return { stats: {}, steps, invitationSuggestions: [] }
+}
+
+function runArgs(): ActionFunctionArgs {
+  const url = new URL("/api/portal-import/run", TEST_ORIGIN)
+  return {
+    request: new Request(url, { method: "POST" }),
+    params: {},
+    context: {},
+  } as unknown as ActionFunctionArgs
+}
+
+/** Runs the import route and returns its events. */
+async function runImport(): Promise<PortalImportEvent[]> {
+  const response = await action(runArgs())
+  expect(response.headers.get("Content-Type")).toBe("application/x-ndjson")
+  const text = await response.text()
+  return text
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => JSON.parse(line) as PortalImportEvent)
+}
+
+let user: SeededUser
+const configured = {
+  portal_import: serverConfig.integrations.portal_import,
+  nmi: serverConfig.integrations.nmi,
+}
+
+beforeAll(async () => {
+  serverConfig.integrations.portal_import = { base_url: "http://localhost:8080" }
+  // No soil estimates: they need the NMI API.
+  setNmiApiKey(undefined)
+  user = await seedUserWithFarm("portal")
+})
+
+afterAll(() => {
+  serverConfig.integrations.portal_import = configured.portal_import
+  serverConfig.integrations.nmi = configured.nmi
+})
+
+beforeEach(() => {
+  portal.lookupLegacyFarmOfUser.mockReset()
+  portal.lookupLegacyFarmOfUser.mockResolvedValue(foundFarm)
+  portal.importLegacyFarmOfUser.mockReset()
+  portal.claimLegacyFarmOfUser.mockReset()
+  portal.claimLegacyFarmOfUser.mockResolvedValue({ claim: {}, created: true })
+  signInAs(user.user)
+})
+
+async function farmIdsOfUser() {
+  return (await getFarms(fdm, user.user.id)).map((farm) => farm.b_id_farm)
+}
+
+describe("NMI Portal import route", () => {
+  it("imports the farm of the export, streams its progress and claims it", async () => {
+    portal.importLegacyFarmOfUser.mockResolvedValue(exportOf(exportSteps))
+    const farmsBefore = await farmIdsOfUser()
+
+    const events = await runImport()
+
+    expect(events[0]).toEqual({ type: "export" })
+    const last = events.at(-1)
+    // The summary counts the first farm only, not the field and cultivation of the second
+    expect(last).toEqual({
+      type: "done",
+      b_id_farm: expect.any(String),
+      summary: {
+        imported: { ...noItems, fields: 2, cultivations: 1 },
+        skipped: noItems,
+      },
+    })
+    const b_id_farm = (last as { b_id_farm: string }).b_id_farm
+
+    // Progress over the 5 steps of the first farm, ending at the total
+    const progress = events.filter((e) => e.type === "progress")
+    expect(progress.length).toBeGreaterThan(0)
+    expect(progress.at(-1)).toEqual({ type: "progress", phase: "import", completed: 5, total: 5 })
+
+    // Only the first farm of the export is added, with its own fields
+    const farmsAfter = await farmIdsOfUser()
+    expect(farmsAfter.filter((id) => !farmsBefore.includes(id))).toEqual([b_id_farm])
+    const fields = await getFields(fdm, user.user.id, b_id_farm)
+    expect(fields.map((f) => f.b_name).sort()).toEqual(["Perceel 1", "Perceel 2"])
+
+    expect(portal.lookupLegacyFarmOfUser).toHaveBeenCalledWith(fdm, user.user.id, {
+      signal: expect.any(AbortSignal),
+    })
+    expect(portal.importLegacyFarmOfUser).toHaveBeenCalledWith(fdm, user.user.id, {
+      signal: expect.any(AbortSignal),
+    })
+    expect(portal.claimLegacyFarmOfUser).toHaveBeenCalledWith(fdm, user.user.id, b_id_farm, {
+      signal: expect.any(AbortSignal),
+    })
+  })
+
+  it("still finishes the import when the farm was claimed before", async () => {
+    portal.importLegacyFarmOfUser.mockResolvedValue(exportOf(exportSteps.slice(0, 1)))
+    const { ClaimConflictError } = await import("@nmi-agro/fdm-portal-import")
+    portal.claimLegacyFarmOfUser.mockRejectedValue(new ClaimConflictError())
+
+    const events = await runImport()
+
+    expect(events.at(-1)).toMatchObject({ type: "done", b_id_farm: expect.any(String) })
+  })
+
+  it("refuses a second import while the first one runs", async () => {
+    portal.importLegacyFarmOfUser.mockResolvedValue(exportOf(exportSteps.slice(0, 1)))
+    // The first import waits for the export until the second request has been answered
+    let releaseExport = () => {}
+    portal.importLegacyFarmOfUser.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseExport = () => resolve(exportOf(exportSteps.slice(0, 1)))
+        }),
+    )
+
+    const first = action(runArgs()).then((response) => response.text())
+    await vi.waitFor(() => expect(portal.importLegacyFarmOfUser).toHaveBeenCalledTimes(1))
+
+    const second = await runImport()
+    expect(second.at(-1)).toEqual({
+      type: "error",
+      error: expect.stringContaining("al geïmporteerd"),
+    })
+    expect(portal.importLegacyFarmOfUser).toHaveBeenCalledTimes(1)
+
+    releaseExport()
+    expect(await first).toContain('"type":"done"')
+    // Once finished, the user is no longer held up
+    expect((await runImport()).at(-1)).toMatchObject({ type: "done" })
+  })
+
+  it("reports a failed export without importing anything", async () => {
+    portal.importLegacyFarmOfUser.mockRejectedValue(
+      Object.assign(new Error("Legacy farm not found."), { code: "legacy_farm_not_found" }),
+    )
+    const farmsBefore = await farmIdsOfUser()
+
+    const events = await runImport()
+
+    expect(events).toEqual([
+      { type: "export" },
+      { type: "error", error: "Er is geen bedrijf in NMI Portal gevonden bij uw e-mailadres." },
+    ])
+    expect(await farmIdsOfUser()).toEqual(farmsBefore)
+  })
+
+  it("reports an export without a valid farm", async () => {
+    portal.importLegacyFarmOfUser.mockResolvedValue(
+      exportOf([farmStep("farm1", "Ongeldig bedrijf", "invalid"), fieldStep("farm1", "f1", "P")]),
+    )
+
+    const events = await runImport()
+
+    expect(events).toEqual([
+      { type: "export" },
+      { type: "error", error: "Er is geen bedrijf gevonden om te importeren." },
+    ])
+    expect(portal.claimLegacyFarmOfUser).not.toHaveBeenCalled()
+  })
+
+  it("rolls the whole import back when a step fails", async () => {
+    portal.importLegacyFarmOfUser.mockResolvedValue(
+      exportOf([
+        farmStep("farm1", "Bedrijf met fout"),
+        fieldStep("farm1", "f1", "Perceel 1"),
+        // Validation keeps this field; fdm-core refuses it because it ends before it starts, so
+        // addField fails after the farm was added.
+        {
+          ...fieldStep("farm1", "f2", "Perceel dat eindigt voor het begint"),
+          arguments: {
+            ...fieldStep("farm1", "f2", "").arguments,
+            b_name: "Perceel dat eindigt voor het begint",
+            b_end: "2023-06-01T00:00:00.000+02:00",
+          },
+        } as ImportFarmStep,
+      ]),
+    )
+    const farmsBefore = await farmIdsOfUser()
+
+    const events = await runImport()
+
+    expect(portal.importLegacyFarmOfUser).toHaveBeenCalled()
+    expect(events.at(-1)).toEqual({ type: "error", error: expect.any(String) })
+    expect(await farmIdsOfUser()).toEqual(farmsBefore)
+    expect(portal.claimLegacyFarmOfUser).not.toHaveBeenCalled()
+  })
+
+  it("does not exist when the import is not configured", async () => {
+    serverConfig.integrations.portal_import = undefined
+    try {
+      const { status } = await runRoute(() => action(runArgs()))
+      expect(status).toBe(404)
+    } finally {
+      serverConfig.integrations.portal_import = { base_url: "http://localhost:8080" }
+    }
+    expect(portal.importLegacyFarmOfUser).not.toHaveBeenCalled()
+  })
+
+  it("refuses a request without a session", async () => {
+    signInAs(null)
+
+    const { status } = await runRoute(() => action(runArgs()))
+
+    expect(status).toBe(401)
+    expect(portal.importLegacyFarmOfUser).not.toHaveBeenCalled()
+  })
+})
+
+function lookupArgs(): LoaderFunctionArgs {
+  const url = new URL("/api/portal-import/lookup", TEST_ORIGIN)
+  return { request: new Request(url), params: {}, context: {} } as unknown as LoaderFunctionArgs
+}
+
+describe("NMI Portal lookup route", () => {
+  it("returns only the summary of a farm that can be imported", async () => {
+    const lookup = await lookupLoader(lookupArgs())
+
+    // Without the advisors or anything else of the legacy farm
+    expect(lookup).toEqual({
+      result: "found",
+      farm: {
+        b_name_farm: "Proefbedrijf Import",
+        b_years_farm: [2024],
+        counts: { fields: 2, cultivations: 1, fertilizer_applications: 0, measures: 0 },
+      },
+    })
+  })
+
+  it("returns a failed lookup without its message", async () => {
+    portal.lookupLegacyFarmOfUser.mockRejectedValue(new Error("legacy service down"))
+
+    expect(await lookupLoader(lookupArgs())).toEqual({ result: "error" })
+  })
+
+  it("requires a session", async () => {
+    signInAs(null)
+
+    const { status } = await runRoute(() => lookupLoader(lookupArgs()))
+
+    expect(status).toBe(302)
+    expect(portal.lookupLegacyFarmOfUser).not.toHaveBeenCalled()
+  })
+})

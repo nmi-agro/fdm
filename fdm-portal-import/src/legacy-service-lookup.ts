@@ -80,7 +80,7 @@ export async function lookupLegacyFarmByEmail(email: string, options?: LookupOpt
 async function lookupLegacyFarm(email: string, options: LookupOptions) {
   const response = await legacyExportServiceClient.request(
     endpoint("/lookups"),
-    authorized({
+    await authorized({
       method: "POST",
       headers: {
         "Content-Type": "application/json",

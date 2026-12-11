@@ -67,6 +67,18 @@ export const EXPECTED_STATUS: Record<string, { status: number; reason: string }>
     status: 403,
     reason: "only for admins of a verified organization; the seeded organization is not verified",
   },
+  "/farm/create/:calendar/import-from-portal": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
+  "/farm/create/:calendar/import-from-portal/review": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
+  "/api/portal-import/lookup": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
 }
 
 /**

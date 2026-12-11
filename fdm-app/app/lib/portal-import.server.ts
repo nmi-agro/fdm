@@ -1,0 +1,560 @@
+import { addSoilParameterEstimatesToField } from "@nmi-agro/fdm-calculator"
+import { type FdmType, getFarm, getFields } from "@nmi-agro/fdm-core"
+import * as service from "@nmi-agro/fdm-portal-import"
+import { data } from "react-router"
+import {
+  PORTAL_IMPORT_KINDS,
+  type PortalImportCounts,
+  type PortalImportKind,
+  type PortalImportSummary,
+} from "~/components/blocks/portal-import/run-import"
+import { PORTAL_IMPORT_FLAG } from "~/hooks/use-portal-import-enabled"
+import { getNmiApiKey } from "~/integrations/nmi.server"
+import PostHogClient from "~/posthog.server"
+import { serverConfig } from "./config.server"
+import { handleActionError, handleLoaderError } from "./error"
+
+const TIMEOUT_MS = 30000
+
+/**
+ * Whether the farm import from the NMI Portal is available in this environment.
+ *
+ * @returns True when `LEGACY_SERVICE_BASE_URL` is set.
+ */
+export function isPortalImportConfigured(): boolean {
+  return serverConfig.integrations.portal_import !== undefined
+}
+
+/**
+ * Throws a 404 response when the farm import from the NMI Portal is not configured, so its routes
+ * don't exist in that environment.
+ */
+export function assertPortalImportConfigured() {
+  if (!isPortalImportConfigured()) {
+    throw data("Pagina niet gevonden", { status: 404, statusText: "Not Found" })
+  }
+}
+
+/** Message for a user who may not use the farm import from the NMI Portal. */
+const NOT_ENABLED_MESSAGE = "Het importeren uit NMI Portal is voor uw account nog niet beschikbaar."
+
+/** Message for a user whose farm is being imported right now. */
+export const IN_PROGRESS_MESSAGE =
+  "Uw bedrijf wordt op dit moment al geïmporteerd. U vindt het straks bij uw bedrijven."
+
+/**
+ * Principals whose farm is being imported right now, so a reload or a second tab doesn't import the
+ * farm a second time before the first import has claimed it. Kept in this server process only.
+ */
+const runningImports = new Set<string>()
+
+/**
+ * Marks the import of the user's farm as started, unless one is already running.
+ *
+ * @param principal_id ID of the user.
+ * @returns `false` when an import of this user is already running; then nothing is marked.
+ */
+export function startPortalImport(principal_id: string): boolean {
+  if (runningImports.has(principal_id)) return false
+  runningImports.add(principal_id)
+  return true
+}
+
+/** Marks the import of the user's farm as finished, whether it succeeded or not. */
+export function finishPortalImport(principal_id: string) {
+  runningImports.delete(principal_id)
+}
+
+/**
+ * Whether the PostHog feature flag {@link PORTAL_IMPORT_FLAG} allows the import for the user. Without
+ * PostHog, or when the flag is not set, it is on, like the entry points in the app. When PostHog
+ * throws while evaluating the flag, the error is reported and it is off.
+ *
+ * @param principal_id ID of the user, which is also their PostHog distinct ID.
+ */
+export async function isPortalImportEnabledForUser(principal_id: string): Promise<boolean> {
+  try {
+    return (await PostHogClient()?.isFeatureEnabled(PORTAL_IMPORT_FLAG, principal_id)) ?? true
+  } catch (err) {
+    void handleActionError(err)
+    return false
+  }
+}
+
+/** Dutch messages for the error codes that fdm-portal-import throws. */
+const ERROR_MESSAGES: Record<string, string> = {
+  principal_not_found: "Uw account is niet gevonden.",
+  organization_not_allowed: "Een organisatie kan geen bedrijf uit NMI Portal importeren.",
+  email_not_verified: "Uw e-mailadres is nog niet bevestigd.",
+  legacy_farm_not_found: "Er is geen bedrijf in NMI Portal gevonden bij uw e-mailadres.",
+  invalid_backend_response: "NMI Portal gaf een onverwacht antwoord.",
+  claim_conflict: "Dit bedrijf is al eerder geïmporteerd.",
+  forbidden: "U heeft geen toestemming voor deze actie.",
+  bad_request: "NMI Portal kon het verzoek niet verwerken.",
+  unauthorized: "Er kon geen verbinding met NMI Portal worden gemaakt.",
+  not_found: "NMI Portal kon het bedrijf niet vinden.",
+  method_not_allowed: "NMI Portal kon het verzoek niet verwerken.",
+  too_many_requests: "NMI Portal is op dit moment te druk. Probeer het later opnieuw.",
+}
+
+/** Whether the error, or an error in its cause chain, is a timeout or abort of the request. */
+function isTimeout(err: unknown) {
+  for (let current = err, depth = 0; current instanceof Error && depth < 10; depth++) {
+    if (current.name === "TimeoutError" || current.name === "AbortError") return true
+    current = current.cause
+  }
+  return false
+}
+
+function getErrorMessage(err: unknown) {
+  if (isTimeout(err)) {
+    return "NMI Portal gaf niet op tijd antwoord."
+  }
+  const code = err instanceof Error && "code" in err ? err.code : undefined
+  if (typeof code === "string" && code in ERROR_MESSAGES) {
+    return ERROR_MESSAGES[code]
+  }
+  return "De oorzaak is onbekend."
+}
+
+interface ErrorResult {
+  result: "error"
+  error: string
+}
+/**
+ * Result of looking up the legacy farm of the user.
+ *
+ * - `none`: no legacy farm belongs to the user's email address.
+ * - `already_imported`: the legacy farm was imported before, into `farm` when the user can read it.
+ * - `found`: the legacy farm can be imported.
+ * - `not_enabled`: the import is switched off for this user.
+ * - `in_progress`: the farm of this user is being imported right now.
+ * - `error`: the lookup failed; `error` is a Dutch message.
+ */
+export type AppLookupResult =
+  | {
+      result: "none"
+    }
+  | {
+      result: "already_imported"
+      farm: Awaited<ReturnType<typeof getFarm>> | null
+    }
+  | ({
+      result: "found"
+    } & service.LookupResult)
+  | { result: "not_enabled" }
+  | { result: "in_progress" }
+  | ErrorResult
+export async function lookupLegacyFarmOfUser(
+  fdm: FdmType,
+  principal_id: string,
+): Promise<AppLookupResult> {
+  if (!(await isPortalImportEnabledForUser(principal_id))) {
+    return { result: "not_enabled" }
+  }
+  if (runningImports.has(principal_id)) {
+    return { result: "in_progress" }
+  }
+  try {
+    const result = await service.lookupLegacyFarmOfUser(fdm, principal_id, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+
+    if (result.result === "already_imported") {
+      let farm: Awaited<ReturnType<typeof getFarm>> | null = null
+      try {
+        farm = await getFarm(fdm, principal_id, result.b_id_farm)
+        // oxlint-disable-next-line no-unused-vars we just pretend that we don't know
+      } catch (_ignored) {}
+      return {
+        result: "already_imported",
+        farm: farm,
+      }
+    }
+
+    return result
+  } catch (err) {
+    handleLoaderError(err)
+    return {
+      result: "error",
+      error: getErrorMessage(err),
+    }
+  }
+}
+
+/**
+ * Says why the legacy farm of the user can't be imported, so the import is not started. A farm
+ * that was already imported can't be imported again.
+ *
+ * @param lookup Result of {@link lookupLegacyFarmOfUser}.
+ * @returns A Dutch message, or `undefined` when the farm was found and can be imported.
+ */
+export function getLookupRefusal(lookup: AppLookupResult): string | undefined {
+  switch (lookup.result) {
+    case "found":
+      return undefined
+    case "none":
+      return "Er is geen bedrijf in NMI Portal gevonden bij uw e-mailadres."
+    case "already_imported":
+      return "U heeft uw bedrijf uit NMI Portal al geïmporteerd. Een bedrijf kunt u één keer importeren."
+    case "not_enabled":
+      return NOT_ENABLED_MESSAGE
+    case "in_progress":
+      return IN_PROGRESS_MESSAGE
+    case "error":
+      return lookup.error
+  }
+}
+
+/** The step of the import that adds each kind of farm data the user is told about. */
+const KIND_OF_STEP: Partial<Record<service.ImportFarmStep["functionName"], PortalImportKind>> = {
+  addField: "fields",
+  addCultivation: "cultivations",
+  addHarvest: "harvests",
+  addFertilizerApplicationInKgHa: "fertilizer_applications",
+  addSoilAnalysis: "soil_analyses",
+  addMeasure: "measures",
+}
+
+/**
+ * Counts the farm data that the given import steps add, per kind. NMI soil estimates are not
+ * counted: they are created by the system and not shown as soil analyses.
+ *
+ * @param steps Import steps, whatever their status.
+ * @returns The number of steps per kind.
+ */
+export function countImportItems(steps: service.ImportFarmStep[]): PortalImportCounts {
+  const counts = Object.fromEntries(PORTAL_IMPORT_KINDS.map((kind) => [kind, 0])) as Record<
+    PortalImportKind,
+    number
+  >
+  for (const step of steps) {
+    const kind = KIND_OF_STEP[step.functionName]
+    if (!kind) continue
+    if (step.functionName === "addSoilAnalysis" && step.arguments.a_source === "nl-other-nmi") {
+      continue
+    }
+    counts[kind]++
+  }
+  return counts
+}
+
+/**
+ * Summarizes an import for the user: what was added to the new farm and what was left out.
+ *
+ * Left out is every step of the farm that was not imported: invalid steps, steps whose field or
+ * cultivation was left out, and steps that were skipped while running.
+ *
+ * @param b_id_farm_source Surrogate ID of the imported farm in the export.
+ * @param steps All revalidated steps of the export, including the invalid ones and those of other
+ *   farms.
+ * @param imported Counts of the steps that were imported, from {@link runImportSteps}.
+ */
+export function summarizePortalImport(
+  b_id_farm_source: string,
+  steps: service.ImportFarmStep[],
+  imported: PortalImportCounts,
+): PortalImportSummary {
+  // Seen as valid, the farm keeps all of its own steps, also those that could not be imported.
+  const asValid = steps.map((step) => ({ ...step, status: "valid" })) as service.ImportFarmStep[]
+  const ofFarm = countImportItems(autofixImportFarmSteps(b_id_farm_source, asValid))
+  const skipped = Object.fromEntries(
+    PORTAL_IMPORT_KINDS.map((kind) => [kind, Math.max(0, ofFarm[kind] - imported[kind])]),
+  ) as PortalImportCounts
+  return { imported, skipped }
+}
+
+export type AppImportFarmResponse =
+  | { result: "success"; data: service.ImportFarmResponse }
+  | ErrorResult
+export async function importLegacyFarmOfUser(
+  fdm: FdmType,
+  principal_id: string,
+): Promise<AppImportFarmResponse> {
+  if (!(await isPortalImportEnabledForUser(principal_id))) {
+    return { result: "error", error: NOT_ENABLED_MESSAGE }
+  }
+  try {
+    return {
+      result: "success",
+      data: await service.importLegacyFarmOfUser(fdm, principal_id, {
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      }),
+    }
+  } catch (err) {
+    void handleActionError(err)
+    return {
+      result: "error",
+      error: getErrorMessage(err),
+    }
+  }
+}
+
+export type AppRunImportStepsResponse =
+  | { result: "success"; b_id_farm: string; imported: PortalImportCounts }
+  | ErrorResult
+
+/** Progress of {@link runImportSteps}: the import steps first, then the soil estimates per field. */
+export interface PortalImportProgress {
+  phase: "import" | "estimates"
+  completed: number
+  total: number
+}
+
+/**
+ * Counts the fields that will get NMI BodemSchat estimates: fields without an NMI soil analysis
+ * of their own, and none when there is no NMI API key.
+ */
+function countFieldsNeedingEstimates(steps: service.ImportFarmStep[], hasApiKey: boolean) {
+  if (!hasApiKey) return 0
+  const fieldsWithEstimates = new Set<string>()
+  for (const step of steps) {
+    if (
+      step.status !== "invalid" &&
+      step.functionName === "addSoilAnalysis" &&
+      step.arguments.a_source === "nl-other-nmi" &&
+      step.arguments.b_id_source
+    ) {
+      fieldsWithEstimates.add(step.arguments.b_id_source)
+    }
+  }
+  return steps.filter(
+    (step) =>
+      step.status !== "invalid" &&
+      step.functionName === "addField" &&
+      !fieldsWithEstimates.has(step.arguments.b_id_source),
+  ).length
+}
+
+/**
+ * Records at the NMI Portal that the user's legacy farm was imported into the given farm, so it is
+ * not offered for import again. The import is already committed then, so a failure is reported
+ * but not thrown.
+ */
+async function claimImportedFarm(fdm: FdmType, principal_id: string, b_id_farm: string) {
+  try {
+    await service.claimLegacyFarmOfUser(fdm, principal_id, b_id_farm, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+  } catch (err) {
+    // Two imports that started before either was claimed: the first farm keeps the claim.
+    if (err instanceof service.ClaimConflictError) return
+    void handleActionError(err)
+  }
+}
+
+/**
+ * Runs the imported steps.
+ *
+ * After the import, the legacy farm is claimed for the new farm, so it is not offered again.
+ * NMI BodemSchat estimates are added to the fields without an NMI soil analysis. Each can
+ * fail; the other fields still get their estimates then.
+ *
+ * @param fdm FDM instance to add the farm to.
+ * @param principal_id ID of the principal importing this farm.
+ * @param steps Steps to import the farm, as returned from the NMI Portal farm export service.
+ * @param onProgress Optional. Called after each import step and each field's soil estimate, with
+ *   one total for both phases.
+ * @returns On success, result "success", the b_id_farm and the number of imported items per kind
+ *   (see {@link countImportItems}). Result "error" and the error message on failure.
+ */
+export async function runImportSteps(
+  fdm: FdmType,
+  principal_id: string,
+  steps: service.ImportFarmStep[],
+  onProgress?: (progress: PortalImportProgress) => void,
+): Promise<AppRunImportStepsResponse> {
+  try {
+    const nmiApiKey = getNmiApiKey()
+    const expectedEstimates = countFieldsNeedingEstimates(steps, Boolean(nmiApiKey))
+
+    const analysis = await service.runImportSteps(
+      fdm,
+      principal_id,
+      steps,
+      ({ completed, total }) =>
+        onProgress?.({ phase: "import", completed, total: total + expectedEstimates }),
+    )
+    const importTotal = analysis.results.filter((r) => r.reason !== "invalid").length
+    const imported = countImportItems(
+      analysis.results.filter((r) => r.outcome === "imported").map((r) => steps[r.index]),
+    )
+
+    await claimImportedFarm(fdm, principal_id, analysis.b_id_farms[0])
+
+    const fieldSourceIdToIdMap = new Map<string, string>()
+    for (const result of analysis.results) {
+      if (result.functionName === "addField" && result.outcome === "imported") {
+        fieldSourceIdToIdMap.set(
+          (steps[result.index].arguments as any).b_id_source,
+          result.resource_id as string,
+        )
+      }
+    }
+
+    type ImportSoilAnalysisStep = service.ImportFarmStep & { functionName: "addSoilAnalysis" }
+    const fieldsWithEstimates = analysis.results
+      .filter((r) => {
+        if (r.functionName !== "addSoilAnalysis" || r.outcome !== "imported") return false
+
+        const step = steps[r.index] as ImportSoilAnalysisStep
+
+        return (
+          step.arguments.a_source === "nl-other-nmi" &&
+          fieldSourceIdToIdMap.get(step.arguments.b_id_source ?? "")
+        )
+      })
+      .map(
+        (r) =>
+          fieldSourceIdToIdMap.get(
+            (steps[r.index] as ImportSoilAnalysisStep).arguments.b_id_source as string,
+          ) as string,
+      )
+
+    const fieldsWithEstimatesSet = new Set(fieldsWithEstimates)
+
+    const fieldStepsRequiringSoilEstimates = analysis.results.filter(
+      (s) =>
+        s.functionName === "addField" &&
+        s.outcome === "imported" &&
+        s.resource_id &&
+        !fieldsWithEstimatesSet.has(s.resource_id),
+    )
+
+    if (nmiApiKey && fieldStepsRequiringSoilEstimates.length > 0) {
+      // Fields skipped during the import need no estimate, so the total can be lower than expected.
+      const total = importTotal + fieldStepsRequiringSoilEstimates.length
+      let completed = importTotal
+      const reportEstimate = () => {
+        completed++
+        onProgress?.({ phase: "estimates", completed, total })
+      }
+
+      // The import is committed: when the fields can't be read, the estimates are skipped but the
+      // import still succeeds.
+      let fields: Map<string, Awaited<ReturnType<typeof getFields>>[number]>
+      try {
+        fields = new Map(
+          (await getFields(fdm, principal_id, analysis.b_id_farms[0])).map((f) => [f.b_id, f]),
+        )
+      } catch (err) {
+        void handleActionError(err)
+        return { result: "success", b_id_farm: analysis.b_id_farms[0], imported }
+      }
+
+      const batchSize = 50
+      for (
+        let batchStart = 0;
+        batchStart < fieldStepsRequiringSoilEstimates.length;
+        batchStart += batchSize
+      ) {
+        const batch = fieldStepsRequiringSoilEstimates.slice(batchStart, batchStart + batchSize)
+        const batchResults = await Promise.allSettled(
+          batch.map(async (fieldStep) => {
+            try {
+              const field = fields.get(fieldStep.resource_id as string)
+              if (!field || field.b_geometry === null) return
+              await addSoilParameterEstimatesToField(
+                fdm,
+                principal_id,
+                field.b_id,
+                field.b_geometry,
+                nmiApiKey,
+              )
+            } catch (err) {
+              void handleActionError(err)
+            } finally {
+              reportEstimate()
+            }
+          }),
+        )
+
+        for (const result of batchResults) {
+          if (result.status === "rejected") {
+            void handleActionError(result.reason)
+          }
+        }
+      }
+    }
+
+    return {
+      result: "success",
+      b_id_farm: analysis.b_id_farms[0],
+      imported,
+    }
+  } catch (err) {
+    void handleActionError(err)
+    return {
+      result: "error",
+      error: getErrorMessage(err),
+    }
+  }
+}
+
+/**
+ * Takes only the steps of the given farm that can run, so fdm-portal-import runs the farm without
+ * the other farms of the export.
+ *
+ * Invalid steps are dropped, and so are the steps of another farm and the steps whose field,
+ * cultivation or herd is not kept, or comes after them in the steps. The animals that join or leave
+ * a herd stay with their herd. The catalogue steps are
+ * kept: they belong to no farm.
+ *
+ * @param b_id_farm_source surrogate ID of the farm whose steps to return.
+ * @param steps all import steps. It might contain steps for multiple farms.
+ * @returns the steps to run, in their original order.
+ */
+export function autofixImportFarmSteps(
+  b_id_farm_source: string,
+  steps: service.ImportFarmResponse["steps"],
+) {
+  const knownFieldIds = new Set<string>()
+  const knownCultivationIds = new Set<string>()
+  const knownHerdIds = new Set<string>()
+  const isKnown = (ids: Set<string>, id: string | null) => id !== null && ids.has(id)
+
+  const keep = (step: service.ImportFarmStep): boolean => {
+    if (step.status === "invalid") return false
+    switch (step.functionName) {
+      case "addFarm":
+      case "addDerogation":
+        return step.arguments.b_id_farm_source === b_id_farm_source
+      case "enableFertilizerCatalogue":
+      case "enableCultivationCatalogue":
+      case "enableMeasureCatalogue":
+      case "enableAnimalCategoryCatalogue":
+        return true
+      case "addField":
+        if (step.arguments.b_id_farm_source !== b_id_farm_source) return false
+        knownFieldIds.add(step.arguments.b_id_source)
+        return true
+      case "addHerd":
+        if (step.arguments.b_id_farm_source !== b_id_farm_source) return false
+        knownHerdIds.add(step.arguments.l_id_herd_source)
+        return true
+      case "addAnimalsToHerd":
+      case "removeAnimalsFromHerd":
+        return isKnown(knownHerdIds, step.arguments.l_id_herd_source)
+      case "addCultivation":
+        if (!isKnown(knownFieldIds, step.arguments.b_id_source)) return false
+        knownCultivationIds.add(step.arguments.b_lu_id_source)
+        return true
+      case "addFertilizerApplicationInKgHa":
+      case "addMeasure":
+      case "addSoilAnalysis":
+        return isKnown(knownFieldIds, step.arguments.b_id_source)
+      case "addHarvest":
+        return isKnown(knownCultivationIds, step.arguments.b_lu_id_source)
+      case "addGrazing":
+        return (
+          isKnown(knownHerdIds, step.arguments.l_id_herd_source) &&
+          isKnown(knownFieldIds, step.arguments.b_id_source)
+        )
+    }
+    // Every step type returns above; tsc reports a step type that is not handled here.
+    const unhandled: never = step
+    return unhandled
+  }
+
+  return steps.filter(keep)
+}

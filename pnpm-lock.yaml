@@ -1324,6 +1324,9 @@ importers:
       '@types/geojson':
         specifier: ^7946.0.16
         version: 7946.0.16
+      google-auth-library:
+        specifier: ^11.3.4
+        version: 11.4.0(supports-color@8.1.1)
       proj4:
         specifier: ^2.23.0
         version: 2.23.0(geotiff@3.0.5)

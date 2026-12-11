@@ -30,6 +30,9 @@ import {
 } from "~/lib/upload-utils.server"
 import type { Route } from "./+types/support.new"
 
+/** Upper bound for a message pre-filled through the `body` search parameter. */
+const MAX_INITIAL_BODY_LENGTH = 2000
+
 // Meta
 export const meta: Route.MetaFunction = () => {
   return [
@@ -64,7 +67,7 @@ export async function loader({ request, url }: Route.LoaderArgs) {
       farmOptions: farmOptions,
       initial_context_farm_id: url.searchParams.get("context_farm_id"),
       // A prefilled message, for example from "Verificatie aanvragen"; the user can still change it
-      initial_body: url.searchParams.get("message")?.slice(0, 2000) ?? null,
+      initial_body: url.searchParams.get("message")?.slice(0, MAX_INITIAL_BODY_LENGTH) ?? null,
     }
   } catch (err) {
     throw handleLoaderError(err)

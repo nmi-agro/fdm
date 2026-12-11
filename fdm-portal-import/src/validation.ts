@@ -1,8 +1,8 @@
 import {
   type FdmType,
-  fdmSchema,
   getAnimalCategoriesFromCatalogues,
   getCultivationsFromCatalogues,
+  getFertilizersFromPublicCatalogues,
   getDefaultsForHarvestParameters,
   getMeasuresFromCatalogue,
   P_APP_AMOUNT_MAX,
@@ -30,7 +30,12 @@ export async function parseResponseBody<T>(schema: z.ZodType<T>, response: Respo
   try {
     parsedBody = await response.json()
   } catch (err) {
-    throw new InvalidBackendResponseError(undefined, { cause: err })
+    if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+      // This can happen if the body had started arriving and then the request was aborted.
+      throw err
+    }
+    // No cause: the parser error can quote part of the response body.
+    throw new InvalidBackendResponseError()
   }
 
   const body = schema.safeParse(parsedBody)
@@ -207,6 +212,12 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
       case "addFarm":
         farms.set(step.arguments.b_id_farm_source, step.status)
         break
+      case "addDerogation": {
+        // Like a field, a derogation has no nullable farm id, so it only becomes invalid.
+        const warning = check(step, farms, step.arguments.b_id_farm_source, "farm")
+        if (warning) next = withIssue(step, "invalid", warning)
+        break
+      }
       case "addField": {
         const warning = check(step, farms, step.arguments.b_id_farm_source, "farm")
         if (warning) next = withIssue(step, "invalid", warning)
@@ -692,30 +703,6 @@ export function validateImportedSoilAnalyses(steps: ImportFarmStep[]): ImportFar
   })
 }
 
-/** Fertilizer catalogue that the import enables on the new farm. */
-const IMPORT_FERTILIZER_CATALOGUE = "baat"
-
-/**
- * Reads the fertilizers of the catalogue that the import enables on the new farm, with only the
- * fields that {@link validateImportedFertilizerApplications} needs. The getters of fdm-core only
- * return catalogues that are enabled on an existing farm of the principal, and the farm of the
- * import doesn't exist yet.
- */
-async function getImportFertilizerCatalogue(
-  fdm: FdmType,
-): Promise<ImportCatalogues["fertilizers"]> {
-  const { fertilizersCatalogue } = fdmSchema
-  const rows = await fdm
-    .select({
-      p_id_catalogue: fertilizersCatalogue.p_id_catalogue,
-      p_source: fertilizersCatalogue.p_source,
-    })
-    .from(fertilizersCatalogue)
-  return rows
-    .filter((row) => row.p_source === IMPORT_FERTILIZER_CATALOGUE)
-    .map(({ p_id_catalogue }) => ({ p_id_catalogue }))
-}
-
 /**
  * Validates the steps of an export against the FDM catalogues, and the links between the steps.
  * Nothing is thrown for invalid data: the steps are marked `invalid` or `corrected`, with a
@@ -724,8 +711,7 @@ async function getImportFertilizerCatalogue(
  * default of its cultivation in the `brp` catalogue (see {@link fillImportedHarvestDefaults}).
  *
  * The fertilizers are checked against the whole `baat` catalogue, which the import enables on the
- * new farm, also when the principal has no farm with that catalogue yet. Only the fields that the
- * check needs are read from it.
+ * new farm, also when the principal has no farm with that catalogue yet.
  *
  * @param fdm - The FDM instance providing the connection to the database. The instance can be created with
  * {@link createFdmServer} of fdm-core.
@@ -746,7 +732,8 @@ export async function revalidateImportSteps(
 
     const [cultivations, fertilizers, measures, animalCategories] = await Promise.all([
       getCultivationsFromCatalogues(fdm, ["brp"]),
-      getImportFertilizerCatalogue(fdm),
+      // The import enables this catalogue on the new farm, which doesn't exist yet.
+      getFertilizersFromPublicCatalogues(fdm, ["baat"]),
       getMeasuresFromCatalogue(fdm),
       getAnimalCategoriesFromCatalogues(fdm, ["rvo"]),
     ])
