@@ -114,6 +114,16 @@ const exportSteps = [
   cultivationStep("f3", "nl_265"),
 ]
 
+/** Counts of an import summary with no items of any kind. */
+const noItems = {
+  fields: 0,
+  cultivations: 0,
+  harvests: 0,
+  fertilizer_applications: 0,
+  soil_analyses: 0,
+  measures: 0,
+}
+
 function exportOf(steps: ImportFarmStep[]) {
   return { stats: {}, steps, invitationSuggestions: [] }
 }
@@ -178,13 +188,21 @@ describe("NMI Portal import route", () => {
 
     expect(events[0]).toEqual({ type: "export" })
     const last = events.at(-1)
-    expect(last).toEqual({ type: "done", b_id_farm: expect.any(String) })
+    // The summary counts the first farm only, not the field and cultivation of the second
+    expect(last).toEqual({
+      type: "done",
+      b_id_farm: expect.any(String),
+      summary: {
+        imported: { ...noItems, fields: 2, cultivations: 1 },
+        skipped: noItems,
+      },
+    })
     const b_id_farm = (last as { b_id_farm: string }).b_id_farm
 
     // Progress over the 5 steps of the first farm, ending at the total
     const progress = events.filter((e) => e.type === "progress")
     expect(progress.length).toBeGreaterThan(0)
-    expect(progress.at(-1)).toEqual({ type: "progress", completed: 5, total: 5 })
+    expect(progress.at(-1)).toEqual({ type: "progress", phase: "import", completed: 5, total: 5 })
 
     // Only the first farm of the export is added, with its own fields
     const farmsAfter = await farmIdsOfUser()
@@ -210,7 +228,34 @@ describe("NMI Portal import route", () => {
 
     const events = await runImport()
 
-    expect(events.at(-1)).toEqual({ type: "done", b_id_farm: expect.any(String) })
+    expect(events.at(-1)).toMatchObject({ type: "done", b_id_farm: expect.any(String) })
+  })
+
+  it("refuses a second import while the first one runs", async () => {
+    portal.importLegacyFarmOfUser.mockResolvedValue(exportOf(exportSteps.slice(0, 1)))
+    // The first import waits for the export until the second request has been answered
+    let releaseExport = () => {}
+    portal.importLegacyFarmOfUser.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseExport = () => resolve(exportOf(exportSteps.slice(0, 1)))
+        }),
+    )
+
+    const first = action(runArgs()).then((response) => response.text())
+    await vi.waitFor(() => expect(portal.importLegacyFarmOfUser).toHaveBeenCalledTimes(1))
+
+    const second = await runImport()
+    expect(second.at(-1)).toEqual({
+      type: "error",
+      error: expect.stringContaining("al geïmporteerd"),
+    })
+    expect(portal.importLegacyFarmOfUser).toHaveBeenCalledTimes(1)
+
+    releaseExport()
+    expect(await first).toContain('"type":"done"')
+    // Once finished, the user is no longer held up
+    expect((await runImport()).at(-1)).toMatchObject({ type: "done" })
   })
 
   it("reports a failed export without importing anything", async () => {

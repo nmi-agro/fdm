@@ -1,15 +1,13 @@
 import { ArrowRight, Import, X } from "lucide-react"
 import { useSyncExternalStore } from "react"
 import { Link } from "react-router"
+import { portalImportPath } from "~/components/blocks/portal-import/paths"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { usePortalImportEnabled } from "~/hooks/use-portal-import-enabled"
 import { useCalendarStore } from "~/store/calendar"
 import { usePortalImportSeenStore } from "~/store/portal-import-seen"
 
 const { persist } = usePortalImportSeenStore
-
-/** Calendar year for the import when the user looks at all years. */
-const CURRENT_YEAR = String(new Date().getFullYear())
 
 /** Whether the persisted state has been read from localStorage; never on the server. */
 function useHasHydrated() {
@@ -21,7 +19,7 @@ function useHasHydrated() {
 }
 
 /**
- * Sidebar notice that announces the farm import from NMI Portal, with a link to the changelog.
+ * Sidebar notice that announces the farm import from NMI Portal, with a link to the import.
  *
  * It shows until the user closes it, follows its link or opens the import page (see
  * {@link usePortalImportSeenStore}). It is not shown when the import is not available in this
@@ -39,9 +37,7 @@ export function PortalImportAnnouncement({
   const hasHydrated = useHasHydrated()
   const seen = usePortalImportSeenStore((state) => state.seen)
   const markAsSeen = usePortalImportSeenStore((state) => state.markAsSeen)
-  // The import starts in the calendar year the user is looking at, or this year for all years.
-  const selectedCalendar = useCalendarStore((state) => state.calendar)
-  const calendar = /^\d{4}$/.test(selectedCalendar) ? selectedCalendar : CURRENT_YEAR
+  const calendar = useCalendarStore((state) => state.calendar)
 
   if (!isEnabled || !hasHydrated || seen) {
     return null
@@ -68,7 +64,7 @@ export function PortalImportAnnouncement({
         <p>Had u een bedrijf in NMI Portal? Dan kunt u het nu in één keer overnemen.</p>
         {/* Opening the import page marks the announcement as seen. */}
         <Link
-          to={`/farm/create/${calendar}/import-from-portal`}
+          to={portalImportPath(calendar)}
           onClick={markAsSeen}
           className="text-foreground focus-visible:ring-sidebar-ring mt-2 inline-flex items-center gap-1 rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2"
         >

@@ -1,8 +1,10 @@
 import { useEffect } from "react"
-import { data, redirect, useLoaderData } from "react-router"
+import { data, type MetaFunction, redirect, useLoaderData } from "react-router"
 import z from "zod"
-import { FarmTitle } from "~/components/blocks/farm/farm-title"
+import type { HelpHandle } from "~/lib/manual/help-targets"
 import { LookupResult } from "~/components/blocks/portal-import/lookup-result"
+import { PortalImportPage } from "~/components/blocks/portal-import/page"
+import { portalImportPath } from "~/components/blocks/portal-import/paths"
 import { getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleActionError, handleLoaderError } from "~/lib/error"
@@ -15,9 +17,25 @@ import { assertPortalImportConfigured, lookupLegacyFarmOfUser } from "~/lib/port
 import { usePortalImportSeenStore } from "~/store/portal-import-seen"
 import { Route } from "./+types/farm.create.$calendar.import-from-portal._index"
 
+export const handle: HelpHandle = { help: "nmi-portal" }
+
+export const meta: MetaFunction = () => {
+  return [
+    { title: `Importeren uit NMI Portal | ${clientConfig.name}` },
+    {
+      name: "description",
+      content: "Importeer uw bedrijf uit NMI Portal, met percelen, gewassen en bemestingen.",
+    },
+  ]
+}
+
 const IntentSchema = z.enum(PORTAL_IMPORT_SUPPORT_INTENTS)
 
 export async function loader({ params, request }: Route.LoaderArgs) {
+  // The new farm starts in a year, so "all" years falls back to this year.
+  if (!/^\d{4}$/.test(params.calendar)) {
+    throw redirect(portalImportPath(params.calendar))
+  }
   try {
     assertPortalImportConfigured()
     const session = await getSession(request)
@@ -26,6 +44,9 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 
     return {
       calendar: params.calendar,
+      email: session.user.email,
+      // A new key for every lookup, so "Opnieuw zoeken" shows the search again.
+      lookedUpAt: Date.now(),
       result: resultPromise,
     }
   } catch (err) {
@@ -59,7 +80,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function ImportFromPortalLookupPage() {
-  const loaderData = useLoaderData<typeof loader>()
+  const { calendar, email, lookedUpAt, result } = useLoaderData<typeof loader>()
   const markAnnouncementAsSeen = usePortalImportSeenStore((state) => state.markAsSeen)
 
   // The user found the import, so the sidebar no longer needs to announce it.
@@ -68,15 +89,8 @@ export default function ImportFromPortalLookupPage() {
   }, [markAnnouncementAsSeen])
 
   return (
-    <>
-      <FarmTitle
-        title="Importeer uit NMI Portal"
-        description={`NMI Portal is niet meer beschikbaar sinds 2027. U kunt hier uw bedrijf vanuit importeren naar ${clientConfig.name}.`}
-      />
-      <LookupResult
-        calendar={loaderData?.calendar ?? "2027"}
-        result={loaderData?.result ?? Promise.resolve({ result: "none" })}
-      />
-    </>
+    <PortalImportPage>
+      <LookupResult key={lookedUpAt} calendar={calendar} email={email} result={result} />
+    </PortalImportPage>
   )
 }

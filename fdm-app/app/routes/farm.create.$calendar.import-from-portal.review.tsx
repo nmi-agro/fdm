@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from "react"
-import { NavLink, useBeforeUnload, useBlocker, useNavigate, useParams } from "react-router"
-import { FarmTitle } from "~/components/blocks/farm/farm-title"
+import {
+  type MetaFunction,
+  Navigate,
+  NavLink,
+  useBeforeUnload,
+  useBlocker,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router"
+import type { HelpHandle } from "~/lib/manual/help-targets"
+import { PortalImportPage } from "~/components/blocks/portal-import/page"
 import { runPortalImport } from "~/components/blocks/portal-import/run-import"
 import {
   AlertDialog,
@@ -31,7 +41,17 @@ import {
   getLookupRefusal,
   lookupLegacyFarmOfUser,
 } from "~/lib/portal-import.server"
+import { usePortalImportSummaryStore } from "~/store/portal-import-summary"
 import type { Route } from "./+types/farm.create.$calendar.import-from-portal.review"
+
+export const handle: HelpHandle = { help: "nmi-portal" }
+
+export const meta: MetaFunction = () => {
+  return [
+    { title: `Bedrijf importeren uit NMI Portal | ${clientConfig.name}` },
+    { name: "description", content: "Uw bedrijf wordt geïmporteerd uit NMI Portal." },
+  ]
+}
 
 /**
  * Looks the legacy farm up again before the import starts, so a farm that was already imported,
@@ -50,7 +70,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 type ImportState =
   | { status: "export" }
-  | { status: "running"; completed: number; total: number }
+  | { status: "running"; phase: "import" | "estimates"; completed: number; total: number }
   | { status: "error"; error: string }
 
 /** Text for screen readers: only the phase and every quarter, not every percent. */
@@ -61,10 +81,35 @@ function announcement(state: ImportState, percentage: number | null) {
   return `Importeren: ${Math.floor(percentage / 25) * 25}% klaar.`
 }
 
+/** Heading of the progress, per phase. */
+function progressTitle(state: ImportState) {
+  if (state.status === "running" && state.phase === "estimates") {
+    return "Bodemgegevens per perceel schatten…"
+  }
+  if (state.status === "running") return "Bedrijf importeren…"
+  return "Bedrijf ophalen uit NMI Portal…"
+}
+
+/**
+ * Progress page of the import. The import starts only when the user opened this page with the
+ * import button of the lookup page; opened in another way, such as from the history or a bookmark,
+ * the page goes back to the lookup page.
+ */
 export default function PortalImportProgressPage({ loaderData }: Route.ComponentProps) {
-  const { refusal } = loaderData
+  const location = useLocation()
+  const { calendar } = useParams()
+  const startedByUser = (location.state as { startImport?: boolean } | null)?.startImport === true
+
+  if (!startedByUser && loaderData.refusal === null) {
+    return <Navigate to={`/farm/create/${calendar}/import-from-portal`} replace />
+  }
+  return <PortalImportProgress refusal={loaderData.refusal} />
+}
+
+function PortalImportProgress({ refusal }: { refusal: string | null }) {
   const { calendar } = useParams()
   const navigate = useNavigate()
+  const setSummary = usePortalImportSummaryStore((state) => state.setSummary)
   // When the farm can't be imported, the import is never started.
   const [state, setState] = useState<ImportState>(
     refusal === null ? { status: "export" } : { status: "error", error: refusal },
@@ -74,7 +119,6 @@ export default function PortalImportProgressPage({ loaderData }: Route.Component
   const finished = useRef(false)
   const active = state.status !== "error"
 
-  // Reloading this page would start the import again and add the farm twice.
   useBeforeUnload(
     (event) => {
       if (active && !finished.current) event.preventDefault()
@@ -102,15 +146,22 @@ export default function PortalImportProgressPage({ loaderData }: Route.Component
       if (event.type === "export") {
         setState({ status: "export" })
       } else if (event.type === "progress") {
-        setState({ status: "running", completed: event.completed, total: event.total })
+        setState({
+          status: "running",
+          phase: event.phase,
+          completed: event.completed,
+          total: event.total,
+        })
       } else if (event.type === "error") {
         setState({ status: "error", error: event.error })
       } else {
         finished.current = true
+        // Shown on the field pages of the new farm until the user closes it.
+        setSummary(event.b_id_farm, event.summary)
         void navigate(`/farm/create/${event.b_id_farm}/${calendar}/fields`, { replace: true })
       }
     })
-  }, [calendar, navigate, refusal])
+  }, [calendar, navigate, refusal, setSummary])
 
   const percentage =
     state.status === "running" && state.total > 0
@@ -118,11 +169,7 @@ export default function PortalImportProgressPage({ loaderData }: Route.Component
       : null
 
   return (
-    <>
-      <FarmTitle
-        title="Importeer uit NMI Portal"
-        description={`NMI Portal is niet meer beschikbaar sinds 2027. U kunt hier uw bedrijf vanuit importeren naar ${clientConfig.name}.`}
-      />
+    <PortalImportPage>
       <p className="sr-only" aria-live="polite">
         {announcement(state, percentage)}
       </p>
@@ -131,9 +178,11 @@ export default function PortalImportProgressPage({ loaderData }: Route.Component
         <Empty>
           <EmptyHeader>
             <EmptyTitle>
-              {refusal === null
-                ? "Het importeren is niet gelukt"
-                : "Dit bedrijf kan niet worden geïmporteerd"}
+              <h3>
+                {refusal === null
+                  ? "Het importeren is niet gelukt"
+                  : "Het importeren is niet gestart"}
+              </h3>
             </EmptyTitle>
             <EmptyDescription role="alert">{state.error}</EmptyDescription>
           </EmptyHeader>
@@ -150,8 +199,12 @@ export default function PortalImportProgressPage({ loaderData }: Route.Component
         <Empty>
           <EmptyHeader>
             <EmptyTitle className="flex items-center gap-2">
-              <Spinner aria-hidden="true" className="motion-reduce:animate-none" />
-              {percentage === null ? "Bedrijf ophalen uit NMI Portal…" : "Bedrijf importeren…"}
+              <Spinner
+                aria-hidden="true"
+                role="presentation"
+                className="motion-reduce:animate-none"
+              />
+              <h3 key={progressTitle(state)}>{progressTitle(state)}</h3>
             </EmptyTitle>
             <EmptyDescription>
               Bij een groot bedrijf kan dit enkele minuten duren. Houd deze pagina open tot het
@@ -177,8 +230,7 @@ export default function PortalImportProgressPage({ loaderData }: Route.Component
             <AlertDialogTitle>Het importeren is nog bezig</AlertDialogTitle>
             <AlertDialogDescription>
               Als u deze pagina verlaat, gaat het importeren door, maar ziet u niet wanneer het
-              klaar is. Open deze pagina daarna niet opnieuw: dan wordt het bedrijf nog een keer
-              geïmporteerd. U vindt het bedrijf later bij uw bedrijven.
+              klaar is. U vindt het bedrijf daarna bij uw bedrijven.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -194,6 +246,6 @@ export default function PortalImportProgressPage({ loaderData }: Route.Component
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </PortalImportPage>
   )
 }

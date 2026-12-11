@@ -35,6 +35,7 @@ import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
 import { OrganizationCard } from "~/components/blocks/organization/organization-card"
 import { PendingOrganizationInvitationCard } from "~/components/blocks/organization/pending-organization-invitation"
+import { portalImportPath } from "~/components/blocks/portal-import/paths"
 import { PageContainer } from "~/components/custom/page-container"
 import { buttonVariants } from "~/components/ui/button"
 import {
@@ -326,7 +327,7 @@ function PortalImportNote({ calendar }: { calendar: string }) {
         </div>
       </div>
       <NavLink
-        to={`/farm/create/${calendar}/import-from-portal`}
+        to={portalImportPath(calendar)}
         className={buttonVariants({ variant: "outline", className: "shrink-0" })}
       >
         Importeer uit NMI Portal

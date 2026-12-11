@@ -36,6 +36,7 @@ import {
 } from "~/components/blocks/farm/kvk-lookup"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarmCreate } from "~/components/blocks/header/create-farm"
+import { portalImportPath } from "~/components/blocks/portal-import/paths"
 import { DatePicker } from "~/components/custom/date-picker-v2"
 import { PageContainer } from "~/components/custom/page-container"
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -710,7 +711,7 @@ export default function AddFarmPage() {
                   </p>
                 </div>
                 <NavLink
-                  to={`/farm/create/${selectedYear ?? year}/import-from-portal`}
+                  to={portalImportPath(String(selectedYear ?? year))}
                   className={buttonVariants({ variant: "outline", className: "w-full" })}
                 >
                   Importeer uit NMI Portal

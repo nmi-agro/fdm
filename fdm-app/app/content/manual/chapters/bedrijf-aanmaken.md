@@ -3,7 +3,7 @@ title: Een bedrijf aanmaken
 description: Zet stap voor stap een bedrijf op, haal je percelen op via RVO en eHerkenning, een shapefile of de kaart, en upload je bodemanalyses.
 section: Aan de slag
 order: 3
-updated: 2026-12-08
+updated: 2026-12-11
 inApp:
   - Mijn bedrijven
   - Nieuw bedrijf
@@ -18,6 +18,7 @@ watch:
   - fdm-app/app/components/blocks/rvo/**
   - fdm-app/app/components/blocks/fields-new/**
   - fdm-app/app/components/blocks/mijnpercelen/**
+  - fdm-app/app/components/blocks/portal-import/**
   - fdm-core/src/field.ts
 keywords:
   - bedrijf aanmaken
@@ -49,15 +50,15 @@ Heb je labrapporten van je bodemanalyses als PDF? Houd die ook bij de hand: in s
 
 ## Je bedrijf importeren uit NMI Portal {#nmi-portal}
 
-Werkte je al met NMI Portal? Dan hoef je je bedrijf niet opnieuw in te voeren. Klik op **Importeer uit NMI Portal**: op **Mijn bedrijven** als je nog geen bedrijven hebt, of rechts op de pagina van **Nieuw bedrijf**. Zie je de knop niet, dan is importeren uit NMI Portal hier niet beschikbaar.
+Werkte je al met NMI Portal? Dan hoef je je bedrijf niet opnieuw in te voeren. Klik op **Importeer uit NMI Portal**: op **Mijn bedrijven** als je nog geen bedrijven hebt, of rechts op de pagina die opent na **Nieuw bedrijf**. Zie je de knop niet, dan is importeren uit NMI Portal hier niet beschikbaar.
 
-1. {{appName}} zoekt het bedrijf dat in NMI Portal bij je e-mailadres hoort. Je ziet de naam van het bedrijf en hoeveel percelen het heeft.
-2. Klik op **Doorgaan met importeren**. {{appName}} neemt je percelen, gewassen, oogsten, bemestingen, maatregelen en bodemanalyses over. Bij een groot bedrijf duurt dat enkele minuten; houd de pagina open tot het klaar is.
-3. Daarna kom je bij de percelen van je nieuwe bedrijf. Controleer ze zoals in [stap 3](#percelen-controleren).
+1. {{appName}} zoekt het bedrijf dat in NMI Portal bij je e-mailadres hoort. Je ziet de naam van het bedrijf, de jaren en hoeveel percelen, gewassen, bemestingen en maatregelen het heeft. NMI Portal bewaart een perceel per jaar apart. Bij het importeren worden die jaren samengevoegd tot één perceel, dus je nieuwe bedrijf kan minder percelen hebben.
+2. Klik op **Bedrijf importeren**. {{appName}} maakt een nieuw bedrijf aan en neemt je percelen, gewassen, oogsten, bemestingen, maatregelen en bodemanalyses over. Bij een groot bedrijf duurt dat enkele minuten; houd de pagina open tot het klaar is. Ga je toch weg, dan gaat het importeren door en vind je het bedrijf daarna bij **Mijn bedrijven**.
+3. Daarna kom je bij de percelen van je nieuwe bedrijf. Bovenaan zie je wat er is overgenomen en wat niet. Controleer je percelen zoals in [stap 3](#percelen-controleren).
 
-Gegevens die {{appName}} niet kan overnemen, worden overgeslagen, bijvoorbeeld een bemesting met een meststof die {{appName}} niet kent. Je krijgt daar na het importeren geen melding van. Kijk je percelen, gewassen, oogsten en bemestingen daarom na en vul aan wat ontbreekt.
+Gegevens die {{appName}} niet kan overnemen, worden overgeslagen, bijvoorbeeld een bemesting met een meststof die {{appName}} niet kent. Na het importeren zie je per soort hoeveel er is overgeslagen; vul aan wat ontbreekt. Adviseurs die in NMI Portal aan je bedrijf gekoppeld waren, krijgen geen toegang. Wil je het bedrijf met hen delen, doe dat dan in de laatste stap van de wizard.
 
-Een bedrijf kun je één keer importeren. Vindt {{appName}} geen bedrijf bij je e-mailadres, of heb je het al geïmporteerd? Log dan in met het e-mailadres dat je in NMI Portal gebruikte, of klik op **Naar ondersteuning**: het bericht aan de helpdesk staat dan al klaar.
+Een bedrijf kun je één keer importeren. Heb je het al geïmporteerd, dan brengt {{appName}} je naar dat bedrijf. Vindt {{appName}} geen bedrijf bij je e-mailadres? Log dan in met het e-mailadres dat je in NMI Portal gebruikte, maak je bedrijf zelf aan met **Bedrijf aanmaken**, of klik op **Naar ondersteuning**: het bericht aan de helpdesk staat dan al klaar.
 
 ## Stap 1: Bedrijfsgegevens {#stappen}
 
