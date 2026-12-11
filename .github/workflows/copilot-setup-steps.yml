@@ -67,7 +67,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/setup@v2
         with:
-          version: 12.26.0
+          version: 12.29.0
           install: false
 
       - name: Setup Node.js

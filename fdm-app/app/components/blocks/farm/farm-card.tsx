@@ -1,5 +1,6 @@
 import { ArrowRight, Building, House, UserGroup } from "lucide-react"
 import { NavLink } from "react-router"
+import { OrganizationName } from "~/components/blocks/organization/organization-name"
 import { Badge } from "~/components/ui/badge"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "~/components/ui/card"
 
@@ -18,6 +19,7 @@ export interface FarmWithRoles {
     id?: string
     slug: string
     name: string
+    isVerified?: boolean | null
   }
 }
 
@@ -39,7 +41,12 @@ export function FarmCard({ farm }: { farm: FarmWithRoles }) {
                       variant="secondary"
                       className="gap-1 text-[10px] tracking-wider uppercase"
                     >
-                      <Building className="h-4 w-4" /> {farm.organization.name}
+                      <Building className="h-4 w-4" aria-hidden="true" />
+                      <OrganizationName
+                        name={farm.organization.name}
+                        isVerified={farm.organization.isVerified}
+                        className="gap-1 [&_svg]:size-3"
+                      />
                     </Badge>
                   )}
                   {(farm.organization ? (farm.organizationRoles ?? []) : farm.userRoles).map(

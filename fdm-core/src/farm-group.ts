@@ -7,37 +7,18 @@ import {
   listPrincipalsForResource,
   revokePrincipal,
 } from "./authorization"
+import { getJoinings, getRequestStates } from "./data-request-state"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
 import { getFarms } from "./farm"
+import { lockFarm } from "./farm-scope"
 import { createId } from "./id"
+import { assertOrganizationMember } from "./organization"
+import { endExpiredSharings, getCurrentSharings } from "./report-sharing-state"
 
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
-
-/**
- * Throws when the principal is not a member of the organization.
- */
-async function assertOrganizationMember(
-  fdm: FdmType,
-  principal_id: string,
-  b_id_organization: string,
-): Promise<void> {
-  const member = await fdm
-    .select({ id: authNSchema.member.id })
-    .from(authNSchema.member)
-    .where(
-      and(
-        eq(authNSchema.member.organizationId, b_id_organization),
-        eq(authNSchema.member.userId, principal_id),
-      ),
-    )
-    .limit(1)
-  if (member.length === 0) {
-    throw new Error(PERMISSION_DENIED)
-  }
-}
 
 /**
  * Trims a group name and rejects empty names.
@@ -177,6 +158,134 @@ async function deleteLeaving(
         eq(schema.farmGroupLeaving.b_id_group, b_id_group),
         eq(schema.farmGroupLeaving.b_id_farm, b_id_farm),
         eq(schema.farmGroupLeaving.b_group_leaved, b_group_leaved),
+      ),
+    )
+}
+
+/**
+ * How a farm belongs to an organization: through a role of the organization on the farm, through
+ * a report the farm shared with the organization, or not at all (`null`). A farm that only shared
+ * a report may be grouped, but the group grants nothing on the farm.
+ */
+async function getLinkOfFarm(
+  tx: FdmType,
+  b_id_organization: string,
+  b_id_farm: string,
+): Promise<"role" | "report" | "participation" | null> {
+  const organizationRole = await tx
+    .select({ role_id: authZSchema.role.role_id })
+    .from(authZSchema.role)
+    .where(
+      and(
+        eq(authZSchema.role.resource, "farm"),
+        eq(authZSchema.role.resource_id, b_id_farm),
+        eq(authZSchema.role.principal_id, b_id_organization),
+        isNull(authZSchema.role.deleted),
+      ),
+    )
+    .limit(1)
+  if (organizationRole.length > 0) {
+    return "role"
+  }
+  // A report whose end date of access passed no longer links the farm
+  await endExpiredSharings(tx, { b_id_farm, b_id_organization })
+  const shared = await getCurrentSharings(tx, { b_id_farm, b_id_organization })
+  if (shared.length > 0) {
+    return "report"
+  }
+  return (await takesPartInDataRequest(tx, b_id_organization, b_id_farm)) ? "participation" : null
+}
+
+/**
+ * Whether a farm takes part in a data request of an organization now: it joined one that did not
+ * end, and did not leave it since.
+ */
+async function takesPartInDataRequest(
+  tx: FdmType,
+  b_id_organization: string,
+  b_id_farm: string,
+): Promise<boolean> {
+  const requests: { b_id_request: string }[] = await tx
+    .select({ b_id_request: schema.dataRequests.b_id_request })
+    .from(schema.dataRequests)
+    .where(eq(schema.dataRequests.b_id_organization, b_id_organization))
+  const joinings = (
+    await getJoinings(tx, {
+      b_id_requests: requests.map((request) => request.b_id_request),
+      b_id_farm,
+    })
+  ).filter((joining) => joining.b_request_leaved === null)
+  if (joinings.length === 0) return false
+  const states = await getRequestStates(
+    tx,
+    joinings.map((joining) => joining.b_id_request),
+  )
+  return joinings.some((joining) => states.get(joining.b_id_request)?.b_request_status !== "ended")
+}
+
+/**
+ * Ends the memberships of a farm in the groups of an organization that no longer has a role on
+ * the farm nor a current report of it, for example after the farm withdrew its last report.
+ * Internal: the caller checks permissions and holds the farm lock.
+ *
+ * @param tx - The transaction.
+ * @param b_id_organization - The organization.
+ * @param b_id_farm - The farm.
+ */
+export async function leaveGroupsWhenUnlinked(
+  tx: FdmType,
+  b_id_organization: string,
+  b_id_farm: string,
+): Promise<void> {
+  if ((await getLinkOfFarm(tx, b_id_organization, b_id_farm)) !== null) {
+    return
+  }
+  const now = new Date()
+  const groups = await tx
+    .select({ b_id_group: schema.farmGroups.b_id_group })
+    .from(schema.farmGroups)
+    .where(eq(schema.farmGroups.b_id_organization, b_id_organization))
+  const periods = await getPeriods(
+    tx,
+    groups.map((group: { b_id_group: string }) => group.b_id_group),
+  )
+  for (const { b_id_group } of groups) {
+    for (const period of periods.get(b_id_group)?.get(b_id_farm) ?? []) {
+      if (period.b_group_joined.getTime() > now.getTime()) {
+        // A period that has not started yet is removed, as if it was never planned
+        await deleteJoining(tx, b_id_group, b_id_farm, period.b_group_joined)
+        if (period.b_group_leaved) {
+          await deleteLeaving(tx, b_id_group, b_id_farm, period.b_group_leaved)
+        }
+      } else if (isMemberAt([period], now)) {
+        // The current period ends today; a planned end date after today is replaced
+        if (period.b_group_leaved) {
+          await deleteLeaving(tx, b_id_group, b_id_farm, period.b_group_leaved)
+        }
+        await tx
+          .insert(schema.farmGroupLeaving)
+          .values({ b_id_group, b_id_farm, b_group_leaved: now })
+      }
+    }
+  }
+}
+
+/**
+ * Deletes the joining event of a farm in a group on a date.
+ */
+async function deleteJoining(
+  tx: FdmType,
+  b_id_group: string,
+  b_id_farm: string,
+  b_group_joined: Date,
+): Promise<void> {
+  await tx
+    .delete(schema.farmGroupJoining)
+    .where(
+      and(
+        eq(schema.farmGroupJoining.b_id_group, b_id_group),
+        eq(schema.farmGroupJoining.b_id_farm, b_id_farm),
+        eq(schema.farmGroupJoining.b_group_joined, b_group_joined),
       ),
     )
 }
@@ -519,7 +628,6 @@ export async function addFarmToGroup(
   try {
     await fdm.transaction(async (tx: FdmType) => {
       await checkPermission(tx, "farm_group", "write", b_id_group, principal_id, "addFarmToGroup")
-      await checkPermission(tx, "farm", "read", b_id_farm, principal_id, "addFarmToGroup")
       if (b_group_joined !== undefined) {
         assertValidDate(b_group_joined, "The date from which the farm is part of the group")
       }
@@ -535,20 +643,14 @@ export async function addFarmToGroup(
       if (groups.length === 0) {
         throw new Error("Farm group not found")
       }
-      const organizationRole = await tx
-        .select({ role_id: authZSchema.role.role_id })
-        .from(authZSchema.role)
-        .where(
-          and(
-            eq(authZSchema.role.resource, "farm"),
-            eq(authZSchema.role.resource_id, b_id_farm),
-            eq(authZSchema.role.principal_id, groups[0].b_id_organization),
-            isNull(authZSchema.role.deleted),
-          ),
-        )
-        .limit(1)
-      if (organizationRole.length === 0) {
+      // Withdrawing a report takes the farm lock too, so the link cannot end while it is checked
+      await lockFarm(tx, b_id_farm)
+      const link = await getLinkOfFarm(tx, groups[0].b_id_organization, b_id_farm)
+      if (link === null) {
         throw new Error("Farm does not belong to the organization of the group")
+      }
+      if (link === "role") {
+        await checkPermission(tx, "farm", "read", b_id_farm, principal_id, "addFarmToGroup")
       }
 
       const periods = (await getPeriods(tx, [b_id_group])).get(b_id_group)?.get(b_id_farm) ?? []

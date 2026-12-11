@@ -32,11 +32,22 @@ export const SKIP: Record<string, string> = {
     "webhook of the mail service, protected by a secret",
 
   // Need data that the minimal seed does not create
-  "/api/:object_type/download/:a_id.pdf": "needs a stored lab report or fertilizer plan",
+  "/api/:object_type/download/:a_id.pdf": "needs a stored lab report or report",
+  "/api/report/download/:b_id_report.json": "needs a report",
   "/api/helpdesk/download/:attachment_id": "needs a helpdesk ticket with an attachment",
   "/farm/:b_id_farm/:calendar/field/:b_id/bcs/:a_id": "needs a soil condition assessment",
   "/farm/:b_id_farm/:calendar/field/:b_id/bcs/:a_id/edit": "needs a soil condition assessment",
-  "/farm/:b_id_farm/bemestingsplan/:p_id_plan": "needs a fertilizer plan",
+  "/farm/:b_id_farm/bemestingsplan/:p_id_plan":
+    "redirects to a report, which the seed does not create",
+  "/farm/:b_id_farm/reports/:b_id_report": "needs a report",
+  "/organization/:slug/reports/:b_id_report": "needs a report shared with the organization",
+  "/organization/:slug/requests/:b_id_request": "needs a data request of a verified organization",
+  "/organization/:slug/requests/:b_id_request/edit":
+    "needs a data request of a verified organization",
+  "/api/organization/:slug/requests/:b_id_request/download.json":
+    "needs a data request of a verified organization",
+  "/farm/:b_id_farm/requests/:b_id_request": "needs a data request of a verified organization",
+  "/farm/requests/:b_id_request": "needs a data request of a verified organization",
   "/organization/invitations/:invitation_id/respond": "needs an organization invitation",
   "/support/settings/agents/:agent_id": "needs a helpdesk agent",
   "/support/ticket/:ticket_id": "needs a helpdesk ticket",
@@ -52,6 +63,10 @@ export const EXPECTED_STATUS: Record<string, { status: number; reason: string }>
   "/support/settings/agents": { status: 403, reason: "only for helpdesk agents" },
   "/support/settings/blocked-emails": { status: 403, reason: "only for helpdesk agents" },
   "/support/settings/profile": { status: 403, reason: "only for helpdesk agents" },
+  "/organization/:slug/requests/new": {
+    status: 403,
+    reason: "only for admins of a verified organization; the seeded organization is not verified",
+  },
 }
 
 /**

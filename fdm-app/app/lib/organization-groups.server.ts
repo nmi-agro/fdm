@@ -1,6 +1,36 @@
-import type { FarmGroup } from "@nmi-agro/fdm-core"
+import { type FarmGroup, getFarms, listReceivedReports } from "@nmi-agro/fdm-core"
 import { data } from "react-router"
 import { auth } from "~/lib/auth.server"
+import { fdm } from "~/lib/fdm.server"
+
+/**
+ * The farms an organization can put in its groups, sorted by name: the farms it has a role on
+ * and the farms that share a report with it now. A group grants nothing on a farm, so a farm
+ * that only shared a report stays out of every page that reads live farm data.
+ *
+ * @param principal_id - The signed-in member of the organization.
+ * @param organization_id - The organization.
+ * @returns The farms with their names.
+ */
+export async function getGroupableFarms(
+  principal_id: string,
+  organization_id: string,
+): Promise<{ b_id_farm: string; b_name_farm: string | null }[]> {
+  const [farms, received] = await Promise.all([
+    getFarms(fdm, organization_id),
+    listReceivedReports(fdm, principal_id, organization_id),
+  ])
+  const byId = new Map<string, string | null>()
+  for (const farm of farms) byId.set(farm.b_id_farm, farm.b_name_farm)
+  for (const report of received) {
+    if (report.b_id_report && !byId.has(report.b_id_farm)) {
+      byId.set(report.b_id_farm, report.b_name_farm)
+    }
+  }
+  return [...byId]
+    .map(([b_id_farm, b_name_farm]) => ({ b_id_farm, b_name_farm }))
+    .sort((a, b) => (a.b_name_farm ?? "").localeCompare(b.b_name_farm ?? "", "nl"))
+}
 
 /**
  * Finds the organization of the route among the organizations of the signed-in user.

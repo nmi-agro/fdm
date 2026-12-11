@@ -5,6 +5,7 @@ import { Check, User, Users, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useFetcher } from "react-router"
 import { modifySearchParams } from "@/app/lib/url-utils"
+import { VerifiedMark } from "~/components/blocks/organization/organization-name"
 import {
   Command,
   CommandEmpty,
@@ -20,11 +21,13 @@ import { Spinner } from "~/components/ui/spinner"
 const EMPTY_EXCLUDE_VALUES: readonly string[] = []
 
 // Expected shape of items returned by the lookup API
-type LookupItem<T extends string> = {
+export type LookupItem<T extends string> = {
   value: T
   label: string
   icon?: string // Icon identifier string (key for iconMap)
   description?: string // Optional muted second line
+  verified?: boolean // Shows the verified sign after the label, for verified organizations
+  meta?: Record<string, unknown> // Optional extra data for the parent, passed back on selection
 }
 
 type IconMap = Record<string, React.ComponentType<{ className?: string }>>
@@ -35,7 +38,8 @@ type Props<
   TName extends Path<TFieldValues> = Path<TFieldValues>,
 > = {
   selectedValue: T | undefined
-  onSelectedValueChange: (value: T | undefined) => void
+  /** Called with the new value, and with the lookup item when the value was picked from the list. */
+  onSelectedValueChange: (value: T | undefined, item?: LookupItem<T>) => void
   lookupUrl: string // API endpoint for lookup
   searchParamName?: string // Query parameter name for search term (default: 'identifier')
   excludeValues?: readonly string[] // Optional array of values to filter out
@@ -50,6 +54,8 @@ type Props<
   /** When true, values typed directly (not from dropdown) are accepted as-is (e.g. email addresses) */
   allowValuesOutsideList?: boolean
   disabled?: boolean
+  /** Accessible name of the search field, for when no visible label is linked to it */
+  label?: string
 }
 
 export function AutoComplete<
@@ -70,6 +76,7 @@ export function AutoComplete<
   className,
   allowValuesOutsideList = false,
   disabled = false,
+  label,
 }: Props<T, TFieldValues, TName>) {
   const fetcher = useFetcher<LookupItem<T>[]>()
   const [open, setOpen] = useState(false)
@@ -149,7 +156,7 @@ export function AutoComplete<
   const handleSelectItem = (itemValue: string) => {
     const selectedItem = items.find((item) => item.value === itemValue)
     if (selectedItem) {
-      onSelectedValueChange(selectedItem.value as T)
+      onSelectedValueChange(selectedItem.value as T, selectedItem)
       setTyped({ for: selectedItem.value as T, text: selectedItem.label })
       setLastRequested(selectedItem.label) // Prevent unnecessary refetch
       if (form && name) {
@@ -224,7 +231,7 @@ export function AutoComplete<
           openRef.current = value
         }}
       >
-        <Command shouldFilter={false} className="w-full">
+        <Command shouldFilter={false} label={label} className="w-full">
           <div ref={setAnchor} className="relative w-full">
             <CommandPrimitive.Input
               asChild
@@ -296,7 +303,10 @@ export function AutoComplete<
                         >
                           <IconComponent className={"mr-2 h-4 w-4 shrink-0"} />
                           <span className="flex min-w-0 flex-col">
-                            <span>{option.label}</span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <span>{option.label}</span>
+                              {option.verified ? <VerifiedMark /> : null}
+                            </span>
                             {option.description && (
                               <span className="text-muted-foreground truncate text-xs">
                                 {option.description}
