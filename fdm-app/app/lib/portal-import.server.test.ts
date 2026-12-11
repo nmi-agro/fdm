@@ -472,7 +472,8 @@ describe("autofixImportFarmSteps", () => {
       step("addField", { b_id_farm_source: "farm2", b_id_source: "f2" }),
       step("addCultivation", { b_id_source: "f2", b_lu_id_source: "lu2" }),
       step("addDerogation", { b_id_farm_source: "farm2" }),
-      step("createHerdWithAnimals", { b_id_farm_source: "farm2", l_id_herd_source: "h2" }),
+      step("addHerd", { b_id_farm_source: "farm2", l_id_herd_source: "h2" }),
+      step("addAnimalsToHerd", { l_id_herd_source: "h2" }),
       step("addGrazing", { b_id_source: "f1", l_id_herd_source: "h2" }),
     ])
     expect(summary(result)).toEqual(["addFarm:farm1", "addField:f1"])
@@ -533,31 +534,35 @@ describe("autofixImportFarmSteps", () => {
       step("addField", { b_id_farm_source: "farm1", b_id_source: "f1" }),
       step("addDerogation", { b_id_farm_source: "farm1" }),
       step("addDerogation", { b_id_farm_source: "farm1" }, "invalid"),
-      step("createHerdWithAnimals", { b_id_farm_source: "farm1", l_id_herd_source: "h1" }),
-      step(
-        "createHerdWithAnimals",
-        { b_id_farm_source: "farm1", l_id_herd_source: "h2" },
-        "invalid",
-      ),
+      step("addHerd", { b_id_farm_source: "farm1", l_id_herd_source: "h1" }),
+      step("addHerd", { b_id_farm_source: "farm1", l_id_herd_source: "h2" }, "invalid"),
+      step("addAnimalsToHerd", { l_id_herd_source: "h1" }),
+      step("addAnimalsToHerd", { l_id_herd_source: "h2" }),
       step("addGrazing", { b_id_source: "f1", l_id_herd_source: "h1" }),
       step("addGrazing", { b_id_source: "f1", l_id_herd_source: "h2" }),
       step("addGrazing", { b_id_source: "unknown", l_id_herd_source: "h1" }),
       step("addGrazing", { b_id_source: "f1", l_id_herd_source: "h1" }, "invalid"),
+      step("removeAnimalsFromHerd", { l_id_herd_source: "h1" }),
+      step("removeAnimalsFromHerd", { l_id_herd_source: "h2" }),
+      step("removeAnimalsFromHerd", { l_id_herd_source: "h1" }, "invalid"),
     ])
     expect(summary(result)).toEqual([
       "addField:f1",
       "addDerogation:farm1",
-      "createHerdWithAnimals:h1",
+      "addHerd:h1",
+      "addAnimalsToHerd:h1",
       "addGrazing:h1",
+      "removeAnimalsFromHerd:h1",
     ])
   })
 
-  it("keeps a grazing only after its herd", () => {
+  it("keeps a grazing and an animal change only after its herd", () => {
     const result = autofixImportFarmSteps("farm1", [
       step("addField", { b_id_farm_source: "farm1", b_id_source: "f1" }),
+      step("addAnimalsToHerd", { l_id_herd_source: "h1" }),
       step("addGrazing", { b_id_source: "f1", l_id_herd_source: "h1" }),
-      step("createHerdWithAnimals", { b_id_farm_source: "farm1", l_id_herd_source: "h1" }),
+      step("addHerd", { b_id_farm_source: "farm1", l_id_herd_source: "h1" }),
     ])
-    expect(summary(result)).toEqual(["addField:f1", "createHerdWithAnimals:h1"])
+    expect(summary(result)).toEqual(["addField:f1", "addHerd:h1"])
   })
 })

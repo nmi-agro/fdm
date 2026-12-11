@@ -379,7 +379,8 @@ export async function runImportSteps(
  * the other farms of the export.
  *
  * Invalid steps are dropped, and so are the steps of another farm and the steps whose field,
- * cultivation or herd is not kept, or comes after them in the steps. The catalogue steps are
+ * cultivation or herd is not kept, or comes after them in the steps. The animals that join or leave
+ * a herd stay with their herd. The catalogue steps are
  * kept: they belong to no farm.
  *
  * @param b_id_farm_source surrogate ID of the farm whose steps to return.
@@ -410,10 +411,13 @@ export function autofixImportFarmSteps(
         if (step.arguments.b_id_farm_source !== b_id_farm_source) return false
         knownFieldIds.add(step.arguments.b_id_source)
         return true
-      case "createHerdWithAnimals":
+      case "addHerd":
         if (step.arguments.b_id_farm_source !== b_id_farm_source) return false
         knownHerdIds.add(step.arguments.l_id_herd_source)
         return true
+      case "addAnimalsToHerd":
+      case "removeAnimalsFromHerd":
+        return isKnown(knownHerdIds, step.arguments.l_id_herd_source)
       case "addCultivation":
         if (!isKnown(knownFieldIds, step.arguments.b_id_source)) return false
         knownCultivationIds.add(step.arguments.b_lu_id_source)
