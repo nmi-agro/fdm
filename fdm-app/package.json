@@ -51,6 +51,7 @@
     "@nmi-agro/fdm-data": "workspace:*",
     "@nmi-agro/fdm-helpdesk": "workspace:*",
     "@nmi-agro/fdm-otel": "workspace:*",
+    "@nmi-agro/fdm-portal-import": "workspace:*",
     "@nmi-agro/fdm-reports": "workspace:*",
     "@nmi-agro/fdm-rvo": "workspace:^",
     "@nmi-agro/fdm-storage": "workspace:*",
