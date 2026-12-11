@@ -92,11 +92,15 @@ const measure = (
     extra,
   )
 const herd = (category = "rvo_100", id = "herd1") =>
-  step("createHerdWithAnimals", {
+  step("addHerd", {
     l_id_herd_source: id,
     b_id_farm_source: "farm1",
     l_id_category: category,
   })
+const animalsAdded = (id = "herd1") =>
+  step("addAnimalsToHerd", { l_id_herd_source: id, count: 10, l_arriving_date: "2024-05-01" })
+const animalsRemoved = (id = "herd1") =>
+  step("removeAnimalsFromHerd", { l_id_herd_source: id, count: 5, l_leaving_date: "2024-07-01" })
 const grazing = (args: Partial<StepOf<"addGrazing">["arguments"]> = {}) =>
   step("addGrazing", {
     l_id_grazing_source: "g1",
@@ -122,7 +126,9 @@ describe("validateImportStepLinkage", () => {
       measure("m1", "bln_BM1"),
       soil(),
       herd(),
+      animalsAdded(),
       grazing(),
+      animalsRemoved(),
     ]
 
     expect(validateImportStepLinkage(steps)).toEqual(steps)
@@ -231,6 +237,23 @@ describe("validateImportStepLinkage", () => {
     expect((result[3] as StepOf<"addGrazing">).arguments.l_id_herd_source).toBeNull()
   })
 
+  it.each([
+    ["addAnimalsToHerd", animalsAdded()],
+    ["removeAnimalsFromHerd", animalsRemoved()],
+  ] as const)("should check the herd of %s and keep its herd id", (_name, change) => {
+    expect(validateImportStepLinkage([farm(), herd(), change])[2]).toEqual(change)
+
+    const [unknown] = validateImportStepLinkage([change, farm(), herd()])
+    expect(unknown.status).toBe("invalid")
+    expect(unknown.warnings).toEqual(["unknown_herd"])
+    expect(unknown.arguments).toEqual(change.arguments)
+
+    const invalid = validateImportStepLinkage([herd(), farm(), change])
+    expect(invalid[2].status).toBe("invalid")
+    expect(invalid[2].warnings).toEqual(["invalid_herd"])
+    expect(validateImportStepLinkage(invalid)).toEqual(invalid)
+  })
+
   it("should keep the existing warnings of a step and not repeat a warning", () => {
     const already = step("addCultivation", { b_id_source: "gone" }, { warnings: ["unknown_field"] })
 
@@ -261,7 +284,7 @@ describe("validateImportStepLinkage", () => {
       farm(),
       step("addFarm", { b_id_farm_source: "farm2" }),
       field(),
-      step("createHerdWithAnimals", {
+      step("addHerd", {
         l_id_herd_source: "herd2",
         b_id_farm_source: "farm2",
         l_id_category: "rvo_100",
@@ -846,13 +869,18 @@ describe("validateImportedHerds", () => {
     expect(result.warnings).toEqual(["unknown_cattle_type"])
   })
 
-  it("should invalidate the grazings of that herd once the linkage is validated", () => {
-    const steps = validateImportedHerds([farm(), field(), herd("rvo_999"), grazing()], catalogue)
+  it("should invalidate the animal changes and grazings of that herd once the linkage is validated", () => {
+    const steps = validateImportedHerds(
+      [farm(), field(), herd("rvo_999"), animalsAdded(), grazing(), animalsRemoved()],
+      catalogue,
+    )
 
     const result = validateImportStepLinkage(steps)
 
-    expect(result[3].status).toBe("invalid")
-    expect(result[3].warnings).toEqual(["invalid_herd"])
+    for (const changed of result.slice(3)) {
+      expect(changed.status).toBe("invalid")
+      expect(changed.warnings).toEqual(["invalid_herd"])
+    }
   })
 })
 

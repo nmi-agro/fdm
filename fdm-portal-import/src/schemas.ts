@@ -511,7 +511,7 @@ export const ExportedSoilAnalysisSchema = z
   })
   .describe("Arguments of fdm-core `addSoilAnalysis`.")
 
-/** Arguments to call fdm-core's createHerdWithAnimals */
+/** Arguments to call fdm-core's addHerd */
 export const ExportedHerdSchema = z
   .object({
     l_id_herd_source: ExportHerdIdSchema,
@@ -519,7 +519,7 @@ export const ExportedHerdSchema = z
     l_herd_name: z
       .string()
       .describe(
-        "Generated name of the herd: the number of animals and the Dutch name of the category, for example '100 Koeien'. A second herd of the same size and category gets a number, for example '100 Koeien (2)'.",
+        "Generated name of the herd: the Dutch name of the category, for example 'Koeien' ('Dieren' for a category without one). When a category has several herds, they are numbered, for example 'Koeien #2'.",
       ),
     l_id_category: z
       .string()
@@ -527,20 +527,41 @@ export const ExportedHerdSchema = z
         "Animal category of the herd in the `rvo` animal category catalogue, for example 'rvo_100'.",
       ),
     l_start: DateStringSchema.describe(
-      "Start of the herd in YYYY-MM-DD format: the start of its first grazing.",
-    ),
-    count: z
-      .int()
-      .min(1)
-      .describe(
-        "Number of animals to create in the herd. It equals the number of animals of each grazing of the herd and doesn't change.",
-      ),
-    l_arriving_date: DateStringSchema.describe(
-      "Date in YYYY-MM-DD format on which the animals arrive and join the herd; the same as `l_start`.",
+      "Start of the herd in YYYY-MM-DD format: the start of its first grazing. The herd has no end.",
     ),
   })
   .describe(
-    "Arguments of fdm-core `createHerdWithAnimals`. The legacy portal records grazings with a number of animals, not herds, so the service generates the herds: one per group of grazings of the same category and number of animals that don't overlap in time.",
+    "Arguments of fdm-core `addHerd`. The legacy portal records grazings with a number of animals, not herds, so the service generates the herds: per animal category, as many as grazings share a day at most. Grazings of one herd never share a day. Its animals come from `addAnimalsToHerd` and `removeAnimalsFromHerd` steps after it.",
+  )
+
+/** Arguments to call fdm-core's addAnimalsToHerd */
+export const ExportedHerdAnimalsAddedSchema = z
+  .object({
+    l_id_herd_source: ExportHerdIdSchema.describe(
+      "Obfuscated id of the herd, from an `addHerd` step earlier in the export.",
+    ),
+    count: z.int().min(1).describe("Number of new animals that join the herd."),
+    l_arriving_date: DateStringSchema.describe(
+      "Day in YYYY-MM-DD format on which the animals arrive and join the herd: the first day of the grazing that needs them.",
+    ),
+  })
+  .describe(
+    "Arguments of fdm-core `addAnimalsToHerd`. Generated before a grazing of the herd with more animals than the herd holds, so the herd holds the number of animals that grazed.",
+  )
+
+/** Arguments to call fdm-core's removeAnimalsFromHerd */
+export const ExportedHerdAnimalsRemovedSchema = z
+  .object({
+    l_id_herd_source: ExportHerdIdSchema.describe(
+      "Obfuscated id of the herd, from an `addHerd` step earlier in the export.",
+    ),
+    count: z.int().min(1).describe("Number of animals that leave the herd."),
+    l_leaving_date: DateStringSchema.describe(
+      "Day in YYYY-MM-DD format on which the animals leave: the first day of the grazing that needs fewer animals, after the last day of the previous grazing of the herd.",
+    ),
+  })
+  .describe(
+    "Arguments of fdm-core `removeAnimalsFromHerd`. Generated before a grazing of the herd with fewer animals than the herd holds, so the herd holds the number of animals that grazed.",
   )
 
 /** Arguments to call fdm-core's addGrazing */
@@ -548,7 +569,7 @@ export const ExportedGrazingSchema = z
   .object({
     l_id_grazing_source: ExportGrazingIdSchema,
     l_id_herd_source: ExportHerdIdSchema.nullable().describe(
-      `Obfuscated id of the herd that grazed, from a \`createHerdWithAnimals\` step earlier in the export. ${NULL_WHEN_INVALID}`,
+      `Obfuscated id of the herd that grazed, from an \`addHerd\` step earlier in the export. ${NULL_WHEN_INVALID}`,
     ),
     b_id_source: ExportFieldIdSchema.nullable().describe(
       `Obfuscated id of the grazed field. The grazing covers the whole field. ${NULL_WHEN_INVALID}`,
@@ -596,7 +617,7 @@ function exportStep<const N extends string, A extends z.ZodType>(functionName: N
       .string()
       .array()
       .describe(
-        "Codes of the problems in the legacy data that made this step `corrected` or `invalid`. Field: `invalid_geometry`. Link to a field: `unknown_field`, `invalid_field`. Cultivation: `unknown_cultivation`, `missing_start_date`, `invalid_start_date`, `invalid_end_date`, `cultivation_not_valid_in_year`, `harvests_dropped`, `cultivation_ended_by_harvest` (the end date of a cultivation that is harvested once is set to the date of its harvest step), `missing_grass` (a grass cultivation generated for the mowings of a field and year without one). Harvest: `missing_harvest_date`, `invalid_harvest_date`, `not_harvestable`, `invalid_cultivation`. Fertilizer application: `unknown_fertilizer`, `missing_application_method`, `unknown_application_method`, `application_method_not_allowed`, `invalid_amount`, `amount_too_high` (capped at 100000 kg/ha), `missing_date`, `invalid_date`. Measure: `unknown_measure`, `missing_start_date`. Soil analysis: `missing_soil_parameter`, `missing_date`. Grazing: `unknown_cattle_type`, `missing_grazing_count`, `invalid_grazing_count`, `missing_start_date`, `invalid_start_date`, `missing_end_date`, `invalid_end_date`, `field_of_other_farm` (the field and the herd belong to different farms). New codes can be added; show an unknown code as is.",
+        "Codes of the problems in the legacy data that made this step `corrected` or `invalid`. Field: `invalid_geometry`. Link to a field: `unknown_field`, `invalid_field`. Cultivation: `unknown_cultivation`, `missing_start_date`, `invalid_start_date`, `invalid_end_date`, `cultivation_not_valid_in_year`, `harvests_dropped`, `cultivation_ended_by_harvest` (the end date of a cultivation that is harvested once is set to the date of its harvest step), `missing_grass` (a grass cultivation generated for the mowings of a field and year without one). Harvest: `missing_harvest_date`, `invalid_harvest_date`, `not_harvestable`, `invalid_cultivation`. Fertilizer application: `unknown_fertilizer`, `missing_application_method`, `unknown_application_method`, `application_method_not_allowed`, `invalid_amount`, `amount_too_high` (capped at 100000 kg/ha), `missing_date`, `invalid_date`. Measure: `unknown_measure`, `missing_start_date`. Soil analysis: `missing_soil_parameter`, `missing_date`. Herd: `unknown_cattle_type`, `unknown_farm`, `invalid_farm`. Animals joining or leaving a herd: `unknown_herd`, `invalid_herd`. Grazing: `unknown_cattle_type`, `missing_grazing_count`, `invalid_grazing_count`, `missing_start_date`, `invalid_start_date`, `missing_end_date`, `invalid_end_date`, `field_of_other_farm` (the field and the herd belong to different farms). New codes can be added; show an unknown code as is.",
       ),
     arguments: args,
   })
@@ -622,7 +643,9 @@ export const ExportFarmStepSchema = z.discriminatedUnion("functionName", [
   exportStep("addFertilizerApplicationInKgHa", ExportedFertilizerApplicationSchema),
   exportStep("addMeasure", ExportedMeasureSchema),
   exportStep("addSoilAnalysis", ExportedSoilAnalysisSchema),
-  exportStep("createHerdWithAnimals", ExportedHerdSchema),
+  exportStep("addHerd", ExportedHerdSchema),
+  exportStep("addAnimalsToHerd", ExportedHerdAnimalsAddedSchema),
+  exportStep("removeAnimalsFromHerd", ExportedHerdAnimalsRemovedSchema),
   exportStep("addGrazing", ExportedGrazingSchema),
 ])
 

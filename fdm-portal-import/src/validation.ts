@@ -146,13 +146,15 @@ function mapSteps<N extends StepName>(
 }
 
 /**
- * Validates whether a farm exists for each field, a field exists for each cultivation, fertilizer
- * application, soil analysis, grazing and measure, a herd exists for each grazing and a
- * cultivation exists for each harvest. A parent only exists when it comes earlier in the steps,
- * because the steps are run in order, and it is not invalid itself.
+ * Validates whether a farm exists for each derogation and field, a field exists for each cultivation, fertilizer
+ * application, soil analysis, grazing and measure, a farm exists for each herd, a herd exists for
+ * each grazing and each change of its animals, and a cultivation exists for each harvest. A parent
+ * only exists when it comes earlier in the steps, because the steps are run in order, and it is not
+ * invalid itself.
  *
- * Entries that fail validation become invalid and the parent ID is set to null. A field has no
- * nullable farm ID, so it only becomes invalid. Parents are judged on their status as given, so run
+ * Entries that fail validation become invalid and the parent ID is set to null. A field,
+ * derogation or herd has no nullable farm ID, and an animal change no nullable herd ID, so they
+ * only become invalid. Parents are judged on their status as given, so run
  * the other validations first: an invalid cultivation then invalidates its harvests too. A grazing
  * of a herd on a field of another farm becomes invalid with `field_of_other_farm` and keeps both
  * ids.
@@ -243,11 +245,18 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
         if (warning) next = unlinkField(step, warning)
         break
       }
-      case "createHerdWithAnimals": {
+      case "addHerd": {
         const warning = check(step, farms, step.arguments.b_id_farm_source, "farm")
         if (warning) next = withIssue(step, "invalid", warning)
         herds.set(step.arguments.l_id_herd_source, next.status)
         herdFarms.set(step.arguments.l_id_herd_source, step.arguments.b_id_farm_source)
+        break
+      }
+      case "addAnimalsToHerd":
+      case "removeAnimalsFromHerd": {
+        // Like a field, the herd id of an animal change is not nullable, so it only becomes invalid.
+        const warning = check(step, herds, step.arguments.l_id_herd_source, "herd")
+        if (warning) next = withIssue(step, "invalid", warning)
         break
       }
       case "addGrazing": {
@@ -642,7 +651,7 @@ export function validateImportedMeasures(
  *
  * Entries that have an unknown category catalogue code are marked invalid and
  * "unknown_cattle_type" is added to their warnings. Run {@link validateImportStepLinkage}
- * afterwards to invalidate the grazings of such a herd.
+ * afterwards to invalidate the grazings and animal changes of such a herd.
  *
  * @param steps - Steps to validate.
  * @param catalogue - Animal category catalogue entries (the `rvo` catalogue).
@@ -654,7 +663,7 @@ export function validateImportedHerds(
 ): ImportFarmStep[] {
   const ids = new Set(catalogue.map((entry) => entry.l_id_category))
 
-  return mapSteps(steps, "createHerdWithAnimals", (step) =>
+  return mapSteps(steps, "addHerd", (step) =>
     ids.has(step.arguments.l_id_category)
       ? step
       : withIssue(step, "invalid", "unknown_cattle_type"),
