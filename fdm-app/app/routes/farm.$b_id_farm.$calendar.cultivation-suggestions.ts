@@ -4,17 +4,13 @@ import { getNmiApiKey } from "~/integrations/nmi.server"
 import { getSession } from "~/lib/auth.server"
 import { getCalendar, getTimeframe } from "~/lib/calendar"
 import {
+  CULTIVATION_SUGGESTION_CONCURRENCY,
   type CultivationSuggestion,
   getCultivationSuggestionResultsForFarm,
 } from "~/lib/cultivation-suggestion.server"
 import { handleLoaderError, reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
-
-// Cap on simultaneous cultivation-suggestion lookups per farm, so farms with many fields
-// missing a main cultivation don't overload the external NMI API with unbounded parallel
-// requests (same limit as the farm dashboard).
-const CULTIVATION_SUGGESTION_CONCURRENCY = 4
 
 /**
  * Resource route that returns a suggested main cultivation for each field of a farm that has no
