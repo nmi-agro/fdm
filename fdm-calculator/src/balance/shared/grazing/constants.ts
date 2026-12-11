@@ -222,7 +222,7 @@ function klwCategoryFactors(values: {
  *   counts (see `DAIRY_GRASS_INTAKE`), of young stock from Van Bruggen & Gosseling 2019 (B5.7 and
  *   B5.10) per grazing day. TAN share from WOT 283 table B3.4 (2023). Most hours per day for the
  *   excretion: dairy cows 20 h (WPR-1591, sections 2.2.9 and 3.2.3.1), young stock 24 h.
- * - Other grazing animals: the KringloopWijzer 2026 (see {@link klwCategoryFactors}). White veal
+ * - Other grazing animals: the KringloopWijzer 2026 (see `klwCategoryFactors`). White veal
  *   calves (`rvo_112`) and deer have no values in the KringloopWijzer and no factors here.
  * - Fresh grass: 213 g crude protein per kg DM, so 213 / 6.25 = 34.08 g N, and 4.4 g P, so
  *   4.4 × 2.291 = 10.08 g P₂O₅ per kg DM (WPR-1591, section 2.2.15).
