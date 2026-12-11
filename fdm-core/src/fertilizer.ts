@@ -778,14 +778,7 @@ export async function addFertilizerApplication(
   p_app_date: schema.fertilizerApplicationTypeInsert["p_app_date"],
 ): Promise<schema.fertilizerApplicationTypeInsert["p_app_id"]> {
   try {
-    await checkPermission(
-      fdm,
-      "field",
-      "write",
-      b_id,
-      principal_id,
-      "addFertilizerApplicationInKgHa",
-    )
+    await checkPermission(fdm, "field", "write", b_id, principal_id, "addFertilizerApplication")
     return await insertFertilizerApplication(
       fdm,
       principal_id,
