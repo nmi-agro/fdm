@@ -461,7 +461,8 @@ function StatusDisplay({
 
 /**
  * The organizations a report is submitted to ("Ingediend bij"), each a link to its data request,
- * where the owner withdraws or submits again. A deleted request leaves only the name.
+ * where the owner withdraws or submits again. A sharing without a request (made before data
+ * requests existed) shows only the name: deleting a request ends its current sharings.
  */
 function SubmittedToCell({
   b_id_farm,
@@ -493,10 +494,7 @@ function SubmittedToCell({
                 <span className="sr-only">, uitvraag openen</span>
               </NavLink>
             ) : (
-              <span className="inline-flex max-w-full flex-wrap items-center gap-x-1.5">
-                {name}
-                <span className="text-muted-foreground text-xs">uitvraag verwijderd</span>
-              </span>
+              name
             )}
           </li>
         )
