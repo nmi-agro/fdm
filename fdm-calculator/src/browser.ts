@@ -108,9 +108,9 @@ export {
   grassIntakePerDay,
   getGrazingDefaults,
   getGrazingRatesPerHour,
-  GRAZING_ANIMAL_GROUP_BY_CATEGORY,
   GRAZING_DEFAULTS_BY_YEAR,
   GRAZING_FIGURES_BY_YEAR,
+  hasGrazingDefaults,
   resolveGrazingDefaults,
 } from "./balance/shared/grazing/index"
 export type {

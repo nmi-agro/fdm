@@ -214,9 +214,9 @@ export function calculateOrganicMatterBalanceField(
     balance: supply.total.plus(degradation.total),
     supply: supply,
     degradation: degradation,
-    // OM balance: the grass contents are not relevant, so no flags; the grass check is, as an
-    // overestimated number of animals, hours or area also overestimates the excreta
-    ...(grazing ? { grazing: toGrazingBalanceInfo(grazing, []) } : {}),
+    // The grass check also matters here: an overestimated number of animals, hours or area also
+    // overestimates the excreta
+    ...(grazing ? { grazing: toGrazingBalanceInfo(grazing) } : {}),
   }) as OrganicMatterBalanceFieldNumeric
   // A short grazing can add less than 1 kg EOM per ha, so its contribution keeps a decimal
   balanceNumeric.supply.grazing = toGrazingTermNumeric(supply.grazing)

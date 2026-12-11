@@ -93,9 +93,9 @@ EOM (kg EOM)      = N excreted * OS/N * HC
 per ha            = sum / area of the whole field (also when only a zone was grazed)
 ```
 
-- **N excretion per hour on pasture:** the same rates per animal group as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing).
-- **OS/N and humification coefficient (HC):** 17.8 kg organic matter per kg total N and an HC of 0.70, so about 12 kg EOM per kg N, for all animal groups. These are the values with which the KringloopWijzer counts pasture manure, as slurry of grazing animals (Van Dijk et al., 2024, _Rekenregels van de KringloopWijzer 2024_, WPR-1396, table 6.21 and section 6.5).
-- The animal groups and the selection of grazings are the same as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing); grazing days after the current date count, as future fertilizer applications do. Grazings without hours, or of an animal category without values, are skipped and listed in `grazing.incompleteRecords` of the field. A grazing can only be recorded on days when its field has grassland, so the balance does not check that again.
+- **N excretion per hour on pasture:** the same rates per animal category as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing).
+- **OS/N and humification coefficient (HC):** 17.8 kg organic matter per kg total N and an HC of 0.70, so about 12 kg EOM per kg N, for all animal categories. These are the values with which the KringloopWijzer counts pasture manure, as slurry of grazing animals (Van Dijk et al., 2026, _Rekenregels van de KringloopWijzer 2026_, WPR-1591, table 6.22 and section 6.5.1).
+- The animal categories and the selection of grazings are the same as in the [nitrogen balance](./01-nitrogen-balance.md#34-grazing); grazing days after the current date count, as future fertilizer applications do. Grazings without hours, or of an animal category without values, are skipped and listed in `grazing.incompleteRecords` of the field. A grazing can only be recorded on days when its field has grassland, so the balance does not check that again.
 - **Grass check:** as in the nitrogen and phosphate balances, `grazing.grassCheckWarnings` lists the grazings whose animals ate more grass than was estimated to be on offer. Such a grazing often has too many animals, too many hours or too small an area, which also overestimates the organic matter from urine and dung.
 - Grass left on the field after grazing is not counted, as it is not after mowing: the grassland cultivations supply their `b_lu_eom` whether the grass is mown or grazed.
 

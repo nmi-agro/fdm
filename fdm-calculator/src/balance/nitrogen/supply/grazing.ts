@@ -8,7 +8,7 @@ import { PASTURE_MANURE_COEFFICIENTS } from "../../shared/grazing/constants"
  * field (see `calculateGrazingActivity`).
  *
  * With total nitrogen, all N excreted counts. With effective nitrogen, it is multiplied by the
- * agronomic N working coefficient of pasture manure, 0.15 for all animal groups (see
+ * agronomic N working coefficient of pasture manure, 0.15 for all animal categories (see
  * `PASTURE_MANURE_COEFFICIENTS`), as the supply by applied manure is multiplied by its `p_n_wc`.
  *
  * @param grazingActivity - The grazing activity of the field.

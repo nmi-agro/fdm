@@ -18,7 +18,7 @@ const dairyHerd: GrazingBalanceHerd = {
   animalCounts: [{ start: new Date("2025-01-01"), count: 10 }],
 }
 
-const dairy = GRAZING_DEFAULTS_BY_YEAR[2025].groups.dairy_cow
+const dairy = GRAZING_DEFAULTS_BY_YEAR[2025].categories.rvo_100
 const dairyRates = getGrazingRatesPerHour(dairy)
 
 /** Dairy herd on field A from 1 to 3 May 2025, 8 hours per day. */
@@ -78,8 +78,7 @@ describe("calculateGrazingActivity", () => {
     expect(activity).toMatchObject({
       l_id_grazing: "grazing-a",
       b_id: "field-a",
-      l_grazing_start: grazingA.l_grazing_start,
-      group: "dairy_cow",
+      l_id_category: "rvo_100",
       defaultsYear: 2025,
     })
     // 10 cows × (2 + 0.75 × 6) kg DM × 3 days / 2 ha
@@ -167,9 +166,9 @@ describe("calculateGrazingActivity", () => {
   })
 
   it("skips and reports grazings without the data they need", () => {
-    const sheepHerd: GrazingBalanceHerd = {
-      l_id_herd: "herd-rearing-sheep",
-      l_id_category: "rvo_552",
+    const deerHerd: GrazingBalanceHerd = {
+      l_id_herd: "herd-deer",
+      l_id_category: "rvo_971",
       animalCounts: [{ start: new Date("2025-01-01"), count: 20 }],
     }
     const prototypeHerd: GrazingBalanceHerd = {
@@ -179,13 +178,13 @@ describe("calculateGrazingActivity", () => {
     }
     const result = calculateGrazingActivity(
       input({
-        herds: [dairyHerd, sheepHerd, prototypeHerd],
+        herds: [dairyHerd, deerHerd, prototypeHerd],
         grazings: [
           { ...grazingA, l_id_grazing: "no-field", b_id: null },
           { ...grazingA, l_id_grazing: "other-field", b_id: "field-b" },
           { ...grazingA, l_id_grazing: "no-hours", l_grazing_hours: 0 },
           { ...grazingA, l_id_grazing: "unknown-herd", l_id_herd: "herd-x" },
-          { ...grazingA, l_id_grazing: "rearing-sheep", l_id_herd: "herd-rearing-sheep" },
+          { ...grazingA, l_id_grazing: "deer", l_id_herd: "herd-deer" },
           { ...grazingA, l_id_grazing: "prototype", l_id_herd: "herd-proto" },
         ],
       }),
@@ -195,7 +194,7 @@ describe("calculateGrazingActivity", () => {
       { l_id_grazing: "no-field", reason: "no_field" },
       { l_id_grazing: "no-hours", reason: "no_hours" },
       { l_id_grazing: "unknown-herd", reason: "no_herd" },
-      { l_id_grazing: "rearing-sheep", reason: "no_defaults" },
+      { l_id_grazing: "deer", reason: "no_defaults" },
       { l_id_grazing: "prototype", reason: "no_defaults" },
     ])
     expect(result.activity).toEqual([])
@@ -211,7 +210,7 @@ describe("calculateGrazingActivity", () => {
     const excretion = (hours: number) =>
       calculateGrazingActivity(input({ grazings: [{ ...grazingA, l_grazing_hours: hours }] }))
         .activity[0]
-    expect(dairy.maxHoursPerDay).toBe(20)
+    expect(dairy.l_grazing_hours_max).toBe(20)
     for (const key of ["nExcreted", "p2o5Excreted"] as const) {
       // 18 hours count in full, 24 hours as 20
       expect(excretion(18)[key].toNumber()).toBeCloseTo((excretion(9)[key].toNumber() * 18) / 9, 9)
@@ -231,24 +230,30 @@ describe("calculateGrazingActivity", () => {
     expect(grassIntake(24)).toBeCloseTo((10 * 3 * 15.5) / 2, 9)
   })
 
-  it("counts up to 24 hours a day for the groups that graze day and night in the WUM", () => {
-    const sheep: GrazingBalanceHerd = {
-      l_id_herd: "herd-sheep",
-      l_id_category: "rvo_550",
+  it("counts the other grazing animals as the KringloopWijzer: a full day on pasture is 1/365 of a year", () => {
+    const goats: GrazingBalanceHerd = {
+      l_id_herd: "herd-goats",
+      l_id_category: "rvo_600",
       animalCounts: [{ start: new Date("2025-01-01"), count: 5 }],
     }
-    const result = calculateGrazingActivity(
-      input({
-        herds: [sheep],
-        grazings: [{ ...grazingA, l_id_herd: "herd-sheep", l_grazing_hours: 24 }],
-      }),
-    )
-    const sheepRates = getGrazingRatesPerHour(GRAZING_DEFAULTS_BY_YEAR[2025].groups.sheep)
-    expect(result.activity[0].group).toBe("sheep")
-    expect(result.activity[0].nExcreted.toNumber()).toBeCloseTo(
-      (5 * 24 * 3 * sheepRates.nExcretionG) / 1000 / 2,
-      6,
-    )
+    const activity = (hours: number) =>
+      calculateGrazingActivity(
+        input({
+          herds: [goats],
+          grazings: [{ ...grazingA, l_id_herd: "herd-goats", l_grazing_hours: hours }],
+        }),
+      ).activity[0]
+    const fullDays = activity(24)
+    expect(fullDays.l_id_category).toBe("rvo_600")
+    // 5 goats × 3 days on 2 ha; WPR-1591 tables 3.1, 2.6 and 2.3
+    expect(fullDays.nExcreted.toNumber()).toBeCloseTo((5 * 3 * 16) / 365 / 2, 6)
+    expect(fullDays.p2o5Excreted.toNumber()).toBeCloseTo((5 * 3 * 4.7) / 365 / 2, 6)
+    expect(fullDays.tan.toNumber()).toBeCloseTo(((5 * 3 * 16) / 365 / 2) * 0.63, 6)
+    expect(fullDays.grassIntake.toNumber()).toBeCloseTo((5 * 3 * 811_000) / 365 / 943 / 2, 6)
+    // 12 hours is half of it
+    const halfDays = activity(12)
+    expect(halfDays.nExcreted.toNumber()).toBeCloseTo(fullDays.nExcreted.toNumber() / 2, 9)
+    expect(halfDays.grassIntake.toNumber()).toBeCloseTo(fullDays.grassIntake.toNumber() / 2, 9)
   })
 
   it("warns when the grass eaten exceeds the estimated grass on offer", () => {

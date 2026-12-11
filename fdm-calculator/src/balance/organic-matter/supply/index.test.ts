@@ -66,8 +66,7 @@ describe("calculateOrganicMatterSupply", () => {
         {
           l_id_grazing: "grazing1",
           b_id: "field1",
-          l_grazing_start: new Date("2023-05-01"),
-          group: "dairy_cow",
+          l_id_category: "rvo_100",
           defaultsYear: 2025,
           grassIntake: new Decimal(0),
           nExcreted: new Decimal(10),

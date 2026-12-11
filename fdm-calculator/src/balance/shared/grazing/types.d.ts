@@ -1,5 +1,4 @@
 import type Decimal from "decimal.js"
-import type { GrazingAnimalGroup } from "./constants"
 
 /**
  * A herd that grazes, with its animal category and the number of animals over time.
@@ -79,10 +78,8 @@ export interface GrazingActivity {
   l_id_grazing: string
   /** The grazed field. */
   b_id: string
-  /** First day of the grazing, to select the grass content of the cultivation at its start. */
-  l_grazing_start: Date
-  /** The group of grazing animals of the herd. */
-  group: GrazingAnimalGroup
+  /** The RVO animal category of the herd. */
+  l_id_category: string
   /** The year of the defaults used for these days (see `getGrazingDefaults`). */
   defaultsYear: number
   /** Fresh grass eaten (kg DM/ha). */
@@ -134,14 +131,6 @@ export interface GrazingActivityResult {
 }
 
 /**
- * Data that a grazing term of a balance was calculated without.
- *
- * - `n_content_missing`, `p_content_missing`: no N or P content of the grass; that removal is 0,
- *   as for a harvest without N or P content, while the excreta still count.
- */
-export type GrazingFlagCode = "n_content_missing" | "p_content_missing"
-
-/**
  * A grazing term in a balance (kg per ha, with the sign of the balance): the total of the field and
  * the contribution per grazing (`id` is the grazing).
  */
@@ -162,7 +151,6 @@ export interface GrazingBalanceTermNumeric {
  */
 export interface GrazingBalanceInfo {
   incompleteRecords: { l_id_grazing: string; reason: GrazingSkipReason }[]
-  flags: { l_id_grazing: string; b_id: string; code: GrazingFlagCode }[]
   grassCheckWarnings: GrazingGrassCheck[]
   defaultsUsed: { years: number[] }
 }

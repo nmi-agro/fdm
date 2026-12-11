@@ -1,4 +1,4 @@
-import type { GrazingActivity, GrazingBalanceInfo } from "../../shared/grazing/types"
+import type { GrazingActivity } from "../../shared/grazing/types"
 import type { CultivationDetail, FieldInput, NitrogenRemoval } from "../types"
 import { calculateNitrogenRemovalByGrazing } from "./grazing"
 import { calculateNitrogenRemovalByHarvests } from "./harvest"
@@ -14,7 +14,6 @@ import { calculateNitrogenRemovalByResidue } from "./residue"
  * @param harvests - A list of harvests from the field.
  * @param cultivationDetailsMap - A map containing details for each cultivation.
  * @param grazingActivity - The grazing activity of the field (see `calculateGrazingActivity`); none by default.
- * @param grazingFlags - Receives the grazings without an N content of the grass.
  * @returns The NitrogenRemoval object containing the total amount of Nitrogen removed and the individual harvest, residue and grazing values.
  */
 export function calculateNitrogenRemoval(
@@ -22,7 +21,6 @@ export function calculateNitrogenRemoval(
   harvests: FieldInput["harvests"],
   cultivationDetailsMap: Map<string, CultivationDetail>,
   grazingActivity: GrazingActivity[] = [],
-  grazingFlags: GrazingBalanceInfo["flags"] = [],
 ): NitrogenRemoval {
   // Calculate the amount of Nitrogen removed by harvests
   const harvestsRemoval = calculateNitrogenRemovalByHarvests(
@@ -39,12 +37,7 @@ export function calculateNitrogenRemoval(
   )
 
   // Calculate the amount of Nitrogen removed with the grass eaten by grazing animals
-  const grazingRemoval = calculateNitrogenRemovalByGrazing(
-    grazingActivity,
-    cultivations,
-    cultivationDetailsMap,
-    grazingFlags,
-  )
+  const grazingRemoval = calculateNitrogenRemovalByGrazing(grazingActivity)
 
   // Calculate the total amount of Nitrogen removed
   const totalValue = harvestsRemoval.total.add(residuesRemoval.total).add(grazingRemoval.total)
