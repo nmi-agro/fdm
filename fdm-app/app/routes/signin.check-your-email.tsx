@@ -89,10 +89,11 @@ export default function SignIn() {
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // The server says how long to wait: on load, and after every resend (keyed on the
-  // fetcher's data identity). The interval below then owns counting it down.
+  // fetcher's data identity). The interval below then owns counting it down. A failed
+  // resend has no wait, as nothing was sent: it must not restart the countdown of the load.
   const [resendCooldown, setResendCooldown] = useKeyedState<typeof resendFetcher.data, number>(
     resendFetcher.data,
-    (data) => data?.wait ?? loaderData.resendWait,
+    (data) => (data === undefined ? loaderData.resendWait : (data.wait ?? 0)),
   )
 
   // Clean-up when the component unmounts

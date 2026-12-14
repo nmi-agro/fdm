@@ -1,5 +1,5 @@
 import { rateLimit } from "@nmi-agro/fdm-core"
-import { eq, sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import { nanoid } from "nanoid"
 import { fdm } from "~/lib/fdm.server"
 
@@ -86,17 +86,71 @@ export async function getRateLimitWait(
   return Math.max(1, Math.ceil((row.lastRequest + windowMs - now) / 1000))
 }
 
+/** A request reserved by {@link reserveRateLimit}. */
+export interface RateLimitReservation {
+  key: string
+  /** The start of the window the request was counted in, so a release only affects that window. */
+  windowStart: number
+}
+
 /**
- * Takes back one request counted by {@link checkRateLimit} under `key`, for a request that turned
- * out not to count, such as a successful sign-in when only failures are limited. Counting first and
- * taking back afterwards keeps the limit atomic: concurrent requests can't all pass a check that
- * runs before any of them is counted.
+ * Counts a request under `key` if the limit allows it, in one atomic statement. Unlike
+ * {@link checkRateLimit}, a refused request is not counted, so it can't keep the limit reached
+ * after earlier requests are released.
  *
- * The count never drops below 0. A key without a row is left alone.
+ * Use it with {@link releaseRateLimit} to count only some outcomes: reserve before the work, and
+ * release when the outcome should not count. Reserving first keeps the limit atomic: concurrent
+ * requests can't all pass a check that runs before any of them is counted.
+ *
+ * @param key - The namespaced key, as for `checkRateLimit`.
+ * @param windowMs - The length of the fixed window in milliseconds.
+ * @param max - The number of requests allowed per window.
+ * @returns The reservation, or the seconds to wait when the limit is reached.
  */
-export async function releaseRateLimit(key: string): Promise<void> {
+export async function reserveRateLimit(
+  key: string,
+  windowMs: number,
+  max: number,
+): Promise<
+  { allowed: true; reservation: RateLimitReservation } | { allowed: false; wait: number }
+> {
+  const now = Date.now()
+  const windowStart = now - windowMs
+
+  const [row] = await fdm
+    .insert(rateLimit)
+    .values({ id: nanoid(), key, count: 1, lastRequest: now })
+    .onConflictDoUpdate({
+      target: rateLimit.key,
+      set: {
+        count: sql`CASE WHEN ${rateLimit.lastRequest} < ${windowStart} THEN 1 ELSE ${rateLimit.count} + 1 END`,
+        lastRequest: sql`CASE WHEN ${rateLimit.lastRequest} < ${windowStart} THEN ${now} ELSE ${rateLimit.lastRequest} END`,
+      },
+      // Leaves a refused request uncounted: no row is updated or returned
+      setWhere: sql`${rateLimit.lastRequest} < ${windowStart} OR ${rateLimit.count} < ${max}`,
+    })
+    .returning({ lastRequest: rateLimit.lastRequest })
+
+  if (!row) {
+    return { allowed: false, wait: Math.max(1, await getRateLimitWait(key, windowMs, max)) }
+  }
+  return { allowed: true, reservation: { key, windowStart: row.lastRequest } }
+}
+
+/**
+ * Takes back a request reserved by {@link reserveRateLimit}, for a request that turned out not to
+ * count, such as a successful sign-in when only failures are limited.
+ *
+ * Only the window the request was counted in is changed: once a new window has started, the
+ * release is ignored. The count never drops below 0.
+ *
+ * @param reservation - The reservation returned by `reserveRateLimit`.
+ */
+export async function releaseRateLimit(reservation: RateLimitReservation): Promise<void> {
   await fdm
     .update(rateLimit)
     .set({ count: sql`GREATEST(${rateLimit.count} - 1, 0)` })
-    .where(eq(rateLimit.key, key))
+    .where(
+      and(eq(rateLimit.key, reservation.key), eq(rateLimit.lastRequest, reservation.windowStart)),
+    )
 }

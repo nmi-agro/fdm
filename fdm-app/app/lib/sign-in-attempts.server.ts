@@ -1,7 +1,7 @@
 import { getIP } from "@better-auth/core/utils/ip"
 import { auth } from "~/lib/auth.server"
 import { serverConfig } from "~/lib/config.server"
-import { checkRateLimit, releaseRateLimit } from "~/lib/rate-limit.server"
+import { releaseRateLimit, reserveRateLimit } from "~/lib/rate-limit.server"
 
 /** The key prefix of failed sign-in code attempts in the shared `rate_limit` table. */
 const KEY_PREFIX = "signin-verify-failed"
@@ -41,6 +41,9 @@ export async function startSignInAttempt(
 ): Promise<{ allowed: boolean; release: () => Promise<void> }> {
   const key = failedSignInAttemptKey(request)
   const { window, max_failed } = serverConfig.auth.magic_link_verify
-  const { allowed } = await checkRateLimit(key, window * 1000, max_failed)
-  return { allowed, release: () => releaseRateLimit(key) }
+  const result = await reserveRateLimit(key, window * 1000, max_failed)
+  if (!result.allowed) {
+    return { allowed: false, release: async () => {} }
+  }
+  return { allowed: true, release: () => releaseRateLimit(result.reservation) }
 }
