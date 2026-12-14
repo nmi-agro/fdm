@@ -1,4 +1,5 @@
 import type { ApiKeyScope } from "@nmi-agro/fdm-core"
+import { TriangleAlertIcon } from "lucide-react"
 import { useId, useMemo, useState } from "react"
 import { Button } from "~/components/ui/button"
 import {
@@ -28,6 +29,9 @@ import {
 import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group"
+
+/** The longest name better-auth accepts for an API key (its default `maximumNameLength`). */
+export const API_KEY_NAME_MAX_LENGTH = 32
 
 /** A farm or organization that a key can be restricted to. */
 export interface ScopeOption {
@@ -155,6 +159,9 @@ export function ApiKeyForm({
 
   function submit() {
     setAttempted(true)
+    // Bring the first invalid field into view: the selection may sit below the fold of the dialog
+    if (nameError) document.getElementById(`${idPrefix}-name`)?.focus()
+    else if (selectionError) document.getElementById(`${idPrefix}-${resources}`)?.focus()
     if (nameError || selectionError || isSubmitting) return
     onSubmit({
       name: name.trim(),
@@ -179,7 +186,7 @@ export function ApiKeyForm({
           <Input
             id={`${idPrefix}-name`}
             placeholder={namePlaceholder}
-            maxLength={100}
+            maxLength={API_KEY_NAME_MAX_LENGTH}
             value={name}
             aria-invalid={attempted && nameError ? true : undefined}
             aria-describedby={attempted && nameError ? `${idPrefix}-name-error` : undefined}
@@ -206,11 +213,15 @@ export function ApiKeyForm({
               description="De sleutel kan ook gegevens toevoegen, wijzigen en verwijderen."
             />
           </RadioGroup>
+          {/* Not reversible, so it reads as a warning in full ink rather than as a muted hint */}
           {canShare && access === "read" && (
-            <FieldDescription>
-              Deze sleutel mag nu ook toegang tot bedrijven delen. Met Alleen lezen vervalt dat, en
-              je kunt het daarna niet meer terugzetten.
-            </FieldDescription>
+            <p className="text-foreground flex gap-2 text-sm leading-normal">
+              <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>
+                Deze sleutel mag nu ook toegang tot bedrijven delen. Met Alleen lezen vervalt dat,
+                en je kunt het daarna niet meer terugzetten.
+              </span>
+            </p>
           )}
         </FieldSet>
 
@@ -283,7 +294,8 @@ export function ApiKeyForm({
         </FieldSet>
       </FieldGroup>
 
-      <DialogFooter className="bg-background sticky bottom-0 pt-3">
+      {/* Full-bleed to the dialog's edges, so scrolled content cannot show under the buttons */}
+      <DialogFooter className="bg-popover sticky -bottom-6 -mx-6 -mb-6 px-6 pt-3 pb-6">
         <Button type="button" variant="outline" onClick={onCancel}>
           Annuleren
         </Button>
@@ -359,7 +371,8 @@ function ScopeSelect({
         onValueChange={(next) => onValueChange(next as Item[])}
         isItemEqualToValue={(a: Item, b: Item) => a.value === b.value}
       >
-        <ComboboxChips ref={anchor} className="w-full">
+        {/* An advisor may pick dozens of farms: the chips scroll instead of stretching the dialog */}
+        <ComboboxChips ref={anchor} className="max-h-32 w-full overflow-y-auto">
           <ComboboxValue>
             {(values: Item[]) => (
               <>

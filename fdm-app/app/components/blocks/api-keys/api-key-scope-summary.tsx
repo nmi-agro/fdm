@@ -126,7 +126,7 @@ function ScopeTargetsPopover({ targets }: { targets: ApiKeyScopeTargets }) {
         {available.length > 0 && (
           <ul className="max-h-64 space-y-1 overflow-y-auto">
             {available.map((item) => (
-              <li key={item.id} className="truncate">
+              <li key={item.id} className="wrap-break-word">
                 {item.name}
               </li>
             ))}
