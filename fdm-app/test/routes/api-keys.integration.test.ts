@@ -179,7 +179,7 @@ describe("loader", () => {
           createdAt: new Date(),
           expiresAt: null,
           lastRequest: null,
-          permissions: { actions: ["read"], farm: [owner.ids.farm] },
+          permissions: { actions: ["read"], farm: ["deleted-farm", owner.ids.farm] },
         },
         {
           id: "key-2",
@@ -201,10 +201,22 @@ describe("loader", () => {
     expect(status).toBe(200)
     expect(data).toMatchObject({
       keys: [
-        { id: "key-1", scope: { actions: ["read"], farm_ids: [owner.ids.farm] } },
+        {
+          id: "key-1",
+          scope: { actions: ["read"], farm_ids: ["deleted-farm", owner.ids.farm] },
+          // Names resolved in the loader; an unavailable farm has no name and comes last
+          targets: {
+            kind: "farms",
+            items: [
+              { id: owner.ids.farm, name: expect.any(String) },
+              { id: "deleted-farm", name: null },
+            ],
+          },
+        },
         {
           id: "key-2",
           scope: { actions: ["read", "write", "share"], farm_ids: null, organization_ids: null },
+          targets: null,
         },
       ],
       farms: [{ id: owner.ids.farm, name: expect.any(String) }],

@@ -26,7 +26,11 @@ import {
   type ApiKeyFormValues,
   scopeToFormValues,
 } from "~/components/blocks/api-keys/api-key-form"
-import { ApiKeyScopeSummary } from "~/components/blocks/api-keys/api-key-scope-summary"
+import {
+  type ApiKeyScopeTargets,
+  ApiKeyScopeSummary,
+  resolveScopeTargets,
+} from "~/components/blocks/api-keys/api-key-scope-summary"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { CopyButton } from "~/components/custom/copy-button"
 import {
@@ -80,26 +84,36 @@ export async function loader({ request }: LoaderFunctionArgs) {
       auth.api.listOrganizations({ headers: request.headers }),
     ])
 
-    const keys: ApiKey[] = keyList.apiKeys.map((key) => ({
-      id: key.id,
-      name: key.name,
-      start: key.start,
-      prefix: key.prefix,
-      enabled: key.enabled,
-      createdAt: key.createdAt,
-      expiresAt: key.expiresAt,
-      lastRequest: key.lastRequest,
-      scope: parseApiKeyScope(key),
+    const farmOptions = farms.map((farm) => ({
+      id: farm.b_id_farm,
+      name: farm.b_name_farm ?? farm.b_id_farm,
     }))
+    const organizationOptions = organizations.map((org) => ({ id: org.id, name: org.name }))
+    const farmNames = Object.fromEntries(farmOptions.map((f) => [f.id, f.name]))
+    const organizationNames = Object.fromEntries(organizationOptions.map((o) => [o.id, o.name]))
+
+    const keys: ApiKey[] = keyList.apiKeys.map((key) => {
+      const scope = parseApiKeyScope(key)
+      return {
+        id: key.id,
+        name: key.name,
+        start: key.start,
+        prefix: key.prefix,
+        enabled: key.enabled,
+        createdAt: key.createdAt,
+        expiresAt: key.expiresAt,
+        lastRequest: key.lastRequest,
+        scope,
+        // The names of the farms or organizations of the key, for the list in the overview
+        targets: resolveScopeTargets(scope, farmNames, organizationNames),
+      }
+    })
 
     return {
       firstname: session.user.firstname ?? session.user.name,
       keys,
-      farms: farms.map((farm) => ({
-        id: farm.b_id_farm,
-        name: farm.b_name_farm ?? farm.b_id_farm,
-      })),
-      organizations: organizations.map((org) => ({ id: org.id, name: org.name })),
+      farms: farmOptions,
+      organizations: organizationOptions,
     }
   } catch (error) {
     throw handleLoaderError(error)
@@ -212,6 +226,7 @@ interface ApiKey {
   expiresAt: Date | null | undefined
   lastRequest: Date | null | undefined
   scope: ApiKeyScope
+  targets: ApiKeyScopeTargets | null
 }
 
 /**
@@ -252,10 +267,17 @@ export default function UserSettingsApiKeys() {
   const isCreating = createFetcher.state !== "idle"
   const isUpdating = updateFetcher.state !== "idle"
 
-  const farmNames = useMemo(() => Object.fromEntries(farms.map((f) => [f.id, f.name])), [farms])
-  const organizationNames = useMemo(
-    () => Object.fromEntries(organizations.map((o) => [o.id, o.name])),
-    [organizations],
+  // The new key's farms or organizations come from the form, so their names are on hand
+  const createdTargets = useMemo(
+    () =>
+      created?.scope
+        ? resolveScopeTargets(
+            created.scope,
+            Object.fromEntries(farms.map((f) => [f.id, f.name])),
+            Object.fromEntries(organizations.map((o) => [o.id, o.name])),
+          )
+        : null,
+    [created, farms, organizations],
   )
 
   function handleCreate(values: ApiKeyFormValues) {
@@ -381,11 +403,7 @@ export default function UserSettingsApiKeys() {
             {created?.scope && (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-muted-foreground text-sm">Deze sleutel mag:</span>
-                <ApiKeyScopeSummary
-                  scope={created.scope}
-                  farmNames={farmNames}
-                  organizationNames={organizationNames}
-                />
+                <ApiKeyScopeSummary scope={created.scope} targets={createdTargets} />
               </div>
             )}
             <DialogFooter>
@@ -467,11 +485,7 @@ export default function UserSettingsApiKeys() {
                         <Badge variant={k.enabled ? "default" : "secondary"} className="text-xs">
                           {k.enabled ? "Actief" : "Inactief"}
                         </Badge>
-                        <ApiKeyScopeSummary
-                          scope={k.scope}
-                          farmNames={farmNames}
-                          organizationNames={organizationNames}
-                        />
+                        <ApiKeyScopeSummary scope={k.scope} targets={k.targets} />
                         {k.expiresAt && (
                           <span className="text-muted-foreground text-xs">
                             Verloopt: {new Date(k.expiresAt).toLocaleDateString("nl-NL")}

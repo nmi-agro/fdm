@@ -1,26 +1,73 @@
 import type { ApiKeyScope } from "@nmi-agro/fdm-core"
 import { Badge } from "~/components/ui/badge"
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "~/components/ui/popover"
+
+/**
+ * The farms or organizations a key is restricted to, with their names. `name` is `null` for an
+ * ID that no longer matches a farm or organization of the user.
+ */
+export interface ApiKeyScopeTargets {
+  kind: "farms" | "organizations"
+  items: { id: string; name: string | null }[]
+}
+
+/**
+ * Resolves the farm or organization IDs of a scope to names, or returns `null` for a key that
+ * reaches all farms. Named items come first, sorted by name; unavailable IDs follow.
+ */
+export function resolveScopeTargets(
+  scope: ApiKeyScope,
+  farmNames: Record<string, string>,
+  organizationNames: Record<string, string>,
+): ApiKeyScopeTargets | null {
+  const kind = scope.farm_ids ? "farms" : scope.organization_ids ? "organizations" : null
+  if (kind === null) return null
+  const ids = (kind === "farms" ? scope.farm_ids : scope.organization_ids) ?? []
+  const names = kind === "farms" ? farmNames : organizationNames
+  const items = ids
+    .map((id) => ({ id, name: names[id] ?? null }))
+    .sort((a, b) => {
+      if (a.name === null || b.name === null)
+        return a.name === null ? (b.name === null ? 0 : 1) : -1
+      return a.name.localeCompare(b.name, "nl")
+    })
+  return { kind, items }
+}
+
+const NOUNS = {
+  farms: { one: "bedrijf", many: "bedrijven", none: "Geen bedrijven", title: "Bedrijven" },
+  organizations: {
+    one: "organisatie",
+    many: "organisaties",
+    none: "Geen organisaties",
+    title: "Organisaties",
+  },
+} as const
 
 /**
  * Shows what an API key may do and reach: "Volledige toegang" for keys without restrictions
- * (all keys created before scopes existed), otherwise the access and the farms or organizations.
- * IDs that no longer match a farm or organization of the user are shown as unavailable.
+ * (all keys created before scopes existed), otherwise the access and either "Alle bedrijven" or
+ * the number of farms or organizations. The number opens the list of names; IDs that no longer
+ * match a farm or organization of the user are listed as unavailable and not counted.
  */
 export function ApiKeyScopeSummary({
   scope,
-  farmNames,
-  organizationNames,
+  targets,
 }: {
   scope: ApiKeyScope
-  farmNames: Record<string, string>
-  organizationNames: Record<string, string>
+  targets: ApiKeyScopeTargets | null
 }) {
   const full =
     scope.actions.includes("read") &&
     scope.actions.includes("write") &&
     scope.actions.includes("share") &&
-    scope.farm_ids === null &&
-    scope.organization_ids === null
+    targets === null
   if (full) {
     return (
       <Badge variant="outline" className="text-xs">
@@ -35,56 +82,62 @@ export function ApiKeyScopeSummary({
       ? "Alleen lezen"
       : "Geen toegang"
 
-  let resources = "Alle bedrijven"
-  let allNames: string | undefined
-  if (scope.farm_ids) {
-    const listed = describe(scope.farm_ids, farmNames, ["bedrijf", "bedrijven"])
-    resources = `Bedrijven: ${listed.short}`
-    allNames = listed.full
-  } else if (scope.organization_ids) {
-    const listed = describe(scope.organization_ids, organizationNames, [
-      "organisatie",
-      "organisaties",
-    ])
-    resources = `Organisaties: ${listed.short}`
-    allNames = listed.full
-  }
-
   return (
     <>
       <Badge variant="outline" className="text-xs">
         {access}
       </Badge>
-      <span className="text-muted-foreground text-xs" title={allNames}>
-        {resources}
-      </span>
+      {targets === null ? (
+        <span className="text-muted-foreground text-xs">Alle bedrijven</span>
+      ) : (
+        <ScopeTargetsPopover targets={targets} />
+      )}
     </>
   )
 }
 
-/** Names shown before the rest is summarized as a count. */
-const MAX_NAMES = 3
+function ScopeTargetsPopover({ targets }: { targets: ApiKeyScopeTargets }) {
+  const nouns = NOUNS[targets.kind]
+  const available = targets.items.filter((item) => item.name !== null)
+  const unavailable = targets.items.length - available.length
+  const count =
+    available.length === 0
+      ? nouns.none
+      : `${available.length} ${available.length === 1 ? nouns.one : nouns.many}`
 
-/**
- * Lists the names of the IDs, with IDs that no longer match counted as unavailable. A long list
- * is shortened to the first names and a count; `full` holds every name, for a tooltip.
- */
-function describe(
-  ids: string[],
-  names: Record<string, string>,
-  [one, many]: [string, string],
-): { short: string; full: string } {
-  const known = ids.filter((id) => names[id]).map((id) => names[id])
-  const unavailable = ids.length - known.length
-  const unavailableText =
-    unavailable > 0
-      ? `${unavailable} ${unavailable === 1 ? one : many} niet meer beschikbaar`
-      : null
-
-  const shown = known.slice(0, MAX_NAMES)
-  const hidden = known.length - shown.length
-  const shownText = hidden > 0 ? `${shown.join(", ")} en ${hidden} andere` : shown.join(", ")
-  const short = [shownText || null, unavailableText].filter(Boolean).join(", ")
-  const full = [...known, unavailableText].filter(Boolean).join(", ")
-  return { short, full }
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm text-xs underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-[3px]"
+          >
+            {count}
+          </button>
+        }
+      />
+      <PopoverContent align="start" className="w-72 gap-2 p-2 text-sm">
+        <PopoverHeader>
+          <PopoverTitle className="text-muted-foreground text-sm">
+            {nouns.title} van deze sleutel
+          </PopoverTitle>
+        </PopoverHeader>
+        {available.length > 0 && (
+          <ul className="max-h-64 space-y-1 overflow-y-auto">
+            {available.map((item) => (
+              <li key={item.id} className="truncate">
+                {item.name}
+              </li>
+            ))}
+          </ul>
+        )}
+        {unavailable > 0 && (
+          <p className="text-muted-foreground text-xs">
+            {unavailable} {unavailable === 1 ? nouns.one : nouns.many} niet meer beschikbaar
+          </p>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
 }
