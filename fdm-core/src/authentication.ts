@@ -18,6 +18,26 @@ import { listFarmsOwnedOnlyByOrganization, revokeRolesOfOrganization } from "./o
 export type BetterAuth = FdmAuth
 
 /**
+ * A rate limit: at most `max` requests per `window` seconds.
+ */
+export interface RateLimitRule {
+  /** The length of the window in seconds. */
+  window: number
+  /** The number of requests allowed in one window. */
+  max: number
+}
+
+/**
+ * The default limit on requests to verify a magic link or sign-in code, per client IP address: 50
+ * per 15 minutes. It is a backstop against guessing codes; an application that can tell failed
+ * attempts from successful ones should limit those separately, and more strictly.
+ */
+export const DEFAULT_MAGIC_LINK_VERIFY_RATE_LIMIT: RateLimitRule = {
+  window: 60 * 15,
+  max: 50,
+}
+
+/**
  * Initializes and configures the authentication system for the FDM application using Better Auth.
  *
  * This function sets up the Better Auth system with a PostgreSQL database adapter and a custom schema,
@@ -32,6 +52,7 @@ export type BetterAuth = FdmAuth
  * @param sendMagicLinkEmail Optional function to send magic link emails. If provided, the magic link plugin will use this function to send emails.
  * @param emailAndPassword Optional boolean indicating whether to enable email and password authentication. Defaults to false.
  * @param sendWelcomeEmail Optional function to send welcome emails. If provided, after an user is created, this function will be called to send a welcome email to them.
+ * @param magicLinkVerifyRateLimit Optional limit on requests to verify a magic link or sign-in code, per client IP address: at most `max` requests per `window` seconds. Every request counts, also a successful sign-in, so set it high enough for many users on one network. Defaults to {@link DEFAULT_MAGIC_LINK_VERIFY_RATE_LIMIT}. Rate limiting is only active when `NODE_ENV` is `production`.
  * @returns The configured authentication instance.
  * @throws {Error} If required environment variables are missing or if role assignment fails.
  */
@@ -42,6 +63,7 @@ export function createFdmAuth(
   sendMagicLinkEmail?: (email: string, url: string, code: string) => Promise<void>,
   emailAndPassword?: boolean,
   sendWelcomeEmail?: (user: User) => Promise<void>,
+  magicLinkVerifyRateLimit: RateLimitRule = DEFAULT_MAGIC_LINK_VERIFY_RATE_LIMIT,
 ) {
   // Setup social auth providers
   let googleAuth: GoogleOptions | undefined
@@ -118,8 +140,8 @@ export function createFdmAuth(
       storage: "database",
       customRules: {
         "/magic-link/verify": {
-          window: 60 * 15, // 15 minutes
-          max: 5,
+          window: magicLinkVerifyRateLimit.window,
+          max: magicLinkVerifyRateLimit.max,
         },
       },
     },

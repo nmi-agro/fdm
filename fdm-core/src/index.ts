@@ -16,9 +16,14 @@
 import type { MultiPolygon, Polygon } from "geojson"
 import * as fdmSchema from "./db/schema"
 
-export type { FdmAuth } from "./authentication"
+export type { FdmAuth, RateLimitRule } from "./authentication"
 // export { createFdmLocal } from './fdm-local'
-export { createDisplayUsername, createFdmAuth, updateUserProfile } from "./authentication"
+export {
+  createDisplayUsername,
+  createFdmAuth,
+  DEFAULT_MAGIC_LINK_VERIFY_RATE_LIMIT,
+  updateUserProfile,
+} from "./authentication"
 export {
   checkPermission,
   getAuditContext,

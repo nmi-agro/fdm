@@ -1,5 +1,5 @@
 import { rateLimit } from "@nmi-agro/fdm-core"
-import { sql } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { nanoid } from "nanoid"
 import { fdm } from "~/lib/fdm.server"
 
@@ -57,4 +57,19 @@ export async function checkRateLimit(
     remaining: Math.max(0, max - count),
     resetIn: resetIn,
   }
+}
+
+/**
+ * Takes back one request counted by {@link checkRateLimit} under `key`, for a request that turned
+ * out not to count, such as a successful sign-in when only failures are limited. Counting first and
+ * taking back afterwards keeps the limit atomic: concurrent requests can't all pass a check that
+ * runs before any of them is counted.
+ *
+ * The count never drops below 0. A key without a row is left alone.
+ */
+export async function releaseRateLimit(key: string): Promise<void> {
+  await fdm
+    .update(rateLimit)
+    .set({ count: sql`GREATEST(${rateLimit.count} - 1, 0)` })
+    .where(eq(rateLimit.key, key))
 }

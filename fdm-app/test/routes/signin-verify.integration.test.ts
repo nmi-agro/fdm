@@ -4,9 +4,17 @@
  * error) are reported; a rejected code is an expected outcome.
  *
  * better-auth's `auth.handler` is replaced per test, so no magic link has to exist.
+ *
+ * Rejected codes are limited per client IP address; every test signs in from its own synthetic
+ * address, and its counter is removed afterwards.
  */
+import { rateLimit } from "@nmi-agro/fdm-core"
+import { inArray } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest"
 import { auth } from "~/lib/auth.server"
+import { serverConfig } from "~/lib/config.server"
+import { fdm } from "~/lib/fdm.server"
+import { failedSignInAttemptKey } from "~/lib/sign-in-attempts.server"
 import { action } from "~/routes/signin.verify"
 import { runRoute } from "../helpers"
 
@@ -15,19 +23,55 @@ const COOKIE = "better-auth.session_token=synthetic-cookie-value"
 const SOMETHING_WENT_WRONG =
   "Er is iets misgegaan. Probeer het opnieuw of vraag een nieuwe code aan."
 const INVALID_CODE = "Deze code is niet geldig of is verlopen. Vraag een nieuwe code aan."
+const TOO_MANY_ATTEMPTS = "Te veel pogingen. Probeer het later opnieuw."
+const MAX_FAILED = serverConfig.auth.magic_link_verify.max_failed
 
-function submitCode() {
+/** The rate-limit keys of the client addresses used by the current test. */
+const usedKeys = new Set<string>()
+let clientIp: string
+
+/** A random address in the benchmarking range 198.18.0.0/15, which is never a real client. */
+function syntheticIp() {
+  const octet = () => Math.floor(Math.random() * 256)
+  return `198.${18 + Math.floor(Math.random() * 2)}.${octet()}.${octet()}`
+}
+
+function submitCode(ip = clientIp) {
   const url = new URL("/signin/verify", "http://localhost")
+  const request = new Request(url, {
+    method: "POST",
+    headers: { cookie: COOKIE, "x-forwarded-for": ip },
+    body: new URLSearchParams({ code: CODE, redirectTo: "/farm" }),
+  })
+  usedKeys.add(failedSignInAttemptKey(request))
   return action({
-    request: new Request(url, {
-      method: "POST",
-      headers: { cookie: COOKIE },
-      body: new URLSearchParams({ code: CODE, redirectTo: "/farm" }),
-    }),
+    request,
     url,
     params: {},
     context: {},
   } as unknown as Parameters<typeof action>[0])
+}
+
+function mockRejectedCode() {
+  return vi.spyOn(auth, "handler").mockResolvedValue(
+    new Response(null, {
+      status: 302,
+      headers: { Location: "/signin?error=INVALID_TOKEN" },
+    }),
+  )
+}
+
+function mockSuccessfulSignIn() {
+  return vi
+    .spyOn(auth, "handler")
+    .mockResolvedValue(new Response(null, { status: 302, headers: { Location: "/farm" } }))
+}
+
+async function removeUsedCounters() {
+  if (usedKeys.size > 0) {
+    await fdm.delete(rateLimit).where(inArray(rateLimit.key, [...usedKeys]))
+    usedKeys.clear()
+  }
 }
 
 /** The lines that `reportError` logged: the first argument starts with "Error (code:". */
@@ -42,10 +86,12 @@ describe("sign-in code action", () => {
 
   beforeEach(() => {
     consoleError = vi.spyOn(console, "error").mockImplementation(() => {})
+    clientIp = syntheticIp()
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks()
+    await removeUsedCounters()
   })
 
   it("shows the generic message for a 5xx from better-auth and reports it once, without the code or headers", async () => {
@@ -144,5 +190,78 @@ describe("sign-in code action", () => {
     expect(status).toBe(302)
     expect(location).toBe("/farm")
     expect(consoleError).not.toHaveBeenCalled()
+  })
+
+  describe("limit on rejected codes", () => {
+    it("does not count successful sign-ins, so many users on one network can sign in", async () => {
+      mockSuccessfulSignIn()
+
+      for (let i = 0; i < MAX_FAILED + 3; i++) {
+        const { status, location } = await runRoute(() => submitCode())
+        expect(status).toBe(302)
+        expect(location).toBe("/farm")
+      }
+    })
+
+    it("refuses every attempt once the limit is reached, also a correct code, without asking better-auth", async () => {
+      const handler = mockRejectedCode()
+      for (let i = 0; i < MAX_FAILED; i++) {
+        const { data } = await runRoute(() => submitCode())
+        expect(data).toEqual({ errors: { code: INVALID_CODE } })
+      }
+      expect(handler).toHaveBeenCalledTimes(MAX_FAILED)
+
+      handler.mockRestore()
+      const successfulHandler = mockSuccessfulSignIn()
+      const { data } = await runRoute(() => submitCode())
+
+      expect(data).toEqual({ errors: { code: TOO_MANY_ATTEMPTS } })
+      expect(successfulHandler).not.toHaveBeenCalled()
+    })
+
+    it("still lets a successful sign-in through after fewer rejected codes than the limit", async () => {
+      const handler = mockRejectedCode()
+      for (let i = 0; i < MAX_FAILED - 1; i++) {
+        await runRoute(() => submitCode())
+      }
+      handler.mockRestore()
+      mockSuccessfulSignIn()
+
+      for (let i = 0; i < 3; i++) {
+        const { status } = await runRoute(() => submitCode())
+        expect(status).toBe(302)
+      }
+    })
+
+    it("counts rejected codes per client address", async () => {
+      mockRejectedCode()
+      for (let i = 0; i < MAX_FAILED + 1; i++) {
+        await runRoute(() => submitCode())
+      }
+      const { data: blocked } = await runRoute(() => submitCode())
+      expect(blocked).toEqual({ errors: { code: TOO_MANY_ATTEMPTS } })
+
+      const { data: otherAddress } = await runRoute(() => submitCode(syntheticIp()))
+      expect(otherAddress).toEqual({ errors: { code: INVALID_CODE } })
+    })
+
+    it("does not count errors or better-auth's own rate limit as rejected codes", async () => {
+      const handler = vi
+        .spyOn(auth, "handler")
+        .mockResolvedValueOnce(new Response(null, { status: 429 }))
+        .mockRejectedValueOnce(new Error("Connection terminated"))
+      for (let i = 0; i < MAX_FAILED; i++) {
+        handler.mockResolvedValueOnce(Response.json({ code: "FAILED" }, { status: 500 }))
+      }
+      for (let i = 0; i < MAX_FAILED + 2; i++) {
+        const { data } = await runRoute(() => submitCode())
+        expect(data).not.toEqual({ errors: { code: INVALID_CODE } })
+      }
+      handler.mockRestore()
+      mockSuccessfulSignIn()
+
+      const { status } = await runRoute(() => submitCode())
+      expect(status).toBe(302)
+    })
   })
 })

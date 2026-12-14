@@ -26,6 +26,7 @@ export const auth: FdmAuth = createFdmAuth(
       throw rejection.reason
     }
   },
+  serverConfig.auth.magic_link_verify,
 )
 
 // Get the session
