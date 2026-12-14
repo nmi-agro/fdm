@@ -92,6 +92,7 @@ export const serverConfig: ServerConfig = {
       max: parsePositiveInteger("MAGIC_LINK_VERIFY_MAX", 50),
       max_failed: parsePositiveInteger("MAGIC_LINK_VERIFY_MAX_FAILED", 5),
     },
+    magic_link_email_interval: parsePositiveInteger("MAGIC_LINK_EMAIL_INTERVAL", 2 * 60),
   },
 
   // Database

@@ -29,7 +29,7 @@ Inloggen kan met je Microsoft- of Google-account, of met een code die je per e-m
 1. Ga naar [{{appUrl}}]({{appUrl}}).
 2. Kies **Aanmelden met Microsoft** of **Aanmelden met Google**. Liever via e-mail? Vul dan je **E-mailadres** in en klik op **Aanmelden met e-mail**.
 3. Bij e-mail krijg je een bericht met een link en een code van 6 cijfers. Klik op de link, of typ de code in onder **Of vul de code in**. Code en link werken 15 minuten en maar één keer.
-4. Geen mail gekregen? Kijk even in je spam, klik op **Geen code ontvangen? Opnieuw versturen** of kies **Ander e-mailadres gebruiken**.
+4. Geen mail gekregen? Kijk even in je spam, klik op **Geen code ontvangen? Opnieuw versturen** of kies **Ander e-mailadres gebruiken**. Een nieuwe code aanvragen kan pas na een paar minuten, want een mail komt soms wat later binnen en de code die je al kreeg blijft geldig. Tot die tijd zie je hoelang je nog moet wachten.
 
 ![De aanmeldpagina met aanmelden via Microsoft, Google of e-mail](screenshot:aanmelden)
 

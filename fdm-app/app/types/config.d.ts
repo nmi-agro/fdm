@@ -44,6 +44,11 @@ export interface ServerConfig {
       max: number
       max_failed: number
     }
+    /**
+     * The minimum time in seconds between two sign-in emails to the same address
+     * (`MAGIC_LINK_EMAIL_INTERVAL`). Counted per address, not per network.
+     */
+    magic_link_email_interval: number
   }
   database: {
     password: string

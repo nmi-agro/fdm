@@ -60,6 +60,32 @@ export async function checkRateLimit(
 }
 
 /**
+ * Reads how long requests under `key` stay refused by {@link checkRateLimit}, without counting a
+ * request.
+ *
+ * @param key - The namespaced key, as passed to `checkRateLimit`.
+ * @param windowMs - The window, as passed to `checkRateLimit`.
+ * @param max - The number of requests allowed per window, as passed to `checkRateLimit`.
+ * @returns The seconds until a request is allowed again, or 0 when one is allowed now.
+ */
+export async function getRateLimitWait(
+  key: string,
+  windowMs: number,
+  max: number,
+): Promise<number> {
+  const [row] = await fdm
+    .select({ count: rateLimit.count, lastRequest: rateLimit.lastRequest })
+    .from(rateLimit)
+    .where(eq(rateLimit.key, key))
+    .limit(1)
+  const now = Date.now()
+  if (!row || row.lastRequest < now - windowMs || row.count < max) {
+    return 0
+  }
+  return Math.max(0, Math.ceil((row.lastRequest + windowMs - now) / 1000))
+}
+
+/**
  * Takes back one request counted by {@link checkRateLimit} under `key`, for a request that turned
  * out not to count, such as a successful sign-in when only failures are limited. Counting first and
  * taking back afterwards keeps the limit atomic: concurrent requests can't all pass a check that
