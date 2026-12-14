@@ -82,7 +82,8 @@ export async function getRateLimitWait(
   if (!row || row.lastRequest < now - windowMs || row.count < max) {
     return 0
   }
-  return Math.max(0, Math.ceil((row.lastRequest + windowMs - now) / 1000))
+  // At least 1: at the last millisecond of the window `checkRateLimit` still refuses
+  return Math.max(1, Math.ceil((row.lastRequest + windowMs - now) / 1000))
 }
 
 /**

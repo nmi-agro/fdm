@@ -15,6 +15,7 @@ import { auth } from "~/lib/auth.server"
 import { serverConfig } from "~/lib/config.server"
 import { fdm } from "~/lib/fdm.server"
 import { failedSignInAttemptKey } from "~/lib/sign-in-attempts.server"
+import { loader as authLoader } from "~/routes/api.auth.$"
 import { action } from "~/routes/signin.verify"
 import { runRoute } from "../helpers"
 
@@ -243,6 +244,24 @@ describe("sign-in code action", () => {
 
       const { data: otherAddress } = await runRoute(() => submitCode(syntheticIp()))
       expect(otherAddress).toEqual({ errors: { code: INVALID_CODE } })
+    })
+
+    it("refuses direct requests to better-auth's verification, which would skip the limit", async () => {
+      const handler = mockSuccessfulSignIn()
+
+      for (const path of ["/api/auth/magic-link/verify", "/api/auth/magic-link/verify/"]) {
+        const url = new URL(`${path}?token=${CODE}&callbackURL=%2Ffarm`, "http://localhost")
+        const { status } = await runRoute(() =>
+          authLoader({
+            request: new Request(url),
+            url,
+            params: {},
+            context: {},
+          } as unknown as Parameters<typeof authLoader>[0]),
+        )
+        expect(status).toBe(404)
+      }
+      expect(handler).not.toHaveBeenCalled()
     })
 
     it("does not count errors or better-auth's own rate limit as rejected codes", async () => {

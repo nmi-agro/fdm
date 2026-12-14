@@ -190,7 +190,8 @@ export async function action({ request }: ActionFunctionArgs) {
 
     const result = await verifyCode(request, code, redirectTo)
     if (result.outcome !== "rejected") {
-      await attempt.release()
+      // A failed release must not cost the user a sign-in whose code is already used
+      await attempt.release().catch((error) => reportError(error, { scope: "signin-verify" }))
     }
 
     // A success is usually a redirect to callbackURL with set-cookie, passed on to the browser

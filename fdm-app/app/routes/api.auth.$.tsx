@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router"
+import { data } from "react-router"
 import { auth } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleActionError, handleLoaderError } from "~/lib/error"
@@ -23,6 +24,7 @@ export const meta: MetaFunction = () => {
  * @returns The result of the authentication handler, or an error response if an error occurs.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
+  rejectDirectCodeVerification(request)
   try {
     return auth.handler(request)
   } catch (error) {
@@ -40,9 +42,23 @@ export async function loader({ request }: LoaderFunctionArgs) {
  * @returns A promise that resolves to either the authentication result or an error response.
  */
 export async function action({ request }: ActionFunctionArgs) {
+  rejectDirectCodeVerification(request)
   try {
     return auth.handler(request)
   } catch (error) {
     return handleActionError(error)
+  }
+}
+
+/**
+ * Refuses requests from outside to better-auth's magic-link verification. Sign-in codes and the
+ * links in sign-in emails are verified through `/signin/verify`, which calls `auth.handler` itself
+ * and limits rejected codes per client IP address. A direct request would skip that limit.
+ *
+ * @throws A 404 response for the magic-link verification path.
+ */
+function rejectDirectCodeVerification(request: Request): void {
+  if (new URL(request.url).pathname.replace(/\/+$/, "") === "/api/auth/magic-link/verify") {
+    throw data("Not Found", { status: 404 })
   }
 }

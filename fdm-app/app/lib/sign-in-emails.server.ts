@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { auth } from "~/lib/auth.server"
 import { serverConfig } from "~/lib/config.server"
+import { reportError } from "~/lib/error"
 import { checkRateLimit, getRateLimitWait, releaseRateLimit } from "~/lib/rate-limit.server"
 
 /** The key prefix of sent sign-in emails in the shared `rate_limit` table. */
@@ -52,7 +53,10 @@ export async function sendSignInEmail(
     // This triggers the sendMagicLink hook in fdm-core, which sends the email
     await auth.api.signInMagicLink({ body: { email, callbackURL }, headers })
   } catch (error) {
-    await releaseRateLimit(key)
+    // Keep the original error, so the caller can still recognise an inactive recipient
+    await releaseRateLimit(key).catch((releaseError) =>
+      reportError(releaseError, { scope: "signin-email" }),
+    )
     throw error
   }
   return { sent: true, wait: serverConfig.auth.magic_link_email_interval }
