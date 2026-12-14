@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { getYearsAfterLastCultivation, MAX_YEARS_TO_FILL } from "./cultivation-years"
+import {
+  getYearsAfterLastCultivation,
+  getYearsToFill,
+  MAX_YEARS_TO_FILL,
+} from "./cultivation-years"
 
 // The supported calendar years run up to next year, so the tests use years relative to now.
 const thisYear = new Date().getFullYear()
@@ -33,5 +37,19 @@ describe("getYearsAfterLastCultivation", () => {
     const years = getYearsAfterLastCultivation([startIn(2020)], thisYear)
     expect(years.length).toBeLessThanOrEqual(MAX_YEARS_TO_FILL)
     expect(years.at(-1)).toBe(thisYear)
+  })
+})
+
+describe("getYearsToFill", () => {
+  it("gives the years from the first one up to the calendar year", () => {
+    expect(getYearsToFill(thisYear - 1, thisYear)).toEqual([thisYear - 1, thisYear])
+  })
+
+  it("gives no years when the first one comes after the calendar year", () => {
+    expect(getYearsToFill(thisYear + 1, thisYear)).toEqual([])
+  })
+
+  it(`gives at most ${MAX_YEARS_TO_FILL} years`, () => {
+    expect(getYearsToFill(2000, thisYear)).toHaveLength(MAX_YEARS_TO_FILL)
   })
 })

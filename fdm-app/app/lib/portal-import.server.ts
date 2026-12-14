@@ -246,8 +246,9 @@ export function countImportItems(steps: service.ImportFarmStep[]): PortalImportC
  * cultivation was left out, and steps that were skipped while running.
  *
  * @param b_id_farm_source Surrogate ID of the imported farm in the export.
- * @param steps All revalidated steps of the export, including the invalid ones and those of other
- *   farms.
+ * @param steps All steps of the export as received, before revalidation, including the invalid
+ *   ones and those of other farms. Revalidation clears the link of a step whose parent is invalid,
+ *   so only the original links tell which farm such a step belongs to.
  * @param imported Counts of the steps that were imported, from {@link runImportSteps}.
  */
 export function summarizePortalImport(

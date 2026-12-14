@@ -158,10 +158,20 @@ function PortalImportProgress({ refusal }: { refusal: string | null }) {
         setState({ status: "error", error: event.error })
       } else {
         finished.current = true
+        // Both are kept in sessionStorage, which can refuse to write; the import is done anyway, so
+        // a failure must not keep the user from the new farm.
         // Shown on the next pages of the new farm until the user closes it.
-        setSummary(event.b_id_farm, event.summary)
+        try {
+          setSummary(event.b_id_farm, event.summary)
+        } catch (err) {
+          console.error(err)
+        }
         // No page offers the import any more.
-        markImportDone()
+        try {
+          markImportDone()
+        } catch (err) {
+          console.error(err)
+        }
         // The step to fill in the crops of the years after the portal data; it goes on to the
         // fields when there is nothing to fill in.
         void navigate(`/farm/create/${event.b_id_farm}/${calendar}/crop-years`, { replace: true })

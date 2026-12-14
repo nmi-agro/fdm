@@ -41,4 +41,16 @@ describe("usePortalImportLookupStore", () => {
       result: "already_imported",
     })
   })
+
+  it("does not keep a failed lookup or a running import, so they are asked again", () => {
+    const store = usePortalImportLookupStore.getState()
+    store.setLookup("user-a", { result: "error" })
+    store.setLookup("user-a", { result: "in_progress" })
+    expect(lookupOf(usePortalImportLookupStore.getState(), "user-a")).toBeNull()
+  })
+
+  it("keeps a lookup that no farm was found", () => {
+    usePortalImportLookupStore.getState().setLookup("user-a", { result: "none" })
+    expect(lookupOf(usePortalImportLookupStore.getState(), "user-a")).toEqual({ result: "none" })
+  })
 })

@@ -24,7 +24,7 @@ export function PortalImportPage({ children }: { children: ReactNode }) {
       <div className="flex-1 overflow-y-auto">
         <FarmTitle
           title="Importeer uit NMI Portal"
-          description={`NMI Portal is niet meer beschikbaar sinds 2027. Neem uw bedrijf in één keer mee naar ${clientConfig.name}, met percelen, gewassen, bemestingen en bodemanalyses.`}
+          description={`NMI Portal is vanaf 2027 niet meer beschikbaar. Neem uw bedrijf in één keer mee naar ${clientConfig.name}, met percelen, gewassen, bemestingen en bodemanalyses.`}
         />
         <div className="p-4 pb-8 md:px-8">{children}</div>
       </div>

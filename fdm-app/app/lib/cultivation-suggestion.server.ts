@@ -9,7 +9,7 @@ import { data } from "react-router"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import { captureEvent } from "~/lib/analytics.server"
 import { getTimeframe } from "~/lib/calendar"
-import { getYearsAfterLastCultivation } from "~/lib/cultivation-years"
+import { getYearsAfterLastCultivation, getYearsToFill } from "~/lib/cultivation-years"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
 
@@ -162,20 +162,30 @@ export interface YearWithoutCultivations {
  * fields of the farm have no main cultivation, with those fields. This is the case for a farm
  * imported from NMI Portal for the years after its data ends.
  *
+ * Cultivations added for those years move the last cultivation forward, so a caller that lets the
+ * user fill them in passes the first year it found as `firstYear`: then the years stay the same and
+ * only the fields that got a main cultivation drop out.
+ *
  * @param principal_id - The user; needs read access to the farm.
  * @param b_id_farm - The farm.
  * @param calendar - The calendar year the user works in.
+ * @param firstYear - Optional. The first year to look at, instead of the year after the last
+ *   cultivation.
  */
 export async function getYearsWithoutCultivations(
   principal_id: string,
   b_id_farm: string,
   calendar: number,
+  firstYear?: number,
 ): Promise<YearWithoutCultivations[]> {
   const cultivationsByField = await getCultivationsForFarm(fdm, principal_id, b_id_farm)
   const starts = [...cultivationsByField.values()]
     .flat()
     .flatMap((cultivation) => (cultivation.b_lu_start ? [new Date(cultivation.b_lu_start)] : []))
-  const years = getYearsAfterLastCultivation(starts, calendar)
+  const years =
+    firstYear === undefined
+      ? getYearsAfterLastCultivation(starts, calendar)
+      : getYearsToFill(firstYear, calendar)
 
   const fieldsPerYear = await Promise.all(
     years.map((year) =>

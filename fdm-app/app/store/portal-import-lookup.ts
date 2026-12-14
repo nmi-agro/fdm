@@ -8,9 +8,18 @@ interface PortalImportLookupState {
   principal_id: string | null
   /** Result of the lookup for that user. Persisted for the session. */
   lookup: PortalImportOfferLookup | null
-  /** Keeps the result of the lookup for the user. */
+  /**
+   * Keeps the result of the lookup for the user. A failed lookup or an import that is running is
+   * not kept, so a later page asks again.
+   */
   setLookup: (principal_id: string, lookup: PortalImportOfferLookup) => void
 }
+
+/** Results that can change soon, so they are not kept for the session. */
+const TRANSIENT_RESULTS: ReadonlySet<PortalImportOfferLookup["result"]> = new Set([
+  "error",
+  "in_progress",
+])
 
 /**
  * The stored lookup of a user, or `null` when it has not been looked up for this user.
@@ -35,7 +44,9 @@ export const usePortalImportLookupStore = create<PortalImportLookupState>()(
     (set) => ({
       principal_id: null,
       lookup: null,
-      setLookup: (principal_id, lookup) => set({ principal_id, lookup }),
+      setLookup: (principal_id, lookup) => {
+        if (!TRANSIENT_RESULTS.has(lookup.result)) set({ principal_id, lookup })
+      },
     }),
     {
       name: "portal-import-lookup",

@@ -103,11 +103,22 @@ function cultivationStep(field: string, b_lu_catalogue: string) {
   })
 }
 
+/** The catalogue steps that every export must have, or its revalidation fails. */
+const catalogueSteps = [
+  step("enableCultivationCatalogue", null),
+  step("enableFertilizerCatalogue", null),
+  step("enableMeasureCatalogue", null),
+  step("enableAnimalCategoryCatalogue", null),
+]
+
+/** An export with only a farm, which can run. */
+const farmOnlySteps = [farmStep("farm1", "Proefbedrijf Import"), ...catalogueSteps]
+
 /** An export with two farms: only the first one is imported. */
 const exportSteps = [
   farmStep("farm1", "Proefbedrijf Import"),
   farmStep("farm2", "Tweede bedrijf"),
-  step("enableCultivationCatalogue", null),
+  ...catalogueSteps,
   fieldStep("farm1", "f1", "Perceel 1"),
   fieldStep("farm1", "f2", "Perceel 2"),
   fieldStep("farm2", "f3", "Perceel van het tweede bedrijf"),
@@ -200,10 +211,10 @@ describe("NMI Portal import route", () => {
     })
     const b_id_farm = (last as { b_id_farm: string }).b_id_farm
 
-    // Progress over the 5 steps of the first farm, ending at the total
+    // Progress over the 8 steps of the first farm (with the 4 catalogue steps), ending at the total
     const progress = events.filter((e) => e.type === "progress")
     expect(progress.length).toBeGreaterThan(0)
-    expect(progress.at(-1)).toEqual({ type: "progress", phase: "import", completed: 5, total: 5 })
+    expect(progress.at(-1)).toEqual({ type: "progress", phase: "import", completed: 8, total: 8 })
 
     // Only the first farm of the export is added, with its own fields
     const farmsAfter = await farmIdsOfUser()
@@ -223,7 +234,7 @@ describe("NMI Portal import route", () => {
   })
 
   it("still finishes the import when the farm was claimed before", async () => {
-    portal.importLegacyFarmOfUser.mockResolvedValue(exportOf(exportSteps.slice(0, 1)))
+    portal.importLegacyFarmOfUser.mockResolvedValue(exportOf(farmOnlySteps))
     const { ClaimConflictError } = await import("@nmi-agro/fdm-portal-import")
     portal.claimLegacyFarmOfUser.mockRejectedValue(new ClaimConflictError())
 
@@ -233,13 +244,13 @@ describe("NMI Portal import route", () => {
   })
 
   it("refuses a second import while the first one runs", async () => {
-    portal.importLegacyFarmOfUser.mockResolvedValue(exportOf(exportSteps.slice(0, 1)))
+    portal.importLegacyFarmOfUser.mockResolvedValue(exportOf(farmOnlySteps))
     // The first import waits for the export until the second request has been answered
     let releaseExport = () => {}
     portal.importLegacyFarmOfUser.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
-          releaseExport = () => resolve(exportOf(exportSteps.slice(0, 1)))
+          releaseExport = () => resolve(exportOf(farmOnlySteps))
         }),
     )
 
@@ -292,6 +303,7 @@ describe("NMI Portal import route", () => {
     portal.importLegacyFarmOfUser.mockResolvedValue(
       exportOf([
         farmStep("farm1", "Bedrijf met fout"),
+        ...catalogueSteps,
         fieldStep("farm1", "f1", "Perceel 1"),
         // Validation keeps this field; fdm-core refuses it because it ends before it starts, so
         // addField fails after the farm was added.
@@ -310,6 +322,7 @@ describe("NMI Portal import route", () => {
     const events = await runImport()
 
     expect(portal.importLegacyFarmOfUser).toHaveBeenCalled()
+    expect(events.some((e) => e.type === "progress")).toBe(true)
     expect(events.at(-1)).toEqual({ type: "error", error: expect.any(String) })
     expect(await farmIdsOfUser()).toEqual(farmsBefore)
     expect(portal.claimLegacyFarmOfUser).not.toHaveBeenCalled()

@@ -30,8 +30,8 @@ export type PortalImportOfferFarm = Extract<PortalImportOfferLookup, { result: "
  * import.
  *
  * The legacy service is asked after the page renders, at most once per browser session and user
- * (see {@link usePortalImportLookupStore}). Nothing is asked when the import is not configured or
- * its feature flag is off.
+ * (see {@link usePortalImportLookupStore}); a failed lookup is asked again on a later page. Nothing
+ * is asked when the import is not configured or its feature flag is off.
  *
  * @param isPortalImportConfigured - Whether the NMI Portal import is configured on the server.
  * @returns The summary of the farm, or `null` when there is none to import or it is not known yet.
@@ -44,7 +44,10 @@ export function usePortalImportOffer(
   const hasHydrated = useHasHydrated()
   const stored = usePortalImportLookupStore((state) => lookupOf(state, principal_id))
   const setLookup = usePortalImportLookupStore((state) => state.setLookup)
-  const fetcher = useFetcher<PortalImportOfferLookup>()
+  // Keyed per user, so pages that mount while a lookup is pending share it instead of asking again.
+  const fetcher = useFetcher<PortalImportOfferLookup>({
+    key: `portal-import-lookup:${principal_id ?? ""}`,
+  })
 
   const needsLookup = enabled && hasHydrated && principal_id !== undefined && stored === null
   const { load } = fetcher

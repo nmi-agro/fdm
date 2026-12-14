@@ -9,6 +9,7 @@ import {
   NavLink,
   redirect,
   useLoaderData,
+  useLocation,
 } from "react-router"
 import { dataWithSuccess } from "remix-toast"
 import type { HelpHandle } from "~/lib/manual/help-targets"
@@ -61,10 +62,16 @@ function formatYearList(years: string[]) {
  * are looked up one after the other to limit the requests at the same time.
  *
  * Without such years there is nothing to fill in, and the user goes on to the fields step.
+ *
+ * The first year is kept in the `from` search parameter: the crops the user adds here move the last
+ * cultivation forward, and without it the years that are not done yet would drop out.
  */
-export async function loader({ request, params }: LoaderFunctionArgs) {
+export async function loader({ request, params, url: pageUrl }: LoaderFunctionArgs) {
   const b_id_farm = params.b_id_farm
   const calendar = getCalendar(params)
+  const url = new URL(pageUrl)
+  const fromParam = Number(url.searchParams.get("from"))
+  const firstYear = isSupportedYear(fromParam) ? fromParam : undefined
   let result
   try {
     if (!b_id_farm) {
@@ -77,16 +84,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
     const [farm, years, canWrite] = await Promise.all([
       getFarm(fdm, session.principal_id, b_id_farm),
-      getYearsWithoutCultivations(session.principal_id, b_id_farm, Number(calendar)),
-      checkPermission(
-        fdm,
-        "farm",
-        "write",
-        b_id_farm,
-        session.principal_id,
-        new URL(request.url).pathname,
-        false,
-      ),
+      getYearsWithoutCultivations(session.principal_id, b_id_farm, Number(calendar), firstYear),
+      checkPermission(fdm, "farm", "write", b_id_farm, session.principal_id, url.pathname, false),
     ])
 
     let previous: Promise<unknown> = Promise.resolve()
@@ -126,6 +125,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // Outside the try, so the redirect is not handled as an error
   if (result.years.length === 0) {
     throw redirect(`/farm/create/${b_id_farm}/${calendar}/fields`)
+  }
+  if (firstYear === undefined) {
+    url.searchParams.set("from", result.years[0].year)
+    throw redirect(`${url.pathname}${url.search}`)
   }
   return result
 }
@@ -171,6 +174,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
  */
 export default function CropYearsStep() {
   const { b_id_farm, b_name_farm, calendar, canWrite, years } = useLoaderData<typeof loader>()
+  const location = useLocation()
+  // The page that adds cultivations, which comes back here when the cultivation is added.
+  const returnUrl = encodeURIComponent(`${location.pathname}${location.search}`)
+  const manualCultivationPath = (year: string) => (b_id: string) =>
+    `/farm/${b_id_farm}/${year}/field/${b_id}/cultivation?returnUrl=${returnUrl}`
 
   return (
     <PageContainer>
@@ -211,9 +219,7 @@ export default function CropYearsStep() {
                       fieldsMissingCultivation={fieldsMissingCultivation}
                       fields={undefined}
                       canWrite={canWrite}
-                      manualCultivationPath={(b_id) =>
-                        `/farm/create/${b_id_farm}/${year}/fields/${b_id}`
-                      }
+                      manualCultivationPath={manualCultivationPath(year)}
                     />
                   }
                 >
@@ -225,9 +231,7 @@ export default function CropYearsStep() {
                         fieldsMissingCultivation={fieldsMissingCultivation}
                         fields={fields}
                         canWrite={canWrite}
-                        manualCultivationPath={(b_id) =>
-                          `/farm/create/${b_id_farm}/${year}/fields/${b_id}`
-                        }
+                        manualCultivationPath={manualCultivationPath(year)}
                       />
                     )}
                   </Await>

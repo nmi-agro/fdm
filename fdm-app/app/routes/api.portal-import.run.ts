@@ -106,7 +106,8 @@ export async function action({ request }: ActionFunctionArgs) {
         send({
           type: "done",
           b_id_farm: runResult.b_id_farm,
-          summary: summarizePortalImport(b_id_farm_source, correctedSteps, runResult.imported),
+          // The export as received: revalidation clears the links of rejected children.
+          summary: summarizePortalImport(b_id_farm_source, steps, runResult.imported),
         })
       } catch (err) {
         await handleActionError(err)

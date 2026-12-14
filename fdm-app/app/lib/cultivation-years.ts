@@ -21,9 +21,20 @@ export function getYearsAfterLastCultivation(
   const lastStartYear = Math.max(
     ...cultivationStarts.map((start) => new TZDate(start, "Europe/Amsterdam").getFullYear()),
   )
+  return getYearsToFill(lastStartYear + 1, calendar)
+}
+
+/**
+ * The years from `first` up to and including the calendar year, at most
+ * {@link MAX_YEARS_TO_FILL} and only supported calendar years.
+ *
+ * @param first - The first year to fill in, such as the year after the last imported cultivation.
+ * @param calendar - The calendar year the user works in.
+ * @returns The years in ascending order; none when `first` comes after the calendar year.
+ */
+export function getYearsToFill(first: number, calendar: number): number[] {
   const years: number[] = []
-  const first = Math.max(lastStartYear + 1, calendar - MAX_YEARS_TO_FILL + 1)
-  for (let year = first; year <= calendar; year++) {
+  for (let year = Math.max(first, calendar - MAX_YEARS_TO_FILL + 1); year <= calendar; year++) {
     if (isSupportedYear(year)) years.push(year)
   }
   return years
