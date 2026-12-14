@@ -16,7 +16,6 @@ import { handleError } from "./error"
 import { getFarms } from "./farm"
 import { lockFarm } from "./farm-scope"
 import { createId } from "./id"
-import { assertOrganizationMember } from "./organization"
 import { endExpiredSharings, getCurrentSharings } from "./report-sharing-state"
 
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
