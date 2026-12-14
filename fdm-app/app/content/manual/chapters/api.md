@@ -51,7 +51,17 @@ De API geeft je dezelfde gegevens en berekeningen als de app:
 6. Klik op **Aanmaken**.
 7. Klik op **Kopiëren** en bewaar de sleutel op een veilige plek. Je ziet hem maar één keer; daarna is hij niet meer op te vragen.
 
-Geef een sleutel niet meer toegang dan de koppeling nodig heeft. Een dashboard dat alleen cijfers toont, heeft genoeg aan **Alleen lezen**. Toegang en bereik kun je achteraf niet wijzigen: maak dan een nieuwe sleutel en trek de oude in. Het venster met de sleutel sluit alleen met de knop, zodat je de sleutel niet per ongeluk kwijtraakt. In het overzicht zie je per sleutel wat hij mag. Sleutels die je maakte voordat je dit kon kiezen, hebben **Volledige toegang**.
+Geef een sleutel niet meer toegang dan de koppeling nodig heeft. Een dashboard dat alleen cijfers toont, heeft genoeg aan **Alleen lezen**. Het venster met de sleutel sluit alleen met de knop, zodat je de sleutel niet per ongeluk kwijtraakt. In het overzicht zie je per sleutel wat hij mag. Sleutels die je maakte voordat je dit kon kiezen, hebben **Volledige toegang**.
+
+## Een API-sleutel bewerken {#sleutel-bewerken}
+
+Je kunt de naam, de toegang en het bereik van een sleutel later nog wijzigen:
+
+1. Klik in het overzicht op het potlood naast de sleutel (**Sleutel bewerken**).
+2. Pas **Naam**, **Toegang** of **Bereik** aan.
+3. Klik op **Opslaan**.
+
+De sleutel zelf blijft hetzelfde, dus je hoeft hem in je koppeling niet te vervangen. De nieuwe toegang en het nieuwe bereik gelden direct, bij het volgende verzoek. Bedrijven of organisaties waar je zelf geen toegang meer toe hebt, vallen bij het opslaan uit het bereik. Een sleutel met **Volledige toegang** mag ook toegang tot bedrijven delen; kies je **Alleen lezen**, dan vervalt dat en kun je het niet meer terugzetten.
 
 ![De pagina API-sleutels in het account](screenshot:api-sleutels)
 

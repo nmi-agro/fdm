@@ -4,7 +4,7 @@ import {
   parseApiKeyScope,
   type ApiKeyScope,
 } from "@nmi-agro/fdm-core"
-import { BookOpenIcon, Bot, KeyIcon, PlusIcon, TrashIcon } from "lucide-react"
+import { BookOpenIcon, Bot, KeyIcon, PencilIcon, PlusIcon, TrashIcon } from "lucide-react"
 import { useMemo, useState } from "react"
 import {
   type ActionFunctionArgs,
@@ -21,11 +21,12 @@ import { dataWithSuccess } from "remix-toast"
 import { toast } from "sonner"
 import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
-import { ApiKeyScopeSummary } from "~/components/blocks/api-keys/api-key-scope-summary"
 import {
-  type CreateApiKeyValues,
-  CreateApiKeyForm,
-} from "~/components/blocks/api-keys/create-api-key-form"
+  ApiKeyForm,
+  type ApiKeyFormValues,
+  scopeToFormValues,
+} from "~/components/blocks/api-keys/api-key-form"
+import { ApiKeyScopeSummary } from "~/components/blocks/api-keys/api-key-scope-summary"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { CopyButton } from "~/components/custom/copy-button"
 import {
@@ -51,7 +52,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "~/components/ui/dialog"
-import { Input } from "~/components/ui/input"
+import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import { useKeyedState } from "~/hooks/use-keyed-state"
 import { authClient } from "~/lib/auth-client"
 import { auth, getSession } from "~/lib/auth.server"
@@ -105,23 +106,28 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 }
 
-const CreateApiKeySchema = z.object({
-  intent: z.literal("create"),
+const ApiKeyValuesSchema = z.object({
   name: z.string().trim().min(1).max(100),
   access: z.enum(["read", "read_write"]),
   resources: z.enum(["all", "farms", "organizations"]),
   ids: z.array(z.string().min(1)).default([]),
 })
 
+const ApiKeyActionSchema = z.discriminatedUnion("intent", [
+  ApiKeyValuesSchema.extend({ intent: z.literal("create") }),
+  ApiKeyValuesSchema.extend({ intent: z.literal("update"), keyId: z.string().min(1) }),
+])
+
 /**
- * Creates an API key with the chosen scope. better-auth only accepts `permissions` from the
- * server, so the key is created here without the request headers. Only farms the user can read
+ * Creates an API key, or changes the name and scope of an existing one. better-auth only accepts
+ * `permissions` from the server, so the key is written here without the request headers; on an
+ * update better-auth still checks that the key belongs to the user. Only farms the user can read
  * and organizations the user is a member of can be chosen.
  */
 export async function action({ request }: ActionFunctionArgs) {
   try {
     const session = await getSession(request)
-    const values = await extractFormValuesFromRequest(request, CreateApiKeySchema)
+    const values = await extractFormValuesFromRequest(request, ApiKeyActionSchema)
 
     const ids = [...new Set(values.ids)]
     if (values.resources !== "all") {
@@ -139,16 +145,47 @@ export async function action({ request }: ActionFunctionArgs) {
       farm_ids: values.resources === "farms" ? ids : null,
       organization_ids: values.resources === "organizations" ? ids : null,
     }
-    const created = await auth.api.createApiKey({
-      body: {
-        userId: session.user.id,
-        name: values.name,
-        permissions: buildApiKeyPermissions(scope),
-      },
-    })
 
-    // The raw key is returned once, to show it to the user; it is never stored in the app
-    return dataWithSuccess({ key: created.key, scope }, { message: "API-sleutel aangemaakt." })
+    if (values.intent === "create") {
+      const created = await auth.api.createApiKey({
+        body: {
+          userId: session.user.id,
+          name: values.name,
+          permissions: buildApiKeyPermissions(scope),
+        },
+      })
+
+      // The raw key is returned once, to show it to the user; it is never stored in the app
+      return dataWithSuccess({ key: created.key, scope }, { message: "API-sleutel aangemaakt." })
+    }
+
+    if (values.intent === "update") {
+      // Reading the key with the request headers also checks that it belongs to the user
+      const current = parseApiKeyScope(
+        await auth.api.getApiKey({ query: { id: values.keyId }, headers: request.headers }),
+      )
+      // The form cannot offer `share`: a key that may write keeps it, so that narrowing the
+      // reach of a key with full access does not also take away sharing
+      if (values.access === "read_write" && current.actions.includes("share")) {
+        scope.actions = ["read", "write", "share"]
+      }
+      const permissions = buildApiKeyPermissions(scope)
+      const changed =
+        JSON.stringify(permissions) !== JSON.stringify(buildApiKeyPermissions(current))
+
+      await auth.api.updateApiKey({
+        body: {
+          keyId: values.keyId,
+          userId: session.user.id,
+          name: values.name,
+          // Leave the permissions alone when only the name changes
+          ...(changed ? { permissions } : {}),
+        },
+      })
+      return dataWithSuccess({ updated: values.keyId }, { message: "API-sleutel bijgewerkt." })
+    }
+
+    throw data("Ongeldige actie", { status: 400 })
   } catch (error) {
     return handleActionError(error)
   }
@@ -201,10 +238,19 @@ export default function UserSettingsApiKeys() {
     key === null ? fromMcp : false,
   )
   const [rawKeyOpen, setRawKeyOpen] = useKeyedState(rawKey, (key) => key !== null)
+  // The key being edited stays set while the dialog closes, so its form does not vanish during the
+  // animation. A successful update returns a new result, which closes the dialog.
+  const updateFetcher = useFetcher<typeof action>()
+  const updated = updateFetcher.data && "updated" in updateFetcher.data ? updateFetcher.data : null
   const [editId, setEditId] = useState<string | null>(null)
-  const [editName, setEditName] = useState("")
-  const [isSaving, setIsSaving] = useState(false)
+  const [editOpen, setEditOpen] = useKeyedState(updated, () => false)
+  const editKey = keys.find((k) => k.id === editId) ?? null
+  function openEdit(id: string) {
+    setEditId(id)
+    setEditOpen(true)
+  }
   const isCreating = createFetcher.state !== "idle"
+  const isUpdating = updateFetcher.state !== "idle"
 
   const farmNames = useMemo(() => Object.fromEntries(farms.map((f) => [f.id, f.name])), [farms])
   const organizationNames = useMemo(
@@ -212,10 +258,24 @@ export default function UserSettingsApiKeys() {
     [organizations],
   )
 
-  function handleCreate(values: CreateApiKeyValues) {
+  function handleCreate(values: ApiKeyFormValues) {
     void createFetcher.submit(
       {
         intent: "create",
+        name: values.name,
+        access: values.access,
+        resources: values.resources,
+        ids: JSON.stringify(values.ids),
+      },
+      { method: "post" },
+    )
+  }
+
+  function handleUpdate(keyId: string, values: ApiKeyFormValues) {
+    void updateFetcher.submit(
+      {
+        intent: "update",
+        keyId,
         name: values.name,
         access: values.access,
         resources: values.resources,
@@ -236,28 +296,6 @@ export default function UserSettingsApiKeys() {
       void revalidator.revalidate()
     } catch {
       toast.error("Intrekken van API-sleutel mislukt.")
-    }
-  }
-
-  async function handleSaveName(id: string) {
-    if (!editName.trim()) return
-    setIsSaving(true)
-    try {
-      const result = await authClient.apiKey.update({
-        keyId: id,
-        name: editName.trim(),
-      })
-      if (result.error) {
-        toast.error("Bijwerken mislukt.")
-        return
-      }
-      toast.success("Naam bijgewerkt.")
-      setEditId(null)
-      void revalidator.revalidate()
-    } catch {
-      toast.error("Bijwerken mislukt.")
-    } finally {
-      setIsSaving(false)
     }
   }
 
@@ -303,13 +341,15 @@ export default function UserSettingsApiKeys() {
                 <DialogTitle>API-sleutel aanmaken</DialogTitle>
                 <DialogDescription>
                   Geef de sleutel niet meer toegang dan nodig. Hij kan nooit meer dan jij zelf.
-                  Toegang en bereik kun je later niet wijzigen; maak dan een nieuwe sleutel.
+                  Toegang en bereik kun je later wijzigen.
                 </DialogDescription>
               </DialogHeader>
-              <CreateApiKeyForm
+              <ApiKeyForm
                 farms={farms}
                 organizations={organizations}
                 namePlaceholder={fromMcp ? "Bijv. Claude" : `Bijv. Dashboard van ${firstname}`}
+                submitLabel="Aanmaken"
+                submittingLabel="Aanmaken…"
                 isSubmitting={isCreating}
                 onSubmit={handleCreate}
                 onCancel={() => setCreateOpen(false)}
@@ -361,10 +401,45 @@ export default function UserSettingsApiKeys() {
           </DialogContent>
         </Dialog>
 
+        <Dialog open={editOpen && editKey !== null} onOpenChange={setEditOpen}>
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>API-sleutel bewerken</DialogTitle>
+              <DialogDescription>
+                {editKey?.start && (
+                  <span className="font-mono">
+                    {editKey.prefix ? `${editKey.prefix}_` : ""}
+                    {editKey.start}…{" "}
+                  </span>
+                )}
+                <span>
+                  Wijzigingen gelden direct voor alle koppelingen die deze sleutel gebruiken. De
+                  sleutel zelf blijft hetzelfde.
+                </span>
+              </DialogDescription>
+            </DialogHeader>
+            {editKey && (
+              <ApiKeyForm
+                key={editKey.id}
+                farms={farms}
+                organizations={organizations}
+                initial={scopeToFormValues(editKey.name ?? "", editKey.scope)}
+                canShare={editKey.scope.actions.includes("share")}
+                namePlaceholder={`Bijv. Dashboard van ${firstname}`}
+                submitLabel="Opslaan"
+                submittingLabel="Opslaan…"
+                isSubmitting={isUpdating}
+                onSubmit={(values) => handleUpdate(editKey.id, values)}
+                onCancel={() => setEditOpen(false)}
+              />
+            )}
+          </DialogContent>
+        </Dialog>
+
         <Card>
           <CardHeader>
             <CardTitle>Jouw sleutels</CardTitle>
-            <CardDescription>Overzicht van al je actieve API-sleutels.</CardDescription>
+            <CardDescription>Overzicht van al je API-sleutels.</CardDescription>
           </CardHeader>
           <CardContent>
             {keys.length === 0 ? (
@@ -379,45 +454,9 @@ export default function UserSettingsApiKeys() {
                 {keys.map((k) => (
                   <li key={k.id} className="flex items-center gap-3 py-3">
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      {editId === k.id ? (
-                        <div className="flex items-center gap-2">
-                          <Input
-                            value={editName}
-                            onChange={(e) => setEditName(e.target.value)}
-                            className="h-7 text-sm"
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") void handleSaveName(k.id)
-                              if (e.key === "Escape") {
-                                setEditId(null)
-                              }
-                            }}
-                            autoFocus
-                          />
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleSaveName(k.id)}
-                            disabled={isSaving}
-                          >
-                            {isSaving ? "Opslaan…" : "Opslaan"}
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => setEditId(null)}>
-                            Annuleren
-                          </Button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          className="max-w-xs truncate text-left text-sm font-medium hover:underline"
-                          onClick={() => {
-                            setEditId(k.id)
-                            setEditName(k.name ?? "")
-                          }}
-                          title="Klik om naam te bewerken"
-                        >
-                          {k.name ?? "(naamloos)"}
-                        </button>
-                      )}
+                      <p className="max-w-xs truncate text-sm font-medium">
+                        {k.name ?? "(naamloos)"}
+                      </p>
                       <div className="flex flex-wrap items-center gap-2">
                         {k.start && (
                           <span className="text-muted-foreground font-mono text-xs">
@@ -449,40 +488,65 @@ export default function UserSettingsApiKeys() {
                       </div>
                     </div>
 
-                    <AlertDialog>
-                      <AlertDialogTrigger
-                        render={
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="text-destructive hover:text-destructive shrink-0"
-                            title="Sleutel intrekken"
-                            aria-label={`Sleutel ${k.name ?? "(naamloos)"} intrekken`}
-                          >
-                            <TrashIcon className="h-4 w-4" />
-                          </Button>
-                        }
-                      />
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Sleutel intrekken?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            De sleutel <strong>{k.name ?? k.id}</strong> wordt permanent verwijderd.
-                            Alle automatisering die deze sleutel gebruikt, zal stoppen met werken.
-                            Dit kan niet ongedaan worden gemaakt.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Annuleren</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() => handleRevoke(k.id)}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                          >
-                            Intrekken
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-muted-foreground h-8 w-8"
+                              aria-label={`Sleutel ${k.name ?? "(naamloos)"} bewerken`}
+                              onClick={() => openEdit(k.id)}
+                            >
+                              <PencilIcon className="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                          }
+                        />
+                        <TooltipContent>Sleutel bewerken</TooltipContent>
+                      </Tooltip>
+
+                      <AlertDialog>
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <AlertDialogTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="text-muted-foreground hover:text-destructive h-8 w-8"
+                                    aria-label={`Sleutel ${k.name ?? "(naamloos)"} intrekken`}
+                                  >
+                                    <TrashIcon className="h-4 w-4" aria-hidden="true" />
+                                  </Button>
+                                }
+                              />
+                            }
+                          />
+                          <TooltipContent>Sleutel intrekken</TooltipContent>
+                        </Tooltip>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Sleutel intrekken?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              De sleutel <strong>{k.name ?? k.id}</strong> wordt permanent
+                              verwijderd. Alle automatisering die deze sleutel gebruikt, zal stoppen
+                              met werken. Dit kan niet ongedaan worden gemaakt.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Annuleren</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => handleRevoke(k.id)}
+                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            >
+                              Intrekken
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
                   </li>
                 ))}
               </ul>

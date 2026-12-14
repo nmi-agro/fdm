@@ -1,6 +1,6 @@
 /**
  * Loader and action of the API keys page (`user.settings.api-keys`): the scope of each key in
- * the list, and creating a key with a scope. The test session has no auth cookie, so the
+ * the list, and creating a key or changing its name and scope. The test session has no auth cookie, so the
  * better-auth calls that read the session from the headers are replaced by spies.
  */
 import { beforeAll, describe, expect, it, vi } from "vitest"
@@ -78,6 +78,91 @@ describe("action", () => {
       ids: JSON.stringify(ids()),
     })
     expect(data).not.toHaveProperty("key")
+  })
+})
+
+describe("action: update", () => {
+  /** Permissions of the keys made in these tests, as `getApiKey` would return them to the owner. */
+  const ownKeys = new Map<string, Record<string, string[]> | null>()
+
+  beforeAll(() => {
+    // getApiKey reads the session from the headers; outside the owner's keys it is not found
+    vi.spyOn(auth.api, "getApiKey").mockImplementation((async ({
+      query,
+    }: {
+      query: { id: string }
+    }) => {
+      if (!ownKeys.has(query.id)) throw new Error("Key not found")
+      return { id: query.id, permissions: ownKeys.get(query.id) }
+    }) as unknown as typeof auth.api.getApiKey)
+  })
+
+  async function makeKey(
+    userId: string,
+    permissions?: Record<string, string[]>,
+  ): Promise<{ id: string; key: string }> {
+    const created = await auth.api.createApiKey({ body: { userId, name: "Bestaand", permissions } })
+    if (userId === owner.user.id) ownKeys.set(created.id, permissions ?? null)
+    return { id: created.id, key: created.key }
+  }
+
+  async function update(keyId: string, form: Record<string, string>) {
+    signInAs(owner.user)
+    return runRoute(() =>
+      action(actionArgs(path, {}, { intent: "update", keyId, name: "Nieuw", ...form })),
+    )
+  }
+
+  it("narrows a key to read-only for selected farms", async () => {
+    const { id, key } = await makeKey(owner.user.id, { actions: ["read", "write"] })
+    const { data } = await update(id, {
+      access: "read",
+      resources: "farms",
+      ids: JSON.stringify([owner.ids.farm]),
+    })
+    expect(data).toMatchObject({ updated: id })
+    expect(await storedPermissions(key)).toEqual({ actions: ["read"], farm: [owner.ids.farm] })
+    expect((await auth.api.verifyApiKey({ body: { key } })).key?.name).toBe("Nieuw")
+  })
+
+  it("keeps sharing on a key with full access that stays read and write", async () => {
+    const { id, key } = await makeKey(owner.user.id)
+    await update(id, {
+      access: "read_write",
+      resources: "organizations",
+      ids: JSON.stringify([ORG_ID]),
+    })
+    expect(await storedPermissions(key)).toEqual({
+      actions: ["read", "write", "share"],
+      organization: [ORG_ID],
+    })
+  })
+
+  it("leaves the permissions alone when only the name changes", async () => {
+    const { id, key } = await makeKey(owner.user.id)
+    const { data } = await update(id, { access: "read_write", resources: "all", ids: "[]" })
+    expect(data).toMatchObject({ updated: id })
+    expect(await storedPermissions(key)).toBeNull()
+  })
+
+  it("refuses a farm the user cannot access", async () => {
+    const { id, key } = await makeKey(owner.user.id, { actions: ["read"] })
+    const { data } = await update(id, {
+      access: "read",
+      resources: "farms",
+      ids: JSON.stringify([stranger.ids.farm]),
+    })
+    expect(data).not.toHaveProperty("updated")
+    expect(await storedPermissions(key)).toEqual({ actions: ["read"] })
+  })
+
+  it("refuses the key of another user", async () => {
+    const { id, key } = await makeKey(stranger.user.id, { actions: ["read"] })
+    // Let the read through, so the update itself has to refuse the key
+    ownKeys.set(id, { actions: ["read"] })
+    const { data } = await update(id, { access: "read_write", resources: "all", ids: "[]" })
+    expect(data).not.toHaveProperty("updated")
+    expect(await storedPermissions(key)).toEqual({ actions: ["read"] })
   })
 })
 

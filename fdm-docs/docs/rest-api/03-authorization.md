@@ -21,7 +21,7 @@ Authorization is enforced by passing the owning user's principal identifier into
 
 ## Key scopes
 
-Every key has two scopes, chosen when the key is created and fixed afterwards:
+Every key has two scopes, chosen when the key is created. The user can change them later in the app; the change applies from the next request, and the key itself stays the same:
 
 | Scope         | Values                                                     | Keys created before scopes existed |
 | ------------- | ---------------------------------------------------------- | ---------------------------------- |

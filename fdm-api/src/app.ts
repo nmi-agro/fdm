@@ -202,7 +202,7 @@ Authorization: Bearer fdm_your_api_key
 
 ### Key scopes
 
-A key acts on behalf of the user who created it, within the scope chosen at creation. The scope cannot be changed afterwards; create a new key instead.
+A key acts on behalf of the user who created it, within its scope. The user chooses the scope when creating the key and can change it later in the app; a change applies from the next request.
 
 | Scope | Choices |
 |-------|---------|

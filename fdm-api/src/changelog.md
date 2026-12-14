@@ -4,7 +4,7 @@ Notable changes to the REST API, newest first. Operations that were added recent
 
 ### Scoped API keys
 
-An API key can now be limited when it is created. A read-only key can only use `GET` endpoints. A key can also be restricted to a list of farms or to a list of organizations. See **Key scopes** in the introduction.
+An API key can now be limited when it is created, and the limits can be changed later in the app without replacing the key. A read-only key can only use `GET` endpoints. A key can also be restricted to a list of farms or to a list of organizations. See **Key scopes** in the introduction.
 
 - A request that the key's scope does not permit returns `403` with the new problem type `insufficient-scope`. A request for a resource the key's owner cannot access, or that does not exist, still returns `403` `forbidden`.
 - List endpoints, such as `GET /farms`, return only the resources within the scope.
