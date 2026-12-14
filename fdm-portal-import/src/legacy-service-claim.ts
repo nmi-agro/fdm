@@ -64,8 +64,8 @@ export async function claimLegacyFarmOfUser(
   options?: ClaimFarmOptions,
 ): Promise<ClaimLegacyFarmResult> {
   try {
-    await checkPermission(fdm, "farm", "write", b_id_farm, principal_id, "claimLegacyFarmOfUser")
     const email = await resolveUserEmailAddress(fdm, principal_id)
+    await checkPermission(fdm, "farm", "write", b_id_farm, principal_id, "claimLegacyFarmOfUser")
 
     return await claimLegacyFarm(email, principal_id, b_id_farm, options ?? {})
   } catch (err) {

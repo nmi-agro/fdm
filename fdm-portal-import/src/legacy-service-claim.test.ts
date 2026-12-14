@@ -114,7 +114,7 @@ describe("claimLegacyFarmOfUser", () => {
   })
 
   it("should throw organization_not_allowed for an organization", async () => {
-    const organizationFarm = await addFarm(fdm, organization_id, "Farm", null, null, null)
+    const organizationFarm = await addFarm(fdm, user.principal_id, "Farm", null, null, null)
 
     await expect(
       claimLegacyFarmOfUser(fdm, organization_id, organizationFarm),
