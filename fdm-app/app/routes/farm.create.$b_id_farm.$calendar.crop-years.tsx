@@ -33,6 +33,7 @@ import {
   CULTIVATION_SUGGESTION_CONCURRENCY,
   getCultivationSuggestionResultsForFarm,
   getYearsWithoutCultivations,
+  type YearWithoutCultivations,
 } from "~/lib/cultivation-suggestion.server"
 import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
@@ -72,7 +73,8 @@ export async function loader({ request, params, url: pageUrl }: LoaderFunctionAr
   const url = new URL(pageUrl)
   const fromParam = Number(url.searchParams.get("from"))
   const firstYear = isSupportedYear(fromParam) ? fromParam : undefined
-  let result
+  let principal_id: string
+  let years: YearWithoutCultivations[]
   try {
     if (!b_id_farm) {
       throw data("Farm ID is required", { status: 400 })
@@ -80,12 +82,26 @@ export async function loader({ request, params, url: pageUrl }: LoaderFunctionAr
     if (!isSupportedYear(Number(calendar))) {
       throw data("Ongeldig jaar", { status: 400 })
     }
-    const session = await getSession(request)
+    principal_id = (await getSession(request)).principal_id
+    years = await getYearsWithoutCultivations(principal_id, b_id_farm, Number(calendar), firstYear)
+  } catch (error) {
+    throw handleLoaderError(error)
+  }
+  // Outside the try, so the redirects are not handled as errors
+  if (years.length === 0) {
+    throw redirect(`/farm/create/${b_id_farm}/${calendar}/fields`)
+  }
+  // Redirected before anything else is read or the suggestions start: the request for the URL
+  // with `from` loads them, so nothing is loaded twice.
+  if (firstYear === undefined) {
+    url.searchParams.set("from", years[0].year)
+    throw redirect(`${url.pathname}${url.search}`)
+  }
 
-    const [farm, years, canWrite] = await Promise.all([
-      getFarm(fdm, session.principal_id, b_id_farm),
-      getYearsWithoutCultivations(session.principal_id, b_id_farm, Number(calendar), firstYear),
-      checkPermission(fdm, "farm", "write", b_id_farm, session.principal_id, url.pathname, false),
+  try {
+    const [farm, canWrite] = await Promise.all([
+      getFarm(fdm, principal_id, b_id_farm),
+      checkPermission(fdm, "farm", "write", b_id_farm, principal_id, url.pathname, false),
     ])
 
     let previous: Promise<unknown> = Promise.resolve()
@@ -94,7 +110,7 @@ export async function loader({ request, params, url: pageUrl }: LoaderFunctionAr
         .then(() =>
           getCultivationSuggestionResultsForFarm(
             fdm,
-            session.principal_id,
+            principal_id,
             b_id_farm,
             fields.map((field) => field.b_id),
             year,
@@ -112,7 +128,7 @@ export async function loader({ request, params, url: pageUrl }: LoaderFunctionAr
       return { year, fieldsMissingCultivation: fields.length, suggestions }
     })
 
-    result = {
+    return {
       b_id_farm,
       b_name_farm: farm.b_name_farm,
       calendar,
@@ -122,15 +138,6 @@ export async function loader({ request, params, url: pageUrl }: LoaderFunctionAr
   } catch (error) {
     throw handleLoaderError(error)
   }
-  // Outside the try, so the redirect is not handled as an error
-  if (result.years.length === 0) {
-    throw redirect(`/farm/create/${b_id_farm}/${calendar}/fields`)
-  }
-  if (firstYear === undefined) {
-    url.searchParams.set("from", result.years[0].year)
-    throw redirect(`${url.pathname}${url.search}`)
-  }
-  return result
 }
 
 /** Adds the BRP-based main cultivations that the user accepted for one year. */
