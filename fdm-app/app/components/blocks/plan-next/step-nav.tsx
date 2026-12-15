@@ -1,6 +1,7 @@
 import { cn } from "cn"
 import { Circle, CircleCheck } from "lucide-react"
-import { NavLink } from "react-router"
+import { useEffect, useRef } from "react"
+import { NavLink, useLocation } from "react-router"
 import type { SeasonPlanStepSummary } from "~/lib/season-plan-progress.server"
 import { buttonVariants } from "~/components/ui/button"
 import { getPlanNextPath, PLAN_NEXT_STEPS } from "./steps"
@@ -18,8 +19,20 @@ export function PlanNextStepNav({
   calendar: string
   steps: Pick<SeasonPlanStepSummary, "step" | "done" | "pending">[]
 }) {
+  const navRef = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+
+  // On narrow screens the steps form a horizontal scroller; keep the current step in view.
+  useEffect(() => {
+    const nav = navRef.current
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return
+    nav.scrollLeft = active.offsetLeft - nav.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2
+  }, [pathname])
+
   return (
     <nav
+      ref={navRef}
       aria-label="Stappen"
       className="flex space-x-2 overflow-x-auto pb-2 lg:flex-col lg:space-y-1 lg:space-x-0 lg:overflow-visible lg:pb-0"
     >

@@ -408,9 +408,9 @@ export default function PlanNextCultivations() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Perceel</TableHead>
-                    <TableHead>Vorige jaren</TableHead>
+                    <TableHead className="hidden md:table-cell">Vorige jaren</TableHead>
                     <TableHead>Uitgangsjaar</TableHead>
-                    <TableHead className="min-w-72">Hoofdteelt {year}</TableHead>
+                    <TableHead className="min-w-52 md:min-w-72">Hoofdteelt {year}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -480,9 +480,14 @@ function CultivationRow({
           <span className="text-muted-foreground text-xs">
             {getFieldTypeLabel(row.fieldType, row.sequenceCycle, row.continuing)}
           </span>
+          {row.history.length > 0 ? (
+            <span className="text-muted-foreground text-xs font-normal md:hidden">
+              {row.history.map((entry) => `${entry.year}: ${entry.b_lu_name}`).join(" · ")}
+            </span>
+          ) : null}
         </div>
       </TableCell>
-      <TableCell className="text-muted-foreground text-xs">
+      <TableCell className="text-muted-foreground hidden text-xs md:table-cell">
         {row.history.length > 0 ? (
           <span>{row.history.map((entry) => `${entry.year}: ${entry.b_lu_name}`).join(" · ")}</span>
         ) : (
