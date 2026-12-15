@@ -385,7 +385,8 @@ export function ApiKeyForm({
 
         {/* Full-bleed to the dialog's edges, so scrolled content cannot show under the buttons */}
         <DialogFooter className="bg-popover sticky -bottom-6 -mx-6 -mb-6 px-6 pt-3 pb-6">
-          <Button type="button" variant="outline" onClick={onCancel}>
+          {/* Closing while the save runs would abort it, so the result would not show */}
+          <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
             Annuleren
           </Button>
           <Button type="submit" disabled={isSubmitting}>

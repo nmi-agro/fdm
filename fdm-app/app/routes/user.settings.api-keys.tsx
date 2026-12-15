@@ -495,7 +495,11 @@ export default function UserSettingsApiKeys() {
 
         <Dialog
           open={editOpen && editKey !== null}
-          onOpenChange={setEditOpen}
+          onOpenChange={(open) => {
+            // Do not close if the submission is not done yet.
+            if (!open && updateFetcher.state !== "idle") return
+            setEditOpen(open)
+          }}
           // Forget the last result once closed, so that a failed save later on keeps the dialog
           // open. Closed explicitly first, as for the create dialog above.
           onOpenChangeComplete={(open) => {
