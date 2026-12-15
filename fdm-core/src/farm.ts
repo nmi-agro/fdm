@@ -569,7 +569,7 @@ export async function revokeOrganizationFromFarm(
     return await fdm.transaction(async (tx) => {
       // Serializes changes to the owners, so two revocations cannot both leave the farm ownerless
       await lockFarm(tx, b_id_farm)
-      await assertOrganizationMember(tx, principal_id, organization_id, ["owner", "admin"])
+      await assertOrganizationMember(tx, principal_id, organization_id, ["owner", "admin"], "write")
       await revokePrincipal(tx, "farm", b_id_farm, organization_id)
 
       const owners = await listPrincipalsForResource(tx, "farm", b_id_farm)

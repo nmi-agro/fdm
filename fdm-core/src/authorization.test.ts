@@ -1394,6 +1394,22 @@ describe("API key scopes", () => {
       })
     })
 
+    it("should resolve the group in full inside the scope of another key", async () => {
+      const outer = await resolveApiKeyScope(
+        fdm,
+        userId,
+        parseApiKeyScope({ permissions: { actions: ["read"], farm: [ownFarmA] } }),
+      )
+      const scope = await withAuditContext({ channel: "api", scope: outer }, () =>
+        resolveApiKeyScope(
+          fdm,
+          userId,
+          parseApiKeyScope({ permissions: { actions: ["read"], farm_group: [groupOfOrg] } }),
+        ),
+      )
+      expect(scope).toEqual({ write: false, farm_ids: [orgFarm] })
+    })
+
     it("should include a farm that joins the group later", async () => {
       const group = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
       const permissions = { actions: ["read"], farm_group: [group] }

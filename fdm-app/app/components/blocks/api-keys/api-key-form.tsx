@@ -45,6 +45,11 @@ export interface ApiKeyFormValues {
   access: ApiKeyAccess
   resources: ApiKeyResources
   ids: string[]
+  /**
+   * For an existing key: the number of IDs of other kinds in its scope, which the form cannot
+   * show. A scope set in the app has one kind, so this is normally 0.
+   */
+  otherIds?: number
 }
 
 /**
@@ -53,11 +58,17 @@ export interface ApiKeyFormValues {
  */
 export function scopeToFormValues(name: string, scope: ApiKeyScope): ApiKeyFormValues {
   const selection = getScopeSelection(scope)
+  const total = scope.resources
+    ? scope.resources.farm_ids.length +
+      scope.resources.farm_group_ids.length +
+      scope.resources.organization_ids.length
+    : 0
   return {
     name,
     access: scope.write ? "read_write" : "read",
     resources: selection?.kind ?? "all",
     ids: selection?.ids ?? [],
+    otherIds: total - (selection?.ids.length ?? 0),
   }
 }
 
@@ -281,6 +292,13 @@ export function ApiKeyForm({
               error={attempted ? selectionError : null}
             />
           )}
+          {initial?.otherIds ? (
+            <FieldDescription>
+              Deze sleutel is ook beperkt tot {initial.otherIds} andere bedrijven, bedrijfsgroepen
+              of organisaties, die je hier niet ziet. Die vallen weg als je de toegang of het bereik
+              wijzigt.
+            </FieldDescription>
+          ) : null}
         </FieldSet>
       </FieldGroup>
 

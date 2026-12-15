@@ -372,6 +372,13 @@ describe("createApiKeyAuth: key scope", () => {
     },
   )
 
+  it("rejects a key whose stored scope cannot be read with 403 forbidden", async () => {
+    const app = makeScopeApp(scopedAuth({ farm: "farm-1" } as unknown as Record<string, string[]>))
+    const res = await app.request("/thing", { headers: { "x-api-key": "k" } })
+    expect(res.status).toBe(403)
+    expect((await res.json()).type).toBe(`${config.appUrl}/problems/forbidden`)
+  })
+
   it("allows writes from a key with write", async () => {
     const app = makeScopeApp(scopedAuth({ actions: ["read", "write"] }))
     const res = await app.request("/thing", { method: "PATCH", headers: { "x-api-key": "k" } })

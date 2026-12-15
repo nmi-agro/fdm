@@ -100,6 +100,8 @@ export async function assertFarmRoleAccepted(
  * @param principal_id - The user to check.
  * @param organization_id - The organization.
  * @param memberRoles - Optional roles in the organization the user must have, such as `["owner", "admin"]`.
+ * @param access - Whether the caller reads or changes data, so a read-only API key is refused
+ *   for changes. Defaults to `"read"`.
  * @throws {Error} "Principal does not have permission to perform this action" when the check fails.
  * @internal
  */
@@ -108,8 +110,9 @@ export async function assertOrganizationMember(
   principal_id: string,
   organization_id: string,
   memberRoles?: string[],
+  access: "read" | "write" = "read",
 ): Promise<void> {
-  assertScopeReachesAll("read")
+  assertScopeReachesAll(access)
   const member = await fdm
     .select({ id: authNSchema.member.id })
     .from(authNSchema.member)

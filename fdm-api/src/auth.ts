@@ -98,12 +98,15 @@ export function createApiKeyAuth(
       throw unauthorized(msg)
     }
 
+    let keyScope: ReturnType<typeof parseApiKeyScope>
+    try {
+      keyScope = parseApiKeyScope(result.key)
+    } catch {
+      // A stored scope that cannot be read grants nothing, instead of failing every request
+      throw new ApiError(403, "forbidden", "The scope of this API key is invalid.")
+    }
     // Farm groups and organizations in the scope count with the farms they have now
-    const scope = await resolveApiKeyScope(
-      fdm,
-      result.key.referenceId,
-      parseApiKeyScope(result.key),
-    )
+    const scope = await resolveApiKeyScope(fdm, result.key.referenceId, keyScope)
     const principal: ApiPrincipalContext = {
       userId: result.key.referenceId,
       apiKeyId: result.key.id,

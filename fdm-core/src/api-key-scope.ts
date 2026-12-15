@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 import type { CredentialScope } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
-import { listResources } from "./authorization"
+import { getAuditContext, listResources, withAuditContext } from "./authorization"
 import * as authNSchema from "./db/schema-authn"
 import { getCurrentFarmIdsOfFarmGroups } from "./farm-group"
 
@@ -96,8 +96,8 @@ export function buildApiKeyPermissions(scope: ApiKeyScope): Record<string, strin
  *
  * A farm group counts only when the owner may read it, and an organization only when the owner
  * is a member of it; otherwise it adds nothing. Pass the result as `scope` to
- * {@link withAuditContext}, so that every permission check of the request applies it. Call it
- * outside a scoped audit context, so that its own lookups see all of the owner's access.
+ * {@link withAuditContext}, so that every permission check of the request applies it. Its own
+ * lookups ignore the scope of the current audit context, so they see all of the owner's access.
  *
  * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The owner of the API key.
@@ -109,9 +109,23 @@ export async function resolveApiKeyScope(
   principal_id: string,
   scope: ApiKeyScope,
 ): Promise<CredentialScope> {
-  if (!scope.resources) return { write: scope.write, farm_ids: null }
+  const resources = scope.resources
+  if (!resources) return { write: scope.write, farm_ids: null }
 
-  const { farm_ids, farm_group_ids, organization_ids } = scope.resources
+  // The lookups below must not be limited by the scope of a request that is already running
+  const farm_ids = await withAuditContext({ ...getAuditContext(), scope: undefined }, () =>
+    resolveFarmIds(fdm, principal_id, resources),
+  )
+  return { write: scope.write, farm_ids }
+}
+
+/** The farms of the listed farms, farm groups and organizations, for {@link resolveApiKeyScope}. */
+async function resolveFarmIds(
+  fdm: FdmType,
+  principal_id: string,
+  resources: NonNullable<ApiKeyScope["resources"]>,
+): Promise<string[]> {
+  const { farm_ids, farm_group_ids, organization_ids } = resources
   const farms = new Set(farm_ids)
 
   if (farm_group_ids.length > 0) {
@@ -142,5 +156,5 @@ export async function resolveApiKeyScope(
     }
   }
 
-  return { write: scope.write, farm_ids: [...farms] }
+  return [...farms]
 }

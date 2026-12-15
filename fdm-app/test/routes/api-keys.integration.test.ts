@@ -262,4 +262,38 @@ describe("loader", () => {
       organizations: [{ id: orgId, name: "Adviesbureau" } satisfies Partial<Organization>],
     })
   })
+
+  it("shows a key whose stored scope cannot be read as reaching nothing", async () => {
+    vi.spyOn(auth.api, "listApiKeys").mockImplementationOnce((async () => ({
+      apiKeys: [
+        {
+          id: "key-bad",
+          name: "Kapot",
+          start: "ijkl",
+          prefix: "fdm",
+          enabled: true,
+          createdAt: new Date(),
+          expiresAt: null,
+          lastRequest: null,
+          permissions: { farm: "not-a-list" },
+        },
+      ],
+      total: 1,
+    })) as unknown as typeof auth.api.listApiKeys)
+
+    signInAs(owner.user)
+    const { status, data } = await runRoute(() => loader(loaderArgs(path, {})))
+    expect(status).toBe(200)
+    expect(data).toMatchObject({
+      keys: [
+        {
+          id: "key-bad",
+          scope: {
+            write: false,
+            resources: { farm_ids: [], farm_group_ids: [], organization_ids: [] },
+          },
+        },
+      ],
+    })
+  })
 })

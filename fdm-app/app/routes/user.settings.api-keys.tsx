@@ -92,6 +92,18 @@ async function getFarmGroupOptions(
 }
 
 /**
+ * Reads the scope of a key. A stored scope that cannot be read grants nothing, as in the API, so
+ * the key still shows and its scope can be set again.
+ */
+function readScope(key: Parameters<typeof parseApiKeyScope>[0]): ApiKeyScope {
+  try {
+    return parseApiKeyScope(key)
+  } catch {
+    return { write: false, resources: { farm_ids: [], farm_group_ids: [], organization_ids: [] } }
+  }
+}
+
+/**
  * Reads the user's API keys with their scope, and the farms, farm groups and organizations a key
  * can be restricted to. The scope is parsed here, because fdm-core is not available in the browser.
  */
@@ -120,7 +132,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     }
 
     const keys: ApiKey[] = keyList.apiKeys.map((key) => {
-      const scope = parseApiKeyScope(key)
+      const scope = readScope(key)
       return {
         id: key.id,
         name: key.name,
@@ -216,7 +228,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
     if (values.intent === "update") {
       // Reading the key with the request headers also checks that it belongs to the user
-      const current = parseApiKeyScope(
+      const current = readScope(
         await auth.api.getApiKey({ query: { id: values.keyId }, headers: request.headers }),
       )
       const permissions = buildApiKeyPermissions(scope)
@@ -282,19 +294,25 @@ export default function UserSettingsApiKeys() {
   const mcpAvailable = Boolean(getMcpEndpoint(clientConfig.mcpUrl))
   const fromMcp = mcpAvailable && searchParams.get("from") === "mcp"
   // The raw key of the key that was just created, shown once
-  const created = createFetcher.data && "key" in createFetcher.data ? createFetcher.data : null
+  const createResult = createFetcher.data
+  const created = createResult && "key" in createResult ? createResult : null
   const rawKey = created?.key ?? null
-  // Both dialogs follow the created key: a new key closes the create dialog and shows the key
-  const [createOpen, setCreateOpen] = useKeyedState(rawKey, (key) =>
-    key === null ? fromMcp : false,
+  // Both dialogs follow each result of the create dialog: a new key closes it and shows the key; a
+  // failed attempt keeps it open, so what the user entered stays
+  const [createOpen, setCreateOpen] = useKeyedState(createResult, (result) =>
+    result === undefined ? fromMcp : !(result && "key" in result),
   )
-  const [rawKeyOpen, setRawKeyOpen] = useKeyedState(rawKey, (key) => key !== null)
+  const [rawKeyOpen, setRawKeyOpen] = useKeyedState(createResult, (result) =>
+    Boolean(result && "key" in result),
+  )
   // The key being edited stays set while the dialog closes, so its form does not vanish during the
-  // animation. A successful update returns a new result, which closes the dialog.
+  // animation. A successful update closes the dialog; a failed one keeps it open.
   const updateFetcher = useFetcher<typeof action>()
-  const updated = updateFetcher.data && "updated" in updateFetcher.data ? updateFetcher.data : null
   const [editId, setEditId] = useState<string | null>(null)
-  const [editOpen, setEditOpen] = useKeyedState(updated, () => false)
+  const [editOpen, setEditOpen] = useKeyedState(
+    updateFetcher.data,
+    (result) => result !== undefined && !(result && "updated" in result),
+  )
   const editKey = keys.find((k) => k.id === editId) ?? null
   function openEdit(id: string) {
     setEditId(id)
