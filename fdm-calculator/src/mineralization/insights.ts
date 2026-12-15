@@ -10,6 +10,7 @@ import { toFdmDateString } from "@nmi-agro/fdm-core"
 import type { MineralizationEvent } from "./prepare"
 import type { DynaV2DailyPoint, DynaV2Result } from "./types"
 import type { WeatherForecast } from "./weather"
+import { addDays } from "../livestock-units/day"
 
 /**
  * Moment in the growing season the page focuses on.
@@ -84,13 +85,6 @@ export interface MineralizationInsights {
   signals: MineralizationSignal[]
   /** Dutch suggestions for improvement. */
   improvementPoints: string[]
-}
-
-/** Adds days to a calendar date (`YYYY-MM-DD`). */
-function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
 }
 
 /** Formats a calendar date as e.g. "5 maart". */

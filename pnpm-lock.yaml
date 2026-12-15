@@ -831,6 +831,9 @@ importers:
 
   fdm-calculator:
     dependencies:
+      '@date-fns/tz':
+        specifier: ^1.5.0
+        version: 1.5.0
       '@nmi-agro/fdm-core':
         specifier: workspace:^
         version: link:../fdm-core
