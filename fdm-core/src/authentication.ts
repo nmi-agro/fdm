@@ -117,9 +117,11 @@ export function createFdmAuth(
       max: 100,
       storage: "database",
       customRules: {
+        // Per client IP address. Every request counts, also a successful sign-in, so the limit
+        // is high enough for many users who sign in from one network (such as shared WiFi).
         "/magic-link/verify": {
-          window: 60 * 15, // 15 minutes
-          max: 5,
+          window: 60 * 5, // 5 minutes
+          max: 50,
         },
       },
     },
