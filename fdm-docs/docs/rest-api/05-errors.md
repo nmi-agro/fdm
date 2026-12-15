@@ -40,7 +40,7 @@ All API errors use [RFC 7807 Problem Details](https://datatracker.ietf.org/doc/h
 | `400`       | `ambiguous-api-key`      | Both `X-API-Key` and `Authorization: Bearer` are present                |
 | `401`       | `unauthorized`           | Missing, malformed, revoked, or expired API key                         |
 | `403`       | `forbidden`              | Valid key, but the owning user does not have access to the resource     |
-| `403`       | `insufficient-scope`     | The owning user has access, but the scope of the key does not permit it |
+| `403`       | `insufficient-scope`     | The request is outside the scope of the key, whether or not it exists   |
 | `404`       | `not-found`              | Resource does not exist or is not visible to the requesting user        |
 | `409`       | `conflict`               | Duplicate, conflicting state, or invalid state transition               |
 | `413`       | `payload-too-large`      | Request body exceeds 5 MB                                               |

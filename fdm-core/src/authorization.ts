@@ -323,27 +323,16 @@ export async function checkPermission(
   const start = performance.now()
   const { channel, credential_id } = getAuditContext()
   try {
-    // Step 1: does the principal itself have a role that allows the action?
-    const userPermission = await getPermission(fdm, resource, action, resource_id, principal_id)
-
-    // Step 2: does the scope of the credential (API key) allow it as well?
-    let permission = userPermission
-    let deniedByScope = false
-    if (userPermission) {
-      const scope = await getCredentialScope(fdm)
-      if (scope) {
-        permission = await getScopedPermission(
-          fdm,
-          scope,
-          resource,
-          action,
-          resource_id,
-          principal_id,
-          userPermission,
-        )
-        deniedByScope = !permission
-      }
-    }
+    // With an API key, its scope is checked first, from the key alone, so that a denial by the
+    // scope does not depend on whether the resource exists or the principal may access it.
+    // Without a key scope, only the principal's own roles count.
+    const scope = await getCredentialScope(fdm)
+    const { permission, deniedByScope } = scope
+      ? await getScopedPermission(fdm, scope, resource, action, resource_id, principal_id)
+      : {
+          permission: await getPermission(fdm, resource, action, resource_id, principal_id),
+          deniedByScope: false,
+        }
 
     const granting_resource = permission?.granting_resource ?? ""
     const granting_resource_id = permission?.granting_resource_id ?? ""
@@ -357,7 +346,6 @@ export async function checkPermission(
         credential_id: credential_id ?? null,
         principal_id:
           permission?.matched_principal_id ||
-          userPermission?.matched_principal_id ||
           (Array.isArray(principal_id)
             ? principal_id.join(",") || "unknown"
             : principal_id || "unknown"),
@@ -453,6 +441,7 @@ export async function writeAuditEntry(
  * @param principal_id - The principal identifier(s); supports a single ID or an array.
  * @param organization_ids - When given, only roles granted to these organizations count (and the
  *   principal must be one of them or a member of them).
+ * @param resolvedChain - The resource chain, when the caller has already resolved it.
  * @returns `granting_resource` is the resource type, `granting_resource_id` is the id of the specific granting resource,
  * `chain` the resolved resource chain. `null` is returned if the principal does not have the permission.
  */
@@ -463,6 +452,7 @@ async function getPermission(
   resource_id: string,
   principal_id: PrincipalId,
   organization_ids?: string[],
+  resolvedChain?: ResourceChain,
 ): Promise<{
   granting_resource: string
   granting_resource_id: string
@@ -475,7 +465,7 @@ async function getPermission(
   let matched_principal_id = ""
   if (organization_ids && organization_ids.length === 0) return null
   const roles = getRolesForAction(action, resource)
-  const chain = await getResourceChain(fdm, resource, resource_id)
+  const chain = resolvedChain ?? (await getResourceChain(fdm, resource, resource_id))
 
   // Convert principal_id to array
   const principal_ids = Array.isArray(principal_id) ? principal_id : [principal_id]
@@ -531,7 +521,18 @@ async function getPermission(
 }
 
 /**
- * Applies the scope of a credential to a permission the principal already has.
+ * Checks a permission for a request made with an API key. The scope of the key is applied
+ * first, using only what the key lists, and the principal's own roles after that:
+ *
+ * - an action the key does not have is denied by the scope;
+ * - a key restricted to farms denies by its scope anything that does not resolve to a listed
+ *   farm, including resources that do not exist, and every farm group;
+ * - a key restricted to organizations acts with the roles of those organizations only, so
+ *   anything those roles do not reach is denied by the scope. What they do reach is denied by
+ *   the principal's own access when the principal is no longer a member.
+ *
+ * Only a request within the scope can be denied by the principal's own roles. A scoped key thus
+ * cannot tell an existing resource outside its scope from one that does not exist.
  *
  * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param scope - The scope of the credential.
@@ -539,8 +540,8 @@ async function getPermission(
  * @param action - The action the principal intends to perform.
  * @param resource_id - The unique identifier of the specific resource.
  * @param principal_id - The principal identifier(s).
- * @param userPermission - The result of the unscoped permission check, which allowed the action.
- * @returns The permission within the scope, or `null` when the scope does not allow the action.
+ * @returns The permission, or `null` with `deniedByScope` telling whether the scope or the
+ *   principal's own roles denied it.
  */
 async function getScopedPermission(
   fdm: FdmType,
@@ -549,26 +550,63 @@ async function getScopedPermission(
   action: Action,
   resource_id: string,
   principal_id: PrincipalId,
-  userPermission: NonNullable<Awaited<ReturnType<typeof getPermission>>>,
-): Promise<Awaited<ReturnType<typeof getPermission>>> {
-  if (!scopeAllowsAction(scope, action)) return null
+): Promise<{
+  permission: Awaited<ReturnType<typeof getPermission>>
+  deniedByScope: boolean
+}> {
+  const scopeDenial = { permission: null, deniedByScope: true }
+  if (!scopeAllowsAction(scope, action)) return scopeDenial
 
   if (scope.farm_ids) {
-    if (resource === "farm_group") return null
+    if (resource === "farm_group") return scopeDenial
     const farm_ids = scope.farm_ids
-    const inScope = userPermission.chain.some(
+    const chain = await getResourceChain(fdm, resource, resource_id)
+    const inScope = chain.some(
       (bead) => bead.resource === "farm" && farm_ids.includes(bead.resource_id),
     )
-    return inScope ? userPermission : null
+    if (!inScope) return scopeDenial
+    const permission = await getPermission(
+      fdm,
+      resource,
+      action,
+      resource_id,
+      principal_id,
+      undefined,
+      chain,
+    )
+    return { permission, deniedByScope: false }
   }
 
   if (scope.organization_ids) {
-    // The key acts with the role of the organization, so check again with only the
-    // roles granted to the listed organizations.
-    return getPermission(fdm, resource, action, resource_id, principal_id, scope.organization_ids)
+    // The key acts with the role of the organization. Those roles count only while the
+    // principal is a member, so this check also covers the principal's own access.
+    const chain = await getResourceChain(fdm, resource, resource_id)
+    const permission = await getPermission(
+      fdm,
+      resource,
+      action,
+      resource_id,
+      principal_id,
+      scope.organization_ids,
+      chain,
+    )
+    if (permission) return { permission, deniedByScope: false }
+    // Within the scope means that a listed organization itself has a role that allows the
+    // action; then only the principal's membership failed, which is the principal's own access
+    const organizationPermission = await getPermission(
+      fdm,
+      resource,
+      action,
+      resource_id,
+      scope.organization_ids,
+      scope.organization_ids,
+      chain,
+    )
+    return { permission: null, deniedByScope: organizationPermission === null }
   }
 
-  return userPermission
+  const permission = await getPermission(fdm, resource, action, resource_id, principal_id)
+  return { permission, deniedByScope: false }
 }
 
 /**

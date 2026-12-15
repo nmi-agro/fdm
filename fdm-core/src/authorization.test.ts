@@ -395,10 +395,15 @@ describe("Authorization Functions", () => {
         const principal_id_new = createId()
         const credential_id = createId()
 
+        // For api and mcp the credential is an API key; one that does not exist allows nothing
         await withAuditContext({ channel, credential_id }, () =>
           expect(
             checkPermission(fdm, "farm", "read", farm_id, principal_id_new, "test"),
-          ).rejects.toThrowError("Principal does not have permission to perform this action"),
+          ).rejects.toThrowError(
+            channel === "app"
+              ? "Principal does not have permission to perform this action"
+              : SCOPE_DENIED,
+          ),
         )
 
         const auditLogs = await fdm
@@ -1316,18 +1321,35 @@ describe("API key scopes", () => {
       expect(rows[0].audit_channel).toBe("api")
     })
 
-    it("should keep the user denial for resources the user cannot access", async () => {
+    it("should deny a missing action by the scope, also for resources that do not exist", async () => {
       const key = await createKey({ actions: ["read"] })
       await asKey(key, async () => {
         await expect(
           checkPermission(fdm, "farm", "write", createId(), userId, "test"),
+        ).rejects.toThrowError(SCOPE_DENIED)
+        await expect(
+          checkPermission(fdm, "farm", "write", orgFarm, userId, "test"),
+        ).rejects.toThrowError(SCOPE_DENIED)
+      })
+    })
+
+    it("should keep the user denial for reads the user cannot do", async () => {
+      const key = await createKey({ actions: ["read"] })
+      const strangerFarm = await newFarm(otherUserId)
+      await asKey(key, async () => {
+        // The key reaches all resources, so only the user's own roles can deny a read
+        await expect(
+          checkPermission(fdm, "farm", "read", createId(), userId, "test"),
+        ).rejects.toThrowError(USER_DENIED)
+        await expect(
+          checkPermission(fdm, "farm", "read", strangerFarm, userId, "test"),
         ).rejects.toThrowError(USER_DENIED)
       })
       const rows = await fdm
         .select()
         .from(authZSchema.audit)
         .where(eq(authZSchema.audit.credential_id, key))
-      expect(rows[0].denied_by).toBeNull()
+      expect(rows.map((row) => row.denied_by)).toEqual([null, null])
     })
   })
 
@@ -1347,12 +1369,46 @@ describe("API key scopes", () => {
         await expect(
           checkPermission(fdm, "field", "read", fieldB, userId, "test"),
         ).rejects.toThrowError(SCOPE_DENIED)
-        await expect(
-          checkPermission(fdm, "farm", "read", createId(), userId, "test"),
-        ).rejects.toThrowError(USER_DENIED)
 
         const farms = await getFarms(fdm, userId)
         expect(farms.map((f) => f.b_id_farm)).toEqual([ownFarmA])
+      })
+    })
+
+    it("should deny by the scope whether or not a resource outside it exists", async () => {
+      const key = await createKey({ actions: ["read", "write"], farm: [ownFarmA] })
+      const strangerFarm = await newFarm(otherUserId)
+      await asKey(key, async () => {
+        // An accessible farm, a farm the user cannot access, and farms and fields that do not exist
+        for (const [resource, id] of [
+          ["farm", ownFarmB],
+          ["farm", strangerFarm],
+          ["farm", createId()],
+          ["field", createId()],
+        ] as const) {
+          await expect(
+            checkPermission(fdm, resource, "read", id, userId, "test"),
+          ).rejects.toThrowError(SCOPE_DENIED)
+        }
+      })
+    })
+
+    it("should deny by the user's roles within the scope", async () => {
+      const strangerFarm = await newFarm(otherUserId)
+      const key = await createKey({ actions: ["read"], farm: [strangerFarm] })
+      await asKey(key, () =>
+        expect(
+          checkPermission(fdm, "farm", "read", strangerFarm, userId, "test"),
+        ).rejects.toThrowError(USER_DENIED),
+      )
+    })
+
+    it("should deny farm groups of organizations by the scope, member or not", async () => {
+      const key = await createKey({ actions: ["read"], farm: [ownFarmA] })
+      const strangerOrg = await addOrganization([otherUserId])
+      await asKey(key, async () => {
+        await expect(listFarmGroups(fdm, userId, strangerOrg)).rejects.toThrowError(SCOPE_DENIED)
+        await expect(listFarmGroups(fdm, userId, createId())).rejects.toThrowError(SCOPE_DENIED)
       })
     })
 
@@ -1410,6 +1466,13 @@ describe("API key scopes", () => {
         await expect(
           checkPermission(fdm, "farm", "read", ownFarmB, userId, "test"),
         ).rejects.toThrowError(SCOPE_DENIED)
+        // Farms and fields that do not exist look the same as those outside the scope
+        await expect(
+          checkPermission(fdm, "farm", "read", createId(), userId, "test"),
+        ).rejects.toThrowError(SCOPE_DENIED)
+        await expect(
+          checkPermission(fdm, "field", "read", createId(), userId, "test"),
+        ).rejects.toThrowError(SCOPE_DENIED)
 
         const farms = await getFarms(fdm, userId)
         expect(farms.map((f) => f.b_id_farm).sort()).toEqual([ownFarmA, orgFarm].sort())
@@ -1453,6 +1516,10 @@ describe("API key scopes", () => {
         ).resolves.toBe(true)
         await expect(listFarmGroups(fdm, userId, orgId)).resolves.toBeDefined()
         await expect(listFarmGroups(fdm, userId, otherOrgId)).rejects.toThrowError(SCOPE_DENIED)
+        // An organization the user is not a member of, or that does not exist, looks the same
+        const strangerOrg = await addOrganization([otherUserId])
+        await expect(listFarmGroups(fdm, userId, strangerOrg)).rejects.toThrowError(SCOPE_DENIED)
+        await expect(listFarmGroups(fdm, userId, createId())).rejects.toThrowError(SCOPE_DENIED)
         await expect(
           createFarmGroup(fdm, userId, otherOrgId, `Group ${createId(6)}`),
         ).rejects.toThrowError(SCOPE_DENIED)

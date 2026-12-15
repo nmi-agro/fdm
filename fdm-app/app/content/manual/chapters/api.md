@@ -86,7 +86,7 @@ Een sleutel kan nooit meer dan jij. Hij werkt met jouw rechten, beperkt tot wat 
 - **Geselecteerde bedrijven**: alleen de gekozen bedrijven, met hun percelen, gewassen, bemestingen, bodemanalyses en berekeningen. Bedrijven die je later krijgt, horen er niet bij.
 - **Geselecteerde organisaties**: alleen de bedrijven die met de gekozen organisaties zijn gedeeld, ook als dat later gebeurt, en de bedrijfsgroepen van die organisaties. Bedrijven die rechtstreeks met jou zijn gedeeld, horen er niet bij. De sleutel werkt met de rol van de organisatie, ook als je zelf een hogere rol op een bedrijf hebt.
 
-Een sleutel die beperkt is tot bedrijven of organisaties kan geen nieuwe bedrijven maken en geen uitnodigingen bekijken of accepteren. Verlies je zelf de toegang tot een bedrijf, of ga je uit een organisatie, dan verliest de sleutel die toegang ook. Vraag je met een sleutel iets op dat buiten zijn bereik valt, dan krijg je de foutmelding `insufficient-scope`. Een bedrijf dat niet bestaat of waar je zelf geen toegang toe hebt, geeft `forbidden`.
+Een sleutel die beperkt is tot bedrijven of organisaties kan geen nieuwe bedrijven maken en geen uitnodigingen bekijken of accepteren. Verlies je zelf de toegang tot een bedrijf, of ga je uit een organisatie, dan verliest de sleutel die toegang ook. Vraag je met een sleutel iets op dat buiten zijn bereik valt, dan krijg je de foutmelding `insufficient-scope`, ook als het niet bestaat. Zo verraadt een beperkte sleutel niets over gegevens buiten zijn bereik. Binnen het bereik geeft iets dat niet bestaat of waar je zelf geen toegang toe hebt `forbidden`.
 
 ## Limieten {#limieten}
 

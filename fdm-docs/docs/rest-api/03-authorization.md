@@ -12,12 +12,14 @@ An API key acts on behalf of the user who owns it, **limited by the scope of the
 
 Authorization is enforced by passing the owning user's principal identifier into `fdm-core`, so the API follows the same farm, field, organization-membership, write, and delete permissions as the web application. `fdm-core` reads the scope from the key itself and applies it on top.
 
-| Rule                                          | Consequence                                                         |
-| --------------------------------------------- | ------------------------------------------------------------------- |
-| User can perform an action in the app         | Their API key can perform the corresponding API action, if in scope |
-| User loses access in the app                  | API key loses that access on the **next request**                   |
-| User cannot access a resource via `fdm-core`  | API returns `403` `forbidden`                                       |
-| User has access, but the key's scope does not | API returns `403` `insufficient-scope`                              |
+| Rule                                        | Consequence                                                         |
+| ------------------------------------------- | ------------------------------------------------------------------- |
+| User can perform an action in the app       | Their API key can perform the corresponding API action, if in scope |
+| User loses access in the app                | API key loses that access on the **next request**                   |
+| Request is outside the key's scope          | API returns `403` `insufficient-scope`                              |
+| Within the scope, the user cannot access it | API returns `403` `forbidden`                                       |
+
+The scope is checked first, from the key alone. A request outside it gets `insufficient-scope` whether or not the resource exists and whether or not the user could access it, so a restricted key learns nothing about resources outside its scope. A key that reaches all resources gets `forbidden` for anything the user cannot access or that does not exist.
 
 ## Key scopes
 
@@ -69,7 +71,7 @@ Write operations (POST, PATCH, DELETE) require at least the `advisor` role and a
 }
 ```
 
-A denial by the key scope uses the problem type `insufficient-scope` instead, so a client can tell that a key with a wider scope would be allowed. Such denials are recorded in the audit log with `denied_by` set to `scope`.
+A denial by the key scope uses the problem type `insufficient-scope` instead: the request is outside what the key may do or reach. It does not say whether the resource exists, or whether a key with a wider scope would be allowed. Such denials are recorded in the audit log with `denied_by` set to `scope`.
 
 ## Membership removal
 

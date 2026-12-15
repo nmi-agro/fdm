@@ -21,8 +21,9 @@ import { endExpiredSharings, getCurrentSharings } from "./report-sharing-state"
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
 
 /**
- * Throws when the principal is not a member of the organization, or when the scope of the
- * API key making the request does not reach the organization or allow the action.
+ * Throws when the scope of the API key making the request does not reach the organization or
+ * allow the action, or when the principal is not a member of the organization. The scope is
+ * checked first, so a scoped key cannot learn which organizations the principal belongs to.
  */
 async function assertOrganizationMember(
   fdm: FdmType,
@@ -31,6 +32,12 @@ async function assertOrganizationMember(
   action: "read" | "write",
   origin: string,
 ): Promise<void> {
+  await assertCredentialScope(fdm, principal_id, origin, {
+    action,
+    resource: "organization",
+    resource_id: b_id_organization,
+    organization_id: b_id_organization,
+  })
   const member = await fdm
     .select({ id: authNSchema.member.id })
     .from(authNSchema.member)
@@ -44,12 +51,6 @@ async function assertOrganizationMember(
   if (member.length === 0) {
     throw new Error(PERMISSION_DENIED)
   }
-  await assertCredentialScope(fdm, principal_id, origin, {
-    action,
-    resource: "organization",
-    resource_id: b_id_organization,
-    organization_id: b_id_organization,
-  })
 }
 
 /**
@@ -510,6 +511,15 @@ export async function listFarmGroupsOfOrganizations(
       return result
     }
 
+    // The scope first, so a scoped key cannot learn which organizations the principal belongs to
+    for (const id of ids) {
+      await assertCredentialScope(fdm, principal_id, "listFarmGroupsOfOrganizations", {
+        action: "read",
+        resource: "organization",
+        resource_id: id,
+        organization_id: id,
+      })
+    }
     const memberships = await fdm
       .select({ organizationId: authNSchema.member.organizationId })
       .from(authNSchema.member)
@@ -522,14 +532,6 @@ export async function listFarmGroupsOfOrganizations(
     const memberOf = new Set(memberships.map((m: { organizationId: string }) => m.organizationId))
     if (ids.some((id) => !memberOf.has(id))) {
       throw new Error(PERMISSION_DENIED)
-    }
-    for (const id of ids) {
-      await assertCredentialScope(fdm, principal_id, "listFarmGroupsOfOrganizations", {
-        action: "read",
-        resource: "organization",
-        resource_id: id,
-        organization_id: id,
-      })
     }
 
     const groups = await fdm
