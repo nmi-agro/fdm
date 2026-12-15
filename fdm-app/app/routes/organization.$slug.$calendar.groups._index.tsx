@@ -1,4 +1,4 @@
-import { createFarmGroup, getFarms, listFarmGroups } from "@nmi-agro/fdm-core"
+import { createFarmGroup, listFarmGroups } from "@nmi-agro/fdm-core"
 import { cn } from "cn"
 import { UserGroup } from "lucide-react"
 import { NavLink, redirect, useFetcher, useLoaderData } from "react-router"
@@ -19,7 +19,11 @@ import {
   summarizeMemberships,
 } from "~/lib/farm-groups"
 import { fdm } from "~/lib/fdm.server"
-import { getOrganizationForGroups, serializeGroup } from "~/lib/organization-groups.server"
+import {
+  getGroupableFarms,
+  getOrganizationForGroups,
+  serializeGroup,
+} from "~/lib/organization-groups.server"
 import type { Route } from "./+types/organization.$slug.$calendar.groups._index"
 
 // Meta
@@ -43,7 +47,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const session = await getSession(request)
     const organization = await getOrganizationForGroups(request, params.slug)
 
-    const farms = await getFarms(fdm, organization.id)
+    const farms = await getGroupableFarms(session.principal_id, organization.id)
     const farmNames = new Map(farms.map((farm) => [farm.b_id_farm, farm.b_name_farm]))
     const groups = await listFarmGroups(fdm, session.principal_id, organization.id)
 

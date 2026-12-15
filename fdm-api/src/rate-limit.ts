@@ -29,7 +29,7 @@ const NMI_PATH_PATTERNS: RegExp[] = [
   /\/farms\/[^/]+\/calculations\/nutrient-advice\/?$/,
   /\/fields\/[^/]+\/calculations\/nutrient-advice\/?$/,
   /\/farms\/[^/]+\/soil-analyses\/import\/compare\/?$/,
-  /\/farms\/[^/]+\/fertilizer-plans\/?$/,
+  /\/farms\/[^/]+\/reports\/?$/,
   /\/farm-groups\/[^/]+\/indicators\/?$/,
   /\/organizations\/[^/]+\/indicators\/?$/,
   // Applying an import requests soil estimates for every new field.
