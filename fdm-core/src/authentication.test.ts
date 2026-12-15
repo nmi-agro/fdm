@@ -55,6 +55,15 @@ describe("createFdmAuth", () => {
     expect(token).toMatch(/^\d{6}$/)
   })
 
+  it("should limit magic-link verification to 50 requests per 5 minutes", () => {
+    fdmAuth = createFdmAuth(fdm, googleAuth, microsoftAuth)
+
+    expect(fdmAuth.options.rateLimit?.customRules?.["/magic-link/verify"]).toEqual({
+      window: 300,
+      max: 50,
+    })
+  })
+
   it("should create an auth instance with the correct database adapter", () => {
     // Create the auth server using the mock FdmServer instance
     fdmAuth = createFdmAuth(fdm, googleAuth, microsoftAuth)
