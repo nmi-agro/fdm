@@ -22,6 +22,7 @@ import { WelcomeEmail } from "~/components/blocks/email/welcome"
 import { AttachmentGridItem } from "~/components/blocks/helpdesk/attachment-grid"
 import { getReportTypeLabel } from "~/components/blocks/reports/util"
 import { serverConfig } from "~/lib/config.server"
+import { checkSignInEmailLimit } from "~/lib/sign-in-email-limit.server"
 
 function hasPostmarkApiKey(): boolean {
   const key = process.env.POSTMARK_API_KEY?.trim()
@@ -502,12 +503,18 @@ export function isInactiveRecipientError(e: any) {
   return e && (e as { code: number }).code === 406
 }
 
-// Helper function to send magic link emails, to be passed to fdm-core
+/**
+ * Sends a sign-in email with a code and a magic link; passed to fdm-core as its magic-link hook.
+ * At most one goes to an address per 2 minutes, however it was requested.
+ *
+ * @throws {SignInEmailThrottledError} When a sign-in email went to this address moments ago.
+ */
 export async function sendMagicLinkEmailToUser(
   emailAddress: string,
   magicLinkUrl: string,
   code: string,
 ): Promise<void> {
+  await checkSignInEmailLimit(emailAddress)
   const email = await renderMagicLinkEmail(emailAddress, magicLinkUrl, code)
   if (!hasPostmarkApiKey() && isLocalEmailLoggingEnabled()) {
     console.log("\n==================== [LOCAL DEV MAGIC LINK] ====================")
