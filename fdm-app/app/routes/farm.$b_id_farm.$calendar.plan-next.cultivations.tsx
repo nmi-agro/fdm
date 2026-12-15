@@ -374,7 +374,7 @@ export default function PlanNextCultivations() {
             <AlertDialogCancel>Annuleren</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (pendingForm) submit(pendingForm)
+                if (pendingForm) void submit(pendingForm)
                 setPendingForm(null)
               }}
             >
