@@ -393,6 +393,32 @@ describe("fetchRvoAnimals", () => {
     })
   })
 
+  it("leaves out an animal whose registration was withdrawn, with a warning", async () => {
+    const { rvoClient } = fakeClient([
+      {
+        levensnummer: CALF,
+        einddatum: "05-02-2026",
+        redenEinde: "GI",
+        stays: [[UBN_A, "01-02-2026", "05-02-2026"]],
+      },
+      { levensnummer: COW, stays: [[UBN_A, "01-03-2020", null]] },
+    ])
+
+    const result = await fetchRvoAnimals(
+      rvoClient,
+      { year: 2026, kvkNumber: KVK },
+      { today: TODAY },
+    )
+
+    expect(result.animals.map((a) => a.l_id_eartag)).toEqual([`NL${COW}`])
+    expect(result.warnings).toContainEqual({
+      code: "withdrawn",
+      ienrCode: "GI",
+      l_id_eartag: `NL${CALF}`,
+      speciesCode: "1",
+    })
+  })
+
   it("splits the period until no list is cut off, and returns each animal once", async () => {
     const { client, rvoClient } = fakeClient(
       [

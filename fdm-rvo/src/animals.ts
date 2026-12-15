@@ -24,6 +24,12 @@ const SPECIES_CODES = Object.keys(RVO_ANIMAL_SPECIES) as RvoAnimalSpeciesCode[]
 /** I&R warning that `raadplegenDieren` gives when it cut off the list at its maximum. */
 const IENR_LIST_TRUNCATED = "IRD-01545"
 
+/**
+ * Reden einde codes that mean the registration was withdrawn: `GI` (geboorte ingetrokken) and
+ * `II` (import ingetrokken). Such an animal is not imported.
+ */
+const WITHDRAWN_REASONS = new Set(["GI", "II"])
+
 /** How many `raadplegenDierDetails` requests run at the same time, by default. */
 const DEFAULT_DETAILS_CONCURRENCY = 4
 
@@ -106,9 +112,11 @@ export interface RvoAnimalWarning {
    * - `invalid_life_number`: a cattle life number that fdm-core does not accept.
    * - `details_failed`: the details of an animal could not be requested; its stay comes from
    *   the list.
+   * - `withdrawn`: the registration of the animal was withdrawn (reden einde `GI` or `II`), so
+   *   the animal is left out.
    */
-  code: "truncated" | "ienr_warning" | "invalid_life_number" | "details_failed"
-  /** The I&R code, for `ienr_warning` and `details_failed`. */
+  code: "truncated" | "ienr_warning" | "invalid_life_number" | "details_failed" | "withdrawn"
+  /** The I&R code, for `ienr_warning`, `details_failed` and `withdrawn`. */
   ienrCode?: string
   ubn?: string
   speciesCode?: RvoAnimalSpeciesCode
@@ -662,6 +670,12 @@ export async function fetchRvoAnimals(
         throw error
       }
 
+      const endReasonCode = details.dierDetails?.dierRedenEinde?.trim() || null
+      if (endReasonCode && WITHDRAWN_REASONS.has(endReasonCode)) {
+        warnings.push({ code: "withdrawn", ienrCode: endReasonCode, l_id_eartag, speciesCode })
+        return null
+      }
+
       const stays = getFarmStays(details, farmUbns, from, to)
       if (stays.length === 0) return null
       return {
@@ -669,7 +683,7 @@ export async function fetchRvoAnimals(
         stays,
         importDate: parseIenrDate(details.dierDetails?.importDatum),
         endDate: parseIenrDate(details.dierDetails?.dierEinddatum),
-        endReasonCode: details.dierDetails?.dierRedenEinde?.trim() || null,
+        endReasonCode,
         offspringBirthDates: details.dierNakomelingen
           .map((nakomeling) => parseIenrDate(nakomeling.geboorteDatum))
           .filter((date): date is Date => date !== null),
