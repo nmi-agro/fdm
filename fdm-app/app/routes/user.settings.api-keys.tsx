@@ -22,9 +22,8 @@ import { toast } from "sonner"
 import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import {
-  API_KEY_NAME_MAX_LENGTH,
   ApiKeyForm,
-  type ApiKeyFormValues,
+  ApiKeyFormSchema,
   scopeToFormValues,
 } from "~/components/blocks/api-keys/api-key-form"
 import {
@@ -121,37 +120,36 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 }
 
-const ApiKeyValuesSchema = z.object({
-  name: z.string().trim().min(1).max(API_KEY_NAME_MAX_LENGTH),
-  access: z.enum(["read", "read_write"]),
-  resources: z.enum(["all", "farms", "organizations"]),
-  ids: z.array(z.string().min(1)).default([]),
-})
-
 const ApiKeyActionSchema = z.discriminatedUnion("intent", [
-  ApiKeyValuesSchema.extend({ intent: z.literal("create") }),
-  ApiKeyValuesSchema.extend({ intent: z.literal("update"), keyId: z.string().min(1) }),
+  ApiKeyFormSchema.extend({ intent: z.literal("create") }),
+  ApiKeyFormSchema.extend({ intent: z.literal("update"), keyId: z.string().min(1) }),
 ])
 
+/** Reads a field that the form sends as a JSON array; anything else is left for the schema. */
+function formJson(formData: FormData, name: string): unknown {
+  const value = formText(formData, name, "[]")
+  try {
+    return JSON.parse(value)
+  } catch {
+    return value
+  }
+}
+
 /**
- * Reads the form of the create and edit dialogs. The fields are read as plain text, so a name
- * such as "O'Brien" or "true" is kept as typed; only `ids` is JSON.
+ * Reads the form of the create and edit dialogs, which `useRemixForm` sends without stringifying
+ * text. The text fields are read as plain text, so a name such as "O'Brien" or "true" is kept as
+ * typed; only the selections are JSON.
  */
 async function readApiKeyForm(request: Request) {
   const formData = await request.formData()
-  let ids: unknown = formText(formData, "ids", "[]")
-  try {
-    ids = JSON.parse(ids as string)
-  } catch {
-    // Left as text, so the schema rejects it
-  }
   const parsed = ApiKeyActionSchema.safeParse({
     intent: formText(formData, "intent"),
     keyId: formText(formData, "keyId") || undefined,
     name: formText(formData, "name"),
     access: formText(formData, "access"),
     resources: formText(formData, "resources"),
-    ids,
+    farm_ids: formJson(formData, "farm_ids"),
+    organization_ids: formJson(formData, "organization_ids"),
   })
   if (!parsed.success) {
     throw new FormValidationError(
@@ -185,7 +183,9 @@ export async function action({ request }: ActionFunctionArgs) {
     const session = await getSession(request)
     const values = await readApiKeyForm(request)
 
-    const ids = [...new Set(values.ids)]
+    const ids = [
+      ...new Set(values.resources === "farms" ? values.farm_ids : values.organization_ids),
+    ]
     if (values.resources !== "all") {
       const allowed =
         values.resources === "farms"
@@ -314,8 +314,6 @@ export default function UserSettingsApiKeys() {
     setEditId(id)
     setEditOpen(true)
   }
-  const isCreating = createFetcher.state !== "idle"
-  const isUpdating = updateFetcher.state !== "idle"
 
   // The new key's farms or organizations come from the form, so their names are on hand
   const createdTargets = useMemo(
@@ -329,33 +327,6 @@ export default function UserSettingsApiKeys() {
         : null,
     [created, farms, organizations],
   )
-
-  function handleCreate(values: ApiKeyFormValues) {
-    void createFetcher.submit(
-      {
-        intent: "create",
-        name: values.name,
-        access: values.access,
-        resources: values.resources,
-        ids: JSON.stringify(values.ids),
-      },
-      { method: "post" },
-    )
-  }
-
-  function handleUpdate(keyId: string, values: ApiKeyFormValues) {
-    void updateFetcher.submit(
-      {
-        intent: "update",
-        keyId,
-        name: values.name,
-        access: values.access,
-        resources: values.resources,
-        ids: JSON.stringify(values.ids),
-      },
-      { method: "post" },
-    )
-  }
 
   async function handleRevoke(id: string) {
     try {
@@ -422,8 +393,8 @@ export default function UserSettingsApiKeys() {
                 namePlaceholder={fromMcp ? "Bijv. Claude" : `Bijv. Dashboard van ${firstname}`}
                 submitLabel="Aanmaken"
                 submittingLabel="Aanmaken…"
-                isSubmitting={isCreating}
-                onSubmit={handleCreate}
+                fetcher={createFetcher}
+                submitData={{ intent: "create" }}
                 onCancel={() => setCreateOpen(false)}
               />
             </DialogContent>
@@ -515,8 +486,8 @@ export default function UserSettingsApiKeys() {
                 namePlaceholder={`Bijv. Dashboard van ${firstname}`}
                 submitLabel="Opslaan"
                 submittingLabel="Opslaan…"
-                isSubmitting={isUpdating}
-                onSubmit={(values) => handleUpdate(editKey.id, values)}
+                fetcher={updateFetcher}
+                submitData={{ intent: "update", keyId: editKey.id }}
                 onCancel={() => setEditOpen(false)}
               />
             )}

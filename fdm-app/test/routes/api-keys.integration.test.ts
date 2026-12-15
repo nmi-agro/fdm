@@ -27,8 +27,13 @@ beforeAll(async () => {
 
 async function create(form: Record<string, string>) {
   signInAs(owner.user)
-  return runRoute(() => action(actionArgs(path, {}, { intent: "create", name: "Test", ...form })))
+  return runRoute(() =>
+    action(actionArgs(path, {}, { intent: "create", name: "Test", ...EMPTY_SELECTION, ...form })),
+  )
 }
+
+/** Both selections, as the form always sends them; the action uses the one for `resources`. */
+const EMPTY_SELECTION = { farm_ids: "[]", organization_ids: "[]" }
 
 async function storedPermissions(rawKey: string) {
   const result = await auth.api.verifyApiKey({ body: { key: rawKey } })
@@ -40,7 +45,9 @@ describe("action", () => {
     const { data } = await create({
       access: "read",
       resources: "farms",
-      ids: JSON.stringify([owner.ids.farm]),
+      farm_ids: JSON.stringify([owner.ids.farm]),
+      // The other selection is ignored
+      organization_ids: JSON.stringify([ORG_ID]),
     })
     const key = (data as { key: string }).key
     expect(key).toEqual(expect.any(String))
@@ -54,7 +61,7 @@ describe("action", () => {
     const { data } = await create({
       access: "read_write",
       resources: "organizations",
-      ids: JSON.stringify([ORG_ID]),
+      organization_ids: JSON.stringify([ORG_ID]),
     })
     expect(await storedPermissions((data as { key: string }).key)).toEqual({
       actions: ["read", "write"],
@@ -65,14 +72,14 @@ describe("action", () => {
   it.each(["O'Brien", 'Dashboard "test"', "true", "null"])(
     "keeps the name %s as typed",
     async (name) => {
-      const { data } = await create({ name, access: "read", resources: "all", ids: "[]" })
+      const { data } = await create({ name, access: "read", resources: "all" })
       const key = (data as { key: string }).key
       expect((await auth.api.verifyApiKey({ body: { key } })).key?.name).toBe(name)
     },
   )
 
   it("creates a key for all farms without resource restrictions", async () => {
-    const { data } = await create({ access: "read", resources: "all", ids: "[]" })
+    const { data } = await create({ access: "read", resources: "all" })
     expect(await storedPermissions((data as { key: string }).key)).toEqual({ actions: ["read"] })
   })
 
@@ -84,7 +91,7 @@ describe("action", () => {
     const { data } = await create({
       access: "read",
       resources,
-      ids: JSON.stringify(ids()),
+      [resources === "farms" ? "farm_ids" : "organization_ids"]: JSON.stringify(ids()),
     })
     expect(data).not.toHaveProperty("key")
   })
@@ -118,7 +125,13 @@ describe("action: update", () => {
   async function update(keyId: string, form: Record<string, string>) {
     signInAs(owner.user)
     return runRoute(() =>
-      action(actionArgs(path, {}, { intent: "update", keyId, name: "Nieuw", ...form })),
+      action(
+        actionArgs(
+          path,
+          {},
+          { intent: "update", keyId, name: "Nieuw", ...EMPTY_SELECTION, ...form },
+        ),
+      ),
     )
   }
 
@@ -127,7 +140,7 @@ describe("action: update", () => {
     const { data } = await update(id, {
       access: "read",
       resources: "farms",
-      ids: JSON.stringify([owner.ids.farm]),
+      farm_ids: JSON.stringify([owner.ids.farm]),
     })
     expect(data).toMatchObject({ updated: id })
     expect(await storedPermissions(key)).toEqual({ actions: ["read"], farm: [owner.ids.farm] })
@@ -139,7 +152,7 @@ describe("action: update", () => {
     await update(id, {
       access: "read_write",
       resources: "organizations",
-      ids: JSON.stringify([ORG_ID]),
+      organization_ids: JSON.stringify([ORG_ID]),
     })
     expect(await storedPermissions(key)).toEqual({
       actions: ["read", "write", "share"],
@@ -149,7 +162,7 @@ describe("action: update", () => {
 
   it("leaves the permissions alone when only the name changes", async () => {
     const { id, key } = await makeKey(owner.user.id)
-    const { data } = await update(id, { access: "read_write", resources: "all", ids: "[]" })
+    const { data } = await update(id, { access: "read_write", resources: "all" })
     expect(data).toMatchObject({ updated: id })
     expect(await storedPermissions(key)).toBeNull()
   })
@@ -158,7 +171,7 @@ describe("action: update", () => {
     const { id, key } = await makeKey(owner.user.id, { actions: ["read"] })
     // As read back from a key whose stored permissions cannot be parsed
     ownKeys.set(id, { actions: [] })
-    const { data } = await update(id, { access: "read_write", resources: "all", ids: "[]" })
+    const { data } = await update(id, { access: "read_write", resources: "all" })
     expect(data).toMatchObject({ updated: id })
     expect(await storedPermissions(key)).toEqual({ actions: ["read", "write"] })
   })
@@ -168,7 +181,7 @@ describe("action: update", () => {
     const { data } = await update(id, {
       access: "read",
       resources: "farms",
-      ids: JSON.stringify([stranger.ids.farm]),
+      farm_ids: JSON.stringify([stranger.ids.farm]),
     })
     expect(data).not.toHaveProperty("updated")
     expect(await storedPermissions(key)).toEqual({ actions: ["read"] })
@@ -178,7 +191,7 @@ describe("action: update", () => {
     const { id, key } = await makeKey(stranger.user.id, { actions: ["read"] })
     // Let the read through, so the update itself has to refuse the key
     ownKeys.set(id, { actions: ["read"] })
-    const { data } = await update(id, { access: "read_write", resources: "all", ids: "[]" })
+    const { data } = await update(id, { access: "read_write", resources: "all" })
     expect(data).not.toHaveProperty("updated")
     expect(await storedPermissions(key)).toEqual({ actions: ["read"] })
   })
