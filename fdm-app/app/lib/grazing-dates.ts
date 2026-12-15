@@ -3,15 +3,35 @@
  * calendar day), while "today" follows the calendar day in the Netherlands.
  */
 
+import { tz } from "@date-fns/tz"
+import { eachDayOfInterval, endOfDay, format, parseISO, startOfDay } from "date-fns"
+
 /** Time zone of the farms; the calendar day of "today" follows it. */
 export const FARM_TIME_ZONE = "Europe/Amsterdam"
 
-const dayKeyFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: FARM_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-})
+/** date-fns option to count calendar days in the Netherlands, whatever the time zone of the machine. */
+export const FARM_DAYS = { in: tz(FARM_TIME_ZONE) }
+
+/**
+ * date-fns option to count calendar days in UTC, for date-only values (midnight UTC of the
+ * calendar day, as the grazing dates are stored) and `YYYY-MM-DD` day keys.
+ */
+export const UTC_DAYS = { in: tz("UTC") }
+
+/** The `YYYY-MM-DD` key of a date-only value (its UTC calendar day). */
+export function toDayKey(date: Date): string {
+  return format(date, "yyyy-MM-dd", UTC_DAYS)
+}
+
+/**
+ * The `YYYY-MM-DD` keys of the UTC calendar days from the day of `start` up to and including the
+ * day of `end`; none when `end` lies on an earlier day.
+ */
+export function dayKeysBetween(start: Date, end: Date): string[] {
+  const first = startOfDay(start, UTC_DAYS)
+  if (first > end) return []
+  return eachDayOfInterval({ start: first, end }, UTC_DAYS).map(toDayKey)
+}
 
 /**
  * Today's calendar day in the Netherlands, as `YYYY-MM-DD`. Between midnight and 1:00 or 2:00 in
@@ -21,7 +41,7 @@ const dayKeyFormat = new Intl.DateTimeFormat("en-CA", {
  * @returns The day key, for example `2026-05-13`.
  */
 export function farmTodayKey(now: Date = new Date()): string {
-  return dayKeyFormat.format(now)
+  return format(now, "yyyy-MM-dd", FARM_DAYS)
 }
 
 /**
@@ -56,10 +76,7 @@ export function farmDayDate(date: Date | string): Date {
  * @returns The last moment of that day.
  */
 export function endOfFarmDay(dayKey: string): Date {
-  const summerEnd = new Date(`${dayKey}T21:59:59.999Z`)
-  // In summer time the next millisecond is already the next day in the Netherlands
-  if (farmTodayKey(new Date(summerEnd.getTime() + 1)) !== dayKey) return summerEnd
-  return new Date(`${dayKey}T22:59:59.999Z`)
+  return new Date(endOfDay(parseISO(dayKey, FARM_DAYS), FARM_DAYS).getTime())
 }
 
 /**
@@ -125,13 +142,7 @@ export function realisedGrazingDays(
   const start = new Date(grazing.l_grazing_start)
   const end = grazing.l_grazing_end ? new Date(grazing.l_grazing_end) : start
   const last = end < today ? end : today
-  const days: string[] = []
-  const day = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()))
-  while (day <= last) {
-    if (year === null || day.getUTCFullYear() === year) days.push(day.toISOString().slice(0, 10))
-    day.setUTCDate(day.getUTCDate() + 1)
-  }
-  return days
+  return dayKeysBetween(start, last).filter((day) => year === null || day.startsWith(`${year}-`))
 }
 
 /**

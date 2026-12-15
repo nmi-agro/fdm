@@ -1,5 +1,5 @@
 import type { MultiPolygon } from "geojson"
-import { addDays, format } from "date-fns"
+import { addDays, differenceInCalendarDays, format } from "date-fns"
 import { nl } from "date-fns/locale"
 import { Info, Trash2 } from "lucide-react"
 import { useState } from "react"
@@ -39,6 +39,7 @@ import {
 import { useKeyedState } from "~/hooks/use-keyed-state"
 import { useToday } from "~/hooks/use-today"
 import { formatHa } from "~/lib/format"
+import { UTC_DAYS } from "~/lib/grazing-dates"
 import { GRAZING_SEASON_LABEL, isInGrazingSeason } from "~/lib/grazing-status"
 import { type Area, areaHa } from "~/lib/grazing-strip"
 import { GRAZING_AREA_FIELD, GRAZING_ZONE_FIELD } from "~/lib/grazing-zone"
@@ -192,7 +193,7 @@ export function GrazingPopover({
   const eDate = new Date(endDate || today)
   const diffDays =
     !isNaN(sDate.getTime()) && !isNaN(eDate.getTime())
-      ? Math.max(1, Math.floor((eDate.getTime() - sDate.getTime()) / 86400000) + 1)
+      ? Math.max(1, differenceInCalendarDays(eDate, sDate, UTC_DAYS) + 1)
       : 1
   const totalHours = diffDays * (hours ?? 0)
 

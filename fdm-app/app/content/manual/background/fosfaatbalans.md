@@ -75,7 +75,7 @@ De afvoer via de oogst is opbrengst × fosfaatgehalte van het product. Heb je bi
 
 Gewasresten tellen alleen als afvoer mee als je hebt aangegeven dat je ze afvoert. De hoeveelheid gewasrest wordt dan geschat uit de opbrengst en de oogstindex van het gewas.
 
-Het gras dat dieren tijdens het weiden eten, telt als afvoer: opgenomen gras (kengetal per uur weiden) × fosfaatgehalte van het gras. Voor het fosfaatgehalte van het gras gebruikt {{appName}} de waarde van vers weidegras uit de KringloopWijzer: 10,1 g fosfaat per kg droge stof. Ook op een dag waarop je een maaisnede van hetzelfde grasland registreert, telt de opname mee: de dieren eten die dag ook gras, en de maaisnede is een aparte afvoer.
+Het gras dat dieren tijdens het weiden eten, telt als afvoer: opgenomen gras (kengetal per uur weiden) × fosfaatgehalte van het gras. Voor het fosfaatgehalte van het gras gebruikt {{appName}} de waarde van vers weidegras uit de KringloopWijzer: 10,1 g fosfaat per kg droge stof. De opname telt op elke weidedag mee, ook op een dag waarop je een maaisnede van hetzelfde grasland registreert: de dieren eten die dag ook gras, en de maaisnede telt apart als oogst.
 
 ### Uitspoeling {#uitspoeling}
 
@@ -96,7 +96,7 @@ De grondwaterfactor is 2 bij een hoge grondwaterstand (gemiddeld hoogste grondwa
 
 Eén jaar zegt weinig over de bodem: in het ene jaar bemest je meer, in het andere minder, en gewassen wisselen elkaar af. Voor de verwachting gebruikt {{appName}} daarom de gemiddelde balans over het gekozen jaar en de vier jaren ervoor.
 
-- Een eerder jaar telt alleen mee als er bemesting, een oogst of een beweiding is geregistreerd die meetelt in de balans. Een beweiding telt niet mee zonder uren buiten, op een perceel zonder grasland of van een diercategorie zonder kengetallen.
+- Een eerder jaar telt alleen mee als er bemesting, een oogst of een beweiding is geregistreerd die meetelt in de balans. Een beweiding telt niet mee zonder uren buiten of van een diercategorie zonder kengetallen.
 - Staat er voor een eerder jaar geen gewas in {{appName}}, dan wordt het gewas uit het BRP gebruikt, en als dat er ook niet is het hoofdgewas van het gekozen jaar.
 - Heeft een gewas in een eerder jaar geen geregistreerde oogst, dan rekent {{appName}} met de standaardopbrengst en het standaardfosfaatgehalte van het gewas. Bij grasland geldt die standaardopbrengst voor het hele jaar, dus telt het gras dat dieren dat jaar aten niet nog eens mee; de mest uit beweiding wel.
 - De bemesting wordt gemiddeld over de jaren met geregistreerde bemestingen. Het gekozen jaar telt altijd mee.
