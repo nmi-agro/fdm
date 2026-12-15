@@ -44,12 +44,14 @@ export function PlanNextStepNav({
               <Circle className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden="true" />
             )}
             <span>{`${index + 1}. ${step.title}`}</span>
+            {progress?.done ? <span className="sr-only">(klaar)</span> : null}
             {pending > 0 ? (
               <span
                 className="bg-secondary text-secondary-foreground ml-auto rounded-md px-1.5 text-xs"
                 title={`${pending} open`}
               >
-                {pending}
+                <span aria-hidden="true">{pending}</span>
+                <span className="sr-only">{`(${pending} open)`}</span>
               </span>
             ) : null}
           </NavLink>

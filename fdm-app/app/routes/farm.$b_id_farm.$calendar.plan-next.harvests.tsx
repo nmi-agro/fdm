@@ -429,7 +429,7 @@ export default function PlanNextHarvests() {
                         <ul className="space-y-0.5 text-xs">
                           {row.harvests.map((harvest) => (
                             <li key={harvest.b_id_harvesting}>
-                              {`${harvest.date ? formatLongDate(harvest.date) : "–"} ·${harvest.yield !== null ? `${formatBalanceValue(harvest.yield)} kg DS/ha` : "geen opbrengst"}`}
+                              {`${harvest.date ? formatLongDate(harvest.date) : "–"} · ${harvest.yield !== null ? `${formatBalanceValue(harvest.yield)} kg DS/ha` : "geen opbrengst"}`}
                             </li>
                           ))}
                         </ul>
@@ -466,6 +466,23 @@ export default function PlanNextHarvests() {
               </Button>
             </Form>
           ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Aandachtspunten</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          {getAttentionLines(year, attention).length === 0 ? (
+            <p className="text-muted-foreground">Geen aandachtspunten.</p>
+          ) : (
+            <ul className="list-disc space-y-1 pl-5">
+              {getAttentionLines(year, attention).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
 
@@ -522,31 +539,6 @@ export default function PlanNextHarvests() {
               {(resolved) => <BalanceTable year={year} balance={resolved} />}
             </Await>
           </Suspense>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Aandachtspunten</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          {getAttentionLines(year, attention).length === 0 ? (
-            <p className="text-muted-foreground">Geen aandachtspunten.</p>
-          ) : (
-            <ul className="list-disc space-y-1 pl-5">
-              {getAttentionLines(year, attention).map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          )}
-          <div className="flex flex-wrap gap-2 pt-2">
-            <NavLink
-              to={`/farm/${b_id_farm}/bemestingsplan`}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <span>Bemestingsplan (PDF)</span>
-            </NavLink>
-          </div>
         </CardContent>
       </Card>
 

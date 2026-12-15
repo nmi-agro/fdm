@@ -50,7 +50,7 @@ Ga je nieuwe percelen gebruiken? Voeg ze toe met **Kies op de kaart**, **Ophalen
 
 ### Gewassen {#gewassen}
 
-Per perceel kies je de hoofdteelt. Het voorstel komt uit het **Uitgangsjaar**; kies een ander jaar als een eerdere ronde van de vruchtwisseling beter past. Een doorlopende teelt, zoals tijdelijk grasland, kun je met **Beëindigen** stoppen op een datum en vervangen door een ander gewas. Die datum ligt na 15 juli van het jaar ervoor, zodat de hoofdteelt van eerdere jaren blijft zoals hij is, en uiterlijk op 31 december van het geplande jaar. Een gewas dat al is vastgelegd voor het geplande jaar pas je aan met **Wijzigen**. Met **Opslaan en verder** worden de gekozen en voorgestelde gewassen opgeslagen met de standaard zaai- en oogstdata; die kun je daarna in het bouwplan aanpassen.
+Per perceel kies je de hoofdteelt. Het voorstel komt uit het **Uitgangsjaar**; kies een ander jaar als een eerdere ronde van de vruchtwisseling beter past. Een doorlopende teelt, zoals tijdelijk grasland, kun je met **Beëindigen** stoppen op een datum en vervangen door een ander gewas. Die datum ligt na 15 juli van het jaar ervoor, zodat de hoofdteelt van eerdere jaren blijft zoals hij is, en uiterlijk op 31 december van het geplande jaar. Een gewas dat al is vastgelegd voor het geplande jaar pas je aan met **Wijzigen**; de oogsten van dat gewas worden dan verwijderd, en daarom vraagt de app je eerst om te bevestigen met **Vervangen en opslaan**. Met **Opslaan en verder** worden de gekozen en voorgestelde gewassen opgeslagen met de standaard zaai- en oogstdata; die kun je daarna in het bouwplan aanpassen.
 
 ### Vanggewas/groenbemester {#vanggewas}
 
@@ -58,12 +58,12 @@ Voor elk bouwlandperceel kun je een vanggewas of groenbemester na de hoofdteelt 
 
 Op zand- en lössgrond zie je per perceel de verwachte korting op de stikstofgebruiksnorm van het jaar erna (artikel 28d Uitvoeringsregeling Meststoffenwet):
 
-| Situatie | Korting |
-| --- | --- |
-| Ingezaaid van 2 tot en met 14 oktober | 5 kg N/ha |
-| Ingezaaid van 15 tot en met 31 oktober | 10 kg N/ha |
+| Situatie                                      | Korting    |
+| --------------------------------------------- | ---------- |
+| Ingezaaid van 2 tot en met 14 oktober         | 5 kg N/ha  |
+| Ingezaaid van 15 tot en met 31 oktober        | 10 kg N/ha |
 | Ingezaaid vanaf 1 november, of geen vanggewas | 20 kg N/ha |
-| Vanggewas vernietigd vóór 1 februari | 20 kg N/ha |
+| Vanggewas vernietigd vóór 1 februari          | 20 kg N/ha |
 
 Het artikel kent ook uitzonderingen, zoals een wintergewas onder voorwaarden, en een meldplicht. Die neemt {{appName}} niet mee; controleer ze bij RVO. Zijn de normen voor het jaar erna nog niet bekend, dan berekent {{appName}} de korting nog niet en staat er "Korting nog niet bekend".
 
@@ -87,7 +87,7 @@ Bovenaan de stap zie je hoeveel van de [gebruiksruimte](/manual/gebruiksruimte) 
 
 Ontbrekende oogsten vul je in één keer aan. Een doorlopende teelt, zoals grasland, krijgt de sneden van vorig jaar met dezelfde opbrengst; andere gewassen krijgen de standaardopbrengst uit de gewascatalogus. Pas de verwachte opbrengst aan met **Oogst bewerken**.
 
-Het overzicht laat per stap zien wat klaar is, de gebruiksruimte, de stikstofbalans vergeleken met vorig jaar en de aandachtspunten, zoals vervallen maatregelen. Met **Bemestingsplan (PDF)** maak je een [bemestingsplan](/manual/bemestingsplan) voor het geplande jaar.
+Daaronder staan eerst de aandachtspunten, zoals vervallen maatregelen, en dan per stap wat klaar is, de gebruiksruimte en de stikstofbalans vergeleken met vorig jaar. Met **Bemestingsplan (PDF)** onderaan de pagina maak je een [bemestingsplan](/manual/bemestingsplan) voor het geplande jaar.
 
 ## Goed om te weten {#goed-om-te-weten}
 

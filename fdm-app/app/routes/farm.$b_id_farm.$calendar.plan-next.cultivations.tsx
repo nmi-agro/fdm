@@ -18,6 +18,7 @@ import {
   useLoaderData,
   useNavigation,
   useSearchParams,
+  useSubmit,
 } from "react-router"
 import { dataWithError, dataWithWarning, redirectWithSuccess } from "remix-toast"
 import { CropPicker, type CropOption } from "~/components/blocks/plan-next/crop-picker"
@@ -30,6 +31,16 @@ import {
   getPlanNextStep,
 } from "~/components/blocks/plan-next/steps"
 import { PeriodDateField } from "~/components/custom/period-date-field"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "~/components/ui/alert-dialog"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
@@ -323,6 +334,21 @@ export default function PlanNextCultivations() {
   const navigation = useNavigation()
   const step = getPlanNextStep("cultivations")
   const isSaving = navigation.state === "submitting"
+  const submit = useSubmit()
+  const [pendingForm, setPendingForm] = useState<HTMLFormElement | null>(null)
+  const [replacedNames, setReplacedNames] = useState<string[]>([])
+
+  /** Asks for confirmation first when a recorded crop, and its harvests, would be replaced. */
+  const confirmReplacements = (event: React.FormEvent<HTMLFormElement>) => {
+    const form = event.currentTarget
+    const names = Array.from(form.querySelectorAll<HTMLInputElement>("input[data-replaces]")).map(
+      (input) => input.dataset.replaces ?? "",
+    )
+    if (names.length === 0) return
+    event.preventDefault()
+    setReplacedNames(names)
+    setPendingForm(form)
+  }
 
   return (
     <div className="space-y-6">
@@ -331,7 +357,34 @@ export default function PlanNextCultivations() {
         <p className="text-muted-foreground text-sm">{step.description}</p>
       </div>
 
-      <Form method="post" className="space-y-6">
+      <AlertDialog
+        open={pendingForm !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingForm(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Gewassen en oogsten vervangen?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {`Op ${replacedNames.join(", ")} wordt het vastgelegde gewas van ${year} vervangen. De oogsten van dat gewas worden verwijderd. Dit kun je niet ongedaan maken.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuleren</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (pendingForm) submit(pendingForm)
+                setPendingForm(null)
+              }}
+            >
+              Vervangen en opslaan
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Form method="post" className="space-y-6" onSubmit={confirmReplacements}>
         <input type="hidden" name="intent" value="save_cultivations" />
         <Card>
           <CardHeader>
@@ -442,7 +495,7 @@ function CultivationRow({
             value={row.sourceYear ? String(row.sourceYear) : null}
             onValueChange={changeSourceYear}
           >
-            <SelectTrigger className="w-28">
+            <SelectTrigger className="w-28" aria-label={`Uitgangsjaar van ${row.b_name}`}>
               <SelectValue placeholder="–" />
             </SelectTrigger>
             <SelectContent>
@@ -484,7 +537,12 @@ function CultivationRow({
               </div>
               {replace ? (
                 <div className="bg-muted/40 flex flex-col gap-2 rounded-md p-3">
-                  <input type="hidden" name={`mode.${row.b_id}`} value="replace" />
+                  <input
+                    type="hidden"
+                    name={`mode.${row.b_id}`}
+                    value="replace"
+                    data-replaces={row.continuing ? undefined : row.b_name}
+                  />
                   {row.continuing ? (
                     <div className="sm:w-64">
                       <PeriodDateField
@@ -496,8 +554,8 @@ function CultivationRow({
                       />
                     </div>
                   ) : (
-                    <span className="text-muted-foreground text-xs">
-                      {`${row.current.b_lu_name} wordt vervangen, inclusief de bijbehorende oogsten.`}
+                    <span className="text-sm">
+                      {`${row.current.b_lu_name} wordt vervangen; de oogsten ervan worden verwijderd.`}
                     </span>
                   )}
                   <CropPicker
@@ -509,6 +567,7 @@ function CultivationRow({
                         : null
                     }
                     placeholder="Kies het nieuwe gewas"
+                    label={`Nieuw gewas voor ${row.b_name}`}
                   />
                 </div>
               ) : null}
@@ -520,6 +579,7 @@ function CultivationRow({
                 options={options}
                 defaultValue={row.suggested?.b_lu_catalogue ?? null}
                 disabled={!canWrite}
+                label={`Hoofdteelt ${year} voor ${row.b_name}`}
               />
               {row.suggested ? (
                 <span className="text-muted-foreground text-xs">

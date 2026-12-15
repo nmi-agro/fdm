@@ -56,9 +56,17 @@ export function PlanNextStepFooter({
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </NavLink>
             ) : (
-              <NavLink to={`/farm/${b_id_farm}`} className={buttonVariants()}>
-                <span>Naar bedrijf</span>
-              </NavLink>
+              <>
+                <NavLink
+                  to={`/farm/${b_id_farm}`}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  <span>Naar bedrijf</span>
+                </NavLink>
+                <NavLink to={`/farm/${b_id_farm}/bemestingsplan`} className={buttonVariants()}>
+                  <span>Bemestingsplan (PDF)</span>
+                </NavLink>
+              </>
             ))}
         </div>
       </div>

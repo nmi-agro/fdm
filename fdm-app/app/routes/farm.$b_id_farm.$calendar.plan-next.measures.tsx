@@ -285,7 +285,13 @@ function MeasureField({
                     <input type="hidden" name="intent" value="renew_measure" />
                     <input type="hidden" name="b_id_measure" value={measure.b_id_measure} />
                     <input type="hidden" name="until" value="ongoing" />
-                    <Button type="submit" size="sm" variant="outline" disabled={isBusy}>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      variant="outline"
+                      disabled={isBusy}
+                      aria-label={`${measure.m_name} doorlopend verlengen`}
+                    >
                       <span>Doorlopend verlengen</span>
                     </Button>
                   </fetcher.Form>
@@ -293,7 +299,13 @@ function MeasureField({
                     <input type="hidden" name="intent" value="renew_measure" />
                     <input type="hidden" name="b_id_measure" value={measure.b_id_measure} />
                     <input type="hidden" name="until" value="target" />
-                    <Button type="submit" size="sm" variant="outline" disabled={isBusy}>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      variant="outline"
+                      disabled={isBusy}
+                      aria-label={`${measure.m_name} verlengen tot en met ${year}`}
+                    >
                       <span>{`Verlengen t/m ${year}`}</span>
                     </Button>
                   </fetcher.Form>

@@ -26,6 +26,7 @@ import {
   getPlanNextPath,
   getPlanNextStep,
 } from "~/components/blocks/plan-next/steps"
+import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { Checkbox } from "~/components/ui/checkbox"
@@ -393,10 +394,17 @@ export default function PlanNextFertilizers() {
             <CardHeader>
               <CardTitle>Bemestingsplan met Gerrit</CardTitle>
               <CardDescription>
-                {`Gerrit, de AI-assistent, stelt een bemestingsplan voor ${year} op dat rekening houdt met het bemestingsadvies en de gebruiksnormen${provisionalBase ? ` (voorlopig de normen van ${provisionalBase})` : ""}. Dit kan enkele minuten duren. Let op: als je het plan van Gerrit toepast, vervangt het alle bemestingen van ${year} op dit bedrijf, ook de bemestingen die je hier hebt overgenomen. Na het toepassen kom je terug in deze stap.`}
+                {`Gerrit, de AI-assistent, stelt een bemestingsplan voor ${year} op dat rekening houdt met het bemestingsadvies en de gebruiksnormen${provisionalBase ? ` (voorlopig de normen van ${provisionalBase})` : ""}. Dit kan enkele minuten duren. Na het toepassen kom je terug in deze stap.`}
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              <Alert>
+                <AlertTitle>{`Gerrit vervangt alle bemestingen van ${year}`}</AlertTitle>
+                <AlertDescription>
+                  Als je het plan van Gerrit toepast, worden alle bemestingen van dit jaar op dit
+                  bedrijf vervangen, ook de bemestingen die je hier hebt overgenomen.
+                </AlertDescription>
+              </Alert>
               <NavLink
                 to={`/farm/${b_id_farm}/${year}/gerrit?returnUrl=${encodeURIComponent(getPlanNextPath(b_id_farm, year, "fertilizers"))}`}
                 className={buttonVariants()}
@@ -405,6 +413,7 @@ export default function PlanNextFertilizers() {
               </NavLink>
             </CardContent>
           </Card>
+          <PlanNextStepFooter b_id_farm={b_id_farm} calendar={String(year)} step="fertilizers" />
         </TabsContent>
       </Tabs>
     </div>
@@ -456,6 +465,7 @@ function FertilizerField({
         <NavLink
           to={`/farm/${b_id_farm}/${year}/field/${row.b_id}/fertilizer`}
           className={buttonVariants({ size: "sm", variant: "ghost" })}
+          aria-label={`Bemesting van ${row.b_name} bewerken`}
         >
           <span>Bemesting bewerken</span>
         </NavLink>

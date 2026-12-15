@@ -366,7 +366,13 @@ function CatchCropField({
                   <input type="hidden" name="intent" value="remove_follow_crop" />
                   <input type="hidden" name="b_id" value={row.b_id} />
                   <input type="hidden" name="b_lu" value={crop.b_lu} />
-                  <Button type="submit" size="sm" variant="ghost" disabled={isBusy}>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="ghost"
+                    disabled={isBusy}
+                    aria-label={`${crop.b_lu_name} op ${row.b_name} verwijderen`}
+                  >
                     <span>Verwijderen</span>
                   </Button>
                 </fetcher.Form>
@@ -387,7 +393,12 @@ function CatchCropField({
           <input type="hidden" name="b_id" value={row.b_id} />
           <label className="flex flex-col gap-1">
             <span className="text-sm leading-none font-medium">Vanggewas of groenbemester</span>
-            <CropPicker name="crop" options={options} placeholder="Kies een gewas" />
+            <CropPicker
+              name="crop"
+              options={options}
+              placeholder="Kies een gewas"
+              label={`Vanggewas voor ${row.b_name}`}
+            />
           </label>
           <div className="sm:w-48">
             <PeriodDateField

@@ -22,6 +22,7 @@ export type CropOption = { value: string; label: string }
  * @param props.defaultValue - Catalogue code chosen at first, if any.
  * @param props.disabled - Whether the picker can be used.
  * @param props.placeholder - Text shown while no cultivation is chosen.
+ * @param props.label - Accessible name of the picker, for use without a visible label.
  */
 export function CropPicker({
   name,
@@ -29,12 +30,14 @@ export function CropPicker({
   defaultValue,
   disabled,
   placeholder = "Kies een gewas",
+  label,
 }: {
   name: string
   options: CropOption[]
   defaultValue?: string | null
   disabled?: boolean
   placeholder?: string
+  label?: string
 }) {
   const [value, setValue] = useState(defaultValue ?? "")
   const items = useMemo(
@@ -55,7 +58,7 @@ export function CropPicker({
         onValueChange={(next) => setValue(next ?? "")}
         disabled={disabled}
       >
-        <ComboboxInput placeholder={placeholder} className="w-full min-w-48" />
+        <ComboboxInput placeholder={placeholder} aria-label={label} className="w-full min-w-48" />
         <ComboboxContent>
           <ComboboxEmpty>Geen gewassen gevonden.</ComboboxEmpty>
           <ComboboxList>
