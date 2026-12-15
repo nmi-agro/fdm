@@ -558,6 +558,14 @@ describe("autofixImportFarmSteps", () => {
     })
   }
 
+  it("keeps a farm that was corrected, for example because its default name was replaced", () => {
+    const result = autofixImportFarmSteps("farm1", [
+      step("addFarm", { b_id_farm_source: "farm1", b_name_farm: "Mijn Bedrijf" }, "corrected"),
+      step("addField", { b_id_farm_source: "farm1", b_id_source: "f1" }),
+    ])
+    expect(summary(result)).toEqual(["addFarm:farm1", "addField:f1"])
+  })
+
   it("keeps the chosen farm only, without the fields, herds and derogations of another farm", () => {
     const result = autofixImportFarmSteps("farm1", [
       step("addFarm", { b_id_farm_source: "farm1" }),

@@ -317,6 +317,28 @@ function yearOf(date: string): number {
   return Number.parseInt(date.slice(0, 4), 10)
 }
 
+const PORTAL_DEFAULT_FARM_NAME = "farm 1"
+const FDM_DEFAULT_FARM_NAME = "Mijn Bedrijf"
+
+/**
+ * Replaces the default farm name of the legacy portal ("Farm 1", ignoring case and surrounding
+ * whitespace) with the default farm name of FDM. The step is marked `corrected` with
+ * `default_name_overridden`. Other names are kept.
+ */
+export function validateImportedFarms(steps: ImportFarmStep[]): ImportFarmStep[] {
+  return mapSteps(steps, "addFarm" as const, (step) => {
+    if (step.arguments.b_name_farm?.trim().toLowerCase() === PORTAL_DEFAULT_FARM_NAME) {
+      return withIssue(
+        { ...step, arguments: { ...step.arguments, b_name_farm: FDM_DEFAULT_FARM_NAME } },
+        "corrected",
+        "default_name_overridden",
+      )
+    }
+
+    return step
+  })
+}
+
 /**
  * Validates that each cultivation exists in the catalogue, that its end date is after its start
  * date and that the catalogue entry is available (`b_lu_ya`) in each year of the cultivation.
@@ -738,8 +760,10 @@ export async function revalidateImportSteps(
       getAnimalCategoriesFromCatalogues(fdm, ["rvo"]),
     ])
 
-    // First, so the cultivation check sees the end date that the harvests give.
-    let result = validateImportedHarvests(steps, cultivations)
+    // Independent of the other checks.
+    let result = validateImportedFarms(steps)
+    // Before the cultivations, so the cultivation check sees the end date that the harvests give.
+    result = validateImportedHarvests(result, cultivations)
     result = validateImportedCultivations(result, cultivations)
     result = validateImportedFertilizerApplications(result, fertilizers)
     // Before the measures, so a measure of a missing, later or invalid field can't conflict.

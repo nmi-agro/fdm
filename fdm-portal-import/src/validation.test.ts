@@ -19,6 +19,7 @@ import {
   REQUIRED_ESTIMATE_SOIL_PARAMETERS,
   revalidateImportSteps,
   validateImportedCultivations,
+  validateImportedFarms,
   validateImportedFertilizerApplications,
   validateImportedHarvests,
   validateImportedHerds,
@@ -317,6 +318,75 @@ describe("validateImportStepLinkage", () => {
     const steps = [step("enableCultivationCatalogue", null as never)]
 
     expect(validateImportStepLinkage(steps)).toEqual(steps)
+  })
+})
+
+describe("validateImportedFarms", () => {
+  it("should keep custom farm names", () => {
+    const steps = [
+      {
+        functionName: "addFarm",
+        status: "valid",
+        warnings: [],
+        arguments: {
+          b_id_farm_source: "klhPAb409wrk13o4",
+          b_name_farm: "Melkveebedrijf",
+          b_businessid_farm: null,
+          b_address_farm: null,
+          b_postalcode_farm: "1234AB",
+        },
+      } satisfies ImportFarmStep,
+    ]
+
+    expect(validateImportedFarms(steps)).toEqual(steps)
+  })
+
+  it("should override the default farm name found on the portal, to be friendlier", () => {
+    const step: ImportFarmStep = {
+      functionName: "addFarm",
+      status: "valid",
+      warnings: [],
+      arguments: {
+        b_id_farm_source: "klhPAb409wrk13o4",
+        b_name_farm: "Farm 1",
+        b_businessid_farm: null,
+        b_address_farm: null,
+        b_postalcode_farm: "1234AB",
+      },
+    }
+
+    expect(validateImportedFarms([step])).toEqual([
+      {
+        functionName: "addFarm",
+        status: "corrected",
+        warnings: ["default_name_overridden"],
+        arguments: { ...step.arguments, b_name_farm: "Mijn Bedrijf" },
+      },
+    ])
+  })
+
+  it("should also trim and match default name, ignoring case", () => {
+    const step: ImportFarmStep = {
+      functionName: "addFarm",
+      status: "valid",
+      warnings: [],
+      arguments: {
+        b_id_farm_source: "klhPAb409wrk13o4",
+        b_name_farm: "  fARM 1 ",
+        b_businessid_farm: null,
+        b_address_farm: null,
+        b_postalcode_farm: "1234AB",
+      },
+    }
+
+    expect(validateImportedFarms([step])).toEqual([
+      {
+        functionName: "addFarm",
+        status: "corrected",
+        warnings: ["default_name_overridden"],
+        arguments: { ...step.arguments, b_name_farm: "Mijn Bedrijf" },
+      },
+    ])
   })
 })
 
