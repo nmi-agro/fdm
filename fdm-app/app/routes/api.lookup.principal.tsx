@@ -11,6 +11,9 @@ type AutocompletePrincipal = {
   label: string
   icon: "user" | "organization" // Icon identifier string
   description?: string // Muted second line, e.g. the email address the searcher typed
+  verified?: boolean // A verified organization, shown with the verified sign
+  // Farm roles an organization accepts and the role to preselect, for the role picker
+  meta?: { acceptedFarmRoles: string[]; defaultFarmRole: string | null }
 }
 
 export async function loader({ request, url }: LoaderFunctionArgs) {
@@ -61,9 +64,12 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
     })
 
     const valueSubscript = useEmail ? "email" : usePrincipalId ? "id" : "username"
+    // Reports are only shared with organizations, so their picker asks for organizations only
+    const onlyOrganizations = url.searchParams.get("type") === "organization"
 
     // Map the result to the format expected by AutoComplete
     const autocompletePrincipals: AutocompletePrincipal[] = principals
+      .filter((p) => !onlyOrganizations || p.type === "organization")
       .map((p): Omit<AutocompletePrincipal, "value"> & { value: string | null } => ({
         // Users are addressed by email (invitations reject usernames); this is the email the
         // searcher typed, so returning it reveals nothing new. Organizations use their slug.
@@ -72,6 +78,11 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
         icon: p.type, // Pass the type as the icon identifier
         // A user is only matched on the email the searcher typed, so showing it reveals nothing new
         description: !isHelpdeskLookup && p.type === "user" ? trimmedIdentifier : undefined,
+        verified: p.type === "organization" && p.isVerified,
+        meta:
+          p.type === "organization"
+            ? { acceptedFarmRoles: p.acceptedFarmRoles, defaultFarmRole: p.defaultFarmRole }
+            : undefined,
       }))
       .filter((result): result is AutocompletePrincipal => typeof result.value === "string")
 

@@ -16,25 +16,15 @@ import { useFetcher } from "react-router"
 //   AlertDialogTitle,
 //   AlertDialogTrigger,
 // } from "~/components/ui/alert-dialog"
+import { VerifiedMark } from "~/components/blocks/organization/organization-name"
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select"
+import { Select, SelectContent, SelectTrigger, SelectValue } from "~/components/ui/select"
 import { Spinner } from "~/components/ui/spinner"
+import { FARM_ROLES, FarmRoleSelectItems } from "./farm-role-select-items"
 // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
 // import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
-
-export const FARM_ROLES = [
-  { value: "owner", label: "Eigenaar" },
-  { value: "advisor", label: "Adviseur" },
-  { value: "researcher", label: "Onderzoeker" },
-] as const
 
 // Define the props type based on usage in the original file
 type PrincipalRowProps = {
@@ -47,6 +37,10 @@ type PrincipalRowProps = {
   status: "active" | "pending"
   invitation_id?: string
   invitation_expires_at?: Date | string
+  /** Farm roles the principal accepts; the current role stays selectable even when it is no longer accepted. */
+  acceptedFarmRoles: string[]
+  /** A verified organization, shown with the verified sign after its name. */
+  isVerified?: boolean
   hasSharePermission: boolean
   isVerificationProvider: boolean
   isLastVerificationProvider: boolean
@@ -63,6 +57,8 @@ export const PrincipalRow = ({
   status,
   invitation_id,
   invitation_expires_at,
+  acceptedFarmRoles,
+  isVerified = false,
   hasSharePermission,
   // isVerificationProvider,
   // farmName,
@@ -71,6 +67,8 @@ export const PrincipalRow = ({
 
   // Reflect the in-flight submission optimistically; fall back to the server value otherwise.
   const selectedRole = (fetcher.formData?.get("role") as typeof role | null) ?? role
+  const roleLabel = FARM_ROLES.find((option) => option.value === role)?.label ?? "Onbekend"
+  const roleNoLongerAccepted = !acceptedFarmRoles.includes(role)
 
   // Handler for removing the user/principal
   const handleRemove = async (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -106,7 +104,10 @@ export const PrincipalRow = ({
           <AvatarFallback>{initials}</AvatarFallback>
         </Avatar>
         <div>
-          <p className="text-sm leading-none font-medium">{displayUserName}</p>
+          <p className="flex items-center gap-1.5 text-sm leading-none font-medium">
+            <span>{displayUserName}</span>
+            {isVerified ? <VerifiedMark /> : null}
+          </p>
           <div className="flex items-center space-x-2">
             {isPending ? (
               <p className="text-muted-foreground text-sm">
@@ -115,11 +116,15 @@ export const PrincipalRow = ({
               </p>
             ) : (
               <p className="text-muted-foreground text-sm">
-                {type === "user"
-                  ? "Gebruiker"
-                  : type === "organization"
-                    ? "Organisatie"
-                    : "Onbekend"}
+                <span key={`${type}-${roleNoLongerAccepted}`}>
+                  {type === "user"
+                    ? "Gebruiker"
+                    : type === "organization"
+                      ? roleNoLongerAccepted
+                        ? "Organisatie · neemt deze rol niet meer aan"
+                        : "Organisatie"
+                      : "Onbekend"}
+                </span>
               </p>
             )}
           </div>
@@ -135,15 +140,7 @@ export const PrincipalRow = ({
           {fetcher.state !== "idle" ? <Spinner /> : null}
 
           {isPending ? (
-            <Badge>
-              {role === "owner"
-                ? "Eigenaar"
-                : role === "advisor"
-                  ? "Adviseur"
-                  : role === "researcher"
-                    ? "Onderzoeker"
-                    : "Onbekend"}
-            </Badge>
+            <Badge>{roleLabel}</Badge>
           ) : (
             <Select
               value={selectedRole}
@@ -159,15 +156,15 @@ export const PrincipalRow = ({
               }}
               disabled={fetcher.state !== "idle"}
             >
-              <SelectTrigger className="ml-auto w-37.5">
+              <SelectTrigger className="ml-auto w-37.5" aria-label={`Rol van ${displayUserName}`}>
                 <SelectValue placeholder="Selecteer rol" />
               </SelectTrigger>
               <SelectContent>
-                {FARM_ROLES.map((desc) => (
-                  <SelectItem key={desc.value} value={desc.value}>
-                    {desc.label}
-                  </SelectItem>
-                ))}
+                <FarmRoleSelectItems
+                  acceptedRoles={acceptedFarmRoles}
+                  keepRole={role}
+                  principalName={displayUserName}
+                />
               </SelectContent>
             </Select>
           )}
@@ -220,15 +217,7 @@ export const PrincipalRow = ({
       ) : (
         // Display role as Badge if user doesn't have permission to change it
         <p className="text-sm leading-none font-medium">
-          <Badge>
-            {role === "owner"
-              ? "Eigenaar"
-              : role === "advisor"
-                ? "Adviseur"
-                : role === "researcher"
-                  ? "Onderzoeker"
-                  : "Onbekend"}
-          </Badge>
+          <Badge>{roleLabel}</Badge>
         </p>
       )}
     </div>

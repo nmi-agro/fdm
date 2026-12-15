@@ -1,4 +1,5 @@
 import type { AppAmountUnit } from "@nmi-agro/fdm-core"
+import type { FERTILIZER_PLAN_SCHEMA_VERSION } from "./schema"
 
 /**
  * Name and images shown in a report. Images are data URIs (for example
@@ -16,15 +17,34 @@ export interface ReportBranding {
 }
 
 /**
- * The content of a fertilizer plan PDF, as calculated by `computeFertilizerPlanData`.
+ * The content of a fertilizer plan as rendered in its PDF: the report itself plus the branding.
  */
-export interface FertilizerPlanData {
+export type FertilizerPlanData = FertilizerPlanReport & { config: ReportBranding }
+
+/**
+ * The content of a fertilizer plan, as calculated by `computeFertilizerPlanData`. This is the
+ * JSON rendition of the report; its schema is `fertilizerPlanReportSchema`.
+ */
+export interface FertilizerPlanReport {
+  /** Version of the JSON schema this content follows, so a downloaded file names its schema. */
+  schemaVersion: typeof FERTILIZER_PLAN_SCHEMA_VERSION
   /** ISO timestamp of when this PDF's data was computed, shown as the "generated on" date. */
   generatedAt: string
-  config: ReportBranding
+  /**
+   * Set when the plan holds only the fields that match the target group of a data request. The
+   * farm totals stay those of the whole farm; `fields` holds only the matching fields.
+   */
+  scope?: {
+    /** The data request the plan is made for. */
+    b_id_request: string
+    /** Number of fields that match, the fields in `fields`. */
+    matching_fields: number
+    /** Number of fields of the farm in the year. */
+    total_fields: number
+  }
   farm: {
-    name: string
-    kvk?: string
+    b_name_farm: string
+    b_businessid_farm?: string
   }
   year: string
   totalArea: number
@@ -60,10 +80,10 @@ export interface FertilizerPlanData {
     degradation: number
   }
   fields: Array<{
-    id: string
-    name: string
-    area: number
-    isBufferstrip: boolean
+    b_id: string
+    b_name: string
+    b_area: number // ha
+    b_bufferstrip: boolean
     mainCrop: string
     catchCrop?: string
     soil: {

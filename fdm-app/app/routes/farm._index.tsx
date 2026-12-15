@@ -55,6 +55,7 @@ import { getTimeBasedGreeting } from "~/lib/greetings"
 import { MANUAL_EVENTS } from "~/lib/manual/analytics"
 import { getHelpHref } from "~/lib/manual/help-targets"
 import { parseOrganizationMetadata } from "~/lib/organization-helpers"
+import { withOrganizationVerification } from "~/lib/organization-verification.server"
 import { AccessFormSchema } from "~/lib/schemas/access.schema"
 import { useCalendarStore } from "~/store/calendar"
 
@@ -125,9 +126,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
       }
     })
 
-    const pendingOrganizationInvitations = await auth.api.listUserInvitations({
-      headers: request.headers,
-    })
+    const pendingOrganizationInvitations = await withOrganizationVerification(
+      await auth.api.listUserInvitations({
+        headers: request.headers,
+      }),
+    )
 
     // Get the farm groups of all organizations at once. A failure should not block the farm overview.
     let farmGroups: {
@@ -567,10 +570,10 @@ export default function AppIndex() {
                 <GroupedFarmCards
                   farms={organizationFarms}
                   groups={loaderData.farmGroups}
-                  organizationNames={Object.fromEntries(
+                  organizations={Object.fromEntries(
                     loaderData.organizations.map((organization) => [
                       organization.id,
-                      organization.name,
+                      { name: organization.name, isVerified: organization.isVerified },
                     ]),
                   )}
                 />

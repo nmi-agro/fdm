@@ -75,8 +75,8 @@ Je hebt vaak meerdere analyses van een perceel, van verschillende jaren en soms 
 
 1. De meest recente analyse met een waarde voor die parameter beslist.
 2. Geldt die analyse voor het hele perceel, dan wordt die waarde gebruikt.
-3. Is die analyse voor een zone van het perceel, dan worden de zone-analyses gecombineerd die tot een maand eerder zijn genomen. Oudere analyses tellen voor deze parameter niet meer mee.
-4. Overlappen zones, dan telt de nieuwste zone voor het overlappende deel.
+3. Is die analyse voor een zone van het perceel, dan worden de zone-analyses gecombineerd die tot vier jaar eerder zijn genomen. Zo tellen ook delen van het perceel mee die in een ander jaar zijn bemonsterd. Oudere analyses tellen voor deze parameter niet meer mee.
+4. Is een zone in meerdere jaren bemonsterd, dan telt de nieuwste analyse. Overlappen zones, dan telt de nieuwste zone voor het overlappende deel.
 5. Tussen zones wordt voor getallen het oppervlaktegewogen gemiddelde genomen. Voor bodemtype en grondwatertrap telt de waarde met de grootste oppervlakte.
 
 Bedekken de zones samen minder dan 95% van het perceel, dan krijg je een waarschuwing: de waarde geldt dan alleen voor het bemonsterde deel.

@@ -5,6 +5,7 @@ import { parseFormData } from "@remix-run/form-data-parser"
 import { nanoid } from "nanoid"
 import { buildObjectKey, generateSignedReadUrl, uploadObject } from "~/integrations/gcs.server"
 import { getSession } from "~/lib/auth.server"
+import { reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { readAndValidateFileUpload } from "~/lib/upload-utils.server"
 
@@ -83,7 +84,7 @@ export async function action({ request, url }: ActionFunctionArgs) {
     const url = await generateSignedReadUrl(objectKey)
     return Response.json({ objectKey, url })
   } catch (error) {
-    console.error("Failed to upload BCS image", error)
+    reportError(error, { scope: "bcs-image-upload" })
     return Response.json({ error: "Failed to upload image" }, { status: 500 })
   }
 }

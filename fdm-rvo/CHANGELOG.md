@@ -1,5 +1,11 @@
 # @nmi-agro/fdm-rvo
 
+## 0.7.2
+
+### Patch Changes
+
+- [#1048](https://github.com/nmi-agro/fdm/pull/1048) [`02eedb8`](https://github.com/nmi-agro/fdm/commit/02eedb80f5e4f8c8fe59e787bdbe90e53ac12a30) Thanks [@SvenVw](https://github.com/SvenVw)! - Use `@nmi-agro/rvo-connector` 2.4.2, which sends EDI-Crop requests to RVO's new hosts (`edicrop-s.rvo.nl` in production, `edicrop-s-acc.rvo.nl` in acceptance). RVO switched off the old URLs after 1 December 2026, so requesting fields from RVO failed with `fetch failed`.
+
 ## 0.7.1
 
 ### Patch Changes

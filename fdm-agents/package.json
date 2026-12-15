@@ -33,15 +33,15 @@
     "watch": "vitest"
   },
   "dependencies": {
-    "@langchain/core": "^1.5.1",
-    "@langchain/google": "^0.2.18",
-    "@langchain/langgraph": "^1.7.7",
+    "@langchain/core": "^1.5.4",
+    "@langchain/google": "^0.2.19",
+    "@langchain/langgraph": "^1.7.8",
     "@nmi-agro/fdm-calculator": "workspace:^",
     "@nmi-agro/fdm-core": "workspace:^",
     "@nmi-agro/fdm-data": "workspace:^",
-    "@posthog/ai": "^8.23.2",
-    "langchain": "^1.6.9",
-    "posthog-node": "^6.3.0",
+    "@posthog/ai": "^8.24.4",
+    "langchain": "^1.6.11",
+    "posthog-node": "^6.8.4",
     "zod": "catalog:"
   },
   "devDependencies": {
