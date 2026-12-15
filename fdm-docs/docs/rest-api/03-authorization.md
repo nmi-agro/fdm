@@ -35,7 +35,8 @@ The effective permission of a request is the **intersection** of the key scope a
 - **Farms**: the listed farms and their nested resources (fields, cultivations, harvests, fertilizer applications, soil analyses, calculations). Farms the user gains later are not included. Such a key cannot create farms, use farm groups or use invitations.
 - **Organizations**: only the access the user has _through_ the listed organizations, plus those organizations' farm groups. Farms shared with the organization later are included automatically; access granted directly to the user is not. The key acts with the role of the organization, also on farms where the user has a higher role of their own. Such a key cannot create farms or use invitations.
 - A listed farm or organization that is deleted stays in the key but grants nothing.
-- List endpoints never return `403` for the scope: they return only the resources within it.
+- List endpoints that filter their results by scope, such as `GET /farms`, never return `403` for the scope: they return only the resources within it.
+- `GET /organizations/{organization_id}/farm-groups` lists the groups of one organization and does not filter: a key restricted to farms, or to organizations that do not include this one, gets `403` `insufficient-scope`, also when the user is a member of the organization.
 
 ## Access paths
 

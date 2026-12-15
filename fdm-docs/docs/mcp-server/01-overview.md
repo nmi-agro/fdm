@@ -29,7 +29,7 @@ The MCP server uses the same API keys as the REST API (see [Authentication](../r
 - `X-API-Key: <key>`
 - `Authorization: Bearer <key>`
 
-Sending both gives `400 ambiguous-api-key`. Without a valid key the server answers `401` with `WWW-Authenticate: Bearer realm="<app name>"`. A key has the rights of its user, limited by the [scope of the key](../rest-api/authorization#key-scopes): with a key without restrictions, the assistant sees and changes exactly what the user can in the web app. With a read-only key or a key restricted to farms or organizations, a tool call outside the scope returns an error result that says the key's scope does not permit it; list tools return only what is in scope.
+Sending both gives `400 ambiguous-api-key`. Without a valid key the server answers `401` with `WWW-Authenticate: Bearer realm="<app name>"`. A key has the rights of its user, limited by the [scope of the key](../rest-api/authorization#key-scopes): with a key without restrictions, the assistant sees and changes exactly what the user can in the web app. With a read-only key or a key restricted to farms or organizations, a tool call outside the scope returns an error result that says the key's scope does not permit it. List tools that filter by scope, such as `list_farms`, return only what is in scope. `list_farm_groups` lists the groups of one organization and does not filter: with a key restricted to farms, or to other organizations, it returns that error result, also when the user is a member.
 
 Requests from web pages are accepted only from the origins in `FDM_MCP_ALLOWED_ORIGINS` (by hostname). Requests without an `Origin` header, from desktop apps, command-line clients and servers, are always accepted.
 

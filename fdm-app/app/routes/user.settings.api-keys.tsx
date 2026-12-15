@@ -62,9 +62,9 @@ import { useKeyedState } from "~/hooks/use-keyed-state"
 import { authClient } from "~/lib/auth-client"
 import { auth, getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
-import { handleActionError, handleLoaderError } from "~/lib/error"
+import { FormValidationError, handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
-import { extractFormValuesFromRequest } from "~/lib/form"
+import { formText } from "~/lib/form"
 import { getMcpEndpoint } from "~/lib/mcp-clients"
 
 export const handle: HelpHandle = { help: "api-sleutels" }
@@ -134,6 +134,47 @@ const ApiKeyActionSchema = z.discriminatedUnion("intent", [
 ])
 
 /**
+ * Reads the form of the create and edit dialogs. The fields are read as plain text, so a name
+ * such as "O'Brien" or "true" is kept as typed; only `ids` is JSON.
+ */
+async function readApiKeyForm(request: Request) {
+  const formData = await request.formData()
+  let ids: unknown = formText(formData, "ids", "[]")
+  try {
+    ids = JSON.parse(ids as string)
+  } catch {
+    // Left as text, so the schema rejects it
+  }
+  const parsed = ApiKeyActionSchema.safeParse({
+    intent: formText(formData, "intent"),
+    keyId: formText(formData, "keyId") || undefined,
+    name: formText(formData, "name"),
+    access: formText(formData, "access"),
+    resources: formText(formData, "resources"),
+    ids,
+  })
+  if (!parsed.success) {
+    throw new FormValidationError(
+      parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
+    )
+  }
+  return parsed.data
+}
+
+/**
+ * The stored permissions of a key in the form they are compared in, or `null` for a scope that
+ * cannot be stored as it is, such as one without actions. Saving such a key always writes the
+ * new permissions.
+ */
+function storedPermissionsOf(scope: ApiKeyScope): string | null {
+  try {
+    return JSON.stringify(buildApiKeyPermissions(scope))
+  } catch {
+    return null
+  }
+}
+
+/**
  * Creates an API key, or changes the name and scope of an existing one. better-auth only accepts
  * `permissions` from the server, so the key is written here without the request headers; on an
  * update better-auth still checks that the key belongs to the user. Only farms the user can read
@@ -142,7 +183,7 @@ const ApiKeyActionSchema = z.discriminatedUnion("intent", [
 export async function action({ request }: ActionFunctionArgs) {
   try {
     const session = await getSession(request)
-    const values = await extractFormValuesFromRequest(request, ApiKeyActionSchema)
+    const values = await readApiKeyForm(request)
 
     const ids = [...new Set(values.ids)]
     if (values.resources !== "all") {
@@ -185,8 +226,7 @@ export async function action({ request }: ActionFunctionArgs) {
         scope.actions = ["read", "write", "share"]
       }
       const permissions = buildApiKeyPermissions(scope)
-      const changed =
-        JSON.stringify(permissions) !== JSON.stringify(buildApiKeyPermissions(current))
+      const changed = JSON.stringify(permissions) !== storedPermissionsOf(current)
 
       await auth.api.updateApiKey({
         body: {

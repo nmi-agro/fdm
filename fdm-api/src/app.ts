@@ -105,12 +105,16 @@ export function buildApp(
   app.use("*", createPathExistenceGuard(appUrl))
   app.use(
     "*",
-    createApiKeyAuth(auth, [
-      `${pathPrefix}/docs`,
-      `${pathPrefix}/openapi.json`,
-      `${pathPrefix}/health`,
-      `${pathPrefix}/`,
-    ]),
+    createApiKeyAuth(
+      auth,
+      [
+        `${pathPrefix}/docs`,
+        `${pathPrefix}/openapi.json`,
+        `${pathPrefix}/health`,
+        `${pathPrefix}/`,
+      ],
+      { fdm },
+    ),
   )
 
   app.get("/", (c) => c.redirect(`${pathPrefix}/docs`, 302))
@@ -211,7 +215,7 @@ A key acts on behalf of the user who created it, within its scope. The user choo
 
 A key never grants more than its user has: if the user loses access to a farm or leaves an organization, the key loses it too. A key restricted to organizations acts with the role of the organization, also on farms where the user has a higher role of their own. Keys restricted to farms or organizations cannot create farms or use invitations, and keys restricted to farms cannot use farm groups.
 
-A request outside the scope returns \`403\` with problem type \`insufficient-scope\`, whether or not the resource exists, so a restricted key learns nothing about resources outside its scope. Within the scope, a resource the user cannot access, or that does not exist, returns \`403\` with problem type \`forbidden\`. List endpoints return only what is in scope.
+A request outside the scope returns \`403\` with problem type \`insufficient-scope\`, whether or not the resource exists, so a restricted key learns nothing about resources outside its scope. Within the scope, a resource the user cannot access, or that does not exist, returns \`403\` with problem type \`forbidden\`. List endpoints that filter by scope, such as \`GET /farms\`, return only what is in scope. \`GET /organizations/{organization_id}/farm-groups\` does not filter: a key restricted to farms, or to other organizations, gets \`403\` \`insufficient-scope\`.
 
 ## Date format
 

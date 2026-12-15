@@ -31,6 +31,7 @@ export {
 export {
   checkPermission,
   getAuditContext,
+  recordScopeDenial,
   withAuditContext,
   writeAuditEntry,
 } from "./authorization"

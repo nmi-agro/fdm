@@ -187,6 +187,7 @@ describe("GET /farms", () => {
       headers: { "x-api-key": "valid" },
     })
     expect(res.status).toBe(403)
+    expect(res.headers.get("content-type")).toContain("application/problem+json")
     expect((await res.json()).type).toBe(`${config.appUrl}/problems/insufficient-scope`)
   })
 
@@ -287,15 +288,25 @@ describe("POST /farms", () => {
       key: { id: "key-1", referenceId: "user-1", name: "Scoped", permissions },
     })
     const addFarm = vi.fn()
-    const app = makeApp({ addFarm })
+    const recordScopeDenial = vi.fn().mockResolvedValue(undefined)
+    const app = makeApp({ addFarm, recordScopeDenial })
     const res = await app.request("/farms", {
       method: "POST",
       headers: { "x-api-key": "valid", "content-type": "application/json" },
       body: JSON.stringify({ b_name_farm: "New Farm" }),
     })
     expect(res.status).toBe(403)
+    expect(res.headers.get("content-type")).toContain("application/problem+json")
     expect((await res.json()).type).toBe(`${config.appUrl}/problems/insufficient-scope`)
     expect(addFarm).not.toHaveBeenCalled()
+    // A read-only key is stopped by the method check, before the operation runs
+    if (permissions.actions.includes("write")) {
+      expect(recordScopeDenial).toHaveBeenCalledWith(expect.anything(), "user-1", "createFarm", {
+        action: "write",
+        resource: "farm",
+        resource_id: "",
+      })
+    }
   })
 
   it("returns 201 with the created farm", async () => {

@@ -1743,6 +1743,30 @@ export async function assertCredentialScope(
   }
   if (allowed) return
 
+  await recordScopeDenial(fdm, principal_id, origin, check, performance.now() - start)
+  throw new Error(SCOPE_DENIED)
+}
+
+/**
+ * Records in the audit log that the scope of the current API key denied a request, with the
+ * channel and credential of the active {@link AuditContext}. Use it for a request that a service
+ * rejects by the key scope before fdm-core sees it, such as a write with a read-only key; the
+ * checks in fdm-core record their own denials.
+ *
+ * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param principal_id - The principal that made the request.
+ * @param origin - Where the request was rejected, for the audit trail.
+ * @param target - What the request was for: the action and the resource. Use resource `request`,
+ *   with the method and path as `resource_id`, when no resource is known yet.
+ * @param duration - Time taken in milliseconds. Defaults to 0.
+ */
+export async function recordScopeDenial(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  origin: string,
+  target: { action: Action; resource: Resource | "request"; resource_id: string },
+  duration = 0,
+): Promise<void> {
   const { channel, credential_id } = getAuditContext()
   await fdm.insert(authZSchema.audit).values({
     audit_id: createId(),
@@ -1752,14 +1776,13 @@ export async function assertCredentialScope(
     principal_id: Array.isArray(principal_id)
       ? principal_id.join(",") || "unknown"
       : principal_id || "unknown",
-    target_resource: check.resource,
-    target_resource_id: check.resource_id,
+    target_resource: target.resource,
+    target_resource_id: target.resource_id,
     granting_resource: "",
     granting_resource_id: "",
-    action: check.action,
+    action: target.action,
     allowed: false,
     denied_by: "scope",
-    duration: Math.round(performance.now() - start),
+    duration: Math.round(duration),
   })
-  throw new Error(SCOPE_DENIED)
 }

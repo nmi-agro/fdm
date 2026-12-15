@@ -372,6 +372,24 @@ describe("createApiKeyAuth: key scope", () => {
     },
   )
 
+  it("records a rejected write in the audit log, with the key and denied_by scope", async () => {
+    const values = vi.fn().mockResolvedValue(undefined)
+    const fdm = { insert: vi.fn(() => ({ values })) } as any
+    const app = makeScopeApp(scopedAuth({ actions: ["read"] }), { fdm })
+    const res = await app.request("/thing", { method: "DELETE", headers: { "x-api-key": "k" } })
+    expect(res.status).toBe(403)
+    expect(values).toHaveBeenCalledTimes(1)
+    expect(values.mock.calls[0][0]).toMatchObject({
+      audit_channel: "api",
+      credential_id: "key-s",
+      target_resource: "request",
+      target_resource_id: "DELETE /thing",
+      action: "write",
+      allowed: false,
+      denied_by: "scope",
+    })
+  })
+
   it("allows writes from a key with write", async () => {
     const app = makeScopeApp(scopedAuth({ actions: ["read", "write"] }))
     const res = await app.request("/thing", { method: "PATCH", headers: { "x-api-key": "k" } })

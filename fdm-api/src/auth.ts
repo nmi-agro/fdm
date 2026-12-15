@@ -1,6 +1,6 @@
-import type { FdmAuth } from "@nmi-agro/fdm-core"
+import type { FdmAuth, FdmType } from "@nmi-agro/fdm-core"
 import type { MiddlewareHandler } from "hono"
-import { parseApiKeyScope, withAuditContext } from "@nmi-agro/fdm-core"
+import { parseApiKeyScope, recordScopeDenial, withAuditContext } from "@nmi-agro/fdm-core"
 import { ATTR, principalAttributes, setRequestAttributes } from "@nmi-agro/fdm-otel"
 import * as Sentry from "@sentry/node"
 import { createMiddleware } from "hono/factory"
@@ -24,6 +24,11 @@ export interface ApiKeyAuthOptions {
    * services that send reads as `POST`, such as the MCP server; fdm-core still enforces the scope.
    */
   enforceMethodScope?: boolean
+  /**
+   * Database used to record the rejections of the method check in the audit log, with
+   * `denied_by: "scope"` and the key as credential. Without it they are not recorded.
+   */
+  fdm?: FdmType
 }
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
@@ -116,6 +121,16 @@ export function createApiKeyAuth(
       !READ_METHODS.has(c.req.method) &&
       !scope.actions.includes("write")
     ) {
+      const { fdm } = options
+      if (fdm) {
+        await withAuditContext({ channel, credential_id: result.key.id }, () =>
+          recordScopeDenial(fdm, principal.userId, "apiKeyAuth", {
+            action: "write",
+            resource: "request",
+            resource_id: `${c.req.method} ${c.req.path}`,
+          }),
+        )
+      }
       throw new ApiError(
         403,
         "insufficient-scope",

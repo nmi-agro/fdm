@@ -62,6 +62,15 @@ describe("action", () => {
     })
   })
 
+  it.each(["O'Brien", 'Dashboard "test"', "true", "null"])(
+    "keeps the name %s as typed",
+    async (name) => {
+      const { data } = await create({ name, access: "read", resources: "all", ids: "[]" })
+      const key = (data as { key: string }).key
+      expect((await auth.api.verifyApiKey({ body: { key } })).key?.name).toBe(name)
+    },
+  )
+
   it("creates a key for all farms without resource restrictions", async () => {
     const { data } = await create({ access: "read", resources: "all", ids: "[]" })
     expect(await storedPermissions((data as { key: string }).key)).toEqual({ actions: ["read"] })
@@ -143,6 +152,15 @@ describe("action: update", () => {
     const { data } = await update(id, { access: "read_write", resources: "all", ids: "[]" })
     expect(data).toMatchObject({ updated: id })
     expect(await storedPermissions(key)).toBeNull()
+  })
+
+  it("saves a key whose stored scope has no actions", async () => {
+    const { id, key } = await makeKey(owner.user.id, { actions: ["read"] })
+    // As read back from a key whose stored permissions cannot be parsed
+    ownKeys.set(id, { actions: [] })
+    const { data } = await update(id, { access: "read_write", resources: "all", ids: "[]" })
+    expect(data).toMatchObject({ updated: id })
+    expect(await storedPermissions(key)).toEqual({ actions: ["read", "write"] })
   })
 
   it("refuses a farm the user cannot access", async () => {
