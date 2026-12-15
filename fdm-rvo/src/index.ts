@@ -21,11 +21,16 @@
  *         `NEW_LOCAL` (in local but not RVO), or `CONFLICT` (different properties in both).
  *     -   Identifies specific differing properties (`b_name`, `b_geometry`, `b_start`, `b_end`)
  *         for conflicts, allowing granular resolution.
+ * -   **Animal Data Fetching**: Requests the cattle, sheep, goats and horses of a farm from
+ *     I&R (`fetchRvoAnimals`): looks up the farm's UBNs, requests the animal list and the
+ *     details of each animal, and returns the stays on the farm. `suggestAnimalCategory`
+ *     proposes an RVO animal category for each animal.
  * -   **Type Safety**: Fully typed for a seamless development experience.
  *
  * @packageDocumentation
  */
 
+export * from "./animals"
 export * from "./apply"
 export * from "./auth"
 export * from "./compare"

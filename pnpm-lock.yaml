@@ -1355,6 +1355,9 @@ importers:
       '@nmi-agro/fdm-core':
         specifier: workspace:^
         version: link:../fdm-core
+      '@nmi-agro/fdm-data':
+        specifier: workspace:^
+        version: link:../fdm-data
       '@nmi-agro/rvo-connector':
         specifier: link:../../../../../packages/rvo-connector
         version: link:../../../../../packages/rvo-connector
