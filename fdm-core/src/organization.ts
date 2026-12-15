@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm"
 import type { Role } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
-import { assertScopeReachesAll } from "./authorization"
+import { assertScopeReachesOrganization, narrowToScope } from "./authorization"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
@@ -93,15 +93,16 @@ export async function assertFarmRoleAccepted(
 
 /**
  * Throws when the principal is not a member of the organization, or, when `memberRoles` is given,
- * has none of those roles in it. Also throws when an API key restricted to some farms makes the
- * request: organizations are outside its scope.
+ * has none of those roles in it. Also throws when the API key making the request does not reach
+ * the organization (see {@link assertScopeReachesOrganization}).
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - The user to check.
  * @param organization_id - The organization.
  * @param memberRoles - Optional roles in the organization the user must have, such as `["owner", "admin"]`.
- * @param access - Whether the caller reads or changes data, so a read-only API key is refused
- *   for changes. Defaults to `"read"`.
+ * @param access - Whether the caller reads (`"read"`) or changes data (`"write"`), so a read-only
+ *   API key is refused for changes. Use `"list"` for a list that narrows its results to the scope
+ *   of the key itself: then the key's scope is not checked here. Defaults to `"read"`.
  * @throws {Error} "Principal does not have permission to perform this action" when the check fails.
  * @internal
  */
@@ -110,9 +111,9 @@ export async function assertOrganizationMember(
   principal_id: string,
   organization_id: string,
   memberRoles?: string[],
-  access: "read" | "write" = "read",
+  access: "read" | "write" | "list" = "read",
 ): Promise<void> {
-  assertScopeReachesAll(access)
+  if (access !== "list") assertScopeReachesOrganization(organization_id, access)
   const member = await fdm
     .select({ id: authNSchema.member.id })
     .from(authNSchema.member)
@@ -248,6 +249,71 @@ export async function listOrganizationRolesOfUser(
     return result
   } catch (err) {
     throw handleError(err, "Exception for listOrganizationRolesOfUser", { principal_id, user_id })
+  }
+}
+
+/** An organization the principal is a member of, with the principal's roles in it. */
+export interface OrganizationOfPrincipal {
+  /** The identifier of the organization. */
+  organization_id: string
+  /** The name of the organization. */
+  name: string
+  /** The unique, URL-friendly name of the organization. */
+  slug: string
+  /** The roles of the principal in the organization, such as `owner`, `admin` or `member`. */
+  roles: string[]
+}
+
+/**
+ * Lists the organizations the principal is a member of, with the principal's roles in each,
+ * ordered by name.
+ *
+ * During a request made with an API key, only the organizations within the key's scope are
+ * listed: none for a key restricted to farms or farm groups.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param principal_id - The user whose organizations are listed.
+ * @returns The organizations; an empty array when there are none.
+ * @throws {Error} If the database query fails.
+ *
+ * @alpha
+ */
+export async function getOrganizations(
+  fdm: FdmType,
+  principal_id: string,
+): Promise<OrganizationOfPrincipal[]> {
+  try {
+    const rows: { organization_id: string; name: string; slug: string; role: string }[] = await fdm
+      .select({
+        organization_id: authNSchema.organization.id,
+        name: authNSchema.organization.name,
+        slug: authNSchema.organization.slug,
+        role: authNSchema.member.role,
+      })
+      .from(authNSchema.member)
+      .innerJoin(
+        authNSchema.organization,
+        eq(authNSchema.member.organizationId, authNSchema.organization.id),
+      )
+      .where(eq(authNSchema.member.userId, principal_id))
+      .orderBy(asc(authNSchema.organization.name), asc(authNSchema.organization.id))
+
+    const inScope = new Set(
+      narrowToScope(
+        "organization",
+        rows.map((row) => row.organization_id),
+      ),
+    )
+    const result = new Map<string, OrganizationOfPrincipal>()
+    for (const { organization_id, name, slug, role } of rows) {
+      if (!inScope.has(organization_id)) continue
+      const organization = result.get(organization_id) ?? { organization_id, name, slug, roles: [] }
+      organization.roles.push(role)
+      result.set(organization_id, organization)
+    }
+    return [...result.values()]
+  } catch (err) {
+    throw handleError(err, "Exception for getOrganizations", { principal_id })
   }
 }
 

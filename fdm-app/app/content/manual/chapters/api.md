@@ -84,10 +84,10 @@ Een sleutel kan nooit meer dan jij. Hij werkt met jouw rechten, beperkt tot wat 
 - **Lezen en schrijven**: de sleutel kan ook gegevens wijzigen, op de bedrijven waar jouw rol dat toestaat.
 - **Volledige toegang**: alle bedrijven en organisaties die je in de app ziet, ook die welke later bijkomen.
 - **Geselecteerde bedrijven**: alleen de gekozen bedrijven, met hun percelen, gewassen, bemestingen, bodemanalyses en berekeningen. Bedrijven die je later krijgt, horen er niet bij.
-- **Geselecteerde bedrijfsgroepen**: alleen de bedrijven die in de gekozen bedrijfsgroepen zitten. Komt er later een bedrijf bij in een groep, dan hoort het er ook bij; gaat een bedrijf eruit, dan niet meer.
-- **Geselecteerde organisaties**: alleen de bedrijven die met de gekozen organisaties zijn gedeeld, ook als dat later gebeurt. Bedrijven die alleen rechtstreeks met jou zijn gedeeld, horen er niet bij.
+- **Geselecteerde bedrijfsgroepen**: de gekozen bedrijfsgroepen zelf en de bedrijven die erin zitten. Komt er later een bedrijf bij in een groep, dan hoort het er ook bij; gaat een bedrijf eruit, dan niet meer.
+- **Geselecteerde organisaties**: de gekozen organisaties zelf, met hun bedrijfsgroepen, en de bedrijven die met die organisaties zijn gedeeld, ook als dat later gebeurt. Bedrijven die alleen rechtstreeks met jou zijn gedeeld, horen er niet bij.
 
-Op de bedrijven binnen het bereik werkt de sleutel met jouw eigen rol. Een sleutel die beperkt is tot bedrijven, bedrijfsgroepen of organisaties kan geen nieuwe bedrijven maken, geen uitnodigingen bekijken of accepteren, en niet bij de gegevens van organisaties, zoals hun leden en bedrijfsgroepen. Verlies je zelf de toegang tot een bedrijf, of ga je uit een organisatie, dan verliest de sleutel die toegang ook. Vraag je met een sleutel iets op dat buiten zijn bereik valt of waar je zelf geen toegang toe hebt, dan krijg je de foutmelding `forbidden`.
+Op de bedrijven en bedrijfsgroepen binnen het bereik werkt de sleutel met jouw eigen rol. Een sleutel die beperkt is tot bedrijven, bedrijfsgroepen of organisaties kan geen nieuwe bedrijven maken, geen uitnodigingen bekijken of accepteren, en niet bij de leden van een organisatie. Organisaties en bedrijfsgroepen buiten het bereik ziet de sleutel niet. Verlies je zelf de toegang tot een bedrijf, of ga je uit een organisatie, dan verliest de sleutel die toegang ook. Vraag je met een sleutel iets op dat buiten zijn bereik valt of waar je zelf geen toegang toe hebt, dan krijg je de foutmelding `forbidden`.
 
 ## Limieten {#limieten}
 

@@ -7,8 +7,14 @@ Notable changes to the REST API, newest first. Operations that were added recent
 An API key can now be limited when it is created, and the limits can be changed later in the app without replacing the key. A read-only key can only use `GET` endpoints. A key can also be restricted to a list of farms, to the farms in a list of farm groups, or to the farms of a list of organizations. See **Key scopes** in the introduction.
 
 - A request that the key's scope does not permit returns `403` `forbidden`, like a request for a resource the key's owner cannot access.
+- A key restricted to organizations also reaches the organizations themselves, such as their farm groups and aggregations. A key restricted to farm groups also reaches those groups.
 - List endpoints, such as `GET /farms`, return only the resources within the scope.
 - Keys created before this release have full access, as before.
+
+### New endpoints
+
+- `GET /organizations` lists the organizations of the key's owner, with the owner's roles in each.
+- `GET /farm-groups` lists the farm groups of all those organizations.
 
 ## 0.4.0
 

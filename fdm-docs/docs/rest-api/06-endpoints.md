@@ -134,12 +134,19 @@ To add soil analyses from lab report PDFs and keep the report, use the [lab repo
 
 ---
 
+## Organizations
+
+| Method | Path                 | Description                                                                 | `fdm-core` mapping |
+| ------ | -------------------- | --------------------------------------------------------------------------- | ------------------ |
+| `GET`  | `/api/organizations` | List the organizations of the API key owner, with the owner's roles in each | `getOrganizations` |
+
 ## Farm groups
 
 Farm groups are named, organization-scoped groupings of farms. The API key owner must be a member of the organization. Group membership is recorded as events: adding a farm records the date from which it is part of the group (`b_group_joined`, default today) and optionally the date until which (`b_group_leaved`). Removing a farm records the date until which it is part of the group (query parameter `b_group_leaved`, default today). When both dates are given on adding a farm they are stored together, so a period is never half recorded. These are the dates of the period itself, not the moment of the request, so they can lie in the past or the future. Dates use the format `YYYY-MM-DD`. Ending a membership records an end date and preserves the membership history; a later planned end date is moved forward to the given date; only a membership that starts today and is removed without a date is cancelled instead. `PATCH` (`updateFarmGroupMembership`) replaces the dates of a period rather than adding to its history, and `DELETE` on a period (`removeFarmGroupMembership`) deletes the period itself, for example to correct a mistake.
 
 | Method   | Path                                                               | Description                                                                            | `fdm-core` mapping          |
 | -------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | --------------------------- |
+| `GET`    | `/api/farm-groups`                                                 | List the farm groups of all organizations of the API key owner                         | `getFarmGroups`             |
 | `GET`    | `/api/organizations/{organization_id}/farm-groups`                 | List the farm groups of an organization                                                | `listFarmGroups`            |
 | `POST`   | `/api/organizations/{organization_id}/farm-groups`                 | Create a farm group                                                                    | `createFarmGroup`           |
 | `GET`    | `/api/farm-groups/{b_id_group}`                                    | Get a group including its current member farm ids                                      | `getFarmGroup`              |

@@ -49,6 +49,57 @@ describe("scoped list tools", () => {
     await client.close()
   })
 
+  it("lists the farm groups of one organization, or of all organizations without one", async () => {
+    const group = {
+      b_id_group: "group-1",
+      b_id_organization: "org-1",
+      b_name_group: "Studiegroep",
+      b_id_farms: ["farm-1"],
+      memberships: [
+        {
+          b_id_farm: "farm-1",
+          b_group_joined: new Date("2024-01-01T00:00:00Z"),
+          b_group_leaved: null,
+        },
+      ],
+    }
+    const listFarmGroups = vi.fn().mockResolvedValue([group])
+    const getFarmGroups = vi.fn().mockResolvedValue([group, { ...group, b_id_group: "group-2" }])
+    const { app } = makeApp({ listFarmGroups, getFarmGroups } as never)
+    const client = await connect(app)
+
+    const forOrganization = await client.callTool({
+      name: "list_farm_groups",
+      arguments: { organization_id: "org-1" },
+    })
+    expect(forOrganization.isError, JSON.stringify(forOrganization.content)).toBeFalsy()
+    expect(listFarmGroups).toHaveBeenCalledWith(expect.anything(), "user-1", "org-1")
+    expect((forOrganization.structuredContent as { total: number }).total).toBe(1)
+
+    const all = await client.callTool({ name: "list_farm_groups", arguments: {} })
+    expect(all.isError, JSON.stringify(all.content)).toBeFalsy()
+    expect(getFarmGroups).toHaveBeenCalledWith(expect.anything(), "user-1")
+    expect((all.structuredContent as { total: number }).total).toBe(2)
+    await client.close()
+  })
+
+  it("lists the organizations of the user", async () => {
+    const organization = {
+      organization_id: "org-1",
+      name: "Adviseurs",
+      slug: "adviseurs",
+      roles: ["member"],
+    }
+    const getOrganizations = vi.fn().mockResolvedValue([organization])
+    const { app } = makeApp({ getOrganizations } as never)
+    const client = await connect(app)
+    const result = await client.callTool({ name: "list_organizations", arguments: {} })
+    expect(result.isError, JSON.stringify(result.content)).toBeFalsy()
+    expect(result.structuredContent).toEqual({ data: [organization], next_cursor: null, total: 1 })
+    expect(getOrganizations).toHaveBeenCalledWith(expect.anything(), "user-1")
+    await client.close()
+  })
+
   it("explains which argument is missing when no scope is given", async () => {
     const { app } = makeApp()
     const client = await connect(app)

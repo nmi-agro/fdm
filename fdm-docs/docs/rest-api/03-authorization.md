@@ -35,7 +35,9 @@ A key restricted to a list is turned into a set of farms on every request:
 - **Farm groups**: the farms that are members of the listed groups at the time of the request, so a farm that joins a group later is included and a farm that leaves is not. Only groups of organizations the user is a member of count.
 - **Organizations**: the farms shared with the listed organizations at the time of the request, if the user is a member. Farms shared only with the user directly are not included.
 
-A restricted key cannot create farms, use invitations, or reach organization data such as members and farm groups. A listed farm, group or organization that is deleted stays in the key but grants nothing. List endpoints return only the resources within the scope instead of `403`. A filter that reads organization data is the exception: with a restricted key, `GET /farms?b_id_group=…` returns `403` `forbidden`, because the farm group itself is out of scope.
+A key restricted to organizations also reaches the listed organizations themselves: their farm groups (`GET /organizations/{organization_id}/farm-groups`, `/farm-groups/…`) and their aggregations. A key restricted to farm groups also reaches the listed groups and their aggregations, but not the rest of their organization. With `write`, such a key may change what it reaches, for example create a farm group in a listed organization.
+
+A restricted key cannot create farms, use invitations or manage the members of an organization. A listed farm, group or organization that is deleted stays in the key but grants nothing. List endpoints, such as `GET /farms`, `GET /organizations` and `GET /farm-groups`, return only the resources within the scope instead of `403`. A filter on something out of scope is the exception: `GET /farms?b_id_group=…` returns `403` `forbidden` when the farm group is not in the scope of the key.
 
 ## Access paths
 

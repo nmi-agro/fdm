@@ -15,6 +15,7 @@ import {
   FarmGroupSchema,
   type FarmGroupServices,
   getFarmGroup,
+  listAllFarmGroups,
   listFarmGroups,
   OrganizationParamsSchema,
   RemoveFarmFromGroupQuerySchema,
@@ -46,12 +47,32 @@ const listFarmGroupsRoute = createRoute({
   tags: ["Farm Groups"],
   summary: "List farm groups of an organization",
   description:
-    "Returns the farm groups of an organization, ordered by name. The API key's owner must be a member of the organization.",
+    "Returns the farm groups of an organization, ordered by name. The API key's owner must be a member of the organization. A key restricted to a selection of farms, farm groups or organizations gets only the farm groups within its scope.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   request: {
     params: OrganizationParamsSchema,
     query: PaginationQuerySchema,
   },
+  responses: {
+    200: {
+      description: "A paginated list of farm groups.",
+      content: { "application/json": { schema: paginatedSchema(FarmGroupSchema) } },
+    },
+    ...commonErrorResponses,
+  },
+})
+
+const listAllFarmGroupsRoute = createRoute({
+  operationId: listAllFarmGroups.name,
+  method: "get",
+  path: "/farm-groups",
+  tags: ["Farm Groups"],
+  summary: "List all farm groups",
+  description:
+    "Returns the farm groups of all organizations the API key's owner is a member of, ordered by name. A key restricted to a selection of farms, farm groups or organizations gets only the farm groups within its scope.",
+  security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
+  "x-badges": [{ name: "New", color: "#16a34a" }],
+  request: { query: PaginationQuerySchema },
   responses: {
     200: {
       description: "A paginated list of farm groups.",
@@ -264,6 +285,13 @@ export function registerFarmGroupRoutes(
     return c.json(paginatedResponse(groups, limit, offset), 200)
   }
 
+  const listAllFarmGroupsHandler: RouteHandler<typeof listAllFarmGroupsRoute> = async (c) => {
+    // @ts-expect-error: @hono/zod-openapi type inference is broken with TypeScript 6 + Zod v4
+    const { limit, offset } = c.req.valid("query") as z.infer<typeof PaginationQuerySchema>
+    const groups = await listAllFarmGroups.run(operationContext(c, fdm, services), {})
+    return c.json(paginatedResponse(groups, limit, offset), 200)
+  }
+
   const createFarmGroupHandler: RouteHandler<typeof createFarmGroupRoute> = async (c) => {
     // @ts-expect-error: @hono/zod-openapi type inference is broken with TypeScript 6 + Zod v4
     const params = c.req.valid("param") as z.infer<typeof OrganizationParamsSchema>
@@ -347,6 +375,7 @@ export function registerFarmGroupRoutes(
     return c.newResponse(null, 204)
   }
 
+  app.openapi(listAllFarmGroupsRoute, listAllFarmGroupsHandler)
   app.openapi(listFarmGroupsRoute, listFarmGroupsHandler)
   app.openapi(createFarmGroupRoute, createFarmGroupHandler)
   app.openapi(getFarmGroupRoute, getFarmGroupHandler)

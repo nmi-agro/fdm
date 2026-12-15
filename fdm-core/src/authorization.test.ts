@@ -29,7 +29,15 @@ import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { addFarm, getFarms } from "./farm"
-import { addFarmToGroup, createFarmGroup, listFarmGroups } from "./farm-group"
+import {
+  addFarmToGroup,
+  createFarmGroup,
+  getFarmGroup,
+  getFarmGroups,
+  getFarmIdsOfOrganization,
+  listFarmGroups,
+  renameFarmGroup,
+} from "./farm-group"
 import { createFdmServer } from "./fdm-server"
 import { addFeedBatch, addFeedingAnimal, addFeedingHerd } from "./feed"
 import { addField } from "./field"
@@ -38,6 +46,7 @@ import { createId } from "./id"
 import { acceptInvitation } from "./invitation"
 import { addExcreting, addManureDisposing, addManurePit } from "./manure"
 import { addMilkDelivery, addMilkingAnimal, addMilkingHerd, addMilkTank } from "./milk"
+import { getOrganizations } from "./organization"
 
 describe("Authorization Functions", () => {
   let fdm: FdmServerType
@@ -1348,8 +1357,15 @@ describe("API key scopes", () => {
         await expect(
           checkPermission(fdm, "farm_group", "read", groupOfOrg, userId, "test"),
         ).rejects.toThrowError(DENIED)
-        await expect(listFarmGroups(fdm, userId, orgId)).rejects.toThrowError(DENIED)
+        await expect(
+          createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`),
+        ).rejects.toThrowError(DENIED)
+        await expect(getFarmIdsOfOrganization(fdm, userId, orgId)).rejects.toThrowError(DENIED)
         await expect(acceptInvitation(fdm, createId(), userId)).rejects.toThrowError(DENIED)
+        // Lists return only what is in scope instead of failing
+        expect(await listFarmGroups(fdm, userId, orgId)).toEqual([])
+        expect(await getFarmGroups(fdm, userId)).toEqual([])
+        expect(await getOrganizations(fdm, userId)).toEqual([])
       })
     })
 
@@ -1407,7 +1423,42 @@ describe("API key scopes", () => {
           parseApiKeyScope({ permissions: { actions: ["read"], farm_group: [groupOfOrg] } }),
         ),
       )
-      expect(scope).toEqual({ write: false, farm_ids: [orgFarm] })
+      expect(scope).toEqual({
+        write: false,
+        farm_ids: [orgFarm],
+        farm_group_ids: [groupOfOrg],
+        organization_ids: [],
+      })
+    })
+
+    it("should reach the listed group itself, but not other groups or its organization", async () => {
+      const otherGroup = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
+      await asKey({ actions: ["read", "write"], farm_group: [groupOfOrg] }, async () => {
+        expect((await getFarmGroup(fdm, userId, groupOfOrg)).b_id_farms).toEqual([orgFarm])
+        await expect(
+          renameFarmGroup(fdm, userId, groupOfOrg, `Group ${createId(6)}`),
+        ).resolves.toBeUndefined()
+        await expect(getFarmGroup(fdm, userId, otherGroup)).rejects.toThrowError(DENIED)
+        await expect(
+          createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`),
+        ).rejects.toThrowError(DENIED)
+
+        expect((await listFarmGroups(fdm, userId, orgId)).map((g) => g.b_id_group)).toEqual([
+          groupOfOrg,
+        ])
+        expect((await getFarmGroups(fdm, userId)).map((g) => g.b_id_group)).toEqual([groupOfOrg])
+        expect(await getOrganizations(fdm, userId)).toEqual([])
+        // The farms of the organization, narrowed to the farms of the group, for aggregations
+        expect(await getFarmIdsOfOrganization(fdm, userId, orgId)).toEqual([orgFarm])
+      })
+    })
+
+    it("should not change the listed group with a read-only key", async () => {
+      await asKey({ actions: ["read"], farm_group: [groupOfOrg] }, async () => {
+        await expect(
+          renameFarmGroup(fdm, userId, groupOfOrg, `Group ${createId(6)}`),
+        ).rejects.toThrowError(DENIED)
+      })
     })
 
     it("should include a farm that joins the group later", async () => {
@@ -1481,13 +1532,42 @@ describe("API key scopes", () => {
       })
     })
 
-    it("should not reach the organization itself or create farms", async () => {
+    it("should reach the organization itself and its farm groups", async () => {
       await asKey({ actions: ["read", "write"], organization: [orgId] }, async () => {
-        await expect(listFarmGroups(fdm, userId, orgId)).rejects.toThrowError(DENIED)
+        const created = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
+        const groups = (await listFarmGroups(fdm, userId, orgId)).map((g) => g.b_id_group)
+        expect(groups).toEqual(expect.arrayContaining([groupOfOrg, created]))
+        expect((await getFarmGroups(fdm, userId)).map((g) => g.b_id_group).sort()).toEqual(
+          groups.sort(),
+        )
+        await expect(getFarmGroup(fdm, userId, groupOfOrg)).resolves.toBeDefined()
+        // A group created during the request is in scope for the rest of it
+        await expect(getFarmGroup(fdm, userId, created)).resolves.toBeDefined()
+        expect((await getOrganizations(fdm, userId)).map((o) => o.organization_id)).toEqual([orgId])
+        expect(await getFarmIdsOfOrganization(fdm, userId, orgId)).toEqual(
+          expect.arrayContaining([ownFarmA, orgFarm]),
+        )
+      })
+    })
+
+    it("should not reach other organizations, create farms or use invitations", async () => {
+      const otherOrg = await addOrganization([userId])
+      const groupOfOtherOrg = await createFarmGroup(fdm, userId, otherOrg, `Group ${createId(6)}`)
+      await asKey({ actions: ["read", "write"], organization: [orgId] }, async () => {
+        await expect(getFarmIdsOfOrganization(fdm, userId, otherOrg)).rejects.toThrowError(DENIED)
+        await expect(getFarmGroup(fdm, userId, groupOfOtherOrg)).rejects.toThrowError(DENIED)
+        expect(await listFarmGroups(fdm, userId, otherOrg)).toEqual([])
+        await expect(newFarm(userId)).rejects.toThrowError(DENIED)
+        await expect(acceptInvitation(fdm, createId(), userId)).rejects.toThrowError(DENIED)
+      })
+    })
+
+    it("should not change the organization with a read-only key", async () => {
+      await asKey({ actions: ["read"], organization: [orgId] }, async () => {
+        await expect(listFarmGroups(fdm, userId, orgId)).resolves.toBeDefined()
         await expect(
           createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`),
         ).rejects.toThrowError(DENIED)
-        await expect(newFarm(userId)).rejects.toThrowError(DENIED)
       })
     })
 

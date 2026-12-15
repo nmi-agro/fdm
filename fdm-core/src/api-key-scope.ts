@@ -4,7 +4,7 @@ import type { CredentialScope } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
 import { getAuditContext, listResources, withAuditContext } from "./authorization"
 import * as authNSchema from "./db/schema-authn"
-import { getCurrentFarmIdsOfFarmGroups } from "./farm-group"
+import { getFarmGroupIdsOfOrganizations, getReadableFarmGroupsWithCurrentFarms } from "./farm-group"
 
 /**
  * The scope of an API key, as its owner chose it: whether the key may change data, and which
@@ -92,7 +92,8 @@ export function buildApiKeyPermissions(scope: ApiKeyScope): Record<string, strin
 
 /**
  * Resolves the scope of an API key for one request: the farm groups and organizations of the
- * scope become the farms that are part of them now.
+ * scope become the farms that are part of them now, and an organization also brings its farm
+ * groups.
  *
  * A farm group counts only when the owner may read it, and an organization only when the owner
  * is a member of it; otherwise it adds nothing. Pass the result as `scope` to
@@ -110,34 +111,37 @@ export async function resolveApiKeyScope(
   scope: ApiKeyScope,
 ): Promise<CredentialScope> {
   const resources = scope.resources
-  if (!resources) return { write: scope.write, farm_ids: null }
+  if (!resources) {
+    return { write: scope.write, farm_ids: null, farm_group_ids: null, organization_ids: null }
+  }
 
   // The lookups below must not be limited by the scope of a request that is already running
-  const farm_ids = await withAuditContext({ ...getAuditContext(), scope: undefined }, () =>
-    resolveFarmIds(fdm, principal_id, resources),
+  const resolved = await withAuditContext({ ...getAuditContext(), scope: undefined }, () =>
+    resolveResources(fdm, principal_id, resources),
   )
-  return { write: scope.write, farm_ids }
+  return { write: scope.write, ...resolved }
 }
 
-/** The farms of the listed farms, farm groups and organizations, for {@link resolveApiKeyScope}. */
-async function resolveFarmIds(
+/**
+ * The farms, farm groups and organizations that the listed farms, farm groups and organizations
+ * stand for, for {@link resolveApiKeyScope}.
+ */
+async function resolveResources(
   fdm: FdmType,
   principal_id: string,
   resources: NonNullable<ApiKeyScope["resources"]>,
-): Promise<string[]> {
+): Promise<Omit<CredentialScope, "write">> {
   const { farm_ids, farm_group_ids, organization_ids } = resources
   const farms = new Set(farm_ids)
+  const groups = new Set<string>()
 
   if (farm_group_ids.length > 0) {
-    for (const b_id_farm of await getCurrentFarmIdsOfFarmGroups(
-      fdm,
-      principal_id,
-      farm_group_ids,
-    )) {
-      farms.add(b_id_farm)
-    }
+    const readable = await getReadableFarmGroupsWithCurrentFarms(fdm, principal_id, farm_group_ids)
+    for (const b_id_group of readable.b_id_groups) groups.add(b_id_group)
+    for (const b_id_farm of readable.b_id_farms) farms.add(b_id_farm)
   }
 
+  let memberOf: string[] = []
   if (organization_ids.length > 0) {
     const memberships = await fdm
       .select({ organizationId: authNSchema.member.organizationId })
@@ -148,13 +152,16 @@ async function resolveFarmIds(
           inArray(authNSchema.member.organizationId, organization_ids),
         ),
       )
-    const memberOf = memberships.map((m: { organizationId: string }) => m.organizationId)
+    memberOf = [...new Set(memberships.map((m: { organizationId: string }) => m.organizationId))]
     if (memberOf.length > 0) {
       for (const b_id_farm of await listResources(fdm, "farm", "read", memberOf)) {
         farms.add(b_id_farm)
       }
+      for (const b_id_group of await getFarmGroupIdsOfOrganizations(fdm, memberOf)) {
+        groups.add(b_id_group)
+      }
     }
   }
 
-  return [...farms]
+  return { farm_ids: [...farms], farm_group_ids: [...groups], organization_ids: memberOf }
 }

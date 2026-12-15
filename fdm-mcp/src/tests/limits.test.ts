@@ -124,7 +124,7 @@ describe("audit context", () => {
     expect(audit).toEqual({
       channel: "mcp",
       credential_id: "key-1",
-      scope: { write: true, farm_ids: null },
+      scope: { write: true, farm_ids: null, farm_group_ids: null, organization_ids: null },
     })
     await client.close()
   })
@@ -176,7 +176,12 @@ describe("key scope", () => {
       arguments: { b_id_farm: "farm-1", b_name_farm: "Nieuw" },
     })
     expect(result.isError).toBe(true)
-    expect(scope).toEqual({ write: false, farm_ids: null })
+    expect(scope).toEqual({
+      write: false,
+      farm_ids: null,
+      farm_group_ids: null,
+      organization_ids: null,
+    })
     expect(JSON.stringify(result.content)).toContain("permission")
     await client.close()
   })

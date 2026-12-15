@@ -512,13 +512,26 @@ async function getPermission(
 
 /**
  * Whether the scope of an API key allows an action on a resource: a key without `write` may only
- * read and list, and a key restricted to farms only reaches resources on those farms.
+ * read and list, and a restricted key only reaches resources on its farms and its farm groups.
  */
 function isInScope(scope: CredentialScope, action: Action, chain: ResourceChain): boolean {
   if (!scope.write && action !== "read" && action !== "list") return false
-  if (scope.farm_ids === null) return true
-  const farm_ids = scope.farm_ids
-  return chain.some((bead) => bead.resource === "farm" && farm_ids.includes(bead.resource_id))
+  return chain.some((bead) => {
+    const ids = getScopeIds(scope, bead.resource)
+    return ids === null || ids.includes(bead.resource_id)
+  })
+}
+
+/**
+ * The IDs of a resource type that a key scope reaches: `null` when it reaches all of them, and an
+ * empty array for a type a restricted key never reaches directly.
+ */
+function getScopeIds(scope: CredentialScope, resource: Resource): string[] | null {
+  if (scope.farm_ids === null) return null
+  if (resource === "farm") return scope.farm_ids
+  if (resource === "farm_group") return scope.farm_group_ids ?? []
+  if (resource === "organization") return scope.organization_ids ?? []
+  return []
 }
 
 /**
@@ -934,7 +947,8 @@ export async function listResources(
       // A list never fails on the scope of an API key; it only returns what is in scope
       const { scope } = getAuditContext()
       if (scope && !scope.write && action !== "read" && action !== "list") return []
-      if (scope?.farm_ids && resource !== "farm") return []
+      const scopeIds = scope ? getScopeIds(scope, resource) : null
+      if (scopeIds !== null && scopeIds.length === 0) return []
 
       return await tx
         .selectDistinct({
@@ -957,7 +971,7 @@ export async function listResources(
             ),
             inArray(authZSchema.role.role, roles),
             isNull(authZSchema.role.deleted),
-            getScopeFarmFilter(authZSchema.role.resource_id),
+            scopeIds ? inArray(authZSchema.role.resource_id, scopeIds) : undefined,
           ),
         )
     })
@@ -1539,9 +1553,65 @@ export function getScopeFarmFilter(b_id_farm: SQLWrapper): SQL | undefined {
 }
 
 /**
+ * Keeps only the IDs of a resource type that the API key making the request reaches, for list
+ * functions that do not authorize through {@link listResources}. Without a key scope, or for a key
+ * that reaches everything, all IDs are kept.
+ *
+ * @param resource - The resource type of the IDs: `farm`, `farm_group` or `organization`. A
+ *   restricted key reaches no other type directly.
+ * @param ids - The IDs to narrow.
+ * @returns The IDs within the scope, in their original order.
+ */
+export function narrowToScope(resource: Resource, ids: string[]): string[] {
+  const { scope } = getAuditContext()
+  const scopeIds = scope ? getScopeIds(scope, resource) : null
+  return scopeIds === null ? ids : ids.filter((id) => scopeIds.includes(id))
+}
+
+/**
+ * Adds a farm group created during the request to the scope of the API key making it, so the
+ * request can go on to use the new group. Call it only after checking that the scope reaches the
+ * organization of the group: its groups are then in scope anyway, from the next request on.
+ *
+ * @param b_id_group - The new farm group.
+ * @internal
+ */
+export function addFarmGroupToScope(b_id_group: string): void {
+  const { scope } = getAuditContext()
+  if (scope?.farm_group_ids && !scope.farm_group_ids.includes(b_id_group)) {
+    scope.farm_group_ids.push(b_id_group)
+  }
+}
+
+/**
+ * Throws when the scope of the API key making the request does not reach an organization: a key
+ * restricted to farms or farm groups never does, a key restricted to organizations only reaches
+ * those, and a change also needs a key with `write`. The principal's own membership must be
+ * checked separately.
+ *
+ * @param organization_id - The organization.
+ * @param access - Whether the operation only reads (`"read"`) or changes data (`"write"`).
+ * @throws {Error} "Principal does not have permission to perform this action" when the scope
+ *   does not reach the organization.
+ */
+export function assertScopeReachesOrganization(
+  organization_id: string,
+  access: "read" | "write",
+): void {
+  const { scope } = getAuditContext()
+  if (!scope) return
+  if (access === "write" && !scope.write) {
+    throw new Error("Principal does not have permission to perform this action")
+  }
+  if (narrowToScope("organization", [organization_id]).length === 0) {
+    throw new Error("Principal does not have permission to perform this action")
+  }
+}
+
+/**
  * Throws when the scope of the API key making the request does not allow an operation that is
- * not authorized with {@link checkPermission}: creating a farm, using invitations or working on
- * an organization. Such an operation needs a key that reaches all farms, and a key with `write`
+ * not authorized with {@link checkPermission} and not tied to one organization: creating a farm or
+ * using invitations. Such an operation needs a key that reaches all farms, and a key with `write`
  * when it changes anything. The principal's own rights must be checked separately.
  *
  * @param access - Whether the operation only reads (`"read"`) or changes data (`"write"`).

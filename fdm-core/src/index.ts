@@ -150,6 +150,7 @@ export {
   addFarmToGroup,
   createFarmGroup,
   getFarmGroup,
+  getFarmGroups,
   getFarmIdsOfFarmGroupInYear,
   getFarmIdsOfOrganization,
   isFarmGroupMembershipInYear,
@@ -304,7 +305,12 @@ export {
   listOrganicCertifications,
   removeOrganicCertification,
 } from "./organic"
-export { listFarmsWithUnacceptedRole, listOrganizationRolesOfUser } from "./organization"
+export {
+  getOrganizations,
+  listFarmsWithUnacceptedRole,
+  listOrganizationRolesOfUser,
+  type OrganizationOfPrincipal,
+} from "./organization"
 export type { OrganicCertification } from "./organic.types"
 export {
   getPrincipal,

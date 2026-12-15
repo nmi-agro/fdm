@@ -3,20 +3,37 @@ import {
   createFarmGroup,
   deleteFarmGroup,
   getFarmGroup,
+  listAllFarmGroups,
   listFarmGroups,
+  listOrganizations,
   removeFarmFromGroup,
   updateFarmGroup,
 } from "@nmi-agro/fdm-api/operations"
-import { listTool, type McpTool, operationTool } from "./types"
+import { listTool, type McpTool, operationTool, scopedListTool } from "./types"
 
-/** Tools for farm groups: named sets of farms within an organization, such as a study group. */
+/**
+ * Tools for organizations and their farm groups: named sets of farms within an organization, such
+ * as a study group.
+ */
 export const farmGroupTools: McpTool[] = [
-  listTool(listFarmGroups, {
-    name: "list_farm_groups",
-    title: "List farm groups",
+  listTool(listOrganizations, {
+    name: "list_organizations",
+    title: "List organizations",
     description:
-      "Lists the farm groups of an organization (`organization_id`) with their id (`b_id_group`), name and member farms.",
+      "Lists the organizations the user is a member of, with their id (`organization_id`), name and the user's roles. Use the id with `list_farm_groups`, `create_farm_group` and `get_measure_summary`.",
   }),
+  scopedListTool(
+    {
+      name: "list_farm_groups",
+      title: "List farm groups",
+      description:
+        "Lists farm groups with their id (`b_id_group`), organization, name and member farms. Give `organization_id` for the groups of one organization, or nothing for the groups of all organizations of the user.",
+    },
+    [
+      { scope: "organization", operation: listFarmGroups, key: "organization_id" },
+      { scope: "all", operation: listAllFarmGroups, when: () => true },
+    ],
+  ),
   operationTool(getFarmGroup, {
     name: "get_farm_group",
     title: "Get a farm group",

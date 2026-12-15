@@ -20,7 +20,7 @@ import { createFdmApi } from "../index"
 const config = { appName: "Test App", appUrl: "https://test.example.com" }
 
 /** The scope of a key without stored permissions. */
-const FULL_SCOPE = { write: true, farm_ids: null }
+const FULL_SCOPE = { write: true, farm_ids: null, farm_group_ids: null, organization_ids: null }
 
 const mockFdm = {
   insert: vi.fn().mockReturnThis(),
@@ -354,7 +354,7 @@ describe("createApiKeyAuth: key scope", () => {
     const app = makeScopeApp(scopedAuth({ actions: ["read"], farm: ["farm-1"] }))
     const res = await app.request("/thing", { headers: { "x-api-key": "k" } })
     expect(res.status).toBe(200)
-    const scope = { write: false, farm_ids: ["farm-1"] }
+    const scope = { write: false, farm_ids: ["farm-1"], farm_group_ids: [], organization_ids: [] }
     expect(await res.json()).toEqual({
       scope,
       audit: { channel: "api", credential_id: "key-s", scope },

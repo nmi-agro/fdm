@@ -2,11 +2,12 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm"
 import type { FarmGroup, FarmGroupMembership } from "./farm-group.types"
 import type { FdmType } from "./fdm.types"
 import {
-  assertScopeReachesAll,
+  addFarmGroupToScope,
   checkPermission,
   grantRole,
   listPrincipalsForResource,
   listResources,
+  narrowToScope,
   revokePrincipal,
 } from "./authorization"
 import { getJoinings, getRequestStates } from "./data-request-state"
@@ -354,9 +355,8 @@ export async function createFarmGroup(
   b_name_group: schema.farmGroupsTypeInsert["b_name_group"],
 ): Promise<schema.farmGroupsTypeSelect["b_id_group"]> {
   try {
-    assertScopeReachesAll("write")
     return await fdm.transaction(async (tx: FdmType) => {
-      await assertOrganizationMember(tx, principal_id, b_id_organization)
+      await assertOrganizationMember(tx, principal_id, b_id_organization, undefined, "write")
       const name = normalizeGroupName(b_name_group)
       await assertGroupNameAvailable(tx, b_id_organization, name)
 
@@ -367,6 +367,8 @@ export async function createFarmGroup(
         b_name_group: name,
       })
       await grantRole(tx, "farm_group", "owner", b_id_group, b_id_organization)
+      // The key reaches the organization, so it reaches the new group too
+      addFarmGroupToScope(b_id_group)
       return b_id_group
     })
   } catch (err) {
@@ -415,6 +417,8 @@ export async function getFarmGroup(
 /**
  * Lists the farm groups of an organization with their members, ordered by name.
  *
+ * During a request made with an API key, only the groups within the key's scope are listed.
+ *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal requesting the groups. Must be a member of the organization.
  * @param b_id_organization - The identifier of the organization.
@@ -430,29 +434,73 @@ export async function listFarmGroups(
   b_id_organization: schema.farmGroupsTypeSelect["b_id_organization"],
 ): Promise<FarmGroup[]> {
   try {
-    await assertOrganizationMember(fdm, principal_id, b_id_organization)
+    await assertOrganizationMember(fdm, principal_id, b_id_organization, undefined, "list")
 
     const groups = await fdm
       .select()
       .from(schema.farmGroups)
       .where(eq(schema.farmGroups.b_id_organization, b_id_organization))
       .orderBy(asc(schema.farmGroups.b_name_group))
-    const periods = await getPeriods(
-      fdm,
-      groups.map((g: schema.farmGroupsTypeSelect) => g.b_id_group),
-    )
-    return groups.map((g: schema.farmGroupsTypeSelect) => ({
-      ...g,
-      ...summarizeMembers(periods.get(g.b_id_group)),
-    }))
+    return await withMembers(fdm, narrowGroupsToScope(groups))
   } catch (err) {
     throw handleError(err, "Exception for listFarmGroups", { b_id_organization })
   }
 }
 
 /**
+ * Lists every farm group the principal may read, across all organizations the principal is a
+ * member of, with their members, ordered by name.
+ *
+ * During a request made with an API key, only the groups within the key's scope are listed.
+ *
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param principal_id - The identifier of the principal requesting the groups.
+ * @returns The groups; an empty array when there are none. See `getFarmGroup` for `b_id_farms` and `memberships`.
+ *
+ * @alpha
+ */
+export async function getFarmGroups(fdm: FdmType, principal_id: string): Promise<FarmGroup[]> {
+  try {
+    const ids = await listResources(fdm, "farm_group", "read", principal_id)
+    if (ids.length === 0) return []
+    const groups = await fdm
+      .select()
+      .from(schema.farmGroups)
+      .where(inArray(schema.farmGroups.b_id_group, ids))
+      .orderBy(asc(schema.farmGroups.b_name_group))
+    return await withMembers(fdm, groups)
+  } catch (err) {
+    throw handleError(err, "Exception for getFarmGroups", {})
+  }
+}
+
+/** Keeps the farm groups within the scope of the API key making the request. */
+function narrowGroupsToScope(groups: schema.farmGroupsTypeSelect[]): schema.farmGroupsTypeSelect[] {
+  const inScope = new Set(
+    narrowToScope(
+      "farm_group",
+      groups.map((g) => g.b_id_group),
+    ),
+  )
+  return groups.filter((g) => inScope.has(g.b_id_group))
+}
+
+/** Adds the current farms and the membership periods to farm groups. */
+async function withMembers(
+  fdm: FdmType,
+  groups: schema.farmGroupsTypeSelect[],
+): Promise<FarmGroup[]> {
+  const periods = await getPeriods(
+    fdm,
+    groups.map((g) => g.b_id_group),
+  )
+  return groups.map((g) => ({ ...g, ...summarizeMembers(periods.get(g.b_id_group)) }))
+}
+
+/**
  * Lists the farm groups of several organizations with their members, with a fixed number of
- * queries. Gives the same groups per organization as {@link listFarmGroups}.
+ * queries. Gives the same groups per organization as {@link listFarmGroups}, so during a request
+ * made with an API key only the groups within the key's scope.
  *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal requesting the groups. Must be a member of every organization.
@@ -469,7 +517,6 @@ export async function listFarmGroupsOfOrganizations(
   b_id_organizations: schema.farmGroupsTypeSelect["b_id_organization"][],
 ): Promise<Map<string, FarmGroup[]>> {
   try {
-    assertScopeReachesAll("read")
     const ids = [...new Set(b_id_organizations)]
     const result = new Map<string, FarmGroup[]>(ids.map((id) => [id, []]))
     if (ids.length === 0) {
@@ -495,15 +542,8 @@ export async function listFarmGroupsOfOrganizations(
       .from(schema.farmGroups)
       .where(inArray(schema.farmGroups.b_id_organization, ids))
       .orderBy(asc(schema.farmGroups.b_name_group))
-    const periods = await getPeriods(
-      fdm,
-      groups.map((g: schema.farmGroupsTypeSelect) => g.b_id_group),
-    )
-    for (const g of groups as schema.farmGroupsTypeSelect[]) {
-      result.get(g.b_id_organization)?.push({
-        ...g,
-        ...summarizeMembers(periods.get(g.b_id_group)),
-      })
+    for (const group of await withMembers(fdm, narrowGroupsToScope(groups))) {
+      result.get(group.b_id_organization)?.push(group)
     }
     return result
   } catch (err) {
@@ -1057,25 +1097,49 @@ export function getFarmIdsOfFarmGroupInYear(
 }
 
 /**
- * Returns the farms that are part of the given farm groups now, counting only the groups the
- * principal may read. It writes no audit entries, and a group the principal cannot read, or that
- * no longer exists, adds no farms.
+ * Returns which of the given farm groups the principal may read, and the farms that are part of
+ * those groups now. It writes no audit entries, and a group the principal cannot read, or that no
+ * longer exists, is left out and adds no farms.
  *
  * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The principal whose access to the groups counts.
  * @param b_id_groups - The identifiers of the groups.
- * @returns The unique farm IDs.
+ * @returns The unique IDs of the readable groups and of their current farms.
  * @internal
  */
-export async function getCurrentFarmIdsOfFarmGroups(
+export async function getReadableFarmGroupsWithCurrentFarms(
   fdm: FdmType,
   principal_id: string,
   b_id_groups: string[],
-): Promise<string[]> {
+): Promise<{ b_id_groups: string[]; b_id_farms: string[] }> {
   const readable = new Set(await listResources(fdm, "farm_group", "read", principal_id))
-  const ids = b_id_groups.filter((id) => readable.has(id))
+  const ids = [...new Set(b_id_groups.filter((id) => readable.has(id)))]
   const periods = await getPeriods(fdm, ids)
-  return [...new Set(ids.flatMap((id) => summarizeMembers(periods.get(id)).b_id_farms))]
+  return {
+    b_id_groups: ids,
+    b_id_farms: [...new Set(ids.flatMap((id) => summarizeMembers(periods.get(id)).b_id_farms))],
+  }
+}
+
+/**
+ * Returns the IDs of the farm groups of the given organizations. It checks no permissions and
+ * writes no audit entries: the caller checks that the principal is a member of each organization.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param b_id_organizations - The identifiers of the organizations.
+ * @returns The IDs of their farm groups.
+ * @internal
+ */
+export async function getFarmGroupIdsOfOrganizations(
+  fdm: FdmType,
+  b_id_organizations: string[],
+): Promise<string[]> {
+  if (b_id_organizations.length === 0) return []
+  const groups: { b_id_group: string }[] = await fdm
+    .select({ b_id_group: schema.farmGroups.b_id_group })
+    .from(schema.farmGroups)
+    .where(inArray(schema.farmGroups.b_id_organization, b_id_organizations))
+  return groups.map((group) => group.b_id_group)
 }
 
 /**
@@ -1083,11 +1147,16 @@ export async function getCurrentFarmIdsOfFarmGroups(
  * Use it to calculate results for all farms of an organization, as the organization overview of
  * the web app does.
  *
+ * During a request made with an API key, the key must reach the organization or one of its farm
+ * groups, and only the farms within the key's scope are returned. A key restricted to farm groups
+ * can so tell which of its farms the organization of its groups has access to.
+ *
  * @param fdm - The FDM instance.
  * @param principal_id - The user requesting the farms. Must be a member of the organization.
  * @param b_id_organization - The organization.
  * @returns The IDs of the farms the organization has access to.
- * @throws When the user is not a member of the organization.
+ * @throws When the user is not a member of the organization, or the API key reaches neither the
+ *   organization nor one of its farm groups.
  */
 export async function getFarmIdsOfOrganization(
   fdm: FdmType,
@@ -1095,7 +1164,19 @@ export async function getFarmIdsOfOrganization(
   b_id_organization: string,
 ): Promise<string[]> {
   try {
-    await assertOrganizationMember(fdm, principal_id, b_id_organization)
+    const reachesOrganization = narrowToScope("organization", [b_id_organization]).length > 0
+    const reachesGroupOfOrganization =
+      !reachesOrganization &&
+      narrowToScope("farm_group", await getFarmGroupIdsOfOrganizations(fdm, [b_id_organization]))
+        .length > 0
+    // getFarms narrows the farms to the scope of the key
+    await assertOrganizationMember(
+      fdm,
+      principal_id,
+      b_id_organization,
+      undefined,
+      reachesGroupOfOrganization ? "list" : "read",
+    )
     const farms = await getFarms(fdm, b_id_organization)
     return farms.map((farm) => farm.b_id_farm)
   } catch (err) {
