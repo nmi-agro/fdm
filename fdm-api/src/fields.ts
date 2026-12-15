@@ -17,6 +17,8 @@ import { type CodeOption, codeEnum, describeCodes, GROUNDWATER_CLASSES, SOIL_TYP
 export const FarmIdSchema = z.string().describe("Unique identifier of the farm.")
 /** Identifier of a field. */
 export const FieldIdSchema = z.string().describe("Unique identifier of the field.")
+/** Identifier of a report. */
+export const ReportIdSchema = z.string().min(1).describe("Unique identifier of the report.")
 /** Identifier of a cultivation. */
 export const CultivationIdSchema = z
   .string()

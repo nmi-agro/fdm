@@ -21,7 +21,7 @@ export function LandingPlan() {
                 organische-stofbalans en per perceel de geplande bemestingen. Om te printen of door
                 te sturen naar uw adviseur, loonwerker of klant.
               </p>
-              <ManualLink target="bemestingsplan" className="mt-2">
+              <ManualLink target="rapporten" className="mt-2">
                 Lees meer over het bemestingsplan
               </ManualLink>
             </FeatureItem>

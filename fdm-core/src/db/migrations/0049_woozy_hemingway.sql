@@ -1,0 +1,1 @@
+ALTER TABLE "fdm"."reports" ALTER COLUMN "b_report_type" DROP DEFAULT;

@@ -81,12 +81,12 @@ De ammoniakemissie uit dierlijke mest en compost is gebaseerd op het rekenmodel 
 
 Is het overschot positief, dan schat {{appName}} welk deel ervan als nitraat uitspoelt. Dat is een vaste fractie van het overschot:
 
-| Grondsoort | Grasland      | Bouwland      |
-| ---------- | ------------- | ------------- |
-| Veen       | 0,06          | 0,17          |
-| Klei       | 0,11          | 0,33          |
-| Löss       | 0,14          | 0,74          |
-| Zand       | 0,02 tot 0,32 | 0,04 tot 0,89 |
+| Grondsoort           | Grasland      | Bouwland      |
+| -------------------- | ------------- | ------------- |
+| Veen en moerige klei | 0,06          | 0,17          |
+| Klei                 | 0,11          | 0,33          |
+| Löss                 | 0,14          | 0,74          |
+| Zand                 | 0,02 tot 0,32 | 0,04 tot 0,89 |
 
 Op zandgrond hangt de fractie af van de grondwatertrap: hoe droger (hogere Gt), hoe hoger de fractie. De uitspoeling is een gevolg van het overschot en wordt er niet nog eens van afgetrokken.
 
@@ -94,17 +94,17 @@ Op zandgrond hangt de fractie af van de grondwatertrap: hoe droger (hogere Gt), 
 
 Lachgas (N₂O) is een sterk broeikasgas. {{appName}} rekent de lachgasemissie uit met de rekenregels van het rekenmodel NEMA, dat ook voor de landelijke emissiecijfers wordt gebruikt. De emissie staat in kg N per hectare: de stikstof die als lachgas het perceel verlaat, net als bij ammoniak en nitraat. Net als de ammoniakemissie wordt de lachgasemissie van het overschot afgetrokken. De nitraatuitspoeling wordt daarna uit dat lagere overschot berekend. {{appName}} rekent alleen de directe emissie van het perceel zelf, uit drie bronnen:
 
-- Bemesting: de stikstof die je toedient × een emissiefactor. Die factor hangt af van de meststof, of het perceel op de dag van toediening grasland of bouwland is en of de grond veen is. Zie de tabel hieronder.
+- Bemesting: de stikstof die je toedient × een emissiefactor. Die factor hangt af van de meststof, of het perceel op de dag van toediening grasland of bouwland is en of de grond veen of moerige klei is. Zie de tabel hieronder.
 - Gewasresten: 1% van de stikstof in gewasresten die op het land blijven.
 - Veen en moerige klei: door afbraak van het veen komt elk jaar lachgas vrij, 4,67 kg N/ha op veen en 4,09 kg N/ha op moerige klei. Voor een kortere periode wordt dat naar rato meegeteld.
 
-| Meststof                       | Grasland, minerale grond | Bouwland, minerale grond | Veen |
-| ------------------------------ | ------------------------ | ------------------------ | ---- |
-| Kunstmest                      | 0,8%                     | 0,7%                     | 3%   |
-| Dierlijke mest, breedwerpig    | 0,1%                     | 0,6%                     | 0,5% |
-| Dierlijke mest, emissiearm     | 0,3%                     | 1,3%                     | 1%   |
-| Zuiveringsslib                 | 0,9%                     | 0,9%                     | 0,9% |
-| Compost en overige meststoffen | 0,4%                     | 0,4%                     | 0,4% |
+| Meststof                       | Grasland, minerale grond | Bouwland, minerale grond | Veen en moerige klei |
+| ------------------------------ | ------------------------ | ------------------------ | -------------------- |
+| Kunstmest                      | 0,8%                     | 0,7%                     | 3%                   |
+| Dierlijke mest, breedwerpig    | 0,1%                     | 0,6%                     | 0,5%                 |
+| Dierlijke mest, emissiearm     | 0,3%                     | 1,3%                     | 1%                   |
+| Zuiveringsslib                 | 0,9%                     | 0,9%                     | 0,9%                 |
+| Compost en overige meststoffen | 0,4%                     | 0,4%                     | 0,4%                 |
 
 Onbegroeid land telt als bouwland. Emissiearm toedienen geeft minder ammoniak, maar door de hogere factor iets meer lachgas.
 

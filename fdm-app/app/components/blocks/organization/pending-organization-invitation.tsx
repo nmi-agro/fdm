@@ -25,9 +25,12 @@ import {
 import { Field } from "~/components/ui/field"
 import { Spinner } from "~/components/ui/spinner"
 import { getOrganizationRoleLabel } from "~/lib/organization-helpers"
+import { OrganizationName } from "./organization-name"
 
 type Props = {
-  invitation: Awaited<ReturnType<typeof auth.api.listUserInvitations>>[number]
+  invitation: Awaited<ReturnType<typeof auth.api.listUserInvitations>>[number] & {
+    organizationIsVerified?: boolean
+  }
 }
 
 export function PendingOrganizationInvitationCard({ invitation }: Props) {
@@ -48,7 +51,12 @@ export function PendingOrganizationInvitationCard({ invitation }: Props) {
             <Bell className="h-5 w-5" />
           </div>
           <div>
-            <CardTitle className="text-base">{organizationLabel}</CardTitle>
+            <CardTitle className="text-base">
+              <OrganizationName
+                name={organizationLabel}
+                isVerified={invitation.organizationIsVerified}
+              />
+            </CardTitle>
             <CardDescription className="text-xs">
               Rol: {getOrganizationRoleLabel(invitation.role)}
             </CardDescription>

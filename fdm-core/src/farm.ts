@@ -17,10 +17,12 @@ import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
+import { lockFarm } from "./farm-scope"
 import { removeField } from "./field"
 import { createId } from "./id"
 import { createInvitation, listPendingInvitationsForPrincipal } from "./invitation"
-import { identifyPrincipal } from "./principal"
+import { ALL_FARM_ROLES, assertOrganizationMember } from "./organization"
+import { getPrincipals, identifyPrincipal } from "./principal"
 
 /**
  * Creates a new farm record and assigns the "owner" role to the specified principal.
@@ -456,6 +458,8 @@ export async function updateRoleOfPrincipalAtFarm(
 ): Promise<void> {
   try {
     return await fdm.transaction(async (tx) => {
+      // Serializes changes to the owners, so two changes cannot both leave the farm ownerless
+      await lockFarm(tx, b_id_farm)
       await checkPermission(
         tx,
         "farm",
@@ -510,6 +514,8 @@ export async function revokePrincipalFromFarm(
 ): Promise<void> {
   try {
     return await fdm.transaction(async (tx) => {
+      // Serializes changes to the owners, so two revocations cannot both leave the farm ownerless
+      await lockFarm(tx, b_id_farm)
       await checkPermission(tx, "farm", "share", b_id_farm, principal_id, "revokePrincipalFromFarm")
       const targetDetails = await identifyPrincipal(tx, target)
       if (!targetDetails) {
@@ -529,6 +535,48 @@ export async function revokePrincipalFromFarm(
     throw handleError(err, "Exception for revokePrincipalFromFarm", {
       b_id_farm,
       target,
+    })
+  }
+}
+
+/**
+ * Lets an organization give up its own role on a farm.
+ *
+ * The farm owner manages roles with {@link revokePrincipalFromFarm}. This function is for the
+ * other side: an organization that no longer wants a role, for example after it narrowed the farm
+ * roles it accepts. Only owners and admins of the organization may do this, and only while the
+ * farm keeps at least one other owner.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param principal_id - The user giving up the role. Must be an owner or admin of the organization.
+ * @param organization_id - The organization whose role on the farm ends.
+ * @param b_id_farm - The farm.
+ * @throws {Error} If the principal is not an owner or admin of the organization, or the organization would leave the farm without an owner.
+ *
+ * @alpha
+ */
+export async function revokeOrganizationFromFarm(
+  fdm: FdmType,
+  principal_id: string,
+  organization_id: string,
+  b_id_farm: schema.farmsTypeInsert["b_id_farm"],
+): Promise<void> {
+  try {
+    return await fdm.transaction(async (tx) => {
+      // Serializes changes to the owners, so two revocations cannot both leave the farm ownerless
+      await lockFarm(tx, b_id_farm)
+      await assertOrganizationMember(tx, principal_id, organization_id, ["owner", "admin"])
+      await revokePrincipal(tx, "farm", b_id_farm, organization_id)
+
+      const owners = await listPrincipalsForResource(tx, "farm", b_id_farm)
+      if (!owners.some((x) => x.role === "owner")) {
+        throw new Error("Farm should have at least 1 owner")
+      }
+    })
+  } catch (err) {
+    throw handleError(err, "Exception for revokeOrganizationFromFarm", {
+      organization_id,
+      b_id_farm,
     })
   }
 }
@@ -587,88 +635,7 @@ export async function listPrincipalsForFarm(
       const allPrincipalIds = [...new Set([...activeIds, ...pendingIdsWithPrincipal])]
 
       // Bulk fetch details for all principals
-      const principalsMap = new Map<string, Principal>()
-
-      if (allPrincipalIds.length > 0) {
-        // Fetch Users
-        const users = await tx
-          .select({
-            id: authNSchema.user.id,
-            username: authNSchema.user.username,
-            displayUserName: authNSchema.user.displayUsername,
-            image: authNSchema.user.image,
-            isVerified: authNSchema.user.emailVerified,
-            firstname: authNSchema.user.firstname,
-            surname: authNSchema.user.surname,
-            email: authNSchema.user.email,
-            name: authNSchema.user.name,
-          })
-          .from(authNSchema.user)
-          .where(inArray(authNSchema.user.id, allPrincipalIds))
-
-        for (const u of users) {
-          let initials = u.email?.charAt(0) ?? "U"
-          if (u.firstname && u.surname) {
-            initials = u.firstname.charAt(0).toUpperCase()
-            const surnameParts = u.surname.split(/\s+/)
-            let firstCap = ""
-            for (const part of surnameParts) {
-              if (part.length > 0) {
-                const char = part.charAt(0)
-                if (char === char.toUpperCase() && char.match(/[a-zA-Z]/)) {
-                  firstCap = char.toUpperCase()
-                  break
-                }
-              }
-            }
-            initials += firstCap
-          } else if (u.firstname) {
-            initials = u.firstname[0]
-          } else if (u.name) {
-            initials = u.name[0]
-          }
-
-          principalsMap.set(u.id, {
-            id: u.id,
-            username: u.username ?? "unknown",
-            email: u.email,
-            initials: initials.toUpperCase(),
-            displayUserName: u.displayUserName,
-            image: u.image,
-            type: "user",
-            isVerified: u.isVerified,
-          })
-        }
-
-        // Fetch Organizations (for IDs not found in users)
-        const remainingIds = allPrincipalIds.filter((id) => !principalsMap.has(id))
-        if (remainingIds.length > 0) {
-          const orgs = await tx
-            .select({
-              id: authNSchema.organization.id,
-              name: authNSchema.organization.name,
-              slug: authNSchema.organization.slug,
-              logo: authNSchema.organization.logo,
-              metadata: authNSchema.organization.metadata,
-            })
-            .from(authNSchema.organization)
-            .where(inArray(authNSchema.organization.id, remainingIds))
-
-          for (const o of orgs) {
-            const metadata = o.metadata ? JSON.parse(o.metadata) : null
-            principalsMap.set(o.id, {
-              id: o.id,
-              username: o.slug,
-              email: null,
-              initials: o.name.charAt(0).toUpperCase(),
-              displayUserName: o.name,
-              image: o.logo,
-              type: "organization",
-              isVerified: metadata ? metadata.isVerified : false,
-            })
-          }
-        }
-      }
+      const principalsMap = await getPrincipals(tx, allPrincipalIds)
 
       // Map active principals
       const principalsDetails = principals.map((p) => {
@@ -682,6 +649,8 @@ export async function listPrincipalsForFarm(
           image: details?.image ?? null,
           type: details?.type ?? "user",
           isVerified: details?.isVerified ?? false,
+          acceptedFarmRoles: details?.acceptedFarmRoles ?? [...ALL_FARM_ROLES],
+          defaultFarmRole: details?.defaultFarmRole ?? null,
           email: details?.email ?? null,
           role: p.role,
           status: "active" as const,
@@ -702,6 +671,8 @@ export async function listPrincipalsForFarm(
               image: details?.image ?? null,
               type: details?.type ?? "user",
               isVerified: details?.isVerified ?? false,
+              acceptedFarmRoles: details?.acceptedFarmRoles ?? [...ALL_FARM_ROLES],
+              defaultFarmRole: details?.defaultFarmRole ?? null,
               email: details?.email ?? null,
               role: invitation.role,
               status: "pending" as const,
@@ -721,6 +692,8 @@ export async function listPrincipalsForFarm(
             image: null,
             type: "user" as const,
             isVerified: false,
+            acceptedFarmRoles: [...ALL_FARM_ROLES],
+            defaultFarmRole: null,
             role: invitation.role,
             status: "pending" as const,
             invitation_id: invitation.invitation_id,
