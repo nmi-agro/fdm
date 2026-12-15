@@ -154,10 +154,11 @@ export const DoseSchema = z
 // ---------------------------------------------------------------------------
 
 /**
- * A grazing term of a field: the total and the contribution per grazing, in kg N/ha (as N2O-N for
- * the N2O emission). Optional, so that results calculated before grazing was included still match.
+ * A grazing term of a field: the total and the contribution per grazing, in `unit` (kg N/ha by
+ * default; as N2O-N for the N2O emission). Used by the nitrogen and organic matter balances.
+ * Optional, so that results calculated before grazing was included still match.
  */
-const nitrogenGrazingTerm = (meaning: string, sign: "positive" | "negative", unit = "kg N/ha") =>
+const grazingTerm = (meaning: string, sign: "positive" | "negative", unit = "kg N/ha") =>
   z
     .object({
       total: z.number().describe(`${meaning}, as a ${sign} number (${unit}).`),
@@ -166,7 +167,11 @@ const nitrogenGrazingTerm = (meaning: string, sign: "positive" | "negative", uni
           z
             .object({
               id: z.string().describe("Identifier of the grazing (`l_id_grazing`)."),
-              value: z.number().describe(`Contribution of this grazing (${unit}).`),
+              value: z
+                .number()
+                .describe(
+                  `Contribution of this grazing (${unit}), with more decimals than the total so that a short grazing does not show as 0.`,
+                ),
             })
             .describe("The contribution of one grazing."),
         )
@@ -177,7 +182,7 @@ const nitrogenGrazingTerm = (meaning: string, sign: "positive" | "negative", uni
       `${meaning}, calculated per grazing day from the herd's animal category and the hours on pasture. Omitted in results calculated before grazing was part of the balance.`,
     )
 
-/** A weighted farm average of a grazing term; optional like {@link nitrogenGrazingTerm}. */
+/** A weighted farm average of a grazing term; optional like {@link grazingTerm}. */
 const farmGrazingTerm = (meaning: string, sign: "positive" | "negative", unit = "kg N/ha") =>
   z
     .number()
@@ -218,7 +223,7 @@ const NitrogenSupplyFieldSchema = z.object({
   mineralisation: z
     .object({ total: nitrogenTotal("Nitrogen released by mineralisation of soil organic matter") })
     .describe("Nitrogen released by mineralisation of soil organic matter."),
-  grazing: nitrogenGrazingTerm(
+  grazing: grazingTerm(
     "Nitrogen excreted in urine and dung by grazing animals on the field; with `effective_nitrogen=true` multiplied by the N working coefficient of pasture manure (0.15 for all animal categories)",
     "positive",
   ),
@@ -240,7 +245,7 @@ const NitrogenRemovalFieldSchema = z.object({
         .describe("Nitrogen removed with crop residues per cultivation."),
     })
     .describe("Nitrogen removed with crop residues taken off the field."),
-  grazing: nitrogenGrazingTerm(
+  grazing: grazingTerm(
     "Nitrogen removed with the fresh grass eaten by grazing animals, at the N content of fresh grass of the KringloopWijzer (34.08 g N per kg DM)",
     "negative",
   ),
@@ -263,7 +268,7 @@ const NitrogenEmissionAmmoniaSchema = z.object({
         .describe("Ammonia emission from crop residues per cultivation."),
     })
     .describe("Ammonia emission from crop residues left on the field."),
-  grazing: nitrogenGrazingTerm(
+  grazing: grazingTerm(
     "Ammonia emission from urine and dung of grazing animals on the field",
     "negative",
   ),
@@ -312,7 +317,7 @@ const NitrogenEmissionNitrousOxideFieldSchema = z.object({
       ),
     })
     .describe("Direct N2O emission from the mineralisation of organic soils."),
-  grazing: nitrogenGrazingTerm(
+  grazing: grazingTerm(
     "Direct N2O emission from the nitrogen excreted by grazing animals on the field",
     "negative",
     "kg N/ha, as N2O-N",
@@ -342,10 +347,10 @@ const BalanceErrorMessageSchema = z
   .describe("Reason the balance could not be calculated for this field. Omitted on success.")
 
 /**
- * What the grazing terms of a field were calculated without. Optional, so that results calculated
- * before grazing was included still match.
+ * What the grazing terms of a field were calculated without (nitrogen and organic matter balance).
+ * Optional, so that results calculated before grazing was included still match.
  */
-const NitrogenGrazingInfoSchema = z
+const GrazingInfoSchema = z
   .object({
     incompleteRecords: z
       .array(
@@ -409,7 +414,7 @@ export const NitrogenBalanceFieldResultSchema = z
           .number()
           .optional()
           .describe("Target nitrogen balance in kg N/ha. Omitted when `effective_nitrogen=true`."),
-        grazing: NitrogenGrazingInfoSchema,
+        grazing: GrazingInfoSchema,
       })
       .optional()
       .describe("Nitrogen balance of the field. Omitted when the calculation failed."),
@@ -596,6 +601,11 @@ export const OrganicMatterBalanceFieldResultSchema = z
             residues: organicMatterCultivationsGroup(
               "Effective organic matter supplied by crop residues left on the field",
             ),
+            grazing: grazingTerm(
+              "Effective organic matter supplied by the dung of grazing animals on the field",
+              "positive",
+              "kg EOM/ha",
+            ),
           })
           .describe("Effective organic matter supplied to the field."),
         degradation: z
@@ -607,6 +617,7 @@ export const OrganicMatterBalanceFieldResultSchema = z
               ),
           })
           .describe("Degradation of soil organic matter."),
+        grazing: GrazingInfoSchema,
       })
       .optional()
       .describe("Organic matter balance of the field. Omitted when the calculation failed."),

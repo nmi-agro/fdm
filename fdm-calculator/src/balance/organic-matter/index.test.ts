@@ -70,6 +70,7 @@ describe("Organic Matter Balance Calculation", () => {
     it("should calculate balance as supply - degradation", () => {
       vi.spyOn(supply, "calculateOrganicMatterSupply").mockReturnValue({
         total: new Decimal(500),
+        grazing: { total: new Decimal(0), grazings: [] },
       } as any)
       vi.spyOn(degradation, "calculateOrganicMatterDegradation").mockReturnValue({
         total: new Decimal(-200),
@@ -96,6 +97,105 @@ describe("Organic Matter Balance Calculation", () => {
         expect.anything(),
         expect.anything(),
       )
+    })
+
+    describe("grazing", () => {
+      const grazedFieldInput = {
+        field: mockField,
+        cultivations: [{ b_lu: "grass1", b_lu_catalogue: "nl_265" }] as FieldInput["cultivations"],
+        fertilizerApplications: mockFertilizerApplications,
+        currentSoilData: mockCurrentSoilData,
+        grazing: {
+          grazings: [
+            {
+              l_id_grazing: "grazing1",
+              l_id_herd: "herd1",
+              b_id: "field1",
+              l_grazing_start: new Date("2023-05-01"),
+              l_grazing_end: new Date("2023-05-10"),
+              l_grazing_hours: 8,
+              l_grazing_area_grazed: null,
+            },
+          ],
+          herds: [
+            {
+              l_id_herd: "herd1",
+              l_id_category: "rvo_100",
+              animalCounts: [{ start: new Date("2023-01-01"), end: null, count: 50 }],
+            },
+          ],
+        },
+      }
+      const calculate = (field: Partial<FieldInput["field"]> = {}) => {
+        vi.spyOn(supply, "calculateOrganicMatterSupply").mockReturnValue({
+          total: new Decimal(500),
+          // Two grazings below 1 kg EOM per ha keep a decimal
+          grazing: {
+            total: new Decimal(0.6),
+            grazings: [
+              { id: "grazing1", value: new Decimal(0.26) },
+              { id: "grazing2", value: new Decimal(0.34) },
+            ],
+          },
+        } as any)
+        vi.spyOn(degradation, "calculateOrganicMatterDegradation").mockReturnValue({
+          total: new Decimal(-200),
+        })
+        const result = calculateOrganicMatterBalanceField({
+          fieldInput: { ...grazedFieldInput, field: { ...mockField, ...field } },
+          fertilizerDetails: [],
+          cultivationDetails: [
+            {
+              b_lu_catalogue: "nl_265",
+              b_lu_croprotation: "grass",
+              b_lu_eom: 3975,
+              b_lu_eom_residue: 0,
+            },
+          ],
+          timeFrame,
+        })
+        const grazingActivity =
+          vi.mocked(supply.calculateOrganicMatterSupply).mock.lastCall?.[5] ?? []
+        const nExcreted = grazingActivity.reduce((sum, item) => sum + item.nExcreted.toNumber(), 0)
+        return { result, grazingActivity, nExcreted }
+      }
+
+      it("should pass the grazing activity and report what it was calculated without", () => {
+        const { result, grazingActivity, nExcreted } = calculate()
+        expect(nExcreted).toBeGreaterThan(0)
+        expect(grazingActivity.map((a) => a.l_id_grazing)).toEqual(["grazing1"])
+        // The total is a whole number, the contribution per grazing keeps a decimal
+        expect(result.supply.grazing).toEqual({
+          total: 1,
+          grazings: [
+            { id: "grazing1", value: 0.3 },
+            { id: "grazing2", value: 0.3 },
+          ],
+        })
+        expect(result.grazing).toEqual({
+          incompleteRecords: [],
+          grassCheckWarnings: [],
+          defaultsUsed: { years: [2025] },
+        })
+      })
+
+      it("should only count the grazing days within the period of the field", () => {
+        const full = calculate().nExcreted
+        // The field ends during the grazing (1-10 May)
+        const endsDuring = calculate({ b_end: new Date("2023-05-05") }).nExcreted
+        expect(endsDuring).toBeGreaterThan(0)
+        expect(endsDuring).toBeLessThan(full)
+        // A field that ended before the timeframe has no grazing days and no grazing information
+        const endedBefore = calculate({ b_end: new Date("2022-12-31") })
+        expect(endedBefore.grazingActivity).toEqual([])
+        expect(endedBefore.result.grazing).toBeUndefined()
+        // A field that ends on the first day of the timeframe has that day
+        expect(calculate({ b_end: timeFrame.start }).result.grazing).toBeDefined()
+        // A field that starts later on the last (Dutch) day of the timeframe still has that day
+        expect(
+          calculate({ b_start: new Date("2023-12-31T10:00:00Z") }).result.grazing,
+        ).toBeDefined()
+      })
     })
 
     it("should return zero balance for buffer strips", () => {

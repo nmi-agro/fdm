@@ -6,7 +6,7 @@ order: 3
 inApp:
   - Balans
   - Fosfaat
-lastReviewed: 2026-11-24
+lastReviewed: 2026-12-01
 routes: []
 watch:
   - fdm-calculator/src/balance/phosphate/**
@@ -45,8 +45,10 @@ Naast de balans schat {{appName}} de uitspoeling van fosfaat. Die wordt niet van
 | Kunstmest, dierlijke mest, compost, overige meststoffen | Je bemestingen: hoeveelheid × fosfaatgehalte van de meststof                       |
 | Mineralisatie                                           | De afbraak van organische stof in de bodem, of de afbraak van veen (zie hieronder) |
 | Depositie                                               | Een vaste waarde van 0,7 kg P₂O₅ per ha per jaar                                   |
+| Mest bij beweiding                                      | Mest die tijdens het weiden op het land komt, met kengetallen per diercategorie    |
 | Afvoer via oogst                                        | Opbrengst × fosfaatgehalte van het geoogste product                                |
 | Afvoer via gewasresten                                  | Alleen als je de gewasresten van het perceel afvoert                               |
+| Grasopname bij beweiding                                | Gras dat de dieren eten × fosfaatgehalte van het gras                              |
 
 Voor de fosfaattoestand gebruikt {{appName}} uit je bodemanalyse P-AL, P-CaCl₂, P-ox, Fe-ox en Al-ox of de fosfaatverzadigingsgraad, het bodemtype, de grondwatertrap, organische stof, de dichtheid en de bemonsteringsdiepte. Heeft een perceel geen bodemanalyse met P-ox, Fe-ox en Al-ox, dan gebruikt {{appName}} de schatting van NMI BodemSchat voor die locatie. Een gemeten waarde gaat altijd voor. Meer hierover lees je in [Bodemanalyse](/manual/background/bodemanalyse).
 
@@ -65,11 +67,15 @@ Op veen onderschat de organische-stofbalans de afbraak sterk. Daar rekent {{appN
 
 Ontbreekt het organischestofgehalte, dan is de mineralisatie 0 en meldt de app dat. De depositie is een jaarwaarde die naar rato van het aantal dagen in de periode meetelt.
 
+Weiden er dieren op het perceel, dan telt het fosfaat in de mest die ze daar laten vallen mee als aanvoer. {{appName}} rekent per weidedag met het aantal dieren in de koppel, de uren buiten en een kengetal voor de uitscheiding per uur weiden per diercategorie. Dat zijn dezelfde kengetallen als in de [stikstofbalans](/manual/background/stikstofbalans). Weidedagen die nog moeten komen tellen mee, net als geplande bemestingen.
+
 ### Afvoer {#afvoer}
 
 De afvoer via de oogst is opbrengst × fosfaatgehalte van het product. Heb je bij een oogst zelf een opbrengst of fosfaatgehalte ingevuld, dan gebruikt {{appName}} die. Anders gebruikt de app standaardwaarden voor het gewas. Staat er een gewas op het perceel zonder geregistreerde oogst, dan is de afvoer in het gekozen jaar 0 en vraagt de app je de oogst toe te voegen.
 
 Gewasresten tellen alleen als afvoer mee als je hebt aangegeven dat je ze afvoert. De hoeveelheid gewasrest wordt dan geschat uit de opbrengst en de oogstindex van het gewas.
+
+Het gras dat dieren tijdens het weiden eten, telt als afvoer: opgenomen gras (kengetal per uur weiden) × fosfaatgehalte van het gras. Voor het fosfaatgehalte van het gras gebruikt {{appName}} de waarde van vers weidegras uit de KringloopWijzer: 10,1 g fosfaat per kg droge stof. Ook op een dag waarop je een maaisnede van hetzelfde grasland registreert, telt de opname mee: de dieren eten die dag ook gras, en de maaisnede is een aparte afvoer.
 
 ### Uitspoeling {#uitspoeling}
 
@@ -90,9 +96,9 @@ De grondwaterfactor is 2 bij een hoge grondwaterstand (gemiddeld hoogste grondwa
 
 Eén jaar zegt weinig over de bodem: in het ene jaar bemest je meer, in het andere minder, en gewassen wisselen elkaar af. Voor de verwachting gebruikt {{appName}} daarom de gemiddelde balans over het gekozen jaar en de vier jaren ervoor.
 
-- Een eerder jaar telt alleen mee als er bemesting of een oogst is geregistreerd.
+- Een eerder jaar telt alleen mee als er bemesting, een oogst of een beweiding is geregistreerd die meetelt in de balans. Een beweiding telt niet mee zonder uren buiten, op een perceel zonder grasland of van een diercategorie zonder kengetallen.
 - Staat er voor een eerder jaar geen gewas in {{appName}}, dan wordt het gewas uit het BRP gebruikt, en als dat er ook niet is het hoofdgewas van het gekozen jaar.
-- Heeft een gewas in een eerder jaar geen geregistreerde oogst, dan rekent {{appName}} met de standaardopbrengst en het standaardfosfaatgehalte van het gewas.
+- Heeft een gewas in een eerder jaar geen geregistreerde oogst, dan rekent {{appName}} met de standaardopbrengst en het standaardfosfaatgehalte van het gewas. Bij grasland geldt die standaardopbrengst voor het hele jaar, dus telt het gras dat dieren dat jaar aten niet nog eens mee; de mest uit beweiding wel.
 - De bemesting wordt gemiddeld over de jaren met geregistreerde bemestingen. Het gekozen jaar telt altijd mee.
 - Ontbreken voor eerdere jaren de gewassen of de bemesting, dan is de gemiddelde balans alleen indicatief. De app zegt dat erbij.
 - Telt geen enkel eerder jaar mee, dan gebruikt {{appName}} alleen de balans van het gekozen jaar.
@@ -141,7 +147,7 @@ Met de gemiddelde balans schat {{appName}} hoe P-AL en de fosfaatverzadiging ver
 - P-AL verandert met die balans gedeeld door een buffer: de hoeveelheid fosfaat die nodig is om P-AL met 1 te veranderen in de laag van 0 tot 25 cm. Die is 65 kg P₂O₅ per ha op zand en dalgrond, 50 op klei, moerige klei en löss en 45 op veen, met een bandbreedte. De buffer wordt omgerekend naar de bemonsteringsdiepte.
 - De fosfaatverzadiging verandert met dezelfde balans, omgerekend via de dichtheid van de grond, de bemonsteringsdiepte en de bindingscapaciteit.
 
-De bemonsteringsdiepte komt uit de meest recente bodemanalyse met een fosfaatwaarde, anders 10 cm op grasland en 25 cm op bouwland. Ontbreekt de dichtheid, dan gebruikt {{appName}} een standaardwaarde voor het bodemtype.
+De bemonsteringsdiepte komt uit de meest recente bodemanalyse met een fosfaatwaarde, anders 10 cm op grasland en 25 cm op bouwland. Een perceel is grasland als de hoofdteelt van het jaar grasland is, net als bij de fosfaatgebruiksnorm. Ontbreekt de dichtheid, dan gebruikt {{appName}} een standaardwaarde voor het bodemtype.
 
 ## Het oordeel {#oordeel}
 
@@ -164,7 +170,7 @@ Op de bedrijfspagina zie je hoeveel hectare elk oordeel heeft. In een organisati
 
 - De fosfaatbalans is experimenteel. De parameters voor mineralisatie, uitspoeling, buffer en vastlegging zijn eerste schattingen en worden nog verbeterd.
 - De uitspoeling wordt geschat uit het overschot. Bij fosfaat hangen verliezen eigenlijk af van de concentratie fosfaat in het bodemvocht en de waterstroom naar sloot en drains, en ze treden ook op bij een tekort. Dat wordt nog niet berekend, net als afspoeling en erosie.
-- Mest die tijdens het weiden op het land komt, telt (nog) niet mee. Alleen ingevoerde bemestingen tellen.
+- Beweiding telt mee met kengetallen van de KringloopWijzer per diercategorie (melkvee: landelijke kengetallen van het CBS): het fosfaat in de mest die tijdens het weiden op het land komt en in het gras dat de dieren eten. De werkelijke opname en uitscheiding op je bedrijf kunnen daarvan afwijken. Diercategorieën zonder kengetallen, zoals herten en witvleeskalveren, tellen niet mee.
 - Opbrengsten en fosfaatgehalten variëren. De balans van één perceel is daardoor al gauw 15 tot 25 kg P₂O₅ per ha onzeker.
 - De verwachting voor de bodem gaat ervan uit dat de gemiddelde balans elk jaar gelijk blijft.
 - De balans is een hulpmiddel voor je eigen bedrijfsvoering, geen wettelijke verantwoording. Voor de fosfaatgebruiksnorm, zie [Gebruiksruimte](/manual/background/gebruiksruimte).

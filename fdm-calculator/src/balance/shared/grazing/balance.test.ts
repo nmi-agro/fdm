@@ -76,6 +76,39 @@ describe("calculateGrazingActivityOfField", () => {
     ).toBeNull()
   })
 
+  it("counts the grazing only on the days the field exists", () => {
+    const fieldEnd = new Date("2025-05-05T00:00:00+02:00")
+    const open = {
+      ...grazing,
+      grazings: [{ ...grazing.grazings[0], l_grazing_end: null }],
+    }
+    const onEndedField = calculateGrazingActivityOfField(
+      { field: { b_id: "field-a", b_area: 1, b_end: fieldEnd }, grazing: open },
+      timeFrame,
+    )
+    const endingWithField = calculateGrazingActivityOfField(
+      {
+        field: { b_id: "field-a", b_area: 1 },
+        grazing: { ...grazing, grazings: [{ ...grazing.grazings[0], l_grazing_end: fieldEnd }] },
+      },
+      timeFrame,
+    )
+    expect(onEndedField?.activity[0].nExcreted.toNumber()).toBeGreaterThan(0)
+    expect(onEndedField?.activity).toEqual(endingWithField?.activity)
+  })
+
+  it("returns null for a field that starts after the timeframe", () => {
+    expect(
+      calculateGrazingActivityOfField(
+        {
+          field: { b_id: "field-a", b_area: 1, b_start: new Date("2026-03-01T00:00:00+01:00") },
+          grazing,
+        },
+        timeFrame,
+      ),
+    ).toBeNull()
+  })
+
   it("calculates the activity, and reports it", () => {
     const result = calculateGrazingActivityOfField(
       { field: { b_id: "field-a", b_area: 1 }, grazing },

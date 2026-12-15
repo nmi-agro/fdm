@@ -20,7 +20,13 @@ import Decimal from "decimal.js"
 import type { FieldInput, NitrogenBalanceInput } from "./types"
 import { getFdmPublicDataUrl } from "../../shared/public-data-url"
 import { handleInputCollectionError } from "../shared/errors"
-import { collectGrazingInputForFarm, selectGrazingInputForField } from "../shared/grazing/input"
+import {
+  collectGrazingInputForFarm,
+  type FarmGrazingInput,
+  type GrazingInputOptions,
+  grazingFrame,
+  selectGrazingInputForField,
+} from "../shared/grazing/input"
 import { calculateAllFieldsNitrogenSupplyByDeposition } from "./supply/deposition"
 
 type FieldInputWithoutDeposition = Omit<FieldInput, "depositionSupply">
@@ -46,6 +52,7 @@ type FieldInputWithoutDeposition = Omit<FieldInput, "depositionSupply">
  * @param b_id_farm - The ID of the farm for which to collect the nitrogen balance input.
  * @param timeframe - The timeframe for which to collect the data.
  * @param b_id - Optional. If provided, the data collection will be limited to this specific field ID. Otherwise, data for all fields in the farm will be collected.
+ * @param sharedGrazing - Optional grazing input collected by `collectGrazingInputForBalances`; without it, the grazing input is collected here.
  * @returns A promise that resolves with an array of `FieldInput` objects containing only the field-specific input data.
  * @throws {Error} - Throws an error if data collection or processing fails.
  *
@@ -57,6 +64,7 @@ async function collectInputForNitrogenBalanceForFarm(
   b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
   timeframe: Timeframe,
   b_id?: fdmSchema.fieldsTypeSelect["b_id"],
+  sharedGrazing?: FarmGrazingInput,
 ): Promise<FieldInput[]> {
   try {
     // Step 1: Fetch all DB data in a single transaction
@@ -102,8 +110,10 @@ async function collectInputForNitrogenBalanceForFarm(
         )
 
         const grazing = selectGrazingInputForField(
-          await collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe, field.b_id),
+          sharedGrazing ??
+            (await collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe, field.b_id)),
           field.b_id,
+          grazingFrame(timeframe),
         )
 
         return {
@@ -128,7 +138,7 @@ async function collectInputForNitrogenBalanceForFarm(
           getCurrentSoilDataForFarm(tx, principal_id, b_id_farm, timeframe),
           getFertilizerApplicationsForFarm(tx, principal_id, b_id_farm, timeframe),
           getHarvestsForFarm(tx, principal_id, b_id_farm, timeframe),
-          collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe),
+          sharedGrazing ?? collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe),
         ])
 
       return {
@@ -136,7 +146,11 @@ async function collectInputForNitrogenBalanceForFarm(
         fieldData: farmFields.map((field) => {
           const cultivations = cultivationsByField.get(field.b_id) ?? []
           const harvests = cultivations.flatMap((c) => harvestsByField.get(c.b_lu) ?? [])
-          const grazing = selectGrazingInputForField(farmGrazing, field.b_id)
+          const grazing = selectGrazingInputForField(
+            farmGrazing,
+            field.b_id,
+            grazingFrame(timeframe),
+          )
           return {
             field,
             cultivations,
@@ -291,6 +305,8 @@ export async function collectInputForNitrogenBalanceForFarms(
  * @param b_id_farm - The ID of the farm for which to collect the nitrogen balance input.
  * @param timeframe - The timeframe for which to collect the data.
  * @param b_id - Optional. If provided, the data collection will be limited to this specific field ID. Otherwise, data for all fields in the farm will be collected.
+ * @param options - `grazing`: the grazing input from `collectGrazingInputForBalances`, when the
+ *   request also calculates another balance; without it, the grazing input is collected here.
  * @returns A promise that resolves with a `NitrogenBalanceInput` object containing all the necessary data.
  * @throws {Error} - Throws an error if data collection or processing fails.
  *
@@ -302,6 +318,7 @@ export async function collectInputForNitrogenBalance(
   b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
   timeframe: Timeframe,
   b_id?: fdmSchema.fieldsTypeSelect["b_id"],
+  options: GrazingInputOptions = {},
 ): Promise<NitrogenBalanceInput> {
   try {
     return await fdm.transaction(async (tx) => {
@@ -316,6 +333,7 @@ export async function collectInputForNitrogenBalance(
         b_id_farm,
         timeframe,
         b_id,
+        options.grazing,
       )
       return {
         b_id_farm,

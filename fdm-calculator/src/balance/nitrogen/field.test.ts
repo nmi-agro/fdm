@@ -300,6 +300,30 @@ describe("calculateNitrogenBalanceField with grazing", () => {
     expect(result).not.toHaveProperty("grazing")
   })
 
+  it("counts the grazing on a field that starts later on the last Dutch day of the timeframe", () => {
+    // The timeframe ends at midnight UTC on 31 December; the field starts at 10:00 that day
+    const result = calculateNitrogenBalanceField({
+      ...withGrazing,
+      fieldInput: {
+        ...withGrazing.fieldInput,
+        field: { ...withGrazing.fieldInput.field, b_start: new Date("2025-12-31T10:00:00Z") },
+        grazing: {
+          ...grazingInput,
+          grazings: [
+            {
+              ...grazingInput.grazings[0],
+              l_grazing_start: new Date("2025-12-31"),
+              l_grazing_end: null,
+            },
+          ],
+        },
+      },
+    })
+    // One grazing day of 50 cows × 8 hours
+    expect(result.supply.grazing.total).toBe(Math.round((50 * 8 * rates.nExcretionG) / 1000))
+    expect(result.supply.grazing.total).toBeGreaterThan(0)
+  })
+
   it("gives zero grazing terms on a buffer strip", () => {
     const result = calculateNitrogenBalanceField({
       ...withGrazing,

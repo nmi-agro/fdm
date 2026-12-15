@@ -117,5 +117,7 @@ export type {
   GrazingActivity,
   GrazingActivityInput,
   GrazingActivityResult,
+  GrazingBalanceInfo,
+  GrazingBalanceTermNumeric,
 } from "./balance/shared/grazing/index"
 export * from "./livestock-units/index"
