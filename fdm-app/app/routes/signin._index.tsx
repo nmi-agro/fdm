@@ -7,7 +7,7 @@ import type {
 import { MotionConfig } from "framer-motion"
 import { useEffect } from "react"
 import { redirect, useSearchParams } from "react-router"
-import { dataWithError, redirectWithSuccess } from "remix-toast"
+import { dataWithError, redirectWithInfo, redirectWithSuccess } from "remix-toast"
 import {
   LandingAbout,
   LandingCallToAction,
@@ -32,6 +32,7 @@ import { isInactiveRecipientError } from "~/lib/email.server"
 import { handleActionError, handleLoaderError } from "~/lib/error"
 import { magicLinkCookie } from "~/lib/magic-link-cookie.server"
 import { normalizeOrigin } from "~/lib/manual/seo"
+import { sendSignInEmail } from "~/lib/sign-in-emails.server"
 import { getSafeRedirect } from "~/lib/url-utils"
 import { extractFormValuesFromRequest } from "../lib/form"
 
@@ -195,14 +196,8 @@ export async function action({ request, url }: ActionFunctionArgs) {
   }
 
   try {
-    // This will trigger the sendMagicLink hook in fdm-core, which sends the email
-    await auth.api.signInMagicLink({
-      body: {
-        email: email,
-        callbackURL: safeRedirectTo,
-      },
-      headers: request.headers,
-    })
+    // Sends nothing when a code went to this address moments ago: that code stays valid
+    const { sent } = await sendSignInEmail(email, safeRedirectTo, request.headers)
 
     // Preserve redirectTo/callbackURL in the URL, but keep the plaintext
     // email out of it (query params leak into server logs, browser history,
@@ -211,12 +206,15 @@ export async function action({ request, url }: ActionFunctionArgs) {
     const nextUrl = new URL("/signin/check-your-email", "http://localhost")
     nextUrl.searchParams.set("redirectTo", safeRedirectTo)
     const redirectUrl = `${nextUrl.pathname}${nextUrl.search}`
+    const init = { headers: { "Set-Cookie": await magicLinkCookie.serialize(email) } }
 
-    return redirectWithSuccess(redirectUrl, `Een aanmeldcode is verstuurd naar ${email}.`, {
-      headers: {
-        "Set-Cookie": await magicLinkCookie.serialize(email),
-      },
-    })
+    return sent
+      ? redirectWithSuccess(redirectUrl, `Een aanmeldcode is verstuurd naar ${email}.`, init)
+      : redirectWithInfo(
+          redirectUrl,
+          `Er is net al een aanmeldcode naar ${email} verstuurd. Die code blijft geldig; kijk ook in je spammap.`,
+          init,
+        )
   } catch (error) {
     if (isInactiveRecipientError(error)) {
       console.error(`Attempted to send magic link to inactive email: ${email}`)
