@@ -3,6 +3,7 @@ import type { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useEffect, useRef, useState } from "react"
 import {
+  data,
   Form,
   NavLink,
   redirect,
@@ -24,6 +25,7 @@ import { auth } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
 import { magicLinkCookie } from "~/lib/magic-link-cookie.server"
+import { sendSignInEmail } from "~/lib/sign-in-emails.server"
 import { modifySearchParams, getSafeRedirect } from "~/lib/url-utils"
 import { maskEmail } from "~/lib/utils"
 
@@ -57,8 +59,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 }
 
-const RESEND_COOLDOWN_SECONDS = 30
-
 export default function SignIn() {
   const [searchParams] = useSearchParams()
   const redirectTo = searchParams.get("redirectTo") || "/farm"
@@ -79,11 +79,11 @@ export default function SignIn() {
   const pendingCodeRef = useRef<string | null>(null)
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Resets to a fresh cooldown whenever a new resend completes (keyed on the
-  // fetcher's data identity); the interval below then owns counting it down.
+  // After every resend the server says how long to wait (keyed on the fetcher's data
+  // identity); the interval below then owns counting it down. A failed resend has no wait.
   const [resendCooldown, setResendCooldown] = useKeyedState<typeof resendFetcher.data, number>(
     resendFetcher.data,
-    (data) => (data && "success" in data ? RESEND_COOLDOWN_SECONDS : 0),
+    (data) => data?.wait ?? 0,
   )
 
   // Clean-up when the component unmounts
@@ -240,6 +240,11 @@ export default function SignIn() {
                   Nieuwe code verstuurd.
                 </p>
               )}
+              {resendFetcher.data && "throttled" in resendFetcher.data && (
+                <p className="text-xs" role="status">
+                  Er is net al een code verstuurd. Kijk ook in je spammap.
+                </p>
+              )}
             </resendFetcher.Form>
           )}
           <NavLink
@@ -275,14 +280,15 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 
   try {
-    await auth.api.signInMagicLink({
-      body: { email, callbackURL: safeRedirectTo },
-      headers: request.headers,
-    })
+    const { sent, wait } = await sendSignInEmail(email, safeRedirectTo, request.headers)
+    if (!sent) {
+      // A code went to this address moments ago (for example from another tab): it stays valid
+      return { throttled: true as const, wait }
+    }
     // Refresh the cookie's expiry so repeated resends keep working within
     // the flow, without extending the window indefinitely on its own.
-    return Response.json(
-      { success: true },
+    return data(
+      { success: true as const, wait },
       { headers: { "Set-Cookie": await magicLinkCookie.serialize(email) } },
     )
   } catch (error) {
