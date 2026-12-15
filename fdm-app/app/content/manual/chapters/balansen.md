@@ -3,7 +3,7 @@ title: Balansen
 description: Bekijk de stikstof-, organische-stof- en fosfaatbalans van je bedrijf en per perceel, en zie welke gegevens ervoor nodig zijn.
 section: Resultaten
 order: 1
-updated: 2026-11-24
+updated: 2026-12-01
 inApp:
   - Balans
   - Stikstof
@@ -39,15 +39,17 @@ De stikstofbalans zet de aanvoer af tegen de afvoer en de emissie, in kg N per h
 
 ![De stikstofbalans van een bedrijf, met aanvoer, afvoer en emissie](screenshot:balans-stikstof)
 
-| Post    | Wat valt eronder?                                                                                                                                      |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Aanvoer | Kunstmest, dierlijke mest, compost, overige meststoffen, binding door vlinderbloemigen (fixatie), depositie uit de lucht en mineralisatie uit de bodem |
-| Afvoer  | Wat je oogst en wat je aan gewasresten afvoert                                                                                                         |
-| Emissie | Ammoniakemissie uit mest en gewasresten, lachgasemissie en nitraatuitspoeling. De nitraatuitspoeling telt niet mee in de balans                        |
+| Post    | Wat valt eronder?                                                                                                                                                          |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aanvoer | Kunstmest, dierlijke mest, compost, overige meststoffen, mest bij beweiding, binding door vlinderbloemigen (fixatie), depositie uit de lucht en mineralisatie uit de bodem |
+| Afvoer  | Wat je oogst, wat je aan gewasresten afvoert en de grasopname bij beweiding                                                                                                |
+| Emissie | Ammoniakemissie uit mest, beweiding en gewasresten, lachgasemissie en nitraatuitspoeling. De nitraatuitspoeling telt niet mee in de balans                                 |
 
 Bovenaan zie je het overschot naast een doel. Dat doel hangt af van je landgebruik (grasland of bouwland), je grondsoort en je grondwatertrap. Ligt je overschot onder het doel, dan zit je goed. Ligt het erboven, dan is er een risico op verliezen naar het milieu. Daarnaast toont {{appName}} de **Nitraatuitspoeling** en de **Lachgasemissie** in kg N per hectare, bij lachgas met het CO₂-equivalent eronder. Beide tellen mee in de totale emissie. De lachgasemissie telt ook mee in de balans, de nitraatuitspoeling niet: die wordt uit het overschot berekend.
 
-Onder **Percelen** zie je per perceel de balans tegenover het doel, zodat je snel ziet welke percelen eruit springen. Op de pagina van een perceel klap je onder **Posten** elke post open, tot op de afzonderlijke bemesting of oogst. Zo zie je precies waar een overschot vandaan komt.
+Onder **Percelen** zie je per perceel de balans tegenover het doel, zodat je snel ziet welke percelen eruit springen. Op de pagina van een perceel klap je onder **Posten** elke post open, tot op de afzonderlijke bemesting, oogst of beweiding. Zo zie je precies waar een overschot vandaan komt.
+
+Is een perceel beweid, dan staat in de grafiek een extra kleur voor beweiding: bij de aanvoer de mest bij beweiding (de mest die de dieren tijdens het weiden op het land laten vallen), bij de afvoer de grasopname bij beweiding (het gras dat ze eten) en bij de emissie de ammoniak uit die mest. Per beweiding zie je de periode. Beweidingen die nog moeten komen tellen mee, net als geplande bemestingen. Het lachgas uit beweiding zit in de lachgasemissie.
 
 Hoe de posten en het doel worden bepaald, lees je in [Stikstofbalans](/manual/background/stikstofbalans).
 

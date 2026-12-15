@@ -20,6 +20,7 @@ import Decimal from "decimal.js"
 import type { FieldInput, NitrogenBalanceInput } from "./types"
 import { getFdmPublicDataUrl } from "../../shared/public-data-url"
 import { handleInputCollectionError } from "../shared/errors"
+import { collectGrazingInputForFarm, selectGrazingInputForField } from "../shared/grazing/input"
 import { calculateAllFieldsNitrogenSupplyByDeposition } from "./supply/deposition"
 
 type FieldInputWithoutDeposition = Omit<FieldInput, "depositionSupply">
@@ -36,6 +37,9 @@ type FieldInputWithoutDeposition = Omit<FieldInput, "depositionSupply">
  *
  * Soil data is not limited to the timeframe: for each soil parameter the most recent value sampled
  * up to `timeframe.end` is used, also when it was sampled before `timeframe.start`.
+ *
+ * The grazings of the farm that overlap the timeframe are collected with their herds and number of
+ * animals over time, and added as `grazing` to the input of each field that was grazed.
  *
  * @param fdm - The FDM instance for database interaction.
  * @param principal_id - The ID of the principal (user or service) initiating the data collection.
@@ -97,6 +101,11 @@ async function collectInputForNitrogenBalanceForFarm(
           timeframe,
         )
 
+        const grazing = selectGrazingInputForField(
+          await collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe, field.b_id),
+          field.b_id,
+        )
+
         return {
           farmFields,
           fieldData: [
@@ -106,18 +115,20 @@ async function collectInputForNitrogenBalanceForFarm(
               harvests: harvestsFiltered,
               fertilizerApplications,
               currentSoilData,
+              ...(grazing ? { grazing } : {}),
             },
           ],
         }
       }
 
       // Farm-level path: fetch all data per farm in parallel
-      const [cultivationsByField, soilByField, fertAppsByField, harvestsByField] =
+      const [cultivationsByField, soilByField, fertAppsByField, harvestsByField, farmGrazing] =
         await Promise.all([
           getCultivationsForFarm(tx, principal_id, b_id_farm, timeframe),
           getCurrentSoilDataForFarm(tx, principal_id, b_id_farm, timeframe),
           getFertilizerApplicationsForFarm(tx, principal_id, b_id_farm, timeframe),
           getHarvestsForFarm(tx, principal_id, b_id_farm, timeframe),
+          collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe),
         ])
 
       return {
@@ -125,12 +136,14 @@ async function collectInputForNitrogenBalanceForFarm(
         fieldData: farmFields.map((field) => {
           const cultivations = cultivationsByField.get(field.b_id) ?? []
           const harvests = cultivations.flatMap((c) => harvestsByField.get(c.b_lu) ?? [])
+          const grazing = selectGrazingInputForField(farmGrazing, field.b_id)
           return {
             field,
             cultivations,
             harvests,
             fertilizerApplications: fertAppsByField.get(field.b_id) ?? [],
             currentSoilData: soilByField.get(field.b_id) ?? [],
+            ...(grazing ? { grazing } : {}),
           }
         }),
       }

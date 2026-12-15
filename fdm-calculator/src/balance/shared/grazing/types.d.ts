@@ -129,3 +129,28 @@ export interface GrazingActivityResult {
     years: number[]
   }
 }
+
+/**
+ * A grazing term in a balance (kg per ha, with the sign of the balance): the total of the field and
+ * the contribution per grazing (`id` is the grazing).
+ */
+export interface GrazingBalanceTerm {
+  total: Decimal
+  grazings: { id: string; value: Decimal }[]
+}
+
+/** Numeric version of {@link GrazingBalanceTerm}. */
+export interface GrazingBalanceTermNumeric {
+  total: number
+  grazings: { id: string; value: number }[]
+}
+
+/**
+ * What the grazing terms of a field in a balance were calculated without: skipped grazings, missing
+ * data that matters for that balance, grass-check warnings and the defaults used.
+ */
+export interface GrazingBalanceInfo {
+  incompleteRecords: { l_id_grazing: string; reason: GrazingSkipReason }[]
+  grassCheckWarnings: GrazingGrassCheck[]
+  defaultsUsed: { years: number[] }
+}
