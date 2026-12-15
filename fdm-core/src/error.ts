@@ -1,12 +1,11 @@
 import type { Jsonable } from "./error.types"
-import { SCOPE_DENIED } from "./api-key-scope"
 
 /**
  * Converts an unknown error into a structured BaseError, applying a custom message for permission denials.
  *
  * The function first ensures the input is an Error instance using `ensureError`. If the error message exactly matches
- * "Principal does not have permission to perform this action" or the credential scope denial message, that message is
- * kept. The resulting BaseError includes the resolved error as its cause along with any additional context provided.
+ * "Principal does not have permission to perform this action", the message is explicitly set to that value. The resulting
+ * BaseError includes the resolved error as its cause along with any additional context provided.
  *
  * @param err - The error value to convert into an Error instance.
  * @param base - The default error message, which may be overridden for specific permission denial cases.
@@ -18,11 +17,8 @@ export function handleError(err: unknown, base: string, context?: Jsonable) {
 
   // Customize error in case of permission denied
   let message = base
-  if (
-    error.message === "Principal does not have permission to perform this action" ||
-    error.message === SCOPE_DENIED
-  ) {
-    message = error.message
+  if (error.message === "Principal does not have permission to perform this action") {
+    message = "Principal does not have permission to perform this action"
   }
 
   return new BaseError(message, {

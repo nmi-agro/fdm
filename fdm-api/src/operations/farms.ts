@@ -16,8 +16,6 @@ export interface FarmServices extends LimitServices {
   getFarm: typeof core.getFarm
   /** Creates a new farm owned by the authenticated principal. */
   addFarm: typeof core.addFarm
-  /** Records a request that the operation rejected by the key scope, in the audit log. */
-  recordScopeDenial: typeof core.recordScopeDenial
   /** Enables a fertilizer catalogue for the farm. */
   enableFertilizerCatalogue: typeof core.enableFertilizerCatalogue
   /** Enables a cultivation catalogue for the farm. */
@@ -166,25 +164,10 @@ export const createFarm = defineOperation({
   input: CreateFarmBodySchema,
   output: FarmSchema,
   run: async ({ fdm, services, principal }: OperationContext<FarmServices>, body) => {
-    // A new farm is outside the scope of a key restricted to farms or organizations. fdm-core
-    // denies it too; checking here first keeps a denied request from using up the daily quota.
-    // The denial is recorded in the audit log, as fdm-core would have done.
-    const { scope } = principal
-    if (
-      !scope.actions.includes("write") ||
-      scope.farm_ids !== null ||
-      scope.organization_ids !== null
-    ) {
-      await services.recordScopeDenial(fdm, principal.userId, "createFarm", {
-        action: "write",
-        resource: "farm",
-        resource_id: "",
-      })
-      throw new ApiError(
-        403,
-        "insufficient-scope",
-        "The scope of this API key does not permit creating farms.",
-      )
+    // A new farm is outside the scope of a key restricted to some farms. fdm-core denies it too;
+    // checking here first keeps a denied request from using up the daily quota.
+    if (!principal.scope.write || principal.scope.farm_ids !== null) {
+      throw new ApiError(403, "forbidden", "This API key may not create farms.")
     }
     await consumeFarmCreation(fdm, principal.userId)
     const farm = await fdm.transaction(async (tx) => {

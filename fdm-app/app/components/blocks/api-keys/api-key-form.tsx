@@ -1,6 +1,5 @@
 import type { ApiKeyScope } from "@nmi-agro/fdm-core"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { TriangleAlertIcon } from "lucide-react"
 import { type Ref, useId, useMemo } from "react"
 import { Controller, useWatch } from "react-hook-form"
 import { Form, type FetcherWithComponents } from "react-router"
@@ -34,56 +33,91 @@ import {
 import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group"
+import { getScopeSelection, type ScopeKind } from "./api-key-scope-summary"
 
 /** The longest name better-auth accepts for an API key (its default `maximumNameLength`). */
 export const API_KEY_NAME_MAX_LENGTH = 32
 
-/** A farm or organization that a key can be restricted to. */
+/** A farm, farm group or organization that a key can be restricted to. */
 export interface ScopeOption {
   id: string
   name: string
 }
 
 /**
- * The fields of the form, as submitted to the route action. Both selections are kept, so that
- * switching between farms and organizations does not lose what was picked; the action uses the
- * one that matches `resources`.
+ * The fields of the form, as submitted to the route action. All selections are kept, so that
+ * switching between farms, farm groups and organizations does not lose what was picked; the
+ * action uses the one that matches `resources`.
  */
 export const ApiKeyFormSchema = z.object({
   name: z.string().trim().min(1, "Geef de sleutel een naam.").max(API_KEY_NAME_MAX_LENGTH),
   access: z.enum(["read", "read_write"]),
-  resources: z.enum(["all", "farms", "organizations"]),
+  resources: z.enum(["all", "farms", "farm_groups", "organizations"]),
   farm_ids: z.array(z.string().min(1)),
+  farm_group_ids: z.array(z.string().min(1)),
   organization_ids: z.array(z.string().min(1)),
 })
 
-/** The form's own check: a key restricted to farms or organizations needs at least one. */
+/** The field of the form that holds the IDs of each kind. */
+const ID_FIELDS = {
+  farms: "farm_ids",
+  farm_groups: "farm_group_ids",
+  organizations: "organization_ids",
+} as const satisfies Record<ScopeKind, string>
+
+const REQUIRED = {
+  farms: "Kies minstens één bedrijf.",
+  farm_groups: "Kies minstens één bedrijfsgroep.",
+  organizations: "Kies minstens één organisatie.",
+} as const satisfies Record<ScopeKind, string>
+
+const UNAVAILABLE = {
+  farms: ["bedrijf is", "bedrijven zijn"],
+  farm_groups: ["bedrijfsgroep is", "bedrijfsgroepen zijn"],
+  organizations: ["organisatie is", "organisaties zijn"],
+} as const satisfies Record<ScopeKind, readonly [string, string]>
+
+/** The form's own check: a key restricted to farms, farm groups or organizations needs one. */
 const ApiKeyFormInputSchema = ApiKeyFormSchema.superRefine((values, ctx) => {
-  if (values.resources === "farms" && values.farm_ids.length === 0) {
-    ctx.addIssue({ code: "custom", path: ["farm_ids"], message: "Kies minstens één bedrijf." })
-  }
-  if (values.resources === "organizations" && values.organization_ids.length === 0) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["organization_ids"],
-      message: "Kies minstens één organisatie.",
-    })
+  if (values.resources === "all") return
+  const field = ID_FIELDS[values.resources]
+  if (values[field].length === 0) {
+    ctx.addIssue({ code: "custom", path: [field], message: REQUIRED[values.resources] })
   }
 })
 
 export type ApiKeyFormValues = z.infer<typeof ApiKeyFormSchema>
 
+/** The values of an existing key, as the form starts from them. */
+export interface ApiKeyFormInitial extends ApiKeyFormValues {
+  /**
+   * The number of IDs in the key's scope of other kinds than `resources`, which the form cannot
+   * show. A scope set in the app has one kind, so this is normally 0.
+   */
+  otherIds: number
+}
+
 /**
  * Turns the name and scope of an existing key into the values of the form. A key with `write`
  * shows as "Lezen en schrijven", any other key as "Alleen lezen".
  */
-export function scopeToFormValues(name: string, scope: ApiKeyScope): ApiKeyFormValues {
+export function scopeToFormValues(name: string, scope: ApiKeyScope): ApiKeyFormInitial {
+  const selection = getScopeSelection(scope)
+  const farm_ids = scope.resources?.farm_ids ?? []
+  const farm_group_ids = scope.resources?.farm_group_ids ?? []
+  const organization_ids = scope.resources?.organization_ids ?? []
   return {
     name,
-    access: scope.actions.includes("write") ? "read_write" : "read",
-    resources: scope.farm_ids ? "farms" : scope.organization_ids ? "organizations" : "all",
-    farm_ids: scope.farm_ids ?? [],
-    organization_ids: scope.organization_ids ?? [],
+    access: scope.write ? "read_write" : "read",
+    resources: selection?.kind ?? "all",
+    farm_ids,
+    farm_group_ids,
+    organization_ids,
+    otherIds:
+      farm_ids.length +
+      farm_group_ids.length +
+      organization_ids.length -
+      (selection?.ids.length ?? 0),
   }
 }
 
@@ -94,17 +128,17 @@ interface Item {
 
 /**
  * The form in the dialogs that create and edit an API key: its name, what it may do (read, or
- * read and write) and what it may reach (all farms, selected farms or selected organizations).
- * It submits through `fetcher`, with `submitData` (such as the intent) added to the values.
- * With `initial` the form starts from an existing key; with `canShare` it warns that choosing
- * read-only takes away the key's right to share. Farms and organizations of that key that
- * are no longer among the options are left out, and the form says so.
+ * read and write) and what it may reach (all farms, or selected farms, farm groups or
+ * organizations). It submits through `fetcher`, with `submitData` (such as the intent) added to
+ * the values. With `initial` the form starts from an existing key. Farms, farm groups and
+ * organizations of that key that are no longer among the options are left out, and the form
+ * says so.
  */
 export function ApiKeyForm({
   farms,
+  farmGroups,
   organizations,
   initial,
-  canShare = false,
   namePlaceholder,
   submitLabel,
   submittingLabel,
@@ -113,10 +147,9 @@ export function ApiKeyForm({
   onCancel,
 }: {
   farms: ScopeOption[]
+  farmGroups: ScopeOption[]
   organizations: ScopeOption[]
-  initial?: ApiKeyFormValues
-  /** The existing key may also share access, which the form cannot offer for new keys. */
-  canShare?: boolean
+  initial?: ApiKeyFormInitial
   namePlaceholder: string
   submitLabel: string
   submittingLabel: string
@@ -126,9 +159,13 @@ export function ApiKeyForm({
 }) {
   const idPrefix = useId()
   const isSubmitting = fetcher.state !== "idle"
-  // Farms and organizations of the existing key that the user can no longer choose are dropped
-  const farmIds = new Set(farms.map((f) => f.id))
-  const organizationIds = new Set(organizations.map((o) => o.id))
+  // Farms, farm groups and organizations of the existing key that the user can no longer choose
+  // are dropped
+  const optionIds: Record<ScopeKind, Set<string>> = {
+    farms: new Set(farms.map((f) => f.id)),
+    farm_groups: new Set(farmGroups.map((g) => g.id)),
+    organizations: new Set(organizations.map((o) => o.id)),
+  }
   const form = useRemixForm<ApiKeyFormValues>({
     resolver: zodResolver(ApiKeyFormInputSchema),
     fetcher,
@@ -139,37 +176,34 @@ export function ApiKeyForm({
       name: initial?.name ?? "",
       access: initial?.access ?? "read",
       resources: initial?.resources ?? "all",
-      farm_ids: initial?.farm_ids.filter((id) => farmIds.has(id)) ?? [],
-      organization_ids: initial?.organization_ids.filter((id) => organizationIds.has(id)) ?? [],
+      farm_ids: initial?.farm_ids.filter((id) => optionIds.farms.has(id)) ?? [],
+      farm_group_ids: initial?.farm_group_ids.filter((id) => optionIds.farm_groups.has(id)) ?? [],
+      organization_ids:
+        initial?.organization_ids.filter((id) => optionIds.organizations.has(id)) ?? [],
     },
   })
-  const access = useWatch({ control: form.control, name: "access" })
   const resources = useWatch({ control: form.control, name: "resources" })
 
-  // IDs of the existing key that no longer match a farm or organization of the user
+  // IDs of the existing key that no longer match a farm, farm group or organization of the user
   const unavailable =
-    initial?.resources === "farms"
-      ? initial.farm_ids.filter((id) => !farmIds.has(id)).length
-      : initial?.resources === "organizations"
-        ? initial.organization_ids.filter((id) => !organizationIds.has(id)).length
-        : 0
+    !initial || initial.resources === "all"
+      ? 0
+      : initial[ID_FIELDS[initial.resources]].filter(
+          (id) => !optionIds[initial.resources as ScopeKind].has(id),
+        ).length
 
   const farmItems = useMemo(() => farms.map((f) => ({ value: f.id, label: f.name })), [farms])
+  const farmGroupItems = useMemo(
+    () => farmGroups.map((g) => ({ value: g.id, label: g.name })),
+    [farmGroups],
+  )
   const organizationItems = useMemo(
     () => organizations.map((o) => ({ value: o.id, label: o.name })),
     [organizations],
   )
   const unavailableNote =
-    unavailable > 0 && resources === initial?.resources
-      ? `${unavailable} ${
-          resources === "farms"
-            ? unavailable === 1
-              ? "bedrijf is"
-              : "bedrijven zijn"
-            : unavailable === 1
-              ? "organisatie is"
-              : "organisaties zijn"
-        } niet meer beschikbaar en ${unavailable === 1 ? "valt" : "vallen"} weg bij opslaan.`
+    unavailable > 0 && resources !== "all" && resources === initial?.resources
+      ? `${unavailable} ${UNAVAILABLE[resources][unavailable === 1 ? 0 : 1]} niet meer beschikbaar en ${unavailable === 1 ? "valt" : "vallen"} weg bij opslaan.`
       : undefined
 
   return (
@@ -219,16 +253,6 @@ export function ApiKeyForm({
                 </RadioGroup>
               )}
             />
-            {/* Not reversible, so it reads as a warning in full ink rather than as a muted hint */}
-            {canShare && access === "read" && (
-              <p className="text-foreground flex gap-2 text-sm leading-normal">
-                <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                <span>
-                  Deze sleutel mag nu ook toegang tot bedrijven delen. Met Alleen lezen vervalt dat,
-                  en je kunt het daarna niet meer terugzetten.
-                </span>
-              </p>
-            )}
           </FieldSet>
 
           <FieldSet>
@@ -243,7 +267,7 @@ export function ApiKeyForm({
                     field.onChange(value)
                     // After a first attempt, the error follows the selection that is shown
                     if (form.formState.isSubmitted) {
-                      void form.trigger(["farm_ids", "organization_ids"])
+                      void form.trigger(["farm_ids", "farm_group_ids", "organization_ids"])
                     }
                   }}
                 >
@@ -263,6 +287,17 @@ export function ApiKeyForm({
                         : "Alleen de bedrijven die je hieronder kiest."
                     }
                     disabled={farms.length === 0}
+                  />
+                  <ChoiceCard
+                    idPrefix={idPrefix}
+                    value="farm_groups"
+                    title="Geselecteerde bedrijfsgroepen"
+                    description={
+                      farmGroups.length === 0
+                        ? "Je organisaties hebben nog geen bedrijfsgroepen."
+                        : "De bedrijven in deze groepen, ook bedrijven die er later bij komen."
+                    }
+                    disabled={farmGroups.length === 0}
                   />
                   <ChoiceCard
                     idPrefix={idPrefix}
@@ -298,6 +333,26 @@ export function ApiKeyForm({
                 )}
               />
             )}
+            {resources === "farm_groups" && (
+              <Controller
+                key="farm_groups"
+                control={form.control}
+                name="farm_group_ids"
+                render={({ field, fieldState }) => (
+                  <ScopeSelect
+                    id={`${idPrefix}-farm_groups`}
+                    label="Kies bedrijfsgroepen"
+                    description={unavailableNote}
+                    empty="Geen bedrijfsgroepen gevonden."
+                    items={farmGroupItems}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    inputRef={field.ref}
+                    error={fieldState.error?.message ?? null}
+                  />
+                )}
+              />
+            )}
             {resources === "organizations" && (
               <Controller
                 key="organizations"
@@ -307,12 +362,7 @@ export function ApiKeyForm({
                   <ScopeSelect
                     id={`${idPrefix}-organizations`}
                     label="Kies organisaties"
-                    description={[
-                      "De sleutel werkt met de rol van de organisatie, ook als je zelf een hogere rol op een bedrijf hebt.",
-                      unavailableNote,
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
+                    description={unavailableNote}
                     empty="Geen organisaties gevonden."
                     items={organizationItems}
                     value={field.value}
@@ -323,6 +373,13 @@ export function ApiKeyForm({
                 )}
               />
             )}
+            {initial?.otherIds ? (
+              <FieldDescription>
+                Deze sleutel is ook beperkt tot {initial.otherIds} andere bedrijven, bedrijfsgroepen
+                of organisaties, die je hier niet ziet. Die vallen weg als je de toegang of het
+                bereik wijzigt.
+              </FieldDescription>
+            ) : null}
           </FieldSet>
         </FieldGroup>
 

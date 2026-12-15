@@ -211,7 +211,7 @@ async function parseAndAuthorize(
   b_id_organization: string,
   definition: DataRequestDefinition,
 ) {
-  await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES)
+  await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES, "write")
   const parsed = parseDefinition(definition)
   await assertVerified(tx, b_id_organization)
   return parsed
@@ -430,7 +430,7 @@ export async function updateDataRequest(
   try {
     return await fdm.transaction(async (tx: FdmType) => {
       const b_id_organization = await getOrganizationOfRequest(tx, b_id_request)
-      await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES)
+      await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES, "write")
       await lockRequestsOfOrganization(tx, b_id_organization)
       // Locks the row, so an approval by the platform operator waits for this change or the other way around
       const [row] = await tx
@@ -516,7 +516,7 @@ export async function endDataRequest(
   try {
     await fdm.transaction(async (tx: FdmType) => {
       const b_id_organization = await getOrganizationOfRequest(tx, b_id_request)
-      await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES)
+      await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES, "write")
 
       const joined = await tx
         .selectDistinct({ b_id_farm: schema.dataRequestJoining.b_id_farm })
@@ -567,7 +567,7 @@ export async function removeDataRequest(
   try {
     await fdm.transaction(async (tx: FdmType) => {
       const b_id_organization = await getOrganizationOfRequest(tx, b_id_request)
-      await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES)
+      await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES, "write")
 
       const joined = await tx
         .selectDistinct({ b_id_farm: schema.dataRequestJoining.b_id_farm })
@@ -1010,7 +1010,7 @@ export async function leaveDataRequest(
         false,
       )
       if (!byFarm) {
-        await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES)
+        await assertOrganizationMember(tx, principal_id, b_id_organization, ADMIN_ROLES, "write")
       }
       const [participation] = await getParticipations(tx, { b_id_request, b_id_farm })
       if (!participation?.active) {

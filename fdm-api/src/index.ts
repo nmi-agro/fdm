@@ -20,7 +20,6 @@ import {
   getOrganicMatterBalanceForFarms,
 } from "@nmi-agro/fdm-calculator"
 import {
-  recordScopeDenial,
   acceptInvitation,
   addCultivation,
   addDerogation,
@@ -171,8 +170,6 @@ export interface FdmApiServices {
   addFarm: typeof addFarm
   updateFarm: typeof updateFarm
   removeFarm: typeof removeFarm
-  /** Records a request that the API rejected by the key scope before fdm-core saw it. */
-  recordScopeDenial: typeof recordScopeDenial
   // Farm groups
   listFarmGroups: typeof listFarmGroups
   getFarmGroup: typeof getFarmGroup
@@ -335,7 +332,6 @@ export const defaultServices: Omit<FdmApiServices, "getReportBranding"> = {
   addFarm,
   updateFarm,
   removeFarm,
-  recordScopeDenial,
   listFarmGroups,
   getFarmGroup,
   createFarmGroup,

@@ -3,7 +3,7 @@
  * of the REST API, changes are recorded with audit channel `mcp`, and a read-only key can still
  * call read tools.
  */
-import { getAuditContext, SCOPE_DENIED } from "@nmi-agro/fdm-core"
+import { getAuditContext } from "@nmi-agro/fdm-core"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { connect, makeApp, rateLimitCounts } from "./helpers"
 
@@ -121,7 +121,11 @@ describe("audit context", () => {
     const client = await connect(app)
     const result = await client.callTool({ name: "get_farm", arguments: { b_id_farm: "farm-1" } })
     expect(result.isError).toBeFalsy()
-    expect(audit).toEqual({ channel: "mcp", credential_id: "key-1" })
+    expect(audit).toEqual({
+      channel: "mcp",
+      credential_id: "key-1",
+      scope: { write: true, farm_ids: null },
+    })
     await client.close()
   })
 })
@@ -154,10 +158,14 @@ describe("key scope", () => {
     await client.close()
   })
 
-  it("returns a tool error when fdm-core denies a write by the key scope", async () => {
-    const updateFarm = vi
-      .fn()
-      .mockRejectedValue(new Error("Exception for updateFarm", { cause: new Error(SCOPE_DENIED) }))
+  it("passes the key scope to fdm-core, which denies the write", async () => {
+    let scope: unknown
+    const updateFarm = vi.fn().mockImplementation(async () => {
+      scope = getAuditContext().scope
+      throw new Error("Exception for updateFarm", {
+        cause: new Error("Principal does not have permission to perform this action"),
+      })
+    })
     const { app } = makeApp(
       { getFarm: vi.fn().mockResolvedValue(farm), updateFarm },
       { auth: readOnlyAuth() },
@@ -168,7 +176,8 @@ describe("key scope", () => {
       arguments: { b_id_farm: "farm-1", b_name_farm: "Nieuw" },
     })
     expect(result.isError).toBe(true)
-    expect(JSON.stringify(result.content)).toContain("scope of this API key")
+    expect(scope).toEqual({ write: false, farm_ids: null })
+    expect(JSON.stringify(result.content)).toContain("permission")
     await client.close()
   })
 })

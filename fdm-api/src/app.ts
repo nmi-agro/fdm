@@ -105,16 +105,12 @@ export function buildApp(
   app.use("*", createPathExistenceGuard(appUrl))
   app.use(
     "*",
-    createApiKeyAuth(
-      auth,
-      [
-        `${pathPrefix}/docs`,
-        `${pathPrefix}/openapi.json`,
-        `${pathPrefix}/health`,
-        `${pathPrefix}/`,
-      ],
-      { fdm },
-    ),
+    createApiKeyAuth(fdm, auth, [
+      `${pathPrefix}/docs`,
+      `${pathPrefix}/openapi.json`,
+      `${pathPrefix}/health`,
+      `${pathPrefix}/`,
+    ]),
   )
 
   app.get("/", (c) => c.redirect(`${pathPrefix}/docs`, 302))
@@ -210,12 +206,12 @@ A key acts on behalf of the user who created it, within its scope. The user choo
 
 | Scope | Choices |
 |-------|---------|
-| **Actions** | Read only (only \`GET\` requests), or read and write |
-| **Resources** | All farms of the user; a list of farms (and their fields, cultivations, harvests, applications, soil analyses and calculations); or a list of organizations (the farms shared with those organizations, including farms shared later, and their farm groups) |
+| **Actions** | Read only (only \`GET\` requests), or read and write (including sharing farms) |
+| **Farms** | All farms of the user, or a selection: a list of farms, the farms in a list of farm groups, or the farms of a list of organizations. A key reaches the fields, cultivations, harvests, applications, soil analyses and calculations of its farms. |
 
-A key never grants more than its user has: if the user loses access to a farm or leaves an organization, the key loses it too. A key restricted to organizations acts with the role of the organization, also on farms where the user has a higher role of their own. Keys restricted to farms or organizations cannot create farms or use invitations, and keys restricted to farms cannot use farm groups.
+Farm groups and organizations are looked up on every request: a farm that joins a group, or is shared with an organization, is in scope from the next request. A key never grants more than its user has: it works with the user's own role on each farm, and if the user loses access to a farm or leaves an organization, the key loses it too. Keys restricted to a selection of farms cannot create farms, use invitations or reach organizations themselves (such as their farm groups).
 
-A request outside the scope returns \`403\` with problem type \`insufficient-scope\`, whether or not the resource exists, so a restricted key learns nothing about resources outside its scope. Within the scope, a resource the user cannot access, or that does not exist, returns \`403\` with problem type \`forbidden\`. List endpoints that filter by scope, such as \`GET /farms\`, return only what is in scope. \`GET /organizations/{organization_id}/farm-groups\` does not filter: a key restricted to farms, or to other organizations, gets \`403\` \`insufficient-scope\`.
+A request outside the scope returns \`403\` with problem type \`forbidden\`, the same as a resource the user cannot access or that does not exist. List endpoints return only what is in scope.
 
 ## Date format
 

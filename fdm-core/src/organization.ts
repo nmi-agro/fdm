@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm"
 import type { Role } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
+import { assertScopeReachesAll } from "./authorization"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
@@ -92,12 +93,15 @@ export async function assertFarmRoleAccepted(
 
 /**
  * Throws when the principal is not a member of the organization, or, when `memberRoles` is given,
- * has none of those roles in it.
+ * has none of those roles in it. Also throws when an API key restricted to some farms makes the
+ * request: organizations are outside its scope.
  *
  * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - The user to check.
  * @param organization_id - The organization.
  * @param memberRoles - Optional roles in the organization the user must have, such as `["owner", "admin"]`.
+ * @param access - Whether the caller reads or changes data, so a read-only API key is refused
+ *   for changes. Defaults to `"read"`.
  * @throws {Error} "Principal does not have permission to perform this action" when the check fails.
  * @internal
  */
@@ -106,7 +110,9 @@ export async function assertOrganizationMember(
   principal_id: string,
   organization_id: string,
   memberRoles?: string[],
+  access: "read" | "write" = "read",
 ): Promise<void> {
+  assertScopeReachesAll(access)
   const member = await fdm
     .select({ id: authNSchema.member.id })
     .from(authNSchema.member)

@@ -8,30 +8,46 @@ import {
   PopoverTrigger,
 } from "~/components/ui/popover"
 
+/** What a key can be restricted to: farms, farm groups or organizations. */
+export type ScopeKind = "farms" | "farm_groups" | "organizations"
+
+/** The names of the user's farms, farm groups and organizations, by ID. */
+export type ScopeNames = Record<ScopeKind, Record<string, string>>
+
 /**
- * The farms or organizations a key is restricted to, with their names. `name` is `null` for an
- * ID that no longer matches a farm or organization of the user.
+ * The farms, farm groups or organizations a key is restricted to, with their names. `name` is
+ * `null` for an ID that no longer matches one of the user.
  */
 export interface ApiKeyScopeTargets {
-  kind: "farms" | "organizations"
+  kind: ScopeKind
   items: { id: string; name: string | null }[]
 }
 
 /**
- * Resolves the farm or organization IDs of a scope to names, or returns `null` for a key that
- * reaches all farms. Named items come first, sorted by name; unavailable IDs follow.
+ * The kind of restriction of a scope and its IDs, or `null` for a key that reaches all farms.
+ * The app restricts a key to one kind; the first kind with IDs counts.
+ */
+export function getScopeSelection(scope: ApiKeyScope): { kind: ScopeKind; ids: string[] } | null {
+  if (!scope.resources) return null
+  const { farm_ids, farm_group_ids, organization_ids } = scope.resources
+  if (farm_group_ids.length > 0) return { kind: "farm_groups", ids: farm_group_ids }
+  if (organization_ids.length > 0) return { kind: "organizations", ids: organization_ids }
+  return { kind: "farms", ids: farm_ids }
+}
+
+/**
+ * Resolves the farm, farm group or organization IDs of a scope to names, or returns `null` for a
+ * key that reaches all farms. Named items come first, sorted by name; unavailable IDs follow.
  */
 export function resolveScopeTargets(
   scope: ApiKeyScope,
-  farmNames: Record<string, string>,
-  organizationNames: Record<string, string>,
+  names: ScopeNames,
 ): ApiKeyScopeTargets | null {
-  const kind = scope.farm_ids ? "farms" : scope.organization_ids ? "organizations" : null
-  if (kind === null) return null
-  const ids = (kind === "farms" ? scope.farm_ids : scope.organization_ids) ?? []
-  const names = kind === "farms" ? farmNames : organizationNames
+  const selection = getScopeSelection(scope)
+  if (selection === null) return null
+  const { kind, ids } = selection
   const items = ids
-    .map((id) => ({ id, name: names[id] ?? null }))
+    .map((id) => ({ id, name: names[kind][id] ?? null }))
     .sort((a, b) => {
       if (a.name === null || b.name === null)
         return a.name === null ? (b.name === null ? 0 : 1) : -1
@@ -42,6 +58,12 @@ export function resolveScopeTargets(
 
 const NOUNS = {
   farms: { one: "bedrijf", many: "bedrijven", none: "Geen bedrijven", title: "Bedrijven" },
+  farm_groups: {
+    one: "bedrijfsgroep",
+    many: "bedrijfsgroepen",
+    none: "Geen bedrijfsgroepen",
+    title: "Bedrijfsgroepen",
+  },
   organizations: {
     one: "organisatie",
     many: "organisaties",
@@ -51,11 +73,11 @@ const NOUNS = {
 } as const
 
 /**
- * Shows what an API key may do and reach: "Volledige toegang" for keys without restrictions (all
- * keys created before scopes existed), otherwise the access and either
- * "Volledige toegang" or the number of farms or organizations. The number opens the
- * list of names; IDs that no longer match a farm or organization of the user are listed as
- * unavailable and not counted.
+ * Shows what an API key may do and reach: "Volledige toegang" for keys that may write on all farms
+ * (including all keys created before scopes existed), otherwise the access and either
+ * "Volledige toegang" (the scope option for all farms) or the number of farms, farm groups or
+ * organizations. The number opens the list of names; IDs that no longer match one of the user
+ * are listed as unavailable and not counted.
  */
 export function ApiKeyScopeSummary({
   scope,
@@ -64,12 +86,7 @@ export function ApiKeyScopeSummary({
   scope: ApiKeyScope
   targets: ApiKeyScopeTargets | null
 }) {
-  const full =
-    scope.actions.includes("read") &&
-    scope.actions.includes("write") &&
-    scope.actions.includes("share") &&
-    targets === null
-  if (full) {
+  if (scope.write && targets === null) {
     return (
       <Badge variant="outline" className="text-xs">
         Volledige toegang
@@ -77,11 +94,7 @@ export function ApiKeyScopeSummary({
     )
   }
 
-  const access = scope.actions.includes("write")
-    ? "Lezen en schrijven"
-    : scope.actions.includes("read")
-      ? "Alleen lezen"
-      : "Geen toegang"
+  const access = scope.write ? "Lezen en schrijven" : "Alleen lezen"
 
   return (
     <>

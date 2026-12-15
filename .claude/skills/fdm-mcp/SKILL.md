@@ -1,7 +1,7 @@
 ---
 name: fdm-mcp
 description: Use when working on the MCP server in the fdm-mcp package — adding or changing MCP tools or resources, writing tool descriptions and annotations, mapping fdm-api operations to tools, keeping every fdm-api operation available as a tool, rate limits and errors of tool calls, the server instructions, PostHog MCP analytics, or writing fdm-mcp tests. Covers the stateless Streamable HTTP server, API-key auth with audit channel mcp, the tool model on top of the fdm-api operations layer, and the parity rule with its exclusion list. Not for REST endpoints or the operations themselves (see the fdm-api skill), the data model (fdm-schema), or fdm-app (fdm-app-conventions).
-version: 1.1.1
+version: 1.2.0
 user-invocable: true
 argument-hint: "[explain|add-tool|review|test] [target]"
 license: MIT
@@ -50,7 +50,7 @@ fdm-mcp/src/
 
 The principal reaches the server through `authInfo.extra.principal`; the API key itself is never passed on. Tool handlers run inside `withAuditContext`, so every change is audited with channel `mcp` and the key id.
 
-API keys have a scope (read-only, or restricted to farms or organizations). fdm-core enforces it from the key id in the audit context, so tools need no scope logic of their own. Every MCP message is a `POST`, so the REST method check that rejects writes from read-only keys is off for MCP (`enforceMethodScope: false`); keep it off.
+API keys have a scope (read-only, or restricted to farms, farm groups or organizations). The fdm-api middleware resolves it to a list of farms once per request and fdm-core enforces it from the audit context, so tools need no scope logic of their own. Every MCP message is a `POST`, so the REST method check that rejects writes from read-only keys is off for MCP (`enforceMethodScope: false`); keep it off.
 
 ## Tool design
 

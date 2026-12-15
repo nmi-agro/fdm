@@ -1,8 +1,19 @@
-import { and, eq, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm"
+import {
+  and,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  type SQL,
+  type SQLWrapper,
+  sql,
+} from "drizzle-orm"
 import { AsyncLocalStorage } from "node:async_hooks"
 import type {
   Action,
   AuditContext,
+  CredentialScope,
   Permission,
   PrincipalId,
   PrincipalWithRoles,
@@ -14,7 +25,6 @@ import type {
   Role,
 } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
-import { type ApiKeyScope, parseApiKeyScope, SCOPE_DENIED } from "./api-key-scope"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
@@ -300,7 +310,7 @@ export const permissions: Permission[] = [
  * the permission check details in the audit log and throws an error if the permission is denied. `strict` may be
  * specified as false in order to disable the exception.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param resource - The type of resource being accessed.
  * @param action - The action the principal intends to perform.
  * @param resource_id - The unique identifier of the specific resource.
@@ -321,18 +331,14 @@ export async function checkPermission(
   strict = true,
 ) {
   const start = performance.now()
-  const { channel, credential_id } = getAuditContext()
+  const { channel, credential_id, scope } = getAuditContext()
   try {
-    // With an API key, its scope is checked first, from the key alone, so that a denial by the
-    // scope does not depend on whether the resource exists or the principal may access it.
-    // Without a key scope, only the principal's own roles count.
-    const scope = await getCredentialScope(fdm)
-    const { permission, deniedByScope } = scope
-      ? await getScopedPermission(fdm, scope, resource, action, resource_id, principal_id)
-      : {
-          permission: await getPermission(fdm, resource, action, resource_id, principal_id),
-          deniedByScope: false,
-        }
+    let permission = await getPermission(fdm, resource, action, resource_id, principal_id)
+
+    // An API key may only do what both its owner's roles and its own scope allow
+    const deniedByScope =
+      permission !== null && scope !== undefined && !isInScope(scope, action, permission.chain)
+    if (deniedByScope) permission = null
 
     const granting_resource = permission?.granting_resource ?? ""
     const granting_resource_id = permission?.granting_resource_id ?? ""
@@ -359,9 +365,6 @@ export async function checkPermission(
         duration: Math.round(performance.now() - start),
       })
 
-      if (deniedByScope) {
-        throw new Error(SCOPE_DENIED)
-      }
       if (!permission) {
         throw new Error("Permission denied")
       }
@@ -372,8 +375,6 @@ export async function checkPermission(
     let message = "Exception for checkPermission"
     if (err instanceof Error && err.message === "Permission denied") {
       message = "Principal does not have permission to perform this action"
-    } else if (err instanceof Error && err.message === SCOPE_DENIED) {
-      message = SCOPE_DENIED
     }
     throw handleError(err, message, {
       resource: resource,
@@ -389,7 +390,7 @@ export async function checkPermission(
  * filtering rather than `checkPermission` (e.g. list operations).
  * Reads channel and credential_id from the active {@link AuditContext}.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm - Database context.
  * @param origin - Source function name for audit trail.
  * @param resource - The resource type being listed.
  * @param action - The action performed (typically "list").
@@ -434,16 +435,13 @@ export async function writeAuditEntry(
 /**
  * Gets the granting resource type and ID if the principal has permission to perform the action in the given resource.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param resource - The type of resource being accessed.
  * @param action - The action the principal intends to perform.
  * @param resource_id - The unique identifier of the specific resource.
  * @param principal_id - The principal identifier(s); supports a single ID or an array.
- * @param organization_ids - When given, only roles granted to these organizations count (and the
- *   principal must be one of them or a member of them).
- * @param resolvedChain - The resource chain, when the caller has already resolved it.
  * @returns `granting_resource` is the resource type, `granting_resource_id` is the id of the specific granting resource,
- * `chain` the resolved resource chain. `null` is returned if the principal does not have the permission.
+ * `chain` the resource chain of the resource. `null` is returned if the principal does not have the permission.
  */
 async function getPermission(
   fdm: FdmType,
@@ -451,8 +449,6 @@ async function getPermission(
   action: Action,
   resource_id: string,
   principal_id: PrincipalId,
-  organization_ids?: string[],
-  resolvedChain?: ResourceChain,
 ): Promise<{
   granting_resource: string
   granting_resource_id: string
@@ -463,16 +459,11 @@ async function getPermission(
   let granting_resource = ""
   let granting_resource_id = ""
   let matched_principal_id = ""
-  if (organization_ids && organization_ids.length === 0) return null
   const roles = getRolesForAction(action, resource)
-  const chain = resolvedChain ?? (await getResourceChain(fdm, resource, resource_id))
+  const chain = await getResourceChain(fdm, resource, resource_id)
 
   // Convert principal_id to array
   const principal_ids = Array.isArray(principal_id) ? principal_id : [principal_id]
-
-  const organizationFilter = organization_ids
-    ? inArray(authZSchema.role.principal_id, organization_ids)
-    : undefined
 
   await fdm.transaction(async (tx) => {
     for (const bead of chain) {
@@ -500,7 +491,6 @@ async function getPermission(
             ),
             inArray(authZSchema.role.role, roles),
             isNull(authZSchema.role.deleted),
-            organizationFilter,
           ),
         )
         .limit(1)
@@ -521,100 +511,14 @@ async function getPermission(
 }
 
 /**
- * Checks a permission for a request made with an API key. The scope of the key is applied
- * first, using only what the key lists, and the principal's own roles after that:
- *
- * - an action the key does not have is denied by the scope;
- * - a key restricted to farms denies by its scope anything that does not resolve to a listed
- *   farm, including resources that do not exist, and every farm group;
- * - a key restricted to organizations acts with the roles of those organizations only, so
- *   anything those roles do not reach is denied by the scope. What they do reach is denied by
- *   the principal's own access when the principal is no longer a member.
- *
- * Only a request within the scope can be denied by the principal's own roles. A scoped key thus
- * cannot tell an existing resource outside its scope from one that does not exist.
- *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
- * @param scope - The scope of the credential.
- * @param resource - The type of resource being accessed.
- * @param action - The action the principal intends to perform.
- * @param resource_id - The unique identifier of the specific resource.
- * @param principal_id - The principal identifier(s).
- * @returns The permission, or `null` with `deniedByScope` telling whether the scope or the
- *   principal's own roles denied it.
+ * Whether the scope of an API key allows an action on a resource: a key without `write` may only
+ * read and list, and a key restricted to farms only reaches resources on those farms.
  */
-async function getScopedPermission(
-  fdm: FdmType,
-  scope: ApiKeyScope,
-  resource: Resource,
-  action: Action,
-  resource_id: string,
-  principal_id: PrincipalId,
-): Promise<{
-  permission: Awaited<ReturnType<typeof getPermission>>
-  deniedByScope: boolean
-}> {
-  const scopeDenial = { permission: null, deniedByScope: true }
-  if (!scopeAllowsAction(scope, action)) return scopeDenial
-
-  if (scope.farm_ids) {
-    if (resource === "farm_group") return scopeDenial
-    const farm_ids = scope.farm_ids
-    const chain = await getResourceChain(fdm, resource, resource_id)
-    const inScope = chain.some(
-      (bead) => bead.resource === "farm" && farm_ids.includes(bead.resource_id),
-    )
-    if (!inScope) return scopeDenial
-    const permission = await getPermission(
-      fdm,
-      resource,
-      action,
-      resource_id,
-      principal_id,
-      undefined,
-      chain,
-    )
-    return { permission, deniedByScope: false }
-  }
-
-  if (scope.organization_ids) {
-    // The key acts with the role of the organization. Those roles count only while the
-    // principal is a member, so this check also covers the principal's own access.
-    const chain = await getResourceChain(fdm, resource, resource_id)
-    const permission = await getPermission(
-      fdm,
-      resource,
-      action,
-      resource_id,
-      principal_id,
-      scope.organization_ids,
-      chain,
-    )
-    if (permission) return { permission, deniedByScope: false }
-    // Within the scope means that a listed organization itself has a role that allows the
-    // action; then only the principal's membership failed, which is the principal's own access
-    const organizationPermission = await getPermission(
-      fdm,
-      resource,
-      action,
-      resource_id,
-      scope.organization_ids,
-      scope.organization_ids,
-      chain,
-    )
-    return { permission: null, deniedByScope: organizationPermission === null }
-  }
-
-  const permission = await getPermission(fdm, resource, action, resource_id, principal_id)
-  return { permission, deniedByScope: false }
-}
-
-/**
- * Whether a credential scope allows an action. `list` is covered by `read`.
- */
-function scopeAllowsAction(scope: ApiKeyScope, action: Action): boolean {
-  const scopeAction = action === "list" ? "read" : action
-  return scope.actions.includes(scopeAction)
+function isInScope(scope: CredentialScope, action: Action, chain: ResourceChain): boolean {
+  if (!scope.write && action !== "read" && action !== "list") return false
+  if (scope.farm_ids === null) return true
+  const farm_ids = scope.farm_ids
+  return chain.some((bead) => bead.resource === "farm" && farm_ids.includes(bead.resource_id))
 }
 
 /**
@@ -652,7 +556,7 @@ function isRoleQueryRow(row: any): row is RoleQueryRow {
  *
  * CAUTION: This function does not return roles inherited from related resources yet.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm - The FDM instance providing the connection to the database.
  * @param resource - The type of the resource to query for the principal's roles.
  * @param resource_id - The identifier of the specific resource instance.
  * @param principal_id - The identifier of the principal.
@@ -695,7 +599,7 @@ export async function getRolesOfPrincipalForResource(
  *
  * CAUTION: This function does not return roles inherited from related resources yet.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm - The FDM instance providing the connection to the database.
  * @param resource - The type of the resources to query for the principal's roles.
  * @param resource_ids - The identifiers of the resource instances.
  * @param principal_id - The identifier of the principal.
@@ -723,10 +627,6 @@ export async function getRolesOfPrincipalForResources(
     return await fdm.transaction(async (tx) => {
       // Convert principal_id to array
       const principal_ids = Array.isArray(principal_id) ? principal_id : [principal_id]
-
-      // An organization-restricted key acts only with the roles of its organizations
-      const scope = await getCredentialScope(tx)
-      const scopeFilter = scope?.organization_ids ? credentialScopeRoleFilter(scope) : undefined
 
       const rows = await tx
         .select({
@@ -760,7 +660,6 @@ export async function getRolesOfPrincipalForResources(
               ),
             ),
             isNull(authZSchema.role.deleted),
-            scopeFilter,
           ),
         )
 
@@ -797,7 +696,7 @@ export async function getRolesOfPrincipalForResources(
  * inserts a new role record into the database within a transaction. If the resource or role is invalid, or if the database
  * operation fails, an error is thrown.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param resource - The target resource type for which the role is being assigned.
  * @param role - The role to be granted. `recipient` is only granted on a report, see {@link ReportRole}.
  * @param resource_id - The identifier of the resource.
@@ -877,7 +776,7 @@ export async function grantRole(
  * that the provided resource is valid, and executes the update within a transaction. If the input
  * values are invalid or if the operation fails, an error is thrown.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param resource - The type of the resource from which the role should be revoked.
  * @param resource_id - The identifier of the resource instance.
  * @param target_id - The identifier of the principal whose role is being revoked.
@@ -1002,7 +901,7 @@ export async function updateRole(
  * resource IDs. The principal identifier is normalized to an array, ensuring multiple
  * identifiers are handled consistently.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param resource - The type of resource to check access for.
  * @param action - The action based on which access permissions are determined.
  * @param principal_id - The principal's identifier or an array of identifiers.
@@ -1032,14 +931,10 @@ export async function listResources(
         throw new Error("Invalid action")
       }
 
-      // A list never fails on the credential scope; it only returns what is in scope.
-      const scope = await getCredentialScope(tx)
-      let scopeFilter: SQL | undefined
-      if (scope) {
-        if (!scopeAllowsAction(scope, action)) return []
-        if (scope.farm_ids && resource !== "farm") return []
-        scopeFilter = credentialScopeRoleFilter(scope)
-      }
+      // A list never fails on the scope of an API key; it only returns what is in scope
+      const { scope } = getAuditContext()
+      if (scope && !scope.write && action !== "read" && action !== "list") return []
+      if (scope?.farm_ids && resource !== "farm") return []
 
       return await tx
         .selectDistinct({
@@ -1062,7 +957,7 @@ export async function listResources(
             ),
             inArray(authZSchema.role.role, roles),
             isNull(authZSchema.role.deleted),
-            scopeFilter,
+            getScopeFarmFilter(authZSchema.role.resource_id),
           ),
         )
     })
@@ -1205,7 +1100,7 @@ function buildBeadsFromRow(
  * "farm", "field", "cultivation", "harvesting", "fertilizer_application", "soil_analysis". If the resource is not found,
  * an empty array is returned.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param resource - The type of the resource for which to construct the chain.
  * @param resource_id - The identifier of the resource.
  * @returns A promise that resolves to an array representing the ordered chain of resource beads.
@@ -1630,159 +1525,33 @@ export function getAuditContext(): AuditContext {
   return auditStorage.getStore() ?? { channel: "app" }
 }
 
-/** Scope per active audit context, so a request with many checks loads its key only once. */
-const credentialScopeCache = new WeakMap<AuditContext, Promise<ApiKeyScope | null>>()
-
 /**
- * Returns the scope of the API key that made the current request.
+ * Returns the condition that keeps only farms within the scope of the API key making the request,
+ * for queries that authorize farm access in SQL instead of with {@link checkPermission}.
  *
- * The scope is read from the key itself, identified by the `credential_id` of the active
- * {@link AuditContext}, so a caller cannot widen it. It is `null` (no restriction) for the
- * web application, whose `credential_id` is a session, and outside any audit context.
- * A key that no longer exists gets a scope without actions.
- *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
- * @returns The scope of the key, or `null` when no key scope applies.
+ * @param b_id_farm - The column that holds the farm id.
+ * @returns The condition, or `undefined` when no key scope restricts the farms.
  */
-export function getCredentialScope(fdm: FdmType): Promise<ApiKeyScope | null> {
-  const context = auditStorage.getStore()
-  if (!context || context.channel === "app" || !context.credential_id) {
-    return Promise.resolve(null)
-  }
-  const cached = credentialScopeCache.get(context)
-  if (cached) return cached
-
-  const credential_id = context.credential_id
-  const lookup = (async () => {
-    const rows = await fdm
-      .select({ permissions: authNSchema.apikey.permissions })
-      .from(authNSchema.apikey)
-      .where(eq(authNSchema.apikey.id, credential_id))
-      .limit(1)
-    if (rows.length === 0) {
-      return { actions: [], farm_ids: null, organization_ids: null } satisfies ApiKeyScope
-    }
-    return parseApiKeyScope(rows[0])
-  })()
-  credentialScopeCache.set(context, lookup)
-  // Do not cache a failed lookup
-  lookup.catch(() => credentialScopeCache.delete(context))
-  return lookup
+export function getScopeFarmFilter(b_id_farm: SQLWrapper): SQL | undefined {
+  const { scope } = getAuditContext()
+  if (!scope?.farm_ids) return undefined
+  return scope.farm_ids.length > 0 ? inArray(b_id_farm, scope.farm_ids) : sql`false`
 }
 
 /**
- * Builds the condition on `role` rows that keeps only the rows within a credential scope.
- * Farm restrictions assume the rows are roles on farms.
- */
-function credentialScopeRoleFilter(scope: ApiKeyScope): SQL | undefined {
-  if (scope.farm_ids) {
-    return scope.farm_ids.length > 0
-      ? inArray(authZSchema.role.resource_id, scope.farm_ids)
-      : sql`false`
-  }
-  if (scope.organization_ids) {
-    return scope.organization_ids.length > 0
-      ? inArray(authZSchema.role.principal_id, scope.organization_ids)
-      : sql`false`
-  }
-  return undefined
-}
-
-/**
- * Returns the extra condition on `role` rows for queries that authorize farm access in SQL
- * instead of with {@link checkPermission}: the rows must be roles on farms within the scope of
- * the current API key, or roles of its organizations.
+ * Throws when the scope of the API key making the request does not allow an operation that is
+ * not authorized with {@link checkPermission}: creating a farm, using invitations or working on
+ * an organization. Such an operation needs a key that reaches all farms, and a key with `write`
+ * when it changes anything. The principal's own rights must be checked separately.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
- * @returns The condition, or `undefined` when no key scope applies.
+ * @param access - Whether the operation only reads (`"read"`) or changes data (`"write"`).
+ * @throws {Error} "Principal does not have permission to perform this action" when the scope
+ *   does not allow the operation.
  */
-export async function getCredentialScopeFarmRoleFilter(fdm: FdmType): Promise<SQL | undefined> {
-  const scope = await getCredentialScope(fdm)
-  if (!scope) return undefined
-  if (!scopeAllowsAction(scope, "read")) return sql`false`
-  return credentialScopeRoleFilter(scope)
-}
-
-/**
- * Asserts that the scope of the current API key allows an operation that is not authorized
- * with {@link checkPermission}, such as creating a farm or managing the farm groups of an
- * organization. The principal's own rights must be checked separately.
- *
- * A denial is recorded in the audit log and throws an error with the message {@link SCOPE_DENIED}.
- *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
- * @param principal_id - The principal performing the operation.
- * @param origin - The function name for the audit trail.
- * @param check - What the operation does: the action, the target resource for the audit log,
- *   the organization it acts in (if any), and whether it needs a key that reaches all resources.
- */
-export async function assertCredentialScope(
-  fdm: FdmType,
-  principal_id: PrincipalId,
-  origin: string,
-  check: {
-    action: Action
-    resource: Resource
-    resource_id: string
-    organization_id?: string
-    requires_all_resources?: boolean
-  },
-): Promise<void> {
-  const start = performance.now()
-  const scope = await getCredentialScope(fdm)
+export function assertScopeReachesAll(access: "read" | "write"): void {
+  const { scope } = getAuditContext()
   if (!scope) return
-
-  const restricted = scope.farm_ids !== null || scope.organization_ids !== null
-  let allowed = scopeAllowsAction(scope, check.action)
-  if (allowed && check.requires_all_resources && restricted) allowed = false
-  if (allowed && check.organization_id !== undefined) {
-    if (scope.farm_ids) allowed = false
-    if (scope.organization_ids && !scope.organization_ids.includes(check.organization_id)) {
-      allowed = false
-    }
+  if (scope.farm_ids !== null || (access === "write" && !scope.write)) {
+    throw new Error("Principal does not have permission to perform this action")
   }
-  if (allowed) return
-
-  await recordScopeDenial(fdm, principal_id, origin, check, performance.now() - start)
-  throw new Error(SCOPE_DENIED)
-}
-
-/**
- * Records in the audit log that the scope of the current API key denied a request, with the
- * channel and credential of the active {@link AuditContext}. Use it for a request that a service
- * rejects by the key scope before fdm-core sees it, such as a write with a read-only key; the
- * checks in fdm-core record their own denials.
- *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
- * @param principal_id - The principal that made the request.
- * @param origin - Where the request was rejected, for the audit trail.
- * @param target - What the request was for: the action and the resource. Use resource `request`,
- *   with the method and path as `resource_id`, when no resource is known yet.
- * @param duration - Time taken in milliseconds. Defaults to 0.
- */
-export async function recordScopeDenial(
-  fdm: FdmType,
-  principal_id: PrincipalId,
-  origin: string,
-  target: { action: Action; resource: Resource | "request"; resource_id: string },
-  duration = 0,
-): Promise<void> {
-  const { channel, credential_id } = getAuditContext()
-  await fdm.insert(authZSchema.audit).values({
-    audit_id: createId(),
-    audit_origin: origin,
-    audit_channel: channel,
-    credential_id: credential_id ?? null,
-    principal_id: Array.isArray(principal_id)
-      ? principal_id.join(",") || "unknown"
-      : principal_id || "unknown",
-    target_resource: target.resource,
-    target_resource_id: target.resource_id,
-    granting_resource: "",
-    granting_resource_id: "",
-    action: target.action,
-    allowed: false,
-    denied_by: "scope",
-    duration: Math.round(duration),
-  })
 }
