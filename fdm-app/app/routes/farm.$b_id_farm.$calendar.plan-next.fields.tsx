@@ -344,8 +344,8 @@ export default function PlanNextFields() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Perceel</TableHead>
-                  <TableHead>Oppervlakte</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead className="hidden md:table-cell">Oppervlakte</TableHead>
+                  <TableHead className="hidden md:table-cell">Status</TableHead>
                   <TableHead className="text-right">In {year}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -430,12 +430,22 @@ function FieldRow({ row, year, canWrite }: { row: PlanFieldRow; year: number; ca
           {row.current ? (
             <span className="text-muted-foreground text-xs">{row.current}</span>
           ) : null}
+          <span className="text-muted-foreground text-xs font-normal md:hidden">
+            {formatArea(row.b_area)}
+          </span>
+          <Badge
+            key={`${statusLabel}-compact`}
+            variant={row.status === "dropped" ? "outline" : "secondary"}
+            className="mt-1 md:hidden"
+          >
+            {statusLabel}
+          </Badge>
         </div>
       </TableCell>
-      <TableCell>
+      <TableCell className="hidden md:table-cell">
         <span>{formatArea(row.b_area)}</span>
       </TableCell>
-      <TableCell>
+      <TableCell className="hidden md:table-cell">
         <Badge key={statusLabel} variant={row.status === "dropped" ? "outline" : "secondary"}>
           {statusLabel}
         </Badge>

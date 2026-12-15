@@ -414,7 +414,7 @@ export default function PlanNextHarvests() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Perceel</TableHead>
-                  <TableHead>Hoofdteelt</TableHead>
+                  <TableHead className="hidden md:table-cell">Hoofdteelt</TableHead>
                   <TableHead>Oogsten {year}</TableHead>
                   <TableHead className="text-right">Actie</TableHead>
                 </TableRow>
@@ -422,8 +422,15 @@ export default function PlanNextHarvests() {
               <TableBody>
                 {rows.map((row) => (
                   <TableRow key={row.b_id} className="align-top">
-                    <TableCell className="font-medium whitespace-nowrap">{row.b_name}</TableCell>
-                    <TableCell>{row.b_lu_name}</TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex flex-col">
+                        <span className="whitespace-nowrap">{row.b_name}</span>
+                        <span className="text-muted-foreground text-xs font-normal md:hidden">
+                          {row.b_lu_name}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">{row.b_lu_name}</TableCell>
                     <TableCell>
                       {row.harvests.length > 0 ? (
                         <ul className="space-y-0.5 text-xs">
