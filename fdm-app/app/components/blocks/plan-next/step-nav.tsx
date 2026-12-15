@@ -34,7 +34,7 @@ export function PlanNextStepNav({
               cn(
                 buttonVariants({ variant: "ghost", size: "sm" }),
                 isActive ? "bg-muted hover:bg-muted" : "hover:bg-transparent hover:underline",
-                "shrink-0 justify-start gap-2",
+                "relative shrink-0 justify-start gap-2",
               )
             }
           >
