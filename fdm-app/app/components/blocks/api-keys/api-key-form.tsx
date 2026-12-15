@@ -250,8 +250,8 @@ export function ApiKeyForm({
                   <ChoiceCard
                     idPrefix={idPrefix}
                     value="all"
-                    title="Alle bedrijven en organisaties"
-                    description="Alles waar jij toegang toe hebt, ook bedrijven die later bijkomen."
+                    title="Volledige toegang"
+                    description="Alle bedrijven en organisaties waar jij toegang toe hebt, ook die welke later bijkomen."
                   />
                   <ChoiceCard
                     idPrefix={idPrefix}
