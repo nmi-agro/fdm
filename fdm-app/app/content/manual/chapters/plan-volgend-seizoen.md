@@ -32,7 +32,7 @@ Met **Plan volgend seizoen** zet je een nieuw seizoen klaar zonder alles opnieuw
 
 Je opent het plan via **Plan volgend seizoen** in de [zijbalk](/manual/zo-werkt-het#zijbalk), direct onder **Kalender**, of via de kaart onder **Overzichten** op het [bedrijfsdashboard](/manual/zo-werkt-het#bedrijfsdashboard). {{appName}} kiest zelf het jaar: het huidige jaar zolang dat nog niet compleet is, anders volgend jaar. Dat kan alleen voor een jaar waarvoor {{appName}} gebruiksnormen heeft, ook als die nog voorlopig zijn. In de stap **Start** kun je wisselen tussen dit jaar en volgend jaar.
 
-Ben je al eerder begonnen? Dan opent het plan bij de eerste stap waar nog iets open staat. Links zie je per stap een vinkje als de stap klaar is, of het aantal open punten. Je kunt elke stap altijd opnieuw openen en aanpassen.
+Ben je al eerder begonnen? Dan opent het plan bij de eerste stap waar nog iets open staat. Links zie je per stap een vinkje als de stap klaar is, of het aantal open punten. Je kunt elke stap altijd opnieuw openen en aanpassen. Met **Overslaan** ga je verder zonder iets op te slaan. Heb je in de stap Gewassen of Bemesting al iets gekozen maar nog niet opgeslagen, dan vraagt {{appName}} eerst of je de pagina wilt verlaten.
 
 Gegevens die je buiten het plan om vastlegt, bijvoorbeeld in het [bouwplan](/manual/bouwplan), ziet het plan ook. Er wordt niets dubbel aangemaakt.
 

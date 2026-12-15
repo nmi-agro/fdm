@@ -5,7 +5,7 @@ import {
   getFields,
   toFdmDateString,
 } from "@nmi-agro/fdm-core"
-import { Suspense } from "react"
+import { Suspense, useState } from "react"
 import {
   type ActionFunctionArgs,
   Await,
@@ -26,6 +26,7 @@ import {
   getPlanNextPath,
   getPlanNextStep,
 } from "~/components/blocks/plan-next/steps"
+import { useUnsavedChangesGuard } from "~/components/custom/use-unsaved-changes-guard"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
@@ -329,9 +330,15 @@ export default function PlanNextFertilizers() {
   const navigation = useNavigation()
   const step = getPlanNextStep("fertilizers")
   const isSaving = navigation.state === "submitting"
+  const [dirty, setDirty] = useState(false)
+  const unsavedDialog = useUnsavedChangesGuard(
+    dirty && navigation.state === "idle",
+    "Je keuze welke bemestingen je overneemt is nog niet opgeslagen. Als je deze stap verlaat, gaat die verloren.",
+  )
 
   return (
     <div className="space-y-6">
+      {unsavedDialog}
       <div className="space-y-1">
         <h2 className="text-xl font-semibold tracking-tight">{step.title}</h2>
         <p className="text-muted-foreground text-sm">{step.description}</p>
@@ -367,6 +374,7 @@ export default function PlanNextFertilizers() {
                       b_id_farm={b_id_farm}
                       year={year}
                       canWrite={canWrite}
+                      onEdit={() => setDirty(true)}
                     />
                   ))
                 )}
@@ -442,12 +450,14 @@ function FertilizerField({
   b_id_farm,
   year,
   canWrite,
+  onEdit,
 }: {
   row: FertilizerRow
   advice: Promise<AdviceItem[]>
   b_id_farm: string
   year: number
   canWrite: boolean
+  onEdit: () => void
 }) {
   const hasExisting = row.existing.length > 0
 
@@ -489,6 +499,7 @@ function FertilizerField({
               name={`copy.${row.b_id}`}
               defaultChecked={!hasExisting}
               disabled={!canWrite}
+              onCheckedChange={onEdit}
             />
             <span>
               {row.template.sameField

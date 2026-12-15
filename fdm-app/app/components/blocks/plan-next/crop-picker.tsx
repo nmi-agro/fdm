@@ -23,6 +23,7 @@ export type CropOption = { value: string; label: string }
  * @param props.disabled - Whether the picker can be used.
  * @param props.placeholder - Text shown while no cultivation is chosen.
  * @param props.label - Accessible name of the picker, for use without a visible label.
+ * @param props.onChange - Called when the user chooses another cultivation.
  */
 export function CropPicker({
   name,
@@ -31,6 +32,7 @@ export function CropPicker({
   disabled,
   placeholder = "Kies een gewas",
   label,
+  onChange,
 }: {
   name: string
   options: CropOption[]
@@ -38,6 +40,7 @@ export function CropPicker({
   disabled?: boolean
   placeholder?: string
   label?: string
+  onChange?: () => void
 }) {
   const [value, setValue] = useState(defaultValue ?? "")
   const items = useMemo(
@@ -55,7 +58,10 @@ export function CropPicker({
       <Combobox
         items={items}
         value={value || null}
-        onValueChange={(next) => setValue(next ?? "")}
+        onValueChange={(next) => {
+          setValue(next ?? "")
+          onChange?.()
+        }}
         disabled={disabled}
       >
         <ComboboxInput placeholder={placeholder} aria-label={label} className="w-full min-w-48" />

@@ -15,6 +15,7 @@ import type {
   FertilizerOption,
 } from "~/components/blocks/fertilizer-applications/types.d"
 import { FertilizerApplicationForm } from "~/components/blocks/fertilizer-applications/form"
+import { useUnsavedChangesGuard } from "~/components/custom/use-unsaved-changes-guard"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 import { useCalendarStore } from "~/store/calendar"
@@ -30,7 +31,6 @@ import {
   parsePreviewValues,
   useDebouncedPreviewValues,
 } from "./use-impact-preview"
-import { useUnsavedChangesGuard } from "./use-unsaved-changes-guard"
 
 const FORM_ID = "field-fertilizer-application-form"
 

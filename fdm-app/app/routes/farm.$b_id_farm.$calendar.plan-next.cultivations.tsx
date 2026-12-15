@@ -31,6 +31,7 @@ import {
   getPlanNextStep,
 } from "~/components/blocks/plan-next/steps"
 import { PeriodDateField } from "~/components/custom/period-date-field"
+import { useUnsavedChangesGuard } from "~/components/custom/use-unsaved-changes-guard"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -337,6 +338,12 @@ export default function PlanNextCultivations() {
   const submit = useSubmit()
   const [pendingForm, setPendingForm] = useState<HTMLFormElement | null>(null)
   const [replacedNames, setReplacedNames] = useState<string[]>([])
+  const [dirty, setDirty] = useState(false)
+  const markDirty = () => setDirty(true)
+  const unsavedDialog = useUnsavedChangesGuard(
+    dirty && navigation.state === "idle",
+    "Je gekozen gewassen zijn nog niet opgeslagen. Als je deze stap verlaat, gaan ze verloren.",
+  )
 
   /** Asks for confirmation first when a recorded crop, and its harvests, would be replaced. */
   const confirmReplacements = (event: React.FormEvent<HTMLFormElement>) => {
@@ -356,6 +363,8 @@ export default function PlanNextCultivations() {
         <h2 className="text-xl font-semibold tracking-tight">{step.title}</h2>
         <p className="text-muted-foreground text-sm">{step.description}</p>
       </div>
+
+      {unsavedDialog}
 
       <AlertDialog
         open={pendingForm !== null}
@@ -421,6 +430,7 @@ export default function PlanNextCultivations() {
                       year={year}
                       options={options}
                       canWrite={canWrite}
+                      onEdit={markDirty}
                     />
                   ))}
                 </TableBody>
@@ -454,11 +464,13 @@ function CultivationRow({
   year,
   options,
   canWrite,
+  onEdit,
 }: {
   row: PlanCultivationRow
   year: number
   options: CropOption[]
   canWrite: boolean
+  onEdit: () => void
 }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [replace, setReplace] = useState(false)
@@ -532,7 +544,10 @@ function CultivationRow({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    onClick={() => setReplace((value) => !value)}
+                    onClick={() => {
+                      setReplace((value) => !value)
+                      onEdit()
+                    }}
                   >
                     <span key={replace ? "cancel" : "change"}>
                       {replace ? "Annuleren" : row.continuing ? "Beëindigen" : "Wijzigen"}
@@ -554,7 +569,10 @@ function CultivationRow({
                         label={`Laatste dag van ${row.current.b_lu_name}`}
                         name={`end.${row.b_id}`}
                         value={end}
-                        onChange={setEnd}
+                        onChange={(value) => {
+                          setEnd(value)
+                          onEdit()
+                        }}
                         description={`Tussen 16 juli ${year - 1} en 31 december ${year}. Leeg laten: de dag vóór de zaaidatum van het nieuwe gewas.`}
                       />
                     </div>
@@ -573,6 +591,7 @@ function CultivationRow({
                     }
                     placeholder="Kies het nieuwe gewas"
                     label={`Nieuw gewas voor ${row.b_name}`}
+                    onChange={onEdit}
                   />
                 </div>
               ) : null}
@@ -585,6 +604,7 @@ function CultivationRow({
                 defaultValue={row.suggested?.b_lu_catalogue ?? null}
                 disabled={!canWrite}
                 label={`Hoofdteelt ${year} voor ${row.b_name}`}
+                onChange={onEdit}
               />
               {row.suggested ? (
                 <span className="text-muted-foreground text-xs">

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import { type Navigation, NavLink, useNavigation, useSearchParams } from "react-router"
 import type { FertilizerOption } from "~/components/blocks/fertilizer-applications/types.d"
 import { FertilizerApplicationForm } from "~/components/blocks/fertilizer-applications/form"
+import { useUnsavedChangesGuard } from "~/components/custom/use-unsaved-changes-guard"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Card, CardContent } from "~/components/ui/card"
@@ -24,7 +25,6 @@ import {
   parsePreviewValues,
   useDebouncedPreviewValues,
 } from "./use-impact-preview"
-import { useUnsavedChangesGuard } from "./use-unsaved-changes-guard"
 
 const FORM_ID = "bulk-fertilizer-application-form"
 
