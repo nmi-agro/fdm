@@ -1,114 +1,146 @@
-import type { Action } from "./authorization.types"
+import { and, eq, inArray } from "drizzle-orm"
+import { z } from "zod"
+import type { CredentialScope } from "./authorization.types"
+import type { FdmType } from "./fdm.types"
+import { listResources } from "./authorization"
+import * as authNSchema from "./db/schema-authn"
+import { getCurrentFarmIdsOfFarmGroups } from "./farm-group"
 
 /**
- * The actions an API key scope can contain. `list` is not a separate scope
- * action: it is covered by `read`.
- */
-export type ApiKeyScopeAction = Exclude<Action, "list">
-
-/**
- * The scope of an API key: which actions it may perform and which resources it may reach.
+ * The scope of an API key, as its owner chose it: whether the key may change data, and which
+ * farms it may reach.
  *
- * The effective permission of a request made with the key is the intersection of this
- * scope and the current roles of the key owner. A scope never grants more than the
- * owner has.
+ * A request made with the key may do what both this scope and the owner's current roles allow,
+ * so a scope never grants more than the owner has.
  */
 export interface ApiKeyScope {
-  /** The actions the key may perform. */
-  actions: ApiKeyScopeAction[]
+  /** Whether the key may change data. A key without it can only read. */
+  write: boolean
   /**
-   * The farms (`b_id_farm`) the key is restricted to, including their nested resources.
-   * `null` when the key is not restricted to farms.
+   * The farms the key is restricted to: the listed farms, the farms that are part of the listed
+   * farm groups, and the farms of the listed organizations. Farm groups and organizations are
+   * resolved on every request, so farms that join them later count too. `null` when the key
+   * reaches all farms of its owner.
    */
-  farm_ids: string[] | null
-  /**
-   * The organizations the key is restricted to. Only access the owner has through these
-   * organizations counts. `null` when the key is not restricted to organizations.
-   */
-  organization_ids: string[] | null
+  resources: {
+    farm_ids: string[]
+    farm_group_ids: string[]
+    organization_ids: string[]
+  } | null
 }
 
-/** The actions of a key that has no stored action scope. */
-export const API_KEY_SCOPE_ALL_ACTIONS: readonly ApiKeyScopeAction[] = ["read", "write", "share"]
-
-/** The message of the error thrown when the key scope, not the owner's role, denies an action. */
-export const SCOPE_DENIED = "Credential scope does not permit this action"
+/** The `permissions` field of an API key, as fdm stores it. */
+const StoredPermissionsSchema = z.object({
+  actions: z.array(z.string()).optional(),
+  farm: z.array(z.string()).optional(),
+  farm_group: z.array(z.string()).optional(),
+  organization: z.array(z.string()).optional(),
+})
 
 /**
  * Reads the scope of an API key from its better-auth `permissions` field.
  *
- * The field is a record of string lists with the keys `actions`, `farm` and
- * `organization`. Missing values mean full access, so keys created before scopes
- * existed keep all actions on all resources. Unknown action values are ignored.
+ * A key without permissions has full access, so keys created before scopes existed keep it.
  *
- * @param key - An API key, or any object with its `permissions` field, either as the
- *   stored JSON string or already parsed.
+ * @param key - An API key, or any object with its `permissions` field, either as the stored
+ *   JSON string or already parsed.
  * @returns The scope of the key.
+ * @throws {Error} When the field is not valid JSON in the expected shape.
  */
 export function parseApiKeyScope(key: {
   permissions?: string | Record<string, string[]> | null
 }): ApiKeyScope {
-  let permissions: Record<string, unknown> | null = null
-  if (typeof key.permissions === "string" && key.permissions.trim() !== "") {
-    try {
-      const parsed: unknown = JSON.parse(key.permissions)
-      if (parsed && typeof parsed === "object") {
-        permissions = parsed as Record<string, unknown>
-      }
-    } catch {
-      // A malformed field grants nothing rather than everything
-      return { actions: [], farm_ids: null, organization_ids: null }
-    }
-  } else if (key.permissions && typeof key.permissions === "object") {
-    permissions = key.permissions
-  }
+  const raw =
+    typeof key.permissions === "string"
+      ? key.permissions.trim() === ""
+        ? null
+        : JSON.parse(key.permissions)
+      : key.permissions
+  if (!raw) return { write: true, resources: null }
 
-  const strings = (value: unknown): string[] | null =>
-    Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : null
-
-  const storedActions = strings(permissions?.actions)
-  const actions = storedActions
-    ? API_KEY_SCOPE_ALL_ACTIONS.filter((action) => storedActions.includes(action))
-    : [...API_KEY_SCOPE_ALL_ACTIONS]
-
+  const stored = StoredPermissionsSchema.parse(raw)
+  const restricted = Boolean(stored.farm || stored.farm_group || stored.organization)
   return {
-    actions,
-    farm_ids: strings(permissions?.farm),
-    organization_ids: strings(permissions?.organization),
+    write: stored.actions === undefined || stored.actions.includes("write"),
+    resources: restricted
+      ? {
+          farm_ids: stored.farm ?? [],
+          farm_group_ids: stored.farm_group ?? [],
+          organization_ids: stored.organization ?? [],
+        }
+      : null,
   }
 }
 
 /**
- * Converts a scope into the better-auth `permissions` value to store on a new API key.
+ * Converts a scope into the better-auth `permissions` value to store on an API key.
  *
- * @param scope - The scope of the new key. A key can be restricted to farms or to
- *   organizations, not both.
- * @returns The value for the `permissions` field of `createApiKey`.
- * @throws {Error} When the scope restricts both farms and organizations, or has no actions.
+ * @param scope - The scope of the key.
+ * @returns The value for the `permissions` field of `createApiKey` or `updateApiKey`.
  */
 export function buildApiKeyPermissions(scope: ApiKeyScope): Record<string, string[]> {
-  if (scope.farm_ids && scope.organization_ids) {
-    throw new Error("An API key cannot be restricted to both farms and organizations")
-  }
-  if (scope.actions.length === 0) {
-    throw new Error("An API key needs at least one action")
-  }
   const permissions: Record<string, string[]> = {
-    actions: API_KEY_SCOPE_ALL_ACTIONS.filter((action) => scope.actions.includes(action)),
+    actions: scope.write ? ["read", "write"] : ["read"],
   }
-  if (scope.farm_ids) permissions.farm = [...new Set(scope.farm_ids)]
-  if (scope.organization_ids) permissions.organization = [...new Set(scope.organization_ids)]
+  if (scope.resources) {
+    permissions.farm = [...new Set(scope.resources.farm_ids)]
+    permissions.farm_group = [...new Set(scope.resources.farm_group_ids)]
+    permissions.organization = [...new Set(scope.resources.organization_ids)]
+  }
   return permissions
 }
 
 /**
- * Whether an error, or any error in its `cause` chain, is a denial by the key scope.
+ * Resolves the scope of an API key for one request: the farm groups and organizations of the
+ * scope become the farms that are part of them now.
  *
- * @param err - The error to inspect.
- * @returns `true` when the key scope denied the action.
+ * A farm group counts only when the owner may read it, and an organization only when the owner
+ * is a member of it; otherwise it adds nothing. Pass the result as `scope` to
+ * {@link withAuditContext}, so that every permission check of the request applies it. Call it
+ * outside a scoped audit context, so that its own lookups see all of the owner's access.
+ *
+ * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param principal_id - The owner of the API key.
+ * @param scope - The scope of the key, from {@link parseApiKeyScope}.
+ * @returns The scope of the request.
  */
-export function isScopeDenied(err: unknown): boolean {
-  if (!(err instanceof Error)) return false
-  if (err.message === SCOPE_DENIED) return true
-  return isScopeDenied(err.cause)
+export async function resolveApiKeyScope(
+  fdm: FdmType,
+  principal_id: string,
+  scope: ApiKeyScope,
+): Promise<CredentialScope> {
+  if (!scope.resources) return { write: scope.write, farm_ids: null }
+
+  const { farm_ids, farm_group_ids, organization_ids } = scope.resources
+  const farms = new Set(farm_ids)
+
+  if (farm_group_ids.length > 0) {
+    for (const b_id_farm of await getCurrentFarmIdsOfFarmGroups(
+      fdm,
+      principal_id,
+      farm_group_ids,
+    )) {
+      farms.add(b_id_farm)
+    }
+  }
+
+  if (organization_ids.length > 0) {
+    const memberships = await fdm
+      .select({ organizationId: authNSchema.member.organizationId })
+      .from(authNSchema.member)
+      .where(
+        and(
+          eq(authNSchema.member.userId, principal_id),
+          inArray(authNSchema.member.organizationId, organization_ids),
+        ),
+      )
+    const memberOf = memberships.map((m: { organizationId: string }) => m.organizationId)
+    if (memberOf.length > 0) {
+      for (const b_id_farm of await listResources(fdm, "farm", "read", memberOf)) {
+        farms.add(b_id_farm)
+      }
+    }
+  }
+
+  return { write: scope.write, farm_ids: [...farms] }
 }

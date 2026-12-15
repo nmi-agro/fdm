@@ -3,7 +3,7 @@ import type { PrincipalId, PrincipalWithRoles, Role } from "./authorization.type
 import type { FdmType } from "./fdm.types"
 import type { Principal } from "./principal.types"
 import {
-  assertCredentialScope,
+  assertScopeReachesAll,
   checkPermission,
   getRolesOfPrincipalForResource,
   getRolesOfPrincipalForResources,
@@ -31,7 +31,7 @@ import { getPrincipals, identifyPrincipal } from "./principal"
  * This function starts a database transaction, generates a unique identifier for the new farm,
  * inserts the farm details into the database, and then grants the given principal the owner role.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal creating the farm.
  * @param b_name_farm - The name of the farm.
  * @param b_businessid_farm - The business identifier for the farm.
@@ -53,13 +53,8 @@ export async function addFarm(
   b_postalcode_farm: schema.farmsTypeInsert["b_postalcode_farm"],
 ): Promise<schema.farmsTypeInsert["b_id_farm"]> {
   try {
-    // A new farm would be outside the scope of a key restricted to farms or organizations
-    await assertCredentialScope(fdm, principal_id, "addFarm", {
-      action: "write",
-      resource: "farm",
-      resource_id: "",
-      requires_all_resources: true,
-    })
+    // A new farm is outside the scope of an API key restricted to some farms
+    assertScopeReachesAll("write")
 
     return await fdm.transaction(async (tx) => {
       // Generate an ID for the farm
@@ -94,7 +89,7 @@ export async function addFarm(
  *
  * This function checks the principal's permissions before querying the database for the farm identified by the provided ID.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal making the request.
  * @param b_id_farm - The unique identifier of the farm to retrieve.
  * @returns A Promise that resolves with the farm's details.
@@ -161,7 +156,7 @@ export async function getFarm(
  *
  * This function uses authorization checks to determine which farms the principal is allowed to read, then returns the corresponding farm details ordered by name.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal requesting access.
  * @returns A Promise that resolves with an array of farm detail objects.
  * @alpha
@@ -322,7 +317,7 @@ async function deriveFarmFlags(
  * then updates the farm's name, business ID, address, and postal code along with a new timestamp.
  * A farm's KvK number cannot be changed while it has a non-revoked verification.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - ID of the principal initiating the update.
  * @param b_id_farm - Unique identifier of the farm to update.
  * @param b_name_farm - New name for the farm.
@@ -416,7 +411,7 @@ export async function updateFarm(
  * Checks if the acting principal has 'share' permission on the farm, then creates
  * an invitation for the target. Delegates to {@link createInvitation}.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - The identifier of the principal performing the grant (must have 'share' permission).
  * @param target - The email address of a user, or the slug of an organization.
  * @param b_id_farm - The identifier of the farm.
@@ -738,7 +733,7 @@ export async function listPrincipalsForFarm(
  *
  * Requires `share` permission on the farm.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm - The FDM instance providing the connection to the database.
  * @param principal_id - The identifier of the principal requesting the list (must have 'share' permission).
  * @param b_id_farm - The identifier of the farm.
  *
@@ -785,7 +780,7 @@ export async function listPendingInvitationsForFarm(
  *
  * Delegates to {@link listPendingInvitationsForPrincipal} and enriches farm-resource rows with names.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm - The FDM instance providing the connection to the database.
  * @param user_id - The ID of the user to retrieve invitations for.
  * @param include_readonly - Whether to include the invitations that the user's organization has
  * received but the user themselves can't accept.
@@ -949,7 +944,7 @@ async function getAndValidatePendingFarmInvitation(
  * This function checks if the acting principal has 'share' permission on the farm,
  * then sets the invitation status to "declined", effectively cancelling it.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm - The FDM instance.
  * @param principal_id - The identifier of the principal cancelling the invitation (must have 'share' permission).
  * @param invitation_id - The identifier of the invitation to cancel.
  */
@@ -992,7 +987,7 @@ export async function cancelInvitationForFarm(
  * This function looks up the invitation by invitation_id, checks if the acting
  * principal has 'share' permission on the farm, then updates the role field.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm - The FDM instance.
  * @param principal_id - The identifier of the principal updating the role (must have 'share' permission).
  * @param invitation_id - The identifier of the invitation to update.
  * @param role - The new role to assign.
@@ -1327,7 +1322,7 @@ async function removeLivestockDataForFarm(
  * application, soil analysis), farm-related data (like fertilizers, catalogue enabling), and
  * principal permissions.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The unique identifier of the principal performing the operation.
  * @param b_id_farm - The unique identifier of the farm to be removed.
  * @returns A promise that resolves when the farm has been successfully removed.

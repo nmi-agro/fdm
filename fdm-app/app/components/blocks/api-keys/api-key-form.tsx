@@ -28,15 +28,16 @@ import {
 import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group"
+import { getScopeSelection, type ScopeKind } from "./api-key-scope-summary"
 
-/** A farm or organization that a key can be restricted to. */
+/** A farm, farm group or organization that a key can be restricted to. */
 export interface ScopeOption {
   id: string
   name: string
 }
 
 export type ApiKeyAccess = "read" | "read_write"
-export type ApiKeyResources = "all" | "farms" | "organizations"
+export type ApiKeyResources = "all" | ScopeKind
 
 /** The values of the form, as submitted to the route action. */
 export interface ApiKeyFormValues {
@@ -51,13 +52,26 @@ export interface ApiKeyFormValues {
  * shows as "Lezen en schrijven", any other key as "Alleen lezen".
  */
 export function scopeToFormValues(name: string, scope: ApiKeyScope): ApiKeyFormValues {
+  const selection = getScopeSelection(scope)
   return {
     name,
-    access: scope.actions.includes("write") ? "read_write" : "read",
-    resources: scope.farm_ids ? "farms" : scope.organization_ids ? "organizations" : "all",
-    ids: scope.farm_ids ?? scope.organization_ids ?? [],
+    access: scope.write ? "read_write" : "read",
+    resources: selection?.kind ?? "all",
+    ids: selection?.ids ?? [],
   }
 }
+
+const SELECT_LABELS = {
+  farms: { label: "Kies bedrijven", empty: "Geen bedrijven gevonden." },
+  farm_groups: { label: "Kies bedrijfsgroepen", empty: "Geen bedrijfsgroepen gevonden." },
+  organizations: { label: "Kies organisaties", empty: "Geen organisaties gevonden." },
+} as const
+
+const UNAVAILABLE = {
+  farms: ["bedrijf is", "bedrijven zijn"],
+  farm_groups: ["bedrijfsgroep is", "bedrijfsgroepen zijn"],
+  organizations: ["organisatie is", "organisaties zijn"],
+} as const
 
 interface Item {
   value: string
@@ -73,16 +87,16 @@ function toItems(ids: string[], options: ScopeOption[]): Item[] {
 
 /**
  * The form in the dialogs that create and edit an API key: its name, what it may do (read, or
- * read and write) and what it may reach (all farms, selected farms or selected organizations).
- * With `initial` the form starts from an existing key; with `canShare` it warns that choosing
- * read-only takes away the key's right to share. Farms and organizations of that key that
- * are no longer among the options are left out, and the form says so.
+ * read and write) and what it may reach (all farms, or selected farms, farm groups or
+ * organizations). With `initial` the form starts from an existing key. Farms, farm groups and
+ * organizations of that key that are no longer among the options are left out, and the form
+ * says so.
  */
 export function ApiKeyForm({
   farms,
+  farmGroups,
   organizations,
   initial,
-  canShare = false,
   namePlaceholder,
   submitLabel,
   submittingLabel,
@@ -91,10 +105,9 @@ export function ApiKeyForm({
   onCancel,
 }: {
   farms: ScopeOption[]
+  farmGroups: ScopeOption[]
   organizations: ScopeOption[]
   initial?: ApiKeyFormValues
-  /** The existing key may also share access, which the form cannot offer for new keys. */
-  canShare?: boolean
   namePlaceholder: string
   submitLabel: string
   submittingLabel: string
@@ -103,55 +116,54 @@ export function ApiKeyForm({
   onCancel: () => void
 }) {
   const idPrefix = useId()
+  const options: Record<ScopeKind, ScopeOption[]> = {
+    farms,
+    farm_groups: farmGroups,
+    organizations,
+  }
   const [name, setName] = useState(initial?.name ?? "")
   const [access, setAccess] = useState<ApiKeyAccess>(initial?.access ?? "read")
   const [resources, setResources] = useState<ApiKeyResources>(initial?.resources ?? "all")
-  const [selectedFarms, setSelectedFarms] = useState<Item[]>(() =>
-    initial?.resources === "farms" ? toItems(initial.ids, farms) : [],
-  )
-  const [selectedOrganizations, setSelectedOrganizations] = useState<Item[]>(() =>
-    initial?.resources === "organizations" ? toItems(initial.ids, organizations) : [],
-  )
-  // IDs of the existing key that no longer match a farm or organization of the user
-  const initialOptions = initial?.resources === "farms" ? farms : organizations
+  // The selection per kind, so switching between kinds keeps what was chosen
+  const [selection, setSelection] = useState<Record<ScopeKind, Item[]>>(() => ({
+    farms: initial?.resources === "farms" ? toItems(initial.ids, farms) : [],
+    farm_groups: initial?.resources === "farm_groups" ? toItems(initial.ids, farmGroups) : [],
+    organizations:
+      initial?.resources === "organizations" ? toItems(initial.ids, organizations) : [],
+  }))
+  // IDs of the existing key that no longer match a farm, farm group or organization of the user
   const unavailable =
     !initial || initial.resources === "all"
       ? 0
-      : initial.ids.filter((id) => !initialOptions.some((option) => option.id === id)).length
+      : initial.ids.filter(
+          (id) => !options[initial.resources as ScopeKind].some((option) => option.id === id),
+        ).length
 
-  const farmItems = useMemo(() => farms.map((f) => ({ value: f.id, label: f.name })), [farms])
-  const organizationItems = useMemo(
-    () => organizations.map((o) => ({ value: o.id, label: o.name })),
-    [organizations],
+  const items = useMemo(
+    () => ({
+      farms: farms.map((f) => ({ value: f.id, label: f.name })),
+      farm_groups: farmGroups.map((g) => ({ value: g.id, label: g.name })),
+      organizations: organizations.map((o) => ({ value: o.id, label: o.name })),
+    }),
+    [farms, farmGroups, organizations],
   )
   const unavailableNote =
-    unavailable > 0 && resources === initial?.resources
-      ? `${unavailable} ${
-          resources === "farms"
-            ? unavailable === 1
-              ? "bedrijf is"
-              : "bedrijven zijn"
-            : unavailable === 1
-              ? "organisatie is"
-              : "organisaties zijn"
-        } niet meer beschikbaar en ${unavailable === 1 ? "valt" : "vallen"} weg bij opslaan.`
+    unavailable > 0 && resources !== "all" && resources === initial?.resources
+      ? `${unavailable} ${UNAVAILABLE[resources][unavailable === 1 ? 0 : 1]} niet meer beschikbaar en ${unavailable === 1 ? "valt" : "vallen"} weg bij opslaan.`
       : undefined
 
-  const selected =
-    resources === "farms"
-      ? selectedFarms
-      : resources === "organizations"
-        ? selectedOrganizations
-        : []
+  const selected = resources === "all" ? [] : selection[resources]
   // Errors show only after a first attempt, so the form does not open with warnings
   const [attempted, setAttempted] = useState(false)
   const nameError = name.trim().length === 0 ? "Geef de sleutel een naam." : null
   const selectionError =
-    resources === "farms" && selected.length === 0
-      ? "Kies minstens één bedrijf."
-      : resources === "organizations" && selected.length === 0
-        ? "Kies minstens één organisatie."
-        : null
+    resources === "all" || selected.length > 0
+      ? null
+      : resources === "farms"
+        ? "Kies minstens één bedrijf."
+        : resources === "farm_groups"
+          ? "Kies minstens één bedrijfsgroep."
+          : "Kies minstens één organisatie."
 
   function submit() {
     setAttempted(true)
@@ -206,12 +218,6 @@ export function ApiKeyForm({
               description="De sleutel kan ook gegevens toevoegen, wijzigen en verwijderen."
             />
           </RadioGroup>
-          {canShare && access === "read" && (
-            <FieldDescription>
-              Deze sleutel mag nu ook toegang tot bedrijven delen. Met Alleen lezen vervalt dat, en
-              je kunt het daarna niet meer terugzetten.
-            </FieldDescription>
-          )}
         </FieldSet>
 
         <FieldSet>
@@ -239,6 +245,17 @@ export function ApiKeyForm({
             />
             <ChoiceCard
               idPrefix={idPrefix}
+              value="farm_groups"
+              title="Geselecteerde bedrijfsgroepen"
+              description={
+                farmGroups.length === 0
+                  ? "Je organisaties hebben nog geen bedrijfsgroepen."
+                  : "De bedrijven in deze groepen, ook bedrijven die er later bij komen."
+              }
+              disabled={farmGroups.length === 0}
+            />
+            <ChoiceCard
+              idPrefix={idPrefix}
               value="organizations"
               title="Geselecteerde organisaties"
               description={
@@ -249,34 +266,18 @@ export function ApiKeyForm({
               disabled={organizations.length === 0}
             />
           </RadioGroup>
-          {resources === "farms" && (
+          {resources !== "all" && (
             <ScopeSelect
-              key="farms"
-              id={`${idPrefix}-farms`}
-              label="Kies bedrijven"
+              key={resources}
+              id={`${idPrefix}-${resources}`}
+              label={SELECT_LABELS[resources].label}
               description={unavailableNote}
-              empty="Geen bedrijven gevonden."
-              items={farmItems}
-              value={selectedFarms}
-              onValueChange={setSelectedFarms}
-              error={attempted ? selectionError : null}
-            />
-          )}
-          {resources === "organizations" && (
-            <ScopeSelect
-              key="organizations"
-              id={`${idPrefix}-organizations`}
-              label="Kies organisaties"
-              description={[
-                "De sleutel werkt met de rol van de organisatie, ook als je zelf een hogere rol op een bedrijf hebt.",
-                unavailableNote,
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              empty="Geen organisaties gevonden."
-              items={organizationItems}
-              value={selectedOrganizations}
-              onValueChange={setSelectedOrganizations}
+              empty={SELECT_LABELS[resources].empty}
+              items={items[resources]}
+              value={selection[resources]}
+              onValueChange={(value) =>
+                setSelection((current) => ({ ...current, [resources]: value }))
+              }
               error={attempted ? selectionError : null}
             />
           )}

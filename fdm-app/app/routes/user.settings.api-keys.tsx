@@ -1,6 +1,7 @@
 import {
   buildApiKeyPermissions,
   getFarms,
+  listFarmGroupsOfOrganizations,
   parseApiKeyScope,
   type ApiKeyScope,
 } from "@nmi-agro/fdm-core"
@@ -30,6 +31,7 @@ import {
   type ApiKeyScopeTargets,
   ApiKeyScopeSummary,
   resolveScopeTargets,
+  type ScopeNames,
 } from "~/components/blocks/api-keys/api-key-scope-summary"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { CopyButton } from "~/components/custom/copy-button"
@@ -69,8 +71,29 @@ import { getMcpEndpoint } from "~/lib/mcp-clients"
 export const handle: HelpHandle = { help: "api-sleutels" }
 
 /**
- * Reads the user's API keys with their scope, and the farms and organizations a new key can be
- * restricted to. The scope is parsed here, because fdm-core is not available in the browser.
+ * The farm groups of the user's organizations, named with their organization, as choices for the
+ * scope of a key.
+ */
+async function getFarmGroupOptions(
+  principal_id: string,
+  organizations: { id: string; name: string }[],
+) {
+  const groups = await listFarmGroupsOfOrganizations(
+    fdm,
+    principal_id,
+    organizations.map((org) => org.id),
+  )
+  return organizations.flatMap((org) =>
+    (groups.get(org.id) ?? []).map((group) => ({
+      id: group.b_id_group,
+      name: `${group.b_name_group} (${org.name})`,
+    })),
+  )
+}
+
+/**
+ * Reads the user's API keys with their scope, and the farms, farm groups and organizations a key
+ * can be restricted to. The scope is parsed here, because fdm-core is not available in the browser.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   try {
@@ -89,8 +112,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
       name: farm.b_name_farm ?? farm.b_id_farm,
     }))
     const organizationOptions = organizations.map((org) => ({ id: org.id, name: org.name }))
-    const farmNames = Object.fromEntries(farmOptions.map((f) => [f.id, f.name]))
-    const organizationNames = Object.fromEntries(organizationOptions.map((o) => [o.id, o.name]))
+    const farmGroupOptions = await getFarmGroupOptions(session.principal_id, organizationOptions)
+    const names: ScopeNames = {
+      farms: Object.fromEntries(farmOptions.map((f) => [f.id, f.name])),
+      farm_groups: Object.fromEntries(farmGroupOptions.map((g) => [g.id, g.name])),
+      organizations: Object.fromEntries(organizationOptions.map((o) => [o.id, o.name])),
+    }
 
     const keys: ApiKey[] = keyList.apiKeys.map((key) => {
       const scope = parseApiKeyScope(key)
@@ -104,8 +131,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
         expiresAt: key.expiresAt,
         lastRequest: key.lastRequest,
         scope,
-        // The names of the farms or organizations of the key, for the list in the overview
-        targets: resolveScopeTargets(scope, farmNames, organizationNames),
+        // The names of the farms, farm groups or organizations of the key, for the overview
+        targets: resolveScopeTargets(scope, names),
       }
     })
 
@@ -113,6 +140,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       firstname: session.user.firstname ?? session.user.name,
       keys,
       farms: farmOptions,
+      farmGroups: farmGroupOptions,
       organizations: organizationOptions,
     }
   } catch (error) {
@@ -123,7 +151,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 const ApiKeyValuesSchema = z.object({
   name: z.string().trim().min(1).max(100),
   access: z.enum(["read", "read_write"]),
-  resources: z.enum(["all", "farms", "organizations"]),
+  resources: z.enum(["all", "farms", "farm_groups", "organizations"]),
   ids: z.array(z.string().min(1)).default([]),
 })
 
@@ -135,8 +163,8 @@ const ApiKeyActionSchema = z.discriminatedUnion("intent", [
 /**
  * Creates an API key, or changes the name and scope of an existing one. better-auth only accepts
  * `permissions` from the server, so the key is written here without the request headers; on an
- * update better-auth still checks that the key belongs to the user. Only farms the user can read
- * and organizations the user is a member of can be chosen.
+ * update better-auth still checks that the key belongs to the user. Only farms the user can read,
+ * farm groups of the user's organizations and organizations the user is a member of can be chosen.
  */
 export async function action({ request }: ActionFunctionArgs) {
   try {
@@ -145,19 +173,32 @@ export async function action({ request }: ActionFunctionArgs) {
 
     const ids = [...new Set(values.ids)]
     if (values.resources !== "all") {
+      const organizations = (await auth.api.listOrganizations({ headers: request.headers })).map(
+        (org) => ({ id: org.id, name: org.name }),
+      )
       const allowed =
         values.resources === "farms"
           ? (await getFarms(fdm, session.principal_id)).map((farm) => farm.b_id_farm)
-          : (await auth.api.listOrganizations({ headers: request.headers })).map((org) => org.id)
+          : values.resources === "farm_groups"
+            ? (await getFarmGroupOptions(session.principal_id, organizations)).map((g) => g.id)
+            : organizations.map((org) => org.id)
       if (ids.length === 0 || ids.some((id) => !allowed.includes(id))) {
-        throw data("Ongeldige selectie van bedrijven of organisaties", { status: 400 })
+        throw data("Ongeldige selectie van bedrijven, bedrijfsgroepen of organisaties", {
+          status: 400,
+        })
       }
     }
 
     const scope: ApiKeyScope = {
-      actions: values.access === "read" ? ["read"] : ["read", "write"],
-      farm_ids: values.resources === "farms" ? ids : null,
-      organization_ids: values.resources === "organizations" ? ids : null,
+      write: values.access === "read_write",
+      resources:
+        values.resources === "all"
+          ? null
+          : {
+              farm_ids: values.resources === "farms" ? ids : [],
+              farm_group_ids: values.resources === "farm_groups" ? ids : [],
+              organization_ids: values.resources === "organizations" ? ids : [],
+            },
     }
 
     if (values.intent === "create") {
@@ -178,11 +219,6 @@ export async function action({ request }: ActionFunctionArgs) {
       const current = parseApiKeyScope(
         await auth.api.getApiKey({ query: { id: values.keyId }, headers: request.headers }),
       )
-      // The form cannot offer `share`: a key that may write keeps it, so that narrowing the
-      // reach of a key with full access does not also take away sharing
-      if (values.access === "read_write" && current.actions.includes("share")) {
-        scope.actions = ["read", "write", "share"]
-      }
       const permissions = buildApiKeyPermissions(scope)
       const changed =
         JSON.stringify(permissions) !== JSON.stringify(buildApiKeyPermissions(current))
@@ -238,7 +274,7 @@ interface ApiKey {
  * links back to step 2 of the page "AI-assistenten koppelen".
  */
 export default function UserSettingsApiKeys() {
-  const { firstname, keys, farms, organizations } = useLoaderData<typeof loader>()
+  const { firstname, keys, farms, farmGroups, organizations } = useLoaderData<typeof loader>()
   const [searchParams] = useSearchParams()
   const revalidator = useRevalidator()
   const createFetcher = useFetcher<typeof action>()
@@ -267,17 +303,17 @@ export default function UserSettingsApiKeys() {
   const isCreating = createFetcher.state !== "idle"
   const isUpdating = updateFetcher.state !== "idle"
 
-  // The new key's farms or organizations come from the form, so their names are on hand
+  // The new key's farms, farm groups or organizations come from the form, so their names are on hand
   const createdTargets = useMemo(
     () =>
       created?.scope
-        ? resolveScopeTargets(
-            created.scope,
-            Object.fromEntries(farms.map((f) => [f.id, f.name])),
-            Object.fromEntries(organizations.map((o) => [o.id, o.name])),
-          )
+        ? resolveScopeTargets(created.scope, {
+            farms: Object.fromEntries(farms.map((f) => [f.id, f.name])),
+            farm_groups: Object.fromEntries(farmGroups.map((g) => [g.id, g.name])),
+            organizations: Object.fromEntries(organizations.map((o) => [o.id, o.name])),
+          })
         : null,
-    [created, farms, organizations],
+    [created, farms, farmGroups, organizations],
   )
 
   function handleCreate(values: ApiKeyFormValues) {
@@ -368,6 +404,7 @@ export default function UserSettingsApiKeys() {
               </DialogHeader>
               <ApiKeyForm
                 farms={farms}
+                farmGroups={farmGroups}
                 organizations={organizations}
                 namePlaceholder={fromMcp ? "Bijv. Claude" : `Bijv. Dashboard van ${firstname}`}
                 submitLabel="Aanmaken"
@@ -440,9 +477,9 @@ export default function UserSettingsApiKeys() {
               <ApiKeyForm
                 key={editKey.id}
                 farms={farms}
+                farmGroups={farmGroups}
                 organizations={organizations}
                 initial={scopeToFormValues(editKey.name ?? "", editKey.scope)}
-                canShare={editKey.scope.actions.includes("share")}
                 namePlaceholder={`Bijv. Dashboard van ${firstname}`}
                 submitLabel="Opslaan"
                 submittingLabel="Opslaan…"

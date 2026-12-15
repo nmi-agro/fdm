@@ -10,30 +10,32 @@ sidebar_position: 3
 
 An API key acts on behalf of the user who owns it, **limited by the scope of the key** (see [Key scopes](#key-scopes)). A key without a restricted scope has the same effective FDM access as its user.
 
-Authorization is enforced by passing the owning user's principal identifier into `fdm-core`, so the API follows the same farm, field, organization-membership, write, and delete permissions as the web application. `fdm-core` reads the scope from the key itself and applies it on top.
+Authorization is enforced by passing the owning user's principal identifier into `fdm-core`, so the API follows the same farm, field, organization-membership, write, and delete permissions as the web application. On every request the API also resolves the scope of the key to a list of farms and passes it on; `fdm-core` applies it on top of the user's roles.
 
-| Rule                                          | Consequence                                                         |
-| --------------------------------------------- | ------------------------------------------------------------------- |
-| User can perform an action in the app         | Their API key can perform the corresponding API action, if in scope |
-| User loses access in the app                  | API key loses that access on the **next request**                   |
-| User cannot access a resource via `fdm-core`  | API returns `403` `forbidden`                                       |
-| User has access, but the key's scope does not | API returns `403` `insufficient-scope`                              |
+| Rule                                                 | Consequence                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------- |
+| User can perform an action in the app                | Their API key can perform the corresponding API action, if in scope |
+| User loses access in the app                         | API key loses that access on the **next request**                   |
+| User cannot access a resource, or it is out of scope | API returns `403` `forbidden`                                       |
 
 ## Key scopes
 
 Every key has two scopes, chosen when the key is created. The user can change them later in the app; the change applies from the next request, and the key itself stays the same:
 
-| Scope         | Values                                                     | Keys created before scopes existed |
-| ------------- | ---------------------------------------------------------- | ---------------------------------- |
-| **Actions**   | `read` (only `GET` requests), or `read` and `write`        | `read`, `write` and `share`        |
-| **Resources** | all resources, a list of farms, or a list of organizations | all resources                      |
+| Scope       | Values                                                                        | Keys created before scopes existed |
+| ----------- | ----------------------------------------------------------------------------- | ---------------------------------- |
+| **Actions** | `read` (only `GET` requests), or `read` and `write` (including sharing farms) | `read` and `write`                 |
+| **Farms**   | all farms, or a list of farms, farm groups or organizations                   | all farms                          |
 
-The effective permission of a request is the **intersection** of the key scope and the user's current roles. A key never grants more than its user has.
+The effective permission of a request is the **intersection** of the key scope and the user's current roles. A key never grants more than its user has, and on a farm in scope it acts with the user's own role.
 
-- **Farms**: the listed farms and their nested resources (fields, cultivations, harvests, fertilizer applications, soil analyses, calculations). Farms the user gains later are not included. Such a key cannot create farms, use farm groups or use invitations.
-- **Organizations**: only the access the user has _through_ the listed organizations, plus those organizations' farm groups. Farms shared with the organization later are included automatically; access granted directly to the user is not. The key acts with the role of the organization, also on farms where the user has a higher role of their own. Such a key cannot create farms or use invitations.
-- A listed farm or organization that is deleted stays in the key but grants nothing.
-- List endpoints never return `403` for the scope: they return only the resources within it.
+A key restricted to a list is turned into a set of farms on every request:
+
+- **Farms**: the listed farms and their nested resources (fields, cultivations, harvests, fertilizer applications, soil analyses, calculations). Farms the user gains later are not included.
+- **Farm groups**: the farms that are members of the listed groups at the time of the request, so a farm that joins a group later is included and a farm that leaves is not. Only groups of organizations the user is a member of count.
+- **Organizations**: the farms shared with the listed organizations at the time of the request, if the user is a member. Farms shared only with the user directly are not included.
+
+A restricted key cannot create farms, use invitations, or reach organization data such as members and farm groups. A listed farm, group or organization that is deleted stays in the key but grants nothing. List endpoints never return `403` for the scope: they return only the resources within it.
 
 ## Access paths
 
@@ -69,7 +71,7 @@ Write operations (POST, PATCH, DELETE) require at least the `advisor` role and a
 }
 ```
 
-A denial by the key scope uses the problem type `insufficient-scope` instead, so a client can tell that a key with a wider scope would be allowed. Such denials are recorded in the audit log with `denied_by` set to `scope`.
+A denial by the key scope gives the same response. In the audit log it is recorded with `denied_by` set to `scope`, so it can be told apart from a denial by the user's role.
 
 ## Membership removal
 

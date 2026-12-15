@@ -13,7 +13,7 @@ const principal = {
   keyName: null,
   channel: "mcp" as const,
   effectivePrincipalId: "user-1",
-  scope: { actions: ["read" as const], farm_ids: null, organization_ids: null },
+  scope: { write: false, farm_ids: null },
 }
 const ctx = { fdm: makeMockFdm(), services: {} as never, principal }
 

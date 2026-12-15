@@ -14,7 +14,7 @@ import type {
   FertilizerParameterDescription,
 } from "./fertilizer.types"
 import type { Timeframe } from "./timeframe"
-import { checkPermission, getCredentialScopeFarmRoleFilter } from "./authorization"
+import { checkPermission, getScopeFarmFilter } from "./authorization"
 import { getEnabledFertilizerCatalogues } from "./catalogues"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
@@ -80,8 +80,6 @@ export async function getFertilizersFromCatalogues(
     // Access may be granted directly (role.principal_id matches the user) or through
     // organization membership (role assigned to an org the user belongs to).
     const principal_ids = [principal_id].flat()
-    // Only farms within the scope of the API key making the request (if any) count
-    const scopeFilter = await getCredentialScopeFarmRoleFilter(fdm)
     const authorizedRows = await fdm
       .selectDistinct({
         p_source: schema.fertilizerCatalogueEnabling.p_source,
@@ -109,7 +107,7 @@ export async function getFertilizersFromCatalogues(
             inArray(authZSchema.role.principal_id, principal_ids),
             isNotNull(authNSchema.member.userId),
           ),
-          scopeFilter,
+          getScopeFarmFilter(schema.fertilizerCatalogueEnabling.b_id_farm),
         ),
       )
     const authorizedSources = new Set(authorizedRows.map((r: { p_source: string }) => r.p_source))

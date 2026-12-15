@@ -34,20 +34,19 @@ All API errors use [RFC 7807 Problem Details](https://datatracker.ietf.org/doc/h
 
 ## Error catalog
 
-| HTTP status | Slug                     | When it occurs                                                          |
-| ----------- | ------------------------ | ----------------------------------------------------------------------- |
-| `400`       | `validation-failed`      | Invalid query parameters, missing required fields, malformed body       |
-| `400`       | `ambiguous-api-key`      | Both `X-API-Key` and `Authorization: Bearer` are present                |
-| `401`       | `unauthorized`           | Missing, malformed, revoked, or expired API key                         |
-| `403`       | `forbidden`              | Valid key, but the owning user does not have access to the resource     |
-| `403`       | `insufficient-scope`     | The owning user has access, but the scope of the key does not permit it |
-| `404`       | `not-found`              | Resource does not exist or is not visible to the requesting user        |
-| `409`       | `conflict`               | Duplicate, conflicting state, or invalid state transition               |
-| `413`       | `payload-too-large`      | Request body exceeds 5 MB                                               |
-| `415`       | `unsupported-media-type` | Content-Type is not `application/json`                                  |
-| `422`       | `unprocessable-entity`   | Semantically invalid FDM payload (e.g., date ordering, geometry errors) |
-| `429`       | `rate-limit-exceeded`    | Per-key rate limit exceeded                                             |
-| `500`       | `internal-error`         | Unexpected server error — always includes a safe `error_id` for support |
+| HTTP status | Slug                     | When it occurs                                                            |
+| ----------- | ------------------------ | ------------------------------------------------------------------------- |
+| `400`       | `validation-failed`      | Invalid query parameters, missing required fields, malformed body         |
+| `400`       | `ambiguous-api-key`      | Both `X-API-Key` and `Authorization: Bearer` are present                  |
+| `401`       | `unauthorized`           | Missing, malformed, revoked, or expired API key                           |
+| `403`       | `forbidden`              | Valid key, but the owning user or the scope of the key does not permit it |
+| `404`       | `not-found`              | Resource does not exist or is not visible to the requesting user          |
+| `409`       | `conflict`               | Duplicate, conflicting state, or invalid state transition                 |
+| `413`       | `payload-too-large`      | Request body exceeds 5 MB                                                 |
+| `415`       | `unsupported-media-type` | Content-Type is not `application/json`                                    |
+| `422`       | `unprocessable-entity`   | Semantically invalid FDM payload (e.g., date ordering, geometry errors)   |
+| `429`       | `rate-limit-exceeded`    | Per-key rate limit exceeded                                               |
+| `500`       | `internal-error`         | Unexpected server error — always includes a safe `error_id` for support   |
 
 ## Examples
 

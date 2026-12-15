@@ -67,4 +67,21 @@ export interface AuditContext {
   channel: "app" | "api" | "mcp"
   /** Session ID (app) or API key ID (api, mcp) that originated the request. */
   credential_id?: string
+  /**
+   * The scope of the API key that made the request, from `resolveApiKeyScope`. Omitted when no
+   * key scope applies, as in the web application.
+   */
+  scope?: CredentialScope
+}
+
+/**
+ * What an API key may do within a request: the scope of the key with its farm groups and
+ * organizations resolved to farms. Access is the intersection of this scope and the roles of
+ * the key's owner, so a scope never grants more than the owner has.
+ */
+export interface CredentialScope {
+  /** Whether the key may change data (`write` and `share`). A key without it can only read. */
+  write: boolean
+  /** The farms the key may reach, with everything on them. `null` when it reaches all farms. */
+  farm_ids: string[] | null
 }

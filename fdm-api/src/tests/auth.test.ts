@@ -19,6 +19,9 @@ import { createFdmApi } from "../index"
 
 const config = { appName: "Test App", appUrl: "https://test.example.com" }
 
+/** The scope of a key without stored permissions. */
+const FULL_SCOPE = { write: true, farm_ids: null }
+
 const mockFdm = {
   insert: vi.fn().mockReturnThis(),
   values: vi.fn().mockReturnThis(),
@@ -252,7 +255,7 @@ describe("createApiKeyAuth: options", () => {
   function makeAuthApp(mockAuth: any, options?: ApiKeyAuthOptions) {
     const app = new Hono<ApiEnv>()
     app.onError(createErrorHandler(config.appUrl))
-    app.use("*", createApiKeyAuth(mockAuth, [], options))
+    app.use("*", createApiKeyAuth(mockFdm, mockAuth, [], options))
     app.get("/whoami", (c) =>
       c.json({ channel: c.get("principal").channel, audit: getAuditContext() }),
     )
@@ -265,7 +268,7 @@ describe("createApiKeyAuth: options", () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
       channel: "api",
-      audit: { channel: "api", credential_id: "key-9" },
+      audit: { channel: "api", credential_id: "key-9", scope: FULL_SCOPE },
     })
 
     const unauthorized = await app.request("/whoami")
@@ -279,7 +282,7 @@ describe("createApiKeyAuth: options", () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
       channel: "mcp",
-      audit: { channel: "mcp", credential_id: "key-9" },
+      audit: { channel: "mcp", credential_id: "key-9", scope: FULL_SCOPE },
     })
   })
 
@@ -330,7 +333,7 @@ describe("createApiKeyAuth: key scope", () => {
   function makeScopeApp(mockAuth: any, options?: ApiKeyAuthOptions) {
     const app = new Hono<ApiEnv>()
     app.onError(createErrorHandler(config.appUrl))
-    app.use("*", createApiKeyAuth(mockAuth, [], options))
+    app.use("*", createApiKeyAuth(mockFdm, mockAuth, [], options))
     const handler = (c: any) =>
       c.json({ scope: c.get("principal").scope, audit: getAuditContext() })
     app.get("/thing", handler)
@@ -344,31 +347,28 @@ describe("createApiKeyAuth: key scope", () => {
     const app = makeScopeApp(scopedAuth(null))
     const res = await app.request("/thing", { method: "POST", headers: { "x-api-key": "k" } })
     expect(res.status).toBe(200)
-    expect((await res.json()).scope).toEqual({
-      actions: ["read", "write", "share"],
-      farm_ids: null,
-      organization_ids: null,
-    })
+    expect((await res.json()).scope).toEqual(FULL_SCOPE)
   })
 
-  it("puts the scope on the principal but passes only the key id to the audit context", async () => {
+  it("passes the resolved scope to the principal and the audit context", async () => {
     const app = makeScopeApp(scopedAuth({ actions: ["read"], farm: ["farm-1"] }))
     const res = await app.request("/thing", { headers: { "x-api-key": "k" } })
     expect(res.status).toBe(200)
+    const scope = { write: false, farm_ids: ["farm-1"] }
     expect(await res.json()).toEqual({
-      scope: { actions: ["read"], farm_ids: ["farm-1"], organization_ids: null },
-      audit: { channel: "api", credential_id: "key-s" },
+      scope,
+      audit: { channel: "api", credential_id: "key-s", scope },
     })
   })
 
   it.each(["POST", "PATCH", "DELETE"])(
-    "rejects %s from a read-only key with 403 insufficient-scope",
+    "rejects %s from a read-only key with 403 forbidden",
     async (method) => {
       const app = makeScopeApp(scopedAuth({ actions: ["read"] }))
       const res = await app.request("/thing", { method, headers: { "x-api-key": "k" } })
       expect(res.status).toBe(403)
       expect(res.headers.get("content-type")).toContain("application/problem+json")
-      expect((await res.json()).type).toBe(`${config.appUrl}/problems/insufficient-scope`)
+      expect((await res.json()).type).toBe(`${config.appUrl}/problems/forbidden`)
     },
   )
 

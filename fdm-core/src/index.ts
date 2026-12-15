@@ -20,13 +20,10 @@ export type { FdmAuth } from "./authentication"
 // export { createFdmLocal } from './fdm-local'
 export { createDisplayUsername, createFdmAuth, updateUserProfile } from "./authentication"
 export {
-  API_KEY_SCOPE_ALL_ACTIONS,
   type ApiKeyScope,
-  type ApiKeyScopeAction,
   buildApiKeyPermissions,
-  isScopeDenied,
   parseApiKeyScope,
-  SCOPE_DENIED,
+  resolveApiKeyScope,
 } from "./api-key-scope"
 export {
   checkPermission,
@@ -34,7 +31,7 @@ export {
   withAuditContext,
   writeAuditEntry,
 } from "./authorization"
-export type { AuditContext, PrincipalId } from "./authorization.types"
+export type { AuditContext, CredentialScope, PrincipalId } from "./authorization.types"
 export { getAnimalCategoriesForFarm, getAnimalCategoriesFromCatalogues } from "./animal"
 export {
   type CachedCalculation,

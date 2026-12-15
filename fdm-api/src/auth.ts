@@ -1,6 +1,6 @@
-import type { FdmAuth } from "@nmi-agro/fdm-core"
+import type { FdmAuth, FdmType } from "@nmi-agro/fdm-core"
 import type { MiddlewareHandler } from "hono"
-import { parseApiKeyScope, withAuditContext } from "@nmi-agro/fdm-core"
+import { parseApiKeyScope, resolveApiKeyScope, withAuditContext } from "@nmi-agro/fdm-core"
 import { ATTR, principalAttributes, setRequestAttributes } from "@nmi-agro/fdm-otel"
 import * as Sentry from "@sentry/node"
 import { createMiddleware } from "hono/factory"
@@ -20,7 +20,7 @@ export interface ApiKeyAuthOptions {
   wwwAuthenticate?: string
   /**
    * Reject requests with a method other than `GET`, `HEAD` or `OPTIONS` with
-   * `403 insufficient-scope` when the API key cannot write. Defaults to `true`. Turn it off for
+   * `403 forbidden` when the API key cannot write. Defaults to `true`. Turn it off for
    * services that send reads as `POST`, such as the MCP server; fdm-core still enforces the scope.
    */
   enforceMethodScope?: boolean
@@ -33,7 +33,10 @@ const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
  *
  * The principal and the audit context are tagged with the channel from `options`, so the audit
  * log shows whether a change came through the REST API (`"api"`) or the MCP server (`"mcp"`).
+ * The scope of the key is resolved once per request and passed to fdm-core in the audit context,
+ * so every permission check of the request applies it.
  *
+ * @param fdm - FDM instance, used to resolve the farm groups and organizations of a key scope.
  * @param auth - Better Auth integration used to verify presented API keys.
  * @param skipPaths - Absolute request paths that should bypass authentication, such as API documentation endpoints.
  * @param options - Optional settings for the service that uses the middleware.
@@ -41,10 +44,11 @@ const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
  * @throws {ApiError} Throws when both auth headers are supplied, when no API key is present, or when verification fails.
  * @example
  * ```ts
- * app.use("*", createApiKeyAuth(auth, ["/api/docs", "/api/openapi.json"]))
+ * app.use("*", createApiKeyAuth(fdm, auth, ["/api/docs", "/api/openapi.json"]))
  * ```
  */
 export function createApiKeyAuth(
+  fdm: FdmType,
   auth: FdmAuth,
   skipPaths: string[],
   options: ApiKeyAuthOptions = {},
@@ -94,7 +98,12 @@ export function createApiKeyAuth(
       throw unauthorized(msg)
     }
 
-    const scope = parseApiKeyScope(result.key)
+    // Farm groups and organizations in the scope count with the farms they have now
+    const scope = await resolveApiKeyScope(
+      fdm,
+      result.key.referenceId,
+      parseApiKeyScope(result.key),
+    )
     const principal: ApiPrincipalContext = {
       userId: result.key.referenceId,
       apiKeyId: result.key.id,
@@ -111,19 +120,11 @@ export function createApiKeyAuth(
 
     // A key without `write` can never change anything, so reject writes before any lookup.
     // fdm-core enforces the same rule, also for services that turn this off.
-    if (
-      options.enforceMethodScope !== false &&
-      !READ_METHODS.has(c.req.method) &&
-      !scope.actions.includes("write")
-    ) {
-      throw new ApiError(
-        403,
-        "insufficient-scope",
-        "The scope of this API key does not permit this action.",
-      )
+    if (options.enforceMethodScope !== false && !READ_METHODS.has(c.req.method) && !scope.write) {
+      throw new ApiError(403, "forbidden", "This API key may only read.")
     }
 
-    // Only the key id is passed on: fdm-core reads the scope from the key itself
-    return withAuditContext({ channel, credential_id: result.key.id }, () => next())
+    // fdm-core applies the scope to every permission check of the request
+    return withAuditContext({ channel, credential_id: result.key.id, scope }, () => next())
   })
 }

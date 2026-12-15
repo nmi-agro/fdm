@@ -1,4 +1,3 @@
-import { SCOPE_DENIED } from "@nmi-agro/fdm-core"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { FdmApiServices } from "../index"
 import { createFdmApi } from "../index"
@@ -180,16 +179,6 @@ describe("GET /farms", () => {
     expect(res.status).toBe(403)
   })
 
-  it("returns 403 insufficient-scope when the key scope denies access", async () => {
-    const wrapped = new Error("Exception for getFarm", { cause: new Error(SCOPE_DENIED) })
-    const app = makeApp({ getFarm: vi.fn().mockRejectedValue(wrapped) })
-    const res = await app.request("/farms/farm-1", {
-      headers: { "x-api-key": "valid" },
-    })
-    expect(res.status).toBe(403)
-    expect((await res.json()).type).toBe(`${config.appUrl}/problems/insufficient-scope`)
-  })
-
   it("response shape uses FDM-native field names", async () => {
     const farm = {
       b_id_farm: "f1",
@@ -279,8 +268,7 @@ describe("POST /farms", () => {
   it.each([
     ["read-only", { actions: ["read"] }],
     ["farm-restricted", { actions: ["read", "write"], farm: ["farm-1"] }],
-    ["organization-restricted", { actions: ["read", "write"], organization: ["org-1"] }],
-  ])("returns 403 insufficient-scope for a %s key", async (_, permissions) => {
+  ])("returns 403 before counting the farm quota for a %s key", async (_, permissions) => {
     mockAuth.api.verifyApiKey.mockResolvedValue({
       valid: true,
       error: null,
@@ -294,7 +282,7 @@ describe("POST /farms", () => {
       body: JSON.stringify({ b_name_farm: "New Farm" }),
     })
     expect(res.status).toBe(403)
-    expect((await res.json()).type).toBe(`${config.appUrl}/problems/insufficient-scope`)
+    expect((await res.json()).type).toBe(`${config.appUrl}/problems/forbidden`)
     expect(addFarm).not.toHaveBeenCalled()
   })
 

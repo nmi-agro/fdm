@@ -91,7 +91,7 @@ beforeAll(async () => {
       keyName: "conformance",
       channel: "mcp",
       effectivePrincipalId: userId,
-      scope: { actions: ["read", "write", "share"], farm_ids: null, organization_ids: null },
+      scope: { write: true, farm_ids: null },
     },
   }
 })

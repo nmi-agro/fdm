@@ -2,10 +2,11 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm"
 import type { FarmGroup, FarmGroupMembership } from "./farm-group.types"
 import type { FdmType } from "./fdm.types"
 import {
-  assertCredentialScope,
+  assertScopeReachesAll,
   checkPermission,
   grantRole,
   listPrincipalsForResource,
+  listResources,
   revokePrincipal,
 } from "./authorization"
 import { getJoinings, getRequestStates } from "./data-request-state"
@@ -16,41 +17,10 @@ import { handleError } from "./error"
 import { getFarms } from "./farm"
 import { lockFarm } from "./farm-scope"
 import { createId } from "./id"
+import { assertOrganizationMember } from "./organization"
 import { endExpiredSharings, getCurrentSharings } from "./report-sharing-state"
 
 const PERMISSION_DENIED = "Principal does not have permission to perform this action"
-
-/**
- * Throws when the principal is not a member of the organization, or when the scope of the
- * API key making the request does not reach the organization or allow the action.
- */
-async function assertOrganizationMember(
-  fdm: FdmType,
-  principal_id: string,
-  b_id_organization: string,
-  action: "read" | "write",
-  origin: string,
-): Promise<void> {
-  const member = await fdm
-    .select({ id: authNSchema.member.id })
-    .from(authNSchema.member)
-    .where(
-      and(
-        eq(authNSchema.member.organizationId, b_id_organization),
-        eq(authNSchema.member.userId, principal_id),
-      ),
-    )
-    .limit(1)
-  if (member.length === 0) {
-    throw new Error(PERMISSION_DENIED)
-  }
-  await assertCredentialScope(fdm, principal_id, origin, {
-    action,
-    resource: "organization",
-    resource_id: b_id_organization,
-    organization_id: b_id_organization,
-  })
-}
 
 /**
  * Trims a group name and rejects empty names.
@@ -367,7 +337,7 @@ function summarizeMembers(farms: Map<string, Period[]> | undefined): {
  * farms; they do not grant any access to the farms. The organization is granted the
  * "owner" role on the group, so all its members can use it.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal creating the group. Must be a member of the organization.
  * @param b_id_organization - The identifier of the organization the group belongs to.
  * @param b_name_group - The name of the group. Must be unique within the organization (case-insensitive).
@@ -384,14 +354,9 @@ export async function createFarmGroup(
   b_name_group: schema.farmGroupsTypeInsert["b_name_group"],
 ): Promise<schema.farmGroupsTypeSelect["b_id_group"]> {
   try {
+    assertScopeReachesAll("write")
     return await fdm.transaction(async (tx: FdmType) => {
-      await assertOrganizationMember(
-        tx,
-        principal_id,
-        b_id_organization,
-        "write",
-        "createFarmGroup",
-      )
+      await assertOrganizationMember(tx, principal_id, b_id_organization)
       const name = normalizeGroupName(b_name_group)
       await assertGroupNameAvailable(tx, b_id_organization, name)
 
@@ -415,7 +380,7 @@ export async function createFarmGroup(
 /**
  * Retrieves a farm group, including the farms that are part of it now and all membership periods.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal requesting the group.
  * @param b_id_group - The identifier of the group.
  * @returns The group with `b_id_farms` (the farms that are part of the group at this moment) and `memberships` (every period in which a farm is or was part of the group).
@@ -450,7 +415,7 @@ export async function getFarmGroup(
 /**
  * Lists the farm groups of an organization with their members, ordered by name.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal requesting the groups. Must be a member of the organization.
  * @param b_id_organization - The identifier of the organization.
  * @returns The groups of the organization; an empty array when there are none. See `getFarmGroup` for `b_id_farms` and `memberships`.
@@ -465,7 +430,7 @@ export async function listFarmGroups(
   b_id_organization: schema.farmGroupsTypeSelect["b_id_organization"],
 ): Promise<FarmGroup[]> {
   try {
-    await assertOrganizationMember(fdm, principal_id, b_id_organization, "read", "listFarmGroups")
+    await assertOrganizationMember(fdm, principal_id, b_id_organization)
 
     const groups = await fdm
       .select()
@@ -489,7 +454,7 @@ export async function listFarmGroups(
  * Lists the farm groups of several organizations with their members, with a fixed number of
  * queries. Gives the same groups per organization as {@link listFarmGroups}.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal requesting the groups. Must be a member of every organization.
  * @param b_id_organizations - The identifiers of the organizations.
  * @returns A map of organization id to the groups of that organization, ordered by name. Every requested organization is in the map, with an empty array when it has no groups.
@@ -504,6 +469,7 @@ export async function listFarmGroupsOfOrganizations(
   b_id_organizations: schema.farmGroupsTypeSelect["b_id_organization"][],
 ): Promise<Map<string, FarmGroup[]>> {
   try {
+    assertScopeReachesAll("read")
     const ids = [...new Set(b_id_organizations)]
     const result = new Map<string, FarmGroup[]>(ids.map((id) => [id, []]))
     if (ids.length === 0) {
@@ -522,14 +488,6 @@ export async function listFarmGroupsOfOrganizations(
     const memberOf = new Set(memberships.map((m: { organizationId: string }) => m.organizationId))
     if (ids.some((id) => !memberOf.has(id))) {
       throw new Error(PERMISSION_DENIED)
-    }
-    for (const id of ids) {
-      await assertCredentialScope(fdm, principal_id, "listFarmGroupsOfOrganizations", {
-        action: "read",
-        resource: "organization",
-        resource_id: id,
-        organization_id: id,
-      })
     }
 
     const groups = await fdm
@@ -556,7 +514,7 @@ export async function listFarmGroupsOfOrganizations(
 /**
  * Renames a farm group.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal renaming the group.
  * @param b_id_group - The identifier of the group.
  * @param b_name_group - The new name. Must be unique within the organization (case-insensitive).
@@ -602,7 +560,7 @@ export async function renameFarmGroup(
  * The farms themselves are not affected. Unlike ending a single membership, which records
  * a leaving event, removing a group removes the group and its history entirely.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal removing the group.
  * @param b_id_group - The identifier of the group.
  *
@@ -652,7 +610,7 @@ export async function removeFarmGroup(
  *
  * The farm must belong to the organization of the group, meaning the organization holds a role on it.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal adding the farm. Needs write permission on the group and read permission on the farm.
  * @param b_id_group - The identifier of the group.
  * @param b_id_farm - The identifier of the farm.
@@ -766,7 +724,7 @@ export async function addFarmToGroup(
  * lies on or before the start of the open period of the farm; that is rejected. Without a date, a
  * membership that starts in the future is rejected as well, because it has not started yet.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal removing the farm. Needs write permission on the group.
  * @param b_id_group - The identifier of the group.
  * @param b_id_farm - The identifier of the farm.
@@ -876,7 +834,7 @@ export async function removeFarmFromGroup(
  * moment of the change. The new period may not overlap another period of the same farm in the
  * group.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal changing the period. Needs write permission on the group.
  * @param b_id_group - The identifier of the group.
  * @param b_id_farm - The identifier of the farm.
@@ -998,7 +956,7 @@ export async function updateFarmGroupMembership(
  * the joining event and, when present, the leaving event of the period. Use it to correct a period
  * that was recorded by mistake. Other periods of the farm in the group are kept.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal deleting the period. Needs write permission on the group.
  * @param b_id_group - The identifier of the group.
  * @param b_id_farm - The identifier of the farm.
@@ -1099,11 +1057,33 @@ export function getFarmIdsOfFarmGroupInYear(
 }
 
 /**
+ * Returns the farms that are part of the given farm groups now, counting only the groups the
+ * principal may read. It writes no audit entries, and a group the principal cannot read, or that
+ * no longer exists, adds no farms.
+ *
+ * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param principal_id - The principal whose access to the groups counts.
+ * @param b_id_groups - The identifiers of the groups.
+ * @returns The unique farm IDs.
+ * @internal
+ */
+export async function getCurrentFarmIdsOfFarmGroups(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_groups: string[],
+): Promise<string[]> {
+  const readable = new Set(await listResources(fdm, "farm_group", "read", principal_id))
+  const ids = b_id_groups.filter((id) => readable.has(id))
+  const periods = await getPeriods(fdm, ids)
+  return [...new Set(ids.flatMap((id) => summarizeMembers(periods.get(id)).b_id_farms))]
+}
+
+/**
  * Returns the IDs of the farms an organization has access to, for a member of that organization.
  * Use it to calculate results for all farms of an organization, as the organization overview of
  * the web app does.
  *
- * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param fdm - The FDM instance.
  * @param principal_id - The user requesting the farms. Must be a member of the organization.
  * @param b_id_organization - The organization.
  * @returns The IDs of the farms the organization has access to.
@@ -1115,13 +1095,7 @@ export async function getFarmIdsOfOrganization(
   b_id_organization: string,
 ): Promise<string[]> {
   try {
-    await assertOrganizationMember(
-      fdm,
-      principal_id,
-      b_id_organization,
-      "read",
-      "getFarmIdsOfOrganization",
-    )
+    await assertOrganizationMember(fdm, principal_id, b_id_organization)
     const farms = await getFarms(fdm, b_id_organization)
     return farms.map((farm) => farm.b_id_farm)
   } catch (err) {

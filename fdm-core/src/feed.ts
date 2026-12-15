@@ -24,7 +24,7 @@ import type {
   FeedingAnimal,
 } from "./feed.types"
 import type { Timeframe } from "./timeframe"
-import { checkPermission, getCredentialScopeFarmRoleFilter } from "./authorization"
+import { checkPermission, getScopeFarmFilter } from "./authorization"
 import { getEnabledFeedCatalogues, STANDARD_FEED_SOURCES } from "./catalogues"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
@@ -121,8 +121,6 @@ export async function getFeedsFromCatalogues(
     }
 
     const principalIds = [principal_id].flat()
-    // Only farms within the scope of the API key making the request (if any) count
-    const scopeFilter = await getCredentialScopeFarmRoleFilter(fdm)
     const authorizedRows = await fdm
       .selectDistinct({ f_source: schema.feedCatalogueEnabling.f_source })
       .from(schema.feedCatalogueEnabling)
@@ -148,7 +146,7 @@ export async function getFeedsFromCatalogues(
             inArray(authZSchema.role.principal_id, principalIds),
             isNotNull(authNSchema.member.userId),
           ),
-          scopeFilter,
+          getScopeFarmFilter(schema.feedCatalogueEnabling.b_id_farm),
         ),
       )
 
