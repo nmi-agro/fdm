@@ -169,7 +169,7 @@ describe.skipIf(!isNormsYear(String(PLAN_YEAR)))("Percelen", () => {
     )
   })
 
-  it("ends a field and its ongoing measures on 31 December, and Toch behouden undoes both", async () => {
+  it("ends a field and its ongoing measures on 31 December, and Toch behouden reopens only the field", async () => {
     signInAs(owner.user)
     const endOfSeedYear = `${SEED_YEAR}-12-31`
 
@@ -202,8 +202,9 @@ describe.skipIf(!isNormsYear(String(PLAN_YEAR)))("Percelen", () => {
     )
     expect(kept.status).toBe(200)
     expect((await getField(fdm, owner.user.id, b_id)).b_end).toBeNull()
+    // A measure may have ended on 31 December on purpose, so it is renewed at Maatregelen
     for (const measure of await getMeasures(fdm, owner.user.id, b_id)) {
-      expect(measure.m_end).toBeNull()
+      expect(measure.m_end ? toFdmDateString(measure.m_end) : null).toBe(endOfSeedYear)
     }
   })
 
@@ -266,6 +267,29 @@ describe.skipIf(!isNormsYear(String(PLAN_YEAR)))("Gewassen", () => {
     )
     expect(status).toBe(302)
     expect(await getCultivations(fdm, owner.user.id, b_id)).toHaveLength(before.length)
+  })
+
+  it("does not end a continuing cultivation in an earlier season", async () => {
+    signInAs(owner.user)
+    const b_id = fieldId(owner, "grasland-huiskavel")
+    const before = await getCultivations(fdm, owner.user.id, b_id)
+
+    const { status } = await runRoute(() =>
+      cultivationsAction(
+        stepArgs(owner, PLAN_YEAR, "cultivations", {
+          intent: "save_cultivations",
+          [`crop.${b_id}`]: "nl_259",
+          [`mode.${b_id}`]: "replace",
+          [`end.${b_id}`]: `${SEED_YEAR}-06-01`,
+        }),
+      ),
+    )
+    expect(status).toBe(200)
+    const after = await getCultivations(fdm, owner.user.id, b_id)
+    expect(after).toHaveLength(before.length)
+    expect(after.map((cultivation) => cultivation.b_lu_end)).toEqual(
+      before.map((cultivation) => cultivation.b_lu_end),
+    )
   })
 })
 

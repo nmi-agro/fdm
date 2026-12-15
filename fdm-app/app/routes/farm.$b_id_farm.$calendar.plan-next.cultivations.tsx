@@ -4,6 +4,7 @@ import {
   checkPermission,
   getDefaultDatesOfCultivation,
   removeCultivation,
+  startOfDayInFdmTimeZone,
   updateCultivation,
 } from "@nmi-agro/fdm-core"
 import { addDays } from "date-fns"
@@ -18,7 +19,7 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router"
-import { dataWithError, redirectWithSuccess } from "remix-toast"
+import { dataWithError, dataWithWarning, redirectWithSuccess } from "remix-toast"
 import { CropPicker, type CropOption } from "~/components/blocks/plan-next/crop-picker"
 import { getFieldTypeLabel } from "~/components/blocks/plan-next/format"
 import { PlanNextStepFooter } from "~/components/blocks/plan-next/step-footer"
@@ -194,6 +195,21 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
     const failed: string[] = []
     let saved = 0
 
+    // A continuing cultivation may end after the main crop period of the year before (15 July),
+    // so earlier seasons keep their main crop, and no later than the end of the planned year
+    const earliestEnd = startOfDayInFdmTimeZone(year - 1, 7, 16)
+    const latestEnd = startOfDayInFdmTimeZone(year, 12, 31)
+    for (const field of proposal.fields) {
+      if (!field.continuing || formData.get(`mode.${field.b_id}`) !== "replace") continue
+      const end = parseFormDate(formData.get(`end.${field.b_id}`))
+      if (end && (end < earliestEnd || end > latestEnd)) {
+        return dataWithWarning(
+          null,
+          `Kies voor ${field.b_name} een laatste dag tussen 16 juli ${year - 1} en 31 december ${year}. Er is niets opgeslagen.`,
+        )
+      }
+    }
+
     for (const field of proposal.fields) {
       const crop = formData.get(`crop.${field.b_id}`)
       const mode = formData.get(`mode.${field.b_id}`)
@@ -349,6 +365,7 @@ export default function PlanNextCultivations() {
                     <CultivationRow
                       key={`${row.b_id}-${row.sourceYear ?? "none"}`}
                       row={row}
+                      year={year}
                       options={options}
                       canWrite={canWrite}
                     />
@@ -381,10 +398,12 @@ export default function PlanNextCultivations() {
 /** A field with its history, source year and the main cultivation for the target year. */
 function CultivationRow({
   row,
+  year,
   options,
   canWrite,
 }: {
   row: PlanCultivationRow
+  year: number
   options: CropOption[]
   canWrite: boolean
 }) {
@@ -473,7 +492,7 @@ function CultivationRow({
                         name={`end.${row.b_id}`}
                         value={end}
                         onChange={setEnd}
-                        description="Leeg laten: de dag vóór de zaaidatum van het nieuwe gewas."
+                        description={`Tussen 16 juli ${year - 1} en 31 december ${year}. Leeg laten: de dag vóór de zaaidatum van het nieuwe gewas.`}
                       />
                     </div>
                   ) : (

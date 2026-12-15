@@ -44,13 +44,13 @@ Hier zie je per perceel waar het voorstel op is gebaseerd: de gewassen van de vo
 
 ### Percelen {#percelen}
 
-Percelen lopen door naar het nieuwe jaar. Stopt de pacht of verkoop je een perceel, dan kies je **Niet beschikbaar**. Het perceel eindigt dan op 31 december van het jaar ervoor en de lopende maatregelen op dat perceel eindigen op dezelfde dag. De gegevens van eerdere jaren blijven bewaard. Met **Toch behouden** maak je dit ongedaan: het perceel loopt weer door en de maatregelen die op 31 december eindigden, lopen ook weer door. Heeft een perceel een einddatum op een andere dag, dan is die buiten het plan om vastgelegd; die pas je aan bij het perceel zelf.
+Percelen lopen door naar het nieuwe jaar. Stopt de pacht of verkoop je een perceel, dan kies je **Niet beschikbaar**. Het perceel eindigt dan op 31 december van het jaar ervoor en de lopende maatregelen op dat perceel eindigen op dezelfde dag. De gegevens van eerdere jaren blijven bewaard. Met **Toch behouden** loopt het perceel weer door. De maatregelen die op 31 december eindigden, blijven beëindigd, want een maatregel kan ook bewust op die dag zijn gestopt. Je vindt ze in de stap [Maatregelen](#maatregelen), waar je ze met **Doorlopend verlengen** weer laat doorlopen. Heeft een perceel een einddatum op een andere dag, dan is die buiten het plan om vastgelegd; die pas je aan bij het perceel zelf.
 
 Ga je nieuwe percelen gebruiken? Voeg ze toe met **Kies op de kaart**, **Ophalen bij RVO** of **Shapefile uploaden**. Ze beginnen op 1 januari van het geplande jaar. Let op: bij RVO staat de registratie voor een nieuw jaar meestal pas in het voorjaar klaar.
 
 ### Gewassen {#gewassen}
 
-Per perceel kies je de hoofdteelt. Het voorstel komt uit het **Uitgangsjaar**; kies een ander jaar als een eerdere ronde van de vruchtwisseling beter past. Een doorlopende teelt, zoals tijdelijk grasland, kun je met **Beëindigen** stoppen op een datum en vervangen door een ander gewas. Een gewas dat al is vastgelegd voor het geplande jaar pas je aan met **Wijzigen**. Met **Opslaan en verder** worden de gekozen en voorgestelde gewassen opgeslagen met de standaard zaai- en oogstdata; die kun je daarna in het bouwplan aanpassen.
+Per perceel kies je de hoofdteelt. Het voorstel komt uit het **Uitgangsjaar**; kies een ander jaar als een eerdere ronde van de vruchtwisseling beter past. Een doorlopende teelt, zoals tijdelijk grasland, kun je met **Beëindigen** stoppen op een datum en vervangen door een ander gewas. Die datum ligt na 15 juli van het jaar ervoor, zodat de hoofdteelt van eerdere jaren blijft zoals hij is, en uiterlijk op 31 december van het geplande jaar. Een gewas dat al is vastgelegd voor het geplande jaar pas je aan met **Wijzigen**. Met **Opslaan en verder** worden de gekozen en voorgestelde gewassen opgeslagen met de standaard zaai- en oogstdata; die kun je daarna in het bouwplan aanpassen.
 
 ### Vanggewas/groenbemester {#vanggewas}
 

@@ -152,8 +152,9 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
 /**
  * Saves what happens with a field in the target year:
  * - `keep`: undoes `drop`. Only a field that ends on 31 December of the year before gets its end
- *   date cleared, together with the measures that end on that day; an end date on another day was
- *   set outside the planning and stays.
+ *   date cleared; an end date on another day was set outside the planning and stays. Measures are
+ *   not reopened: one that ends on that day may have ended there on purpose, so they are renewed
+ *   at Maatregelen.
  * - `drop`: the field is not available in the target year; it ends on 31 December of the year
  *   before and its ongoing measures end on the same day. Data of earlier years stays.
  */
@@ -202,39 +203,33 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
     }
 
     if (choice === "keep") {
-      const reopened = await fdm.transaction(async (tx) => {
-        const details = await getField(tx, session.principal_id, b_id)
-        if (!isEndedByPlan(details.b_end, year)) return null
-        // Reopen the measures that end on the same day, as the drop ended them
-        const measures = await getMeasures(tx, session.principal_id, b_id)
-        let count = 0
-        for (const measure of measures) {
-          if (!isEndedByPlan(measure.m_end, year)) continue
-          await updateMeasure(tx, session.principal_id, measure.b_id_measure, undefined, null)
-          count++
-        }
-        await updateField(
-          tx,
-          session.principal_id,
-          b_id,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          null,
-        )
-        return count
-      })
-      if (reopened === null) {
+      const [details, measures] = await Promise.all([
+        getField(fdm, session.principal_id, b_id),
+        getMeasures(fdm, session.principal_id, b_id),
+      ])
+      if (!isEndedByPlan(details.b_end, year)) {
         return dataWithWarning(
           null,
           `De einddatum van ${field.b_name} is buiten de planning vastgelegd. Pas die aan bij het perceel.`,
         )
       }
+      await updateField(
+        fdm,
+        session.principal_id,
+        b_id,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        null,
+      )
+      // The measures stay as they are: a measure that ends on 31 December may have ended there on
+      // purpose, so the user renews them at Maatregelen, where they are listed as expired
+      const ended = measures.filter((measure) => isEndedByPlan(measure.m_end, year)).length
       return dataWithSuccess(
         null,
-        `${field.b_name} blijft in gebruik in ${year}.${reopened > 0 ? ` ${reopened} ${reopened === 1 ? "maatregel loopt" : "maatregelen lopen"} weer door.` : ""}`,
+        `${field.b_name} blijft in gebruik in ${year}.${ended > 0 ? ` ${ended} ${ended === 1 ? "maatregel eindigde" : "maatregelen eindigden"} op 31 december ${year - 1}; verleng ${ended === 1 ? "die" : "ze"} in de stap Maatregelen.` : ""}`,
       )
     }
 
