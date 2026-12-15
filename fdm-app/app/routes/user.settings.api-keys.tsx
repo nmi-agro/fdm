@@ -24,7 +24,7 @@ import z from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import {
   ApiKeyForm,
-  type ApiKeyFormValues,
+  ApiKeyFormSchema,
   scopeToFormValues,
 } from "~/components/blocks/api-keys/api-key-form"
 import {
@@ -63,9 +63,9 @@ import { useKeyedState } from "~/hooks/use-keyed-state"
 import { authClient } from "~/lib/auth-client"
 import { auth, getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
-import { handleActionError, handleLoaderError } from "~/lib/error"
+import { FormValidationError, handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
-import { extractFormValuesFromRequest } from "~/lib/form"
+import { formText } from "~/lib/form"
 import { getMcpEndpoint } from "~/lib/mcp-clients"
 
 export const handle: HelpHandle = { help: "api-sleutels" }
@@ -160,17 +160,45 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 }
 
-const ApiKeyValuesSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  access: z.enum(["read", "read_write"]),
-  resources: z.enum(["all", "farms", "farm_groups", "organizations"]),
-  ids: z.array(z.string().min(1)).default([]),
-})
-
 const ApiKeyActionSchema = z.discriminatedUnion("intent", [
-  ApiKeyValuesSchema.extend({ intent: z.literal("create") }),
-  ApiKeyValuesSchema.extend({ intent: z.literal("update"), keyId: z.string().min(1) }),
+  ApiKeyFormSchema.extend({ intent: z.literal("create") }),
+  ApiKeyFormSchema.extend({ intent: z.literal("update"), keyId: z.string().min(1) }),
 ])
+
+/** Reads a field that the form sends as a JSON array; anything else is left for the schema. */
+function formJson(formData: FormData, name: string): unknown {
+  const value = formText(formData, name, "[]")
+  try {
+    return JSON.parse(value)
+  } catch {
+    return value
+  }
+}
+
+/**
+ * Reads the form of the create and edit dialogs, which `useRemixForm` sends without stringifying
+ * text. The text fields are read as plain text, so a name such as "O'Brien" or "true" is kept as
+ * typed; only the selections are JSON.
+ */
+async function readApiKeyForm(request: Request) {
+  const formData = await request.formData()
+  const parsed = ApiKeyActionSchema.safeParse({
+    intent: formText(formData, "intent"),
+    keyId: formText(formData, "keyId") || undefined,
+    name: formText(formData, "name"),
+    access: formText(formData, "access"),
+    resources: formText(formData, "resources"),
+    farm_ids: formJson(formData, "farm_ids"),
+    farm_group_ids: formJson(formData, "farm_group_ids"),
+    organization_ids: formJson(formData, "organization_ids"),
+  })
+  if (!parsed.success) {
+    throw new FormValidationError(
+      parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
+    )
+  }
+  return parsed.data
+}
 
 /**
  * Creates an API key, or changes the name and scope of an existing one. better-auth only accepts
@@ -181,9 +209,17 @@ const ApiKeyActionSchema = z.discriminatedUnion("intent", [
 export async function action({ request }: ActionFunctionArgs) {
   try {
     const session = await getSession(request)
-    const values = await extractFormValuesFromRequest(request, ApiKeyActionSchema)
+    const values = await readApiKeyForm(request)
 
-    const ids = [...new Set(values.ids)]
+    const ids = [
+      ...new Set(
+        values.resources === "farms"
+          ? values.farm_ids
+          : values.resources === "farm_groups"
+            ? values.farm_group_ids
+            : values.organization_ids,
+      ),
+    ]
     if (values.resources !== "all") {
       const organizations = (await auth.api.listOrganizations({ headers: request.headers })).map(
         (org) => ({ id: org.id, name: org.name }),
@@ -264,6 +300,15 @@ export const meta: MetaFunction = () => {
   ]
 }
 
+/** A date in the overview of keys, such as "14 dec. 2026". */
+function formatDate(date: Date | string) {
+  return new Date(date).toLocaleDateString("nl-NL", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })
+}
+
 interface ApiKey {
   id: string
   name: string | null | undefined
@@ -294,32 +339,24 @@ export default function UserSettingsApiKeys() {
   const mcpAvailable = Boolean(getMcpEndpoint(clientConfig.mcpUrl))
   const fromMcp = mcpAvailable && searchParams.get("from") === "mcp"
   // The raw key of the key that was just created, shown once
-  const createResult = createFetcher.data
-  const created = createResult && "key" in createResult ? createResult : null
+  const created = createFetcher.data && "key" in createFetcher.data ? createFetcher.data : null
   const rawKey = created?.key ?? null
-  // Both dialogs follow each result of the create dialog: a new key closes it and shows the key; a
-  // failed attempt keeps it open, so what the user entered stays
-  const [createOpen, setCreateOpen] = useKeyedState(createResult, (result) =>
-    result === undefined ? fromMcp : !(result && "key" in result),
+  // Both dialogs follow the created key: a new key closes the create dialog and shows the key
+  const [createOpen, setCreateOpen] = useKeyedState(rawKey, (key) =>
+    key === null ? fromMcp : false,
   )
-  const [rawKeyOpen, setRawKeyOpen] = useKeyedState(createResult, (result) =>
-    Boolean(result && "key" in result),
-  )
+  const [rawKeyOpen, setRawKeyOpen] = useKeyedState(rawKey, (key) => key !== null)
   // The key being edited stays set while the dialog closes, so its form does not vanish during the
-  // animation. A successful update closes the dialog; a failed one keeps it open.
+  // animation. A successful update returns a new result, which closes the dialog.
   const updateFetcher = useFetcher<typeof action>()
+  const updated = updateFetcher.data && "updated" in updateFetcher.data ? updateFetcher.data : null
   const [editId, setEditId] = useState<string | null>(null)
-  const [editOpen, setEditOpen] = useKeyedState(
-    updateFetcher.data,
-    (result) => result !== undefined && !(result && "updated" in result),
-  )
+  const [editOpen, setEditOpen] = useKeyedState(updated, () => false)
   const editKey = keys.find((k) => k.id === editId) ?? null
   function openEdit(id: string) {
     setEditId(id)
     setEditOpen(true)
   }
-  const isCreating = createFetcher.state !== "idle"
-  const isUpdating = updateFetcher.state !== "idle"
 
   // The new key's farms, farm groups or organizations come from the form, so their names are on hand
   const createdTargets = useMemo(
@@ -333,33 +370,6 @@ export default function UserSettingsApiKeys() {
         : null,
     [created, farms, farmGroups, organizations],
   )
-
-  function handleCreate(values: ApiKeyFormValues) {
-    void createFetcher.submit(
-      {
-        intent: "create",
-        name: values.name,
-        access: values.access,
-        resources: values.resources,
-        ids: JSON.stringify(values.ids),
-      },
-      { method: "post" },
-    )
-  }
-
-  function handleUpdate(keyId: string, values: ApiKeyFormValues) {
-    void updateFetcher.submit(
-      {
-        intent: "update",
-        keyId,
-        name: values.name,
-        access: values.access,
-        resources: values.resources,
-        ids: JSON.stringify(values.ids),
-      },
-      { method: "post" },
-    )
-  }
 
   async function handleRevoke(id: string) {
     try {
@@ -427,8 +437,8 @@ export default function UserSettingsApiKeys() {
                 namePlaceholder={fromMcp ? "Bijv. Claude" : `Bijv. Dashboard van ${firstname}`}
                 submitLabel="Aanmaken"
                 submittingLabel="Aanmaken…"
-                isSubmitting={isCreating}
-                onSubmit={handleCreate}
+                fetcher={createFetcher}
+                submitData={{ intent: "create" }}
                 onCancel={() => setCreateOpen(false)}
               />
             </DialogContent>
@@ -441,6 +451,15 @@ export default function UserSettingsApiKeys() {
           open={rawKeyOpen}
           onOpenChange={(open) => {
             if (open) setRawKeyOpen(true)
+          }}
+          // Forget the key once it is out of view. Otherwise a later failed attempt would replace
+          // it with the error, which resets the create dialog and closes it with the user's input.
+          // The create dialog is closed explicitly first, so that going back to no key does not
+          // restore the open state it had before this key was created.
+          onOpenChangeComplete={(open) => {
+            if (open) return
+            setCreateOpen(false)
+            createFetcher.reset()
           }}
           disablePointerDismissal
         >
@@ -474,7 +493,17 @@ export default function UserSettingsApiKeys() {
           </DialogContent>
         </Dialog>
 
-        <Dialog open={editOpen && editKey !== null} onOpenChange={setEditOpen}>
+        <Dialog
+          open={editOpen && editKey !== null}
+          onOpenChange={setEditOpen}
+          // Forget the last result once closed, so that a failed save later on keeps the dialog
+          // open. Closed explicitly first, as for the create dialog above.
+          onOpenChangeComplete={(open) => {
+            if (open) return
+            setEditOpen(false)
+            updateFetcher.reset()
+          }}
+        >
           <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>API-sleutel bewerken</DialogTitle>
@@ -501,8 +530,8 @@ export default function UserSettingsApiKeys() {
                 namePlaceholder={`Bijv. Dashboard van ${firstname}`}
                 submitLabel="Opslaan"
                 submittingLabel="Opslaan…"
-                isSubmitting={isUpdating}
-                onSubmit={(values) => handleUpdate(editKey.id, values)}
+                fetcher={updateFetcher}
+                submitData={{ intent: "update", keyId: editKey.id }}
                 onCancel={() => setEditOpen(false)}
               />
             )}
@@ -526,35 +555,36 @@ export default function UserSettingsApiKeys() {
               <ul className="divide-y">
                 {keys.map((k) => (
                   <li key={k.id} className="flex items-center gap-3 py-3">
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="max-w-xs truncate text-sm font-medium">
-                        {k.name ?? "(naamloos)"}
-                      </p>
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <p className="truncate text-sm font-medium" title={k.name ?? undefined}>
+                          {k.name ?? "(naamloos)"}
+                        </p>
+                        {/* Only the exception is marked: a key is active unless disabled */}
+                        {!k.enabled && (
+                          <Badge variant="secondary" className="shrink-0 text-xs">
+                            Inactief
+                          </Badge>
+                        )}
+                      </div>
                       <div className="flex flex-wrap items-center gap-2">
+                        <ApiKeyScopeSummary scope={k.scope} targets={k.targets} />
+                      </div>
+                      <p className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
                         {k.start && (
-                          <span className="text-muted-foreground font-mono text-xs">
+                          <span className="font-mono">
                             {k.prefix ? `${k.prefix}_` : ""}
                             {k.start}…
                           </span>
                         )}
-                        <Badge variant={k.enabled ? "default" : "secondary"} className="text-xs">
-                          {k.enabled ? "Actief" : "Inactief"}
-                        </Badge>
-                        <ApiKeyScopeSummary scope={k.scope} targets={k.targets} />
-                        {k.expiresAt && (
-                          <span className="text-muted-foreground text-xs">
-                            Verloopt: {new Date(k.expiresAt).toLocaleDateString("nl-NL")}
-                          </span>
-                        )}
-                        <span className="text-muted-foreground text-xs">
-                          Aangemaakt: {new Date(k.createdAt).toLocaleDateString("nl-NL")}
+                        <span>Aangemaakt op {formatDate(k.createdAt)}</span>
+                        <span>
+                          {k.lastRequest
+                            ? `Laatst gebruikt op ${formatDate(k.lastRequest)}`
+                            : "Nog niet gebruikt"}
                         </span>
-                        {k.lastRequest && (
-                          <span className="text-muted-foreground text-xs">
-                            Laatste gebruik: {new Date(k.lastRequest).toLocaleDateString("nl-NL")}
-                          </span>
-                        )}
-                      </div>
+                        {k.expiresAt && <span>Verloopt op {formatDate(k.expiresAt)}</span>}
+                      </p>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1">

@@ -74,9 +74,10 @@ const NOUNS = {
 
 /**
  * Shows what an API key may do and reach: "Volledige toegang" for keys that may write on all farms
- * (including all keys created before scopes existed), otherwise the access and either "Alle
- * bedrijven" or the number of farms, farm groups or organizations. The number opens the list of
- * names; IDs that no longer match one of the user are listed as unavailable and not counted.
+ * (including all keys created before scopes existed), otherwise the access and either
+ * "Volledige toegang" (the scope option for all farms) or the number of farms, farm groups or
+ * organizations. The number opens the list of names; IDs that no longer match one of the user
+ * are listed as unavailable and not counted.
  */
 export function ApiKeyScopeSummary({
   scope,
@@ -101,7 +102,7 @@ export function ApiKeyScopeSummary({
         {access}
       </Badge>
       {targets === null ? (
-        <span className="text-muted-foreground text-xs">Alle bedrijven</span>
+        <span className="text-muted-foreground text-xs">Volledige toegang</span>
       ) : (
         <ScopeTargetsPopover targets={targets} />
       )}
@@ -139,7 +140,7 @@ function ScopeTargetsPopover({ targets }: { targets: ApiKeyScopeTargets }) {
         {available.length > 0 && (
           <ul className="max-h-64 space-y-1 overflow-y-auto">
             {available.map((item) => (
-              <li key={item.id} className="truncate">
+              <li key={item.id} className="wrap-break-word">
                 {item.name}
               </li>
             ))}

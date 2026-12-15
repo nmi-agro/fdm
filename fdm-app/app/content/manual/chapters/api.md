@@ -47,11 +47,11 @@ De API geeft je dezelfde gegevens en berekeningen als de app:
 2. Klik op **Nieuwe sleutel**.
 3. Geef de sleutel bij **Naam** een herkenbare naam, bijvoorbeeld de naam van je dashboard.
 4. Kies bij **Toegang** wat de sleutel mag: **Alleen lezen** of **Lezen en schrijven**.
-5. Kies bij **Bereik** wat de sleutel mag zien: **Alle bedrijven**, **Geselecteerde bedrijven**, **Geselecteerde bedrijfsgroepen** of **Geselecteerde organisaties**. Kies je een van de laatste drie, selecteer dan de bedrijven, bedrijfsgroepen of organisaties in de lijst eronder.
+5. Kies bij **Bereik** wat de sleutel mag zien: **Volledige toegang**, **Geselecteerde bedrijven**, **Geselecteerde bedrijfsgroepen** of **Geselecteerde organisaties**. Kies je een van de laatste drie, selecteer dan de bedrijven, bedrijfsgroepen of organisaties in de lijst eronder.
 6. Klik op **Aanmaken**.
 7. Klik op **Kopiëren** en bewaar de sleutel op een veilige plek. Je ziet hem maar één keer; daarna is hij niet meer op te vragen.
 
-Geef een sleutel niet meer toegang dan de koppeling nodig heeft. Een dashboard dat alleen cijfers toont, heeft genoeg aan **Alleen lezen**. Het venster met de sleutel sluit alleen met de knop, zodat je de sleutel niet per ongeluk kwijtraakt. In het overzicht zie je per sleutel wat hij mag: **Alle bedrijven**, of het aantal bedrijven, bedrijfsgroepen of organisaties. Klik op dat aantal om te zien om welke het gaat. Sleutels die je maakte voordat je dit kon kiezen, hebben **Volledige toegang**.
+Geef een sleutel niet meer toegang dan de koppeling nodig heeft. Een dashboard dat alleen cijfers toont, heeft genoeg aan **Alleen lezen**. Het venster met de sleutel sluit alleen met de knop, zodat je de sleutel niet per ongeluk kwijtraakt. In het overzicht zie je per sleutel wat hij mag: **Volledige toegang**, of het aantal bedrijven, bedrijfsgroepen of organisaties. Klik op dat aantal om te zien om welke het gaat. Sleutels die je maakte voordat je dit kon kiezen, hebben **Volledige toegang**.
 
 ## Een API-sleutel bewerken {#sleutel-bewerken}
 
@@ -82,7 +82,7 @@ Een sleutel kan nooit meer dan jij. Hij werkt met jouw rechten, beperkt tot wat 
 
 - **Alleen lezen**: de sleutel kan gegevens en berekeningen opvragen, maar niets toevoegen, wijzigen of verwijderen.
 - **Lezen en schrijven**: de sleutel kan ook gegevens wijzigen, op de bedrijven waar jouw rol dat toestaat.
-- **Alle bedrijven**: alle bedrijven die je in de app ziet, ook bedrijven die later bijkomen.
+- **Volledige toegang**: alle bedrijven en organisaties die je in de app ziet, ook die welke later bijkomen.
 - **Geselecteerde bedrijven**: alleen de gekozen bedrijven, met hun percelen, gewassen, bemestingen, bodemanalyses en berekeningen. Bedrijven die je later krijgt, horen er niet bij.
 - **Geselecteerde bedrijfsgroepen**: alleen de bedrijven die in de gekozen bedrijfsgroepen zitten. Komt er later een bedrijf bij in een groep, dan hoort het er ook bij; gaat een bedrijf eruit, dan niet meer.
 - **Geselecteerde organisaties**: alleen de bedrijven die met de gekozen organisaties zijn gedeeld, ook als dat later gebeurt. Bedrijven die alleen rechtstreeks met jou zijn gedeeld, horen er niet bij.
