@@ -9,7 +9,7 @@ function cacheControlFor(path: string, method = "GET"): string | null {
 }
 
 describe("getCacheControlHeaders", () => {
-  it.each(["/manual", "/manual/bemestingsplan", "/manual/background/stikstof"])(
+  it.each(["/manual", "/manual/rapporten", "/manual/background/stikstof"])(
     "lets the browser keep the manual page %s for at most an hour",
     (path) => {
       expect(cacheControlFor(path)).toBe("private, max-age=3600")

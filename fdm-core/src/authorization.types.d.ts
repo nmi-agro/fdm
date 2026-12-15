@@ -9,7 +9,7 @@ export type Resource =
   | "soil_analysis"
   | "soil_image"
   | "fertilizer_application"
-  | "fertilizer_plan"
+  | "report"
   | "harvesting"
   | "farm_group"
   | "barn"
@@ -19,11 +19,16 @@ export type Resource =
   | "feed"
   | "manure"
 export type Role = "owner" | "advisor" | "researcher"
+/**
+ * The role of an organization on a report that a farm shared with it: it may read that report
+ * and nothing else of the farm. Granted on the `report` resource only, never on a farm.
+ */
+export type ReportRole = "recipient"
 export type Action = "read" | "write" | "list" | "share"
 
 export interface Permission {
   resource: Resource
-  role: Role | Role[]
+  role: Role | ReportRole | (Role | ReportRole)[]
   action: Action | Action[]
 }
 

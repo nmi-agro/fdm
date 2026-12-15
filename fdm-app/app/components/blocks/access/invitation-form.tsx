@@ -2,21 +2,16 @@ import type { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { User, Users } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { Form, useNavigation, useSubmit } from "react-router"
+import { useWatch } from "react-hook-form"
+import { Form, NavLink, useNavigation, useParams, useSubmit } from "react-router"
 import { RemixFormProvider, useRemixForm } from "remix-hook-form"
 import isEmail from "validator/lib/isEmail"
 import { AutoComplete } from "~/components/custom/autocomplete"
 import { Button } from "~/components/ui/button"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select"
+import { Select, SelectContent, SelectTrigger, SelectValue } from "~/components/ui/select"
 import { Spinner } from "~/components/ui/spinner"
 import { AccessFormSchema } from "~/lib/schemas/access.schema"
-import { FARM_ROLES } from "./principal-row"
+import { FARM_ROLES, FarmRoleSelectItems } from "./farm-role-select-items"
 
 // Define the type for the principal object based on usage
 type Principal = {
@@ -39,10 +34,22 @@ type InvitationFormProps = {
 export const InvitationForm = ({ principals }: InvitationFormProps) => {
   const submit = useSubmit()
   const navigation = useNavigation()
+  const { b_id_farm } = useParams()
   const isSubmitting = navigation.state !== "idle"
   const wasSubmitting = useRef(false)
   const formRef = useRef<HTMLFormElement>(null)
   const [selectedValue, setSelectedValue] = useState<string>("")
+  // Farm roles the selected organization accepts, and its name; null when no organization is
+  // selected. Derived from the selection, so clearing the selection after a submit also clears it.
+  const [selectedOrganization, setSelectedOrganization] = useState<{
+    acceptedRoles: string[]
+    name: string
+  } | null>(null)
+  const acceptedRoles = selectedValue ? (selectedOrganization?.acceptedRoles ?? null) : null
+  const roleOptions = FARM_ROLES.filter(
+    (option) => acceptedRoles === null || acceptedRoles.includes(option.value),
+  )
+  const acceptsNoRoles = acceptedRoles !== null && acceptedRoles.length === 0
   const form = useRemixForm<z.infer<typeof AccessFormSchema>>({
     mode: "onTouched",
     resolver: zodResolver(AccessFormSchema),
@@ -63,6 +70,8 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
       },
     },
   })
+
+  const selectedRole = useWatch({ control: form.control, name: "role" })
 
   // Reset form and autocomplete input when submission completes
   const formGetValues = form.getValues
@@ -90,9 +99,27 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
             )}
             iconMap={iconMap}
             selectedValue={selectedValue}
-            onSelectedValueChange={(value) => {
+            onSelectedValueChange={(value, item) => {
               setSelectedValue(value ?? "")
               form.setValue("username", value ?? "", { shouldTouch: true })
+              const accepted = item?.meta?.acceptedFarmRoles
+              const nextAccepted = Array.isArray(accepted) ? (accepted as string[]) : null
+              setSelectedOrganization(
+                nextAccepted && item ? { acceptedRoles: nextAccepted, name: item.label } : null,
+              )
+              if (!nextAccepted?.length) return
+              // Preselect the organization's default role, otherwise keep the chosen role when it is
+              // accepted, otherwise take the least-privileged role the organization accepts
+              const defaultRole = item?.meta?.defaultFarmRole
+              const nextRole =
+                typeof defaultRole === "string" && nextAccepted.includes(defaultRole)
+                  ? defaultRole
+                  : nextAccepted.includes(form.getValues("role") ?? "")
+                    ? form.getValues("role")
+                    : (["researcher", "advisor", "owner"] as const).find((role) =>
+                        nextAccepted.includes(role),
+                      )
+              if (nextRole) form.setValue("role", nextRole as "owner" | "advisor" | "researcher")
             }}
             emptyMessage={(value) => {
               const typedEmail = value.trim().toLowerCase()
@@ -131,7 +158,7 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
               }
               return value.includes("@")
                 ? "Vul het volledige e-mailadres in."
-                : "Geen organisatie gevonden. Wil je een persoon toevoegen? Vul dan het volledige e-mailadres in."
+                : "Geen organisatie gevonden. Wilt u een persoon toevoegen? Vul dan het volledige e-mailadres in."
             }}
             placeholder="Vul een volledig e-mailadres of organisatienaam in"
             allowValuesOutsideList={true}
@@ -141,22 +168,22 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
           />
           <div className="flex items-center justify-end space-x-2">
             <Select
-              defaultValue={form.getValues("role")}
+              value={selectedRole}
               name="role"
               items={FARM_ROLES}
+              disabled={acceptsNoRoles}
               onValueChange={(value) =>
                 form.setValue("role", value as "owner" | "advisor" | "researcher")
               }
             >
-              <SelectTrigger className="ml-auto w-[150px]">
+              <SelectTrigger className="ml-auto w-[150px]" aria-label="Rol">
                 <SelectValue placeholder="Selecteer rol" />
               </SelectTrigger>
               <SelectContent>
-                {FARM_ROLES.map((desc) => (
-                  <SelectItem key={desc.value} value={desc.value}>
-                    {desc.label}
-                  </SelectItem>
-                ))}
+                <FarmRoleSelectItems
+                  acceptedRoles={acceptedRoles}
+                  principalName={selectedOrganization?.name ?? null}
+                />
               </SelectContent>
             </Select>
             <Button
@@ -165,6 +192,7 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
               name="intent" // Ensure intent is part of submission
               value="invite_user"
               type="submit"
+              disabled={acceptsNoRoles}
             >
               {isSubmitting ? (
                 <span key="submitting" className="sr-only">
@@ -176,10 +204,32 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
             </Button>
           </div>
         </fieldset>
-        <p className="text-muted-foreground text-sm">
-          Personen voeg je toe met hun volledige e-mailadres, bijvoorbeeld naam@bedrijf.nl.
-          Organisaties kun je op naam zoeken.
-        </p>
+        {acceptsNoRoles ? (
+          <p key="reports-only" role="status" className="text-sm">
+            <span>Deze organisatie vraagt geen toegang tot uw bedrijf, alleen rapporten. </span>
+            {b_id_farm && (
+              <NavLink
+                to={`/farm/${b_id_farm}/reports`}
+                className="font-medium underline underline-offset-4"
+              >
+                Deel een rapport bij Rapporten
+              </NavLink>
+            )}
+          </p>
+        ) : roleOptions.length < FARM_ROLES.length ? (
+          <p
+            key={`limited-roles-${roleOptions.map((option) => option.value).join("-")}`}
+            role="status"
+            className="text-muted-foreground text-sm"
+          >
+            {`Deze organisatie neemt alleen de ${roleOptions.length > 1 ? "rollen" : "rol"} ${roleOptions.map((option) => option.label).join(" en ")} aan.`}
+          </p>
+        ) : (
+          <p key="hint" className="text-muted-foreground text-sm">
+            Personen voegt u toe met hun volledige e-mailadres, bijvoorbeeld naam@bedrijf.nl.
+            Organisaties kunt u op naam zoeken.
+          </p>
+        )}
       </Form>
     </RemixFormProvider>
   )

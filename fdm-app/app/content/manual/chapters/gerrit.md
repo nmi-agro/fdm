@@ -3,6 +3,7 @@ title: Gerrit, de AI-bemestingsassistent
 description: Laat Gerrit een bemestingsplan voor je hele bedrijf voorstellen dat rekening houdt met de gebruiksnormen, het bemestingsadvies en je eigen wensen.
 section: Resultaten
 order: 6
+updated: 2026-12-01
 inApp:
   - Labs
   - Gerrit
@@ -22,7 +23,7 @@ keywords:
 related:
   - background/gerrit
   - bemesting
-  - bemestingsplan
+  - rapporten
 ---
 
 Gerrit stelt in één keer een bemestingsplan voor je hele bedrijf voor: welke meststof, hoeveel, wanneer en hoe, per perceel. Daarbij houdt Gerrit rekening met de gebruiksnormen, het bemestingsadvies, de stikstofbalans en jouw wensen. Gerrit is een AI-assistent: het plan is een voorstel. Jij of je adviseur beoordeelt het voordat het wordt toegepast.
@@ -83,7 +84,7 @@ Tevreden? Klik op **Plan definitief maken en toepassen**. Gerrit zet de bemestin
 
 > Let op: toepassen vervangt _alle_ bemestingen van dat jaar op _alle_ percelen van het bedrijf door het voorstel van Gerrit, ook op percelen die niet in het plan staan. Er volgt geen extra bevestiging. Heb je al bemestingen ingevoerd die je wilt houden? Kijk het voorstel dan extra goed na, of voer die bemestingen daarna opnieuw in.
 
-Wil je het plan op papier of meegeven aan een teler? Maak daarna een [bemestingsplan als PDF](/manual/bemestingsplan).
+Wil je het plan op papier of meegeven aan een teler? Maak daarna een [bemestingsplan als PDF](/manual/rapporten).
 
 ## Goed om te weten {#goed-om-te-weten}
 

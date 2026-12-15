@@ -1,7 +1,7 @@
 ---
 name: fdm-schema
 description: Use when working on the FDM database schema or data model — adding or changing tables and columns in fdm-core/src/db/schema.ts, generating or reviewing Drizzle migrations, naming columns and parameters, modelling a new farm asset or farm event, registering a new authorization resource, or reviewing a schema diff for convention drift. Covers the Asset–Action model, the b_/p_/a_/m_/l_/f_ column prefix vocabulary, table naming, enum and custom-type patterns, the schema-change workflow, and schema anti-patterns. Not for fdm-app UI work, agronomic calculation logic in fdm-calculator, agent prompts in fdm-agents, or REST endpoint design in fdm-api.
-version: 1.1.0
+version: 1.2.0
 user-invocable: true
 argument-hint: "[explain|add-table|add-column|review|check] [target]"
 license: MIT
@@ -195,7 +195,7 @@ If your schema change introduces a resource users can be granted access to, it i
 
 - Add the resource to the `resources` array in that file and add its `permissions` entries for each of the roles `owner`, `advisor`, `researcher` across the actions `read`, `write`, `list`, `share`. Also teach `getResourceChain` how to find the farm the new resource belongs to, so access is inherited from the farm.
 - Public `fdm-core` functions take the instance and the acting principal first: `fn(fdm: FdmType, principal_id: string, …)`.
-- Call `checkPermission(fdm, resource, action, resource_id, principal_id, "fnName")` before touching data: on `fdm` before the transaction, or on `tx` inside it. A mutation that writes more than once runs inside `fdm.transaction(async (tx) => …)`; a single insert, update or delete may run on `fdm` directly. Generate IDs with `createId()`. `grantRole` only for a new top-level resource that a principal gets direct access to (such as a farm); other records inherit access through their parent. Wrap the body in `try/catch` and re-throw via `handleError(err, "Exception for fnName", { …context })` — never a raw `throw` that escapes the function.
+- Call `checkPermission(fdm, resource, action, resource_id, principal_id, "fnName")` before touching data: on `fdm` before the transaction, or on `tx` inside it. A mutation that writes more than once runs inside `fdm.transaction(async (tx) => …)`; a single insert, update or delete may run on `fdm` directly. Generate IDs with `createId()`. `grantRole` only for a new top-level resource that a principal gets direct access to (such as a farm); other records inherit access through their parent. The exception is the `recipient` role that sharing grants on one report (`docs/adr/0001-roles-on-shared-reports.md`); don't add other roles on child resources without a new decision record. Wrap the body in `try/catch` and re-throw via `handleError(err, "Exception for fnName", { …context })` — never a raw `throw` that escapes the function.
 - Reads check permission too. A query that filters by `b_id_farm` alone is not access control.
 
 The broader conventions for authoring core functions are the future `fdm-core-api` skill; here, do only what the schema change requires.

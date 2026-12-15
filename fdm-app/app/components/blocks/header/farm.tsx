@@ -29,7 +29,8 @@ export function getSafeFarmPath(currentPath: string, newFarmId: string) {
 
   // Check if the module has safe submodules we want to preserve
   let keepIndex = moduleIndex
-  const subModuleDirs = ["balance", "atlas", "rotation", "settings"]
+  // A data request (`requests/<id>`) has no list page per farm, so its ID is kept too
+  const subModuleDirs = ["balance", "atlas", "rotation", "settings", "requests"]
   if (segments.length > moduleIndex + 1 && subModuleDirs.includes(segments[moduleIndex])) {
     keepIndex = moduleIndex + 1
   }

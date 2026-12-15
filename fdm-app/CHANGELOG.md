@@ -1,5 +1,11 @@
 # Changelog fdm-app
 
+## 0.42.8
+
+### Patch Changes
+
+- [#1057](https://github.com/nmi-agro/fdm/pull/1057) [`d7dc2fb`](https://github.com/nmi-agro/fdm/commit/d7dc2fb4096c97f57f53a01cf1252d9ea746d2dc) Thanks [@SvenVw](https://github.com/SvenVw)! - Fix the layout of the "Gewasresten achterlaten" checkbox on the cultivation details card: the checkbox has its normal size again and its label no longer overlaps the "Variëteit" field. Also fix the spelling of the "Geen variëteiten beschikbaar" placeholder.
+
 ## 0.42.7
 
 ### Patch Changes

@@ -1,6 +1,5 @@
 import {
   addFarmToGroup,
-  getFarms,
   listFarmGroups,
   removeFarmGroup,
   removeFarmGroupMembership,
@@ -56,7 +55,11 @@ import {
   parseDateInput,
 } from "~/lib/farm-groups"
 import { fdm } from "~/lib/fdm.server"
-import { getOrganizationForGroups, serializeGroup } from "~/lib/organization-groups.server"
+import {
+  getGroupableFarms,
+  getOrganizationForGroups,
+  serializeGroup,
+} from "~/lib/organization-groups.server"
 import type { Route } from "./+types/organization.$slug.$calendar.groups.$b_id_group"
 
 // Meta
@@ -96,7 +99,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const session = await getSession(request)
     const organization = await getOrganizationForGroups(request, params.slug)
 
-    const farms = await getFarms(fdm, organization.id)
+    const farms = await getGroupableFarms(session.principal_id, organization.id)
     const farmNames = new Map(farms.map((farm) => [farm.b_id_farm, farm.b_name_farm]))
     const group = await getGroup(session.principal_id, organization.id, params.b_id_group)
 
@@ -104,9 +107,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       organization: { id: organization.id, name: organization.name, slug: organization.slug },
       calendar,
       defaultJoined: getDefaultJoinDate(calendar),
-      farms: farms
-        .map((farm) => ({ b_id_farm: farm.b_id_farm, b_name_farm: farm.b_name_farm }))
-        .sort((a, b) => (a.b_name_farm ?? "").localeCompare(b.b_name_farm ?? "", "nl")),
+      farms,
       group: serializeGroup(group, farmNames),
     }
   } catch (error) {

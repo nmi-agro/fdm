@@ -7,6 +7,7 @@ import {
   identifyPrincipal,
   isAllowedToShareFarm,
   listPrincipalsForFarm,
+  listReportSharings,
   revokePrincipalFromFarm,
   updateRoleOfPrincipalAtFarm,
 } from "@nmi-agro/fdm-core"
@@ -15,6 +16,7 @@ import {
   data,
   type LoaderFunctionArgs,
   type MetaFunction,
+  NavLink,
   useLoaderData,
 } from "react-router"
 import { dataWithError, dataWithSuccess } from "remix-toast"
@@ -25,6 +27,7 @@ import {
   type AccessVerificationProvider,
 } from "~/components/blocks/access/access-info-card"
 import { AccessManagementCard } from "~/components/blocks/access/access-management-card"
+import { getSharingSummary } from "~/components/blocks/reports/util"
 import { getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import {
@@ -49,7 +52,7 @@ export const meta: MetaFunction = () => {
     { title: `Toegang - Instellingen - Bedrijf | ${clientConfig.name}` },
     {
       name: "description",
-      content: "Bekijk en bewerk de toegang tot je bedrijf.",
+      content: "Bekijk en bewerk de toegang tot uw bedrijf.",
     },
   ]
 }
@@ -77,8 +80,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       })
     }
 
-    // Get principals with access to this farm
-    const principals = await listPrincipalsForFarm(fdm, session.principal_id, b_id_farm)
+    // Get principals with access to this farm, and the reports shared without access
+    const [principals, sharings] = await Promise.all([
+      listPrincipalsForFarm(fdm, session.principal_id, b_id_farm),
+      listReportSharings(fdm, session.principal_id, b_id_farm),
+    ])
 
     // Check if user has share permission
     const hasSharePermission = await isAllowedToShareFarm(fdm, session.principal_id, b_id_farm)
@@ -90,6 +96,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       b_id_farm: b_id_farm,
       farmName: farm.b_name_farm,
       principals: principals,
+      sharingSummary: getSharingSummary(sharings),
       hasSharePermission: hasSharePermission,
       // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
       // verificationProviders: farmVerification.providers,
@@ -101,17 +108,38 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export default function FarmSettingsAccessBlock() {
-  const { principals, hasSharePermission, verificationProviders, farmName } =
-    useLoaderData<typeof loader>()
+  const {
+    b_id_farm,
+    principals,
+    sharingSummary,
+    hasSharePermission,
+    verificationProviders,
+    farmName,
+  } = useLoaderData<typeof loader>()
 
   return (
     <div className="grid gap-4 md:grid-cols-3">
-      <AccessManagementCard
-        principals={principals}
-        hasSharePermission={hasSharePermission}
-        verificationProviders={verificationProviders}
-        farmName={farmName}
-      />
+      <div className="space-y-3 md:col-span-2">
+        <AccessManagementCard
+          principals={principals}
+          hasSharePermission={hasSharePermission}
+          verificationProviders={verificationProviders}
+          farmName={farmName}
+        />
+        {/* Shared reports give no access, so they follow the list of who has access and are
+            managed on "Rapporten" */}
+        {sharingSummary && (
+          <p className="text-muted-foreground px-1 text-sm">
+            <span>{`Daarnaast heeft u ${sharingSummary}. `}</span>
+            <NavLink
+              to={`/farm/${b_id_farm}/reports`}
+              className="text-foreground font-medium underline underline-offset-4"
+            >
+              Bekijk bij Rapporten
+            </NavLink>
+          </p>
+        )}
+      </div>
       <AccessInfoCard />
     </div>
   )

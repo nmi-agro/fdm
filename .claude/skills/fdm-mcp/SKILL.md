@@ -13,7 +13,7 @@ license: MIT
 
 ## The rule: every fdm-api operation is available as a tool
 
-Every `operationId` in the fdm-api OpenAPI document is covered by an MCP tool, **or** listed in `EXCLUDED_OPERATIONS` (`src/tools/excluded.ts`) with a reason, for example `"downloadFertilizerPlanPdf": "binary PDF download; not useful as a tool"`. A test reads the OpenAPI document and fails on an uncovered operation and on a stale exclusion. So a new REST endpoint needs a decision here in the same PR.
+Every `operationId` in the fdm-api OpenAPI document is covered by an MCP tool, **or** listed in `EXCLUDED_OPERATIONS` (`src/tools/excluded.ts`) with a reason, for example `"downloadReportPdf": "binary PDF download"`. A test reads the OpenAPI document and fails on an uncovered operation and on a stale exclusion. So a new REST endpoint needs a decision here in the same PR.
 
 Keep the tool list short (about 60): long lists make models, especially small local ones, pick the wrong tool. Cover related operations with **one tool and a scope argument** instead of one tool each, for example `list_cultivations` with `b_id_field` or `b_id_farm`.
 

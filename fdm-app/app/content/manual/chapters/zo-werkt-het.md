@@ -27,13 +27,13 @@ Het idee is simpel. Jij vult in wat je weet: welke percelen je hebt, wat erop gr
 
 ## Van jouw gegevens naar inzicht
 
-| Wat je invult       | Wat je ervoor terugkrijgt                                                                     |
-| ------------------- | --------------------------------------------------------------------------------------------- |
-| Percelen            | [Stikstof-, organische-stof- en fosfaatbalans](/manual/balansen)                              |
-| Gewassen en oogsten | [Gebruiksruimte](/manual/gebruiksruimte) volgens de mestregels                                |
-| Bemestingen         | [Bemestingsadvies](/manual/bemestingsadvies) per perceel en nutriënt                          |
-| Bodemanalyses       | [Bodemkwaliteit](/manual/bodemkwaliteit) volgens BLN3                                         |
-| Maatregelen         | Een [bemestingsplan](/manual/bemestingsplan) als PDF, en kaarten in de [Atlas](/manual/atlas) |
+| Wat je invult       | Wat je ervoor terugkrijgt                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| Percelen            | [Stikstof-, organische-stof- en fosfaatbalans](/manual/balansen)                         |
+| Gewassen en oogsten | [Gebruiksruimte](/manual/gebruiksruimte) volgens de mestregels                           |
+| Bemestingen         | [Bemestingsadvies](/manual/bemestingsadvies) per perceel en nutriënt                     |
+| Bodemanalyses       | [Bodemkwaliteit](/manual/bodemkwaliteit) volgens BLN3                                    |
+| Maatregelen         | Een [bemestingsplan](/manual/rapporten) als PDF, en kaarten in de [Atlas](/manual/atlas) |
 
 Alle uitkomsten rekenen met dezelfde gegevens. Vul je één keer een bemesting in, dan zie je die terug in de balans, de gebruiksruimte, het advies en het bemestingsplan. Je hoeft niet eens op te slaan om dat te zien: terwijl je een bemesting invult, laat {{appName}} [direct het effect zien](/manual/bemesting#effect) op de gebruiksruimte, het bemestingsadvies en de stikstofbalans.
 
@@ -61,13 +61,13 @@ Handig om te weten: het jaar staat ook in het webadres. Stuur je een link naar e
 
 ### De zijbalk {#zijbalk}
 
-| Groep       | Wat je er vindt                                                                                                                                                                                                                                  |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Groep       | Wat je er vindt                                                                                                                                                                                                                                                            |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Bedrijf     | **Mijn bedrijven**, **Kalender**, **Plan volgend seizoen**, **Percelen**, **Bouwplan**, **Tijdlijn**, **Maatregelen**, **Meststoffen**, **Melkvee** (met **Beweidingskalender**, **Beweidingsplanner**, **Weidegang** en **Vee**) en de perceelkiezer **Kies een perceel** |
-| Apps        | **Atlas**, **Balans** (Stikstof, Organische stof en Fosfaat), **Bemestingsadvies**, **Gebruiksruimte** en **Indicatoren**                                                                                                                        |
-| Labs        | **Mineralisatie** en **Gerrit**: nieuwe, experimentele functies                                                                                                                                                                                  |
-| Organisatie | **Mijn organisaties** en, als je een organisatie kiest, de overzichten over meerdere bedrijven                                                                                                                                                   |
-| Onderaan    | **Handleiding**, **Ondersteuning**, de melding **Wat is er nieuw?** en het menu onder je naam (Account, Cookies, Organisaties, Uitloggen)                                                                                                        |
+| Apps        | **Atlas**, **Balans** (Stikstof, Organische stof en Fosfaat), **Bemestingsadvies**, **Gebruiksruimte** en **Indicatoren**                                                                                                                                                  |
+| Labs        | **Mineralisatie** en **Gerrit**: nieuwe, experimentele functies                                                                                                                                                                                                            |
+| Organisatie | **Mijn organisaties** en, als je een organisatie kiest, de overzichten over meerdere bedrijven                                                                                                                                                                             |
+| Onderaan    | **Handleiding**, **Ondersteuning**, de melding **Wat is er nieuw?** en het menu onder je naam (Account, Cookies, Organisaties, Uitloggen)                                                                                                                                  |
 
 **Melkvee** verschijnt zodra je een bedrijf hebt gekozen dat een koppel heeft of heeft gehad. Heeft het bedrijf nog nooit een koppel gehad, dan staat er **Melkvee toevoegen**, als je het bedrijf mag aanpassen.
 

@@ -9,6 +9,7 @@ import type {
   Resource,
   ResourceBead,
   ResourceChain,
+  ReportRole,
   ResourceId,
   Role,
 } from "./authorization.types"
@@ -18,6 +19,7 @@ import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
 import { createId } from "./id"
+import { assertFarmRoleAccepted } from "./organization"
 
 export const resources: Resource[] = [
   "user",
@@ -26,7 +28,7 @@ export const resources: Resource[] = [
   "field",
   "cultivation",
   "fertilizer_application",
-  "fertilizer_plan",
+  "report",
   "soil_analysis",
   "soil_image",
   "harvesting",
@@ -163,18 +165,23 @@ export const permissions: Permission[] = [
     action: ["read"],
   },
   {
-    resource: "fertilizer_plan",
+    resource: "report",
     role: "owner",
     action: ["read", "write", "list", "share"],
   },
   {
-    resource: "fertilizer_plan",
+    resource: "report",
     role: "advisor",
     action: ["read", "write", "list"],
   },
   {
-    resource: "fertilizer_plan",
+    resource: "report",
     role: "researcher",
+    action: ["read"],
+  },
+  {
+    resource: "report",
+    role: "recipient",
     action: ["read"],
   },
   {
@@ -662,7 +669,7 @@ export async function getRolesOfPrincipalForResources(
  *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param resource - The target resource type for which the role is being assigned.
- * @param role - The role to be granted.
+ * @param role - The role to be granted. `recipient` is only granted on a report, see {@link ReportRole}.
  * @param resource_id - The identifier of the resource.
  * @param target_id - The identifier of the principal receiving the role.
  *
@@ -671,7 +678,7 @@ export async function getRolesOfPrincipalForResources(
 export async function grantRole(
   fdm: FdmType,
   resource: Resource,
-  role: Role,
+  role: Role | ReportRole,
   resource_id: ResourceId,
   target_id: string,
 ): Promise<void> {
@@ -681,8 +688,16 @@ export async function grantRole(
       if (!resources.includes(resource)) {
         throw new Error("Invalid resource")
       }
-      if (!roles.includes(role)) {
+      if (role === "recipient") {
+        // A recipient may read one report; on any other resource it would read farm data
+        if (resource !== "report") {
+          throw new Error("The recipient role can only be granted on a report")
+        }
+      } else if (!roles.includes(role)) {
         throw new Error("Invalid role")
+      }
+      if (resource === "farm" && role !== "recipient") {
+        await assertFarmRoleAccepted(tx, target_id, role)
       }
 
       // Check if principal has already a role on this resource
@@ -810,6 +825,9 @@ export async function updateRole(
       }
       if (!roles.includes(role)) {
         throw new Error("Invalid role")
+      }
+      if (resource === "farm") {
+        await assertFarmRoleAccepted(tx, target_id, role)
       }
 
       // Revoke the current role
@@ -1007,7 +1025,7 @@ export async function listPrincipalsForResource(
  * @param resource - The resource associated with the action.
  * @returns An array of roles permitted to perform the specified action on the resource.
  */
-function getRolesForAction(action: Action, resource: Resource): Role[] {
+function getRolesForAction(action: Action, resource: Resource): (Role | ReportRole)[] {
   const roles = permissions.filter((permission) => {
     return permission.resource === resource && permission.action.includes(action)
   })
@@ -1066,7 +1084,7 @@ async function getResourceChain(
       "cultivation",
       "harvesting",
       "fertilizer_application",
-      "fertilizer_plan",
+      "report",
       "soil_analysis",
       "soil_image",
       "barn",
@@ -1161,14 +1179,14 @@ async function getResourceChain(
         return []
       }
       chain.push(...buildBeadsFromRow(result[0]))
-    } else if (resource === "fertilizer_plan") {
+    } else if (resource === "report") {
       const result = await fdm
         .select({
-          farm: schema.fertilizerPlanEstablishing.b_id_farm,
-          fertilizer_plan: schema.fertilizerPlanEstablishing.p_id_plan,
+          farm: schema.reportEstablishing.b_id_farm,
+          report: schema.reportEstablishing.b_id_report,
         })
-        .from(schema.fertilizerPlanEstablishing)
-        .where(eq(schema.fertilizerPlanEstablishing.p_id_plan, resource_id))
+        .from(schema.reportEstablishing)
+        .where(eq(schema.reportEstablishing.b_id_report, resource_id))
         .limit(1)
       if (result.length === 0) {
         return []

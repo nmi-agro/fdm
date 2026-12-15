@@ -63,8 +63,8 @@ export function PlanNextStepFooter({
                 >
                   <span>Naar bedrijf</span>
                 </NavLink>
-                <NavLink to={`/farm/${b_id_farm}/bemestingsplan`} className={buttonVariants()}>
-                  <span>Bemestingsplan (PDF)</span>
+                <NavLink to={`/farm/${b_id_farm}/reports`} className={buttonVariants()}>
+                  <span>Bemestingsplan maken</span>
                 </NavLink>
               </>
             ))}

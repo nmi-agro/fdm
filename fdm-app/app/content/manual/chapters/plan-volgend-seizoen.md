@@ -21,9 +21,9 @@ related:
   - bouwplan
   - bemesting
   - gerrit
-  - bemestingsplan
+  - rapporten
   - gebruiksruimte
-updated: 2026-12-10
+updated: 2026-12-15
 ---
 
 Met **Plan volgend seizoen** zet je een nieuw seizoen klaar zonder alles opnieuw in te vullen. {{appName}} gaat uit van wat je in eerdere jaren hebt vastgelegd en stelt per perceel een plan voor. Jij past alleen aan wat anders wordt. Je doorloopt zeven stappen; elke stap wordt apart opgeslagen, dus je kunt stoppen en later verdergaan.
@@ -87,7 +87,7 @@ Bovenaan de stap zie je hoeveel van de [gebruiksruimte](/manual/gebruiksruimte) 
 
 Ontbrekende oogsten vul je in één keer aan. Een doorlopende teelt, zoals grasland, krijgt de sneden van vorig jaar met dezelfde opbrengst; andere gewassen krijgen de standaardopbrengst uit de gewascatalogus. Pas de verwachte opbrengst aan met **Oogst bewerken**.
 
-Daaronder staan eerst de aandachtspunten, zoals vervallen maatregelen, en dan per stap wat klaar is, de gebruiksruimte en de stikstofbalans vergeleken met vorig jaar. Met **Bemestingsplan (PDF)** onderaan de pagina maak je een [bemestingsplan](/manual/bemestingsplan) voor het geplande jaar.
+Daaronder staan eerst de aandachtspunten, zoals vervallen maatregelen, en dan per stap wat klaar is, de gebruiksruimte en de stikstofbalans vergeleken met vorig jaar. Met **Bemestingsplan maken** onderaan de pagina ga je naar [Rapporten](/manual/rapporten), waar je het bemestingsplan voor het geplande jaar genereert.
 
 ## Goed om te weten {#goed-om-te-weten}
 
