@@ -15,20 +15,6 @@ function parseRvoLogXml(value: string | undefined): (typeof RVO_LOG_XML_VALUES)[
   throw new Error(`Invalid RVO_LOG_XML "${value}". Use one of: ${RVO_LOG_XML_VALUES.join(", ")}.`)
 }
 
-/**
- * Parses an optional positive whole number from an environment variable. Returns the default when
- * unset or empty; throws at startup for anything else, so a typo does not silently disable a limit.
- */
-function parsePositiveInteger(name: string, defaultValue: number): number {
-  const value = process.env[name]?.trim()
-  if (!value) return defaultValue
-  const parsed = Number(value)
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    throw new Error(`Invalid ${name} "${value}". Use a whole number of 1 or more.`)
-  }
-  return parsed
-}
-
 // ---------------------------------------------------------------------------
 // Microsoft cert config — validated at startup so misconfigurations surface
 // immediately rather than during the first sign-in attempt.
@@ -87,12 +73,6 @@ export const serverConfig: ServerConfig = {
       clientSecret: String(process.env.GOOGLE_CLIENT_SECRET),
     },
     microsoft: buildMicrosoftConfig(),
-    magic_link_verify: {
-      window: parsePositiveInteger("MAGIC_LINK_VERIFY_WINDOW", 15 * 60),
-      max: parsePositiveInteger("MAGIC_LINK_VERIFY_MAX", 50),
-      max_failed: parsePositiveInteger("MAGIC_LINK_VERIFY_MAX_FAILED", 5),
-    },
-    magic_link_email_interval: parsePositiveInteger("MAGIC_LINK_EMAIL_INTERVAL", 2 * 60),
   },
 
   // Database

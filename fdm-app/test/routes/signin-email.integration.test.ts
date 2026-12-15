@@ -1,28 +1,25 @@
 /**
- * Sending sign-in emails: at most one email per address per `MAGIC_LINK_EMAIL_INTERVAL`, counted
- * per address, not per network, for every way of requesting one (`signin._index`,
- * `signin.check-your-email` and a direct request to better-auth).
+ * Sending sign-in emails: at most one email per address per 2 minutes, counted per address, not
+ * per network, for every way of requesting one (`signin._index`, `signin.check-your-email` and a
+ * direct request to better-auth).
  *
  * The tests run better-auth's real magic-link flow with local email logging, so a sent email is a
  * logged "[LOCAL DEV MAGIC LINK]" block. Every test uses its own synthetic addresses, and their
- * counters are removed afterwards.
+ * counters and sign-in codes are removed afterwards.
  */
 import { rateLimit } from "@nmi-agro/fdm-core"
 import { inArray } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest"
-import { serverConfig } from "~/lib/config.server"
+import { auth } from "~/lib/auth.server"
 import { fdm } from "~/lib/fdm.server"
 import { magicLinkCookie } from "~/lib/magic-link-cookie.server"
-import { signInEmailKey } from "~/lib/sign-in-email-limit.server"
+import { SIGN_IN_EMAIL_INTERVAL_SECONDS, signInEmailKey } from "~/lib/sign-in-email-limit.server"
 import { action as authAction } from "~/routes/api.auth.$"
 import { action as signInAction } from "~/routes/signin._index"
-import {
-  action as resendAction,
-  loader as checkYourEmailLoader,
-} from "~/routes/signin.check-your-email"
-import { actionArgs, loaderArgs, runRoute } from "../helpers"
+import { action as resendAction } from "~/routes/signin.check-your-email"
+import { actionArgs, runRoute } from "../helpers"
 
-const INTERVAL = serverConfig.auth.magic_link_email_interval
+const INTERVAL = SIGN_IN_EMAIL_INTERVAL_SECONDS
 /** One address shared by every user of the same network. */
 const SHARED_IP = "198.18.0.1"
 const SENT_MARKER = "[LOCAL DEV MAGIC LINK]"
@@ -39,12 +36,8 @@ function newEmail(): string {
 
 /** The number of sign-in emails sent (logged) since the test started. */
 function sentEmails(): number {
-  // A call that threw stands for a failed send
   return consoleLog.mock.calls.filter(
-    ([first], index) =>
-      typeof first === "string" &&
-      first.includes(SENT_MARKER) &&
-      consoleLog.mock.results[index]?.type === "return",
+    ([first]) => typeof first === "string" && first.includes(SENT_MARKER),
   ).length
 }
 
@@ -57,12 +50,6 @@ function submitSignInForm(email: string) {
 async function cookieFor(email: string): Promise<string> {
   const setCookie = await magicLinkCookie.serialize(email)
   return setCookie.split(";")[0]
-}
-
-async function loadCheckYourEmail(email: string) {
-  const args = loaderArgs("/signin/check-your-email", {})
-  args.request.headers.set("cookie", await cookieFor(email))
-  return checkYourEmailLoader(args as Parameters<typeof checkYourEmailLoader>[0])
 }
 
 async function resend(email: string) {
@@ -100,6 +87,16 @@ describe("sending sign-in emails", () => {
     if (usedEmails.size > 0) {
       const keys = [...usedEmails].map(signInEmailKey)
       await fdm.delete(rateLimit).where(inArray(rateLimit.key, keys))
+      // better-auth stores a sign-in code for every request, also one that sends no email
+      const { adapter } = await auth.$context
+      for (const email of usedEmails) {
+        for (const variant of [email, email.toUpperCase()]) {
+          await adapter.deleteMany({
+            model: "verification",
+            where: [{ field: "value", operator: "contains", value: variant }],
+          })
+        }
+      }
       usedEmails.clear()
     }
   })
@@ -127,20 +124,6 @@ describe("sending sign-in emails", () => {
     expect(sentEmails()).toBe(10)
   })
 
-  it("lets the user try again straight away when sending failed", async () => {
-    const email = newEmail()
-    consoleLog.mockImplementationOnce(() => {
-      throw new Error("Mail service unavailable")
-    })
-
-    const failed = await runRoute(() => submitSignInForm(email))
-    expect(failed.location).toBeUndefined()
-
-    const retried = await runRoute(() => submitSignInForm(email))
-    expect(retried.location).toContain("/signin/check-your-email")
-    expect(sentEmails()).toBe(1)
-  })
-
   it("applies the interval to direct requests to better-auth too", async () => {
     const email = newEmail()
 
@@ -156,27 +139,11 @@ describe("sending sign-in emails", () => {
     expect(sentEmails()).toBe(2)
   })
 
-  it("tells the check-your-email page how long to wait before resending", async () => {
-    const email = newEmail()
-    const before = await runRoute(() => loadCheckYourEmail(email))
-    expect(before.data).toEqual({ email, resendWait: 0 })
-
-    await runRoute(() => submitSignInForm(email))
-    const after = await runRoute(() => loadCheckYourEmail(email))
-
-    const { resendWait } = after.data as { resendWait: number }
-    expect(resendWait).toBeGreaterThan(0)
-    expect(resendWait).toBeLessThanOrEqual(INTERVAL)
-  })
-
   it("does not resend within the interval, and resends when none was sent yet", async () => {
     const email = newEmail()
 
     const sent = await runRoute(() => resend(email))
-    expect(sent.data).toMatchObject({ success: true })
-    const { wait } = sent.data as { wait: number }
-    expect(wait).toBeGreaterThan(0)
-    expect(wait).toBeLessThanOrEqual(INTERVAL)
+    expect(sent.data).toEqual({ success: true, wait: INTERVAL })
 
     const throttled = await runRoute(() => resend(email))
     expect(throttled.data).toMatchObject({ throttled: true })

@@ -33,22 +33,6 @@ export interface ServerConfig {
           certThumbprint: string
         }
       | undefined
-    /**
-     * Limits on verifying a sign-in code or magic link, per client IP address, within a window of
-     * `window` seconds: at most `max` requests in all (`MAGIC_LINK_VERIFY_MAX`), and at most
-     * `max_failed` rejected codes (`MAGIC_LINK_VERIFY_MAX_FAILED`). A successful sign-in does not
-     * count towards `max_failed`, so many users on one network can sign in.
-     */
-    magic_link_verify: {
-      window: number
-      max: number
-      max_failed: number
-    }
-    /**
-     * The minimum time in seconds between two sign-in emails to the same address
-     * (`MAGIC_LINK_EMAIL_INTERVAL`). Counted per address, not per network.
-     */
-    magic_link_email_interval: number
   }
   database: {
     password: string

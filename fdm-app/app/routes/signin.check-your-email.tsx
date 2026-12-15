@@ -25,7 +25,7 @@ import { auth } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
 import { magicLinkCookie } from "~/lib/magic-link-cookie.server"
-import { getSignInEmailWait, sendSignInEmail } from "~/lib/sign-in-emails.server"
+import { sendSignInEmail } from "~/lib/sign-in-emails.server"
 import { modifySearchParams, getSafeRedirect } from "~/lib/url-utils"
 import { maskEmail } from "~/lib/utils"
 
@@ -53,19 +53,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
     // URL, so it never ends up in server logs, browser history, or Referer.
     const email = (await magicLinkCookie.parse(request.headers.get("Cookie"))) || ""
 
-    // The seconds before another code can be sent, so the countdown also holds after a reload
-    const resendWait = email ? await getSignInEmailWait(email) : 0
-
-    return { email, resendWait }
+    return { email }
   } catch (error) {
     throw handleLoaderError(error)
   }
-}
-
-/** Formats a wait in seconds as "45 s" or, from a minute on, as "1:05". */
-function formatWait(seconds: number): string {
-  if (seconds < 60) return `${seconds} s`
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
 
 export default function SignIn() {
@@ -88,12 +79,11 @@ export default function SignIn() {
   const pendingCodeRef = useRef<string | null>(null)
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // The server says how long to wait: on load, and after every resend (keyed on the
-  // fetcher's data identity). The interval below then owns counting it down. A failed
-  // resend has no wait, as nothing was sent: it must not restart the countdown of the load.
+  // After every resend the server says how long to wait (keyed on the fetcher's data
+  // identity); the interval below then owns counting it down. A failed resend has no wait.
   const [resendCooldown, setResendCooldown] = useKeyedState<typeof resendFetcher.data, number>(
     resendFetcher.data,
-    (data) => (data === undefined ? loaderData.resendWait : (data.wait ?? 0)),
+    (data) => data?.wait ?? 0,
   )
 
   // Clean-up when the component unmounts
@@ -234,7 +224,7 @@ export default function SignIn() {
                   }
                 >
                   {resendCooldown > 0
-                    ? `Opnieuw versturen kan over ${formatWait(resendCooldown)}`
+                    ? `Nieuwe code opnieuw versturen (${resendCooldown}s)`
                     : resendFetcher.state !== "idle"
                       ? "Code versturen..."
                       : "Geen code ontvangen? Opnieuw versturen"}

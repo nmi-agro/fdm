@@ -5,7 +5,6 @@ import type { FdmType } from "./fdm.types"
 import {
   createDisplayUsername,
   createFdmAuth,
-  DEFAULT_MAGIC_LINK_VERIFY_RATE_LIMIT,
   splitFullName,
   updateUserProfile,
 } from "./authentication"
@@ -56,19 +55,13 @@ describe("createFdmAuth", () => {
     expect(token).toMatch(/^\d{6}$/)
   })
 
-  it("should limit magic-link verification to the default rule", () => {
+  it("should limit magic-link verification to 50 requests per 5 minutes", () => {
     fdmAuth = createFdmAuth(fdm, googleAuth, microsoftAuth)
 
-    expect(fdmAuth.options.rateLimit?.customRules?.["/magic-link/verify"]).toEqual(
-      DEFAULT_MAGIC_LINK_VERIFY_RATE_LIMIT,
-    )
-  })
-
-  it("should limit magic-link verification to a given rule", () => {
-    const rule = { window: 600, max: 20 }
-    fdmAuth = createFdmAuth(fdm, googleAuth, microsoftAuth, undefined, undefined, undefined, rule)
-
-    expect(fdmAuth.options.rateLimit?.customRules?.["/magic-link/verify"]).toEqual(rule)
+    expect(fdmAuth.options.rateLimit?.customRules?.["/magic-link/verify"]).toEqual({
+      window: 300,
+      max: 50,
+    })
   })
 
   it("should create an auth instance with the correct database adapter", () => {

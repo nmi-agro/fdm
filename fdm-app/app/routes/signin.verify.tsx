@@ -24,7 +24,6 @@ import { auth } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { serverConfig } from "~/lib/config.server"
 import { handleLoaderError, reportError } from "~/lib/error"
-import { startSignInAttempt } from "~/lib/sign-in-attempts.server"
 import { FormSchema } from "../components/blocks/auth/auth-formschema"
 import { extractFormValuesFromRequest } from "../lib/form"
 import { modifySearchParams } from "../lib/url-utils"
@@ -182,42 +181,6 @@ export async function action({ request }: ActionFunctionArgs) {
   const { code, redirectTo = "/farm" } = formValues
 
   try {
-    // Only rejected codes count towards this limit, so many users on one network can sign in
-    const attempt = await startSignInAttempt(request)
-    if (!attempt.allowed) {
-      return { errors: { code: TOO_MANY_ATTEMPTS } }
-    }
-
-    const result = await verifyCode(request, code, redirectTo)
-    if (result.outcome !== "rejected") {
-      // A failed release must not cost the user a sign-in whose code is already used
-      await attempt.release().catch((error) => reportError(error, { scope: "signin-verify" }))
-    }
-
-    // A success is usually a redirect to callbackURL with set-cookie, passed on to the browser
-    return result.outcome === "success" ? result.response : { errors: { code: result.message } }
-  } catch (error) {
-    reportError(error, { scope: "signin-verify" })
-    return { errors: { code: SOMETHING_WENT_WRONG } }
-  }
-}
-
-type VerifyResult =
-  | { outcome: "success"; response: Response }
-  | { outcome: "rejected" | "not-verified"; message: string }
-
-/**
- * Verifies a sign-in code with better-auth. Unexpected failures are reported here.
- *
- * @returns `success` with the response for the browser, `rejected` when the code is not valid or
- *   has expired, or `not-verified` when the code could not be checked (rate limit or an error).
- */
-async function verifyCode(
-  request: Request,
-  code: string,
-  redirectTo: string,
-): Promise<VerifyResult> {
-  try {
     // Construct a synthetic request to the better-auth verification endpoint
     // This triggers the full better-auth pipeline, including rate limiting
     const verifyUrl = new URL("/api/auth/magic-link/verify", serverConfig.url)
@@ -232,7 +195,7 @@ async function verifyCode(
     const response = await auth.handler(authRequest)
 
     if (response.status === 429) {
-      return { outcome: "not-verified", message: TOO_MANY_ATTEMPTS }
+      return { errors: { code: "Te veel pogingen. Probeer het later opnieuw." } }
     }
 
     if (response.status >= 400) {
@@ -245,13 +208,15 @@ async function verifyCode(
           { scope: "signin-verify" },
           { status: response.status, code: body?.code },
         )
-        return { outcome: "not-verified", message: SOMETHING_WENT_WRONG }
+        return { errors: { code: SOMETHING_WENT_WRONG } }
       }
 
       // The code was rejected: an expected outcome, not reported
-      return body?.error
-        ? { outcome: "rejected", message: INVALID_CODE }
-        : { outcome: "not-verified", message: SOMETHING_WENT_WRONG }
+      return {
+        errors: {
+          code: body?.error ? INVALID_CODE : SOMETHING_WENT_WRONG,
+        },
+      }
     }
 
     // Check if it's a redirect to an error page or back to signin with error
@@ -268,20 +233,21 @@ async function verifyCode(
         const isSigninError = locationUrl.pathname === "/signin" && error
 
         if (error || isErrorPage || isSigninError) {
-          return { outcome: "rejected", message: INVALID_CODE }
+          return { errors: { code: INVALID_CODE } }
         }
       }
     }
 
-    return { outcome: "success", response }
+    // If success (usually a redirect to callbackURL with set-cookie)
+    // We just return the response to the browser
+    return response
   } catch (error) {
     reportError(error, { scope: "signin-verify" })
-    return { outcome: "not-verified", message: SOMETHING_WENT_WRONG }
+    return { errors: { code: SOMETHING_WENT_WRONG } }
   }
 }
 
 const INVALID_CODE = "Deze code is niet geldig of is verlopen. Vraag een nieuwe code aan."
-const TOO_MANY_ATTEMPTS = "Te veel pogingen. Probeer het later opnieuw."
 const SOMETHING_WENT_WRONG =
   "Er is iets misgegaan. Probeer het opnieuw of vraag een nieuwe code aan."
 

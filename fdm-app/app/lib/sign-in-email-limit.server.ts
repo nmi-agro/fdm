@@ -1,16 +1,14 @@
 import { APIError } from "better-auth/api"
 import { createHash } from "node:crypto"
-import { serverConfig } from "~/lib/config.server"
-import { reportError } from "~/lib/error"
-import { getRateLimitWait, releaseRateLimit, reserveRateLimit } from "~/lib/rate-limit.server"
+import { checkRateLimit } from "~/lib/rate-limit.server"
 
-/** The key prefix of sent sign-in emails in the shared `rate_limit` table. */
-const KEY_PREFIX = "signin-email"
+/** At most one sign-in email goes to an address per this many seconds. */
+export const SIGN_IN_EMAIL_INTERVAL_SECONDS = 120
 
 /**
- * Thrown by {@link withSignInEmailLimit} when a sign-in email went to the same address within
- * `MAGIC_LINK_EMAIL_INTERVAL` seconds, so nothing was sent. It is a better-auth `APIError`, so a
- * direct request to better-auth gets `429 Too Many Requests` instead of a server error.
+ * Thrown by {@link checkSignInEmailLimit} when a sign-in email went to the same address moments
+ * ago. It is a better-auth `APIError`, so a direct request to better-auth gets
+ * `429 Too Many Requests` instead of a server error.
  */
 export class SignInEmailThrottledError extends APIError {
   /** The seconds until the next sign-in email to this address can be sent. */
@@ -32,51 +30,25 @@ export class SignInEmailThrottledError extends APIError {
  */
 export function signInEmailKey(email: string): string {
   const hash = createHash("sha256").update(email.trim().toLowerCase()).digest("hex")
-  return `${KEY_PREFIX}:${hash}`
-}
-
-function intervalMs(): number {
-  return serverConfig.auth.magic_link_email_interval * 1000
+  return `signin-email:${hash}`
 }
 
 /**
- * Delivers a sign-in email, unless one went to the same address within `MAGIC_LINK_EMAIL_INTERVAL`
- * seconds. The limit sits at the mail boundary, so it holds for every way of requesting a sign-in
- * email, and only delivery decides whether the interval starts: when `deliver` fails, it is taken
- * back so the user can try again straight away. It is counted per address, so users who sign in
- * from one network don't block each other.
+ * Allows one sign-in email per address per {@link SIGN_IN_EMAIL_INTERVAL_SECONDS}. A user who
+ * waits on a slow email and asks again gets no second code, so the code already sent stays the
+ * one to use. The limit is counted per address, so users on one network don't block each other.
+ * Called where the email is sent, so it holds for every way of requesting one.
  *
  * @param email - The address the email goes to.
- * @param deliver - Sends the email.
- * @throws {SignInEmailThrottledError} When an email went to this address moments ago.
- * @throws The error of `deliver` when sending fails.
+ * @throws {SignInEmailThrottledError} When a sign-in email went to this address moments ago.
  */
-export async function withSignInEmailLimit(
-  email: string,
-  deliver: () => Promise<void>,
-): Promise<void> {
-  const result = await reserveRateLimit(signInEmailKey(email), intervalMs(), 1)
+export async function checkSignInEmailLimit(email: string): Promise<void> {
+  const result = await checkRateLimit(
+    signInEmailKey(email),
+    SIGN_IN_EMAIL_INTERVAL_SECONDS * 1000,
+    1,
+  )
   if (!result.allowed) {
-    throw new SignInEmailThrottledError(result.wait)
+    throw new SignInEmailThrottledError(Math.max(1, result.resetIn))
   }
-
-  try {
-    await deliver()
-  } catch (error) {
-    // Keep the original error, so the caller can still recognise an inactive recipient
-    await releaseRateLimit(result.reservation).catch((releaseError) =>
-      reportError(releaseError, { scope: "signin-email" }),
-    )
-    throw error
-  }
-}
-
-/**
- * Reads how long the user has to wait before another sign-in email can be sent to `email`.
- *
- * @param email - The address.
- * @returns The seconds until the next email can be sent, or 0 when one can be sent now.
- */
-export function getSignInEmailWait(email: string): Promise<number> {
-  return getRateLimitWait(signInEmailKey(email), intervalMs(), 1)
 }
