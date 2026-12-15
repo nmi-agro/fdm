@@ -70,6 +70,29 @@ describe("lookupLegacyFarmByEmail", () => {
     })
   })
 
+  it("should override the default farm name on portal, ignoring case", async () => {
+    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
+      Response.json({
+        ...mockLookupFound,
+        farm: { ...mockLookupFound.farm, b_name_farm: "fArM 1" },
+      }),
+    )
+
+    await expect(lookupLegacyFarmByEmail("test@example.com")).resolves.toEqual({
+      ...mockLookupFound,
+      farm: { ...mockLookupFound.farm, b_name_farm: "Mijn Bedrijf" },
+    })
+
+    expect(legacyExportServiceClient.request).toHaveBeenCalledTimes(1)
+    expect(legacyExportServiceClient.request).toHaveBeenCalledWith(
+      endpoint("/lookups"),
+      expect.objectContaining({ method: "POST" }),
+    )
+    expect(requestBodyContent()).toEqual({
+      email: "test@example.com",
+    })
+  })
+
   it("should send the bearer token", async () => {
     vi.stubEnv("LEGACY_SERVICE_ID_TOKEN", "secret-token")
     vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(

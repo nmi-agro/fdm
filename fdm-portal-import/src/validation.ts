@@ -10,6 +10,7 @@ import {
 import z from "zod"
 import type { ImportFarmStep } from "./schemas"
 import { handleError, makeError } from "./error"
+import { overrideFarmName } from "./util"
 
 /** Thrown when the backend returns something unexpected. */
 const InvalidBackendResponseError = makeError(
@@ -317,9 +318,6 @@ function yearOf(date: string): number {
   return Number.parseInt(date.slice(0, 4), 10)
 }
 
-const PORTAL_DEFAULT_FARM_NAME = "farm 1"
-const FDM_DEFAULT_FARM_NAME = "Mijn Bedrijf"
-
 /**
  * Replaces the default farm name of the legacy portal ("Farm 1", ignoring case and surrounding
  * whitespace) with the default farm name of FDM. The step is marked `corrected` with
@@ -327,9 +325,10 @@ const FDM_DEFAULT_FARM_NAME = "Mijn Bedrijf"
  */
 export function validateImportedFarms(steps: ImportFarmStep[]): ImportFarmStep[] {
   return mapSteps(steps, "addFarm" as const, (step) => {
-    if (step.arguments.b_name_farm?.trim().toLowerCase() === PORTAL_DEFAULT_FARM_NAME) {
+    const overriddenName = overrideFarmName(step.arguments.b_name_farm)
+    if (overriddenName !== step.arguments.b_name_farm) {
       return withIssue(
-        { ...step, arguments: { ...step.arguments, b_name_farm: FDM_DEFAULT_FARM_NAME } },
+        { ...step, arguments: { ...step.arguments, b_name_farm: overriddenName } },
         "corrected",
         "default_name_overridden",
       )
