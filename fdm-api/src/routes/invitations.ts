@@ -131,6 +131,13 @@ function toInvitationError(err: unknown): never {
       "Verify your email address before responding to an invitation.",
     )
   }
+  if (has("Organization does not accept this farm role")) {
+    throw new ApiError(
+      422,
+      "unprocessable-entity",
+      "The organization no longer accepts the farm role of this invitation.",
+    )
+  }
   throw err
 }
 

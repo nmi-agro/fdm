@@ -112,16 +112,19 @@ export function DatePicker({
               e.preventDefault()
               setOpen(true)
             }
-            // Enter can submit the form before the field loses focus: commit the typed date
-            // first, synchronously, so the form reads the date that is shown
+            // Enter can submit the form before the field loses focus: commit the text first,
+            // synchronously and as on blur, so the form reads what is shown. Empty or unreadable
+            // text is committed as `null`, so the form never submits the previous date unnoticed
             if (e.key === "Enter") {
               const date = parseDateText(inputValue, calendarYear)
-              if (date) {
-                flushSync(() => {
+              flushSync(() => {
+                if (date) {
                   setMonth(date)
                   field.onChange(date.toISOString())
-                })
-              }
+                } else {
+                  field.onChange(null)
+                }
+              })
             }
           }}
           required={required}

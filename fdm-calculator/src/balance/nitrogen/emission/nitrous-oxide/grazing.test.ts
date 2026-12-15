@@ -32,6 +32,13 @@ describe("calculateNitrogenEmissionViaNitrousOxideByGrazing", () => {
     expect(n2o.total.toNumber()).toBe(-6)
   })
 
+  it("emits 6,0 % of the N excreted on peaty soil", () => {
+    const n2o = calculateNitrogenEmissionViaNitrousOxideByGrazing([activity("g1", 100)], {
+      b_soiltype_agr: "moerige_klei",
+    })
+    expect(n2o.total.toNumber()).toBe(-6)
+  })
+
   it("has no emission without grazing", () => {
     const n2o = calculateNitrogenEmissionViaNitrousOxideByGrazing([], { b_soiltype_agr: "veen" })
     expect(n2o.total.isZero()).toBe(true)

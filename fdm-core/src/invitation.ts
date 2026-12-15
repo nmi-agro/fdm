@@ -7,6 +7,7 @@ import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
 import { createId } from "./id"
+import { assertFarmRoleAccepted } from "./organization"
 import { identifyPrincipal } from "./principal"
 
 /**
@@ -69,6 +70,10 @@ export async function createInvitation(
         }
 
         targetPrincipalId = targetDetails.id
+
+        if (resource === "farm") {
+          await assertFarmRoleAccepted(tx, targetPrincipalId, role)
+        }
 
         // Check if target is already a member of this resource
         const existingMembers = await listPrincipalsForResource(tx, resource, resource_id)

@@ -187,30 +187,30 @@ Nitrate leaching represents the loss of nitrogen to water bodies (groundwater). 
 
   2. **Factor Determination:**
 
-  | Soil Type                                                         | Land Use  | Gt (Groundwater Level)                 | Leaching Factor (Fraction) |
-  | :---------------------------------------------------------------- | :-------- | :------------------------------------- | :------------------------- |
-  | **Peat** (veen)                                                   | Grassland | All                                    | 0.06                       |
-  |                                                                   | Cropland  | All                                    | 0.17                       |
-  | **Clay** (klei, e.g. moerige_klei, rivierklei, zeeklei, maasklei) | Grassland | All                                    | 0.11                       |
-  |                                                                   | Cropland  | All                                    | 0.33                       |
-  | **Loess** (loess)                                                 | Grassland | All                                    | 0.14                       |
-  |                                                                   | Cropland  | All                                    | 0.74                       |
-  | **Sand** (zand, e.g. dekzand, dalgrond, duinzand)                 | Grassland | I, Ia, Ic, II, IIa, IIb, IIc           | 0.02                       |
-  |                                                                   |           | III, IIIa                              | 0.03                       |
-  |                                                                   |           | IIIb                                   | 0.10                       |
-  |                                                                   |           | IV, IVu, IVc                           | 0.14                       |
-  |                                                                   |           | V, Va, Vao, Vad, Vb, Vbo, Vbd, sV, sVb | 0.16                       |
-  |                                                                   |           | VI, VIo, VId                           | 0.21                       |
-  |                                                                   |           | VII, VIIo, VIId                        | 0.27                       |
-  |                                                                   |           | VIII, VIIIo, VIIId                     | 0.32                       |
-  | **Sand** (zand)                                                   | Cropland  | I, Ia, Ic, II, IIa, IIb, IIc           | 0.04                       |
-  |                                                                   |           | III, IIIa                              | 0.07                       |
-  |                                                                   |           | IIIb                                   | 0.28                       |
-  |                                                                   |           | IV, IVu, IVc                           | 0.38                       |
-  |                                                                   |           | V, Va, Vao, Vad, Vb, Vbo, Vbd, sV, sVb | 0.44                       |
-  |                                                                   |           | VI, VIo, VId                           | 0.58                       |
-  |                                                                   |           | VII, VIIo, VIId                        | 0.74                       |
-  |                                                                   |           | VIII, VIIIo, VIIId                     | 0.89                       |
+  | Soil Type                                           | Land Use  | Gt (Groundwater Level)                 | Leaching Factor (Fraction) |
+  | :-------------------------------------------------- | :-------- | :------------------------------------- | :------------------------- |
+  | **Peat** (veen, moerige_klei)                       | Grassland | All                                    | 0.06                       |
+  |                                                     | Cropland  | All                                    | 0.17                       |
+  | **Clay** (klei, e.g. rivierklei, zeeklei, maasklei) | Grassland | All                                    | 0.11                       |
+  |                                                     | Cropland  | All                                    | 0.33                       |
+  | **Loess** (loess)                                   | Grassland | All                                    | 0.14                       |
+  |                                                     | Cropland  | All                                    | 0.74                       |
+  | **Sand** (zand, e.g. dekzand, dalgrond, duinzand)   | Grassland | I, Ia, Ic, II, IIa, IIb, IIc           | 0.02                       |
+  |                                                     |           | III, IIIa                              | 0.03                       |
+  |                                                     |           | IIIb                                   | 0.10                       |
+  |                                                     |           | IV, IVu, IVc                           | 0.14                       |
+  |                                                     |           | V, Va, Vao, Vad, Vb, Vbo, Vbd, sV, sVb | 0.16                       |
+  |                                                     |           | VI, VIo, VId                           | 0.21                       |
+  |                                                     |           | VII, VIIo, VIId                        | 0.27                       |
+  |                                                     |           | VIII, VIIIo, VIIId                     | 0.32                       |
+  | **Sand** (zand)                                     | Cropland  | I, Ia, Ic, II, IIa, IIb, IIc           | 0.04                       |
+  |                                                     |           | III, IIIa                              | 0.07                       |
+  |                                                     |           | IIIb                                   | 0.28                       |
+  |                                                     |           | IV, IVu, IVc                           | 0.38                       |
+  |                                                     |           | V, Va, Vao, Vad, Vb, Vbo, Vbd, sV, sVb | 0.44                       |
+  |                                                     |           | VI, VIo, VId                           | 0.58                       |
+  |                                                     |           | VII, VIIo, VIId                        | 0.74                       |
+  |                                                     |           | VIII, VIIIo, VIIId                     | 0.89                       |
 
 #### 3.3.2. Ammonia from Fertilizers
 
@@ -303,7 +303,7 @@ Like the ammonia emission, the N₂O emission is subtracted in the balance, and 
 | Mineral fertilizer (all types)                                   | 0.030           | 0.008                  | 0.030          | 0.007                 |
 
 - Sewage sludge (`p_type_rvo` 113 or 114): 0.009. Compost and other fertilizers: 0.004.
-- Peat is `b_soiltype_agr` = `veen`; all other soil types, including `moerige_klei`, use the factors for other soils.
+- Peat is `b_soiltype_agr` = `veen` or `moerige_klei` (peaty soil); all other soil types use the factors for other soils.
 - Grassland or cropland follows from the crop rotation (`b_lu_croprotation`) of the cultivations that are active on the date of application. Bare soil is treated as cropland.
 - A manure application without an application method (`p_app_method`) results in an error, as for the ammonia emission.
 
@@ -324,7 +324,7 @@ grass eaten (kg DM) = n * grass intake per day for H hours (see below)
 N removal (kg N)    = grass eaten * 34.08 g N / kg DM / 1000 * -1
 TAN (kg N)          = N excreted * TAN share of the animal category
 NH3-N (kg N)        = TAN * EF_national * -1
-N2O-N (kg N)        = N excreted * 0.025 (mineral soils) or 0.060 (peat, veen) * -1
+N2O-N (kg N)        = N excreted * 0.025 (mineral soils) or 0.060 (peat: veen, moerige_klei) * -1
 per ha              = sum / area of the whole field (also when only a zone was grazed)
 ```
 

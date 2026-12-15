@@ -149,7 +149,7 @@ const currentSoilDataRoute = createRoute({
   tags: ["Soil Analyses"],
   summary: "Get current soil data for a field",
   description:
-    "Returns the current value of each soil parameter on the specified field. When the most recent analysis for a parameter covers a sampling zone, the zones sampled within one month are combined by area; `sources` lists the contributing analyses.",
+    "Returns the current value of each soil parameter on the specified field. When the most recent analysis for a parameter covers a sampling zone, the zones sampled at most four years before it are combined by area; `sources` lists the contributing analyses.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   request: { params: SoilAnalysisFieldParamsSchema },
   responses: {

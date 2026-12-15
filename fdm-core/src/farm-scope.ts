@@ -50,6 +50,11 @@ const FARM_LOOKUPS = {
     id: schema.manurePits.b_id_manurepit,
     farm: schema.manurePits.b_id_farm,
   },
+  b_id_report: {
+    table: schema.reportEstablishing,
+    id: schema.reportEstablishing.b_id_report,
+    farm: schema.reportEstablishing.b_id_farm,
+  },
 } satisfies Record<string, { table: Table; id: AnyColumn; farm: AnyColumn }>
 
 type FarmRecordKind = keyof typeof FARM_LOOKUPS

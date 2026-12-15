@@ -16,7 +16,6 @@ import { registerDerogationRoutes } from "./routes/derogations"
 import { registerFarmGroupRoutes } from "./routes/farm-groups"
 import { registerFarmRoutes } from "./routes/farms"
 import { registerFertilizerApplicationRoutes } from "./routes/fertilizer-applications"
-import { registerFertilizerPlanRoutes } from "./routes/fertilizer-plans"
 import { registerFertilizerRoutes } from "./routes/fertilizers"
 import { registerFieldImportRoutes } from "./routes/field-import"
 import { registerFieldRoutes } from "./routes/fields"
@@ -26,6 +25,7 @@ import { registerIndicatorRoutes } from "./routes/indicators"
 import { registerInvitationRoutes } from "./routes/invitations"
 import { registerMeasureRoutes } from "./routes/measures"
 import { registerOrganicCertificationRoutes } from "./routes/organic-certifications"
+import { registerReportRoutes } from "./routes/reports"
 import { registerSoilAnalysisRoutes } from "./routes/soil-analyses"
 import { registerSoilAnalysisImportRoutes } from "./routes/soil-analysis-import"
 import { registerSoilImageRoutes } from "./routes/soil-images"
@@ -137,7 +137,7 @@ export function buildApp(
   registerInvitationRoutes(app, fdm, services)
   registerSoilImageRoutes(app, fdm, services)
   registerFieldImportRoutes(app, fdm, services)
-  registerFertilizerPlanRoutes(app, fdm, services)
+  registerReportRoutes(app, fdm, services)
   registerAggregationRoutes(app, fdm, services)
 
   // Security schemes
@@ -286,8 +286,9 @@ All errors follow [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9
       },
       { name: "Calculations", description: "Run agronomic calculations" },
       {
-        name: "Fertilizer Plans",
-        description: "Generate and download yearly fertilizer plans (bemestingsplan) as PDF",
+        name: "Reports",
+        description:
+          "Generate and download yearly reports of a farm, such as the fertilizer plan (bemestingsplan), as PDF and JSON",
       },
     ],
   })

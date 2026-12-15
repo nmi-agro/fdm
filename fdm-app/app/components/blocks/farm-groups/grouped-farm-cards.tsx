@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react"
 import { FarmCard, type FarmWithRoles } from "~/components/blocks/farm/farm-card"
+import { OrganizationName } from "~/components/blocks/organization/organization-name"
 import { Badge } from "~/components/ui/badge"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible"
 
@@ -15,10 +16,12 @@ export type FarmOverviewGroup = {
 
 const gridClassName = "grid gap-6 px-4 pb-6 md:px-8 md:pb-8 lg:grid-cols-2 xl:grid-cols-3"
 
+type SectionOrganization = { name: string; isVerified?: boolean | null }
+
 type Section = {
   id: string
   title: string
-  subtitle?: string
+  organization?: SectionOrganization
   farms: FarmWithRoles[]
 }
 
@@ -32,18 +35,18 @@ type Section = {
  *
  * @param props.farms - The farms that belong to an organization of the user.
  * @param props.groups - The groups of the organizations of the user.
- * @param props.organizationNames - Names of the organizations by id, shown when groups of more
- *   than one organization are listed.
+ * @param props.organizations - Name and verification of the organizations by id, shown when
+ *   groups of more than one organization are listed.
  * @returns A React node.
  */
 export function GroupedFarmCards({
   farms,
   groups,
-  organizationNames,
+  organizations,
 }: {
   farms: FarmWithRoles[]
   groups: FarmOverviewGroup[]
-  organizationNames: Record<string, string>
+  organizations: Record<string, SectionOrganization>
 }) {
   const sections: Section[] = []
   const groupedFarmIds = new Set<string>()
@@ -63,7 +66,7 @@ export function GroupedFarmCards({
     sections.push({
       id: group.b_id_group,
       title: group.b_name_group,
-      subtitle: organizationNames[group.b_id_organization],
+      organization: organizations[group.b_id_organization],
       farms: members,
     })
   }
@@ -98,8 +101,12 @@ export function GroupedFarmCards({
             />
             <h3 className="font-semibold">{section.title}</h3>
             <Badge variant="secondary">{section.farms.length}</Badge>
-            {showOrganization && section.subtitle && (
-              <span className="text-muted-foreground text-sm">{section.subtitle}</span>
+            {showOrganization && section.organization && (
+              <OrganizationName
+                name={section.organization.name}
+                isVerified={section.organization.isVerified}
+                className="text-muted-foreground text-sm"
+              />
             )}
           </CollapsibleTrigger>
           <CollapsibleContent>

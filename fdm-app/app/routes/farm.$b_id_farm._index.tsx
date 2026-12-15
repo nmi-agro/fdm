@@ -32,7 +32,7 @@ import {
   Trash2,
   UserRoundCheck,
 } from "lucide-react"
-import { Suspense, useEffect, useRef } from "react"
+import { Suspense, use, useEffect, useRef } from "react"
 import {
   type ActionFunctionArgs,
   Await,
@@ -42,6 +42,7 @@ import {
   NavLink,
   redirect,
   useLoaderData,
+  useRouteLoaderData,
   useSearchParams,
 } from "react-router"
 import { dataWithSuccess } from "remix-toast"
@@ -57,6 +58,7 @@ import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
 import { PageContainer } from "~/components/custom/page-container"
+import { Badge } from "~/components/ui/badge"
 import { buttonVariants } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import {
@@ -83,6 +85,7 @@ import { farmTodayKey } from "~/lib/grazing-dates"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
 import { serverNow } from "~/lib/server-now.server"
 import { useCalendarStore } from "~/store/calendar"
+import type { loader as farmLayoutLoader } from "./farm"
 
 // Cap on simultaneous cultivation-suggestion lookups per farm, so farms with many fields
 // missing a main cultivation don't overload the external NMI API with unbounded parallel
@@ -108,7 +111,7 @@ export const meta: MetaFunction = () => {
     { title: `Bedrijf | ${clientConfig.name}` },
     {
       name: "description",
-      content: "Bekijk en bewerk de gegevens van je bedrijf.",
+      content: "Bekijk en bewerk de gegevens van uw bedrijf.",
     },
   ]
 }
@@ -423,8 +426,25 @@ function ActionLink({
   )
 }
 
+/** The number of data requests that ask for attention, once the farm layout has counted them. */
+function AttentionBadge({ count }: { count: Promise<number> }) {
+  const value = use(count)
+  if (value === 0) return null
+  return (
+    <Badge>
+      {value === 1 ? "1 uitvraag vraagt uw aandacht" : `${value} uitvragen vragen uw aandacht`}
+    </Badge>
+  )
+}
+
 export default function FarmDashboardIndex() {
   const loaderData = useLoaderData<typeof loader>()
+  // Counted by the farm layout for the sidebar; a redirect has no data
+  const layoutData = useRouteLoaderData<typeof farmLayoutLoader>("routes/farm")
+  const requestsNeedingAttention =
+    layoutData && "requestsNeedingAttention" in layoutData
+      ? layoutData.requestsNeedingAttention
+      : null
 
   const calendar = useCalendarStore((state) => state.calendar)
   const setCalendar = useCalendarStore((state) => state.setCalendar)
@@ -659,7 +679,7 @@ export default function FarmDashboardIndex() {
                   </NavLink>
                   <Card>
                     <NavLink
-                      to="bemestingsplan"
+                      to="reports"
                       className="focus-visible:ring-ring w-full cursor-pointer rounded-xl text-left outline-hidden focus-visible:ring-[3px] disabled:cursor-not-allowed"
                     >
                       <CardHeader>
@@ -667,12 +687,17 @@ export default function FarmDashboardIndex() {
                           <div className="bg-muted rounded-lg p-3">
                             <File />
                           </div>
-                          <div>
-                            <CardTitle>Bemestingsplan</CardTitle>
+                          <div className="space-y-1.5">
+                            <CardTitle>Rapporten</CardTitle>
                             <CardDescription>
-                              pdf's met gebruiksruimte en bemestingsadvies op bedrijfs- en
-                              perceelsniveau.
+                              Het bemestingsplan als PDF en JSON, met gebruiksruimte en
+                              bemestingsadvies op bedrijfs- en perceelsniveau.
                             </CardDescription>
+                            {requestsNeedingAttention && (
+                              <Suspense fallback={null}>
+                                <AttentionBadge count={requestsNeedingAttention} />
+                              </Suspense>
+                            )}
                           </div>
                         </div>
                       </CardHeader>

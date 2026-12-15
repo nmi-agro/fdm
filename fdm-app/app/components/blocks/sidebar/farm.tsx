@@ -9,6 +9,7 @@ import {
   Check,
   ChevronRight,
   ClipboardList,
+  FileText,
   GanttChart,
   Grid2x2,
   House,
@@ -21,7 +22,7 @@ import {
   Warehouse,
 } from "lucide-react"
 import { useFeatureFlagEnabled } from "posthog-js/react"
-import { useState } from "react"
+import { Suspense, use, useState } from "react"
 import { NavLink, useLocation, useSearchParams, useNavigate, useFetcher } from "react-router"
 import type { FieldOption } from "~/lib/hoofdteelt.server"
 import { getCalendarSelection } from "@/app/lib/calendar"
@@ -46,6 +47,7 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -59,6 +61,34 @@ import { getFieldNavigationItems } from "~/lib/field-navigation"
 
 export type { FieldOption }
 
+/** No data requests, for a sidebar without a farm. */
+const NO_REQUESTS = Promise.resolve(0)
+
+/** The number of data requests that ask for attention, read out after "Rapporten". */
+function AttentionLabel({ count }: { count: Promise<number> }) {
+  const value = use(count)
+  if (value === 0) return null
+  return (
+    <span className="sr-only">
+      {value === 1 ? ", 1 uitvraag vraagt uw aandacht" : `, ${value} uitvragen vragen uw aandacht`}
+    </span>
+  )
+}
+
+/** The number of data requests that ask for attention, as a badge next to "Rapporten". */
+function AttentionBadge({ count }: { count: Promise<number> }) {
+  const value = use(count)
+  if (value === 0) return null
+  return (
+    <SidebarMenuBadge
+      aria-hidden="true"
+      className="bg-primary text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground"
+    >
+      {value}
+    </SidebarMenuBadge>
+  )
+}
+
 export function SidebarFarm({
   farm,
   farms = [],
@@ -67,6 +97,7 @@ export function SidebarFarm({
   fieldWritePermission = false,
   hasHerds = false,
   farmWritePermission = false,
+  requestsNeedingAttention = NO_REQUESTS,
 }: {
   farm: Awaited<ReturnType<typeof getFarm>> | undefined
   farms?: { b_id_farm: string; b_name_farm: string | null }[]
@@ -77,6 +108,11 @@ export function SidebarFarm({
   hasHerds?: boolean
   /** The user can change the farm, for example add a first herd. */
   farmWritePermission?: boolean
+  /**
+   * The number of data requests the farm has not answered, or that changed since it accepted
+   * them. A promise, so the sidebar shows it when it arrives.
+   */
+  requestsNeedingAttention?: Promise<number>
 }) {
   function getSuperiorRole(allRoles: { role: "owner" | "advisor" | "researcher" }[]) {
     if (allRoles.length > 0) {
@@ -229,6 +265,8 @@ export function SidebarFarm({
   } else {
     fertilizersLink = undefined
   }
+  const reportsLink =
+    !isCreateFarmWizard && farmId && farmId !== "undefined" ? `/farm/${farmId}/reports` : undefined
 
   let timelineLink: string | undefined
   if (isCreateFarmWizard) {
@@ -531,6 +569,47 @@ export function SidebarFarm({
                   />
                   <TooltipContent side="right">
                     Selecteer een bedrijf om de maatregelen te beheren
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              {reportsLink ? (
+                // No prefetch: the page checks whether each report is still up to date
+                <>
+                  <SidebarMenuButton
+                    isActive={location.pathname.includes(reportsLink)}
+                    render={
+                      <NavLink to={reportsLink}>
+                        <FileText />
+                        <span>Rapporten</span>
+                        <Suspense fallback={null}>
+                          <AttentionLabel count={requestsNeedingAttention} />
+                        </Suspense>
+                      </NavLink>
+                    }
+                  />
+                  <Suspense fallback={null}>
+                    <AttentionBadge count={requestsNeedingAttention} />
+                  </Suspense>
+                </>
+              ) : (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <SidebarMenuButton
+                        className="text-muted-foreground"
+                        onClick={() =>
+                          openFarmPicker("rapporten", (b_id_farm) => `/farm/${b_id_farm}/reports`)
+                        }
+                      >
+                        <FileText />
+                        <span>Rapporten</span>
+                      </SidebarMenuButton>
+                    }
+                  ></TooltipTrigger>
+                  <TooltipContent side="right">
+                    Selecteer een bedrijf om de rapporten te bekijken
                   </TooltipContent>
                 </Tooltip>
               )}

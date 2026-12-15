@@ -22,7 +22,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 12.26.0
+          version: 12.29.0
 
       - name: Use Node.js 26
         uses: actions/setup-node@v7
@@ -33,8 +33,13 @@ jobs:
       - name: Install Dependencies
         run: pnpm i --frozen-lockfile
 
-      # Content, label and SEO tests. They need no database and no build; a stale UI label
-      # in the manual fails this step.
+      # The unit tests load fdm-reports from source, which imports the built fdm-core and
+      # fdm-calculator.
+      - name: Build the dependencies of fdm-reports
+        run: pnpm turbo run build --filter=@nmi-agro/fdm-reports^...
+
+      # Content, label and SEO tests. They need no database; a stale UI label in the manual
+      # fails this step.
       - name: Test the manual
         run: pnpm --filter @nmi-agro/fdm-app test:unit
 
