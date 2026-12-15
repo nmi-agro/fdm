@@ -68,6 +68,7 @@ export function calculateNitrogenEmissionViaNitrate(
  *
  * The leaching factor is a coefficient that represents the fraction of the nitrogen surplus that leaches into the groundwater as nitrate.
  * This factor varies depending on the agricultural use of the land (grassland vs. cropland), the type of soil, and the groundwater level class (GWL).
+ * Peaty soil (`moerige_klei`) counts as peat.
  *
  * @param landType - The type of land use ('grassland', 'cropland', or 'bare soil').
  * @param b_soiltype_agr - The agricultural soil type.
@@ -98,8 +99,8 @@ export function determineNitrateLeachingFactor(
   let nitrateLeachingFactor = 0
 
   // Group the soil types for easier processing
-  const peatSoils = ["veen"]
-  const claySoils = ["moerige_klei", "rivierklei", "zeeklei", "maasklei"]
+  const peatSoils = ["veen", "moerige_klei"]
+  const claySoils = ["rivierklei", "zeeklei", "maasklei"]
   const loessSoils = ["loess"]
   const sandySoils = ["dekzand", "dalgrond", "duinzand"]
 
