@@ -86,6 +86,9 @@ export const meta: MetaFunction = () => {
   ]
 }
 
+/** How an animal left the farm. */
+type LeavingMethod = (typeof leavingMethodOptions)[number]["value"]
+
 /** A day on this page, e.g. "3 mei", or "3 mei 2024" with the year. */
 /** A stored calendar day (midnight UTC, or `YYYY-MM-DD`) as a date, the same day in any time zone. */
 const calendarDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`)
@@ -320,9 +323,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     if (intent === "record_departure") {
       const leavingDateVal = formText(formData, "l_leaving_date")
+      const submittedMethod = formData.get("l_leaving_method")
       const l_leaving_method =
-        (formData.get("l_leaving_method") as "died" | "sold" | "slaughtered" | "exported" | null) ??
-        "sold"
+        leavingMethodOptions.find((o) => o.value === submittedMethod)?.value ?? "transferred"
 
       if (!leavingDateVal) {
         throw data("Kies de datum van vertrek.", { status: 400 })
@@ -391,8 +394,8 @@ export default function AnimalDetailPage() {
     : undefined
   const plannedLeavingMethod = plannedMethod?.label.toLowerCase()
   const [leavingDate, setLeavingDate] = useState(plannedLeavingDay ?? "")
-  const [leavingMethod, setLeavingMethod] = useState<"sold" | "died" | "slaughtered" | "exported">(
-    plannedMethod?.value ?? "sold",
+  const [leavingMethod, setLeavingMethod] = useState<LeavingMethod>(
+    plannedMethod?.value ?? "transferred",
   )
 
   const currentHerd = herds.find((h) => h.l_id_herd === animal.l_id_herd)

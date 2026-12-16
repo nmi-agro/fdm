@@ -1597,9 +1597,19 @@ export const animalCategoriesCatalogue = fdmSchema.table(
 export type animalCategoriesCatalogueTypeSelect = typeof animalCategoriesCatalogue.$inferSelect
 export type animalCategoriesCatalogueTypeInsert = typeof animalCategoriesCatalogue.$inferInsert
 
+/**
+ * How an animal arrived on a farm. Each value stands for one way of arrival in the Dutch
+ * identification and registration of animals (I&R):
+ *
+ * | Value | I&R |
+ * | --- | --- |
+ * | `born` | Geboorte: born on the farm |
+ * | `transferred` | Aanvoer: came from another holding (bought, rented, moved) |
+ * | `imported` | Import: came from abroad |
+ */
 export const arrivingMethodOptions = [
   { value: "born", label: "Geboren" },
-  { value: "purchased", label: "Aangekocht" },
+  { value: "transferred", label: "Aangevoerd" },
   { value: "imported", label: "Geïmporteerd" },
 ] as const
 export const arrivingMethodEnum = fdmSchema.enum(
@@ -1607,11 +1617,27 @@ export const arrivingMethodEnum = fdmSchema.enum(
   arrivingMethodOptions.map((x) => x.value) as [string, ...string[]],
 )
 
+/**
+ * How an animal left a farm. `transferred` is afvoer in I&R: the animal went to another holding.
+ * The other values are the reasons an animal's life ends on the farm (I&R domain
+ * `IRD_CODE_REDEN_EINDE_DIR`):
+ *
+ * | Value | I&R code |
+ * | --- | --- |
+ * | `transferred` | Afvoer |
+ * | `slaughtered` | `SL` Slacht |
+ * | `died` | `ND` Natuurlijke dood |
+ * | `exported` | `EX` Export |
+ * | `culled` | `RM` Ruiming |
+ * | `missing` | `VM` Vermissing |
+ */
 export const leavingMethodOptions = [
-  { value: "died", label: "Overleden" },
-  { value: "sold", label: "Verkocht" },
+  { value: "transferred", label: "Afgevoerd" },
   { value: "slaughtered", label: "Geslacht" },
+  { value: "died", label: "Overleden" },
   { value: "exported", label: "Geëxporteerd" },
+  { value: "culled", label: "Geruimd" },
+  { value: "missing", label: "Vermist" },
 ] as const
 export const leavingMethodEnum = fdmSchema.enum(
   "l_leaving_method",
@@ -1689,6 +1715,8 @@ export const animals = fdmSchema.table(
     l_coatcolor: text(),
     l_birth_date: timestamp({ withTimezone: true }),
     l_sex: animalSexEnum(),
+    // Life number of the mother; not a reference, as the mother is often not on the farm
+    l_id_eartag_mother: text(),
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),
   },

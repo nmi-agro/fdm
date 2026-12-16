@@ -223,7 +223,7 @@ describe("Herd Domain", () => {
     })
     await updateAnimal(fdm, principal_id, l_id_animal, {
       l_leaving_date: new Date("2025-02-01"),
-      l_leaving_method: "sold",
+      l_leaving_method: "transferred",
     })
     await expect(
       updateHerd(fdm, principal_id, l_id_herd, { l_id_category: "rvo_102" }),
@@ -267,7 +267,7 @@ describe("Herd Domain", () => {
     // Once the animal has left before that date, the herd can end
     await updateAnimal(fdm, principal_id, l_id_animal, {
       l_leaving_date: new Date("2025-05-01"),
-      l_leaving_method: "sold",
+      l_leaving_method: "transferred",
     })
     await updateHerd(fdm, principal_id, l_id_herd, { l_end: new Date("2025-06-01") })
     expect((await getHerd(fdm, principal_id, l_id_herd)).l_end).toEqual(new Date("2025-06-01"))

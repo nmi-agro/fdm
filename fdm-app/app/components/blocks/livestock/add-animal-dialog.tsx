@@ -30,7 +30,7 @@ import { useKeyedState } from "~/hooks/use-keyed-state"
 /** How an animal came to the farm, as the dialog offers it. */
 const ARRIVING_METHOD_OPTIONS = [
   { value: "born", label: "Geboren op het bedrijf" },
-  { value: "purchased", label: "Aangekocht" },
+  { value: "transferred", label: "Aangevoerd" },
   { value: "imported", label: "Geïmporteerd" },
 ] as const
 type ArrivingMethod = (typeof ARRIVING_METHOD_OPTIONS)[number]["value"]
@@ -56,7 +56,7 @@ export function AddAnimalDialog({
     l_specie?: string | null
   }>
   /**
-   * The day a purchased or imported animal arrives unless the user picks another, as
+   * The day a transferred or imported animal arrives unless the user picks another, as
    * `YYYY-MM-DD`: the same default as for a new herd (1 January of the chosen year).
    */
   defaultArrivalDay: string
@@ -75,7 +75,7 @@ export function AddAnimalDialog({
   // animal on the day it arrived, and may have an unknown birth date. It starts unchosen, so an
   // animal is never recorded as born on the farm, with a birth date, without the user saying so.
   const [arrivingMethod, setArrivingMethod] = useState<ArrivingMethod | null>(null)
-  // Only an animal born on the farm gets a default birth date; a purchased or imported animal
+  // Only an animal born on the farm gets a default birth date; a transferred or imported animal
   // starts without one, so no birth date is made up for it. Starts over when the chosen year
   // changes, and when the origin changes to or from "born" (see `chooseArrivingMethod`).
   const [birthdate, setBirthdate] = useKeyedState(defaultBirthDay, (day) =>

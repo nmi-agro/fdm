@@ -87,7 +87,7 @@ export function parseBirthDay(formData: FormData): string | undefined {
 }
 
 /** How an animal came to the farm, as the add-animal form offers it. */
-const ARRIVING_METHODS = ["born", "purchased", "imported"] as const
+const ARRIVING_METHODS = ["born", "transferred", "imported"] as const
 type ArrivingMethod = (typeof ARRIVING_METHODS)[number]
 
 /**
@@ -191,7 +191,7 @@ export async function handleLivestockEvent(
         principal_id,
         l_id_herd,
         toRemove,
-        { l_leaving_method: "sold" },
+        { l_leaving_method: "transferred" },
         options,
       )
       return dataWithSuccess(

@@ -372,6 +372,20 @@
       "when": 1796815604528,
       "tag": "0052_sturdy_ben_urich",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797418816836,
+      "tag": "0053_animal-methods-i-and-r",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797418818443,
+      "tag": "0054_clean_captain_universe",
+      "breakpoints": true
     }
   ]
 }
