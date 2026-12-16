@@ -82,6 +82,23 @@ describe("periodForUnknownStart", () => {
     expect(periodForUnknownStart(ended, 2026, "conventional")).toBeNull()
   })
 
+  it("finds no room when an earlier drainage lasts until the end of the year", () => {
+    // As fdm-core returns an end on 1 January: the end of 31 December
+    const untilYearEnd = {
+      b_drainage_start: day(2020, 1, 1),
+      b_drainage_end: new Date(2026, 11, 31, 23, 59, 59, 999),
+    }
+    expect(periodForUnknownStart([untilYearEnd], 2026, "none")).toBe("occupied")
+    expect(
+      periodForUnknownStart(
+        [untilYearEnd, { b_drainage_start: day(2027, 1, 1), b_drainage_end: null }],
+        2026,
+        "none",
+      ),
+    ).toBe("occupied")
+    expect(periodForUnknownStart([untilYearEnd], 2026, "conventional")).toBe("occupied")
+  })
+
   it("ends the day before a later drainage starts", () => {
     expect(
       periodForUnknownStart(

@@ -166,13 +166,14 @@ describe("Drainage Data Model", () => {
 
     it("reports a missing record with a DrainageNotFoundError", async () => {
       const missing = createId()
+      // Each read starts only when it is awaited, so no rejection goes unhandled in between
       for (const read of [
-        getDrainage(fdm, principal_id, missing),
-        getDrainageLevel(fdm, principal_id, missing),
-        getDrainageFlushing(fdm, principal_id, missing),
-        getSubpolderStatus(fdm, principal_id, missing),
+        () => getDrainage(fdm, principal_id, missing),
+        () => getDrainageLevel(fdm, principal_id, missing),
+        () => getDrainageFlushing(fdm, principal_id, missing),
+        () => getSubpolderStatus(fdm, principal_id, missing),
       ]) {
-        await expect(read).rejects.toMatchObject({
+        await expect(read()).rejects.toMatchObject({
           cause: expect.any(DrainageNotFoundError),
         })
       }

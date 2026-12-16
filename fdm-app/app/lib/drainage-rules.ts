@@ -99,13 +99,14 @@ export const UNKNOWN_START_NOT_FIRST =
  * @param drainages - The drainages of the field.
  * @param year - The calendar year the drainage is added for.
  * @param type - The type of the new drainage.
- * @returns The start and end to save, or `null` when the start date is needed.
+ * @returns The start and end to save, `null` when the start date is needed, or `"occupied"` when
+ *   the earlier drainage lasts until the end of the year, so no day is left for the new one.
  */
 export function periodForUnknownStart(
   drainages: { b_drainage_start: Date | null; b_drainage_end: Date | null }[],
   year: number,
   type: string,
-): { b_drainage_start: Date | null; b_drainage_end: Date | null } | null {
+): { b_drainage_start: Date | null; b_drainage_end: Date | null } | null | "occupied" {
   const nextYearStart = new Date(year + 1, 0, 1)
   let start: Date | null = null
   let end: Date | null = null
@@ -120,6 +121,7 @@ export function periodForUnknownStart(
       if (!end || dayBefore < end) end = dayBefore
     }
   }
+  if (start && (start >= nextYearStart || (end && end < start))) return "occupied"
   if (start && type !== "none") return null
   return { b_drainage_start: start, b_drainage_end: end }
 }

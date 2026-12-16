@@ -21,6 +21,7 @@ import {
   checkPermission,
   type Cultivation,
   type Drainage,
+  type SubpolderStatus,
   fdmSchema,
   getCultivations,
   getCultivationsForFarm,
@@ -38,7 +39,6 @@ import {
   getSoilParametersDescription,
   getSubpolderStatuses,
   isDrained,
-  isSubpolder,
   listAvailableAcquiringMethods,
 } from "@nmi-agro/fdm-core"
 import { getCultivationCatalogue, getLastCultivationAvailabilityYear } from "@nmi-agro/fdm-data"
@@ -125,21 +125,21 @@ function toDate(value: Date | string | null | undefined) {
 /** The drainage and onderbemaling of a field in a timeframe, for the dashboard tile. */
 function summarizeDrainage(
   drainages: Drainage[],
-  subpolderStatuses: Parameters<typeof isSubpolder>[0],
+  subpolderStatuses: SubpolderStatus[],
   timeframe: ReturnType<typeof getTimeframe>,
 ): FieldDashboardDrainageSummary {
   // getDrainages returns the newest first
   const drainage = drainages[0]
-  const subpolder = isSubpolder(subpolderStatuses, timeframe) ?? null
+  // The statuses come in ascending order, the last earlier one included: the newest one holds at
+  // the end of the timeframe, so a status that ended during the year is not shown as current
+  const latestStatus = subpolderStatuses.at(-1)
+  const subpolder = latestStatus?.b_subpolder ?? null
   // When that status began during the timeframe, say since when, so a status known only from
   // December is not read as one for the whole year
   const timeframeStart = timeframe.start?.getTime() ?? Number.NEGATIVE_INFINITY
-  const firstMatching = [...subpolderStatuses]
-    .sort((a, b) => a.b_subpolder_date.getTime() - b.b_subpolder_date.getTime())
-    .find((status) => status.b_subpolder === subpolder)
   const subpolderSince =
-    firstMatching && firstMatching.b_subpolder_date.getTime() > timeframeStart
-      ? toIsoString(firstMatching.b_subpolder_date)
+    latestStatus && latestStatus.b_subpolder_date.getTime() > timeframeStart
+      ? toIsoString(latestStatus.b_subpolder_date)
       : null
   if (!drainage) return { current: null, subpolder, subpolderSince }
 

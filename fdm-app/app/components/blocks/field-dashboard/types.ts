@@ -184,7 +184,7 @@ export interface FieldDashboardDrainageSummary {
     levelSince: string | null
     lastFlushing: string | null
   } | null
-  /** Onderbemaling in the timeframe: `null` when unknown. */
+  /** Onderbemaling at the end of the timeframe (the newest status up to then): `null` when unknown. */
   subpolder: boolean | null
   /** When that status began, if it began during the timeframe; `null` otherwise. */
   subpolderSince: string | null

@@ -369,4 +369,37 @@ describe("field drainage page, for several fields at once", () => {
     expect(newest.b_drainage_start).toEqual(new Date(year - 2, 0, 1))
     expect(newest.b_drainage_end).toBeNull()
   })
+
+  it("skips a field whose drainage lasts until the end of the year", async () => {
+    signInAs(user.user)
+    const year = user.ids.year
+    for (const b_id of [first, second]) {
+      for (const drainage of await getDrainages(fdm, user.user.id, b_id)) {
+        await removeDrainage(fdm, user.user.id, drainage.b_id_drainage)
+      }
+    }
+    // The second field is drained until 31 December and gets a new drainage on 1 January
+    await addDrainage(fdm, user.user.id, second, "conventional", {
+      b_drainage_start: new Date(year - 10, 0, 1),
+      b_drainage_end: new Date(year, 11, 31),
+    })
+    await addDrainage(fdm, user.user.id, second, "mole", {
+      b_drainage_start: new Date(year + 1, 0, 1),
+    })
+
+    const added = await submitFor({
+      intent: "add",
+      scope: "selection",
+      submission: "occupied",
+      b_drainage_type: "none",
+      b_drainage_start: "",
+      b_ids: second,
+    })
+    expect(added.status).toBe(200)
+    const [own] = await getDrainages(fdm, user.user.id, first)
+    expect(own.b_drainage_type).toBe("none")
+    expect(
+      (await getDrainages(fdm, user.user.id, second)).map((drainage) => drainage.b_drainage_type),
+    ).toEqual(["mole", "conventional"])
+  })
 })

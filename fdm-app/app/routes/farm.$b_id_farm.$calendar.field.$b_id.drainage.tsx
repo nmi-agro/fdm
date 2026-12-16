@@ -395,14 +395,17 @@ function EarlierDrainages({
             />
             {/* Its level settings and flushings stay correctable, for example after a replacement in
                 the same year */}
-            {hasLevelControl(drainage.b_drainage_type) && drainage.levels.length > 0 && (
-              <DrainageLevels
-                drainage={drainage}
-                year={year}
-                canWrite={canWrite}
-                defaultDate={defaultDate}
-              />
-            )}
+            {options.types.some(
+              (option) => option.value === drainage.b_drainage_type && option.levelControl,
+            ) &&
+              drainage.levels.length > 0 && (
+                <DrainageLevels
+                  drainage={drainage}
+                  year={year}
+                  canWrite={canWrite}
+                  defaultDate={defaultDate}
+                />
+              )}
             {drainage.flushings.length > 0 && (
               <DrainageFlushings
                 drainage={drainage}
@@ -509,6 +512,10 @@ async function periodFor(
 ): Promise<{ b_drainage_start: Date | null; b_drainage_end?: Date | null }> {
   if (start !== null) return { b_drainage_start: toDate(start) }
   const period = periodForUnknownStart(await getDrainages(tx, principal_id, b_id), year, type)
+  if (period === "occupied") {
+    // The same refusal as fdm-core gives for an overlap, so a bulk add skips the field
+    throw new DrainageRuleError("The field already has a drainage in this period")
+  }
   if (!period) {
     throw new DrainageRuleError(`${UNKNOWN_START_NOT_FIRST} date; give the start date`)
   }
