@@ -40,6 +40,7 @@ import {
   grazingFrame,
   selectGrazingInputForField,
 } from "../shared/grazing/input"
+import { collectPerFarmOnFailure } from "../shared/per-farm"
 import { calculateAllFieldsNitrogenSupplyByDeposition } from "./supply/deposition"
 
 type FieldInputWithoutDeposition = Omit<FieldInput, "depositionSupply">
@@ -246,7 +247,8 @@ async function addDepositionSupply(
  * @param farmIds - The IDs of the farms for which to collect the nitrogen balance input.
  * @param timeframe - The timeframe for which to collect the data.
  * @returns A promise that resolves with an array of `NitrogenBalanceInput` objects with b_id_farm containing all the necessary data.
- * @throws {Error} - Throws an error if data collection or processing fails.
+ *   A farm whose input cannot be collected is logged and left out.
+ * @throws {Error} - When the principal may not read one of the farms, or no farm can be collected.
  *
  * @alpha
  */
@@ -257,85 +259,99 @@ export async function collectInputForNitrogenBalanceForFarms(
   timeframe: Timeframe,
 ): Promise<(NitrogenBalanceInput & { b_id_farm: string })[]> {
   try {
-    const uniqueFarmIds = [...new Set(farmIds)]
-
-    // Step 1: Read the catalogues and the records of all farms together, a few queries in total.
-    // No transaction: the reads run in parallel on separate pooled connections. The fields come
-    // first, so the records read after them include those of every field that was read.
-    const fieldsByFarm = await getFieldsForFarms(fdm, principal_id, uniqueFarmIds, timeframe)
-    const [
-      catalogues,
-      cultivationsByFarm,
-      soilByFarm,
-      fertAppsByFarm,
-      harvestsByFarm,
-      grazingByFarm,
-    ] = await Promise.all([
-      collectCataloguesForFarms(fdm, principal_id, uniqueFarmIds),
-      getCultivationsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
-      getCurrentSoilDataForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
-      getFertilizerApplicationsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
-      getHarvestsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
-      collectGrazingInputForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
-    ])
-
-    // Step 2: Build the input of each farm and add the deposition (no database needed)
-    const farmSettled = await Promise.allSettled(
-      uniqueFarmIds.map(async (b_id_farm) => {
-        try {
-          const farmFields = fieldsByFarm.get(b_id_farm) ?? []
-          const fieldData = assembleFieldInputs(farmFields, timeframe, {
-            cultivationsByField: cultivationsByFarm.get(b_id_farm) ?? new Map(),
-            soilByField: soilByFarm.get(b_id_farm) ?? new Map(),
-            fertAppsByField: fertAppsByFarm.get(b_id_farm) ?? new Map(),
-            harvestsByCultivation: harvestsByFarm.get(b_id_farm) ?? new Map(),
-            grazing: grazingByFarm.get(b_id_farm) ?? { grazings: [], herds: [] },
-          })
-          const onlyFieldInput = await addDepositionSupply(fieldData, farmFields, timeframe)
-
-          // Only the catalogue items referenced by this farm's fields
-          const { cultivationDetails, fertilizerDetails } = selectCatalogueDetailsForFarm(
-            catalogues,
-            b_id_farm,
-            new Set(
-              onlyFieldInput.flatMap((input) =>
-                input.cultivations.map((cultivation) => cultivation.b_lu_catalogue),
-              ),
-            ),
-            new Set(
-              onlyFieldInput.flatMap((input) =>
-                input.fertilizerApplications.map((app) => app.p_id_catalogue),
-              ),
-            ),
-          )
-
-          return {
-            b_id_farm: b_id_farm,
-            fields: onlyFieldInput,
-            fertilizerDetails,
-            cultivationDetails,
-            timeFrame: timeframe,
-          }
-        } catch (error) {
-          throw handleNitrogenBalanceInputCollectionError(error, b_id_farm)
-        }
-      }),
+    // A farm that cannot be collected is logged and left out, and does not stop the others
+    return await collectPerFarmOnFailure(
+      [...new Set(farmIds)],
+      (ids) => collectNitrogenInputOfFarms(fdm, principal_id, ids, timeframe),
+      (error, b_id_farm) =>
+        console.error(handleNitrogenBalanceInputCollectionError(error, b_id_farm).message),
     )
-    return farmSettled
-      .filter((result) => {
-        if (result.status === "rejected") {
-          console.error(handleNitrogenBalanceInputCollectionError(result.reason).message)
-          return false
-        }
-        return true
-      })
-      .map(
-        (result) =>
-          (result as PromiseFulfilledResult<NitrogenBalanceInput & { b_id_farm: string }>).value,
-      )
   } catch (error) {
     throw handleNitrogenBalanceInputCollectionError(error)
   }
+}
+
+/** Collects the nitrogen balance input of several farms in one batch. */
+async function collectNitrogenInputOfFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  uniqueFarmIds: string[],
+  timeframe: Timeframe,
+): Promise<(NitrogenBalanceInput & { b_id_farm: string })[]> {
+  // Step 1: Read the catalogues and the records of all farms together, a few queries in total.
+  // No transaction: the reads run in parallel on separate pooled connections. The fields come
+  // first, so the records read after them include those of every field that was read.
+  const fieldsByFarm = await getFieldsForFarms(fdm, principal_id, uniqueFarmIds, timeframe)
+  const [
+    catalogues,
+    cultivationsByFarm,
+    soilByFarm,
+    fertAppsByFarm,
+    harvestsByFarm,
+    grazingByFarm,
+  ] = await Promise.all([
+    collectCataloguesForFarms(fdm, principal_id, uniqueFarmIds),
+    getCultivationsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+    getCurrentSoilDataForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+    getFertilizerApplicationsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+    getHarvestsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+    collectGrazingInputForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+  ])
+
+  // Step 2: Build the input of each farm and add the deposition (no database needed)
+  const farmSettled = await Promise.allSettled(
+    uniqueFarmIds.map(async (b_id_farm) => {
+      try {
+        const farmFields = fieldsByFarm.get(b_id_farm) ?? []
+        const fieldData = assembleFieldInputs(farmFields, timeframe, {
+          cultivationsByField: cultivationsByFarm.get(b_id_farm) ?? new Map(),
+          soilByField: soilByFarm.get(b_id_farm) ?? new Map(),
+          fertAppsByField: fertAppsByFarm.get(b_id_farm) ?? new Map(),
+          harvestsByCultivation: harvestsByFarm.get(b_id_farm) ?? new Map(),
+          grazing: grazingByFarm.get(b_id_farm) ?? { grazings: [], herds: [] },
+        })
+        const onlyFieldInput = await addDepositionSupply(fieldData, farmFields, timeframe)
+
+        // Only the catalogue items referenced by this farm's fields
+        const { cultivationDetails, fertilizerDetails } = selectCatalogueDetailsForFarm(
+          catalogues,
+          b_id_farm,
+          new Set(
+            onlyFieldInput.flatMap((input) =>
+              input.cultivations.map((cultivation) => cultivation.b_lu_catalogue),
+            ),
+          ),
+          new Set(
+            onlyFieldInput.flatMap((input) =>
+              input.fertilizerApplications.map((app) => app.p_id_catalogue),
+            ),
+          ),
+        )
+
+        return {
+          b_id_farm: b_id_farm,
+          fields: onlyFieldInput,
+          fertilizerDetails,
+          cultivationDetails,
+          timeFrame: timeframe,
+        }
+      } catch (error) {
+        throw handleNitrogenBalanceInputCollectionError(error, b_id_farm)
+      }
+    }),
+  )
+  return farmSettled
+    .filter((result) => {
+      if (result.status === "rejected") {
+        console.error(handleNitrogenBalanceInputCollectionError(result.reason).message)
+        return false
+      }
+      return true
+    })
+    .map(
+      (result) =>
+        (result as PromiseFulfilledResult<NitrogenBalanceInput & { b_id_farm: string }>).value,
+    )
 }
 
 /**

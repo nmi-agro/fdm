@@ -42,6 +42,7 @@ import {
   type GrazingInputOptions,
   selectGrazingInputForField,
 } from "../shared/grazing/input"
+import { collectPerFarmOnFailure } from "../shared/per-farm"
 import { PHOSPHATE_HISTORY_YEARS } from "./long-term"
 
 /** Maximum number of simultaneous requests to the NMI API for the soil estimates. */
@@ -451,7 +452,9 @@ export async function collectInputForPhosphateBalance(
  * @param timeframe - The period of the balance.
  * @param options - `historyYears`: earlier years for the long-term average (default 4);
  *   `nmiApiKey`: adds the NMI soil estimates and crop history.
- * @returns The input per farm, with its `b_id_farm`.
+ * @returns The input per farm, with its `b_id_farm`. A farm whose input cannot be collected is
+ *   logged and left out.
+ * @throws When the principal may not read one of the farms, or no farm can be collected.
  * @alpha
  */
 export async function collectInputForPhosphateBalanceForFarms(
@@ -461,9 +464,25 @@ export async function collectInputForPhosphateBalanceForFarms(
   timeframe: Timeframe,
   options: PhosphateInputOptions = {},
 ): Promise<(PhosphateBalanceInput & { b_id_farm: string })[]> {
+  // A farm that cannot be collected is logged and left out, and does not stop the others
+  return collectPerFarmOnFailure(
+    [...new Set(farmIds)],
+    (ids) => collectPhosphateInputOfFarms(fdm, principal_id, ids, timeframe, options),
+    (error, b_id_farm) =>
+      console.error(`Failed to collect phosphate balance input for farm ${b_id_farm}:`, error),
+  )
+}
+
+/** Collects the phosphate balance input of several farms in one batch. */
+async function collectPhosphateInputOfFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  uniqueFarmIds: string[],
+  timeframe: Timeframe,
+  options: PhosphateInputOptions,
+): Promise<(PhosphateBalanceInput & { b_id_farm: string })[]> {
   const timeFrame = toTimeFrame(timeframe)
   const historyYears = options.historyYears ?? PHOSPHATE_HISTORY_YEARS
-  const uniqueFarmIds = [...new Set(farmIds)]
 
   // Read the catalogues and the records of all farms together, a few queries per kind of record
   // in total. No transaction: the reads run in parallel on separate pooled connections.
