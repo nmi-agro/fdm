@@ -230,14 +230,14 @@ async function collectFieldInputsForFarms(
   farmIds: fdmSchema.farmsTypeSelect["b_id_farm"][],
   timeframe: Timeframe,
 ): Promise<Map<string, PhosphateFieldInput[]>> {
-  const [fieldsByFarm, cultivationsByFarm, harvestsByFarm, soilByFarm, applicationsByFarm] =
-    await Promise.all([
-      getFieldsForFarms(fdm, principal_id, farmIds, timeframe),
-      getCultivationsForFarms(fdm, principal_id, farmIds, timeframe),
-      getHarvestsForFarms(fdm, principal_id, farmIds, timeframe),
-      getSoilAnalysesForFarms(fdm, principal_id, farmIds),
-      getFertilizerApplicationsForFarms(fdm, principal_id, farmIds, timeframe),
-    ])
+  // The fields come first, so the records read after them include those of every field that was read
+  const fieldsByFarm = await getFieldsForFarms(fdm, principal_id, farmIds, timeframe)
+  const [cultivationsByFarm, harvestsByFarm, soilByFarm, applicationsByFarm] = await Promise.all([
+    getCultivationsForFarms(fdm, principal_id, farmIds, timeframe),
+    getHarvestsForFarms(fdm, principal_id, farmIds, timeframe),
+    getSoilAnalysesForFarms(fdm, principal_id, farmIds),
+    getFertilizerApplicationsForFarms(fdm, principal_id, farmIds, timeframe),
+  ])
   return new Map(
     farmIds.map((b_id_farm) => [
       b_id_farm,

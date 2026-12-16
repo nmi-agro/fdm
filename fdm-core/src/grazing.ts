@@ -446,37 +446,24 @@ async function selectGrazingOfFarms(
 ): Promise<Map<string, Grazing[]>> {
   const result = new Map<string, Grazing[]>(b_id_farms.map((b_id_farm) => [b_id_farm, []]))
 
-  const herdRows = await fdm
-    .select({ l_id_herd: schema.herdStarting.l_id_herd, b_id_farm: schema.herdStarting.b_id_farm })
-    .from(schema.herdStarting)
-    .where(inArray(schema.herdStarting.b_id_farm, b_id_farms))
-
-  if (herdRows.length === 0) {
-    return result
-  }
-  const farmsByHerd = new Map<string, string[]>()
-  for (const { l_id_herd, b_id_farm } of herdRows) {
-    farmsByHerd.set(l_id_herd, [...(farmsByHerd.get(l_id_herd) ?? []), b_id_farm])
-  }
-
-  const dateWhere = withPeriodTimeframe(
-    inArray(schema.herdGrazing.l_id_herd, [...farmsByHerd.keys()]),
-    schema.herdGrazing.l_grazing_start,
-    schema.herdGrazing.l_grazing_end,
-    timeframe,
-  )
-
+  // Joined through the farms of the herds, so the query binds the farm IDs and not every herd ID
   const rows = await fdm
-    .select(grazingColumns())
+    .select({ ...grazingColumns(), b_id_farm: schema.herdStarting.b_id_farm })
     .from(schema.herdGrazing)
+    .innerJoin(schema.herdStarting, eq(schema.herdGrazing.l_id_herd, schema.herdStarting.l_id_herd))
     .leftJoin(schema.fields, eq(schema.herdGrazing.b_id, schema.fields.b_id))
-    .where(dateWhere)
+    .where(
+      withPeriodTimeframe(
+        inArray(schema.herdStarting.b_id_farm, b_id_farms),
+        schema.herdGrazing.l_grazing_start,
+        schema.herdGrazing.l_grazing_end,
+        timeframe,
+      ),
+    )
     .orderBy(desc(schema.herdGrazing.l_grazing_start))
 
-  for (const row of rows as Grazing[]) {
-    for (const b_id_farm of farmsByHerd.get(row.l_id_herd) ?? []) {
-      result.get(b_id_farm)?.push(row)
-    }
+  for (const { b_id_farm, ...row } of rows) {
+    result.get(b_id_farm)?.push(row as Grazing)
   }
   return result
 }

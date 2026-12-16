@@ -195,22 +195,17 @@ export async function collectInputForOrganicMatterBalanceForFarms(
     const uniqueFarmIds = [...new Set(farmIds)]
 
     // Read the catalogues and the records of all farms together, a few queries in total.
-    // No transaction: the reads run in parallel on separate pooled connections.
-    const [
-      catalogues,
-      fieldsByFarm,
-      cultivationsByFarm,
-      soilByFarm,
-      fertAppsByFarm,
-      grazingByFarm,
-    ] = await Promise.all([
-      collectCataloguesForFarms(fdm, principal_id, uniqueFarmIds),
-      getFieldsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
-      getCultivationsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
-      getCurrentSoilDataForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
-      getFertilizerApplicationsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
-      collectGrazingInputForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
-    ])
+    // No transaction: the reads run in parallel on separate pooled connections. The fields come
+    // first, so the records read after them include those of every field that was read.
+    const fieldsByFarm = await getFieldsForFarms(fdm, principal_id, uniqueFarmIds, timeframe)
+    const [catalogues, cultivationsByFarm, soilByFarm, fertAppsByFarm, grazingByFarm] =
+      await Promise.all([
+        collectCataloguesForFarms(fdm, principal_id, uniqueFarmIds),
+        getCultivationsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+        getCurrentSoilDataForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+        getFertilizerApplicationsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+        collectGrazingInputForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+      ])
 
     // Build the input of each farm (pure, no queries)
     return uniqueFarmIds.map((b_id_farm) => {

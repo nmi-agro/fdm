@@ -1085,6 +1085,8 @@ export async function getCurrentSoilData(
       .orderBy(
         // Drizzle does not support NULL LAST argument yet
         sql`${schema.soilSampling.b_sampling_date} DESC NULLS LAST`,
+        // Analyses sampled on the same date come in the same order on every read
+        schema.soilAnalysis.a_id,
       )
 
     if (rows.length === 0) return []
@@ -1165,6 +1167,9 @@ export async function getCurrentSoilDataForFarms(
   }
 }
 
+/** The number of fields whose current soil data is derived together, to bound the zone queries. */
+const DERIVE_FIELDS_CHUNK = 1000
+
 /**
  * Reads the soil analyses of the fields of the given farms and derives their current soil data,
  * without a permission check. Callers check read access to each farm first.
@@ -1189,6 +1194,8 @@ async function selectCurrentSoilDataOfFarms(
     .orderBy(
       schema.fieldAcquiring.b_id,
       sql`${schema.soilSampling.b_sampling_date} DESC NULLS LAST`,
+      // Analyses sampled on the same date come in the same order on every read
+      schema.soilAnalysis.a_id,
     )
 
   const rowsByFarm = emptyMapPerFarm<CurrentSoilDataRow>(b_id_farms)
@@ -1205,7 +1212,15 @@ async function selectCurrentSoilDataOfFarms(
       }
     }
   }
-  const derived = await deriveCurrentSoilData(fdm, analysesByField)
+  // In chunks of fields, so the zone queries bind a bounded number of field IDs
+  const fieldEntries = [...analysesByField]
+  const derived = new Map<string, CurrentSoilData>()
+  for (let i = 0; i < fieldEntries.length; i += DERIVE_FIELDS_CHUNK) {
+    const chunk = new Map(fieldEntries.slice(i, i + DERIVE_FIELDS_CHUNK))
+    for (const [b_id, currentSoilData] of await deriveCurrentSoilData(fdm, chunk)) {
+      derived.set(b_id, currentSoilData)
+    }
+  }
 
   const result = new Map<string, Map<string, CurrentSoilData>>()
   for (const [b_id_farm, rowsByField] of rowsByFarm) {

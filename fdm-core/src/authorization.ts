@@ -342,25 +342,27 @@ export async function checkPermission(
         ? principal_id.join(",") || "unknown"
         : principal_id || "unknown"
       const duration = Math.round(performance.now() - start)
-      await fdm.insert(authZSchema.audit).values(
-        resource_ids.map((id) => {
-          const permission = permissions.get(id)
-          return {
-            audit_id: createId(),
-            audit_origin: origin,
-            audit_channel: channel,
-            credential_id: credential_id ?? null,
-            principal_id: permission?.matched_principal_id || fallbackPrincipalId,
-            target_resource: resource,
-            target_resource_id: id,
-            granting_resource: permission?.granting_resource ?? "",
-            granting_resource_id: permission?.granting_resource_id ?? "",
-            action: action,
-            allowed: !!permission,
-            duration: duration,
-          }
-        }),
-      )
+      const audits = resource_ids.map((id) => {
+        const permission = permissions.get(id)
+        return {
+          audit_id: createId(),
+          audit_origin: origin,
+          audit_channel: channel,
+          credential_id: credential_id ?? null,
+          principal_id: permission?.matched_principal_id || fallbackPrincipalId,
+          target_resource: resource,
+          target_resource_id: id,
+          granting_resource: permission?.granting_resource ?? "",
+          granting_resource_id: permission?.granting_resource_id ?? "",
+          action: action,
+          allowed: !!permission,
+          duration: duration,
+        }
+      })
+      // Each row binds 12 values, so chunks stay far below PostgreSQL's limit of 65,535 parameters
+      for (let i = 0; i < audits.length; i += AUDIT_INSERT_CHUNK) {
+        await fdm.insert(authZSchema.audit).values(audits.slice(i, i + AUDIT_INSERT_CHUNK))
+      }
 
       if (!allowed) {
         throw new Error("Permission denied")
@@ -428,6 +430,9 @@ export async function writeAuditEntry(
   })
   return audit_id
 }
+
+/** The number of audit rows `checkPermission` writes per insert. */
+const AUDIT_INSERT_CHUNK = 1000
 
 /** The resource that grants a permission, and the principal whose role grants it. */
 interface GrantedPermission {

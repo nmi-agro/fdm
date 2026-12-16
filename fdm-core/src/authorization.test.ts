@@ -592,6 +592,16 @@ describe("Authorization Functions", () => {
       ).rejects.toThrow("Principal does not have permission to perform this action")
     })
 
+    it("should record an audit entry for each of many resources", async () => {
+      const origin = `test-${createId()}`
+      const farms = Array.from({ length: 2500 }, () => createId())
+
+      await expect(
+        checkPermission(fdm, "farm", "read", farms, principal_id, origin),
+      ).rejects.toThrow("Principal does not have permission to perform this action")
+      expect(await auditRows(origin)).toHaveLength(2500)
+    })
+
     it("should check nothing for an empty list", async () => {
       const origin = `test-${createId()}`
       expect(await checkPermission(fdm, "farm", "read", [], principal_id, origin)).toBe(true)

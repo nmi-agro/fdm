@@ -260,10 +260,11 @@ export async function collectInputForNitrogenBalanceForFarms(
     const uniqueFarmIds = [...new Set(farmIds)]
 
     // Step 1: Read the catalogues and the records of all farms together, a few queries in total.
-    // No transaction: the reads run in parallel on separate pooled connections.
+    // No transaction: the reads run in parallel on separate pooled connections. The fields come
+    // first, so the records read after them include those of every field that was read.
+    const fieldsByFarm = await getFieldsForFarms(fdm, principal_id, uniqueFarmIds, timeframe)
     const [
       catalogues,
-      fieldsByFarm,
       cultivationsByFarm,
       soilByFarm,
       fertAppsByFarm,
@@ -271,7 +272,6 @@ export async function collectInputForNitrogenBalanceForFarms(
       grazingByFarm,
     ] = await Promise.all([
       collectCataloguesForFarms(fdm, principal_id, uniqueFarmIds),
-      getFieldsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
       getCultivationsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
       getCurrentSoilDataForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
       getFertilizerApplicationsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
