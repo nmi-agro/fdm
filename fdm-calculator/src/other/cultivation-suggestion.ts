@@ -17,10 +17,40 @@ export type CultivationSuggestion = {
   b_lu_catalogue: string
   /** Name of the suggested crop. */
   b_lu_name: string
-  /** Default sowing date of this crop in the requested year, from the cultivation catalogue. */
+  /**
+   * Default sowing date of this crop as main cultivation of the requested year, from the
+   * cultivation catalogue; in the year before for a crop sown after 15 July (see
+   * {@link getMainCultivationStart}).
+   */
   b_lu_start: Date
   /** Default end date of this crop, or `undefined` for crops that are not harvested once (for example grassland). */
   b_lu_end: Date | undefined
+}
+
+/**
+ * Gives the start date of a suggested main cultivation. The main cultivation of a year is the one
+ * present longest from 15 May to 15 July, so a crop whose default start in the year comes after
+ * 15 July (such as fodder radish, from 1 October) was sown the year before: its start moves to
+ * the same date of that year, and its end stays. When the crop's catalogue code is not available
+ * in the year before, it starts on 1 January of the year instead. Other start dates are kept.
+ *
+ * @param b_lu_start - The default start date of the crop in the year (midnight UTC, as fdm-core
+ *   gives it).
+ * @param year - The calendar year of the main cultivation.
+ * @param b_lu_ya - The years in which the catalogue code is available; `null` or empty for every
+ *   year.
+ * @returns The start date.
+ */
+export function getMainCultivationStart(
+  b_lu_start: Date,
+  year: number,
+  b_lu_ya: number[] | null | undefined,
+): Date {
+  if (b_lu_start.getTime() <= Date.UTC(year, 6, 15)) return b_lu_start
+  if (b_lu_ya && b_lu_ya.length > 0 && !b_lu_ya.includes(year - 1)) {
+    return new Date(Date.UTC(year, 0, 1))
+  }
+  return new Date(Date.UTC(year - 1, b_lu_start.getUTCMonth(), b_lu_start.getUTCDate()))
 }
 
 /**
@@ -100,7 +130,7 @@ export async function getCultivationSuggestionResult(
       suggestion: {
         b_lu_catalogue,
         b_lu_name: catalogueItem.b_lu_name,
-        b_lu_start,
+        b_lu_start: getMainCultivationStart(b_lu_start, Number(year), catalogueItem.b_lu_ya),
         b_lu_end,
       },
     }
@@ -207,7 +237,12 @@ export async function getCultivationSuggestionResultsForFarm(
   }
 
   // The BRP crop of each field in the year
-  const candidates: { b_id: string; b_lu_catalogue: string; b_lu_name: string }[] = []
+  const candidates: {
+    b_id: string
+    b_lu_catalogue: string
+    b_lu_name: string
+    b_lu_ya: number[] | null
+  }[] = []
   located.forEach((b_id, index) => {
     const estimate = estimates[index]
     if (estimate.status === "rejected") {
@@ -227,7 +262,12 @@ export async function getCultivationSuggestionResultsForFarm(
       results.set(b_id, { status: "no_estimate" })
       return
     }
-    candidates.push({ b_id, b_lu_catalogue, b_lu_name: catalogueItem.b_lu_name })
+    candidates.push({
+      b_id,
+      b_lu_catalogue,
+      b_lu_name: catalogueItem.b_lu_name,
+      b_lu_ya: catalogueItem.b_lu_ya,
+    })
   })
   if (candidates.length === 0) {
     return ordered()
@@ -248,7 +288,7 @@ export async function getCultivationSuggestionResultsForFarm(
     return ordered()
   }
 
-  for (const { b_id, b_lu_catalogue, b_lu_name } of candidates) {
+  for (const { b_id, b_lu_catalogue, b_lu_name, b_lu_ya } of candidates) {
     const dates = defaultDates.get(b_lu_catalogue)
     if (!dates) {
       setUnavailable(b_id, new Error("Cultivation not found in catalogue"))
@@ -259,7 +299,7 @@ export async function getCultivationSuggestionResultsForFarm(
       suggestion: {
         b_lu_catalogue,
         b_lu_name,
-        b_lu_start: dates.b_lu_start,
+        b_lu_start: getMainCultivationStart(dates.b_lu_start, Number(year), b_lu_ya),
         b_lu_end: dates.b_lu_end,
       },
     })

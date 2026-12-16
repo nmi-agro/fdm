@@ -3,7 +3,7 @@ title: Een bedrijf aanmaken
 description: Zet stap voor stap een bedrijf op, haal je percelen op via RVO en eHerkenning, een shapefile of de kaart, en upload je bodemanalyses.
 section: Aan de slag
 order: 3
-updated: 2026-12-11
+updated: 2026-12-16
 inApp:
   - Mijn bedrijven
   - Nieuw bedrijf
@@ -55,7 +55,7 @@ Werkte je al met NMI Portal? Dan hoef je je bedrijf niet opnieuw in te voeren. {
 Zie je de knop niet, dan vond {{appName}} geen bedrijf bij je e-mailadres, heb je het al geïmporteerd, of is importeren uit NMI Portal hier niet beschikbaar. Gebruikte je in NMI Portal een ander e-mailadres? Neem dan contact op met de helpdesk via **Ondersteuning**.
 
 1. Na een klik op **Importeer uit NMI Portal** zie je het bedrijf nog eens voordat je begint: de naam van het bedrijf, de jaren en hoeveel percelen, gewassen, bemestingen en maatregelen het heeft. NMI Portal bewaart een perceel per jaar apart. Bij het importeren worden die jaren samengevoegd tot één perceel, dus je nieuwe bedrijf kan minder percelen hebben.
-2. Klik op **Bedrijf importeren**. {{appName}} maakt een nieuw bedrijf aan en neemt je percelen, gewassen, oogsten, bemestingen, maatregelen en bodemanalyses over. Heeft een perceel in een jaar geen hoofdteelt, dan vult {{appName}} het gewas in dat er volgens de BRP op stond, voor elk jaar vanaf het eerste jaar van je bedrijf tot het jaar waarin je werkt. Bij een groot bedrijf duurt dat enkele minuten; houd de pagina open tot het klaar is. Ga je toch weg, dan gaat het importeren door en vind je het bedrijf daarna bij **Mijn bedrijven**.
+2. Klik op **Bedrijf importeren**. {{appName}} maakt een nieuw bedrijf aan en neemt je percelen, gewassen, oogsten, bemestingen, maatregelen en bodemanalyses over. Heeft een perceel in een jaar geen hoofdteelt, dan vult {{appName}} het gewas in dat er volgens de BRP op stond, voor elk jaar vanaf het eerste jaar van je bedrijf tot het jaar waarin je werkt. Een gewas dat meerdere jaren blijft staan, zoals grasland, wordt één teelt die doorloopt, ook als NMI Portal het per jaar had. Bij een groot bedrijf duurt dat enkele minuten; houd de pagina open tot het klaar is. Ga je toch weg, dan gaat het importeren door en vind je het bedrijf daarna bij **Mijn bedrijven**.
 3. Bovenaan de volgende pagina zie je wat er is overgenomen en wat niet. Kon {{appName}} voor een perceel geen gewas uit de BRP vinden in de jaren na je laatste gegevens in NMI Portal, dan heeft dat perceel daar nog geen hoofdteelt. Je komt dan eerst bij **Gewassen aanvullen**: per jaar laat de Teeltassistent zien welke percelen geen hoofdteelt hebben en welk gewas er volgens de BRP op stond. Klik op de knop om de voorstellen te controleren, vink de percelen aan die kloppen en klik op **Bevestigen en toevoegen**. Is er voor een jaar nog geen BRP, of klopt een voorstel niet, vul de hoofdteelt dan later zelf in. Klik op **Doorgaan**.
 4. Je komt bij de percelen van je nieuwe bedrijf. Controleer ze zoals in [stap 3](#percelen-controleren).
 

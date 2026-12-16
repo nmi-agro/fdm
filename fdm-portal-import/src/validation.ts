@@ -338,6 +338,165 @@ export function validateImportedFarms(steps: ImportFarmStep[]): ImportFarmStep[]
   })
 }
 
+/** The day after a `YYYY-MM-DD` date, in the same format. */
+function dayAfter(date: string): string {
+  const next = new Date(`${date}T00:00:00Z`)
+  next.setUTCDate(next.getUTCDate() + 1)
+  return next.toISOString().slice(0, 10)
+}
+
+/** A cultivation step that {@link mergeImportedCultivations} looks at, with its position. */
+interface MergeCandidate {
+  index: number
+  step: StepOf<"addCultivation">
+  b_id_source: string
+  b_lu_catalogue: string
+  b_lu_start: string
+  b_lu_end: string | null
+}
+
+/**
+ * Merges the cultivation steps of a field that describe one cultivation, so fdm-core gets one
+ * cultivation instead of several of the same crop:
+ *
+ * - **Duplicates**: cultivations of the same field with the same catalogue code and start date.
+ *   fdm-core refuses the second one, which would abort the whole import.
+ * - **Continuations** of a crop without a default end date (`b_lu_harvestable` `multiple` or
+ *   `none`, such as grassland): the legacy portal records the crop of a field per year, so a
+ *   grassland of several years comes as one cultivation per year. The next cultivation of the
+ *   same code continues the previous one when the previous one has no end date, when it starts
+ *   no later than the day after the previous one ends, or when it starts in the year after that
+ *   end and no other cultivation of the field starts in between.
+ *
+ * A crop that is harvested once (`once`) is only merged with its duplicates: each year keeps its
+ * own cultivation and harvest.
+ *
+ * The merged cultivation keeps the place and id of the first of its steps, starts on the earliest
+ * start date and ends on the end date of the last one (without an end date when that has none).
+ * It becomes corrected with "cultivations_merged". The other steps are removed, and the harvests
+ * that referred to them refer to the merged cultivation. Invalid cultivations, cultivations
+ * without a field, start date or known catalogue code, and cultivations whose end date is not
+ * after their start date are left as they are, for {@link validateImportedCultivations}.
+ *
+ * Run it before {@link validateImportedHarvests} and {@link validateImportStepLinkage}, which then
+ * see the merged cultivation.
+ *
+ * @param steps - Steps to merge.
+ * @param catalogue - Cultivation catalogue entries (the `brp` catalogue).
+ * @returns A copy of the steps, with the merged cultivations.
+ */
+export function mergeImportedCultivations(
+  steps: ImportFarmStep[],
+  catalogue: ImportCatalogues["cultivations"],
+): ImportFarmStep[] {
+  const harvestable = new Map(
+    catalogue.map((entry) => [entry.b_lu_catalogue, entry.b_lu_harvestable]),
+  )
+
+  // The cultivations that can be merged, per field
+  const byField = new Map<string, MergeCandidate[]>()
+  for (const [index, step] of steps.entries()) {
+    if (step.functionName !== "addCultivation" || step.status === "invalid") continue
+    const { b_id_source, b_lu_catalogue, b_lu_start, b_lu_end } = step.arguments
+    if (b_id_source === null || b_lu_catalogue === null || b_lu_start === null) continue
+    if (!harvestable.has(b_lu_catalogue)) continue
+    if (b_lu_end !== null && b_lu_end <= b_lu_start) continue
+
+    const candidates = byField.get(b_id_source) ?? []
+    candidates.push({ index, step, b_id_source, b_lu_catalogue, b_lu_start, b_lu_end })
+    byField.set(b_id_source, candidates)
+  }
+
+  // The merged step per position of its first step, and the positions of the removed steps
+  const merged = new Map<number, ImportFarmStep>()
+  const removed = new Set<number>()
+  // Id of the merged cultivation per id of a removed one
+  const mergedInto = new Map<string, string>()
+
+  for (const candidates of byField.values()) {
+    const sorted = [...candidates].sort(
+      (a, b) => a.b_lu_start.localeCompare(b.b_lu_start) || a.index - b.index,
+    )
+    const starts = sorted.map((candidate) => candidate.b_lu_start)
+
+    /** Whether `next` continues `current`, which has the code of `next`. */
+    const continues = (current: MergeCandidate, next: MergeCandidate) => {
+      if (next.b_lu_start === current.b_lu_start) return true
+      if (harvestable.get(current.b_lu_catalogue) === "once") return false
+      const end = current.b_lu_end
+      if (end === null || next.b_lu_start <= dayAfter(end)) return true
+      if (yearOf(next.b_lu_start) > yearOf(end) + 1) return false
+      // Across the turn of the year, as long as no other crop starts in the gap
+      return !starts.some((start) => start > end && start < next.b_lu_start)
+    }
+
+    // Chains of cultivations of one code, in order of their start
+    const open = new Map<string, MergeCandidate[]>()
+    const chains: MergeCandidate[][] = []
+    for (const candidate of sorted) {
+      const chain = open.get(candidate.b_lu_catalogue)
+      if (chain && continues(chain.at(-1) as MergeCandidate, candidate)) {
+        // The chain runs on with the end date of the cultivation that continues it
+        const last = chain.at(-1) as MergeCandidate
+        const b_lu_end =
+          candidate.b_lu_end === null || last.b_lu_end === null
+            ? candidate.b_lu_end
+            : candidate.b_lu_end > last.b_lu_end
+              ? candidate.b_lu_end
+              : last.b_lu_end
+        chain.push({ ...candidate, b_lu_end })
+        continue
+      }
+      const next = [candidate]
+      open.set(candidate.b_lu_catalogue, next)
+      chains.push(next)
+    }
+
+    for (const chain of chains) {
+      if (chain.length < 2) continue
+      const first = chain.reduce((a, b) => (b.index < a.index ? b : a))
+      const earliest = chain[0]
+      const last = chain.at(-1) as MergeCandidate
+
+      merged.set(
+        first.index,
+        withIssue(
+          {
+            ...first.step,
+            arguments: {
+              ...earliest.step.arguments,
+              b_lu_id_source: first.step.arguments.b_lu_id_source,
+              b_lu_start: earliest.b_lu_start,
+              b_lu_end: last.b_lu_end,
+            },
+          },
+          "corrected",
+          "cultivations_merged",
+        ),
+      )
+      for (const candidate of chain) {
+        if (candidate.index === first.index) continue
+        removed.add(candidate.index)
+        mergedInto.set(candidate.step.arguments.b_lu_id_source, first.step.arguments.b_lu_id_source)
+      }
+    }
+  }
+
+  if (removed.size === 0) return [...steps]
+
+  return steps.flatMap((step, index) => {
+    if (removed.has(index)) return []
+    const mergedStep = merged.get(index)
+    if (mergedStep) return [mergedStep]
+
+    if (step.functionName === "addHarvest" && step.arguments.b_lu_id_source !== null) {
+      const target = mergedInto.get(step.arguments.b_lu_id_source)
+      if (target) return [{ ...step, arguments: { ...step.arguments, b_lu_id_source: target } }]
+    }
+    return [step]
+  })
+}
+
 /**
  * Validates that each cultivation exists in the catalogue, that its end date is after its start
  * date and that the catalogue entry is available (`b_lu_ya`) in each year of the cultivation.
@@ -761,6 +920,8 @@ export async function revalidateImportSteps(
 
     // Independent of the other checks.
     let result = validateImportedFarms(steps)
+    // First, so the checks below see one cultivation per crop and the harvests follow it.
+    result = mergeImportedCultivations(result, cultivations)
     // Before the cultivations, so the cultivation check sees the end date that the harvests give.
     result = validateImportedHarvests(result, cultivations)
     result = validateImportedCultivations(result, cultivations)

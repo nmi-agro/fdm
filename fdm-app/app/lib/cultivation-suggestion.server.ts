@@ -1,16 +1,22 @@
-import { TZDate } from "@date-fns/tz"
 import { getCultivationSuggestionResultsForFarm } from "@nmi-agro/fdm-calculator"
 import {
   addCultivation,
   checkPermission,
   getCultivationsForFarm,
   getFields,
+  updateCultivation,
 } from "@nmi-agro/fdm-core"
 import { data } from "react-router"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import { captureEvent } from "~/lib/analytics.server"
-import { getTimeframe } from "~/lib/calendar"
-import { getYearsAfterLastCultivation, getYearsToFill } from "~/lib/cultivation-years"
+import { getTimeframe, getTimeframeForYears } from "~/lib/calendar"
+import {
+  findCultivationToContinue,
+  getMainCultivationYear,
+  getYearsAfterLastCultivation,
+  getYearsToFill,
+  yearInNetherlands,
+} from "~/lib/cultivation-years"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
 
@@ -45,7 +51,10 @@ export interface AcceptedCultivationSuggestions {
 /**
  * Adds the BRP-based cultivation suggestion as the main cultivation of each selected field of a
  * farm that has no main cultivation in the year. Fields that got a main cultivation in the meantime,
- * or have no suggestion, are left alone.
+ * or have no suggestion, are left alone. When the field grew the same crop without a default end
+ * date (such as grassland) until the year before or earlier in the year, that cultivation runs on
+ * without an end date instead (see {@link findCultivationToContinue}), so a grassland of several
+ * years stays one cultivation.
  *
  * @param principal_id - The user who accepts the suggestions; needs write access to the farm.
  * @param b_id_farm - The farm of the fields.
@@ -78,7 +87,13 @@ export async function acceptCultivationSuggestions(
   const timeframe = getTimeframe({ calendar: year })
   const [fields, cultivationsByField] = await Promise.all([
     getFields(fdm, principal_id, b_id_farm, timeframe),
-    getCultivationsForFarm(fdm, principal_id, b_id_farm, timeframe),
+    // Also the year before, for a cultivation that the suggestion continues
+    getCultivationsForFarm(
+      fdm,
+      principal_id,
+      b_id_farm,
+      getTimeframeForYears(Number(year) - 1, Number(year)),
+    ),
   ])
 
   const fieldsMissingCultivation = fields
@@ -106,14 +121,24 @@ export async function acceptCultivationSuggestions(
   for (const fieldsChunk of chunk(suggestedFields, CULTIVATION_SUGGESTION_CONCURRENCY)) {
     const results = await Promise.allSettled(
       fieldsChunk.map(async (suggestion) => {
-        await addCultivation(
-          fdm,
-          principal_id,
+        const continued = findCultivationToContinue(
+          cultivationsByField.get(suggestion.b_id) ?? [],
           suggestion.b_lu_catalogue,
-          suggestion.b_id,
-          suggestion.b_lu_start,
-          suggestion.b_lu_end,
+          year,
         )
+        if (continued) {
+          // The crop runs on: without an end date, as the suggestion of such a crop has none
+          await updateCultivation(fdm, principal_id, continued.b_lu, undefined, undefined, null)
+        } else {
+          await addCultivation(
+            fdm,
+            principal_id,
+            suggestion.b_lu_catalogue,
+            suggestion.b_id,
+            suggestion.b_lu_start,
+            suggestion.b_lu_end,
+          )
+        }
 
         captureEvent(principal_id, "cultivation_added", {
           b_id_farm,
@@ -121,6 +146,7 @@ export async function acceptCultivationSuggestions(
           b_lu_catalogue: suggestion.b_lu_catalogue,
           calendar: year,
           source,
+          continued: continued !== undefined,
         })
       }),
     )
@@ -246,10 +272,15 @@ export async function assignMissingMainCultivations(
     getFields(fdm, principal_id, b_id_farm),
     getCultivationsForFarm(fdm, principal_id, b_id_farm),
   ])
+  // A crop sown in the autumn counts for the next year, in which it can be the main cultivation
   const startYears = [
-    ...fields.map((field) => field.b_start),
-    ...[...cultivationsByField.values()].flat().map((cultivation) => cultivation.b_lu_start),
-  ].flatMap((start) => (start ? [new TZDate(start, "Europe/Amsterdam").getFullYear()] : []))
+    ...fields.flatMap((field) => (field.b_start ? [yearInNetherlands(field.b_start)] : [])),
+    ...[...cultivationsByField.values()]
+      .flat()
+      .flatMap((cultivation) =>
+        cultivation.b_lu_start ? [getMainCultivationYear(cultivation.b_lu_start)] : [],
+      ),
+  ]
   if (startYears.length === 0) {
     return { assigned: {}, years: 0, missing: 0, failed: 0 }
   }

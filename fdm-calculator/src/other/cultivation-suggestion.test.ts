@@ -14,7 +14,7 @@ vi.mock("@nmi-agro/fdm-data", () => data)
 vi.mock("../estimates/index", () => estimates)
 vi.mock("../estimates/input", () => estimatesInput)
 
-const { getCultivationSuggestion, getCultivationSuggestionResult } =
+const { getCultivationSuggestion, getCultivationSuggestionResult, getMainCultivationStart } =
   await import("./cultivation-suggestion")
 
 const fdm = {} as FdmType
@@ -80,5 +80,55 @@ describe("cultivation suggestion", () => {
     expect(
       await getCultivationSuggestion(fdm, "p1", "farm-1", "f1", 2026, undefined),
     ).toBeUndefined()
+  })
+})
+
+describe("getMainCultivationStart", () => {
+  it("keeps a start up to 15 July of the year", () => {
+    expect(getMainCultivationStart(new Date("2022-03-15"), 2022, null)).toEqual(
+      new Date("2022-03-15"),
+    )
+    expect(getMainCultivationStart(new Date("2022-07-15"), 2022, null)).toEqual(
+      new Date("2022-07-15"),
+    )
+    // Already in the year before, as fdm-core gives it for winter wheat
+    expect(getMainCultivationStart(new Date("2021-10-15"), 2022, null)).toEqual(
+      new Date("2021-10-15"),
+    )
+  })
+
+  it("moves a crop sown after 15 July, such as fodder radish, to the year before", () => {
+    expect(getMainCultivationStart(new Date("2022-10-01"), 2022, [2021, 2022])).toEqual(
+      new Date("2021-10-01"),
+    )
+  })
+
+  it("starts on 1 January when the code is not available in the year before", () => {
+    expect(getMainCultivationStart(new Date("2022-10-01"), 2022, [2022, 2023])).toEqual(
+      new Date("2022-01-01"),
+    )
+  })
+})
+
+describe("cultivation suggestion of a crop sown after 15 July", () => {
+  it("suggests it as main cultivation from the year before", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    estimatesInput.collectInputForSoilParameterEstimates.mockResolvedValue({ a_lat: 52, a_lon: 5 })
+    estimates.getSoilParameterEstimates.mockResolvedValue({
+      cultivations: [{ year: 2022, b_lu_brp: 3504 }],
+    })
+    data.getCultivationCatalogue.mockResolvedValue([
+      { b_lu_catalogue: "nl_3504", b_lu_name: "bladrammenas", b_lu_ya: [2021, 2022] },
+    ])
+    core.getDefaultDatesOfCultivation.mockResolvedValue({
+      b_lu_start: new Date("2022-10-01"),
+      b_lu_end: new Date("2022-12-31"),
+    })
+
+    const result = await call("key", 2022)
+    expect(result).toMatchObject({
+      status: "suggested",
+      suggestion: { b_lu_start: new Date("2021-10-01"), b_lu_end: new Date("2022-12-31") },
+    })
   })
 })

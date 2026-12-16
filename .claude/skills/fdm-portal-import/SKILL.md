@@ -1,7 +1,7 @@
 ---
 name: fdm-portal-import
 description: Use when working on the fdm-portal-import package — the legacy portal farm import: looking up a legacy farm by email, fetching the export as a sequence of fdm-core calls, validating the steps against the FDM catalogues, running them with runImportSteps, the step and warning schemas, the error codes, or writing fdm-portal-import tests. Covers the data-minimisation rule (legacy farm ids and other unnecessary data never reach fdm-app, except in the helpdesk), the step status model, the single-transaction runner and the mocking pattern of its tests. Not for the fdm-core functions the steps call (see fdm-schema and the fdm-core conventions in AGENTS.md), the import screens in fdm-app (fdm-app-conventions), REST endpoints (fdm-api), or the fdm-rvo field import.
-version: 1.6.0
+version: 1.7.0
 user-invocable: true
 argument-hint: "[explain|add-step|review|test] [target]"
 license: MIT
@@ -67,6 +67,7 @@ The validators are pure functions of `(steps, catalogue)`; `revalidateImportStep
 
 | Validator | Marks invalid / corrected, with warning |
 |---|---|
+| `mergeImportedCultivations` | runs first; merges, per field, cultivations of the same code with the same start date (fdm-core refuses the second: `Cultivation already exists`, which aborts the import), and continuations of a crop without a default end date (`b_lu_harvestable` `multiple`/`none`, such as the legacy grassland per year): the previous one has no end, the next starts by the day after its end, or in the next year with no other crop starting in the gap. `once` crops (also asparagus) keep one cultivation per year. The merged step keeps the place and id of the first step (so its harvests still follow it), the earliest start and the last end; *corrected*, `cultivations_merged`. The other steps are removed and their harvests point to the merged one |
 | `validateImportedFarms` | a farm with the portal's default name `Farm 1` (ignoring case and whitespace): *corrected* to `Mijn Bedrijf`, `default_name_overridden` |
 | `validateImportedCultivations` | unknown catalogue code `unknown_cultivation`; end not after start (as `addCultivation` requires) `invalid_end_date`; a year outside `b_lu_ya` (checked without iterating over the period, so a very long period can't bypass it) `cultivation_not_valid_in_year` |
 | `validateImportedHarvests` | a once-harvested cultivation with its own harvest step (not invalid, dated, after the cultivation; the last one counts) whose end date differs from the harvest date: *corrected* to the harvest date, `cultivation_ended_by_harvest`. A harvest dated before the start of its cultivation (any kind): invalid, `invalid_harvest_date`, and it doesn't count for the end date. Runs before `validateImportedCultivations`, so that one checks the years against that end date |
