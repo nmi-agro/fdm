@@ -11,6 +11,7 @@ import {
 import { dataWithError, dataWithWarning } from "remix-toast"
 import { formatAppAmountMax } from "~/components/blocks/fertilizer-applications/formschema"
 import { getApplicationAmountUnitLabel } from "~/components/blocks/fertilizer-applications/utils"
+import { getDrainageRuleMessage } from "~/lib/drainage-rules"
 
 const customErrorAlphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ" // No lookalikes (0, 1, I, O, S, Z)
 const errorIdSize = 8 // Number of characters in ID
@@ -344,6 +345,20 @@ export function isMeasureOverlapError(error: unknown): boolean {
   return containsErrorMessage(
     error,
     "already exists for this field with an overlapping time window",
+  )
+}
+
+/**
+ * Checks whether fdm-core refused a drainage record because the field already has one there: a
+ * drainage in the same period, or an onderbemaling status on the same date.
+ *
+ * @param error - The caught value.
+ * @returns `true` if the error (or one of its causes) is one of those two conflicts.
+ */
+export function isDrainageFieldConflict(error: unknown): boolean {
+  return (
+    containsErrorMessage(error, "already has a drainage in this period") ||
+    containsErrorMessage(error, "already has an onderbemaling status on this date")
   )
 }
 
@@ -729,6 +744,14 @@ export async function handleActionError(error: unknown) {
   if (amountError) {
     console.warn("Fertilizer application amount out of range:", error)
     const userMessage = getAppAmountOutOfRangeMessage(amountError)
+    return dataWithWarning({ warning: userMessage }, userMessage, { status: 400 })
+  }
+
+  // Validation: a change that breaks a rule of the drainage data model (checked by fdm-core)
+  const drainageRuleError = findErrorByName(error, "DrainageRuleError")
+  if (drainageRuleError) {
+    console.warn("Drainage rule broken:", error)
+    const userMessage = getDrainageRuleMessage(drainageRuleError.message)
     return dataWithWarning({ warning: userMessage }, userMessage, { status: 400 })
   }
 

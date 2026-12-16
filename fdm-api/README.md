@@ -156,6 +156,30 @@ The API covers 12 domains. See the [interactive docs](/docs) for full request/re
 | `PATCH`  | `/measures/{b_id_measure}` | Update a measure              |
 | `DELETE` | `/measures/{b_id_measure}` | Remove a measure              |
 
+### Drainage
+
+| Method   | Path                                           | Description                            |
+| -------- | ---------------------------------------------- | -------------------------------------- |
+| `GET`    | `/fields/{b_id}/drainages`                     | List the drainages of a field          |
+| `POST`   | `/fields/{b_id}/drainages`                     | Add a drainage (or `none`)             |
+| `GET`    | `/farms/{b_id_farm}/drainages`                 | List the drainages of a farm           |
+| `GET`    | `/drainages/{b_id_drainage}`                   | Get a drainage                         |
+| `PATCH`  | `/drainages/{b_id_drainage}`                   | Correct a drainage or set its end date |
+| `POST`   | `/drainages/{b_id_drainage}/replace`           | Replace a drainage (change of system)  |
+| `DELETE` | `/drainages/{b_id_drainage}`                   | Remove a drainage                      |
+| `GET`    | `/drainages/{b_id_drainage}/levels`            | List the level settings                |
+| `POST`   | `/drainages/{b_id_drainage}/levels`            | Add a level setting                    |
+| `PATCH`  | `/drainage-levels/{b_id_drainage_level}`       | Correct a level setting                |
+| `DELETE` | `/drainage-levels/{b_id_drainage_level}`       | Remove a level setting                 |
+| `GET`    | `/drainages/{b_id_drainage}/flushings`         | List the flushings                     |
+| `POST`   | `/drainages/{b_id_drainage}/flushings`         | Record a flushing                      |
+| `PATCH`  | `/drainage-flushings/{b_id_drainage_flushing}` | Correct a flushing                     |
+| `DELETE` | `/drainage-flushings/{b_id_drainage_flushing}` | Remove a flushing                      |
+| `GET`    | `/fields/{b_id}/subpolder-statuses`            | List the onderbemaling statuses        |
+| `POST`   | `/fields/{b_id}/subpolder-statuses`            | Record an onderbemaling status         |
+| `PATCH`  | `/subpolder-statuses/{b_id_subpolder}`         | Correct an onderbemaling status        |
+| `DELETE` | `/subpolder-statuses/{b_id_subpolder}`         | Remove an onderbemaling status         |
+
 ### Organic certifications
 
 | Method   | Path                                        | Description                    |

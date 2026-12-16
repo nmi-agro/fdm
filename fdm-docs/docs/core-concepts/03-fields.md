@@ -38,6 +38,14 @@ Users end a field at the turn of the year in two ways: on 31 December ("the last
 
 To read the fields of several farms, such as all farms of an organization, use `getFieldsForFarms`. It returns a `Map` from farm ID to the same fields that `getFields` returns for that farm, but checks access once per farm and reads all fields in a single query.
 
+## Drainage and Onderbemaling
+
+A field can have a drainage: the type of system (none, conventional, controlled, controlled with subirrigation, submerged, mole drains or other) and, when known, how it is built. A field has at most one drainage at any date. To record that the system changed, `replaceDrainage` ends the current drainage on the day before the new one starts, so the history stays. For controlled drainage, the level settings record the outlet level over time; each setting holds until the next one. Flushings record when the drains were cleaned.
+
+Separately, a field records whether it lies in an area with onderbemaling (subpolder), where a pump keeps the water level below that of the surrounding area. Each status holds from its date until the next one; before the first status it is unknown.
+
+`getDrainages` and `getSubpolderStatuses` read these for a field, optionally for a timeframe; `getDrainagesForFarm` reads the drainages of all fields of a farm at once. `isDrained` and `isSubpolder` turn them into a yes, no or unknown. Removing a field also removes its drainage and onderbemaling records. The soil quality measures in fdm-calculator use the drainage of the year to decide which measures apply.
+
 ## Role in Tracking Activities
 
 The `Field` asset plays a crucial role in tracking location-specific activities. Actions such as sowing (`cultivationStarting`) and fertilizing (`fertilizerApplication`) are directly linked to the `field`. Other activities, such as harvesting (`cultivationHarvesting`), are linked to the `cultivation` which is growing on the field, thereby creating an indirect link to the field.

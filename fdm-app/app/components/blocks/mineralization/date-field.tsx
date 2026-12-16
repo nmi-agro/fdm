@@ -17,6 +17,7 @@ function toPickerValue(date: string): string {
 export function DateField({
   name,
   label,
+  description,
   value,
   onChange,
   min,
@@ -26,6 +27,8 @@ export function DateField({
 }: {
   name: string
   label: string
+  /** A hint below the field. */
+  description?: string
   /** Selected date (`YYYY-MM-DD`). */
   value: string
   onChange: (date: string) => void
@@ -94,6 +97,7 @@ export function DateField({
   return (
     <DatePicker
       label={label}
+      description={description}
       field={field}
       fieldState={fieldState}
       required={required}

@@ -9,6 +9,9 @@ import {
   ACQUIRING_METHODS,
   APPLICATION_METHODS,
   type CodeOption,
+  DRAINAGE_ENVELOPES,
+  DRAINAGE_LAYOUTS,
+  DRAINAGE_TYPES,
   describeCodes,
   GROUNDWATER_CLASSES,
   SELECTABLE_SOIL_ANALYSIS_SOURCES,
@@ -46,6 +49,11 @@ describe("coded request fields", () => {
     ["CreateSoilAnalysis", "a_source", SELECTABLE_SOIL_ANALYSIS_SOURCES],
     ["CreateSoilAnalysis", "b_soiltype_agr", SOIL_TYPES],
     ["CreateSoilAnalysis", "b_gwl_class", GROUNDWATER_CLASSES],
+    ["CreateDrainage", "b_drainage_type", DRAINAGE_TYPES],
+    ["CreateDrainage", "b_drainage_envelope", DRAINAGE_ENVELOPES],
+    ["CreateDrainage", "b_drainage_layout", DRAINAGE_LAYOUTS],
+    ["UpdateDrainage", "b_drainage_type", DRAINAGE_TYPES],
+    ["ReplaceDrainage", "b_drainage_type", DRAINAGE_TYPES],
   ]
 
   it.each(cases)(

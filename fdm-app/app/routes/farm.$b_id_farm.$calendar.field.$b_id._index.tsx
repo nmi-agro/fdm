@@ -19,10 +19,13 @@ import {
 import {
   checkPermission,
   type Cultivation,
+  type Drainage,
+  fdmSchema,
   getCultivations,
   getCultivationsForFarm,
   getCultivationsFromCatalogue,
   getCurrentSoilData,
+  getDrainages,
   getField,
   getFields,
   getFertilizerApplications,
@@ -32,6 +35,9 @@ import {
   getParametersForHarvestCat,
   getSoilAnalyses,
   getSoilParametersDescription,
+  getSubpolderStatuses,
+  isDrained,
+  isSubpolder,
   listAvailableAcquiringMethods,
 } from "@nmi-agro/fdm-core"
 import { getCultivationCatalogue, getLastCultivationAvailabilityYear } from "@nmi-agro/fdm-data"
@@ -44,6 +50,7 @@ import type {
   FieldDashboardBlnSummary,
   FieldDashboardCultivationHistoryEntry,
   FieldDashboardData,
+  FieldDashboardDrainageSummary,
   FieldDashboardFertilizerAsyncSummary,
   FieldDashboardNitrogenBalanceSummary,
   FieldDashboardNormSummary,
@@ -112,6 +119,49 @@ function toIsoString(value: Date | string | null | undefined) {
 function toDate(value: Date | string | null | undefined) {
   if (!value) return undefined
   return value instanceof Date ? value : new Date(value)
+}
+
+/** The drainage and onderbemaling of a field in a timeframe, for the dashboard tile. */
+function summarizeDrainage(
+  drainages: Drainage[],
+  subpolderStatuses: Parameters<typeof isSubpolder>[0],
+  timeframe: ReturnType<typeof getTimeframe>,
+): FieldDashboardDrainageSummary {
+  // getDrainages returns the newest first
+  const drainage = drainages[0]
+  const subpolder = isSubpolder(subpolderStatuses, timeframe) ?? null
+  // When that status began during the timeframe, say since when, so a status known only from
+  // December is not read as one for the whole year
+  const timeframeStart = timeframe.start?.getTime() ?? Number.NEGATIVE_INFINITY
+  const firstMatching = [...subpolderStatuses]
+    .sort((a, b) => a.b_subpolder_date.getTime() - b.b_subpolder_date.getTime())
+    .find((status) => status.b_subpolder === subpolder)
+  const subpolderSince =
+    firstMatching && firstMatching.b_subpolder_date.getTime() > timeframeStart
+      ? toIsoString(firstMatching.b_subpolder_date)
+      : null
+  if (!drainage) return { current: null, subpolder, subpolderSince }
+
+  const typeLabel =
+    fdmSchema.drainageTypeOptions.find((option) => option.value === drainage.b_drainage_type)
+      ?.label ?? drainage.b_drainage_type
+  // The levels come in ascending order, the last earlier one included
+  const latestLevel = drainage.levels.at(-1)
+  return {
+    current: {
+      typeLabel,
+      drained: isDrained(drainage),
+      start: toIsoString(drainage.b_drainage_start),
+      end: toIsoString(drainage.b_drainage_end),
+      depth: drainage.b_drainage_depth,
+      spacing: drainage.b_drainage_spacing,
+      level: latestLevel?.b_drainage_level ?? null,
+      levelSince: toIsoString(latestLevel?.b_drainage_level_date),
+      lastFlushing: toIsoString(drainage.flushings[0]?.b_drainage_flushing_date),
+    },
+    subpolder,
+    subpolderSince,
+  }
 }
 
 function buildErrorResult<T>(message: string): AsyncTileResult<T> {
@@ -310,6 +360,8 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       soilAnalyses,
       measures,
       harvestsForUrlFarm,
+      drainages,
+      subpolderStatuses,
     ] = await Promise.all([
       getField(fdm, session.principal_id, b_id),
       getFields(fdm, session.principal_id, b_id_farm, timeframe),
@@ -326,6 +378,8 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       getMeasures(fdm, session.principal_id, b_id, timeframe),
       // One read for the harvests of all cultivations, instead of one per cultivation
       getHarvestsForFarm(fdm, session.principal_id, b_id_farm, timeframe),
+      getDrainages(fdm, session.principal_id, b_id, timeframe),
+      getSubpolderStatuses(fdm, session.principal_id, b_id, timeframe),
     ])
 
     const currentSoilData = enrichCurrentSoilDataWithNlv(currentSoilDataRaw)
@@ -1029,6 +1083,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
         unknownCount,
         bcs: bcsSummary,
       },
+      drainage: summarizeDrainage(drainages, subpolderStatuses, timeframe),
       measures: {
         items: measures.map((measure) => ({
           b_id_measure: measure.b_id_measure,

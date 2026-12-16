@@ -5,7 +5,7 @@ section: Bodem
 order: 3
 inApp:
   - Indicatoren
-updated: 2026-11-18
+updated: 2026-12-15
 lastReviewed: 2026-11-05
 routes: []
 watch:
@@ -56,7 +56,7 @@ Op bedrijfsniveau is elke score het oppervlaktegewogen gemiddelde van de percele
 
 ### Maatregelen {#maatregelen}
 
-Voor elk perceel bepaalt een tweede berekening welke maatregelen toepasbaar zijn en welk effect ze naar verwachting hebben. Daarvoor gebruikt de dienst ook gegevens over grondwaterstanden, drainage, de toedieningsmethode van je mest en het potentiële organischestofgehalte. Alleen maatregelen die op het perceel toepasbaar zijn en nog niet lopen, worden aanbevolen. De verwachte impact is een relatieve maat van 0 tot 1 ten opzichte van andere maatregelen, geen score.
+Voor elk perceel bepaalt een tweede berekening welke maatregelen toepasbaar zijn en welk effect ze naar verwachting hebben. Daarvoor gebruikt de dienst ook gegevens over grondwaterstanden, drainage, de toedieningsmethode van je mest en het potentiële organischestofgehalte. Of een perceel gedraineerd is, haalt {{appName}} uit wat je onder [Drainage](/manual/percelen#drainage) bij het perceel vastlegt; staat daar niets, dan blijven de maatregelen die drainage vereisen buiten beeld. Alleen maatregelen die op het perceel toepasbaar zijn en nog niet lopen, worden aanbevolen. De verwachte impact is een relatieve maat van 0 tot 1 ten opzichte van andere maatregelen, geen score.
 
 Met de schakelaar met of zonder maatregelen zie je hoe de scores zouden veranderen als je de aanbevolen maatregelen neemt.
 
