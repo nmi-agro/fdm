@@ -46,9 +46,12 @@ const { handleActionError, handleLoaderError } = await import("./error")
 const {
   assertPortalImportConfigured,
   autofixImportFarmSteps,
+  captureLookup,
   countImportItems,
   finishPortalImport,
+  getErrorCode,
   getLookupRefusal,
+  getPortalImportInvitations,
   importLegacyFarmOfUser,
   IN_PROGRESS_MESSAGE,
   isPortalImportConfigured,
@@ -56,6 +59,7 @@ const {
   runImportSteps,
   startPortalImport,
   summarizePortalImport,
+  withFarmDetails,
 } = await import("./portal-import.server")
 
 /** Imported counts of the three fields and one lab soil analysis of the runImportSteps farm. */
@@ -339,6 +343,7 @@ describe("importLegacyFarmOfUser", () => {
     expect(await importLegacyFarmOfUser(fdm, principal_id)).toEqual({
       result: "error",
       error: "Er is geen bedrijf in NMI Portal gevonden bij uw e-mailadres.",
+      code: "legacy_farm_not_found",
     })
     expect(handleActionError).toHaveBeenCalledWith(error)
   })
@@ -537,6 +542,7 @@ describe("runImportSteps", () => {
     expect(await runImportSteps(fdm, principal_id, steps)).toEqual({
       result: "error",
       error: "De oorzaak is onbekend.",
+      code: "unknown",
     })
     expect(service.claimLegacyFarmOfUser).not.toHaveBeenCalled()
   })
@@ -666,5 +672,118 @@ describe("autofixImportFarmSteps", () => {
       step("addHerd", { b_id_farm_source: "farm1", l_id_herd_source: "h1" }),
     ])
     expect(summary(result)).toEqual(["addField:f1", "addHerd:h1"])
+  })
+})
+
+describe("withFarmDetails", () => {
+  const portalFarm = (source: string) =>
+    step("addFarm", {
+      b_id_farm_source: source,
+      b_name_farm: "Naam uit het portaal",
+      b_businessid_farm: "87654321",
+      b_address_farm: "Portaalweg 1",
+      b_postalcode_farm: "9999ZZ",
+    })
+  const details = {
+    b_name_farm: "Proefbedrijf",
+    b_businessid_farm: "12345678",
+    b_address_farm: null,
+    b_postalcode_farm: null,
+  }
+
+  it("replaces the farm details of the farm with those the user confirmed", () => {
+    const steps = [portalFarm("farm1"), step("addField", { b_id_farm_source: "farm1" })]
+
+    const result = withFarmDetails(steps, "farm1", details)
+
+    expect(result[0].arguments).toEqual({ b_id_farm_source: "farm1", ...details })
+    expect(result[1]).toBe(steps[1])
+    // The input is not changed
+    expect(steps[0].arguments).toMatchObject({ b_name_farm: "Naam uit het portaal" })
+  })
+
+  it("leaves another farm as it is", () => {
+    const other = portalFarm("farm2")
+    expect(withFarmDetails([other], "farm1", details)).toEqual([other])
+  })
+})
+
+describe("getPortalImportInvitations", () => {
+  it("returns each user once by email, without organizations or the user themselves", () => {
+    expect(
+      getPortalImportInvitations(
+        [
+          { type: "user", lookup: " Adviseur@Example.com ", role: "advisor" },
+          { type: "user", lookup: "adviseur@example.com", role: "owner" },
+          { type: "organization", lookup: "adviesbureau", role: "advisor" },
+          { type: "user", lookup: "boer@example.com", role: "advisor" },
+          { type: "user", lookup: "geen e-mailadres", role: "advisor" },
+          { type: "user", lookup: "onderzoeker@example.com", role: "researcher" },
+        ],
+        "Boer@example.com",
+      ),
+    ).toEqual([
+      { email: "adviseur@example.com", role: "advisor" },
+      { email: "onderzoeker@example.com", role: "researcher" },
+    ])
+  })
+})
+
+describe("getErrorCode", () => {
+  it("gives the code of an error, a timeout or unknown", () => {
+    expect(getErrorCode(Object.assign(new Error("x"), { code: "claim_conflict" }))).toBe(
+      "claim_conflict",
+    )
+    expect(
+      getErrorCode(new Error("wrapped", { cause: new DOMException("t", "TimeoutError") })),
+    ).toBe("timeout")
+    expect(getErrorCode(new Error("no code"))).toBe("unknown")
+    // A code that is not a plain identifier could carry data
+    expect(getErrorCode(Object.assign(new Error("x"), { code: "user@example.com" }))).toBe(
+      "unknown",
+    )
+  })
+})
+
+describe("captureLookup", () => {
+  it("sends the result and the counts of a found farm, without its name", () => {
+    const capture = vi.fn()
+    vi.mocked(PostHogClient).mockReturnValue({ capture } as never)
+
+    captureLookup(principal_id, "page", {
+      result: "found",
+      farm: {
+        b_name_farm: "Proefbedrijf",
+        b_years_farm: [2023, 2024],
+        counts: {
+          fields: 3,
+          cultivations: 4,
+          measures: 1,
+          fertilizer_applications: 5,
+          advisors: 2,
+        },
+      },
+    })
+    captureLookup(principal_id, "offer", { result: "none" })
+
+    expect(capture).toHaveBeenNthCalledWith(1, {
+      distinctId: principal_id,
+      event: "portal_import_lookup",
+      properties: {
+        source: "page",
+        result: "found",
+        years: 2,
+        fields: 3,
+        cultivations: 4,
+        fertilizer_applications: 5,
+        measures: 1,
+        advisors: 2,
+      },
+    })
+    expect(capture).toHaveBeenNthCalledWith(2, {
+      distinctId: principal_id,
+      event: "portal_import_lookup",
+      properties: { source: "offer", result: "none" },
+    })
   })
 })

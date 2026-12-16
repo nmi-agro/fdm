@@ -12,7 +12,11 @@ import {
   buildPortalImportSupportMessage,
   PORTAL_IMPORT_SUPPORT_INTENTS,
 } from "~/lib/portal-import-support"
-import { assertPortalImportConfigured, lookupLegacyFarmOfUser } from "~/lib/portal-import.server"
+import {
+  assertPortalImportConfigured,
+  captureLookup,
+  lookupLegacyFarmOfUser,
+} from "~/lib/portal-import.server"
 import { Route } from "./+types/farm.create.$calendar.import-from-portal._index"
 
 export const handle: HelpHandle = { help: "nmi-portal" }
@@ -38,7 +42,10 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     assertPortalImportConfigured()
     const session = await getSession(request)
 
-    const resultPromise = lookupLegacyFarmOfUser(fdm, session.principal_id)
+    const resultPromise = lookupLegacyFarmOfUser(fdm, session.principal_id).then((lookup) => {
+      captureLookup(session.principal_id, "page", lookup)
+      return lookup
+    })
 
     return {
       calendar: params.calendar,

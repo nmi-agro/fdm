@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { CircleAlert, CircleCheck, Clock, Lock, SearchX } from "lucide-react"
 import { Suspense, use } from "react"
 import { Form, NavLink, useNavigation, useRevalidator } from "react-router"
+import type { PortalImportStartState } from "~/components/blocks/portal-import/run-import"
 import type { AppLookupResult } from "~/lib/portal-import.server"
 import { PortalFarmFacts } from "~/components/blocks/portal-import/farm-facts"
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -279,7 +280,12 @@ function LookupResultInner({ calendar, email, result: resultPromise }: LookupRes
         {/* The progress page starts the import only when it is opened from this button. */}
         <NavLink
           to={`/farm/create/${calendar}/import-from-portal/review`}
-          state={{ startImport: true }}
+          state={
+            {
+              startImport: true,
+              details: { b_name_farm: farm.b_name_farm ?? "Mijn Bedrijf" },
+            } satisfies PortalImportStartState
+          }
           className={buttonVariants({ variant: "default" })}
         >
           Bedrijf importeren

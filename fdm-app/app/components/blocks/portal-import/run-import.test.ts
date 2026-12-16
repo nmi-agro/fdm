@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { IMPORT_CONNECTION_ERROR, type PortalImportEvent, runPortalImport } from "./run-import"
+import {
+  IMPORT_CONNECTION_ERROR,
+  type PortalImportEvent,
+  type PortalImportRequest,
+  runPortalImport,
+} from "./run-import"
+
+const request: PortalImportRequest = {
+  details: { b_name_farm: "Proefbedrijf", b_businessid_farm: "12345678" },
+  calendar: "2026",
+}
 
 /** A response whose body streams the given chunks, then ends or fails. */
 function streamingResponse(chunks: string[], { failAtEnd = false } = {}) {
@@ -23,7 +33,7 @@ async function collect(response: Response | Promise<never>) {
   )
   vi.stubGlobal("fetch", fetchMock)
   const events: PortalImportEvent[] = []
-  await runPortalImport((event) => events.push(event))
+  await runPortalImport(request, (event) => events.push(event))
   return { events, fetchMock }
 }
 
@@ -32,7 +42,7 @@ afterEach(() => {
 })
 
 describe("runPortalImport", () => {
-  it("posts to the import route and reports every event of the stream", async () => {
+  it("posts the request to the import route and reports every event of the stream", async () => {
     const { events, fetchMock } = await collect(
       streamingResponse([
         '{"type":"export"}\n',
@@ -45,6 +55,8 @@ describe("runPortalImport", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/portal-import/run", {
       method: "POST",
       credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
     })
     expect(events).toEqual([
       { type: "export" },

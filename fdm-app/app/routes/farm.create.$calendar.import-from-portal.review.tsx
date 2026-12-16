@@ -9,9 +9,13 @@ import {
   useNavigate,
   useParams,
 } from "react-router"
+import type { PortalImportFarmDetailsInput } from "~/components/blocks/portal-import/farm-details"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { PortalImportPage } from "~/components/blocks/portal-import/page"
-import { runPortalImport } from "~/components/blocks/portal-import/run-import"
+import {
+  type PortalImportStartState,
+  runPortalImport,
+} from "~/components/blocks/portal-import/run-import"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -71,7 +75,12 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 type ImportState =
   | { status: "export" }
-  | { status: "running"; phase: "import" | "estimates"; completed: number; total: number }
+  | {
+      status: "running"
+      phase: "import" | "estimates" | "crops"
+      completed: number
+      total: number
+    }
   | { status: "error"; error: string }
 
 /** Text for screen readers: only the phase and every quarter, not every percent. */
@@ -79,13 +88,18 @@ function announcement(state: ImportState, percentage: number | null) {
   if (state.status === "error") return ""
   if (state.status === "export" || percentage === null)
     return "Bedrijf wordt opgehaald uit NMI Portal."
-  return `Importeren: ${Math.floor(percentage / 25) * 25}% klaar.`
+  const done = Math.floor(percentage / 25) * 25
+  if (state.phase === "crops") return `Gewassen aanvullen: ${done}% klaar.`
+  return `Importeren: ${done}% klaar.`
 }
 
 /** Heading of the progress, per phase. */
 function progressTitle(state: ImportState) {
   if (state.status === "running" && state.phase === "estimates") {
     return "Bodemgegevens per perceel schatten…"
+  }
+  if (state.status === "running" && state.phase === "crops") {
+    return "Gewassen aanvullen uit de BRP…"
   }
   if (state.status === "running") return "Bedrijf importeren…"
   return "Bedrijf ophalen uit NMI Portal…"
@@ -99,15 +113,23 @@ function progressTitle(state: ImportState) {
 export default function PortalImportProgressPage({ loaderData }: Route.ComponentProps) {
   const location = useLocation()
   const { calendar } = useParams()
-  const startedByUser = (location.state as { startImport?: boolean } | null)?.startImport === true
+  const startState = location.state as Partial<PortalImportStartState> | null
+  const details = startState?.startImport === true ? startState.details : undefined
 
-  if (!startedByUser && loaderData.refusal === null) {
+  if (!details && loaderData.refusal === null) {
     return <Navigate to={`/farm/create/${calendar}/import-from-portal`} replace />
   }
-  return <PortalImportProgress refusal={loaderData.refusal} />
+  return <PortalImportProgress refusal={loaderData.refusal} details={details} />
 }
 
-function PortalImportProgress({ refusal }: { refusal: string | null }) {
+function PortalImportProgress({
+  refusal,
+  details,
+}: {
+  refusal: string | null
+  /** The farm details the user confirmed; there are none when the import is refused. */
+  details: PortalImportFarmDetailsInput | undefined
+}) {
   const { calendar } = useParams()
   const navigate = useNavigate()
   const setSummary = usePortalImportSummaryStore((state) => state.setSummary)
@@ -140,10 +162,10 @@ function PortalImportProgress({ refusal }: { refusal: string | null }) {
     }
   }, [])
   useEffect(() => {
-    if (refusal !== null || alreadyRequested.current) return
+    if (refusal !== null || !details || !calendar || alreadyRequested.current) return
     alreadyRequested.current = true
 
-    void runPortalImport((event) => {
+    void runPortalImport({ details, calendar }, (event) => {
       if (!mounted.current) return
       if (event.type === "export") {
         setState({ status: "export" })
@@ -177,7 +199,7 @@ function PortalImportProgress({ refusal }: { refusal: string | null }) {
         void navigate(`/farm/create/${event.b_id_farm}/${calendar}/crop-years`, { replace: true })
       }
     })
-  }, [calendar, markImportDone, navigate, refusal, setSummary])
+  }, [calendar, details, markImportDone, navigate, refusal, setSummary])
 
   const percentage =
     state.status === "running" && state.total > 0

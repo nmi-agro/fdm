@@ -25,16 +25,22 @@ export function getYearsAfterLastCultivation(
 }
 
 /**
- * The years from `first` up to and including the calendar year, at most
- * {@link MAX_YEARS_TO_FILL} and only supported calendar years.
+ * The years from `first` up to and including the calendar year, at most `max` and only supported
+ * calendar years.
  *
  * @param first - The first year to fill in, such as the year after the last imported cultivation.
  * @param calendar - The calendar year the user works in.
+ * @param max - Optional. The most years, counted back from the calendar year; by default
+ *   {@link MAX_YEARS_TO_FILL}. `Infinity` keeps every supported year from `first`.
  * @returns The years in ascending order; none when `first` comes after the calendar year.
  */
-export function getYearsToFill(first: number, calendar: number): number[] {
+export function getYearsToFill(
+  first: number,
+  calendar: number,
+  max: number = MAX_YEARS_TO_FILL,
+): number[] {
   const years: number[] = []
-  for (let year = Math.max(first, calendar - MAX_YEARS_TO_FILL + 1); year <= calendar; year++) {
+  for (let year = Math.max(first, calendar - max + 1); year <= calendar; year++) {
     if (isSupportedYear(year)) years.push(year)
   }
   return years

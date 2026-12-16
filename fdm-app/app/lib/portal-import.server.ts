@@ -2,15 +2,19 @@ import { addSoilParameterEstimatesToField } from "@nmi-agro/fdm-calculator"
 import { type FdmType, getFarm, getFields } from "@nmi-agro/fdm-core"
 import * as service from "@nmi-agro/fdm-portal-import"
 import { data } from "react-router"
+import isEmail from "validator/lib/isEmail"
+import type { PortalImportFarmDetails } from "~/components/blocks/portal-import/farm-details"
 import {
   PORTAL_IMPORT_KINDS,
   type PortalImportCounts,
+  type PortalImportInvitation,
   type PortalImportKind,
   type PortalImportSummary,
 } from "~/components/blocks/portal-import/run-import"
 import { PORTAL_IMPORT_FLAG } from "~/hooks/use-portal-import-enabled"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import PostHogClient from "~/posthog.server"
+import { captureEvent } from "./analytics.server"
 import { serverConfig } from "./config.server"
 import { handleActionError, handleLoaderError } from "./error"
 
@@ -107,19 +111,32 @@ function isTimeout(err: unknown) {
 }
 
 function getErrorMessage(err: unknown) {
-  if (isTimeout(err)) {
+  const code = getErrorCode(err)
+  if (code === "timeout") {
     return "NMI Portal gaf niet op tijd antwoord."
   }
+  return Object.hasOwn(ERROR_MESSAGES, code) ? ERROR_MESSAGES[code] : "De oorzaak is onbekend."
+}
+
+/**
+ * The error code of an error of the import, for analytics: `timeout`, the `code` of an error of
+ * fdm-portal-import (such as `legacy_farm_not_found`), or `unknown`. It holds no message, so no
+ * personal data.
+ */
+export function getErrorCode(err: unknown): string {
+  if (isTimeout(err)) return "timeout"
   const code = err instanceof Error && "code" in err ? err.code : undefined
-  if (typeof code === "string" && code in ERROR_MESSAGES) {
-    return ERROR_MESSAGES[code]
-  }
-  return "De oorzaak is onbekend."
+  return typeof code === "string" && /^[a-z_]+$/.test(code) ? code : "unknown"
 }
 
 interface ErrorResult {
   result: "error"
   error: string
+}
+
+/** A failed export or import: a Dutch message and the error code (see {@link getErrorCode}). */
+interface ImportErrorResult extends ErrorResult {
+  code: string
 }
 /**
  * Result of looking up the legacy farm of the user.
@@ -180,6 +197,37 @@ export async function lookupLegacyFarmOfUser(
       error: getErrorMessage(err),
     }
   }
+}
+
+/**
+ * Records a lookup of the user's NMI Portal farm in PostHog (`portal_import_lookup`), for the
+ * funnel of the import. Only the result and, for a farm that can be imported, its number of years
+ * and counts are sent; no name, email address or legacy identifier.
+ *
+ * @param principal_id - ID of the user, the PostHog distinct ID.
+ * @param source - Where the farm was looked up: `offer` (the offers on `/farm` and `/farm/create`)
+ *   or `page` (the import page).
+ * @param lookup - Result of {@link lookupLegacyFarmOfUser}.
+ */
+export function captureLookup(
+  principal_id: string,
+  source: "offer" | "page",
+  lookup: AppLookupResult,
+) {
+  captureEvent(principal_id, "portal_import_lookup", {
+    source,
+    result: lookup.result,
+    ...(lookup.result === "found"
+      ? {
+          years: lookup.farm.b_years_farm.length,
+          fields: lookup.farm.counts.fields,
+          cultivations: lookup.farm.counts.cultivations,
+          fertilizer_applications: lookup.farm.counts.fertilizer_applications,
+          measures: lookup.farm.counts.measures,
+          advisors: lookup.farm.counts.advisors,
+        }
+      : {}),
+  })
 }
 
 /**
@@ -267,13 +315,13 @@ export function summarizePortalImport(
 
 export type AppImportFarmResponse =
   | { result: "success"; data: service.ImportFarmResponse }
-  | ErrorResult
+  | ImportErrorResult
 export async function importLegacyFarmOfUser(
   fdm: FdmType,
   principal_id: string,
 ): Promise<AppImportFarmResponse> {
   if (!(await isPortalImportEnabledForUser(principal_id))) {
-    return { result: "error", error: NOT_ENABLED_MESSAGE }
+    return { result: "error", error: NOT_ENABLED_MESSAGE, code: "not_enabled" }
   }
   try {
     return {
@@ -287,17 +335,21 @@ export async function importLegacyFarmOfUser(
     return {
       result: "error",
       error: getErrorMessage(err),
+      code: getErrorCode(err),
     }
   }
 }
 
 export type AppRunImportStepsResponse =
   | { result: "success"; b_id_farm: string; imported: PortalImportCounts }
-  | ErrorResult
+  | ImportErrorResult
 
-/** Progress of {@link runImportSteps}: the import steps first, then the soil estimates per field. */
+/**
+ * Progress of an import: the import steps first, then the soil estimates per field (both from
+ * {@link runImportSteps}), then the years in which main cultivations are added (`crops`).
+ */
 export interface PortalImportProgress {
-  phase: "import" | "estimates"
+  phase: "import" | "estimates" | "crops"
   completed: number
   total: number
 }
@@ -488,8 +540,61 @@ export async function runImportSteps(
     return {
       result: "error",
       error: getErrorMessage(err),
+      code: getErrorCode(err),
     }
   }
+}
+
+/**
+ * Replaces the farm details of the given farm's `addFarm` step with those the user confirmed, so
+ * the new farm gets them instead of those of NMI Portal. The other steps are returned as they are.
+ *
+ * @param steps - Import steps, such as those of {@link autofixImportFarmSteps}.
+ * @param b_id_farm_source - Surrogate ID of the imported farm in the export.
+ * @param details - The validated farm details; an empty optional value is `null`.
+ * @returns New steps; the input is not changed.
+ */
+export function withFarmDetails(
+  steps: service.ImportFarmStep[],
+  b_id_farm_source: string,
+  details: PortalImportFarmDetails,
+): service.ImportFarmStep[] {
+  return steps.map((step) =>
+    step.functionName === "addFarm" && step.arguments.b_id_farm_source === b_id_farm_source
+      ? {
+          ...step,
+          arguments: {
+            ...step.arguments,
+            b_name_farm: details.b_name_farm,
+            b_businessid_farm: details.b_businessid_farm,
+            b_address_farm: details.b_address_farm,
+            b_postalcode_farm: details.b_postalcode_farm,
+          },
+        }
+      : step,
+  )
+}
+
+/**
+ * The advisors of the NMI Portal farm that the user can invite after the import: users only, by
+ * email address, each address once (the first suggestion counts), and not the user themselves.
+ *
+ * @param suggestions - The invitation suggestions of the export.
+ * @param ownEmail - Email address of the user who imports the farm.
+ */
+export function getPortalImportInvitations(
+  suggestions: service.InvitationSuggestion[],
+  ownEmail: string,
+): PortalImportInvitation[] {
+  const seen = new Set([ownEmail.trim().toLowerCase()])
+  const invitations: PortalImportInvitation[] = []
+  for (const suggestion of suggestions) {
+    const email = suggestion.lookup.trim().toLowerCase()
+    if (suggestion.type !== "user" || !isEmail(email) || seen.has(email)) continue
+    seen.add(email)
+    invitations.push({ email, role: suggestion.role })
+  }
+  return invitations
 }
 
 /**

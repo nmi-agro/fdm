@@ -1,3 +1,5 @@
+import type { PortalImportFarmDetailsInput } from "./farm-details"
+
 /** The kinds of farm data that the import reports on to the user, in the order they are shown. */
 export const PORTAL_IMPORT_KINDS = [
   "fields",
@@ -19,19 +21,56 @@ export interface PortalImportSummary {
   skipped: PortalImportCounts
 }
 
+/** A suggested invitation of an advisor of the farm in NMI Portal, by email address. */
+export interface PortalImportInvitation {
+  email: string
+  role: "owner" | "advisor" | "researcher"
+}
+
+/** Body of a request to `/api/portal-import/run`. */
+export interface PortalImportRequest {
+  /** The farm details the user confirmed; they replace those of NMI Portal. */
+  details: PortalImportFarmDetailsInput
+  /** The calendar year the user works in: the last year that gets main cultivations added. */
+  calendar: string
+}
+
+/**
+ * Navigation state with which the progress page is opened to start the import: the page starts
+ * it only with this state, so not from the history or a bookmark.
+ */
+export interface PortalImportStartState {
+  startImport: true
+  details: PortalImportFarmDetailsInput
+}
+
 /**
  * One line of the NDJSON stream of `/api/portal-import/run`.
  *
  * - `export`: the farm is being fetched from NMI Portal.
  * - `progress`: steps of the import (`phase: "import"`) or soil estimates per field
- *   (`phase: "estimates"`) done so far, of `total` for both phases together.
- * - `done`: the farm was imported, with a summary of what was and was not added.
+ *   (`phase: "estimates"`) done so far, of `total` for both phases together. Then the years in
+ *   which fields without a main cultivation get the BRP-based one (`phase: "crops"`), with a total
+ *   of their own.
+ * - `done`: the farm was imported, with a summary of what was and was not added, the fields that
+ *   got a main cultivation per year (`autoAssigned`, by calendar year) and the advisors to invite.
  * - `error`: the import failed and nothing was imported. `error` is a Dutch message.
  */
 export type PortalImportEvent =
   | { type: "export" }
-  | { type: "progress"; phase: "import" | "estimates"; completed: number; total: number }
-  | { type: "done"; b_id_farm: string; summary: PortalImportSummary }
+  | {
+      type: "progress"
+      phase: "import" | "estimates" | "crops"
+      completed: number
+      total: number
+    }
+  | {
+      type: "done"
+      b_id_farm: string
+      summary: PortalImportSummary
+      autoAssigned: Record<string, string[]>
+      invitations: PortalImportInvitation[]
+    }
   | { type: "error"; error: string }
 
 /** Message for an import whose stream ended without a result, such as a lost connection. */
@@ -41,11 +80,15 @@ export const IMPORT_CONNECTION_ERROR =
 /**
  * Imports the NMI Portal farm of the user and reports its progress as it streams in.
  *
+ * @param request - The farm details the user confirmed and the calendar year.
  * @param onEvent - Called for every event of the import. The last event is `done` or `error`;
  *   when the stream ends without one, an `error` event with {@link IMPORT_CONNECTION_ERROR} is
  *   reported.
  */
-export async function runPortalImport(onEvent: (event: PortalImportEvent) => void): Promise<void> {
+export async function runPortalImport(
+  request: PortalImportRequest,
+  onEvent: (event: PortalImportEvent) => void,
+): Promise<void> {
   let finished = false
   const report = (event: PortalImportEvent) => {
     if (event.type === "done" || event.type === "error") finished = true
@@ -57,6 +100,8 @@ export async function runPortalImport(onEvent: (event: PortalImportEvent) => voi
     response = await fetch("/api/portal-import/run", {
       method: "POST",
       credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
     })
   } catch {
     report({ type: "error", error: IMPORT_CONNECTION_ERROR })

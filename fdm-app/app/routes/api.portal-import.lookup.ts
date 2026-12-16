@@ -2,7 +2,11 @@ import type { LoaderFunctionArgs } from "react-router"
 import { getSession } from "~/lib/auth.server"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
-import { assertPortalImportConfigured, lookupLegacyFarmOfUser } from "~/lib/portal-import.server"
+import {
+  assertPortalImportConfigured,
+  captureLookup,
+  lookupLegacyFarmOfUser,
+} from "~/lib/portal-import.server"
 
 /**
  * Summary of the user's NMI Portal farm, for offering the import. Only a farm that can be imported
@@ -35,6 +39,7 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<PortalImp
     assertPortalImportConfigured()
     const session = await getSession(request)
     const lookup = await lookupLegacyFarmOfUser(fdm, session.principal_id)
+    captureLookup(session.principal_id, "offer", lookup)
     if (lookup.result !== "found") {
       return { result: lookup.result }
     }

@@ -6,14 +6,23 @@
  * files share a worker (`isolate: false`).
  */
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router"
-import { getFarms, getFields } from "@nmi-agro/fdm-core"
+import { getCultivationsForFarm, getFarm, getFarms, getFields } from "@nmi-agro/fdm-core"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import type { PortalImportEvent } from "~/components/blocks/portal-import/run-import"
 import { serverConfig } from "~/lib/config.server"
 import { fdm } from "~/lib/fdm.server"
+import { getMainCultivation } from "~/lib/hoofdteelt.server"
 import { loader as lookupLoader } from "~/routes/api.portal-import.lookup"
 import { action } from "~/routes/api.portal-import.run"
-import { runRoute, type SeededUser, seedUserWithFarm, setNmiApiKey, TEST_ORIGIN } from "../helpers"
+import {
+  nmiEstimatesBody,
+  randomSquare,
+  runRoute,
+  type SeededUser,
+  seedUserWithFarm,
+  setNmiApiKey,
+  TEST_ORIGIN,
+} from "../helpers"
 import { signInAs } from "../session"
 
 const portal = vi.hoisted(() => ({
@@ -32,9 +41,19 @@ const foundFarm = {
   },
 }
 
+const posthog = vi.hoisted(() => ({ capture: vi.fn() }))
+
 vi.mock("~/posthog.server", () => ({
-  default: () => ({ isFeatureEnabled: async () => true }),
+  default: () => ({ isFeatureEnabled: async () => true, capture: posthog.capture }),
 }))
+
+/** The properties of the PostHog events with this name, in order. */
+function captured(event: string) {
+  return posthog.capture.mock.calls
+    .map(([message]) => message as { event: string; properties: Record<string, unknown> })
+    .filter((message) => message.event === event)
+    .map((message) => message.properties)
+}
 
 vi.mock("@nmi-agro/fdm-portal-import", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@nmi-agro/fdm-portal-import")>()
@@ -136,22 +155,32 @@ const noItems = {
   measures: 0,
 }
 
-function exportOf(steps: ImportFarmStep[]) {
-  return { stats: {}, steps, invitationSuggestions: [] }
+function exportOf(steps: ImportFarmStep[], invitationSuggestions: unknown[] = []) {
+  return { stats: {}, steps, invitationSuggestions }
 }
 
-function runArgs(): ActionFunctionArgs {
+/** The farm details the user confirmed, as the review page sends them. */
+const details = { b_name_farm: "Proefbedrijf Import" }
+
+/** The calendar year of the requests: the year of the synthetic fields. */
+const calendar = "2024"
+
+function runArgs(body: unknown = { details, calendar }): ActionFunctionArgs {
   const url = new URL("/api/portal-import/run", TEST_ORIGIN)
   return {
-    request: new Request(url, { method: "POST" }),
+    request: new Request(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
     params: {},
     context: {},
   } as unknown as ActionFunctionArgs
 }
 
 /** Runs the import route and returns its events. */
-async function runImport(): Promise<PortalImportEvent[]> {
-  const response = await action(runArgs())
+async function runImport(body?: unknown): Promise<PortalImportEvent[]> {
+  const response = await action(runArgs(body))
   expect(response.headers.get("Content-Type")).toBe("application/x-ndjson")
   const text = await response.text()
   return text
@@ -184,6 +213,7 @@ beforeEach(() => {
   portal.importLegacyFarmOfUser.mockReset()
   portal.claimLegacyFarmOfUser.mockReset()
   portal.claimLegacyFarmOfUser.mockResolvedValue({ claim: {}, created: true })
+  posthog.capture.mockReset()
   signInAs(user.user)
 })
 
@@ -200,7 +230,8 @@ describe("NMI Portal import route", () => {
 
     expect(events[0]).toEqual({ type: "export" })
     const last = events.at(-1)
-    // The summary counts the first farm only, not the field and cultivation of the second
+    // The summary counts the first farm only, not the field and cultivation of the second. Without
+    // an NMI API key there are no suggestions, so no crops are added.
     expect(last).toEqual({
       type: "done",
       b_id_farm: expect.any(String),
@@ -208,13 +239,45 @@ describe("NMI Portal import route", () => {
         imported: { ...noItems, fields: 2, cultivations: 1 },
         skipped: noItems,
       },
+      autoAssigned: {},
+      invitations: [],
     })
     const b_id_farm = (last as { b_id_farm: string }).b_id_farm
 
     // Progress over the 8 steps of the first farm (with the 4 catalogue steps), ending at the total
     const progress = events.filter((e) => e.type === "progress")
-    expect(progress.length).toBeGreaterThan(0)
-    expect(progress.at(-1)).toEqual({ type: "progress", phase: "import", completed: 8, total: 8 })
+    const importProgress = progress.filter((e) => e.phase === "import")
+    expect(importProgress.length).toBeGreaterThan(0)
+    expect(importProgress.at(-1)).toEqual({
+      type: "progress",
+      phase: "import",
+      completed: 8,
+      total: 8,
+    })
+    // Then the one year in which a field has no main cultivation
+    expect(progress.at(-1)).toEqual({ type: "progress", phase: "crops", completed: 1, total: 1 })
+
+    expect(captured("portal_import_started")).toEqual([
+      { calendar, has_kvk: false, has_address: false, has_postalcode: false },
+    ])
+    expect(captured("portal_import_completed")).toEqual([
+      expect.objectContaining({
+        b_id_farm,
+        calendar,
+        duration_ms: expect.any(Number),
+        imported_fields: 2,
+        imported_cultivations: 1,
+        skipped_fields: 0,
+        crops_years: 1,
+        crops_assigned: 0,
+        crops_missing: 1,
+        crops_failed: 0,
+        invitation_suggestions: 0,
+        name_changed: false,
+        $groups: { farm: b_id_farm },
+      }),
+    ])
+    expect(captured("portal_import_failed")).toEqual([])
 
     // Only the first farm of the export is added, with its own fields
     const farmsAfter = await farmIdsOfUser()
@@ -231,6 +294,89 @@ describe("NMI Portal import route", () => {
     expect(portal.claimLegacyFarmOfUser).toHaveBeenCalledWith(fdm, user.user.id, b_id_farm, {
       signal: expect.any(AbortSignal),
     })
+  })
+
+  it("gives the farm the details the user confirmed and passes the advisors on", async () => {
+    portal.importLegacyFarmOfUser.mockResolvedValue(
+      exportOf(
+        [
+          step("addFarm", {
+            b_id_farm_source: "farm1",
+            b_name_farm: "Naam uit het portaal",
+            b_businessid_farm: "87654321",
+            b_address_farm: "Portaalweg 1",
+            b_postalcode_farm: "9999ZZ",
+          }),
+          ...catalogueSteps,
+        ],
+        [
+          { type: "user", lookup: "adviseur@example.com", role: "advisor" },
+          { type: "user", lookup: user.user.email, role: "owner" },
+          { type: "organization", lookup: "adviesbureau", role: "advisor" },
+        ],
+      ),
+    )
+    const confirmed = {
+      b_name_farm: " Proefbedrijf Nieuw ",
+      b_businessid_farm: "12345678",
+      b_address_farm: "",
+      b_postalcode_farm: "1234 AB",
+    }
+
+    const events = await runImport({ details: confirmed, calendar })
+
+    const last = events.at(-1)
+    expect(last).toMatchObject({
+      type: "done",
+      invitations: [{ email: "adviseur@example.com", role: "advisor" }],
+    })
+    const farm = await getFarm(fdm, user.user.id, (last as { b_id_farm: string }).b_id_farm)
+    expect(farm).toMatchObject({
+      b_name_farm: "Proefbedrijf Nieuw",
+      b_businessid_farm: "12345678",
+      b_address_farm: null,
+      b_postalcode_farm: "1234 AB",
+    })
+    expect(captured("portal_import_completed")).toEqual([
+      expect.objectContaining({
+        has_kvk: true,
+        has_address: false,
+        name_changed: true,
+        invitation_suggestions: 1,
+      }),
+    ])
+    // No email addresses in the events
+    expect(JSON.stringify(posthog.capture.mock.calls)).not.toContain("@example.com")
+  })
+
+  it("refuses invalid farm details without importing anything", async () => {
+    const farmsBefore = await farmIdsOfUser()
+
+    const events = await runImport({ details: { b_name_farm: "AB" }, calendar })
+
+    expect(events).toEqual([
+      { type: "export" },
+      {
+        type: "error",
+        error: "De bedrijfsgegevens zijn niet geldig. Controleer ze en probeer het opnieuw.",
+      },
+    ])
+    expect(portal.importLegacyFarmOfUser).not.toHaveBeenCalled()
+    expect(await farmIdsOfUser()).toEqual(farmsBefore)
+    expect(captured("portal_import_failed")).toEqual([
+      { stage: "invalid_request", error_code: "invalid_request" },
+    ])
+  })
+
+  it("refuses a request without a body", async () => {
+    const response = await action({
+      request: new Request(new URL("/api/portal-import/run", TEST_ORIGIN), { method: "POST" }),
+      params: {},
+      context: {},
+    } as unknown as ActionFunctionArgs)
+
+    expect(await response.text()).toContain('"type":"error"')
+    expect(portal.importLegacyFarmOfUser).not.toHaveBeenCalled()
   })
 
   it("still finishes the import when the farm was claimed before", async () => {
@@ -283,6 +429,9 @@ describe("NMI Portal import route", () => {
       { type: "error", error: "Er is geen bedrijf in NMI Portal gevonden bij uw e-mailadres." },
     ])
     expect(await farmIdsOfUser()).toEqual(farmsBefore)
+    expect(captured("portal_import_failed")).toEqual([
+      { stage: "export", error_code: "legacy_farm_not_found" },
+    ])
   })
 
   it("reports an export without a valid farm", async () => {
@@ -349,6 +498,74 @@ describe("NMI Portal import route", () => {
   })
 })
 
+describe("NMI Portal import route, main cultivations", () => {
+  const NMI_ORIGIN = "https://api.nmi-agro.nl"
+  const realFetch = globalThis.fetch
+
+  beforeAll(() => {
+    setNmiApiKey("test-key")
+    // The NMI API knows grassland at every location in both years
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input))
+      if (url.origin !== NMI_ORIGIN) return realFetch(input, init)
+      if (url.pathname !== "/estimates") return new Response("Not stubbed", { status: 404 })
+      return Response.json(
+        nmiEstimatesBody([
+          { year: 2023, b_lu_brp: 265 },
+          { year: 2024, b_lu_brp: 265 },
+        ]),
+      )
+    })
+  })
+
+  afterAll(() => {
+    vi.unstubAllGlobals()
+    setNmiApiKey(undefined)
+  })
+
+  it("adds the BRP crop to the fields without a main cultivation, up to the calendar year", async () => {
+    const field = fieldStep("farm1", "f1", "Perceel zonder gewas")
+    portal.importLegacyFarmOfUser.mockResolvedValue(
+      exportOf([
+        farmStep("farm1", "Proefbedrijf Import"),
+        ...catalogueSteps,
+        {
+          ...field,
+          arguments: {
+            ...field.arguments,
+            // A new location, so no estimate of an earlier run is cached
+            b_geometry: randomSquare(),
+            b_start: "2023-01-01T00:00:00.000+01:00",
+          },
+        } as ImportFarmStep,
+      ]),
+    )
+
+    const events = await runImport()
+
+    const last = events.at(-1) as Extract<PortalImportEvent, { type: "done" }>
+    expect(last.type).toBe("done")
+    const [imported] = await getFields(fdm, user.user.id, last.b_id_farm)
+    // The first year gets the crop; a crop that lasts into the next year also fills that one
+    expect(last.autoAssigned["2023"]).toEqual([imported.b_id])
+    const cultivations = await getCultivationsForFarm(fdm, user.user.id, last.b_id_farm)
+    for (const year of ["2023", "2024"]) {
+      expect(getMainCultivation(cultivations.get(imported.b_id) ?? [], year)?.b_lu_catalogue).toBe(
+        "nl_265",
+      )
+    }
+    expect(events.filter((e) => e.type === "progress" && e.phase === "crops").at(-1)).toEqual({
+      type: "progress",
+      phase: "crops",
+      completed: 2,
+      total: 2,
+    })
+    expect(captured("portal_import_completed")).toEqual([
+      expect.objectContaining({ crops_years: 2, crops_missing: 0, crops_failed: 0 }),
+    ])
+  })
+})
+
 function lookupArgs(): LoaderFunctionArgs {
   const url = new URL("/api/portal-import/lookup", TEST_ORIGIN)
   return { request: new Request(url), params: {}, context: {} } as unknown as LoaderFunctionArgs
@@ -367,6 +584,19 @@ describe("NMI Portal lookup route", () => {
         counts: { fields: 2, cultivations: 1, fertilizer_applications: 0, measures: 0 },
       },
     })
+    // Counts only, without the name of the farm
+    expect(captured("portal_import_lookup")).toEqual([
+      {
+        source: "offer",
+        result: "found",
+        years: 1,
+        fields: 2,
+        cultivations: 1,
+        fertilizer_applications: 0,
+        measures: 0,
+        advisors: 0,
+      },
+    ])
   })
 
   it("returns a failed lookup without its message", async () => {

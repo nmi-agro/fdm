@@ -595,7 +595,9 @@ export const InvitationSuggestionSchema = z.object({
   type: z.enum(["user", "organization"]).describe("Principal type of the recipient."),
   lookup: z
     .string()
-    .describe("Email or organization name, which regular fdm-app users can look up."),
+    .describe(
+      "Email address of a user, or the slug of an organization, as fdm-core identifies principals. The export suggests users only; they may not have an account yet.",
+    ),
   role: z
     .enum(["owner", "advisor", "researcher"])
     .describe("Suggested role of the recipient on the new FDM farm."),

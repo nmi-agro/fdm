@@ -1,7 +1,7 @@
 ---
 name: fdm-portal-import
 description: Use when working on the fdm-portal-import package — the legacy portal farm import: looking up a legacy farm by email, fetching the export as a sequence of fdm-core calls, validating the steps against the FDM catalogues, running them with runImportSteps, the step and warning schemas, the error codes, or writing fdm-portal-import tests. Covers the data-minimisation rule (legacy farm ids and other unnecessary data never reach fdm-app, except in the helpdesk), the step status model, the single-transaction runner and the mocking pattern of its tests. Not for the fdm-core functions the steps call (see fdm-schema and the fdm-core conventions in AGENTS.md), the import screens in fdm-app (fdm-app-conventions), REST endpoints (fdm-api), or the fdm-rvo field import.
-version: 1.5.0
+version: 1.6.0
 user-invocable: true
 argument-hint: "[explain|add-step|review|test] [target]"
 license: MIT
@@ -22,7 +22,7 @@ The legacy farm belongs to the user's email address. fdm-app only needs what the
 | Any other legacy identifier, internal code, user or account data | No. If an endpoint starts returning one, drop it in this package before fdm-app sees it, and tell the maintainers of the export service. |
 | Email address | Server side only, taken from the signed-in user (`resolveUserEmailAddress`), never typed in by the user. Send it in the JSON POST body, never in a URL: URLs are logged. |
 | ID token (`LEGACY_SERVICE_ID_TOKEN`, or the Cloud Run ID token that `authorized()` gets with `google-auth-library`) | Server side only. Never in client bundles, loader data or logs. |
-| Advisor suggestions (`invitationSuggestions`) | Personal data. Show them only on the import review screen, don't persist them beyond the invitation the user confirms. |
+| Advisor suggestions (`invitationSuggestions`) | Personal data. fdm-app passes only user suggestions on (email and role, `getPortalImportInvitations`), in the `done` event of the import, to offer them in the wizard's invitation step. Don't persist them beyond the invitation the user confirms, and never send them to logs or analytics (counts only). |
 
 Rules that follow:
 

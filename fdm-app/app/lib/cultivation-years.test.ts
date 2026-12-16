@@ -52,4 +52,16 @@ describe("getYearsToFill", () => {
   it(`gives at most ${MAX_YEARS_TO_FILL} years`, () => {
     expect(getYearsToFill(2000, thisYear)).toHaveLength(MAX_YEARS_TO_FILL)
   })
+
+  it("gives every supported year from the first one without a maximum", () => {
+    const first = thisYear - MAX_YEARS_TO_FILL - 1
+    const years = getYearsToFill(first, thisYear, Number.POSITIVE_INFINITY)
+    expect(years[0]).toBe(first)
+    expect(years).toHaveLength(MAX_YEARS_TO_FILL + 2)
+  })
+
+  it("leaves out the years that are not supported without a maximum", () => {
+    // The supported calendar years start in 2020
+    expect(getYearsToFill(1900, thisYear, Number.POSITIVE_INFINITY)[0]).toBe(2020)
+  })
 })
