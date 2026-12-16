@@ -34,9 +34,14 @@ export function HeaderFarmCreate({ b_name_farm }: { b_name_farm: string | undefi
           <BreadcrumbLink>Shapefile uploaden</BreadcrumbLink>
         </BreadcrumbItem>
       ) : null}
-      {currentPath.match(/\/crop-years/) ? (
+      {currentPath.match(/\/import-overview/) ? (
         <BreadcrumbItem>
-          <BreadcrumbLink>Gewassen aanvullen</BreadcrumbLink>
+          <BreadcrumbLink>Overzicht</BreadcrumbLink>
+        </BreadcrumbItem>
+      ) : null}
+      {currentPath.match(/\/import-advisors/) ? (
+        <BreadcrumbItem>
+          <BreadcrumbLink>Adviseurs</BreadcrumbLink>
         </BreadcrumbItem>
       ) : null}
       {currentPath.match(/fields/) ? (

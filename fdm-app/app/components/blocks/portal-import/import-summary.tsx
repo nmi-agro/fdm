@@ -1,19 +1,10 @@
 import { CircleCheck, X } from "lucide-react"
-import { useSyncExternalStore } from "react"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { formatPortalImportCounts } from "~/lib/portal-import-summary"
-import { usePortalImportSummaryStore } from "~/store/portal-import-summary"
-
-const { persist } = usePortalImportSummaryStore
-
-/** Whether the persisted summaries have been read from sessionStorage; never on the server. */
-function useHasHydrated() {
-  return useSyncExternalStore(
-    (onChange) => persist.onFinishHydration(onChange),
-    () => persist.hasHydrated(),
-    () => false,
-  )
-}
+import {
+  usePortalImportStoreHydrated,
+  usePortalImportSummaryStore,
+} from "~/store/portal-import-summary"
 
 /**
  * Tells the user what the NMI Portal import added to the new farm and what it left out, so they
@@ -23,7 +14,7 @@ function useHasHydrated() {
  * @param b_id_farm - ID of the farm whose import to summarize.
  */
 export function PortalImportSummaryAlert({ b_id_farm }: { b_id_farm: string }) {
-  const hasHydrated = useHasHydrated()
+  const hasHydrated = usePortalImportStoreHydrated()
   const summary = usePortalImportSummaryStore((state) => state.summaries[b_id_farm])
   const dismiss = usePortalImportSummaryStore((state) => state.dismiss)
 
