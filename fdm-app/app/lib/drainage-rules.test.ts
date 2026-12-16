@@ -39,14 +39,24 @@ describe("getDrainageRuleMessage", () => {
 describe("periodForUnknownStart", () => {
   const day = (y: number, m: number, d: number) => new Date(y, m - 1, d)
 
-  it("keeps an unknown start for a field without other drainage", () => {
-    expect(periodForUnknownStart([], 2026)).toEqual({
+  it("keeps an unknown start for the first drainage of a field", () => {
+    expect(periodForUnknownStart([], 2026, "conventional")).toEqual({
       b_drainage_start: null,
       b_drainage_end: null,
     })
   })
 
-  it("starts the day after the last earlier drainage ended", () => {
+  it("needs the start date after an earlier drainage", () => {
+    expect(
+      periodForUnknownStart(
+        [{ b_drainage_start: null, b_drainage_end: day(2022, 6, 30) }],
+        2026,
+        "conventional",
+      ),
+    ).toBeNull()
+  })
+
+  it("starts 'no drainage' the day after the last earlier drainage ended", () => {
     expect(
       periodForUnknownStart(
         [
@@ -58,19 +68,28 @@ describe("periodForUnknownStart", () => {
           },
         ],
         2026,
+        "none",
       ),
     ).toEqual({ b_drainage_start: day(2023, 1, 1), b_drainage_end: null })
   })
 
   it("ends the day before a later drainage starts", () => {
     expect(
-      periodForUnknownStart([{ b_drainage_start: day(2027, 4, 1), b_drainage_end: null }], 2026),
+      periodForUnknownStart(
+        [{ b_drainage_start: day(2027, 4, 1), b_drainage_end: null }],
+        2026,
+        "conventional",
+      ),
     ).toEqual({ b_drainage_start: null, b_drainage_end: day(2027, 3, 31) })
   })
 
   it("leaves a drainage present in the year to the overlap check", () => {
     expect(
-      periodForUnknownStart([{ b_drainage_start: day(2020, 1, 1), b_drainage_end: null }], 2026),
+      periodForUnknownStart(
+        [{ b_drainage_start: day(2020, 1, 1), b_drainage_end: null }],
+        2026,
+        "conventional",
+      ),
     ).toEqual({ b_drainage_start: null, b_drainage_end: null })
   })
 })

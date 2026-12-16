@@ -5,6 +5,7 @@ import {
   addDrainageLevel,
   addSubpolderStatus,
   checkPermission,
+  DrainageRuleError,
   fdmSchema,
   getDrainages,
   getDrainagesForFarm,
@@ -59,11 +60,12 @@ import { getSession } from "~/lib/auth.server"
 import { getContextualDate, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { getDrainageOptions } from "~/lib/drainage-options.server"
-import { periodForUnknownStart } from "~/lib/drainage-rules"
+import { periodForUnknownStart, UNKNOWN_START_NOT_FIRST } from "~/lib/drainage-rules"
 import {
   handleActionError,
   handleLoaderError,
   isDrainageFieldConflict,
+  needsDrainageStartDate,
   isToastResponse,
 } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
@@ -466,19 +468,23 @@ function propertiesFor(
 type Transaction = Parameters<Parameters<typeof fdm.transaction>[0]>[0]
 
 /**
- * The period of a new drainage: from the given start, or, when the start is left empty, the gap
- * between the earlier and later drainages of the field around `year` (see
- * `periodForUnknownStart`).
+ * The period of a new drainage: from the given start, or, when the start is left empty, as
+ * `periodForUnknownStart` decides; refused when the field had an earlier drainage.
  */
 async function periodFor(
   tx: Transaction | typeof fdm,
   principal_id: string,
   b_id: string,
+  type: fdmSchema.DrainageType,
   start: string | null,
   year: number,
 ): Promise<{ b_drainage_start: Date | null; b_drainage_end?: Date | null }> {
   if (start !== null) return { b_drainage_start: toDate(start) }
-  return periodForUnknownStart(await getDrainages(tx, principal_id, b_id), year)
+  const period = periodForUnknownStart(await getDrainages(tx, principal_id, b_id), year, type)
+  if (!period) {
+    throw new DrainageRuleError(`${UNKNOWN_START_NOT_FIRST} date; give the start date`)
+  }
+  return period
 }
 
 /** "1 perceel" or "3 percelen". */
@@ -498,9 +504,10 @@ async function saveForFields(
   others: string[],
   save: (tx: Transaction, b_id: string) => Promise<unknown>,
   ownMaySkip = false,
-): Promise<{ ownSaved: boolean; added: number; skipped: number }> {
+): Promise<{ ownSaved: boolean; added: number; skipped: number; needsDate: number }> {
   let ownSaved = false
   let added = 0
+  let needsDate = 0
   await fdm.transaction(async (tx) => {
     for (const field of [b_id, ...others]) {
       try {
@@ -509,10 +516,28 @@ async function saveForFields(
         else added++
       } catch (error) {
         if (!isDrainageFieldConflict(error) || (field === b_id && !ownMaySkip)) throw error
+        if (needsDrainageStartDate(error)) needsDate++
       }
     }
   })
-  return { ownSaved, added, skipped: others.length + 1 - added - (ownSaved ? 1 : 0) }
+  return {
+    ownSaved,
+    added,
+    skipped: others.length + 1 - added - (ownSaved ? 1 : 0),
+    needsDate,
+  }
+}
+
+/** "Overgeslagen: …" for the fields a drainage was not added to, by reason. */
+function skippedMessage(skipped: number, needsDate: number): string {
+  const reasons = []
+  if (skipped > needsDate) {
+    reasons.push(`${fieldsLabel(skipped - needsDate)} met al drainage in deze periode`)
+  }
+  if (needsDate > 0) {
+    reasons.push(`${fieldsLabel(needsDate)} met eerdere drainage, waarvoor de datum nodig is`)
+  }
+  return `Overgeslagen: ${reasons.join(" en ")}.`
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -545,13 +570,20 @@ export async function action({ request, params }: ActionFunctionArgs) {
         const { b_drainage_type, b_drainage_start, ...properties } = values
         // Sent from the fields list: the selected fields, of which this is just the first
         const selection = formText(formData, "scope") === "selection"
-        const { ownSaved, added, skipped } = await saveForFields(
+        const { ownSaved, added, skipped, needsDate } = await saveForFields(
           b_id,
           await otherFieldIds(),
           async (tx, field) =>
             addDrainage(tx, principal_id, field, b_drainage_type, {
               ...propertiesFor(b_drainage_type, properties),
-              ...(await periodFor(tx, principal_id, field, b_drainage_start, year)),
+              ...(await periodFor(
+                tx,
+                principal_id,
+                field,
+                b_drainage_type,
+                b_drainage_start,
+                year,
+              )),
             }),
           selection,
         )
@@ -560,25 +592,21 @@ export async function action({ request, params }: ActionFunctionArgs) {
           if (total === 0) {
             // Nothing saved: the dialog stays open, so another date can be tried
             const warning =
-              skipped === 1
-                ? "Dit perceel heeft in die periode al drainage."
-                : `Alle ${skipped} percelen hebben in die periode al drainage.`
+              skipped > 1
+                ? `Geen drainage toegevoegd. ${skippedMessage(skipped, needsDate)}`
+                : needsDate === 1
+                  ? "Dit perceel had al eerder drainage. Vul in vanaf wanneer deze drainage er ligt."
+                  : "Dit perceel heeft in die periode al drainage."
             return dataWithWarning({ warning }, warning, { status: 400 })
           }
           const saved = `Drainage is toegevoegd aan ${fieldsLabel(total)}.`
           return skipped > 0
-            ? dataWithWarning(
-                { submission },
-                `${saved} Overgeslagen: ${fieldsLabel(skipped)} met al drainage in deze periode.`,
-              )
+            ? dataWithWarning({ submission }, `${saved} ${skippedMessage(skipped, needsDate)}`)
             : dataWithSuccess({ submission }, { message: saved })
         }
         const saved = `Drainage is toegevoegd${added > 0 ? `, ook voor ${fieldsLabel(added)}` : ""}.`
         if (skipped > 0) {
-          return dataWithWarning(
-            { submission },
-            `${saved} Overgeslagen: ${fieldsLabel(skipped)} met al drainage in deze periode.`,
-          )
+          return dataWithWarning({ submission }, `${saved} ${skippedMessage(skipped, needsDate)}`)
         }
         return dataWithSuccess(
           { submission },
@@ -593,7 +621,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           principal_id,
           b_id,
           "none",
-          await periodFor(fdm, principal_id, b_id, null, year),
+          await periodFor(fdm, principal_id, b_id, "none", null, year),
         )
         return dataWithSuccess({ submission }, { message: "Vastgelegd: geen drainage." })
       }

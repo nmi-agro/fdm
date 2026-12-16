@@ -293,10 +293,13 @@ describe("field drainage page, for several fields at once", () => {
     // Every field skipped: nothing is saved and the dialog stays open with the reason
     const none = await submitFor({ ...form, submission: "none" })
     expect(none.status).toBe(400)
-    expect(none.data).toEqual({ warning: "Alle 2 percelen hebben in die periode al drainage." })
+    expect(none.data).toEqual({
+      warning:
+        "Geen drainage toegevoegd. Overgeslagen: 2 percelen met al drainage in deze periode.",
+    })
   })
 
-  it("fits a drainage without a start date after an earlier one that ended", async () => {
+  it("needs the start date after an earlier drainage, except for 'no drainage'", async () => {
     signInAs(user.user)
     const year = user.ids.year
     // The second field only had a drainage years ago
@@ -308,19 +311,28 @@ describe("field drainage page, for several fields at once", () => {
       b_drainage_end: new Date(year - 3, 11, 31),
     })
 
-    const added = await submitFor({
+    const form = {
       intent: "add",
       scope: "selection",
       submission: "gap",
       b_drainage_type: "mole",
       b_drainage_start: "",
       b_ids: second,
+    }
+    // The first field has a drainage in this period; the second one needs the date
+    const refused = await submitFor(form)
+    expect(refused.status).toBe(400)
+    expect(refused.data).toEqual({
+      warning:
+        "Geen drainage toegevoegd. Overgeslagen: 1 perceel met al drainage in deze periode en 1 perceel met eerdere drainage, waarvoor de datum nodig is.",
     })
-    expect(added.status).toBe(200)
-    // The first field has a drainage in this period and is skipped; the second one is not
-    expect(added.data).toEqual({ submission: "gap" })
+    expect(await getDrainages(fdm, user.user.id, second)).toHaveLength(1)
+
+    // "No drainage" starts the day after the earlier drainage ended
+    const none = await submitFor({ ...form, b_drainage_type: "none" })
+    expect(none.status).toBe(200)
     const [newest] = await getDrainages(fdm, user.user.id, second)
-    expect(newest.b_drainage_type).toBe("mole")
+    expect(newest.b_drainage_type).toBe("none")
     expect(newest.b_drainage_start).toEqual(new Date(year - 2, 0, 1))
     expect(newest.b_drainage_end).toBeNull()
   })

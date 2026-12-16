@@ -83,7 +83,7 @@ export function DrainageFormDialog({
     mode === "replace" && drainage
       ? `Vervangt: ${optionLabel(options.types, drainage.b_drainage_type)}, ${describeDrainagePeriod(drainage).toLowerCase()}. De huidige drainage eindigt op de dag voor de nieuwe begint.`
       : forFields
-        ? `${describeFields(forFields)} Een perceel dat in die periode al drainage heeft, wordt overgeslagen.`
+        ? `${describeFields(forFields)} Een perceel dat in die periode al drainage heeft, wordt overgeslagen; laat je de datum leeg, dan ook een perceel dat eerder drainage had.`
         : DESCRIPTIONS[mode]
   return (
     <FetcherDialog

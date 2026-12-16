@@ -62,6 +62,10 @@ const DRAINAGE_RULE_MESSAGES: [part: string, message: string][] = [
   ["already has a level setting on this date", "Op deze datum is al een peil ingesteld."],
   ["already flushed on this date", "Op deze datum is doorspuiten al vastgelegd."],
   [
+    "Only the first drainage of a field can have an unknown start",
+    "Dit perceel had al eerder drainage. Vul in vanaf wanneer deze drainage er ligt.",
+  ],
+  [
     "already has an onderbemaling status on this date",
     "Op deze datum is al een status voor onderbemaling vastgelegd.",
   ],
@@ -80,20 +84,28 @@ export function getDrainageRuleMessage(message: string): string {
   return "Deze wijziging past niet bij de andere gegevens van de drainage."
 }
 
+/** The start of the message for a drainage that needs a start date (see `periodForUnknownStart`). */
+export const UNKNOWN_START_NOT_FIRST =
+  "Only the first drainage of a field can have an unknown start"
+
 /**
- * The period of a drainage that is added without a start date, as seen from `year`: it starts the
- * day after the last earlier drainage of the field ended (since an unknown date when there is
- * none) and ends the day before the next later drainage starts (in use when there is none). An
- * unknown start would otherwise overlap every earlier drainage of the field.
+ * The period of a drainage that is added without a start date, as seen from `year`.
+ *
+ * An unknown start is only possible for the first drainage of a field: a field that had an earlier
+ * drainage needs the date. "No drainage" (`none`) is the exception: without drains, it starts the
+ * day after the earlier drainage ended. When a later drainage exists, the new one ends the day
+ * before it starts.
  *
  * @param drainages - The drainages of the field.
  * @param year - The calendar year the drainage is added for.
- * @returns The start and end to save.
+ * @param type - The type of the new drainage.
+ * @returns The start and end to save, or `null` when the start date is needed.
  */
 export function periodForUnknownStart(
   drainages: { b_drainage_start: Date | null; b_drainage_end: Date | null }[],
   year: number,
-): { b_drainage_start: Date | null; b_drainage_end: Date | null } {
+  type: string,
+): { b_drainage_start: Date | null; b_drainage_end: Date | null } | null {
   const yearStart = new Date(year, 0, 1)
   const nextYearStart = new Date(year + 1, 0, 1)
   let start: Date | null = null
@@ -108,5 +120,6 @@ export function periodForUnknownStart(
       if (!end || dayBefore < end) end = dayBefore
     }
   }
+  if (start && type !== "none") return null
   return { b_drainage_start: start, b_drainage_end: end }
 }
