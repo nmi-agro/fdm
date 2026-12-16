@@ -355,7 +355,7 @@ export function isMeasureOverlapError(error: unknown): boolean {
  * @returns A 400 response with `errors` per form field, or `undefined` for any other error.
  */
 export function getDuplicateCultivationResponse(error: unknown) {
-  if (!matchesErrorMessage(error, /^Cultivation already exists$/)) return undefined
+  if (!matchesErrorMessage(error, /Cultivation already exists/)) return undefined
   return data(
     {
       errors: {
