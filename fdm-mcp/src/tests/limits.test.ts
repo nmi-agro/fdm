@@ -1,6 +1,7 @@
 /**
- * Tests for rate limits and the audit context: MCP calls share the per-key buckets of the REST
- * API, and changes are recorded with audit channel `mcp`.
+ * Tests for rate limits, the audit context and the key scope: MCP calls share the per-key buckets
+ * of the REST API, changes are recorded with audit channel `mcp`, and a read-only key can still
+ * call read tools.
  */
 import { getAuditContext } from "@nmi-agro/fdm-core"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -120,7 +121,68 @@ describe("audit context", () => {
     const client = await connect(app)
     const result = await client.callTool({ name: "get_farm", arguments: { b_id_farm: "farm-1" } })
     expect(result.isError).toBeFalsy()
-    expect(audit).toEqual({ channel: "mcp", credential_id: "key-1" })
+    expect(audit).toEqual({
+      channel: "mcp",
+      credential_id: "key-1",
+      scope: { write: true, farm_ids: null, farm_group_ids: null, organization_ids: null },
+    })
+    await client.close()
+  })
+})
+
+describe("key scope", () => {
+  function readOnlyAuth() {
+    return {
+      api: {
+        verifyApiKey: vi.fn().mockResolvedValue({
+          valid: true,
+          error: null,
+          key: {
+            id: "key-1",
+            referenceId: "user-1",
+            name: "Assistant",
+            permissions: { actions: ["read"] },
+          },
+        }),
+      },
+    } as any
+  }
+
+  it("lets a read-only key call read tools, although every MCP message is a POST", async () => {
+    const getFarm = vi.fn().mockResolvedValue(farm)
+    const { app } = makeApp({ getFarm }, { auth: readOnlyAuth() })
+    const client = await connect(app)
+    const result = await client.callTool({ name: "get_farm", arguments: { b_id_farm: "farm-1" } })
+    expect(result.isError).toBeFalsy()
+    expect(getFarm).toHaveBeenCalled()
+    await client.close()
+  })
+
+  it("passes the key scope to fdm-core, which denies the write", async () => {
+    let scope: unknown
+    const updateFarm = vi.fn().mockImplementation(async () => {
+      scope = getAuditContext().scope
+      throw new Error("Exception for updateFarm", {
+        cause: new Error("Principal does not have permission to perform this action"),
+      })
+    })
+    const { app } = makeApp(
+      { getFarm: vi.fn().mockResolvedValue(farm), updateFarm },
+      { auth: readOnlyAuth() },
+    )
+    const client = await connect(app)
+    const result = await client.callTool({
+      name: "update_farm",
+      arguments: { b_id_farm: "farm-1", b_name_farm: "Nieuw" },
+    })
+    expect(result.isError).toBe(true)
+    expect(scope).toEqual({
+      write: false,
+      farm_ids: null,
+      farm_group_ids: null,
+      organization_ids: null,
+    })
+    expect(JSON.stringify(result.content)).toContain("permission")
     await client.close()
   })
 })

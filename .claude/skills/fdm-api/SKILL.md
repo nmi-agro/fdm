@@ -1,7 +1,7 @@
 ---
 name: fdm-api
 description: Use when working on the FDM REST API in the fdm-api package — adding or changing endpoints, writing Zod/OpenAPI route definitions, wiring route handlers to fdm-core services, shaping request and response payloads, handling API errors, pagination, timeframes, authentication by API key, rate limiting, or writing fdm-api tests. Covers the Hono + @hono/zod-openapi structure, the injectable services pattern, RFC 9457 problem details, and the API's serialization and delete conventions. Not for the fdm-core data model or schema (see the fdm-schema skill), fdm-app UI routes and loaders (see fdm-app-conventions), or agronomic calculation logic in fdm-calculator.
-version: 1.2.1
+version: 1.3.0
 user-invocable: true
 argument-hint: "[explain|add-endpoint|add-resource|review|test] [target]"
 license: MIT
@@ -170,7 +170,7 @@ throw new ApiError(404, "not-found", `Farm '${b_id_farm}' not found.`)
 
 The slug must be one of the keys in `TITLES` in `error.ts` (`validation-failed`, `unauthorized`, `forbidden`, `not-found`, `conflict`, `payload-too-large`, `unsupported-media-type`, `unprocessable-entity`, `rate-limit-exceeded`, `service-unavailable`, `internal-error`, …). Adding a new slug means adding its title there.
 
-`createErrorHandler` maps everything else through `classifyError`: invalid JSON to 400, `fdm-core` permission failures to 403 (detected through the error's `cause` chain), and anything unrecognised to 500 with a generated `error_id` reported to Sentry. Because permission denials are translated centrally, operations and handlers do not catch them. Other services that run operations use `classifyError` too, so their errors match the REST API. It maps a Zod validation error to 400 `validation-failed`, like the REST validation hook.
+`createErrorHandler` maps everything else through `classifyError`: invalid JSON to 400, `fdm-core` permission failures to 403 `forbidden` (detected through the error's `cause` chain, whether the user's role or the API key scope denied it), and anything unrecognised to 500 with a generated `error_id` reported to Sentry. Because permission denials are translated centrally, operations and handlers do not catch them. Other services that run operations use `classifyError` too, so their errors match the REST API. It maps a Zod validation error to 400 `validation-failed`, like the REST validation hook.
 
 Never build an error response by hand with `c.json({ error: ... })`, and never let a raw `fdm-core` error message reach the client.
 
@@ -182,7 +182,9 @@ Authorization itself is not reimplemented here: the core functions enforce it fr
 
 Guards enforce a 5 MB body limit, `application/json` on writes, and a 10,000-coordinate ceiling on GeoJSON geometry via `assertGeoJsonCoordinates`. Rate limiting is applied per route through `rateLimitMiddleware(fdm, tier)`, where the tier is `"write"` for `POST`/`PATCH`/`PUT`/`DELETE` and `"general"` otherwise (`"calc"` for calculations, `"nmi"` for NMI-backed endpoints). The middleware counts through `consumeRateLimit(fdm, apiKeyId, bucket)`, which other services call directly so they share the same per-key limits. It only counts and reports: a caller must check `allowed` and refuse the request (429 or an error result, with `resetIn` seconds to wait) before calling `run`.
 
-`createApiKeyAuth(auth, skipPaths, options)` records the audit channel (`"api"` by default) on the principal and in `withAuditContext`. `options.wwwAuthenticate` adds a `WWW-Authenticate` challenge to 401 responses for services that need one.
+`createApiKeyAuth(fdm, auth, skipPaths, options)` records the audit channel (`"api"` by default) on the principal and in `withAuditContext`. `options.wwwAuthenticate` adds a `WWW-Authenticate` challenge to 401 responses for services that need one.
+
+API keys have a scope (read, or read and write; all farms, or a list of farms, farm groups or organizations), stored in the key's better-auth `permissions` (`parseApiKeyScope`, `buildApiKeyPermissions`). Once per request the middleware resolves it with `resolveApiKeyScope` to a `CredentialScope` (`{ write, farm_ids, farm_group_ids, organization_ids }`, each list `null` for a key without restrictions) and puts that on `principal.scope` and in the audit context. fdm-core enforces it in `checkPermission`, `listResources` and its organization checks, so operations need no scope logic. The middleware answers `403 forbidden` to non-`GET` requests from keys without `write` (`options.enforceMethodScope`, off for MCP), and an operation may check `principal.scope` before costly side effects, as `createFarm` does before counting the daily farm quota.
 
 **Usage limits** (`src/limits.ts`, `USAGE_LIMITS`) apply to the API and the MCP server, not to the web app:
 

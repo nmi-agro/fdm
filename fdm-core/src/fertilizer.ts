@@ -14,7 +14,7 @@ import type {
   FertilizerParameterDescription,
 } from "./fertilizer.types"
 import type { Timeframe } from "./timeframe"
-import { checkPermission } from "./authorization"
+import { checkPermission, getScopeFarmFilter } from "./authorization"
 import { getEnabledFertilizerCatalogues } from "./catalogues"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
@@ -107,6 +107,7 @@ export async function getFertilizersFromCatalogues(
             inArray(authZSchema.role.principal_id, principal_ids),
             isNotNull(authNSchema.member.userId),
           ),
+          getScopeFarmFilter(schema.fertilizerCatalogueEnabling.b_id_farm),
         ),
       )
     const authorizedSources = new Set(authorizedRows.map((r: { p_source: string }) => r.p_source))

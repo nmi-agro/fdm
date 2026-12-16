@@ -223,9 +223,11 @@ export function createFdmMcp(
   // its body is read and buffered.
   app.use(
     MCP_PATH,
-    createApiKeyAuth(auth, [], {
+    createApiKeyAuth(fdm, auth, [], {
       channel: "mcp",
       wwwAuthenticate: `Bearer realm="${config.appName}"`,
+      // Every MCP message is a POST, also for read tools; fdm-core enforces the key scope per tool
+      enforceMethodScope: false,
     }),
   )
   app.use(

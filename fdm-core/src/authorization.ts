@@ -1,8 +1,19 @@
-import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
+import {
+  and,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  type SQL,
+  type SQLWrapper,
+  sql,
+} from "drizzle-orm"
 import { AsyncLocalStorage } from "node:async_hooks"
 import type {
   Action,
   AuditContext,
+  CredentialScope,
   Permission,
   PrincipalId,
   PrincipalWithRoles,
@@ -320,16 +331,21 @@ export async function checkPermission(
   strict = true,
 ) {
   const start = performance.now()
-  const { channel, credential_id } = getAuditContext()
+  const { channel, credential_id, scope } = getAuditContext()
   try {
-    const permission = await getPermission(fdm, resource, action, resource_id, principal_id)
+    let permission = await getPermission(fdm, resource, action, resource_id, principal_id)
+
+    // An API key may only do what both its owner's roles and its own scope allow
+    const deniedByScope =
+      permission !== null && scope !== undefined && !isInScope(scope, action, permission.chain)
+    if (deniedByScope) permission = null
 
     const granting_resource = permission?.granting_resource ?? ""
     const granting_resource_id = permission?.granting_resource_id ?? ""
 
     // Store check in audit
     if (strict) {
-      await fdm.insert(authZSchema.audit).values({
+      const entry: authZSchema.auditTypeInsert = {
         audit_id: createId(),
         audit_origin: origin,
         audit_channel: channel,
@@ -345,8 +361,14 @@ export async function checkPermission(
         granting_resource_id: granting_resource_id,
         action: action,
         allowed: !!permission,
+        denied_by: deniedByScope ? "scope" : null,
         duration: Math.round(performance.now() - start),
-      })
+      }
+      if (deniedByScope) {
+        await writeScopeDenial(fdm, entry)
+      } else {
+        await fdm.insert(authZSchema.audit).values(entry)
+      }
 
       if (!permission) {
         throw new Error("Permission denied")
@@ -423,8 +445,8 @@ export async function writeAuditEntry(
  * @param action - The action the principal intends to perform.
  * @param resource_id - The unique identifier of the specific resource.
  * @param principal_id - The principal identifier(s); supports a single ID or an array.
- * @returns `granting_resource` is the resource type, `granting_resource_id` is the id of the specific granting resource.
- * `null` is returned if the principal does not have the permission.
+ * @returns `granting_resource` is the resource type, `granting_resource_id` is the id of the specific granting resource,
+ * `chain` the resource chain of the resource. `null` is returned if the principal does not have the permission.
  */
 async function getPermission(
   fdm: FdmType,
@@ -436,6 +458,7 @@ async function getPermission(
   granting_resource: string
   granting_resource_id: string
   matched_principal_id: string
+  chain: ResourceChain
 } | null> {
   let isAllowed = false
   let granting_resource = ""
@@ -489,7 +512,31 @@ async function getPermission(
     }
   })
 
-  return isAllowed ? { granting_resource, granting_resource_id, matched_principal_id } : null
+  return isAllowed ? { granting_resource, granting_resource_id, matched_principal_id, chain } : null
+}
+
+/**
+ * Whether the scope of an API key allows an action on a resource: a key without `write` may only
+ * read and list, and a restricted key only reaches resources on its farms and its farm groups.
+ */
+function isInScope(scope: CredentialScope, action: Action, chain: ResourceChain): boolean {
+  if (!scope.write && action !== "read" && action !== "list") return false
+  return chain.some((bead) => {
+    const ids = getScopeIds(scope, bead.resource)
+    return ids === null || ids.includes(bead.resource_id)
+  })
+}
+
+/**
+ * The IDs of a resource type that a key scope reaches: `null` when it reaches all of them, and an
+ * empty array for a type a restricted key never reaches directly.
+ */
+function getScopeIds(scope: CredentialScope, resource: Resource): string[] | null {
+  if (scope.farm_ids === null) return null
+  if (resource === "farm") return scope.farm_ids
+  if (resource === "farm_group") return scope.farm_group_ids ?? []
+  if (resource === "organization") return scope.organization_ids ?? []
+  return []
 }
 
 /**
@@ -902,6 +949,12 @@ export async function listResources(
         throw new Error("Invalid action")
       }
 
+      // A list never fails on the scope of an API key; it only returns what is in scope
+      const { scope } = getAuditContext()
+      if (scope && !scope.write && action !== "read" && action !== "list") return []
+      const scopeIds = scope ? getScopeIds(scope, resource) : null
+      if (scopeIds !== null && scopeIds.length === 0) return []
+
       return await tx
         .selectDistinct({
           resource_id: authZSchema.role.resource_id,
@@ -923,6 +976,7 @@ export async function listResources(
             ),
             inArray(authZSchema.role.role, roles),
             isNull(authZSchema.role.deleted),
+            scopeIds ? inArray(authZSchema.role.resource_id, scopeIds) : undefined,
           ),
         )
     })
@@ -1488,4 +1542,222 @@ export function withAuditContext<T>(context: AuditContext, fn: () => T | Promise
  */
 export function getAuditContext(): AuditContext {
   return auditStorage.getStore() ?? { channel: "app" }
+}
+
+/**
+ * Returns the condition that keeps only farms within the scope of the API key making the request,
+ * for queries that authorize farm access in SQL instead of with {@link checkPermission}.
+ *
+ * @param b_id_farm - The column that holds the farm id.
+ * @returns The condition, or `undefined` when no key scope restricts the farms.
+ */
+export function getScopeFarmFilter(b_id_farm: SQLWrapper): SQL | undefined {
+  const { scope } = getAuditContext()
+  if (!scope?.farm_ids) return undefined
+  return scope.farm_ids.length > 0 ? inArray(b_id_farm, scope.farm_ids) : sql`false`
+}
+
+/**
+ * Keeps only the IDs of a resource type that the API key making the request reaches, for list
+ * functions that do not authorize through {@link listResources}. Without a key scope, or for a key
+ * that reaches everything, all IDs are kept.
+ *
+ * @param resource - The resource type of the IDs: `farm`, `farm_group` or `organization`. A
+ *   restricted key reaches no other type directly.
+ * @param ids - The IDs to narrow.
+ * @returns The IDs within the scope, in their original order.
+ */
+export function narrowToScope(resource: Resource, ids: string[]): string[] {
+  const { scope } = getAuditContext()
+  const scopeIds = scope ? getScopeIds(scope, resource) : null
+  return scopeIds === null ? ids : ids.filter((id) => scopeIds.includes(id))
+}
+
+/**
+ * Adds a farm group created during the request to the scope of the API key making it, so the
+ * request can go on to use the new group. Call it only after checking that the scope reaches the
+ * organization of the group: its groups are then in scope anyway, from the next request on.
+ *
+ * @param b_id_group - The new farm group.
+ * @internal
+ */
+export function addFarmGroupToScope(b_id_group: string): void {
+  const { scope } = getAuditContext()
+  if (scope?.farm_group_ids && !scope.farm_group_ids.includes(b_id_group)) {
+    scope.farm_group_ids.push(b_id_group)
+  }
+}
+
+/**
+ * Throws when the scope of the API key making the request does not reach an organization: a key
+ * restricted to farms or farm groups never does, a key restricted to organizations only reaches
+ * those, and a change also needs a key with `write`. Check the principal's own membership first:
+ * a refusal here is recorded in the audit log as a denial by the scope (see
+ * {@link recordScopeDenial}).
+ *
+ * @param fdm - The FDM instance or transaction, used to record a refusal.
+ * @param organization_id - The organization.
+ * @param principal_id - The principal making the request.
+ * @param access - Whether the operation only reads (`"read"`) or changes data (`"write"`).
+ * @param origin - The function that checks, for the audit log.
+ * @throws {Error} "Principal does not have permission to perform this action" when the scope
+ *   does not reach the organization.
+ */
+export async function assertScopeReachesOrganization(
+  fdm: FdmType,
+  organization_id: string,
+  principal_id: string,
+  access: "read" | "write",
+  origin: string,
+): Promise<void> {
+  const { scope } = getAuditContext()
+  if (!scope) return
+  const reaches =
+    (access === "read" || scope.write) &&
+    narrowToScope("organization", [organization_id]).length > 0
+  if (!reaches) {
+    await recordScopeDenial(fdm, {
+      origin,
+      principal_id,
+      target_resource: "organization",
+      target_resource_id: organization_id,
+      action: access,
+    })
+    throw new Error("Principal does not have permission to perform this action")
+  }
+}
+
+/**
+ * Throws when the scope of the API key making the request does not allow an operation that is
+ * not authorized with {@link checkPermission} and not tied to one organization: creating a farm or
+ * using invitations. Such an operation needs a key that reaches all farms, and a key with `write`
+ * when it changes anything. Check the principal's own rights separately; a refusal here is
+ * recorded in the audit log as a denial by the scope (see {@link recordScopeDenial}).
+ *
+ * @param fdm - The FDM instance or transaction, used to record a refusal.
+ * @param resource - The type of resource the operation is about, such as `farm` or `invitation`.
+ * @param resource_id - The resource, or an empty string when there is none yet or several.
+ * @param principal_id - The principal making the request.
+ * @param access - Whether the operation only reads (`"read"`) or changes data (`"write"`).
+ * @param origin - The function that checks, for the audit log.
+ * @throws {Error} "Principal does not have permission to perform this action" when the scope
+ *   does not allow the operation.
+ */
+export async function assertScopeReachesAll(
+  fdm: FdmType,
+  resource: string,
+  resource_id: string,
+  principal_id: string,
+  access: "read" | "write",
+  origin: string,
+): Promise<void> {
+  const { scope } = getAuditContext()
+  if (!scope) return
+  if (scope.farm_ids !== null || (access === "write" && !scope.write)) {
+    await recordScopeDenial(fdm, {
+      origin,
+      principal_id,
+      target_resource: resource,
+      target_resource_id: resource_id,
+      action: access,
+    })
+    throw new Error("Principal does not have permission to perform this action")
+  }
+}
+
+/** A refusal by the scope of an API key, for {@link recordScopeDenial}. */
+export interface ScopeDenial {
+  /** The function or component that refused, such as `addFarm` or the API's method check. */
+  origin: string
+  /** The owner of the API key. */
+  principal_id: string
+  /** The type of resource the refused request was about, or `request` when it is not known. */
+  target_resource: string
+  /** The resource, or what identifies the request when there is no single resource. */
+  target_resource_id: string
+  /** The refused action, such as `read` or `write`. */
+  action: string
+}
+
+/** The denials by a key scope that wait to be written after the request, see {@link withScopeDenialAudit}. */
+const pendingScopeDenials = new AsyncLocalStorage<authZSchema.auditTypeInsert[]>()
+
+/**
+ * Records in the audit log that the scope of an API key, not the roles of its owner, refused a
+ * request: an entry with `allowed: false` and `denied_by: "scope"`, with the channel and
+ * credential of the current audit context. Every refusal by a key scope is recorded this way, so
+ * operators can count them apart from denials by a role.
+ *
+ * Within {@link withScopeDenialAudit} the entry is written when the request ends, so it is kept
+ * even when the refusal rolls back a transaction, and a failed write is reported instead of
+ * failing the request. Otherwise it is written right away with `fdm`, and a failed write throws,
+ * as a failed audit write in {@link checkPermission} does: the request is refused either way.
+ *
+ * @param fdm - The FDM instance or transaction.
+ * @param denial - What was refused.
+ */
+export async function recordScopeDenial(fdm: FdmType, denial: ScopeDenial): Promise<void> {
+  const { channel, credential_id } = getAuditContext()
+  await writeScopeDenial(fdm, {
+    audit_id: createId(),
+    audit_origin: denial.origin,
+    audit_channel: channel,
+    credential_id: credential_id ?? null,
+    principal_id: denial.principal_id || "unknown",
+    target_resource: denial.target_resource,
+    target_resource_id: denial.target_resource_id,
+    granting_resource: "",
+    granting_resource_id: "",
+    action: denial.action,
+    allowed: false,
+    denied_by: "scope",
+    duration: 0,
+  })
+}
+
+/** Writes an audit entry of a denial by a key scope, or keeps it for the end of the request. */
+async function writeScopeDenial(fdm: FdmType, entry: authZSchema.auditTypeInsert): Promise<void> {
+  const row = { ...entry, audit_timestamp: entry.audit_timestamp ?? new Date() }
+  const pending = pendingScopeDenials.getStore()
+  if (pending) {
+    pending.push(row)
+  } else {
+    await fdm.insert(authZSchema.audit).values(row)
+  }
+}
+
+/**
+ * Runs a request made with an API key so that every refusal by its scope reaches the audit log.
+ * A refusal usually aborts the transaction it happens in, which would also roll back its audit
+ * entry; within this function the entries are kept and written with `fdm` after `fn` ends,
+ * whether it succeeds or fails.
+ *
+ * Writing these entries is best effort: the request has already been answered, and may have
+ * committed changes, so a failed write is passed to `onAuditError` instead of failing the
+ * request. What `fn` returns or throws is kept as it is.
+ *
+ * @param fdm - The FDM instance, not a transaction.
+ * @param fn - The request.
+ * @param onAuditError - Reports a failed write of the entries, such as to error monitoring.
+ *   Defaults to `console.error`.
+ * @returns What `fn` returns.
+ */
+export async function withScopeDenialAudit<T>(
+  fdm: FdmType,
+  fn: () => Promise<T>,
+  onAuditError: (err: unknown) => void = (err) =>
+    console.error("Failed to write the audit entries of denials by an API key scope", err),
+): Promise<T> {
+  const pending: authZSchema.auditTypeInsert[] = []
+  try {
+    return await pendingScopeDenials.run(pending, fn)
+  } finally {
+    if (pending.length > 0) {
+      try {
+        await fdm.insert(authZSchema.audit).values(pending)
+      } catch (err) {
+        onAuditError(err)
+      }
+    }
+  }
 }

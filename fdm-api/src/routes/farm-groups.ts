@@ -15,6 +15,7 @@ import {
   FarmGroupSchema,
   type FarmGroupServices,
   getFarmGroup,
+  listAllFarmGroups,
   listFarmGroups,
   OrganizationParamsSchema,
   RemoveFarmFromGroupQuerySchema,
@@ -46,12 +47,32 @@ const listFarmGroupsRoute = createRoute({
   tags: ["Farm Groups"],
   summary: "List farm groups of an organization",
   description:
-    "Returns the farm groups of an organization, ordered by name. The API key's owner must be a member of the organization.",
+    "Returns the farm groups of an organization, ordered by name. The API key's owner must be a member of the organization. A key restricted to a selection of farms, farm groups or organizations gets only the farm groups within its scope.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   request: {
     params: OrganizationParamsSchema,
     query: PaginationQuerySchema,
   },
+  responses: {
+    200: {
+      description: "A paginated list of farm groups.",
+      content: { "application/json": { schema: paginatedSchema(FarmGroupSchema) } },
+    },
+    ...commonErrorResponses,
+  },
+})
+
+const listAllFarmGroupsRoute = createRoute({
+  operationId: listAllFarmGroups.name,
+  method: "get",
+  path: "/farm-groups",
+  tags: ["Farm Groups"],
+  summary: "List all farm groups",
+  description:
+    "Returns the farm groups of all organizations the API key's owner is a member of, ordered by name. A key restricted to a selection of farms, farm groups or organizations gets only the farm groups within its scope.",
+  security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
+  "x-badges": [{ name: "New", color: "#16a34a" }],
+  request: { query: PaginationQuerySchema },
   responses: {
     200: {
       description: "A paginated list of farm groups.",
@@ -110,7 +131,8 @@ const updateFarmGroupRoute = createRoute({
   path: "/farm-groups/{b_id_group}",
   tags: ["Farm Groups"],
   summary: "Rename a farm group",
-  description: "Renames a farm group.",
+  description:
+    "Renames a farm group. A key restricted to a selection of farms, farm groups or organizations must reach the organization of the group.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   request: {
     params: FarmGroupParamsSchema,
@@ -135,7 +157,7 @@ const deleteFarmGroupRoute = createRoute({
   tags: ["Farm Groups"],
   summary: "Delete a farm group",
   description:
-    "Permanently deletes a farm group and its membership history. The farms themselves are not affected.",
+    "Permanently deletes a farm group and its membership history. The farms themselves are not affected. A key restricted to a selection of farms, farm groups or organizations must reach the organization of the group.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   request: { params: FarmGroupParamsSchema },
   responses: {
@@ -195,7 +217,7 @@ const updateGroupMembershipRoute = createRoute({
   tags: ["Farm Groups"],
   summary: "Change the dates of a membership period",
   description:
-    "Changes the join date and/or the end date of an existing period in which a farm is part of the group. The period is identified by the b_group_joined in the path, which is its current join date. A b_group_joined in the body updates the join date to that new date; a b_group_leaved in the body updates the end date (null removes it). The dates are chosen by the caller, not the moment of the request. A period may not overlap another period of the same farm in the group.",
+    "Changes the join date and/or the end date of an existing period in which a farm is part of the group. The period is identified by the b_group_joined in the path, which is its current join date. A b_group_joined in the body updates the join date to that new date; a b_group_leaved in the body updates the end date (null removes it). The dates are chosen by the caller, not the moment of the request. A period may not overlap another period of the same farm in the group. A change that makes the farm part of the group from now on, such as removing the end date of a past period, needs what adding the farm needs: the farm must still belong to the organization of the group, and the API key must reach it.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   request: {
     params: UpdateGroupMembershipParamsSchema,
@@ -261,6 +283,13 @@ export function registerFarmGroupRoutes(
     // @ts-expect-error: @hono/zod-openapi type inference is broken with TypeScript 6 + Zod v4
     const { limit, offset } = c.req.valid("query") as z.infer<typeof PaginationQuerySchema>
     const groups = await listFarmGroups.run(operationContext(c, fdm, services), params)
+    return c.json(paginatedResponse(groups, limit, offset), 200)
+  }
+
+  const listAllFarmGroupsHandler: RouteHandler<typeof listAllFarmGroupsRoute> = async (c) => {
+    // @ts-expect-error: @hono/zod-openapi type inference is broken with TypeScript 6 + Zod v4
+    const { limit, offset } = c.req.valid("query") as z.infer<typeof PaginationQuerySchema>
+    const groups = await listAllFarmGroups.run(operationContext(c, fdm, services), {})
     return c.json(paginatedResponse(groups, limit, offset), 200)
   }
 
@@ -347,6 +376,7 @@ export function registerFarmGroupRoutes(
     return c.newResponse(null, 204)
   }
 
+  app.openapi(listAllFarmGroupsRoute, listAllFarmGroupsHandler)
   app.openapi(listFarmGroupsRoute, listFarmGroupsHandler)
   app.openapi(createFarmGroupRoute, createFarmGroupHandler)
   app.openapi(getFarmGroupRoute, getFarmGroupHandler)

@@ -3,6 +3,7 @@ import type { PrincipalId, PrincipalWithRoles, Role } from "./authorization.type
 import type { FdmType } from "./fdm.types"
 import type { Principal } from "./principal.types"
 import {
+  assertScopeReachesAll,
   checkPermission,
   getRolesOfPrincipalForResource,
   getRolesOfPrincipalForResources,
@@ -52,6 +53,9 @@ export async function addFarm(
   b_postalcode_farm: schema.farmsTypeInsert["b_postalcode_farm"],
 ): Promise<schema.farmsTypeInsert["b_id_farm"]> {
   try {
+    // A new farm is outside the scope of an API key restricted to some farms
+    await assertScopeReachesAll(fdm, "farm", "", principal_id, "write", "addFarm")
+
     return await fdm.transaction(async (tx) => {
       // Generate an ID for the farm
       const b_id_farm = createId()
@@ -565,7 +569,7 @@ export async function revokeOrganizationFromFarm(
     return await fdm.transaction(async (tx) => {
       // Serializes changes to the owners, so two revocations cannot both leave the farm ownerless
       await lockFarm(tx, b_id_farm)
-      await assertOrganizationMember(tx, principal_id, organization_id, ["owner", "admin"])
+      await assertOrganizationMember(tx, principal_id, organization_id, ["owner", "admin"], "write")
       await revokePrincipal(tx, "farm", b_id_farm, organization_id)
 
       const owners = await listPrincipalsForResource(tx, "farm", b_id_farm)

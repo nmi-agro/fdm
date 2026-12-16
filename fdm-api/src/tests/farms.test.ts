@@ -265,6 +265,27 @@ describe("POST /farms", () => {
     validKey()
   })
 
+  it.each([
+    ["read-only", { actions: ["read"] }],
+    ["farm-restricted", { actions: ["read", "write"], farm: ["farm-1"] }],
+  ])("returns 403 before counting the farm quota for a %s key", async (_, permissions) => {
+    mockAuth.api.verifyApiKey.mockResolvedValue({
+      valid: true,
+      error: null,
+      key: { id: "key-1", referenceId: "user-1", name: "Scoped", permissions },
+    })
+    const addFarm = vi.fn()
+    const app = makeApp({ addFarm })
+    const res = await app.request("/farms", {
+      method: "POST",
+      headers: { "x-api-key": "valid", "content-type": "application/json" },
+      body: JSON.stringify({ b_name_farm: "New Farm" }),
+    })
+    expect(res.status).toBe(403)
+    expect((await res.json()).type).toBe(`${config.appUrl}/problems/forbidden`)
+    expect(addFarm).not.toHaveBeenCalled()
+  })
+
   it("returns 201 with the created farm", async () => {
     const newFarm = {
       b_id_farm: "farm-new",

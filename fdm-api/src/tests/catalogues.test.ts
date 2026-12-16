@@ -287,6 +287,7 @@ describe("Catalogues - text search in the list items operation", () => {
     keyName: null,
     channel: "mcp" as const,
     effectivePrincipalId: "user-1",
+    scope: { write: false, farm_ids: null, farm_group_ids: null, organization_ids: null },
   }
   const items = [
     { b_lu_catalogue: "nl_233", b_lu_name: "Wintertarwe", b_lu_name_en: "Winter wheat" },

@@ -25,6 +25,7 @@ import { registerIndicatorRoutes } from "./routes/indicators"
 import { registerInvitationRoutes } from "./routes/invitations"
 import { registerMeasureRoutes } from "./routes/measures"
 import { registerOrganicCertificationRoutes } from "./routes/organic-certifications"
+import { registerOrganizationRoutes } from "./routes/organizations"
 import { registerReportRoutes } from "./routes/reports"
 import { registerSoilAnalysisRoutes } from "./routes/soil-analyses"
 import { registerSoilAnalysisImportRoutes } from "./routes/soil-analysis-import"
@@ -105,7 +106,7 @@ export function buildApp(
   app.use("*", createPathExistenceGuard(appUrl))
   app.use(
     "*",
-    createApiKeyAuth(auth, [
+    createApiKeyAuth(fdm, auth, [
       `${pathPrefix}/docs`,
       `${pathPrefix}/openapi.json`,
       `${pathPrefix}/health`,
@@ -119,6 +120,7 @@ export function buildApp(
   app.get("/health", (c) => c.json({ status: "ok" }))
 
   registerFarmRoutes(app, fdm, services)
+  registerOrganizationRoutes(app, fdm, services)
   registerFarmGroupRoutes(app, fdm, services)
   registerFieldRoutes(app, fdm, services)
   registerCalculationRoutes(app, fdm, services)
@@ -200,6 +202,19 @@ Or as a Bearer token:
 Authorization: Bearer fdm_your_api_key
 \`\`\`
 
+### Key scopes
+
+A key acts on behalf of the user who created it, within its scope. The user chooses the scope when creating the key and can change it later in the app; a change applies from the next request.
+
+| Scope | Choices |
+|-------|---------|
+| **Actions** | Read only (only \`GET\` requests), or read and write (including sharing farms) |
+| **Farms** | All farms of the user, or a selection: a list of farms, the farms in a list of farm groups, or the farms of a list of organizations. A key reaches the fields, cultivations, harvests, applications, soil analyses and calculations of its farms. |
+
+Farm groups and organizations are looked up on every request: a farm that joins a group, or is shared with an organization, is in scope from the next request. A key never grants more than its user has: it works with the user's own role on each farm, and if the user loses access to a farm or leaves an organization, the key loses it too. A key restricted to organizations also reaches those organizations themselves: their farm groups and aggregations. A key restricted to farm groups also reaches those groups, but not the rest of their organization. Restricted keys cannot create farms, use invitations or manage the members of an organization.
+
+A request outside the scope returns \`403\` with problem type \`forbidden\`, the same as a resource the user cannot access or that does not exist. List endpoints return only what is in scope.
+
 ## Date format
 
 All date fields use **YYYY-MM-DD** (e.g. \`2024-03-15\`). Time-of-day and timezone are not required.
@@ -278,7 +293,7 @@ All errors follow [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9
       {
         name: "Organizations",
         description:
-          "Balances, indicators and measures of all farms of an organization, in total and per farm",
+          "The organizations of the user, and the balances, indicators and measures of all farms of an organization, in total and per farm",
       },
       {
         name: "Farm Groups",

@@ -2,7 +2,7 @@ import { and, count, eq, gt, inArray, or } from "drizzle-orm"
 import isEmail from "validator/lib/isEmail.js"
 import type { Resource, Role } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
-import { grantRole, listPrincipalsForResource } from "./authorization"
+import { assertScopeReachesAll, grantRole, listPrincipalsForResource } from "./authorization"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
@@ -223,6 +223,16 @@ export async function acceptInvitation(
   user_id: string,
 ): Promise<void> {
   try {
+    // Invitations are about resources outside the scope of an API key restricted to some farms
+    await assertScopeReachesAll(
+      fdm,
+      "invitation",
+      invitation_id,
+      user_id,
+      "write",
+      "acceptInvitation",
+    )
+
     return await fdm.transaction(async (tx) => {
       // Atomically claim the invitation: only succeeds if still pending and not expired
       const claimed = await tx
@@ -362,6 +372,15 @@ export async function declineInvitation(
   user_id: string,
 ): Promise<void> {
   try {
+    await assertScopeReachesAll(
+      fdm,
+      "invitation",
+      invitation_id,
+      user_id,
+      "write",
+      "declineInvitation",
+    )
+
     return await fdm.transaction(async (tx) => {
       const invitations = await tx
         .select()
@@ -464,6 +483,15 @@ export async function listPendingInvitationsForPrincipal(
   include_readonly = false,
 ): Promise<(authZSchema.invitationTypeSelect & { can_accept: boolean })[]> {
   try {
+    await assertScopeReachesAll(
+      fdm,
+      "invitation",
+      "",
+      user_id,
+      "read",
+      "listPendingInvitationsForPrincipal",
+    )
+
     return await fdm.transaction(async (tx) => {
       const userRecord = await tx
         .select({ email: authNSchema.user.email })

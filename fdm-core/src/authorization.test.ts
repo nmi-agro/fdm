@@ -3,6 +3,7 @@ import { and, desc, eq, isNotNull, isNull } from "drizzle-orm"
 import { beforeAll, beforeEach, describe, expect, inject, it } from "vitest"
 import type { FdmServerType } from "./fdm-server.types"
 import { addAnimal } from "./animal"
+import { parseApiKeyScope, resolveApiKeyScope } from "./api-key-scope"
 import { type BetterAuth, createFdmAuth } from "./authentication"
 import {
   actions,
@@ -12,11 +13,13 @@ import {
   grantRole,
   listPrincipalsForResource,
   listResources,
+  recordScopeDenial,
   resources,
   revokePrincipal,
   roles,
   updateRole,
   withAuditContext,
+  withScopeDenialAudit,
 } from "./authorization"
 import { addBarn } from "./barn"
 import {
@@ -27,13 +30,27 @@ import {
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
-import { addFarm } from "./farm"
+import { addFarm, getFarms } from "./farm"
+import {
+  addFarmToGroup,
+  createFarmGroup,
+  getFarmGroup,
+  getFarmGroups,
+  getFarmIdsOfOrganization,
+  listFarmGroups,
+  removeFarmGroup,
+  renameFarmGroup,
+  updateFarmGroupMembership,
+} from "./farm-group"
 import { createFdmServer } from "./fdm-server"
 import { addFeedBatch, addFeedingAnimal, addFeedingHerd } from "./feed"
+import { addField } from "./field"
 import { addHerd } from "./herd"
 import { createId } from "./id"
+import { acceptInvitation } from "./invitation"
 import { addExcreting, addManureDisposing, addManurePit } from "./manure"
 import { addMilkDelivery, addMilkingAnimal, addMilkingHerd, addMilkTank } from "./milk"
+import { getOrganizations } from "./organization"
 
 describe("Authorization Functions", () => {
   let fdm: FdmServerType
@@ -1106,6 +1123,639 @@ describe("Authorization Functions", () => {
 
     it("should have the correct actions", () => {
       expect(actions).toEqual(["read", "write", "list", "share"])
+    })
+  })
+})
+
+describe("API key scopes", () => {
+  const DENIED = "Principal does not have permission to perform this action"
+  let fdm: FdmServerType
+  let fdmAuth: BetterAuth
+  let userId: string
+  let otherUserId: string
+  let orgId: string
+  let ownFarmA: string // owned by the user, organization is researcher
+  let ownFarmB: string // owned by the user
+  let orgFarm: string // owned by another user, organization is advisor
+  let sharedFarm: string // owned by another user, shared directly with the user
+  let fieldA: string
+  let fieldB: string
+  let groupOfOrg: string
+
+  async function signUp(): Promise<string> {
+    const username = `scope${createId(8).toLowerCase()}`
+    const result: any = await fdmAuth.api.signUpEmail({
+      headers: undefined,
+      body: {
+        email: `${username}@example.com`,
+        name: "Scope Tester",
+        firstname: "Scope",
+        surname: "Tester",
+        username,
+        password: "password",
+      } as any,
+    })
+    return result.user.id
+  }
+
+  async function addOrganization(members: string[]): Promise<string> {
+    const id = createId()
+    await fdm.insert(authNSchema.organization).values({
+      id,
+      name: "Scope Organization",
+      slug: `scope-org-${createId(8).toLowerCase()}`,
+      createdAt: new Date(),
+    })
+    for (const member of members) {
+      await fdm.insert(authNSchema.member).values({
+        id: createId(),
+        organizationId: id,
+        userId: member,
+        role: "member",
+        createdAt: new Date(),
+      })
+    }
+    return id
+  }
+
+  function newFarm(owner: string): Promise<string> {
+    return addFarm(fdm, owner, "Scope Farm", "000000", "Farm Lane 1", "1234 AB")
+  }
+
+  function newField(b_id_farm: string): Promise<string> {
+    return addField(
+      fdm,
+      userId,
+      b_id_farm,
+      "Scope Field",
+      createId(),
+      {
+        type: "Polygon",
+        coordinates: [
+          [
+            [5, 52],
+            [5, 52.001],
+            [5.001, 52.001],
+            [5.001, 52],
+            [5, 52],
+          ],
+        ],
+      },
+      new Date("2025-01-01"),
+      "nl_01",
+    )
+  }
+
+  /**
+   * Runs `fn` as one request made with an API key that has the given stored permissions, the way
+   * fdm-api does: the scope is resolved at the start of the request.
+   */
+  async function asKey<T>(
+    permissions: Record<string, string[]> | null,
+    fn: () => Promise<T>,
+    credential_id = createId(),
+  ): Promise<T> {
+    const scope = await resolveApiKeyScope(fdm, userId, parseApiKeyScope({ permissions }))
+    return withAuditContext({ channel: "api", credential_id, scope }, fn)
+  }
+
+  beforeAll(async () => {
+    fdm = createFdmServer(
+      inject("host"),
+      inject("port"),
+      inject("user"),
+      inject("password"),
+      inject("database"),
+      10,
+    )
+    fdmAuth = createFdmAuth(
+      fdm,
+      { clientId: "mock_google_client_id", clientSecret: "mock_google_client_secret" },
+      {
+        clientId: "mock_ms_client_id",
+        tenantId: "common",
+        privateKey: "mock_ms_private_key",
+        certThumbprint: "mock_ms_thumbprint",
+      },
+      undefined,
+      true,
+    )
+
+    userId = await signUp()
+    otherUserId = await signUp()
+    orgId = await addOrganization([userId])
+
+    ownFarmA = await newFarm(userId)
+    ownFarmB = await newFarm(userId)
+    orgFarm = await newFarm(otherUserId)
+    sharedFarm = await newFarm(otherUserId)
+    await grantRole(fdm, "farm", "researcher", ownFarmA, orgId)
+    await grantRole(fdm, "farm", "advisor", orgFarm, orgId)
+    await grantRole(fdm, "farm", "advisor", sharedFarm, userId)
+
+    fieldA = await newField(ownFarmA)
+    fieldB = await newField(ownFarmB)
+    groupOfOrg = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
+    await addFarmToGroup(fdm, userId, groupOfOrg, orgFarm)
+  })
+
+  describe("keys without a stored scope", () => {
+    it("should keep full access", async () => {
+      await asKey(null, async () => {
+        await expect(checkPermission(fdm, "farm", "write", ownFarmA, userId, "test")).resolves.toBe(
+          true,
+        )
+        await expect(checkPermission(fdm, "farm", "share", ownFarmA, userId, "test")).resolves.toBe(
+          true,
+        )
+        const farms = await getFarms(fdm, userId)
+        expect(farms.map((f) => f.b_id_farm)).toEqual(
+          expect.arrayContaining([ownFarmA, ownFarmB, orgFarm, sharedFarm]),
+        )
+      })
+    })
+  })
+
+  describe("read-only keys", () => {
+    it("should allow reading and deny writing and sharing", async () => {
+      await asKey({ actions: ["read"] }, async () => {
+        await expect(checkPermission(fdm, "field", "read", fieldA, userId, "test")).resolves.toBe(
+          true,
+        )
+        await expect(checkPermission(fdm, "farm", "list", ownFarmA, userId, "test")).resolves.toBe(
+          true,
+        )
+        await expect(
+          checkPermission(fdm, "field", "write", fieldA, userId, "test"),
+        ).rejects.toThrowError(DENIED)
+        await expect(
+          checkPermission(fdm, "farm", "share", ownFarmA, userId, "test"),
+        ).rejects.toThrowError(DENIED)
+        await expect(newFarm(userId)).rejects.toThrowError(DENIED)
+        await expect(acceptInvitation(fdm, createId(), userId)).rejects.toThrowError(DENIED)
+        await expect(
+          createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`),
+        ).rejects.toThrowError(DENIED)
+        // Reading an organization is fine for a key that reaches all farms
+        await expect(listFarmGroups(fdm, userId, orgId)).resolves.toBeDefined()
+      })
+    })
+
+    it("should record in the audit log whether the scope or the role denied it", async () => {
+      const credential_id = createId()
+      await asKey(
+        { actions: ["read"] },
+        async () => {
+          // The user owns this farm, so only the scope denies the write
+          await expect(
+            checkPermission(fdm, "farm", "write", ownFarmB, userId, "scopeAuditTest"),
+          ).rejects.toThrowError(DENIED)
+          // The user has no role on an unknown farm
+          await expect(
+            checkPermission(fdm, "farm", "write", createId(), userId, "scopeAuditTest"),
+          ).rejects.toThrowError(DENIED)
+        },
+        credential_id,
+      )
+      const rows = await fdm
+        .select()
+        .from(authZSchema.audit)
+        .where(eq(authZSchema.audit.credential_id, credential_id))
+      expect(rows.map((row) => [row.target_resource_id, row.allowed, row.denied_by])).toEqual(
+        expect.arrayContaining([
+          [ownFarmB, false, "scope"],
+          [expect.any(String), false, null],
+        ]),
+      )
+      expect(rows).toHaveLength(2)
+    })
+  })
+
+  describe("audit of scope denials", () => {
+    /** Runs `fn` as a request with a key, the way fdm-api does, and returns its audit entries. */
+    async function auditOf(
+      permissions: Record<string, string[]>,
+      fn: () => Promise<unknown>,
+    ): Promise<{ origin: string; allowed: boolean; denied_by: string | null }[]> {
+      const credential_id = createId()
+      await asKey(permissions, () => withScopeDenialAudit(fdm, fn), credential_id)
+      const rows = await fdm
+        .select()
+        .from(authZSchema.audit)
+        .where(eq(authZSchema.audit.credential_id, credential_id))
+      return rows.map((row) => ({
+        origin: row.audit_origin,
+        allowed: row.allowed,
+        denied_by: row.denied_by,
+      }))
+    }
+
+    it("should keep a denial by the scope that rolled back a transaction", async () => {
+      const group = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
+      const rows = await auditOf({ actions: ["read", "write"], farm_group: [group] }, async () => {
+        // Refused inside the transaction of createFarmGroup
+        await expect(
+          createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`),
+        ).rejects.toThrowError(DENIED)
+        // Refused by checkPermission inside the transaction of addFarmToGroup
+        await expect(addFarmToGroup(fdm, userId, group, ownFarmA)).rejects.toThrowError(DENIED)
+      })
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          { origin: "assertOrganizationMember", allowed: false, denied_by: "scope" },
+          { origin: "addFarmToGroup", allowed: false, denied_by: "scope" },
+        ]),
+      )
+      expect(rows.filter((row) => !row.allowed)).toHaveLength(2)
+    })
+
+    it("should record the refusal to create a farm and to use invitations", async () => {
+      const rows = await auditOf({ actions: ["read", "write"], farm: [ownFarmA] }, async () => {
+        await expect(newFarm(userId)).rejects.toThrowError(DENIED)
+        await expect(acceptInvitation(fdm, createId(), userId)).rejects.toThrowError(DENIED)
+      })
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          { origin: "addFarm", allowed: false, denied_by: "scope" },
+          { origin: "acceptInvitation", allowed: false, denied_by: "scope" },
+        ]),
+      )
+      expect(rows).toHaveLength(2)
+    })
+
+    it("should report a failed write of the denials instead of failing the request", async () => {
+      const failure = new Error("audit table unavailable")
+      const failingFdm = {
+        insert: () => ({ values: () => Promise.reject(failure) }),
+      } as unknown as FdmServerType
+      const reported: unknown[] = []
+      const record = () =>
+        recordScopeDenial(failingFdm, {
+          origin: "test",
+          principal_id: userId,
+          target_resource: "farm",
+          target_resource_id: ownFarmB,
+          action: "read",
+        })
+
+      // A request that succeeded keeps its result
+      await expect(
+        withScopeDenialAudit(
+          failingFdm,
+          async () => {
+            await record()
+            return "done"
+          },
+          (err) => reported.push(err),
+        ),
+      ).resolves.toBe("done")
+      // A request that failed keeps its own error
+      await expect(
+        withScopeDenialAudit(
+          failingFdm,
+          async () => {
+            await record()
+            throw new Error(DENIED)
+          },
+          (err) => reported.push(err),
+        ),
+      ).rejects.toThrowError(DENIED)
+      expect(reported).toEqual([failure, failure])
+
+      // Outside withScopeDenialAudit a failed write fails the refusal, which stays a refusal
+      await expect(record()).rejects.toThrowError(failure)
+    })
+
+    it("should not count a principal who is not a member as a denial by the scope", async () => {
+      const otherOrg = await addOrganization([otherUserId])
+      const rows = await auditOf({ actions: ["read"], organization: [orgId] }, async () => {
+        await expect(getFarmIdsOfOrganization(fdm, userId, otherOrg)).rejects.toThrowError(DENIED)
+      })
+      expect(rows.filter((row) => row.denied_by === "scope")).toEqual([])
+    })
+  })
+
+  describe("farm-restricted keys", () => {
+    it("should reach the listed farms and their nested resources only", async () => {
+      await asKey({ actions: ["read", "write"], farm: [ownFarmA] }, async () => {
+        await expect(checkPermission(fdm, "farm", "write", ownFarmA, userId, "test")).resolves.toBe(
+          true,
+        )
+        await expect(checkPermission(fdm, "field", "write", fieldA, userId, "test")).resolves.toBe(
+          true,
+        )
+        await expect(
+          checkPermission(fdm, "farm", "read", ownFarmB, userId, "test"),
+        ).rejects.toThrowError(DENIED)
+        await expect(
+          checkPermission(fdm, "field", "read", fieldB, userId, "test"),
+        ).rejects.toThrowError(DENIED)
+        await expect(
+          checkPermission(fdm, "farm", "read", createId(), userId, "test"),
+        ).rejects.toThrowError(DENIED)
+
+        const farms = await getFarms(fdm, userId)
+        expect(farms.map((f) => f.b_id_farm)).toEqual([ownFarmA])
+      })
+    })
+
+    it("should not create farms or reach organizations and invitations", async () => {
+      await asKey({ actions: ["read", "write"], farm: [ownFarmA] }, async () => {
+        await expect(newFarm(userId)).rejects.toThrowError(DENIED)
+        await expect(
+          checkPermission(fdm, "farm_group", "read", groupOfOrg, userId, "test"),
+        ).rejects.toThrowError(DENIED)
+        await expect(
+          createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`),
+        ).rejects.toThrowError(DENIED)
+        await expect(getFarmIdsOfOrganization(fdm, userId, orgId)).rejects.toThrowError(DENIED)
+        await expect(acceptInvitation(fdm, createId(), userId)).rejects.toThrowError(DENIED)
+        // Lists return only what is in scope instead of failing
+        expect(await listFarmGroups(fdm, userId, orgId)).toEqual([])
+        expect(await getFarmGroups(fdm, userId)).toEqual([])
+        expect(await getOrganizations(fdm, userId)).toEqual([])
+      })
+    })
+
+    it("should grant nothing for a farm that no longer exists", async () => {
+      await asKey({ actions: ["read"], farm: [createId()] }, async () => {
+        expect(await getFarms(fdm, userId)).toEqual([])
+        await expect(
+          checkPermission(fdm, "farm", "read", ownFarmA, userId, "test"),
+        ).rejects.toThrowError(DENIED)
+      })
+    })
+
+    it("should lose access when the user loses the role on a listed farm", async () => {
+      const farm = await newFarm(otherUserId)
+      await grantRole(fdm, "farm", "advisor", farm, userId)
+      const permissions = { actions: ["read"], farm: [farm] }
+      await asKey(permissions, () =>
+        expect(checkPermission(fdm, "farm", "read", farm, userId, "test")).resolves.toBe(true),
+      )
+
+      await revokePrincipal(fdm, "farm", farm, userId)
+      await asKey(permissions, async () => {
+        await expect(
+          checkPermission(fdm, "farm", "read", farm, userId, "test"),
+        ).rejects.toThrowError(DENIED)
+        expect(await getFarms(fdm, userId)).toEqual([])
+      })
+    })
+  })
+
+  describe("farm-group-restricted keys", () => {
+    it("should reach the farms that are part of the group now", async () => {
+      await asKey({ actions: ["read"], farm_group: [groupOfOrg] }, async () => {
+        await expect(checkPermission(fdm, "farm", "read", orgFarm, userId, "test")).resolves.toBe(
+          true,
+        )
+        await expect(
+          checkPermission(fdm, "farm", "read", ownFarmA, userId, "test"),
+        ).rejects.toThrowError(DENIED)
+        const farms = await getFarms(fdm, userId)
+        expect(farms.map((f) => f.b_id_farm)).toEqual([orgFarm])
+      })
+    })
+
+    it("should resolve the group in full inside the scope of another key", async () => {
+      const outer = await resolveApiKeyScope(
+        fdm,
+        userId,
+        parseApiKeyScope({ permissions: { actions: ["read"], farm: [ownFarmA] } }),
+      )
+      const scope = await withAuditContext({ channel: "api", scope: outer }, () =>
+        resolveApiKeyScope(
+          fdm,
+          userId,
+          parseApiKeyScope({ permissions: { actions: ["read"], farm_group: [groupOfOrg] } }),
+        ),
+      )
+      expect(scope).toEqual({
+        write: false,
+        farm_ids: [orgFarm],
+        farm_group_ids: [groupOfOrg],
+        organization_ids: [],
+      })
+    })
+
+    it("should reach the listed group itself, but not other groups or its organization", async () => {
+      const otherGroup = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
+      await asKey({ actions: ["read", "write"], farm_group: [groupOfOrg] }, async () => {
+        expect((await getFarmGroup(fdm, userId, groupOfOrg)).b_id_farms).toEqual([orgFarm])
+        await expect(getFarmGroup(fdm, userId, otherGroup)).rejects.toThrowError(DENIED)
+        await expect(
+          createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`),
+        ).rejects.toThrowError(DENIED)
+
+        expect((await listFarmGroups(fdm, userId, orgId)).map((g) => g.b_id_group)).toEqual([
+          groupOfOrg,
+        ])
+        expect((await getFarmGroups(fdm, userId)).map((g) => g.b_id_group)).toEqual([groupOfOrg])
+        expect(await getOrganizations(fdm, userId)).toEqual([])
+        // The farms of the organization, narrowed to the farms of the group, for aggregations
+        expect(await getFarmIdsOfOrganization(fdm, userId, orgId)).toEqual([orgFarm])
+      })
+    })
+
+    it("should not rename or remove the listed group, which needs its organization", async () => {
+      const group = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
+      await asKey({ actions: ["read", "write"], farm_group: [group] }, async () => {
+        await expect(
+          renameFarmGroup(fdm, userId, group, `Group ${createId(6)}`),
+        ).rejects.toThrowError(DENIED)
+        await expect(removeFarmGroup(fdm, userId, group)).rejects.toThrowError(DENIED)
+      })
+      await asKey({ actions: ["read", "write"], organization: [orgId] }, async () => {
+        await expect(
+          renameFarmGroup(fdm, userId, group, `Group ${createId(6)}`),
+        ).resolves.toBeUndefined()
+        await expect(removeFarmGroup(fdm, userId, group)).resolves.toBeUndefined()
+      })
+    })
+
+    it("should not make a farm out of scope part of the group by changing a period", async () => {
+      // A farm the user owns and the organization holds a role on, once part of the group
+      const org = await addOrganization([userId])
+      const farm = await newFarm(userId)
+      await grantRole(fdm, "farm", "researcher", farm, org)
+      const group = await createFarmGroup(fdm, userId, org, `Group ${createId(6)}`)
+      const joined = new Date("2020-01-01T00:00:00Z")
+      await addFarmToGroup(fdm, userId, group, farm, joined, new Date("2021-01-01T00:00:00Z"))
+      const permissions = { actions: ["read", "write"], farm_group: [group] }
+
+      await asKey(permissions, async () => {
+        await expect(
+          updateFarmGroupMembership(fdm, userId, group, farm, joined, { b_group_leaved: null }),
+        ).rejects.toThrowError(DENIED)
+        // A change that stays in the past adds no reach
+        await expect(
+          updateFarmGroupMembership(fdm, userId, group, farm, joined, {
+            b_group_leaved: new Date("2020-06-01T00:00:00Z"),
+          }),
+        ).resolves.toBeUndefined()
+      })
+      await asKey(permissions, () =>
+        expect(checkPermission(fdm, "farm", "read", farm, userId, "test")).rejects.toThrowError(
+          DENIED,
+        ),
+      )
+
+      // A key that already reaches the farm may make it part of the group again
+      await asKey({ ...permissions, farm: [farm] }, () =>
+        expect(
+          updateFarmGroupMembership(fdm, userId, group, farm, joined, { b_group_leaved: null }),
+        ).resolves.toBeUndefined(),
+      )
+    })
+
+    it("should not change the listed group with a read-only key", async () => {
+      await asKey({ actions: ["read"], farm_group: [groupOfOrg] }, async () => {
+        await expect(
+          renameFarmGroup(fdm, userId, groupOfOrg, `Group ${createId(6)}`),
+        ).rejects.toThrowError(DENIED)
+      })
+    })
+
+    it("should include a farm that joins the group later", async () => {
+      const group = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
+      const permissions = { actions: ["read"], farm_group: [group] }
+      await asKey(permissions, async () => {
+        expect(await getFarms(fdm, userId)).toEqual([])
+      })
+
+      await addFarmToGroup(fdm, userId, group, ownFarmA)
+      await asKey(permissions, async () => {
+        await expect(checkPermission(fdm, "field", "read", fieldA, userId, "test")).resolves.toBe(
+          true,
+        )
+      })
+    })
+
+    it("should grant nothing for a group the user cannot read", async () => {
+      // A group of an organization the user is not a member of, with a farm the user can read
+      const otherOrg = await addOrganization([otherUserId])
+      await grantRole(fdm, "farm", "advisor", sharedFarm, otherOrg)
+      const group = await createFarmGroup(fdm, otherUserId, otherOrg, `Group ${createId(6)}`)
+      await addFarmToGroup(fdm, otherUserId, group, sharedFarm)
+      await asKey({ actions: ["read"], farm_group: [group, createId()] }, async () => {
+        expect(await getFarms(fdm, userId)).toEqual([])
+        await expect(
+          checkPermission(fdm, "farm", "read", sharedFarm, userId, "test"),
+        ).rejects.toThrowError(DENIED)
+      })
+    })
+  })
+
+  describe("organization-restricted keys", () => {
+    it("should reach only the farms of the listed organizations", async () => {
+      await asKey({ actions: ["read", "write"], organization: [orgId] }, async () => {
+        await expect(checkPermission(fdm, "farm", "write", orgFarm, userId, "test")).resolves.toBe(
+          true,
+        )
+        // Shared directly with the user, not through the organization
+        await expect(
+          checkPermission(fdm, "farm", "read", sharedFarm, userId, "test"),
+        ).rejects.toThrowError(DENIED)
+        await expect(
+          checkPermission(fdm, "farm", "read", ownFarmB, userId, "test"),
+        ).rejects.toThrowError(DENIED)
+
+        const farms = await getFarms(fdm, userId)
+        expect(farms.map((f) => f.b_id_farm).sort()).toEqual([ownFarmA, orgFarm].sort())
+      })
+    })
+
+    it("should act with the user's own role on the farms of the organization", async () => {
+      await asKey({ actions: ["read", "write"], organization: [orgId] }, async () => {
+        // The organization is only researcher, but the user owns this farm
+        await expect(checkPermission(fdm, "field", "write", fieldA, userId, "test")).resolves.toBe(
+          true,
+        )
+      })
+    })
+
+    it("should include farms shared with the organization later", async () => {
+      const permissions = { actions: ["read"], organization: [orgId] }
+      const laterFarm = await newFarm(otherUserId)
+      await grantRole(fdm, "farm", "advisor", laterFarm, orgId)
+      await asKey(permissions, async () => {
+        await expect(checkPermission(fdm, "farm", "read", laterFarm, userId, "test")).resolves.toBe(
+          true,
+        )
+        const farms = await getFarms(fdm, userId)
+        expect(farms.map((f) => f.b_id_farm)).toContain(laterFarm)
+      })
+    })
+
+    it("should reach the organization itself and its farm groups", async () => {
+      await asKey({ actions: ["read", "write"], organization: [orgId] }, async () => {
+        const created = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
+        const groups = (await listFarmGroups(fdm, userId, orgId)).map((g) => g.b_id_group)
+        expect(groups).toEqual(expect.arrayContaining([groupOfOrg, created]))
+        expect((await getFarmGroups(fdm, userId)).map((g) => g.b_id_group).sort()).toEqual(
+          groups.sort(),
+        )
+        await expect(getFarmGroup(fdm, userId, groupOfOrg)).resolves.toBeDefined()
+        // A group created during the request is in scope for the rest of it
+        await expect(getFarmGroup(fdm, userId, created)).resolves.toBeDefined()
+        expect((await getOrganizations(fdm, userId)).map((o) => o.organization_id)).toEqual([orgId])
+        expect(await getFarmIdsOfOrganization(fdm, userId, orgId)).toEqual(
+          expect.arrayContaining([ownFarmA, orgFarm]),
+        )
+      })
+    })
+
+    it("should not reach other organizations, create farms or use invitations", async () => {
+      const otherOrg = await addOrganization([userId])
+      const groupOfOtherOrg = await createFarmGroup(fdm, userId, otherOrg, `Group ${createId(6)}`)
+      await asKey({ actions: ["read", "write"], organization: [orgId] }, async () => {
+        await expect(getFarmIdsOfOrganization(fdm, userId, otherOrg)).rejects.toThrowError(DENIED)
+        await expect(getFarmGroup(fdm, userId, groupOfOtherOrg)).rejects.toThrowError(DENIED)
+        expect(await listFarmGroups(fdm, userId, otherOrg)).toEqual([])
+        await expect(newFarm(userId)).rejects.toThrowError(DENIED)
+        await expect(acceptInvitation(fdm, createId(), userId)).rejects.toThrowError(DENIED)
+      })
+    })
+
+    it("should not change the organization with a read-only key", async () => {
+      await asKey({ actions: ["read"], organization: [orgId] }, async () => {
+        await expect(listFarmGroups(fdm, userId, orgId)).resolves.toBeDefined()
+        await expect(
+          createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`),
+        ).rejects.toThrowError(DENIED)
+      })
+    })
+
+    it("should lose access when the user leaves the organization", async () => {
+      const org = await addOrganization([userId])
+      const farm = await newFarm(otherUserId)
+      await grantRole(fdm, "farm", "advisor", farm, org)
+      const permissions = { actions: ["read"], organization: [org] }
+      await asKey(permissions, () =>
+        expect(checkPermission(fdm, "farm", "read", farm, userId, "test")).resolves.toBe(true),
+      )
+
+      await fdm
+        .delete(authNSchema.member)
+        .where(
+          and(eq(authNSchema.member.organizationId, org), eq(authNSchema.member.userId, userId)),
+        )
+      await asKey(permissions, async () => {
+        await expect(
+          checkPermission(fdm, "farm", "read", farm, userId, "test"),
+        ).rejects.toThrowError(DENIED)
+        expect(await getFarms(fdm, userId)).toEqual([])
+      })
+    })
+
+    it("should grant nothing for an organization that no longer exists", async () => {
+      await asKey({ actions: ["read"], organization: [createId()] }, async () => {
+        expect(await getFarms(fdm, userId)).toEqual([])
+        await expect(
+          checkPermission(fdm, "farm", "read", orgFarm, userId, "test"),
+        ).rejects.toThrowError(DENIED)
+      })
     })
   })
 })

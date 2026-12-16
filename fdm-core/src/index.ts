@@ -20,12 +20,21 @@ export type { FdmAuth } from "./authentication"
 // export { createFdmLocal } from './fdm-local'
 export { createDisplayUsername, createFdmAuth, updateUserProfile } from "./authentication"
 export {
+  type ApiKeyScope,
+  buildApiKeyPermissions,
+  parseApiKeyScope,
+  resolveApiKeyScope,
+} from "./api-key-scope"
+export {
   checkPermission,
   getAuditContext,
+  recordScopeDenial,
+  type ScopeDenial,
   withAuditContext,
+  withScopeDenialAudit,
   writeAuditEntry,
 } from "./authorization"
-export type { AuditContext, PrincipalId } from "./authorization.types"
+export type { AuditContext, CredentialScope, PrincipalId } from "./authorization.types"
 export { getAnimalCategoriesForFarm, getAnimalCategoriesFromCatalogues } from "./animal"
 export {
   type CachedCalculation,
@@ -144,6 +153,7 @@ export {
   addFarmToGroup,
   createFarmGroup,
   getFarmGroup,
+  getFarmGroups,
   getFarmIdsOfFarmGroupInYear,
   getFarmIdsOfOrganization,
   isFarmGroupMembershipInYear,
@@ -298,7 +308,12 @@ export {
   listOrganicCertifications,
   removeOrganicCertification,
 } from "./organic"
-export { listFarmsWithUnacceptedRole, listOrganizationRolesOfUser } from "./organization"
+export {
+  getOrganizations,
+  listFarmsWithUnacceptedRole,
+  listOrganizationRolesOfUser,
+  type OrganizationOfPrincipal,
+} from "./organization"
 export type { OrganicCertification } from "./organic.types"
 export {
   getPrincipal,

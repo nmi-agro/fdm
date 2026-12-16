@@ -1,3 +1,5 @@
+import type { CredentialScope } from "@nmi-agro/fdm-core"
+
 /**
  * Describes the authenticated API principal stored on each request.
  */
@@ -12,6 +14,11 @@ export interface ApiPrincipalContext {
   channel: "api" | "mcp"
   /** Effective principal identifier used for downstream authorization checks and data access. */
   effectivePrincipalId: string
+  /**
+   * Scope of the API key for this request, for early rejection only. fdm-core enforces the same
+   * scope, which the middleware passes on in the audit context.
+   */
+  scope: CredentialScope
 }
 
 /**

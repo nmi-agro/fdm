@@ -57,8 +57,9 @@ Bestanden kan de assistent (nog) niet doorgeven aan {{appName}}. Een labrapport 
 Maak voor elke assistent een eigen sleutel aan. Dan kun je één koppeling stoppen zonder de andere.
 
 1. Klik op je naam onderaan de zijbalk, kies Account en ga naar API-sleutels.
-2. Klik op Nieuwe sleutel, geef de sleutel een naam zoals "Claude" en klik op Aanmaken.
-3. Klik op Kopiëren en bewaar de sleutel op een veilige plek. Je ziet de sleutel maar één keer.
+2. Klik op Nieuwe sleutel en geef de sleutel een naam zoals "Claude".
+3. Kies wat de assistent mag. Wil je alleen vragen stellen, kies dan Alleen lezen. Moet de assistent ook gegevens invoeren, kies dan Lezen en schrijven. Je kunt de assistent ook beperken tot een paar bedrijven, tot de bedrijven van een bedrijfsgroep of tot de bedrijven van een organisatie (zie [Wat mag een sleutel?](/manual/api#rechten)). Klik daarna op Aanmaken.
+4. Klik op Kopiëren en bewaar de sleutel op een veilige plek. Je ziet de sleutel maar één keer.
 
 Begin je op de pagina **AI-assistenten**? Klik dan bij stap 1 op **Maak een API-sleutel**. Het venster voor een nieuwe sleutel opent direct, en na het kopiëren brengt **Terug naar AI-assistenten koppelen** je naar het adres van de koppeling.
 

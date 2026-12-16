@@ -57,6 +57,41 @@ const group = {
   updated: null,
 }
 
+describe("GET /farm-groups", () => {
+  beforeEach(() => validKey())
+
+  it("returns 401 without an API key", async () => {
+    const res = await makeApp().request("/farm-groups")
+    expect(res.status).toBe(401)
+    expect((await res.json()).type).toContain("/problems/unauthorized")
+  })
+
+  it("returns a paginated list of the farm groups of the principal", async () => {
+    const getFarmGroups = vi
+      .fn()
+      .mockResolvedValue([group, { ...group, b_id_group: "group-2", b_id_organization: "org-2" }])
+    const res = await makeApp({ getFarmGroups }).request("/farm-groups?limit=1&offset=1", {
+      headers,
+    })
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.total).toBe(2)
+    expect(body.data).toEqual([
+      expect.objectContaining({ b_id_group: "group-2", b_id_organization: "org-2" }),
+    ])
+    expect(body.data[0]).not.toHaveProperty("created")
+    expect(getFarmGroups).toHaveBeenCalledWith(mockFdm, "user-1")
+  })
+
+  it("returns 400 for an invalid limit", async () => {
+    const res = await makeApp({ getFarmGroups: vi.fn() }).request("/farm-groups?limit=0", {
+      headers,
+    })
+    expect(res.status).toBe(400)
+    expect((await res.json()).type).toContain("/problems/validation-failed")
+  })
+})
+
 describe("GET /organizations/{organization_id}/farm-groups", () => {
   beforeEach(() => validKey())
 

@@ -53,6 +53,7 @@ export const audit = fdmAuthZSchema.table("audit", {
   granting_resource_id: text().notNull(),
   action: text().notNull(),
   allowed: boolean().notNull(),
+  denied_by: text().$type<"scope">(), // set when the credential scope (not the principal's role) denied the action
   duration: integer().notNull(),
 })
 

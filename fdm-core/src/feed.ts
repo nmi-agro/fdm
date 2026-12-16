@@ -24,7 +24,7 @@ import type {
   FeedingAnimal,
 } from "./feed.types"
 import type { Timeframe } from "./timeframe"
-import { checkPermission } from "./authorization"
+import { checkPermission, getScopeFarmFilter } from "./authorization"
 import { getEnabledFeedCatalogues, STANDARD_FEED_SOURCES } from "./catalogues"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
@@ -146,6 +146,7 @@ export async function getFeedsFromCatalogues(
             inArray(authZSchema.role.principal_id, principalIds),
             isNotNull(authNSchema.member.userId),
           ),
+          getScopeFarmFilter(schema.feedCatalogueEnabling.b_id_farm),
         ),
       )
 

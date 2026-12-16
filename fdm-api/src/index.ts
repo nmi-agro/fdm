@@ -56,6 +56,7 @@ import {
   getEnabledMeasureCatalogues,
   getFarm,
   getFarmGroup,
+  getFarmGroups,
   getFarmIdsOfOrganization,
   getFarms,
   getFertilizer,
@@ -76,6 +77,7 @@ import {
   getMeasuresForFarm,
   getMeasuresFromCatalogue,
   getOrganicCertification,
+  getOrganizations,
   getSoilAnalyses,
   getSoilAnalysesForFarm,
   getSoilAnalysis,
@@ -170,8 +172,11 @@ export interface FdmApiServices {
   addFarm: typeof addFarm
   updateFarm: typeof updateFarm
   removeFarm: typeof removeFarm
+  // Organizations
+  getOrganizations: typeof getOrganizations
   // Farm groups
   listFarmGroups: typeof listFarmGroups
+  getFarmGroups: typeof getFarmGroups
   getFarmGroup: typeof getFarmGroup
   createFarmGroup: typeof createFarmGroup
   renameFarmGroup: typeof renameFarmGroup
@@ -332,7 +337,9 @@ export const defaultServices: Omit<FdmApiServices, "getReportBranding"> = {
   addFarm,
   updateFarm,
   removeFarm,
+  getOrganizations,
   listFarmGroups,
+  getFarmGroups,
   getFarmGroup,
   createFarmGroup,
   renameFarmGroup,

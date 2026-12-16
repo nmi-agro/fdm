@@ -91,6 +91,7 @@ beforeAll(async () => {
       keyName: "conformance",
       channel: "mcp",
       effectivePrincipalId: userId,
+      scope: { write: true, farm_ids: null, farm_group_ids: null, organization_ids: null },
     },
   }
 })
@@ -298,6 +299,7 @@ describe("tool results match their output schemas on real data", () => {
       "get_indicators",
       "list_measure_options",
       // Need an organization.
+      "list_organizations",
       "list_farm_groups",
       "get_farm_group",
       "create_farm_group",

@@ -12,6 +12,8 @@ import { defineOperation, type OperationContext } from "./types"
 export interface FarmGroupServices {
   /** Returns the farm groups of an organization, including their current member farms. */
   listFarmGroups: typeof core.listFarmGroups
+  /** Returns every farm group the principal can read, across its organizations. */
+  getFarmGroups: typeof core.getFarmGroups
   /** Returns a single farm group including its current member farms. */
   getFarmGroup: typeof core.getFarmGroup
   /** Creates a farm group within an organization. */
@@ -218,6 +220,22 @@ export const listFarmGroups = defineOperation({
       principal.effectivePrincipalId,
       organization_id,
     )
+    return groups.map(serialiseFarmGroup)
+  },
+})
+
+/**
+ * Lists every farm group the principal can read, across all organizations it is a member of,
+ * ordered by name. An API key gets only the farm groups within its scope.
+ */
+export const listAllFarmGroups = defineOperation({
+  name: "listAllFarmGroups",
+  kind: "read",
+  bucket: "general",
+  input: z.object({}),
+  output: z.array(FarmGroupSchema),
+  run: async ({ fdm, services, principal }: OperationContext<FarmGroupServices>) => {
+    const groups = await services.getFarmGroups(fdm, principal.effectivePrincipalId)
     return groups.map(serialiseFarmGroup)
   },
 })

@@ -2,9 +2,13 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm"
 import type { FarmGroup, FarmGroupMembership } from "./farm-group.types"
 import type { FdmType } from "./fdm.types"
 import {
+  addFarmGroupToScope,
+  assertScopeReachesOrganization,
   checkPermission,
   grantRole,
   listPrincipalsForResource,
+  listResources,
+  narrowToScope,
   revokePrincipal,
 } from "./authorization"
 import { getJoinings, getRequestStates } from "./data-request-state"
@@ -271,6 +275,54 @@ export async function leaveGroupsWhenUnlinked(
 }
 
 /**
+ * Checks that a farm may be part of a group from now on: it must belong to the organization of
+ * the group, and when it belongs through a role of the organization, the principal must be able
+ * to read it, which also applies the scope of an API key. A farm that is part of a group is in the
+ * scope of a key restricted to that group, so a membership must never reach a farm that the key
+ * could not reach before. The caller holds the farm lock, so the link cannot end while it is
+ * checked.
+ *
+ * @throws {Error} When the group does not exist, the farm does not belong to its organization, or
+ *   the principal may not read the farm.
+ */
+async function assertFarmMayJoinGroup(
+  tx: FdmType,
+  principal_id: string,
+  b_id_group: string,
+  b_id_farm: string,
+  procedure: string,
+): Promise<void> {
+  const groups = await tx
+    .select({ b_id_organization: schema.farmGroups.b_id_organization })
+    .from(schema.farmGroups)
+    .where(eq(schema.farmGroups.b_id_group, b_id_group))
+    .limit(1)
+  if (groups.length === 0) {
+    throw new Error("Farm group not found")
+  }
+  const link = await getLinkOfFarm(tx, groups[0].b_id_organization, b_id_farm)
+  if (link === null) {
+    throw new Error("Farm does not belong to the organization of the group")
+  }
+  if (link === "role") {
+    await checkPermission(tx, "farm", "read", b_id_farm, principal_id, procedure)
+  }
+}
+
+/**
+ * Whether a changed period makes the farm part of the group at a moment from now on at which the
+ * old period did not. Such a change gives the group reach it did not have, just like adding the
+ * farm, now or once the period starts.
+ */
+function addsReachFromNow(old: Period, next: Period, now: Date): boolean {
+  const from = Math.max(next.b_group_joined.getTime(), now.getTime())
+  const until = next.b_group_leaved?.getTime() ?? Number.POSITIVE_INFINITY
+  if (from >= until) return false
+  const oldUntil = old.b_group_leaved?.getTime() ?? Number.POSITIVE_INFINITY
+  return old.b_group_joined.getTime() > from || oldUntil < until
+}
+
+/**
  * Deletes the joining event of a farm in a group on a date.
  */
 async function deleteJoining(
@@ -353,7 +405,7 @@ export async function createFarmGroup(
 ): Promise<schema.farmGroupsTypeSelect["b_id_group"]> {
   try {
     return await fdm.transaction(async (tx: FdmType) => {
-      await assertOrganizationMember(tx, principal_id, b_id_organization)
+      await assertOrganizationMember(tx, principal_id, b_id_organization, undefined, "write")
       const name = normalizeGroupName(b_name_group)
       await assertGroupNameAvailable(tx, b_id_organization, name)
 
@@ -364,6 +416,8 @@ export async function createFarmGroup(
         b_name_group: name,
       })
       await grantRole(tx, "farm_group", "owner", b_id_group, b_id_organization)
+      // The key reaches the organization, so it reaches the new group too
+      addFarmGroupToScope(b_id_group)
       return b_id_group
     })
   } catch (err) {
@@ -412,6 +466,8 @@ export async function getFarmGroup(
 /**
  * Lists the farm groups of an organization with their members, ordered by name.
  *
+ * During a request made with an API key, only the groups within the key's scope are listed.
+ *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal requesting the groups. Must be a member of the organization.
  * @param b_id_organization - The identifier of the organization.
@@ -427,29 +483,73 @@ export async function listFarmGroups(
   b_id_organization: schema.farmGroupsTypeSelect["b_id_organization"],
 ): Promise<FarmGroup[]> {
   try {
-    await assertOrganizationMember(fdm, principal_id, b_id_organization)
+    await assertOrganizationMember(fdm, principal_id, b_id_organization, undefined, "list")
 
     const groups = await fdm
       .select()
       .from(schema.farmGroups)
       .where(eq(schema.farmGroups.b_id_organization, b_id_organization))
       .orderBy(asc(schema.farmGroups.b_name_group))
-    const periods = await getPeriods(
-      fdm,
-      groups.map((g: schema.farmGroupsTypeSelect) => g.b_id_group),
-    )
-    return groups.map((g: schema.farmGroupsTypeSelect) => ({
-      ...g,
-      ...summarizeMembers(periods.get(g.b_id_group)),
-    }))
+    return await withMembers(fdm, narrowGroupsToScope(groups))
   } catch (err) {
     throw handleError(err, "Exception for listFarmGroups", { b_id_organization })
   }
 }
 
 /**
+ * Lists every farm group the principal may read, across all organizations the principal is a
+ * member of, with their members, ordered by name.
+ *
+ * During a request made with an API key, only the groups within the key's scope are listed.
+ *
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param principal_id - The identifier of the principal requesting the groups.
+ * @returns The groups; an empty array when there are none. See `getFarmGroup` for `b_id_farms` and `memberships`.
+ *
+ * @alpha
+ */
+export async function getFarmGroups(fdm: FdmType, principal_id: string): Promise<FarmGroup[]> {
+  try {
+    const ids = await listResources(fdm, "farm_group", "read", principal_id)
+    if (ids.length === 0) return []
+    const groups = await fdm
+      .select()
+      .from(schema.farmGroups)
+      .where(inArray(schema.farmGroups.b_id_group, ids))
+      .orderBy(asc(schema.farmGroups.b_name_group))
+    return await withMembers(fdm, groups)
+  } catch (err) {
+    throw handleError(err, "Exception for getFarmGroups", {})
+  }
+}
+
+/** Keeps the farm groups within the scope of the API key making the request. */
+function narrowGroupsToScope(groups: schema.farmGroupsTypeSelect[]): schema.farmGroupsTypeSelect[] {
+  const inScope = new Set(
+    narrowToScope(
+      "farm_group",
+      groups.map((g) => g.b_id_group),
+    ),
+  )
+  return groups.filter((g) => inScope.has(g.b_id_group))
+}
+
+/** Adds the current farms and the membership periods to farm groups. */
+async function withMembers(
+  fdm: FdmType,
+  groups: schema.farmGroupsTypeSelect[],
+): Promise<FarmGroup[]> {
+  const periods = await getPeriods(
+    fdm,
+    groups.map((g) => g.b_id_group),
+  )
+  return groups.map((g) => ({ ...g, ...summarizeMembers(periods.get(g.b_id_group)) }))
+}
+
+/**
  * Lists the farm groups of several organizations with their members, with a fixed number of
- * queries. Gives the same groups per organization as {@link listFarmGroups}.
+ * queries. Gives the same groups per organization as {@link listFarmGroups}, so during a request
+ * made with an API key only the groups within the key's scope.
  *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param principal_id - The identifier of the principal requesting the groups. Must be a member of every organization.
@@ -491,15 +591,8 @@ export async function listFarmGroupsOfOrganizations(
       .from(schema.farmGroups)
       .where(inArray(schema.farmGroups.b_id_organization, ids))
       .orderBy(asc(schema.farmGroups.b_name_group))
-    const periods = await getPeriods(
-      fdm,
-      groups.map((g: schema.farmGroupsTypeSelect) => g.b_id_group),
-    )
-    for (const g of groups as schema.farmGroupsTypeSelect[]) {
-      result.get(g.b_id_organization)?.push({
-        ...g,
-        ...summarizeMembers(periods.get(g.b_id_group)),
-      })
+    for (const group of await withMembers(fdm, narrowGroupsToScope(groups))) {
+      result.get(group.b_id_organization)?.push(group)
     }
     return result
   } catch (err) {
@@ -511,7 +604,7 @@ export async function listFarmGroupsOfOrganizations(
  * Renames a farm group.
  *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
- * @param principal_id - The identifier of the principal renaming the group.
+ * @param principal_id - The identifier of the principal renaming the group. Needs write permission on the group; during a request made with an API key, the key must reach the organization of the group, as for creating a group.
  * @param b_id_group - The identifier of the group.
  * @param b_name_group - The new name. Must be unique within the organization (case-insensitive).
  *
@@ -538,6 +631,14 @@ export async function renameFarmGroup(
       if (groups.length === 0) {
         throw new Error("Farm group not found")
       }
+      // Like creating a group, changing one is up to keys that reach its organization
+      await assertScopeReachesOrganization(
+        tx,
+        groups[0].b_id_organization,
+        principal_id,
+        "write",
+        "renameFarmGroup",
+      )
       await assertGroupNameAvailable(tx, groups[0].b_id_organization, name, b_id_group)
 
       await tx
@@ -557,7 +658,7 @@ export async function renameFarmGroup(
  * a leaving event, removing a group removes the group and its history entirely.
  *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
- * @param principal_id - The identifier of the principal removing the group.
+ * @param principal_id - The identifier of the principal removing the group. Needs write permission on the group; during a request made with an API key, the key must reach the organization of the group, as for creating a group.
  * @param b_id_group - The identifier of the group.
  *
  * @throws {Error} If the principal lacks write permission.
@@ -571,6 +672,21 @@ export async function removeFarmGroup(
 ): Promise<void> {
   try {
     await checkPermission(fdm, "farm_group", "write", b_id_group, principal_id, "removeFarmGroup")
+    const groups = await fdm
+      .select({ b_id_organization: schema.farmGroups.b_id_organization })
+      .from(schema.farmGroups)
+      .where(eq(schema.farmGroups.b_id_group, b_id_group))
+      .limit(1)
+    // Like creating a group, removing one is up to keys that reach its organization
+    if (groups.length > 0) {
+      await assertScopeReachesOrganization(
+        fdm,
+        groups[0].b_id_organization,
+        principal_id,
+        "write",
+        "removeFarmGroup",
+      )
+    }
 
     await fdm.transaction(async (tx: FdmType) => {
       await tx
@@ -635,23 +751,9 @@ export async function addFarmToGroup(
         assertValidDate(b_group_leaved, "The date until which the farm is part of the group")
       }
 
-      const groups = await tx
-        .select({ b_id_organization: schema.farmGroups.b_id_organization })
-        .from(schema.farmGroups)
-        .where(eq(schema.farmGroups.b_id_group, b_id_group))
-        .limit(1)
-      if (groups.length === 0) {
-        throw new Error("Farm group not found")
-      }
       // Withdrawing a report takes the farm lock too, so the link cannot end while it is checked
       await lockFarm(tx, b_id_farm)
-      const link = await getLinkOfFarm(tx, groups[0].b_id_organization, b_id_farm)
-      if (link === null) {
-        throw new Error("Farm does not belong to the organization of the group")
-      }
-      if (link === "role") {
-        await checkPermission(tx, "farm", "read", b_id_farm, principal_id, "addFarmToGroup")
-      }
+      await assertFarmMayJoinGroup(tx, principal_id, b_id_group, b_id_farm, "addFarmToGroup")
 
       const periods = (await getPeriods(tx, [b_id_group])).get(b_id_group)?.get(b_id_farm) ?? []
 
@@ -830,14 +932,19 @@ export async function removeFarmFromGroup(
  * moment of the change. The new period may not overlap another period of the same farm in the
  * group.
  *
+ * A change that makes the farm part of the group at a moment from now on at which it was not, for
+ * example removing the end date of a past period, needs what adding the farm needs: the farm must
+ * still belong to the organization of the group, and when it belongs through a role of the
+ * organization, the principal needs read permission on the farm. Shortening a period needs neither.
+ *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
- * @param principal_id - The identifier of the principal changing the period. Needs write permission on the group.
+ * @param principal_id - The identifier of the principal changing the period. Needs write permission on the group, and read permission on the farm when the change makes the farm part of the group from now on.
  * @param b_id_group - The identifier of the group.
  * @param b_id_farm - The identifier of the farm.
  * @param b_group_joined - The current start date of the period, which identifies it.
  * @param changes - The new dates. Omit a date to keep it. Use `null` for `b_group_leaved` to remove the end date.
  *
- * @throws {Error} If the principal lacks write permission, a date is invalid, the period does not exist, the end date is not after the start date, or the period would overlap another period of the farm.
+ * @throws {Error} If the principal lacks permission, a date is invalid, the period does not exist, the end date is not after the start date, the period would overlap another period of the farm, or the change makes the farm part of the group from now on while it no longer belongs to the organization of the group.
  *
  * @alpha
  */
@@ -862,6 +969,8 @@ export async function updateFarmGroupMembership(
         principal_id,
         "updateFarmGroupMembership",
       )
+      // Withdrawing a report takes the farm lock too, so the link cannot end while it is checked
+      await lockFarm(tx, b_id_farm)
       assertValidDate(b_group_joined, "The current start date of the period")
       if (changes.b_group_joined !== undefined) {
         assertValidDate(changes.b_group_joined, "The date from which the farm is part of the group")
@@ -903,6 +1012,18 @@ export async function updateFarmGroupMembership(
       )
       if (overlaps) {
         throw new Error("The period overlaps another period of the farm in the group")
+      }
+
+      // A change that makes the farm part of the group now or later needs what adding it needs
+      const next = { b_group_joined: newJoined, b_group_leaved: newLeaved }
+      if (addsReachFromNow(current, next, new Date())) {
+        await assertFarmMayJoinGroup(
+          tx,
+          principal_id,
+          b_id_group,
+          b_id_farm,
+          "updateFarmGroupMembership",
+        )
       }
 
       // The period consists of events, so replace them
@@ -1053,15 +1174,66 @@ export function getFarmIdsOfFarmGroupInYear(
 }
 
 /**
+ * Returns which of the given farm groups the principal may read, and the farms that are part of
+ * those groups now. It writes no audit entries, and a group the principal cannot read, or that no
+ * longer exists, is left out and adds no farms.
+ *
+ * @param fdm - The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param principal_id - The principal whose access to the groups counts.
+ * @param b_id_groups - The identifiers of the groups.
+ * @returns The unique IDs of the readable groups and of their current farms.
+ * @internal
+ */
+export async function getReadableFarmGroupsWithCurrentFarms(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_groups: string[],
+): Promise<{ b_id_groups: string[]; b_id_farms: string[] }> {
+  const readable = new Set(await listResources(fdm, "farm_group", "read", principal_id))
+  const ids = [...new Set(b_id_groups.filter((id) => readable.has(id)))]
+  const periods = await getPeriods(fdm, ids)
+  return {
+    b_id_groups: ids,
+    b_id_farms: [...new Set(ids.flatMap((id) => summarizeMembers(periods.get(id)).b_id_farms))],
+  }
+}
+
+/**
+ * Returns the IDs of the farm groups of the given organizations. It checks no permissions and
+ * writes no audit entries: the caller checks that the principal is a member of each organization.
+ *
+ * @param fdm - The FDM instance providing the connection to the database.
+ * @param b_id_organizations - The identifiers of the organizations.
+ * @returns The IDs of their farm groups.
+ * @internal
+ */
+export async function getFarmGroupIdsOfOrganizations(
+  fdm: FdmType,
+  b_id_organizations: string[],
+): Promise<string[]> {
+  if (b_id_organizations.length === 0) return []
+  const groups: { b_id_group: string }[] = await fdm
+    .select({ b_id_group: schema.farmGroups.b_id_group })
+    .from(schema.farmGroups)
+    .where(inArray(schema.farmGroups.b_id_organization, b_id_organizations))
+  return groups.map((group) => group.b_id_group)
+}
+
+/**
  * Returns the IDs of the farms an organization has access to, for a member of that organization.
  * Use it to calculate results for all farms of an organization, as the organization overview of
  * the web app does.
+ *
+ * During a request made with an API key, the key must reach the organization or one of its farm
+ * groups, and only the farms within the key's scope are returned. A key restricted to farm groups
+ * can so tell which of its farms the organization of its groups has access to.
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The user requesting the farms. Must be a member of the organization.
  * @param b_id_organization - The organization.
  * @returns The IDs of the farms the organization has access to.
- * @throws When the user is not a member of the organization.
+ * @throws When the user is not a member of the organization, or the API key reaches neither the
+ *   organization nor one of its farm groups.
  */
 export async function getFarmIdsOfOrganization(
   fdm: FdmType,
@@ -1069,7 +1241,19 @@ export async function getFarmIdsOfOrganization(
   b_id_organization: string,
 ): Promise<string[]> {
   try {
-    await assertOrganizationMember(fdm, principal_id, b_id_organization)
+    const reachesOrganization = narrowToScope("organization", [b_id_organization]).length > 0
+    const reachesGroupOfOrganization =
+      !reachesOrganization &&
+      narrowToScope("farm_group", await getFarmGroupIdsOfOrganizations(fdm, [b_id_organization]))
+        .length > 0
+    // getFarms narrows the farms to the scope of the key
+    await assertOrganizationMember(
+      fdm,
+      principal_id,
+      b_id_organization,
+      undefined,
+      reachesGroupOfOrganization ? "list" : "read",
+    )
     const farms = await getFarms(fdm, b_id_organization)
     return farms.map((farm) => farm.b_id_farm)
   } catch (err) {
