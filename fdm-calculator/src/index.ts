@@ -24,6 +24,8 @@ export type {
   NitrogenEmissionNitrousOxideFarmNumeric,
   NitrogenEmissionNitrousOxideNumeric,
   NitrogenEmissionNumeric,
+  NitrogenGrazingInfo,
+  NitrogenGrazingTermNumeric,
   NitrogenRemovalHarvestsNumeric,
   NitrogenRemovalNumeric,
   NitrogenRemovalResiduesNumeric,
@@ -323,7 +325,12 @@ export type { CompleteHoofdteeltCultivation, CultivationForHoofdteelt } from "./
 export { findHoofdteelt, GROENE_BRAAK } from "./shared/hoofdteelt"
 export {
   GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY,
-  GRAZING_HOURS_PER_KG_DM_MIN,
+  GRASS_INTAKE_FIRST_HOURS,
+  GRASS_INTAKE_KG_DM_PER_FIRST_HOUR,
+  GRASS_INTAKE_KG_DM_PER_HOUR,
+  GRASS_INTAKE_MAX_KG_DM_PER_DAY,
+  grazingHoursForGrassIntake,
+  grassIntakeForGrazingHours,
   GROWTH_DURING_GRAZING_KG_DM_HA_DAY,
   INSCHAREN_DRY_MATTER_TARGET_KG_HA,
   NNW_DAY_AND_NIGHT_HOURS,
@@ -362,6 +369,37 @@ export type {
   MonthlyDistributionEntry as GrazingMonthlyDistributionEntry,
   RestPeriodDetail as GrazingRestPeriodDetail,
 } from "./grazing/index"
+export {
+  calculateGrazingActivity,
+  grassIntakePerDay,
+  getGrazingDefaults,
+  getGrazingRatesPerHour,
+  GRAZING_DEFAULTS_BY_YEAR,
+  GRAZING_FIGURES_BY_YEAR,
+  hasGrazingDefaults,
+  resolveGrazingDefaults,
+  PASTURE_MANURE_COEFFICIENTS,
+} from "./balance/shared/grazing/index"
+export type {
+  GrazingActivity,
+  GrazingActivityInput,
+  GrazingActivityResult,
+  GrazingBalanceField,
+  GrazingBalanceGrazing,
+  GrazingBalanceHerd,
+  GrazingBalanceInfo,
+  GrazingBalanceTerm,
+  GrazingBalanceTermNumeric,
+  GrazingCategoryFactors,
+  GrazingDefaults,
+  GrazingYearFigures,
+  GrazingGrassCheck,
+  GrazingRatesPerHour,
+  GrazingSkipReason,
+  PastureManureCoefficients,
+} from "./balance/shared/grazing/index"
+export { collectGrazingInputForBalances } from "./balance/grazing-input"
+export type { FarmGrazingInput, GrazingInputOptions } from "./balance/shared/grazing/input"
 export * from "./livestock-units/index"
 export type { FieldExclusionReason } from "./shared/field-exclusion"
 export { getFieldExclusionReason, LANDSCAPE_ELEMENT_BRP_CODES } from "./shared/field-exclusion"

@@ -9,6 +9,7 @@ import {
   calculateNitrogenBalance,
   calculateOrganicMatterBalance,
   calculatePhosphateBalance,
+  collectGrazingInputForBalances,
   collectInputForNitrogenBalance,
   collectInputForOrganicMatterBalance,
   collectInputForPhosphateBalance,
@@ -911,11 +912,21 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       }
     })()
 
+    // The three balances share one read of the grazing data of this field; when it fails, each
+    // balance reads it itself
+    const grazingPromise = field.b_bufferstrip
+      ? Promise.resolve(undefined)
+      : collectGrazingInputForBalances(fdm, session.principal_id, b_id_farm, timeframe, b_id).catch(
+          () => undefined,
+        )
+
     const nitrogenBalancePromise = computeFieldBalanceResult<FieldDashboardNitrogenBalanceSummary>({
       isBufferstrip: !!field.b_bufferstrip,
       bufferstripMessage: "Bufferstroken hebben geen stikstofbalans.",
-      collectInput: () =>
-        collectInputForNitrogenBalance(fdm, session.principal_id, b_id_farm, timeframe, b_id),
+      collectInput: async () =>
+        collectInputForNitrogenBalance(fdm, session.principal_id, b_id_farm, timeframe, b_id, {
+          grazing: await grazingPromise,
+        }),
       calculate: (input) =>
         calculateNitrogenBalance(fdm, input as Parameters<typeof calculateNitrogenBalance>[1]),
       b_id,
@@ -950,13 +961,14 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       computeFieldBalanceResult<FieldDashboardOrganicMatterBalanceSummary>({
         isBufferstrip: !!field.b_bufferstrip,
         bufferstripMessage: "Bufferstroken hebben geen organische stofbalans.",
-        collectInput: () =>
+        collectInput: async () =>
           collectInputForOrganicMatterBalance(
             fdm,
             session.principal_id,
             b_id_farm,
             timeframe,
             b_id,
+            { grazing: await grazingPromise },
           ),
         calculate: (input) => {
           type InputType = Omit<
@@ -998,9 +1010,10 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
             : exclusion === "nature"
               ? "Natuurpercelen hebben geen fosfaatbalans."
               : "Bufferstroken hebben geen fosfaatbalans.",
-        collectInput: () =>
+        collectInput: async () =>
           collectInputForPhosphateBalance(fdm, session.principal_id, b_id_farm, timeframe, b_id, {
             nmiApiKey: getNmiApiKey(),
+            grazing: await grazingPromise,
           }),
         calculate: (input) =>
           calculatePhosphateBalance(fdm, input as Parameters<typeof calculatePhosphateBalance>[1]),
