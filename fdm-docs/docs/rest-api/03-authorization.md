@@ -73,7 +73,7 @@ Write operations (POST, PATCH, DELETE) require at least the `advisor` role and a
 }
 ```
 
-A denial by the key scope gives the same response. In the audit log it is recorded with `denied_by` set to `scope`, so it can be told apart from a denial by the user's role.
+A denial by the key scope gives the same response. In the audit log it is recorded with `allowed` false and `denied_by` set to `scope`, so it can be told apart from a denial by the user's role. That holds for every refusal by the scope, including those that are not about a single resource: a write request from a read-only key (`target_resource` `request`, with the method and path as `target_resource_id`), a key whose stored scope cannot be read, and a restricted key that tries to create a farm, use invitations or reach an organization outside its scope. A request that a scope refuses is recorded after it ends, so the entry is kept even though the refused change is rolled back. If that write fails, the response stays as it was and the failure goes to error monitoring, so an entry can be missing only when the audit log itself could not be written. List endpoints that leave out what is out of scope do not count as denials and are not recorded as such.
 
 ## Membership removal
 

@@ -13,11 +13,13 @@ import {
   grantRole,
   listPrincipalsForResource,
   listResources,
+  recordScopeDenial,
   resources,
   revokePrincipal,
   roles,
   updateRole,
   withAuditContext,
+  withScopeDenialAudit,
 } from "./authorization"
 import { addBarn } from "./barn"
 import {
@@ -1326,6 +1328,110 @@ describe("API key scopes", () => {
         ]),
       )
       expect(rows).toHaveLength(2)
+    })
+  })
+
+  describe("audit of scope denials", () => {
+    /** Runs `fn` as a request with a key, the way fdm-api does, and returns its audit entries. */
+    async function auditOf(
+      permissions: Record<string, string[]>,
+      fn: () => Promise<unknown>,
+    ): Promise<{ origin: string; allowed: boolean; denied_by: string | null }[]> {
+      const credential_id = createId()
+      await asKey(permissions, () => withScopeDenialAudit(fdm, fn), credential_id)
+      const rows = await fdm
+        .select()
+        .from(authZSchema.audit)
+        .where(eq(authZSchema.audit.credential_id, credential_id))
+      return rows.map((row) => ({
+        origin: row.audit_origin,
+        allowed: row.allowed,
+        denied_by: row.denied_by,
+      }))
+    }
+
+    it("should keep a denial by the scope that rolled back a transaction", async () => {
+      const group = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
+      const rows = await auditOf({ actions: ["read", "write"], farm_group: [group] }, async () => {
+        // Refused inside the transaction of createFarmGroup
+        await expect(
+          createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`),
+        ).rejects.toThrowError(DENIED)
+        // Refused by checkPermission inside the transaction of addFarmToGroup
+        await expect(addFarmToGroup(fdm, userId, group, ownFarmA)).rejects.toThrowError(DENIED)
+      })
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          { origin: "assertOrganizationMember", allowed: false, denied_by: "scope" },
+          { origin: "addFarmToGroup", allowed: false, denied_by: "scope" },
+        ]),
+      )
+      expect(rows.filter((row) => !row.allowed)).toHaveLength(2)
+    })
+
+    it("should record the refusal to create a farm and to use invitations", async () => {
+      const rows = await auditOf({ actions: ["read", "write"], farm: [ownFarmA] }, async () => {
+        await expect(newFarm(userId)).rejects.toThrowError(DENIED)
+        await expect(acceptInvitation(fdm, createId(), userId)).rejects.toThrowError(DENIED)
+      })
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          { origin: "addFarm", allowed: false, denied_by: "scope" },
+          { origin: "acceptInvitation", allowed: false, denied_by: "scope" },
+        ]),
+      )
+      expect(rows).toHaveLength(2)
+    })
+
+    it("should report a failed write of the denials instead of failing the request", async () => {
+      const failure = new Error("audit table unavailable")
+      const failingFdm = {
+        insert: () => ({ values: () => Promise.reject(failure) }),
+      } as unknown as FdmServerType
+      const reported: unknown[] = []
+      const record = () =>
+        recordScopeDenial(failingFdm, {
+          origin: "test",
+          principal_id: userId,
+          target_resource: "farm",
+          target_resource_id: ownFarmB,
+          action: "read",
+        })
+
+      // A request that succeeded keeps its result
+      await expect(
+        withScopeDenialAudit(
+          failingFdm,
+          async () => {
+            await record()
+            return "done"
+          },
+          (err) => reported.push(err),
+        ),
+      ).resolves.toBe("done")
+      // A request that failed keeps its own error
+      await expect(
+        withScopeDenialAudit(
+          failingFdm,
+          async () => {
+            await record()
+            throw new Error(DENIED)
+          },
+          (err) => reported.push(err),
+        ),
+      ).rejects.toThrowError(DENIED)
+      expect(reported).toEqual([failure, failure])
+
+      // Outside withScopeDenialAudit a failed write fails the refusal, which stays a refusal
+      await expect(record()).rejects.toThrowError(failure)
+    })
+
+    it("should not count a principal who is not a member as a denial by the scope", async () => {
+      const otherOrg = await addOrganization([otherUserId])
+      const rows = await auditOf({ actions: ["read"], organization: [orgId] }, async () => {
+        await expect(getFarmIdsOfOrganization(fdm, userId, otherOrg)).rejects.toThrowError(DENIED)
+      })
+      expect(rows.filter((row) => row.denied_by === "scope")).toEqual([])
     })
   })
 

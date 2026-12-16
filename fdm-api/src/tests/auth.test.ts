@@ -8,13 +8,13 @@
  * - Principal context populated correctly (verified via rate-limit key)
  * - key.name = null results in null keyName (no crash)
  */
-import { getAuditContext } from "@nmi-agro/fdm-core"
+import { getAuditContext, recordScopeDenial } from "@nmi-agro/fdm-core"
 import { Hono } from "hono"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { FdmApiServices } from "../index"
 import type { ApiEnv } from "../types"
 import { type ApiKeyAuthOptions, createApiKeyAuth } from "../auth"
-import { createErrorHandler } from "../error"
+import { ApiError, createErrorHandler } from "../error"
 import { createFdmApi } from "../index"
 
 const config = { appName: "Test App", appUrl: "https://test.example.com" }
@@ -364,19 +364,84 @@ describe("createApiKeyAuth: key scope", () => {
   it.each(["POST", "PATCH", "DELETE"])(
     "rejects %s from a read-only key with 403 forbidden",
     async (method) => {
+      mockFdm.values.mockClear()
       const app = makeScopeApp(scopedAuth({ actions: ["read"] }))
       const res = await app.request("/thing", { method, headers: { "x-api-key": "k" } })
       expect(res.status).toBe(403)
       expect(res.headers.get("content-type")).toContain("application/problem+json")
       expect((await res.json()).type).toBe(`${config.appUrl}/problems/forbidden`)
+      // The refusal is recorded as a denial by the scope, not by a role
+      expect(mockFdm.values).toHaveBeenCalledWith(
+        expect.objectContaining({
+          audit_origin: "createApiKeyAuth",
+          audit_channel: "api",
+          credential_id: "key-s",
+          principal_id: "user-1",
+          target_resource: "request",
+          target_resource_id: `${method} /thing`,
+          action: "write",
+          allowed: false,
+          denied_by: "scope",
+        }),
+      )
     },
   )
 
   it("rejects a key whose stored scope cannot be read with 403 forbidden", async () => {
+    mockFdm.values.mockClear()
     const app = makeScopeApp(scopedAuth({ farm: "farm-1" } as unknown as Record<string, string[]>))
     const res = await app.request("/thing", { headers: { "x-api-key": "k" } })
     expect(res.status).toBe(403)
     expect((await res.json()).type).toBe(`${config.appUrl}/problems/forbidden`)
+    expect(mockFdm.values).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "read", allowed: false, denied_by: "scope" }),
+    )
+  })
+
+  it("writes the denials by the scope of a request after it ends", async () => {
+    mockFdm.values.mockClear()
+    const app = new Hono<ApiEnv>()
+    app.onError(createErrorHandler(config.appUrl))
+    app.use("*", createApiKeyAuth(mockFdm, scopedAuth({ actions: ["read"], farm: ["farm-1"] }), []))
+    app.get("/thing", async (c) => {
+      await recordScopeDenial(mockFdm, {
+        origin: "test",
+        principal_id: "user-1",
+        target_resource: "farm",
+        target_resource_id: "farm-2",
+        action: "read",
+      })
+      // Still waiting while the request runs, so a rolled-back transaction cannot lose it
+      expect(mockFdm.values).not.toHaveBeenCalled()
+      throw new ApiError(403, "forbidden", "Out of scope.")
+    })
+    const res = await app.request("/thing", { headers: { "x-api-key": "k" } })
+    expect(res.status).toBe(403)
+    expect(mockFdm.values).toHaveBeenCalledWith([
+      expect.objectContaining({ audit_origin: "test", credential_id: "key-s", denied_by: "scope" }),
+    ])
+  })
+
+  it("keeps the response when writing the denials after the request fails", async () => {
+    mockFdm.values.mockClear()
+    mockFdm.values.mockImplementationOnce(() => Promise.reject(new Error("audit table down")))
+    const app = new Hono<ApiEnv>()
+    app.onError(createErrorHandler(config.appUrl))
+    app.use("*", createApiKeyAuth(mockFdm, scopedAuth({ actions: ["read"], farm: ["farm-1"] }), []))
+    app.get("/thing", async (c) => {
+      await recordScopeDenial(mockFdm, {
+        origin: "test",
+        principal_id: "user-1",
+        target_resource: "farm",
+        target_resource_id: "farm-2",
+        action: "read",
+      })
+      return c.json({ ok: true })
+    })
+    const res = await app.request("/thing", { headers: { "x-api-key": "k" } })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true })
+    expect(mockFdm.values).toHaveBeenCalledTimes(1)
   })
 
   it("allows writes from a key with write", async () => {

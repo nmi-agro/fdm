@@ -54,7 +54,7 @@ export async function addFarm(
 ): Promise<schema.farmsTypeInsert["b_id_farm"]> {
   try {
     // A new farm is outside the scope of an API key restricted to some farms
-    assertScopeReachesAll("write")
+    await assertScopeReachesAll(fdm, "farm", "", principal_id, "write", "addFarm")
 
     return await fdm.transaction(async (tx) => {
       // Generate an ID for the farm

@@ -28,7 +28,10 @@ export {
 export {
   checkPermission,
   getAuditContext,
+  recordScopeDenial,
+  type ScopeDenial,
   withAuditContext,
+  withScopeDenialAudit,
   writeAuditEntry,
 } from "./authorization"
 export type { AuditContext, CredentialScope, PrincipalId } from "./authorization.types"

@@ -632,7 +632,13 @@ export async function renameFarmGroup(
         throw new Error("Farm group not found")
       }
       // Like creating a group, changing one is up to keys that reach its organization
-      assertScopeReachesOrganization(groups[0].b_id_organization, "write")
+      await assertScopeReachesOrganization(
+        tx,
+        groups[0].b_id_organization,
+        principal_id,
+        "write",
+        "renameFarmGroup",
+      )
       await assertGroupNameAvailable(tx, groups[0].b_id_organization, name, b_id_group)
 
       await tx
@@ -672,7 +678,15 @@ export async function removeFarmGroup(
       .where(eq(schema.farmGroups.b_id_group, b_id_group))
       .limit(1)
     // Like creating a group, removing one is up to keys that reach its organization
-    if (groups.length > 0) assertScopeReachesOrganization(groups[0].b_id_organization, "write")
+    if (groups.length > 0) {
+      await assertScopeReachesOrganization(
+        fdm,
+        groups[0].b_id_organization,
+        principal_id,
+        "write",
+        "removeFarmGroup",
+      )
+    }
 
     await fdm.transaction(async (tx: FdmType) => {
       await tx

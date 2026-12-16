@@ -113,7 +113,6 @@ export async function assertOrganizationMember(
   memberRoles?: string[],
   access: "read" | "write" | "list" = "read",
 ): Promise<void> {
-  if (access !== "list") assertScopeReachesOrganization(organization_id, access)
   const member = await fdm
     .select({ id: authNSchema.member.id })
     .from(authNSchema.member)
@@ -127,6 +126,16 @@ export async function assertOrganizationMember(
     .limit(1)
   if (member.length === 0) {
     throw new Error(PERMISSION_DENIED)
+  }
+  // Only a member can be refused by the key scope, so the audit log counts it as a scope denial
+  if (access !== "list") {
+    await assertScopeReachesOrganization(
+      fdm,
+      organization_id,
+      principal_id,
+      access,
+      "assertOrganizationMember",
+    )
   }
 }
 

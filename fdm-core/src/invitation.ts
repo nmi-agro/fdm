@@ -224,7 +224,14 @@ export async function acceptInvitation(
 ): Promise<void> {
   try {
     // Invitations are about resources outside the scope of an API key restricted to some farms
-    assertScopeReachesAll("write")
+    await assertScopeReachesAll(
+      fdm,
+      "invitation",
+      invitation_id,
+      user_id,
+      "write",
+      "acceptInvitation",
+    )
 
     return await fdm.transaction(async (tx) => {
       // Atomically claim the invitation: only succeeds if still pending and not expired
@@ -365,7 +372,14 @@ export async function declineInvitation(
   user_id: string,
 ): Promise<void> {
   try {
-    assertScopeReachesAll("write")
+    await assertScopeReachesAll(
+      fdm,
+      "invitation",
+      invitation_id,
+      user_id,
+      "write",
+      "declineInvitation",
+    )
 
     return await fdm.transaction(async (tx) => {
       const invitations = await tx
@@ -469,7 +483,14 @@ export async function listPendingInvitationsForPrincipal(
   include_readonly = false,
 ): Promise<(authZSchema.invitationTypeSelect & { can_accept: boolean })[]> {
   try {
-    assertScopeReachesAll("read")
+    await assertScopeReachesAll(
+      fdm,
+      "invitation",
+      "",
+      user_id,
+      "read",
+      "listPendingInvitationsForPrincipal",
+    )
 
     return await fdm.transaction(async (tx) => {
       const userRecord = await tx
