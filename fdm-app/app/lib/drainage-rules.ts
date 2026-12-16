@@ -106,12 +106,12 @@ export function periodForUnknownStart(
   year: number,
   type: string,
 ): { b_drainage_start: Date | null; b_drainage_end: Date | null } | null {
-  const yearStart = new Date(year, 0, 1)
   const nextYearStart = new Date(year + 1, 0, 1)
   let start: Date | null = null
   let end: Date | null = null
   for (const drainage of drainages) {
-    if (drainage.b_drainage_end && drainage.b_drainage_end < yearStart) {
+    // An earlier drainage that ended before or during the year
+    if (drainage.b_drainage_end && drainage.b_drainage_end < nextYearStart) {
       const dayAfter = startOfDay(addDays(drainage.b_drainage_end, 1))
       if (!start || dayAfter > start) start = dayAfter
     }

@@ -521,11 +521,13 @@ export async function updateDrainageLevel(
 
     await fdm.transaction(async (tx: FdmType) => {
       await lockFarmOf(tx, { b_id })
-      const drainage = await getDrainageRow(tx, level.b_id_drainage)
-      const date = properties.b_drainage_level_date ?? level.b_drainage_level_date
-      const value = properties.b_drainage_level ?? level.b_drainage_level
+      // Read the setting again under the lock, so omitted values come from the latest version
+      const current = await getLevelRow(tx, b_id_drainage_level)
+      const drainage = await getDrainageRow(tx, current.b_id_drainage)
+      const date = properties.b_drainage_level_date ?? current.b_drainage_level_date
+      const value = properties.b_drainage_level ?? current.b_drainage_level
       assertValidLevel(drainage, date, value)
-      await assertNoLevelOnSameDay(tx, level.b_id_drainage, date, b_id_drainage_level)
+      await assertNoLevelOnSameDay(tx, current.b_id_drainage, date, b_id_drainage_level)
 
       await tx
         .update(schema.drainageLevelSetting)
@@ -780,13 +782,15 @@ export async function updateSubpolderStatus(
 
     await fdm.transaction(async (tx: FdmType) => {
       await lockFarmOf(tx, { b_id: status.b_id })
-      const date = properties.b_subpolder_date ?? status.b_subpolder_date
-      await assertNoSubpolderStatusOnSameDay(tx, status.b_id, date, b_id_subpolder)
+      // Read the status again under the lock, so omitted values come from the latest version
+      const current = await getSubpolderRow(tx, b_id_subpolder)
+      const date = properties.b_subpolder_date ?? current.b_subpolder_date
+      await assertNoSubpolderStatusOnSameDay(tx, current.b_id, date, b_id_subpolder)
 
       await tx
         .update(schema.fieldSubpolderSetting)
         .set({
-          b_subpolder: properties.b_subpolder ?? status.b_subpolder,
+          b_subpolder: properties.b_subpolder ?? current.b_subpolder,
           b_subpolder_date: date,
           updated: new Date(),
         })
@@ -1127,7 +1131,7 @@ async function withLevelsAndFlushings(
 
 /**
  * Keeps the items (sorted oldest first) dated within the timeframe, plus the last item before its
- * start: the one that still holds at the start.
+ * start: the one that still holds at the start, unless an item takes effect exactly at the start.
  */
 function withPreviousInTimeframe<T>(
   items: T[],
@@ -1147,7 +1151,12 @@ function withPreviousInTimeframe<T>(
     }
     result.push(item)
   }
-  return previous === undefined ? result : [previous, ...result]
+  // An item on the first day of the timeframe replaces the earlier one for the whole timeframe
+  const startsAtStart =
+    !!timeframe?.start &&
+    result.length > 0 &&
+    toFdmDateString(dateOf(result[0])) === toFdmDateString(timeframe.start)
+  return previous === undefined || startsAtStart ? result : [previous, ...result]
 }
 
 function filterByTimeframe(rows: DrainageRow[], timeframe?: Timeframe): DrainageRow[] {

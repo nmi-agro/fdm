@@ -23,7 +23,7 @@ import {
   updateDrainageLevel,
   updateSubpolderStatus,
 } from "@nmi-agro/fdm-core"
-import { format } from "date-fns"
+import { format, isValid } from "date-fns"
 import { ChevronDown, Droplets, Plus } from "lucide-react"
 import { useState } from "react"
 import {
@@ -280,6 +280,7 @@ export default function FieldDrainagePage() {
           {earlier.length > 0 && (
             <EarlierDrainages
               drainages={earlier}
+              year={year}
               options={options}
               canWrite={canWrite}
               defaultDate={defaultDate}
@@ -357,12 +358,14 @@ function UnknownDrainage({
 
 function EarlierDrainages({
   drainages,
+  year,
   options,
   canWrite,
   defaultDate,
   defaultEndDate,
 }: {
   drainages: Drainage[]
+  year: number
   options: DrainageOptions
   canWrite: boolean
   defaultDate: string
@@ -381,15 +384,33 @@ function EarlierDrainages({
       </CollapsibleTrigger>
       <CollapsibleContent className="space-y-4">
         {drainages.map((drainage) => (
-          <DrainageCard
-            key={drainage.b_id_drainage}
-            drainage={drainage}
-            options={options}
-            canWrite={canWrite}
-            defaultDate={defaultDate}
-            defaultEndDate={defaultEndDate}
-            showLastFlushing
-          />
+          <div key={drainage.b_id_drainage} className="space-y-4">
+            <DrainageCard
+              drainage={drainage}
+              options={options}
+              canWrite={canWrite}
+              defaultDate={defaultDate}
+              defaultEndDate={defaultEndDate}
+              showLastFlushing
+            />
+            {/* Its level settings and flushings stay correctable, for example after a replacement in
+                the same year */}
+            {hasLevelControl(drainage.b_drainage_type) && drainage.levels.length > 0 && (
+              <DrainageLevels
+                drainage={drainage}
+                year={year}
+                canWrite={canWrite}
+                defaultDate={defaultDate}
+              />
+            )}
+            {drainage.flushings.length > 0 && (
+              <DrainageFlushings
+                drainage={drainage}
+                canWrite={canWrite}
+                defaultDate={defaultDate}
+              />
+            )}
+          </div>
         ))}
       </CollapsibleContent>
     </Collapsible>
@@ -398,7 +419,14 @@ function EarlierDrainages({
 
 // ─── Action ───────────────────────────────────────────────────────────────────
 
-const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Kies een geldige datum.")
+const dateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Kies een geldige datum.")
+  // A day that doesn't exist, such as 30 February, would otherwise move to the next month
+  .refine((value) => {
+    const date = toDate(value)
+    return isValid(date) && format(date, "yyyy-MM-dd") === value
+  }, "Kies een geldige datum.")
 
 /** An empty or missing value as `null`. */
 function emptyToNull(value: unknown): unknown {
@@ -661,6 +689,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
           b_drainage_end: toDate(values.b_drainage_end),
         })
         return dataWithSuccess({ submission }, { message: "Drainage is buiten gebruik gesteld." })
+      }
+      case "reopen": {
+        const values = await parse(z.object({ b_id_drainage: z.string().min(1) }))
+        await updateDrainage(fdm, principal_id, values.b_id_drainage, { b_drainage_end: null })
+        return dataWithSuccess({ submission }, { message: "Drainage is weer in gebruik." })
       }
       case "delete": {
         const values = await parse(z.object({ b_id_drainage: z.string().min(1) }))

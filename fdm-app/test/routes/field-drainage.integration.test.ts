@@ -140,6 +140,39 @@ describe("field drainage page", () => {
     ])
   })
 
+  it("ends the drainage, corrects the end date and puts it back in use", async () => {
+    signInAs(owner.user)
+    const { current } = await load()
+    if (!current) throw new Error("No drainage")
+    const endOf = async () =>
+      (await getDrainages(fdm, owner.user.id, b_id)).find(
+        (drainage) => drainage.b_id_drainage === current.b_id_drainage,
+      )?.b_drainage_end
+
+    // A day that doesn't exist is refused instead of moving to the next month
+    const invalid = await submit({
+      intent: "end",
+      b_id_drainage: current.b_id_drainage,
+      b_drainage_end: `${calendar}-02-30`,
+    })
+    expect(invalid.status).not.toBe(200)
+    expect(await endOf()).toBeNull()
+
+    for (const day of [`${calendar}-10-31`, `${calendar}-11-30`]) {
+      const ended = await submit({
+        intent: "end",
+        b_id_drainage: current.b_id_drainage,
+        b_drainage_end: day,
+      })
+      expect(ended.status).toBe(200)
+      expect(await endOf()).toEqual(new Date(day))
+    }
+
+    const reopened = await submit({ intent: "reopen", b_id_drainage: current.b_id_drainage })
+    expect(reopened.status).toBe(200)
+    expect(await endOf()).toBeNull()
+  })
+
   it("records, changes and deletes the onderbemaling status", async () => {
     signInAs(owner.user)
     expect(

@@ -364,6 +364,30 @@ describe("Drainage Data Model", () => {
       await removeDrainageLevel(fdm, principal_id, spring)
       drainage = await getDrainage(fdm, principal_id, b_id_drainage)
       expect(drainage.levels).toHaveLength(1)
+      await expect(
+        updateDrainageLevel(fdm, principal_id, spring, { b_drainage_level: 50 }),
+      ).rejects.toThrow()
+    })
+
+    it("keeps an earlier correction when another correction leaves that value out", async () => {
+      const b_id_drainage = await addDrainage(fdm, principal_id, b_id, "controlled")
+      const level = await addDrainageLevel(
+        fdm,
+        principal_id,
+        b_id_drainage,
+        new Date("2025-04-01"),
+        30,
+      )
+      await Promise.all([
+        updateDrainageLevel(fdm, principal_id, level, {
+          b_drainage_level_date: new Date("2025-05-01"),
+        }),
+        updateDrainageLevel(fdm, principal_id, level, { b_drainage_level: 40 }),
+      ])
+      expect(await getDrainageLevel(fdm, principal_id, level)).toMatchObject({
+        b_drainage_level: 40,
+        b_drainage_level_date: new Date("2025-05-01"),
+      })
     })
 
     it("includes the last earlier setting, so the level at the start of a year is known", async () => {
@@ -561,6 +585,27 @@ describe("Drainage Data Model", () => {
       // No status, or only after the year
       expect(isSubpolder([], YEAR_2025)).toBeUndefined()
       expect(isSubpolder([status(true, "2026-01-01")], YEAR_2025)).toBeUndefined()
+      // A status from 1 January replaces the earlier one for the whole year
+      expect(
+        isSubpolder([status(true, "2020-01-01"), status(false, "2025-01-01")], YEAR_2025),
+      ).toBe(false)
+    })
+
+    it("leaves out the earlier status when a status starts on the first day of the year", async () => {
+      await addSubpolderStatus(fdm, principal_id, b_id, true, new Date("2020-01-01"))
+      await addSubpolderStatus(fdm, principal_id, b_id, false, new Date("2025-01-01"))
+
+      const statuses = await getSubpolderStatuses(fdm, principal_id, b_id, YEAR_2025)
+      expect(statuses.map((s) => s.b_subpolder)).toEqual([false])
+      expect(isSubpolder(statuses, YEAR_2025)).toBe(false)
+    })
+
+    it("refuses to correct a status that was removed", async () => {
+      const id = await addSubpolderStatus(fdm, principal_id, b_id, true, new Date("2020-01-01"))
+      await removeSubpolderStatus(fdm, principal_id, id)
+      await expect(
+        updateSubpolderStatus(fdm, principal_id, id, { b_subpolder: false }),
+      ).rejects.toThrow()
     })
   })
 

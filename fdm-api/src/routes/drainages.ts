@@ -447,7 +447,10 @@ export function registerDrainageRoutes(
       ...params,
       ...body,
     })
-    c.header("Location", `${new URL(c.req.url).origin}/drainages/${drainage.b_id_drainage}`)
+    // Keep the base path the API is mounted under
+    const createdUrl = new URL(c.req.url)
+    const basePath = createdUrl.pathname.replace(/\/+fields\/.*$/, "")
+    c.header("Location", `${createdUrl.origin}${basePath}/drainages/${drainage.b_id_drainage}`)
     return c.json(drainage, 201)
   }
 
@@ -485,7 +488,10 @@ export function registerDrainageRoutes(
       ...params,
       ...body,
     })
-    c.header("Location", `${new URL(c.req.url).origin}/drainages/${drainage.b_id_drainage}`)
+    // Keep the base path the API is mounted under
+    const createdUrl = new URL(c.req.url)
+    const basePath = createdUrl.pathname.replace(/\/+drainages\/.*$/, "")
+    c.header("Location", `${createdUrl.origin}${basePath}/drainages/${drainage.b_id_drainage}`)
     return c.json(drainage, 201)
   }
 

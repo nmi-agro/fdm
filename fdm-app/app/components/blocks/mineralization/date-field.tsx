@@ -74,11 +74,13 @@ export function DateField({
       const date = format(new Date(next), "yyyy-MM-dd")
       if ((min && date < min) || (max && date > max)) {
         const year = min?.slice(0, 4)
-        setError(
+        const message =
           year && min === `${year}-01-01` && max === `${year}-12-31`
             ? `Kies een datum in ${year}.`
-            : `Kies een datum tussen ${formatLongDate(min ?? date)} en ${formatLongDate(max ?? date)}.`,
-        )
+            : `Kies een datum tussen ${formatLongDate(min ?? date)} en ${formatLongDate(max ?? date)}.`
+        // The earlier date stays in the form, so block submitting until the date is corrected
+        input?.setCustomValidity(message)
+        setError(message)
         return
       }
       setError(null)

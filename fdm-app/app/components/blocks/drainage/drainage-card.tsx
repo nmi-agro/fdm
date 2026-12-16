@@ -1,6 +1,15 @@
 import type { Drainage } from "@nmi-agro/fdm-core"
-import { CalendarX2, MoreHorizontal, Pencil, Replace, Trash2 } from "lucide-react"
+import {
+  CalendarClock,
+  CalendarX2,
+  MoreHorizontal,
+  Pencil,
+  Replace,
+  RotateCcw,
+  Trash2,
+} from "lucide-react"
 import { useState } from "react"
+import { useFetcher } from "react-router"
 import { DateField } from "~/components/blocks/mineralization/date-field"
 import { Button } from "~/components/ui/button"
 import {
@@ -132,6 +141,9 @@ export function DrainageCard({
   const unknownCount = all.length - all.filter((row) => row.value !== null).length
   // "Geen drainage" has nothing to end; a change to drains is recorded with Vervangen
   const canEnd = !drainage.b_drainage_end && drainage.b_drainage_type !== "none"
+  // An end date can be corrected, or cleared when the drainage turns out to be still in use
+  const hasEnd = drainage.b_drainage_end !== null
+  const reopenFetcher = useFetcher()
 
   return (
     <Card>
@@ -168,6 +180,26 @@ export function DrainageCard({
                     <CalendarX2 aria-hidden />
                     <span>Buiten gebruik stellen</span>
                   </DropdownMenuItem>
+                )}
+                {hasEnd && (
+                  <>
+                    <DropdownMenuItem onClick={() => setEnding(true)}>
+                      <CalendarClock aria-hidden />
+                      <span>Einddatum wijzigen</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={reopenFetcher.state !== "idle"}
+                      onClick={() =>
+                        reopenFetcher.submit(
+                          { intent: "reopen", b_id_drainage: drainage.b_id_drainage },
+                          { method: "post" },
+                        )
+                      }
+                    >
+                      <RotateCcw aria-hidden />
+                      <span>Weer in gebruik nemen</span>
+                    </DropdownMenuItem>
+                  </>
                 )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>
@@ -223,7 +255,8 @@ export function DrainageCard({
         open={ending}
         onOpenChange={setEnding}
         drainage={drainage}
-        defaultDate={defaultEndDate}
+        defaultDate={hasEnd ? toDateValue(drainage.b_drainage_end) : defaultEndDate}
+        correcting={hasEnd}
       />
       <DeleteDialog
         open={deleting}
@@ -252,27 +285,37 @@ export function DrainageCard({
   )
 }
 
-/** The dialog that takes a drainage out of use: the drains were removed, or no longer work. */
+/**
+ * The dialog that takes a drainage out of use (the drains were removed, or no longer work), or
+ * corrects the end date of a drainage that was already taken out of use.
+ */
 function EndDrainageDialog({
   open,
   onOpenChange,
   drainage,
   defaultDate,
+  correcting,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   drainage: Drainage
   defaultDate: string
+  /** The drainage already has an end date, which is corrected. */
+  correcting: boolean
 }) {
   return (
     <FetcherDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Drainage buiten gebruik stellen"
-      description="Zijn de drains verwijderd, of werken ze niet meer? De drainage telt mee tot en met de einddatum."
+      title={correcting ? "Einddatum wijzigen" : "Drainage buiten gebruik stellen"}
+      description={
+        correcting
+          ? "Pas de einddatum aan. De drainage telt mee tot en met de einddatum."
+          : "Zijn de drains verwijderd, of werken ze niet meer? De drainage telt mee tot en met de einddatum."
+      }
       intent="end"
       hidden={{ b_id_drainage: drainage.b_id_drainage }}
-      submitLabel="Buiten gebruik stellen"
+      submitLabel={correcting ? "Opslaan" : "Buiten gebruik stellen"}
     >
       <EndDateField
         defaultDate={defaultDate}

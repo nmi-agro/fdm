@@ -148,6 +148,7 @@ export const DrainageLevelSchema = z
     ),
     b_drainage_level: z.number().describe("Outlet level, in cm below the surface."),
   })
+  .describe("A level setting of controlled drainage: the outlet level from a date on.")
   .openapi("DrainageLevel")
 
 /** A flushing of the drains. */
@@ -159,6 +160,7 @@ export const DrainageFlushingSchema = z
       "Date the drains were flushed, in YYYY-MM-DD format.",
     ),
   })
+  .describe("A flushing of the drains, to remove silt and iron ochre.")
   .openapi("DrainageFlushing")
 
 /** The drainage of a field during a period. */

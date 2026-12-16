@@ -166,6 +166,38 @@ describe("POST /fields/:b_id/drainages", () => {
     })
   })
 
+  it("keeps the base path in the locations of a new and a replacing drainage", async () => {
+    const app = createFdmApi(
+      mockFdm,
+      mockAuth,
+      { ...config, basePath: "/api" },
+      {
+        countFieldsOfFarms: async () => ({}),
+        addDrainage: vi.fn().mockResolvedValue("drain-1"),
+        replaceDrainage: vi.fn().mockResolvedValue("drain-2"),
+        getDrainage: vi.fn().mockImplementation((_fdm, _principal, b_id_drainage: string) => ({
+          ...drainage,
+          b_id_drainage,
+        })),
+      },
+    )
+    const created = await app.request("http://localhost/api/fields/field-1/drainages", {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({ b_drainage_type: "controlled" }),
+    })
+    expect(created.status).toBe(201)
+    expect(created.headers.get("location")).toBe("http://localhost/api/drainages/drain-1")
+
+    const replaced = await app.request("http://localhost/api/drainages/drain-1/replace", {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({ b_drainage_type: "conventional", b_drainage_start: "2025-04-01" }),
+    })
+    expect(replaced.status).toBe(201)
+    expect(replaced.headers.get("location")).toBe("http://localhost/api/drainages/drain-2")
+  })
+
   it("returns 400 for an unknown drainage type", async () => {
     const res = await makeApp().request("/fields/field-1/drainages", {
       method: "POST",

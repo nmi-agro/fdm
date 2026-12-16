@@ -1084,7 +1084,12 @@ export function FieldDashboardDrainageTile({ dashboard, tile }: FieldDashboardTi
         detailHref={tile.detailHref}
         icon={Droplets}
         emptyTitle="Drainage onbekend"
-        emptyDescription="Het is nog niet bekend of dit perceel gedraineerd is."
+        emptyDescription={
+          // Onderbemaling is recorded on its own, also when the drainage is unknown
+          subpolder === null
+            ? "Het is nog niet bekend of dit perceel gedraineerd is."
+            : `Het is nog niet bekend of dit perceel gedraineerd is. Onderbemaling: ${subpolderLabel(subpolder, subpolderSince).toLowerCase()}.`
+        }
         action={
           dashboard.fieldWritePermission
             ? { href: tile.detailHref, label: "Drainage toevoegen" }

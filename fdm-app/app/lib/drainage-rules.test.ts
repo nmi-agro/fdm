@@ -73,6 +73,15 @@ describe("periodForUnknownStart", () => {
     ).toEqual({ b_drainage_start: day(2023, 1, 1), b_drainage_end: null })
   })
 
+  it("counts an earlier drainage that ended during the year", () => {
+    const ended = [{ b_drainage_start: day(2020, 1, 1), b_drainage_end: day(2026, 6, 30) }]
+    expect(periodForUnknownStart(ended, 2026, "none")).toEqual({
+      b_drainage_start: day(2026, 7, 1),
+      b_drainage_end: null,
+    })
+    expect(periodForUnknownStart(ended, 2026, "conventional")).toBeNull()
+  })
+
   it("ends the day before a later drainage starts", () => {
     expect(
       periodForUnknownStart(
