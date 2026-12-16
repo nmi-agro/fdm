@@ -272,7 +272,8 @@ function LookupResultInner({ calendar, email, result: resultPromise }: LookupRes
               uitnodigen.
             </p>
           )}
-          <p>Een bedrijf kunt u één keer importeren.</p>
+          {/* The one rule that can't be undone stands out from the explanation above */}
+          <p className="text-foreground font-medium">Een bedrijf kunt u één keer importeren.</p>
         </div>
       </CardContent>
       <CardFooter className="flex-wrap gap-2">

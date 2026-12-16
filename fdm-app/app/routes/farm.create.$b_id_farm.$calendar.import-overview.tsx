@@ -83,25 +83,29 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       Math.min(firstYear ?? calendarYear, calendarYear),
       calendarYear,
     ).map(String)
+    const yearsWithoutCultivations = await getYearsWithoutCultivations(
+      principal_id,
+      b_id_farm,
+      calendarYear,
+      Number(years[0]),
+    )
+    // Without a chosen year, the first year that has fields without a main cultivation, so the user
+    // sees what is left to do
     const requestedYear = new URL(request.url).searchParams.get("year")
-    const year = requestedYear && years.includes(requestedYear) ? requestedYear : calendar
+    const year =
+      requestedYear && years.includes(requestedYear)
+        ? requestedYear
+        : (yearsWithoutCultivations[0]?.year ?? calendar)
 
     const timeframe = getTimeframe({ calendar: year })
-    const [
-      yearsWithoutCultivations,
-      fields,
-      cultivationsByField,
-      applicationsByField,
-      measures,
-      fertilizers,
-    ] = await Promise.all([
-      getYearsWithoutCultivations(principal_id, b_id_farm, calendarYear, Number(years[0])),
-      getFields(fdm, principal_id, b_id_farm, timeframe),
-      getCultivationsForFarm(fdm, principal_id, b_id_farm, timeframe),
-      getFertilizerApplicationsForFarm(fdm, principal_id, b_id_farm, timeframe),
-      getMeasuresForFarm(fdm, principal_id, b_id_farm, timeframe),
-      getFertilizers(fdm, principal_id, b_id_farm),
-    ])
+    const [fields, cultivationsByField, applicationsByField, measures, fertilizers] =
+      await Promise.all([
+        getFields(fdm, principal_id, b_id_farm, timeframe),
+        getCultivationsForFarm(fdm, principal_id, b_id_farm, timeframe),
+        getFertilizerApplicationsForFarm(fdm, principal_id, b_id_farm, timeframe),
+        getMeasuresForFarm(fdm, principal_id, b_id_farm, timeframe),
+        getFertilizers(fdm, principal_id, b_id_farm),
+      ])
 
     const missingPerYear = new Map(
       yearsWithoutCultivations.map((entry) => [entry.year, entry.fields.length]),
@@ -143,7 +147,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           measures: measures.get(field.b_id)?.length ?? 0,
         }
       })
-      .sort((a, b) => a.b_name.localeCompare(b.b_name, "nl"))
+      // The fields without a main cultivation first, as those are left to do; then by name
+      .sort(
+        (a, b) =>
+          Number(hasMainCultivation(a)) - Number(hasMainCultivation(b)) ||
+          a.b_name.localeCompare(b.b_name, "nl"),
+      )
 
     return {
       b_id_farm,
@@ -158,11 +167,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
 }
 
+/** Whether a field of the overview has a main cultivation in the year shown. */
+function hasMainCultivation(field: ImportOverviewField) {
+  return field.cultivations.some((cultivation) => cultivation.isMain)
+}
+
 /** The fields of a year in a sentence: "12 percelen, waarvan 3 zonder hoofdteelt". */
 function fieldsSentence(fields: number, missing: number) {
   const total = `${fields} ${fields === 1 ? "perceel" : "percelen"}`
   if (missing === 0) return `${total}, alle met een hoofdteelt.`
-  return `${total}, waarvan ${missing} zonder hoofdteelt.`
+  return `${total}, waarvan ${missing} zonder hoofdteelt. Die staan bovenaan.`
 }
 
 /**
@@ -198,7 +212,6 @@ export default function PortalImportOverviewPage({ loaderData }: Route.Component
         <FarmTitle
           title="Overzicht van uw bedrijf"
           description="Controleer per jaar wat uit NMI Portal is overgenomen. Percelen zonder hoofdteelt hebben waar mogelijk het gewas gekregen dat volgens de BRP op het perceel stond."
-          action={{ to: nextPath, label: "Volgende" }}
         >
           <PortalImportWizardSteps current="overview" />
         </FarmTitle>

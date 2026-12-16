@@ -1,7 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm, useWatch } from "react-hook-form"
-import { type MetaFunction, NavLink, redirect, useNavigate } from "react-router"
-import type { PortalImportStartState } from "~/components/blocks/portal-import/run-import"
+import { type MetaFunction, NavLink, redirect, useLocation, useNavigate } from "react-router"
+import type {
+  PortalImportRetryState,
+  PortalImportStartState,
+} from "~/components/blocks/portal-import/run-import"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import {
   isValidKvkNumber,
@@ -86,15 +89,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 export default function PortalImportDetailsPage({ loaderData }: Route.ComponentProps) {
   const { calendar, b_name_farm, isKvkConfigured } = loaderData
   const navigate = useNavigate()
+  const location = useLocation()
+  // After a failed import, the progress page sends the details back, so they need no new typing
+  const previous = (location.state as Partial<PortalImportRetryState> | null)?.details
 
   const form = useForm<PortalImportFarmDetailsInput, unknown, PortalImportFarmDetails>({
     mode: "onTouched",
     resolver: zodResolver(PortalImportFarmDetailsSchema),
     defaultValues: {
-      b_name_farm,
-      b_businessid_farm: "",
-      b_address_farm: "",
-      b_postalcode_farm: "",
+      b_name_farm: previous?.b_name_farm ?? b_name_farm,
+      b_businessid_farm: previous?.b_businessid_farm ?? "",
+      b_address_farm: previous?.b_address_farm ?? "",
+      b_postalcode_farm: previous?.b_postalcode_farm ?? "",
     },
   })
 
@@ -125,7 +131,17 @@ export default function PortalImportDetailsPage({ loaderData }: Route.ComponentP
   return (
     <PortalImportPage step="details">
       <Card className="mx-auto w-full max-w-2xl">
-        <form onSubmit={startImport} noValidate className="flex flex-col gap-6">
+        <form
+          onSubmit={startImport}
+          onKeyDown={(event) => {
+            // The import runs once, so it starts only from its button, not with Enter in a field
+            if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+              event.preventDefault()
+            }
+          }}
+          noValidate
+          className="flex flex-col gap-6"
+        >
           <CardHeader>
             <CardTitle>
               <h3>Bedrijfsgegevens</h3>
@@ -247,14 +263,20 @@ export default function PortalImportDetailsPage({ loaderData }: Route.ComponentP
               )}
             />
           </CardContent>
-          <CardFooter className="flex-wrap gap-2">
-            <Button type="submit">Importeren starten</Button>
-            <NavLink
-              to={portalImportPath(calendar)}
-              className={buttonVariants({ variant: "ghost" })}
-            >
-              Terug
-            </NavLink>
+          <CardFooter className="flex-col items-start gap-4">
+            <p className="text-sm">
+              Er wordt een nieuw bedrijf aangemaakt met deze gegevens en de gegevens uit NMI Portal.
+              Een bedrijf kunt u één keer importeren.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit">Importeren starten</Button>
+              <NavLink
+                to={portalImportPath(calendar)}
+                className={buttonVariants({ variant: "ghost" })}
+              >
+                Terug
+              </NavLink>
+            </div>
           </CardFooter>
         </form>
       </Card>

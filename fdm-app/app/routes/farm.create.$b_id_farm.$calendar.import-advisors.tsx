@@ -1,12 +1,12 @@
 import { getFarm, identifyPrincipal, isAllowedToShareFarm } from "@nmi-agro/fdm-core"
 import { TriangleAlert } from "lucide-react"
-import { useId, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import {
   data,
   type MetaFunction,
   NavLink,
-  redirect,
   useActionData,
+  useLocation,
   useNavigation,
   useSubmit,
 } from "react-router"
@@ -58,11 +58,20 @@ export const meta: MetaFunction = () => {
 /** Slug of the organization of the BodemUp project, which participants give access to their farm. */
 const BODEMUP_SLUG = "bodemup"
 
-/** What each role may do with the farm, for the explanation of the BodemUp option. */
+/** What each role may do with the farm, shown with each advisor and the BodemUp option. */
 const ROLE_RIGHTS: Record<FarmRole, string> = {
-  owner: "kan de gegevens van uw bedrijf inzien, wijzigen en delen",
-  advisor: "kan de gegevens van uw bedrijf inzien en wijzigen",
-  researcher: "kan de gegevens van uw bedrijf inzien, maar niet wijzigen",
+  owner: "Kan de gegevens van uw bedrijf inzien, wijzigen en delen.",
+  advisor: "Kan de gegevens van uw bedrijf inzien en wijzigen.",
+  researcher: "Kan de gegevens van uw bedrijf inzien, maar niet wijzigen.",
+}
+
+/**
+ * The role an advisor from NMI Portal is invited with by default: the role they had there, except
+ * owner, which becomes advisor, so an invitation never shares the farm onwards unless the user
+ * chooses it.
+ */
+function defaultAdvisorRole(role: FarmRole): FarmRole {
+  return role === "owner" ? "advisor" : role
 }
 
 /**
@@ -82,14 +91,14 @@ async function getBodemUpRole(): Promise<FarmRole | null> {
  */
 export async function loader({ request, params }: Route.LoaderArgs) {
   try {
-    const { b_id_farm } = params
+    const { b_id_farm, calendar } = params
     const { principal_id } = await getSession(request)
     const [farm, canShare, bodemUpRole] = await Promise.all([
       getFarm(fdm, principal_id, b_id_farm),
       isAllowedToShareFarm(fdm, principal_id, b_id_farm),
       getBodemUpRole(),
     ])
-    return { b_id_farm, b_name_farm: farm.b_name_farm, canShare, bodemUpRole }
+    return { b_id_farm, calendar, b_name_farm: farm.b_name_farm, canShare, bodemUpRole }
   } catch (error) {
     throw handleLoaderError(error)
   }
@@ -161,7 +170,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         b_id_farm,
         suggested,
       })
-      return redirect(`/farm/${b_id_farm}`)
+      return redirectWithSuccess(`/farm/${b_id_farm}`, { message: "Uw bedrijf staat klaar." })
     }
     if (intent !== "invite") {
       throw data("Ongeldige actie", { status: 400 })
@@ -220,7 +229,9 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (failed.length === 0) {
       return redirectWithSuccess(`/farm/${b_id_farm}`, {
         message:
-          invited === 1 ? "De uitnodiging is verstuurd." : `${invited} uitnodigingen verstuurd.`,
+          invited === 1
+            ? "Uw bedrijf staat klaar. De uitnodiging is verstuurd."
+            : `Uw bedrijf staat klaar. ${invited} uitnodigingen verstuurd.`,
       })
     }
     return dataWithWarning(
@@ -237,20 +248,28 @@ export async function action({ request, params }: Route.ActionArgs) {
 /**
  * Last step of the NMI Portal import: the user invites the advisors of the farm in NMI Portal,
  * each with a role, and, when they take or took part in the BodemUp project, gives BodemUp access
- * with its default role. The advisors come from the import and are kept in sessionStorage until the user
- * invites them or skips the step.
+ * with its default role. The advisors come from the import and are kept in sessionStorage until the
+ * user invited them or skipped the step. The export service doesn't export a farm again once it was
+ * imported, so in another tab or browser the list is no longer there; the page then says so and
+ * points to the access settings of the farm.
  */
 export default function PortalImportAdvisorsPage({ loaderData }: Route.ComponentProps) {
-  const { b_id_farm, b_name_farm, canShare, bodemUpRole } = loaderData
+  const { b_id_farm, b_name_farm, calendar, canShare, bodemUpRole } = loaderData
   const actionData = useActionData<typeof action>()
   const hasHydrated = usePortalImportStoreHydrated()
-  const invitations = usePortalImportSummaryStore(
-    (state) => state.invitations[b_id_farm] ?? NO_INVITATIONS,
-  )
+  // `undefined` when this browser tab doesn't know the advisors (any more), `[]` when there were none
+  const invitations = usePortalImportSummaryStore((state) => state.invitations[b_id_farm])
+  const clearInvitations = usePortalImportSummaryStore((state) => state.clearInvitations)
   const failed =
     actionData && typeof actionData === "object" && "failed" in actionData
       ? (actionData.failed as FailedInvitation[])
       : undefined
+
+  // The advisors are personal data: once the invitations went out, also when some failed (the
+  // page lists those), they are removed from sessionStorage
+  useEffect(() => {
+    if (failed) clearInvitations(b_id_farm)
+  }, [b_id_farm, clearInvitations, failed])
 
   return (
     <PageContainer>
@@ -273,6 +292,7 @@ export default function PortalImportAdvisorsPage({ loaderData }: Route.Component
             ) : hasHydrated ? (
               <AdvisorsForm
                 b_id_farm={b_id_farm}
+                overviewPath={`/farm/create/${b_id_farm}/${calendar}/import-overview`}
                 invitations={invitations}
                 bodemUpRole={bodemUpRole}
               />
@@ -286,28 +306,34 @@ export default function PortalImportAdvisorsPage({ loaderData }: Route.Component
   )
 }
 
-/** The same empty value on every render, so the store selector stays stable. */
+/** The same empty value on every render. */
 const NO_INVITATIONS: PortalImportInvitation[] = []
 
 function AdvisorsForm({
   b_id_farm,
-  invitations,
+  overviewPath,
+  invitations: storedInvitations,
   bodemUpRole,
 }: {
   b_id_farm: string
-  invitations: PortalImportInvitation[]
+  /** The previous step, for the way back. */
+  overviewPath: string
+  /** The advisors to invite; `undefined` when this browser tab doesn't know them. */
+  invitations: PortalImportInvitation[] | undefined
   /** The role BodemUp gets; `null` hides the option. */
   bodemUpRole: FarmRole | null
 }) {
   const submit = useSubmit()
   const navigation = useNavigation()
+  const location = useLocation()
   const clearInvitations = usePortalImportSummaryStore((state) => state.clearInvitations)
   const bodemUpId = useId()
+  const invitations = storedInvitations ?? NO_INVITATIONS
 
-  // Every advisor is selected, with the role they had in NMI Portal
+  // Every advisor is selected, with the role they had in NMI Portal (owner becomes advisor)
   const [selected, setSelected] = useState(() => new Set(invitations.map(({ email }) => email)))
   const [roles, setRoles] = useState<Record<string, FarmRole>>(() =>
-    Object.fromEntries(invitations.map(({ email, role }) => [email, role])),
+    Object.fromEntries(invitations.map(({ email, role }) => [email, defaultAdvisorRole(role)])),
   )
   const [bodemUp, setBodemUp] = useState(false)
 
@@ -315,8 +341,9 @@ function AdvisorsForm({
   const isSubmitting = navigation.state === "submitting"
   const count = selected.size + (bodemUp ? 1 : 0)
 
-  // The advisors are personal data: once the user invited them or skipped the step, they are
-  // removed from sessionStorage, also when some invitations failed (the page lists those).
+  // The advisors are personal data: once the user skipped the step, or the invitations went out and
+  // the action moved on to the farm, they are removed from sessionStorage. When the action failed,
+  // the user stays here with the list and can try again.
   const send = async (intent: "invite" | "skip") => {
     const formData = new FormData()
     formData.set("intent", intent)
@@ -333,7 +360,9 @@ function AdvisorsForm({
       formData.set("bodemup", String(bodemUp))
     }
     await submit(formData, { method: "POST" })
-    clearInvitations(b_id_farm)
+    if (intent === "skip" || window.location.pathname !== location.pathname) {
+      clearInvitations(b_id_farm)
+    }
   }
 
   const toggle = (email: string, checked: boolean) => {
@@ -357,48 +386,74 @@ function AdvisorsForm({
             <h3 id="advisors-heading" className="text-lg font-semibold">
               Adviseurs uit NMI Portal
             </h3>
-            <p className="text-muted-foreground text-sm">
-              {invitations.length > 0
-                ? "Wie nog geen account heeft, krijgt een e-mail om er een aan te maken."
-                : "In NMI Portal waren geen adviseurs aan uw bedrijf gekoppeld."}
+            <p
+              key={
+                storedInvitations === undefined
+                  ? "unknown"
+                  : invitations.length > 0
+                    ? "list"
+                    : "none"
+              }
+              className="text-muted-foreground text-sm"
+            >
+              {storedInvitations === undefined
+                ? "De adviseurs uit NMI Portal zijn alleen direct na het importeren te zien, in hetzelfde browsertabblad. Nodig ze uit bij Toegang in de instellingen van uw bedrijf."
+                : invitations.length > 0
+                  ? "Ze krijgen een e-mail met de uitnodiging. Wie nog geen account heeft, kan er daarmee een aanmaken."
+                  : "In NMI Portal waren geen adviseurs aan uw bedrijf gekoppeld."}
             </p>
           </div>
           {invitations.length > 0 && (
             <ul className="divide-y rounded-lg border">
               {invitations.map(({ email }) => (
-                <li key={email} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
-                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                <li key={email} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 sm:min-h-9">
                     <Checkbox
                       checked={selected.has(email)}
                       onCheckedChange={(checked) => toggle(email, checked === true)}
                     />
                     <span className="min-w-0 text-sm font-medium break-all">{email}</span>
                   </label>
-                  <Select
-                    value={roles[email]}
-                    items={FARM_ROLES}
-                    onValueChange={(value) =>
-                      setRoles({ ...roles, [email]: RoleSchema.parse(value) })
-                    }
-                    disabled={!selected.has(email)}
-                  >
-                    <SelectTrigger aria-label={`Rol voor ${email}`} className="w-full sm:w-40">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <FarmRoleSelectItems acceptedRoles={null} principalName={null} />
-                    </SelectContent>
-                  </Select>
+                  <div className="space-y-1 sm:w-56">
+                    <Select
+                      value={roles[email]}
+                      items={FARM_ROLES}
+                      onValueChange={(value) =>
+                        setRoles({ ...roles, [email]: RoleSchema.parse(value) })
+                      }
+                      disabled={!selected.has(email)}
+                    >
+                      <SelectTrigger aria-label={`Rol voor ${email}`} className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <FarmRoleSelectItems acceptedRoles={null} principalName={null} />
+                      </SelectContent>
+                    </Select>
+                    {selected.has(email) && (
+                      <p key={roles[email]} className="text-muted-foreground text-xs">
+                        {ROLE_RIGHTS[roles[email]]}
+                      </p>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
+          )}
+          {storedInvitations === undefined && (
+            <NavLink
+              to={`/farm/${b_id_farm}/settings/access`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Naar Toegang
+            </NavLink>
           )}
         </section>
 
         {bodemUpRole && (
           <section aria-labelledby="bodemup-heading" className="space-y-3">
             <h3 id="bodemup-heading" className="text-lg font-semibold">
-              Project BodemUp
+              Doet u mee aan BodemUp?
             </h3>
             {/* The label wraps the checkbox, as in the list above, so the whole box toggles it */}
             <label className="hover:bg-accent/40 flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors">
@@ -416,7 +471,7 @@ function AdvisorsForm({
                   id={`${bodemUpId}-description`}
                   className="text-muted-foreground block text-sm"
                 >
-                  {`Verplicht als u nu of eerder meedoet aan het project BodemUp. BodemUp ${ROLE_RIGHTS[bodemUpRole]}.`}
+                  {`Vink dit aan als u nu of eerder meedoet aan het project BodemUp: deelnemers geven BodemUp toegang tot hun bedrijf. ${ROLE_RIGHTS[bodemUpRole]}`}
                 </span>
               </span>
             </label>
@@ -424,23 +479,31 @@ function AdvisorsForm({
         )}
 
         <div className="space-y-4 border-t pt-6">
-          <p className="text-muted-foreground text-sm">
-            Later meer mensen uitnodigen kan bij Toegang in de instellingen van uw bedrijf.
+          <p key={count > 0 ? "count" : "none"} className="text-muted-foreground text-sm">
+            {count > 0
+              ? `${count === 1 ? "Er gaat 1 uitnodiging" : `Er gaan ${count} uitnodigingen`} per e-mail de deur uit. Later meer mensen uitnodigen kan bij Toegang in de instellingen van uw bedrijf.`
+              : "Later mensen uitnodigen kan bij Toegang in de instellingen van uw bedrijf."}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button type="submit">
               {isSubmitting && submittedIntent !== "skip" && (
                 <Spinner aria-hidden="true" role="presentation" />
               )}
               <span key={count > 0 ? "invite" : "finish"}>
-                {count > 0 ? "Uitnodigen en afronden" : "Afronden"}
+                {count > 0 ? "Uitnodigen en voltooien" : "Voltooien"}
               </span>
             </Button>
             {count > 0 && (
               <Button type="button" variant="ghost" onClick={() => void send("skip")}>
-                Overslaan
+                {isSubmitting && submittedIntent === "skip" && (
+                  <Spinner aria-hidden="true" role="presentation" />
+                )}
+                <span>Overslaan</span>
               </Button>
             )}
+            <NavLink to={overviewPath} className={buttonVariants({ variant: "ghost" })}>
+              Terug naar het overzicht
+            </NavLink>
           </div>
         </div>
       </fieldset>

@@ -1,9 +1,10 @@
-import { CirclePlus, Sparkles } from "lucide-react"
+import { CirclePlus } from "lucide-react"
 import { NavLink } from "react-router"
 import { getFertilizerCategoryFromRvoCode } from "~/components/blocks/fertilizer/utils"
 import { getCultivationColor } from "~/components/custom/cultivation-colors"
 import { FertilizerIcon } from "~/components/custom/fertilizer-icon"
 import { Badge } from "~/components/ui/badge"
+import { buttonVariants } from "~/components/ui/button"
 import {
   Table,
   TableBody,
@@ -33,9 +34,10 @@ export interface ImportOverviewField {
 }
 
 /**
- * The fields of an imported farm in one year: the cultivations, with the main cultivation that the
- * import added from the BRP marked, the fertilizers applied and the number of measures. A field
- * without a main cultivation links to its cultivation page, which comes back here.
+ * The fields of an imported farm in one year: the cultivations, with the main cultivation marked
+ * (and labelled "Uit de BRP", with an explanation above the table, when the import added it), the
+ * fertilizers applied and the number of measures. A field without a main cultivation links to its
+ * cultivation page, which comes back here.
  *
  * @param year - The year shown.
  * @param autoAssigned - The fields that got a BRP-based main cultivation during the import, per year.
@@ -57,95 +59,118 @@ export function ImportOverviewTable({
     (autoAssigned[year]?.includes(b_id) ?? false) ||
     (mainYear !== null && (autoAssigned[String(mainYear)]?.includes(b_id) ?? false))
 
+  const showsBrpLabel = fields.some((field) =>
+    field.cultivations.some(
+      (cultivation) => cultivation.isMain && isAutoAssigned(field.b_id, cultivation.mainYear),
+    ),
+  )
+
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <Table>
-        <TableCaption className="sr-only">Percelen in {year}</TableCaption>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Perceel</TableHead>
-            <TableHead>Gewassen</TableHead>
-            <TableHead>Bemesting met</TableHead>
-            <TableHead className="text-right">Maatregelen</TableHead>
-            <TableHead className="text-right">Oppervlakte</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {fields.map((field) => {
-            const hasMain = field.cultivations.some((cultivation) => cultivation.isMain)
-            return (
-              <TableRow key={field.b_id} className="align-top">
-                <TableCell className="font-medium whitespace-normal">{field.b_name}</TableCell>
-                <TableCell>
-                  <div className="flex flex-col items-start gap-1.5">
-                    {field.cultivations.map((cultivation) => (
-                      <div key={cultivation.b_lu} className="flex flex-wrap items-center gap-1.5">
-                        <Badge
-                          style={{
-                            backgroundColor: getCultivationColor(
-                              cultivation.b_lu_croprotation ?? undefined,
-                            ),
-                          }}
-                          className="text-white"
-                        >
-                          {cultivation.b_lu_name}
-                        </Badge>
-                        {cultivation.isMain && isAutoAssigned(field.b_id, cultivation.mainYear) && (
-                          <Badge variant="outline" className="text-muted-foreground gap-1">
-                            <Sparkles aria-hidden="true" className="size-3" />
-                            <span>Uit de BRP</span>
-                          </Badge>
-                        )}
-                      </div>
-                    ))}
-                    {!hasMain && (
-                      <NavLink
-                        to={addCultivationPath(field.b_id)}
-                        className="text-foreground hover:bg-accent focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-md border border-dashed px-2 py-0.5 text-xs font-medium outline-none focus-visible:ring-[3px]"
-                      >
-                        <CirclePlus aria-hidden="true" className="size-3.5" />
-                        <span>Hoofdteelt toevoegen</span>
-                      </NavLink>
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  {field.fertilizers.length > 0 ? (
+    <div className="space-y-3">
+      {showsBrpLabel && (
+        <p className="text-muted-foreground text-sm">
+          <Badge variant="outline" className="text-muted-foreground mr-1.5 align-middle">
+            Uit de BRP
+          </Badge>
+          <span>
+            Dit gewas stond volgens de BRP op het perceel. Klopt het niet, pas het dan aan bij het
+            perceel.
+          </span>
+        </p>
+      )}
+      <div className="overflow-x-auto rounded-lg border">
+        <Table>
+          <TableCaption className="sr-only">Percelen in {year}</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Perceel</TableHead>
+              <TableHead>Gewassen</TableHead>
+              <TableHead>Bemesting met</TableHead>
+              <TableHead className="text-right">Maatregelen</TableHead>
+              <TableHead className="text-right">Oppervlakte</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {fields.map((field) => {
+              const hasMain = field.cultivations.some((cultivation) => cultivation.isMain)
+              return (
+                <TableRow key={field.b_id} className="align-top">
+                  <TableCell className="font-medium whitespace-normal">{field.b_name}</TableCell>
+                  <TableCell>
                     <div className="flex flex-col items-start gap-1.5">
-                      {field.fertilizers.map((fertilizer) => (
-                        <Badge
-                          key={fertilizer.p_id}
-                          variant="outline"
-                          className="text-muted-foreground gap-1"
-                        >
-                          <FertilizerIcon
-                            p_type={getFertilizerCategoryFromRvoCode(fertilizer.p_type_rvo)}
-                          />
-                          <span>{fertilizer.p_name_nl}</span>
-                        </Badge>
+                      {field.cultivations.map((cultivation) => (
+                        <div key={cultivation.b_lu} className="flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            style={{
+                              backgroundColor: getCultivationColor(
+                                cultivation.b_lu_croprotation ?? undefined,
+                              ),
+                            }}
+                            className="text-white"
+                          >
+                            {cultivation.b_lu_name}
+                          </Badge>
+                          {/* With more than one crop, say which one counts as the main cultivation */}
+                          {cultivation.isMain && field.cultivations.length > 1 && (
+                            <span className="text-muted-foreground text-xs">Hoofdteelt</span>
+                          )}
+                          {cultivation.isMain &&
+                            isAutoAssigned(field.b_id, cultivation.mainYear) && (
+                              <Badge variant="outline" className="text-muted-foreground">
+                                Uit de BRP
+                              </Badge>
+                            )}
+                        </div>
                       ))}
+                      {!hasMain && (
+                        <NavLink
+                          to={addCultivationPath(field.b_id)}
+                          className={buttonVariants({ variant: "outline", size: "sm" })}
+                        >
+                          <CirclePlus aria-hidden="true" />
+                          <span>Hoofdteelt toevoegen</span>
+                        </NavLink>
+                      )}
                     </div>
-                  ) : (
-                    <span className="text-muted-foreground">Geen</span>
-                  )}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {field.measures > 0 ? (
-                    field.measures.toLocaleString("nl-NL")
-                  ) : (
-                    <span className="text-muted-foreground">Geen</span>
-                  )}
-                </TableCell>
-                <TableCell className="text-muted-foreground text-right tabular-nums">
-                  {field.b_area < 0.1
-                    ? "< 0,1 ha"
-                    : `${field.b_area.toLocaleString("nl-NL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ha`}
-                </TableCell>
-              </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
+                  </TableCell>
+                  <TableCell>
+                    {field.fertilizers.length > 0 ? (
+                      <div className="flex flex-col items-start gap-1.5">
+                        {field.fertilizers.map((fertilizer) => (
+                          <Badge
+                            key={fertilizer.p_id}
+                            variant="outline"
+                            className="text-muted-foreground gap-1"
+                          >
+                            <FertilizerIcon
+                              p_type={getFertilizerCategoryFromRvoCode(fertilizer.p_type_rvo)}
+                            />
+                            <span>{fertilizer.p_name_nl}</span>
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground">Geen</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {field.measures > 0 ? (
+                      field.measures.toLocaleString("nl-NL")
+                    ) : (
+                      <span className="text-muted-foreground">Geen</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-right tabular-nums">
+                    {field.b_area < 0.1
+                      ? "< 0,1 ha"
+                      : `${field.b_area.toLocaleString("nl-NL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ha`}
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   )
 }

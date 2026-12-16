@@ -21,50 +21,52 @@ export function PortalImportWizardSteps({ current }: { current: PortalImportStep
   const currentIndex = STEPS.findIndex((step) => step.id === current)
 
   return (
-    <nav aria-label="Stappen van het importeren">
-      <ol className="flex items-center gap-2 text-sm sm:gap-3">
-        {STEPS.map((step, index) => {
-          const state = index < currentIndex ? "done" : index === currentIndex ? "current" : "todo"
-          return (
-            <li
-              key={step.id}
-              aria-current={state === "current" ? "step" : undefined}
-              className="flex items-center gap-2 sm:gap-3"
-            >
-              {index > 0 && (
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "h-px w-4 shrink-0 sm:w-8",
-                    state === "todo" ? "bg-border" : "bg-foreground/40",
-                  )}
-                />
-              )}
+    // A list without links, so no navigation landmark
+    <ol
+      aria-label="Stappen van het importeren"
+      className="flex items-center gap-2 text-sm sm:gap-3"
+    >
+      {STEPS.map((step, index) => {
+        const state = index < currentIndex ? "done" : index === currentIndex ? "current" : "todo"
+        return (
+          <li
+            key={step.id}
+            aria-current={state === "current" ? "step" : undefined}
+            className="flex items-center gap-2 sm:gap-3"
+          >
+            {index > 0 && (
               <span
                 aria-hidden="true"
                 className={cn(
-                  "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
-                  state === "done" && "border-primary bg-primary text-primary-foreground",
-                  state === "current" && "border-primary text-foreground",
-                  state === "todo" && "text-muted-foreground",
+                  "h-px w-4 shrink-0 sm:w-8",
+                  state === "todo" ? "bg-border" : "bg-foreground/40",
                 )}
-              >
-                {state === "done" ? <Check className="size-3.5" /> : <span>{index + 1}</span>}
-              </span>
-              <span
-                className={cn(
-                  state === "current"
-                    ? "text-foreground font-medium"
-                    : "text-muted-foreground sr-only sm:not-sr-only",
-                )}
-              >
-                <span>{step.label}</span>
-                {state === "done" && <span className="sr-only"> (klaar)</span>}
-              </span>
-            </li>
-          )
-        })}
-      </ol>
-    </nav>
+              />
+            )}
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
+                state === "done" && "border-primary bg-primary text-primary-foreground",
+                state === "current" && "border-primary text-foreground",
+                state === "todo" && "text-muted-foreground",
+              )}
+            >
+              {state === "done" ? <Check className="size-3.5" /> : <span>{index + 1}</span>}
+            </span>
+            <span
+              className={cn(
+                state === "current"
+                  ? "text-foreground font-medium"
+                  : "text-muted-foreground sr-only sm:not-sr-only",
+              )}
+            >
+              <span>{step.label}</span>
+              {state === "done" && <span className="sr-only"> (klaar)</span>}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
   )
 }

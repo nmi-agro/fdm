@@ -45,6 +45,14 @@ export interface PortalImportStartState {
 }
 
 /**
+ * Navigation state of the farm details step after a failed import: the details the user entered,
+ * to fill the form in again.
+ */
+export interface PortalImportRetryState {
+  details: PortalImportFarmDetailsInput
+}
+
+/**
  * One line of the NDJSON stream of `/api/portal-import/run`.
  *
  * - `export`: the farm is being fetched from NMI Portal.

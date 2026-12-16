@@ -13,6 +13,7 @@ import type { PortalImportFarmDetailsInput } from "~/components/blocks/portal-im
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { PortalImportPage } from "~/components/blocks/portal-import/page"
 import {
+  type PortalImportRetryState,
   type PortalImportStartState,
   runPortalImport,
 } from "~/components/blocks/portal-import/run-import"
@@ -228,14 +229,33 @@ function PortalImportProgress({
             </EmptyTitle>
             <EmptyDescription role="alert">{state.error}</EmptyDescription>
           </EmptyHeader>
-          <EmptyContent>
-            {/* A refused import is explained on the lookup page; a failed one can be retried. */}
-            <NavLink
-              to={`/farm/create/${calendar}/import-from-portal${refusal === null ? "/details" : ""}`}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              Terug
-            </NavLink>
+          <EmptyContent className="flex-row flex-wrap justify-center">
+            {/* A refused import is explained on the lookup page; a failed one can be retried with
+                the same details, or may have added the farm after all (a lost connection). */}
+            {refusal === null ? (
+              <>
+                <NavLink
+                  to={`/farm/create/${calendar}/import-from-portal/details`}
+                  state={details ? ({ details } satisfies PortalImportRetryState) : undefined}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  Opnieuw proberen
+                </NavLink>
+                <NavLink to="/farm" className={buttonVariants({ variant: "outline" })}>
+                  Naar mijn bedrijven
+                </NavLink>
+                <NavLink to="/support/new" className={buttonVariants({ variant: "ghost" })}>
+                  Naar ondersteuning
+                </NavLink>
+              </>
+            ) : (
+              <NavLink
+                to={`/farm/create/${calendar}/import-from-portal`}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                Terug
+              </NavLink>
+            )}
           </EmptyContent>
         </Empty>
       ) : (
@@ -273,7 +293,8 @@ function PortalImportProgress({
             <AlertDialogTitle>Het importeren is nog bezig</AlertDialogTitle>
             <AlertDialogDescription>
               Als u deze pagina verlaat, gaat het importeren door, maar ziet u niet wanneer het
-              klaar is. U vindt het bedrijf daarna bij uw bedrijven.
+              klaar is. U vindt het bedrijf daarna bij uw bedrijven. Het overzicht van wat is
+              overgenomen en de adviseurs uit NMI Portal om uit te nodigen ziet u dan niet.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

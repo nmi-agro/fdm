@@ -1,4 +1,4 @@
-import { CircleCheck, X } from "lucide-react"
+import { CircleCheck, TriangleAlert, X } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { formatPortalImportCounts } from "~/lib/portal-import-summary"
 import {
@@ -8,8 +8,8 @@ import {
 
 /**
  * Tells the user what the NMI Portal import added to the new farm and what it left out, so they
- * know what to check. Shown on the field pages of the farm creation wizard until the user closes
- * it; nothing is shown for a farm that was not imported.
+ * know what to check. When something was left out, it is shown as a warning. Shown on the overview
+ * step of the import until the user closes it; nothing is shown for a farm that was not imported.
  *
  * @param b_id_farm - ID of the farm whose import to summarize.
  */
@@ -34,8 +34,16 @@ export function PortalImportSummaryAlert({ b_id_farm }: { b_id_farm: string }) {
       >
         <X aria-hidden="true" className="size-4" />
       </button>
-      <CircleCheck aria-hidden="true" className="size-4" />
-      <AlertTitle>Bedrijf geïmporteerd uit NMI Portal</AlertTitle>
+      {skipped ? (
+        <TriangleAlert aria-hidden="true" className="size-4" />
+      ) : (
+        <CircleCheck aria-hidden="true" className="size-4" />
+      )}
+      <AlertTitle key={skipped ? "partial" : "complete"}>
+        {skipped
+          ? "Bedrijf geïmporteerd, maar niet alles is overgenomen"
+          : "Bedrijf geïmporteerd uit NMI Portal"}
+      </AlertTitle>
       <AlertDescription className="space-y-1">
         <p>
           {imported
