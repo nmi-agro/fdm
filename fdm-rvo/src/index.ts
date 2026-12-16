@@ -25,11 +25,17 @@
  *     I&R (`fetchRvoAnimals`): looks up the farm's UBNs, requests the animal list and the
  *     details of each animal, and returns the stays on the farm. `suggestAnimalCategory`
  *     proposes an RVO animal category for each animal.
+ * -   **Animal Import Review**: `toRvoImportAnimals` turns each stay into an FDM animal record
+ *     with its arrival and departure method; `compareAnimals` matches them with the farm's
+ *     animals by life number, and links animals without a life number by herd and period;
+ *     `resolveAnimalImportChoices` turns the choices into a plan that `applyRvoAnimalImport`
+ *     saves in one transaction.
  * -   **Type Safety**: Fully typed for a seamless development experience.
  *
  * @packageDocumentation
  */
 
+export * from "./animal-import"
 export * from "./animals"
 export * from "./apply"
 export * from "./auth"

@@ -21,7 +21,12 @@ const HEIFER = "100000023"
 const CALF = "100000030"
 const BULL = "100000047"
 const MOTHER = "100000054"
-const TODAY = new Date(2026, 11, 15)
+/** A calendar day as FDM stores it: midnight UTC. Months count from 0, as in `Date`. */
+function day(year: number, month: number, date: number): Date {
+  return new Date(Date.UTC(year, month, date))
+}
+
+const TODAY = day(2026, 11, 15)
 
 type Options = Record<string, unknown>
 
@@ -181,7 +186,7 @@ function byEartag(animals: RvoAnimalRecord[], eartag: string): RvoAnimalRecord {
 describe("parseIenrDate and formatIenrDate", () => {
   it("parses a DD-MM-YYYY date to local midnight and back", () => {
     const date = parseIenrDate("05-03-2026")
-    expect(date).toEqual(new Date(2026, 2, 5))
+    expect(date).toEqual(day(2026, 2, 5))
     expect(formatIenrDate(date as Date)).toBe("05-03-2026")
   })
 
@@ -196,13 +201,13 @@ describe("parseIenrDate and formatIenrDate", () => {
 describe("getRvoAnimalPeriod", () => {
   it("runs to 31 December for a past year", () => {
     expect(getRvoAnimalPeriod(2025, TODAY)).toEqual({
-      from: new Date(2025, 0, 1),
-      to: new Date(2025, 11, 31),
+      from: day(2025, 0, 1),
+      to: day(2025, 11, 31),
     })
   })
 
   it("runs to today for the current year", () => {
-    expect(getRvoAnimalPeriod(2026, TODAY).to).toEqual(new Date(2026, 11, 15))
+    expect(getRvoAnimalPeriod(2026, TODAY).to).toEqual(day(2026, 11, 15))
   })
 })
 
@@ -252,14 +257,14 @@ describe("fetchRvoAnimals", () => {
       speciesCode: "1",
       l_specie: "cattle",
       l_sex: "female",
-      l_birth_date: new Date(2020, 2, 1),
+      l_birth_date: day(2020, 2, 1),
       l_coatcolor: "Zwartbont",
       l_id_eartag_mother: `NL${MOTHER}`,
-      stays: [{ arrival: new Date(2020, 2, 1), departure: null }],
+      stays: [{ arrival: day(2020, 2, 1), departure: null }],
       importDate: null,
       endDate: null,
       endReasonCode: null,
-      offspringBirthDates: [new Date(2024, 3, 2), new Date(2025, 4, 10)],
+      offspringBirthDates: [day(2024, 3, 2), day(2025, 4, 10)],
       detailsRequested: true,
     })
     // Sex O is unknown; the offspring are only requested for female cattle
@@ -338,7 +343,7 @@ describe("fetchRvoAnimals", () => {
     )
 
     expect(result.animals).toHaveLength(1)
-    expect(result.animals[0].stays).toEqual([{ arrival: new Date(2026, 1, 1), departure: null }])
+    expect(result.animals[0].stays).toEqual([{ arrival: day(2026, 1, 1), departure: null }])
     expect(client.raadplegenDierDetails).toHaveBeenCalledTimes(1)
   })
 
@@ -361,8 +366,8 @@ describe("fetchRvoAnimals", () => {
     )
 
     expect(result.animals[0].stays).toEqual([
-      { arrival: new Date(2025, 0, 1), departure: new Date(2026, 2, 1) },
-      { arrival: new Date(2026, 4, 1), departure: null },
+      { arrival: day(2025, 0, 1), departure: day(2026, 2, 1) },
+      { arrival: day(2026, 4, 1), departure: null },
     ])
   })
 
@@ -386,10 +391,10 @@ describe("fetchRvoAnimals", () => {
 
     expect(result.animals[0]).toMatchObject({
       l_id_eartag: "DE0123456789",
-      importDate: new Date(2026, 0, 10),
-      endDate: new Date(2026, 9, 20),
+      importDate: day(2026, 0, 10),
+      endDate: day(2026, 9, 20),
       endReasonCode: "SL",
-      stays: [{ arrival: new Date(2026, 0, 10), departure: new Date(2026, 9, 20) }],
+      stays: [{ arrival: day(2026, 0, 10), departure: day(2026, 9, 20) }],
     })
   })
 
@@ -433,7 +438,7 @@ describe("fetchRvoAnimals", () => {
     const result = await fetchRvoAnimals(
       rvoClient,
       { year: 2026, kvkNumber: KVK },
-      { today: new Date(2027, 0, 5) },
+      { today: day(2027, 0, 5) },
     )
 
     expect(client.raadplegenDieren).toHaveBeenCalledTimes(3)
@@ -460,7 +465,7 @@ describe("fetchRvoAnimals", () => {
     const result = await fetchRvoAnimals(
       rvoClient,
       { year: 2026, kvkNumber: KVK },
-      { today: new Date(2026, 0, 2) },
+      { today: day(2026, 0, 2) },
     )
 
     expect(result.warnings).toContainEqual({ code: "truncated", ubn: UBN_A, speciesCode: "1" })
@@ -517,7 +522,7 @@ describe("fetchRvoAnimals", () => {
         knownAnimals: [
           {
             l_id_eartag: `NL ${COW}`,
-            l_arriving_date: new Date(2020, 2, 1),
+            l_arriving_date: day(2020, 2, 1),
             l_arriving_method: "born",
             l_leaving_date: null,
             l_leaving_method: null,
@@ -525,7 +530,7 @@ describe("fetchRvoAnimals", () => {
           // Departure not yet known locally: the details are requested
           {
             l_id_eartag: `NL${HEIFER}`,
-            l_arriving_date: new Date(2021, 2, 1),
+            l_arriving_date: day(2021, 2, 1),
             l_arriving_method: "born",
             l_leaving_date: null,
             l_leaving_method: null,
@@ -540,7 +545,7 @@ describe("fetchRvoAnimals", () => {
     )
     expect(byEartag(result.animals, `NL${COW}`)).toMatchObject({
       detailsRequested: false,
-      stays: [{ arrival: new Date(2020, 2, 1), departure: null }],
+      stays: [{ arrival: day(2020, 2, 1), departure: null }],
     })
   })
 
@@ -602,7 +607,7 @@ describe("fetchRvoAnimals", () => {
 })
 
 describe("suggestAnimalCategory", () => {
-  const ref = new Date(2026, 5, 1)
+  const ref = day(2026, 5, 1)
   const animal = (
     l_specie: RvoAnimalRecord["l_specie"],
     l_sex: RvoAnimalRecord["l_sex"],
@@ -611,37 +616,25 @@ describe("suggestAnimalCategory", () => {
   ) => ({ l_specie, l_sex, l_birth_date, l_id_eartag: `NL${COW}`, offspringBirthDates })
 
   it("suggests rvo_101 for cattle younger than 1 year", () => {
-    expect(suggestAnimalCategory(animal("cattle", "female", new Date(2025, 6, 1)), ref)).toBe(
-      "rvo_101",
-    )
-    expect(suggestAnimalCategory(animal("cattle", "male", new Date(2025, 6, 1)), ref)).toBe(
-      "rvo_101",
-    )
+    expect(suggestAnimalCategory(animal("cattle", "female", day(2025, 6, 1)), ref)).toBe("rvo_101")
+    expect(suggestAnimalCategory(animal("cattle", "male", day(2025, 6, 1)), ref)).toBe("rvo_101")
   })
 
   it("suggests rvo_102 for female cattle of 1 year or older that has not calved", () => {
-    expect(suggestAnimalCategory(animal("cattle", "female", new Date(2025, 5, 1)), ref)).toBe(
-      "rvo_102",
-    )
+    expect(suggestAnimalCategory(animal("cattle", "female", day(2025, 5, 1)), ref)).toBe("rvo_102")
     // A calf born after the reference date does not count
     expect(
-      suggestAnimalCategory(
-        animal("cattle", "female", new Date(2024, 0, 1), [new Date(2026, 6, 1)]),
-        ref,
-      ),
+      suggestAnimalCategory(animal("cattle", "female", day(2024, 0, 1), [day(2026, 6, 1)]), ref),
     ).toBe("rvo_102")
   })
 
   it("suggests rvo_100 for female cattle that has calved", () => {
     expect(
-      suggestAnimalCategory(
-        animal("cattle", "female", new Date(2023, 0, 1), [new Date(2025, 2, 1)]),
-        ref,
-      ),
+      suggestAnimalCategory(animal("cattle", "female", day(2023, 0, 1), [day(2025, 2, 1)]), ref),
     ).toBe("rvo_100")
     expect(
       suggestAnimalCategory(
-        animal("cattle", "female", new Date(2023, 0, 1)),
+        animal("cattle", "female", day(2023, 0, 1)),
         ref,
         new Set([`NL${COW}`]),
       ),
@@ -649,9 +642,7 @@ describe("suggestAnimalCategory", () => {
   })
 
   it("suggests rvo_104 for male cattle of 1 year or older", () => {
-    expect(suggestAnimalCategory(animal("cattle", "male", new Date(2024, 0, 1)), ref)).toBe(
-      "rvo_104",
-    )
+    expect(suggestAnimalCategory(animal("cattle", "male", day(2024, 0, 1)), ref)).toBe("rvo_104")
   })
 
   it("suggests rvo_550 for sheep", () => {
@@ -659,13 +650,9 @@ describe("suggestAnimalCategory", () => {
   })
 
   it("suggests rvo_600 for female goats of 1 year or older and male goats, rvo_602 for younger female goats", () => {
-    expect(suggestAnimalCategory(animal("goat", "female", new Date(2025, 0, 1)), ref)).toBe(
-      "rvo_600",
-    )
-    expect(suggestAnimalCategory(animal("goat", "male", new Date(2026, 0, 1)), ref)).toBe("rvo_600")
-    expect(suggestAnimalCategory(animal("goat", "female", new Date(2026, 0, 1)), ref)).toBe(
-      "rvo_602",
-    )
+    expect(suggestAnimalCategory(animal("goat", "female", day(2025, 0, 1)), ref)).toBe("rvo_600")
+    expect(suggestAnimalCategory(animal("goat", "male", day(2026, 0, 1)), ref)).toBe("rvo_600")
+    expect(suggestAnimalCategory(animal("goat", "female", day(2026, 0, 1)), ref)).toBe("rvo_602")
   })
 
   it("suggests rvo_943 for horses", () => {
@@ -673,8 +660,8 @@ describe("suggestAnimalCategory", () => {
   })
 
   it("suggests nothing when the sex or birth date is needed but unknown", () => {
-    expect(suggestAnimalCategory(animal("cattle", null, new Date(2020, 0, 1)), ref)).toBeNull()
+    expect(suggestAnimalCategory(animal("cattle", null, day(2020, 0, 1)), ref)).toBeNull()
     expect(suggestAnimalCategory(animal("cattle", "female", null), ref)).toBeNull()
-    expect(suggestAnimalCategory(animal("goat", null, new Date(2020, 0, 1)), ref)).toBeNull()
+    expect(suggestAnimalCategory(animal("goat", null, day(2020, 0, 1)), ref)).toBeNull()
   })
 })

@@ -114,9 +114,17 @@ export interface RvoAnimalWarning {
    *   the list.
    * - `withdrawn`: the registration of the animal was withdrawn (reden einde `GI` or `II`), so
    *   the animal is left out.
+   * - `unknown_end_reason`: the animal ended on the farm with a reden einde that FDM has no
+   *   departure method for; the method stays empty (see `toRvoImportAnimals`).
    */
-  code: "truncated" | "ienr_warning" | "invalid_life_number" | "details_failed" | "withdrawn"
-  /** The I&R code, for `ienr_warning`, `details_failed` and `withdrawn`. */
+  code:
+    | "truncated"
+    | "ienr_warning"
+    | "invalid_life_number"
+    | "details_failed"
+    | "withdrawn"
+    | "unknown_end_reason"
+  /** The I&R code, for `ienr_warning`, `details_failed`, `withdrawn` and `unknown_end_reason`. */
   ienrCode?: string
   ubn?: string
   speciesCode?: RvoAnimalSpeciesCode
@@ -233,7 +241,8 @@ type DierDetails = z.infer<typeof DierDetailsResponseSchema>
 // --- Dates ---------------------------------------------------------------------------------
 
 /**
- * Parses an I&R date (`DD-MM-YYYY`) to midnight of that day, in the time zone of the server.
+ * Parses an I&R date (`DD-MM-YYYY`) to midnight UTC of that day, the way FDM stores a calendar
+ * day such as a birth date.
  *
  * @returns The date, or `null` when the value is empty or not a valid date.
  */
@@ -241,23 +250,23 @@ export function parseIenrDate(value: string | null | undefined): Date | null {
   const match = value?.match(/^(\d{2})-(\d{2})-(\d{4})$/)
   if (!match) return null
   const [, day, month, year] = match.map(Number)
-  const date = new Date(year, month - 1, day)
-  return date.getDate() === day && date.getMonth() === month - 1 ? date : null
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCDate() === day && date.getUTCMonth() === month - 1 ? date : null
 }
 
-/** Formats a date as an I&R date (`DD-MM-YYYY`). */
+/** Formats a calendar day (midnight UTC) as an I&R date (`DD-MM-YYYY`). */
 export function formatIenrDate(date: Date): string {
-  const day = String(date.getDate()).padStart(2, "0")
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  return `${day}-${month}-${date.getFullYear()}`
+  const day = String(date.getUTCDate()).padStart(2, "0")
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0")
+  return `${day}-${month}-${date.getUTCFullYear()}`
 }
 
 function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
 }
 
 function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + days))
 }
 
 function daysBetween(from: Date, to: Date): number {
@@ -270,11 +279,12 @@ function sameDay(a: Date | null, b: Date | null): boolean {
 }
 
 /**
- * The period of a year: 1 January to 31 December, or to today for the current year.
+ * The period of a year: 1 January to 31 December, or to today for the current year, as calendar
+ * days (midnight UTC).
  */
 export function getRvoAnimalPeriod(year: number, today = new Date()): { from: Date; to: Date } {
-  const from = new Date(year, 0, 1)
-  const endOfYear = new Date(year, 11, 31)
+  const from = new Date(Date.UTC(year, 0, 1))
+  const endOfYear = new Date(Date.UTC(year, 11, 31))
   const to = startOfDay(today) < endOfYear ? startOfDay(today) : endOfYear
   return { from, to: to < from ? from : to }
 }
@@ -701,12 +711,12 @@ export async function fetchRvoAnimals(
 
 // --- Category ------------------------------------------------------------------------------
 
-/** The age in whole years on a date. */
+/** The age in whole years on a date, both calendar days (midnight UTC). */
 function ageInYears(birthDate: Date, on: Date): number {
-  let age = on.getFullYear() - birthDate.getFullYear()
+  let age = on.getUTCFullYear() - birthDate.getUTCFullYear()
   const beforeBirthday =
-    on.getMonth() < birthDate.getMonth() ||
-    (on.getMonth() === birthDate.getMonth() && on.getDate() < birthDate.getDate())
+    on.getUTCMonth() < birthDate.getUTCMonth() ||
+    (on.getUTCMonth() === birthDate.getUTCMonth() && on.getUTCDate() < birthDate.getUTCDate())
   if (beforeBirthday) age--
   return age
 }
