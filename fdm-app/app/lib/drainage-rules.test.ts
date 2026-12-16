@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { getDrainageRuleMessage } from "./drainage-rules"
+import { getDrainageRuleMessage, periodForUnknownStart } from "./drainage-rules"
 
 describe("getDrainageRuleMessage", () => {
   it("translates the rules of the drainage data model", () => {
@@ -7,7 +7,9 @@ describe("getDrainageRuleMessage", () => {
       getDrainageRuleMessage(
         "The field already has a drainage in this period; replace or end that drainage first",
       ),
-    ).toBe("Dit perceel heeft in deze periode al drainage. Vervang die, of stel die eerst buiten gebruik.")
+    ).toBe(
+      "Dit perceel heeft in deze periode al drainage. Vervang die, of stel die eerst buiten gebruik.",
+    )
     expect(getDrainageRuleMessage("The level cannot lie below the drain depth")).toBe(
       "Het peil kan niet onder de draindiepte liggen.",
     )
@@ -31,5 +33,44 @@ describe("getDrainageRuleMessage", () => {
     expect(getDrainageRuleMessage("Something new")).toBe(
       "Deze wijziging past niet bij de andere gegevens van de drainage.",
     )
+  })
+})
+
+describe("periodForUnknownStart", () => {
+  const day = (y: number, m: number, d: number) => new Date(y, m - 1, d)
+
+  it("keeps an unknown start for a field without other drainage", () => {
+    expect(periodForUnknownStart([], 2026)).toEqual({
+      b_drainage_start: null,
+      b_drainage_end: null,
+    })
+  })
+
+  it("starts the day after the last earlier drainage ended", () => {
+    expect(
+      periodForUnknownStart(
+        [
+          { b_drainage_start: null, b_drainage_end: day(2015, 6, 30) },
+          // As fdm-core returns an end on 1 January: the end of 31 December
+          {
+            b_drainage_start: day(2015, 7, 1),
+            b_drainage_end: new Date(2022, 11, 31, 23, 59, 59, 999),
+          },
+        ],
+        2026,
+      ),
+    ).toEqual({ b_drainage_start: day(2023, 1, 1), b_drainage_end: null })
+  })
+
+  it("ends the day before a later drainage starts", () => {
+    expect(
+      periodForUnknownStart([{ b_drainage_start: day(2027, 4, 1), b_drainage_end: null }], 2026),
+    ).toEqual({ b_drainage_start: null, b_drainage_end: day(2027, 3, 31) })
+  })
+
+  it("leaves a drainage present in the year to the overlap check", () => {
+    expect(
+      periodForUnknownStart([{ b_drainage_start: day(2020, 1, 1), b_drainage_end: null }], 2026),
+    ).toEqual({ b_drainage_start: null, b_drainage_end: null })
   })
 })

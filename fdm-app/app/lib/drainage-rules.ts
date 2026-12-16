@@ -1,3 +1,5 @@
+import { addDays, startOfDay, subDays } from "date-fns"
+
 /**
  * Dutch messages for the rules of the drainage data model. fdm-core refuses a change that breaks
  * one with a `DrainageRuleError`; its message is English, so the app shows these instead.
@@ -76,4 +78,35 @@ export function getDrainageRuleMessage(message: string): string {
     if (message.includes(part)) return userMessage
   }
   return "Deze wijziging past niet bij de andere gegevens van de drainage."
+}
+
+/**
+ * The period of a drainage that is added without a start date, as seen from `year`: it starts the
+ * day after the last earlier drainage of the field ended (since an unknown date when there is
+ * none) and ends the day before the next later drainage starts (in use when there is none). An
+ * unknown start would otherwise overlap every earlier drainage of the field.
+ *
+ * @param drainages - The drainages of the field.
+ * @param year - The calendar year the drainage is added for.
+ * @returns The start and end to save.
+ */
+export function periodForUnknownStart(
+  drainages: { b_drainage_start: Date | null; b_drainage_end: Date | null }[],
+  year: number,
+): { b_drainage_start: Date | null; b_drainage_end: Date | null } {
+  const yearStart = new Date(year, 0, 1)
+  const nextYearStart = new Date(year + 1, 0, 1)
+  let start: Date | null = null
+  let end: Date | null = null
+  for (const drainage of drainages) {
+    if (drainage.b_drainage_end && drainage.b_drainage_end < yearStart) {
+      const dayAfter = startOfDay(addDays(drainage.b_drainage_end, 1))
+      if (!start || dayAfter > start) start = dayAfter
+    }
+    if (drainage.b_drainage_start && drainage.b_drainage_start >= nextYearStart) {
+      const dayBefore = subDays(startOfDay(drainage.b_drainage_start), 1)
+      if (!end || dayBefore < end) end = dayBefore
+    }
+  }
+  return { b_drainage_start: start, b_drainage_end: end }
 }

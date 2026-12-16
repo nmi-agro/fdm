@@ -3,7 +3,7 @@
  * picks the drainage of the selected year, and the actions record, change and delete drainage,
  * level settings, flushings and onderbemaling.
  */
-import { getDrainages, getSubpolderStatuses } from "@nmi-agro/fdm-core"
+import { addDrainage, getDrainages, getSubpolderStatuses, removeDrainage } from "@nmi-agro/fdm-core"
 import { beforeAll, describe, expect, it } from "vitest"
 import { fdm } from "~/lib/fdm.server"
 import { action, loader } from "~/routes/farm.$b_id_farm.$calendar.field.$b_id.drainage"
@@ -294,5 +294,34 @@ describe("field drainage page, for several fields at once", () => {
     const none = await submitFor({ ...form, submission: "none" })
     expect(none.status).toBe(400)
     expect(none.data).toEqual({ warning: "Alle 2 percelen hebben in die periode al drainage." })
+  })
+
+  it("fits a drainage without a start date after an earlier one that ended", async () => {
+    signInAs(user.user)
+    const year = user.ids.year
+    // The second field only had a drainage years ago
+    for (const drainage of await getDrainages(fdm, user.user.id, second)) {
+      await removeDrainage(fdm, user.user.id, drainage.b_id_drainage)
+    }
+    await addDrainage(fdm, user.user.id, second, "conventional", {
+      b_drainage_start: new Date(year - 10, 0, 1),
+      b_drainage_end: new Date(year - 3, 11, 31),
+    })
+
+    const added = await submitFor({
+      intent: "add",
+      scope: "selection",
+      submission: "gap",
+      b_drainage_type: "mole",
+      b_drainage_start: "",
+      b_ids: second,
+    })
+    expect(added.status).toBe(200)
+    // The first field has a drainage in this period and is skipped; the second one is not
+    expect(added.data).toEqual({ submission: "gap" })
+    const [newest] = await getDrainages(fdm, user.user.id, second)
+    expect(newest.b_drainage_type).toBe("mole")
+    expect(newest.b_drainage_start).toEqual(new Date(year - 2, 0, 1))
+    expect(newest.b_drainage_end).toBeNull()
   })
 })

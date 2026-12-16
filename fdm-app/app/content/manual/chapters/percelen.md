@@ -91,7 +91,7 @@ Onder **Drainage** leg je vast of het perceel gedraineerd is en hoe. Bij peilges
 Is er nog niets vastgelegd, dan vraagt de pagina of het perceel gedraineerd is:
 
 - Niet gedraineerd? Klik op **Geen drainage**.
-- Wel gedraineerd? Klik op **Drainage toevoegen**, kies het type en vul in wat je weet: **Aangelegd op**, **Diepte** (in cm onder maaiveld) en **Drainafstand** (in m). Onder **Meer gegevens** staan de **Omhulling**, de **Ligging** (lozen de drains elk op de sloot, of via een verzameldrain), de **Diameter**, het **Afschot** en het **KOMO-keurmerk**. Weet je iets niet, laat het dan leeg. Klik op **Opslaan**.
+- Wel gedraineerd? Klik op **Drainage toevoegen**, kies het type en vul in wat je weet: **Aangelegd op**, **Diepte** (in cm onder maaiveld) en **Drainafstand** (in m). Onder **Meer gegevens** staan de **Omhulling**, de **Ligging** (lozen de drains elk op de sloot, of via een verzameldrain), de **Diameter**, het **Afschot** en het **KOMO-keurmerk**. Weet je iets niet, laat het dan leeg. Laat je **Aangelegd op** leeg terwijl het perceel eerder andere drainage had, dan telt de nieuwe drainage vanaf de dag na het einde daarvan. Klik op **Opslaan**.
 
 | Type                                    | Wanneer kies je dit                                                                 |
 | --------------------------------------- | ----------------------------------------------------------------------------------- |

@@ -59,6 +59,7 @@ import { getSession } from "~/lib/auth.server"
 import { getContextualDate, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { getDrainageOptions } from "~/lib/drainage-options.server"
+import { periodForUnknownStart } from "~/lib/drainage-rules"
 import {
   handleActionError,
   handleLoaderError,
@@ -464,6 +465,22 @@ function propertiesFor(
 
 type Transaction = Parameters<Parameters<typeof fdm.transaction>[0]>[0]
 
+/**
+ * The period of a new drainage: from the given start, or, when the start is left empty, the gap
+ * between the earlier and later drainages of the field around `year` (see
+ * `periodForUnknownStart`).
+ */
+async function periodFor(
+  tx: Transaction | typeof fdm,
+  principal_id: string,
+  b_id: string,
+  start: string | null,
+  year: number,
+): Promise<{ b_drainage_start: Date | null; b_drainage_end?: Date | null }> {
+  if (start !== null) return { b_drainage_start: toDate(start) }
+  return periodForUnknownStart(await getDrainages(tx, principal_id, b_id), year)
+}
+
 /** "1 perceel" or "3 percelen". */
 function fieldsLabel(count: number): string {
   return count === 1 ? "1 perceel" : `${count} percelen`
@@ -506,6 +523,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
     const session = await getSession(request)
     const principal_id = session.principal_id
+    const year = getYear(params.calendar)
     const formData = await request.formData()
     const intent = formText(formData, "intent")
     // Returned on success, so the dialog that sent the form knows it was saved and can close
@@ -530,10 +548,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
         const { ownSaved, added, skipped } = await saveForFields(
           b_id,
           await otherFieldIds(),
-          (tx, field) =>
+          async (tx, field) =>
             addDrainage(tx, principal_id, field, b_drainage_type, {
               ...propertiesFor(b_drainage_type, properties),
-              b_drainage_start: toDate(b_drainage_start),
+              ...(await periodFor(tx, principal_id, field, b_drainage_start, year)),
             }),
           selection,
         )
@@ -570,7 +588,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
         )
       }
       case "add-none": {
-        await addDrainage(fdm, principal_id, b_id, "none")
+        await addDrainage(
+          fdm,
+          principal_id,
+          b_id,
+          "none",
+          await periodFor(fdm, principal_id, b_id, null, year),
+        )
         return dataWithSuccess({ submission }, { message: "Vastgelegd: geen drainage." })
       }
       case "update": {
