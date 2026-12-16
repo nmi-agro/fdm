@@ -251,7 +251,7 @@ function LookupResultInner({ calendar, email, result: resultPromise }: LookupRes
         <CardDescription>Gevonden in NMI Portal</CardDescription>
         <CardTitle>
           <h3 className="text-xl font-semibold tracking-tight wrap-break-word">
-            {farm.b_name_farm ?? "Onbekend bedrijf"}
+            {farm.b_name_farm ?? "Uw bedrijf"}
           </h3>
         </CardTitle>
       </CardHeader>

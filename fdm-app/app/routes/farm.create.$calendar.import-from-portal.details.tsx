@@ -75,7 +75,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
   return {
     calendar: params.calendar,
+    // A farm without a name of its own in NMI Portal starts as "Mijn Bedrijf"
     b_name_farm: lookup.farm.b_name_farm ?? "Mijn Bedrijf",
+    hasPortalName: lookup.farm.b_name_farm !== null,
     isKvkConfigured: isKvkConfigured(),
   }
 }
@@ -87,7 +89,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
  * import with them.
  */
 export default function PortalImportDetailsPage({ loaderData }: Route.ComponentProps) {
-  const { calendar, b_name_farm, isKvkConfigured } = loaderData
+  const { calendar, b_name_farm, hasPortalName, isKvkConfigured } = loaderData
   const navigate = useNavigate()
   const location = useLocation()
   // After a failed import, the progress page sends the details back, so they need no new typing
@@ -169,7 +171,11 @@ export default function PortalImportDetailsPage({ loaderData }: Route.ComponentP
                     {...field}
                   />
                   <FieldDescription>
-                    Zoals in NMI Portal. U kunt de naam aanpassen.
+                    <span key={hasPortalName ? "portal" : "default"}>
+                      {hasPortalName
+                        ? "Zoals in NMI Portal. U kunt de naam aanpassen."
+                        : "Uw bedrijf had in NMI Portal geen eigen naam. Pas de naam gerust aan."}
+                    </span>
                   </FieldDescription>
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>

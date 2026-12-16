@@ -44,7 +44,7 @@ Every request goes through `authorized()` (`src/legacy-service-client.ts`): `LEG
 
 | Function | Does |
 |---|---|
-| `lookupLegacyFarmOfUser(fdm, principal_id)` / `lookupLegacyFarmByEmail(email)` | Summary of the legacy farm: name, years, counts. `LegacyFarmNotFoundError` when there is none. |
+| `lookupLegacyFarmOfUser(fdm, principal_id)` / `lookupLegacyFarmByEmail(email)` | Summary of the legacy farm: name (`null` for the portal's default name `Farm 1`, which the user didn't choose), years, counts. `LegacyFarmNotFoundError` when there is none. |
 | `importLegacyFarmOfUser(fdm, principal_id)` / `importLegacyFarmByEmail(email)` | Fetches the export (`ExportFarmResponseSchema`): `stats`, `steps`, `invitationSuggestions`. |
 | `revalidateImportSteps(fdm, principal_id, steps)` | Checks the steps against the FDM catalogues and links; marks steps `invalid` or `corrected` with a warning. Never throws for bad data, except `invalid_backend_response` when one of the four catalogue steps is missing or `invalid`. |
 | `runImportSteps(fdm, principal_id, steps, onProgress?)` | Runs the `valid` and `corrected` steps in fdm-core in one transaction; `onProgress({ completed, total })` is called after each step that runs (imported or skipped), inside the transaction. |
