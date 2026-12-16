@@ -3,7 +3,10 @@ import { ApplicationMethods } from "@nmi-agro/fdm-data"
 import { useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { useFetcher, useNavigation } from "react-router"
 import { TimelineHarvestParametersResult } from "@/app/routes/farm.$b_id_farm.$calendar.timeline.harvestable_analysis.$b_lu_catalogue"
-import { CultivationAddForm } from "~/components/blocks/cultivation/form-add"
+import {
+  CultivationAddDialogForm,
+  CultivationAddForm,
+} from "~/components/blocks/cultivation/form-add"
 import { FertilizerApplicationForm } from "~/components/blocks/fertilizer-applications/form"
 import {
   FormSchema as FertilizerApplicationFormSchema,
@@ -303,10 +306,11 @@ export function AddEventSheet({
         )
       ) : null}
       {request && field && request.type === "cultivation-add" ? (
-        <CultivationAddForm
+        <CultivationAddDialogForm
           intent="add_cultivation"
           b_id={field.b_id}
           b_lu={undefined}
+          onSuccess={() => onOpenChange(false)}
           defaultValues={{
             b_lu_catalogue: "",
             b_lu_start: request.context.date ?? today,

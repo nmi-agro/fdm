@@ -236,4 +236,27 @@ describe("cultivation page action", () => {
     expect(status).toBe(200)
     expect(await getCultivations(fdm, owner.user.id, b_id)).toHaveLength(1)
   })
+
+  it("returns an error for the crop field when the cultivation already exists", async () => {
+    signInAs(owner.user)
+    const b_id = await addBareField()
+    const page = `/farm/${owner.ids.farm}/${calendar}/field/${b_id}/cultivation`
+    const submit = () =>
+      runRoute(() =>
+        cultivationAction(actionArgs(page, { b_id_farm: owner.ids.farm, calendar, b_id }, form())),
+      )
+    expect((await submit()).status).toBe(200)
+
+    const { status, data } = await submit()
+    expect(status).toBe(400)
+    expect(data).toEqual({
+      errors: {
+        b_lu_catalogue: {
+          type: "server",
+          message: "Dit gewas is al toegevoegd met deze zaaidatum.",
+        },
+      },
+    })
+    expect(await getCultivations(fdm, owner.user.id, b_id)).toHaveLength(1)
+  })
 })
