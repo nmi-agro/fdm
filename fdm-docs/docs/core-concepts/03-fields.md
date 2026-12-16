@@ -44,7 +44,7 @@ A field can have a drainage: the type of system (none, conventional, controlled,
 
 Separately, a field records whether it lies in an area with onderbemaling (subpolder), where a pump keeps the water level below that of the surrounding area. Each status holds from its date until the next one; before the first status it is unknown.
 
-`getDrainages` and `getSubpolderStatuses` read these for a field, optionally for a timeframe; `getDrainagesForFarm` reads the drainages of all fields of a farm at once. `isDrained` and `isSubpolder` turn them into a yes, no or unknown. Removing a field also removes its drainage and onderbemaling records. The soil quality measures in fdm-calculator use the drainage of the year to decide which measures apply.
+`getDrainages` and `getSubpolderStatuses` read these for a field, optionally for a timeframe; `getDrainagesForFarm` reads the drainages of all fields of a farm at once. `isDrained` and `isSubpolder` turn them into a yes, no or unknown. Removing a field also removes its drainage and onderbemaling records. The BLN3 score and the soil quality measures in fdm-calculator use the drainage of the year (`b_drain`), so the score reflects it and the measures that need drainage are offered for drained fields.
 
 ## Role in Tracking Activities
 

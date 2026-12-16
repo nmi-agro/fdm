@@ -268,4 +268,31 @@ describe("field drainage page, for several fields at once", () => {
     expect(both.status).toBe(200)
     expect(await getSubpolderStatuses(fdm, user.user.id, second)).toHaveLength(1)
   })
+
+  it("treats every field of a selection on the fields list the same", async () => {
+    signInAs(user.user)
+    // The first field keeps its drainage; the second one is cleared
+    const [ofSecond] = await getDrainages(fdm, user.user.id, second)
+    await submitFor({ intent: "delete", b_id_drainage: ofSecond.b_id_drainage })
+
+    const form = {
+      intent: "add",
+      scope: "selection",
+      submission: "selection",
+      b_drainage_type: "conventional",
+      b_drainage_start: `${user.ids.year - 1}-05-01`,
+      b_ids: second,
+    }
+    // The first field, whose page receives the form, is skipped like any other
+    const added = await submitFor(form)
+    expect(added.status).toBe(200)
+    expect(added.data).toEqual({ submission: "selection" })
+    expect(await getDrainages(fdm, user.user.id, first)).toHaveLength(1)
+    expect(await getDrainages(fdm, user.user.id, second)).toHaveLength(1)
+
+    // Every field skipped: nothing is saved and the dialog stays open with the reason
+    const none = await submitFor({ ...form, submission: "none" })
+    expect(none.status).toBe(400)
+    expect(none.data).toEqual({ warning: "Alle 2 percelen hebben in die periode al drainage." })
+  })
 })

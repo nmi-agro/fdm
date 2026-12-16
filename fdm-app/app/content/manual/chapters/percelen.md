@@ -40,7 +40,7 @@ Elk perceel heeft een eigen pagina met alles wat erbij hoort: gewassen, oogsten,
 
 ## Een perceel openen {#perceel-openen}
 
-Ga naar **Percelen** in de zijbalk en klik op een perceel, of kies het via **Kies een perceel**. In de percelentabel kun je zoeken op naam, gewas of meststof.
+Ga naar **Percelen** in de zijbalk en klik op een perceel, of kies het via **Kies een perceel**. In de percelentabel kun je zoeken op naam, gewas of meststof. Via de drie puntjes achter een perceel ga je direct naar bijvoorbeeld de gewassen, de bemesting of de drainage. Wil je de drainage van alle percelen naast elkaar zien, zet dan onder **Bekijk** de kolom **Drainage** aan.
 
 ![De percelentabel van een bedrijf](screenshot:percelen-lijst)
 
@@ -103,9 +103,9 @@ Is er nog niets vastgelegd, dan vraagt de pagina of het perceel gedraineerd is:
 | Molgangen                               | Ongeleide kanalen die een molploeg door de grond trekt.                             |
 | Overig                                  | Een ander systeem.                                                                  |
 
-Ligt dezelfde drainage op meer percelen? Klik dan in het venster op **Ook voor andere percelen** en vink de percelen aan; achter elk perceel staat welke drainage het al heeft. Een perceel dat in die periode al drainage heeft, wordt overgeslagen. Je ziet daarna hoeveel percelen er zijn bijgekomen en hoeveel zijn overgeslagen.
+Ligt dezelfde drainage op meer percelen? Klik dan in het venster op **Ook voor andere percelen** en vink de percelen aan; achter elk perceel staat welke drainage het al heeft. Een perceel dat in die periode al drainage heeft, wordt overgeslagen. Je ziet daarna hoeveel percelen er zijn bijgekomen en hoeveel zijn overgeslagen. Je kunt ook beginnen bij **Percelen**: vink de percelen aan en kies **Toevoegen** en dan **Drainage**.
 
-Een perceel heeft op elke datum één drainage. Klopt een gegeven niet, klik dan op **Bewerken**; het type pas je daar niet aan. Is de drainage echt veranderd, bijvoorbeeld omdat er nieuwe drains liggen of een ander type? Klik dan op **Meer** en **Vervangen**, en vul in vanaf wanneer de nieuwe drainage er ligt. De oude drainage loopt dan tot de dag ervoor en blijft zichtbaar onder **Eerdere drainage**. Zijn de drains verwijderd zonder vervanging, klik dan op **Meer** en **Afsluiten**, en vul de **Einddatum** in.
+Een perceel heeft op elke datum één drainage. Klopt een gegeven niet, klik dan op **Bewerken**; het type pas je daar niet aan. Is de drainage echt veranderd, bijvoorbeeld omdat er nieuwe drains liggen of een ander type? Klik dan op **Meer** en **Vervangen**, en vul in vanaf wanneer de nieuwe drainage er ligt. De oude drainage loopt dan tot de dag ervoor en blijft zichtbaar onder **Eerdere drainage**. Zijn de drains verwijderd zonder vervanging, of werken ze niet meer, klik dan op **Meer** en **Buiten gebruik stellen**, en vul de **Einddatum** in. Liggen er daarna nieuwe drains, dan kun je weer drainage toevoegen.
 
 ### Peil en doorspuiten {#drainage-peil}
 

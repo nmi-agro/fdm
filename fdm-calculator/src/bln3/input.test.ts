@@ -734,6 +734,52 @@ describe("collectInputForBln3Score", () => {
     expect(result).not.toHaveProperty("a_ew_bcs")
   })
 
+  describe("b_drain", () => {
+    beforeEach(() => {
+      mockedGetField.mockResolvedValue(mockField)
+      mockedGetSoilAnalyses.mockResolvedValue([])
+      mockedGetCultivations.mockResolvedValue([mockCultivation])
+      mockedGetMeasures.mockResolvedValue([])
+    })
+
+    it("should send true for a field drained in b_year", async () => {
+      // Replaced by 'none' in a later year: only the drainage of b_year counts
+      mockedGetDrainages.mockResolvedValue([
+        makeDrainage({
+          b_id_drainage: "drain-2",
+          b_drainage_type: "none",
+          b_drainage_start: new Date("2025-01-01"),
+        }),
+        makeDrainage({ b_drainage_end: new Date("2024-12-31") }),
+      ])
+
+      const result = await collectInputForBln3Score(mockFdm, principal_id, b_id, timeframe)
+
+      expect(result.b_year).toBe(2024)
+      expect(result.b_drain).toBe(true)
+      // All drainages, because b_year follows from the cultivations
+      expect(mockedGetDrainages).toHaveBeenCalledWith(mockFdm, principal_id, b_id)
+    })
+
+    it("should send false when only 'none' is recorded", async () => {
+      mockedGetDrainages.mockResolvedValue([makeDrainage({ b_drainage_type: "none" })])
+
+      const result = await collectInputForBln3Score(mockFdm, principal_id, b_id, timeframe)
+
+      expect(result.b_drain).toBe(false)
+    })
+
+    it("should leave b_drain out when nothing is recorded for b_year", async () => {
+      mockedGetDrainages.mockResolvedValue([
+        makeDrainage({ b_drainage_start: new Date("2025-04-01") }),
+      ])
+
+      const result = await collectInputForBln3Score(mockFdm, principal_id, b_id, timeframe)
+
+      expect(result).not.toHaveProperty("b_drain")
+    })
+  })
+
   it("should mark isExcluded and b_bufferstrip when field is a buffer strip", async () => {
     mockedGetField.mockResolvedValue({ ...mockField, b_bufferstrip: true })
     mockedGetSoilAnalyses.mockResolvedValue([])

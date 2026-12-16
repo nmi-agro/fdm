@@ -166,7 +166,7 @@ export function DrainageCard({
                 {canEnd && (
                   <DropdownMenuItem onClick={() => setEnding(true)}>
                     <CalendarX2 aria-hidden />
-                    <span>Afsluiten</span>
+                    <span>Buiten gebruik stellen</span>
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
@@ -242,7 +242,9 @@ export function DrainageCard({
             <span className="text-foreground font-medium">
               Is de drainage verwijderd of vervangen?
             </span>{" "}
-            <span>Gebruik dan Afsluiten of Vervangen, zodat de geschiedenis bewaard blijft.</span>
+            <span>
+              Kies dan Buiten gebruik stellen of Vervangen, zodat de geschiedenis bewaard blijft.
+            </span>
           </>
         }
       />
@@ -250,7 +252,7 @@ export function DrainageCard({
   )
 }
 
-/** The dialog that ends a drainage, for example because the drains were removed. */
+/** The dialog that takes a drainage out of use: the drains were removed, or no longer work. */
 function EndDrainageDialog({
   open,
   onOpenChange,
@@ -266,11 +268,11 @@ function EndDrainageDialog({
     <FetcherDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Drainage afsluiten"
-      description="De drainage is aanwezig tot en met de einddatum."
+      title="Drainage buiten gebruik stellen"
+      description="Zijn de drains verwijderd, of werken ze niet meer? De drainage telt mee tot en met de einddatum."
       intent="end"
       hidden={{ b_id_drainage: drainage.b_id_drainage }}
-      submitLabel="Afsluiten"
+      submitLabel="Buiten gebruik stellen"
     >
       <EndDateField
         defaultDate={defaultDate}

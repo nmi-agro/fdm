@@ -258,6 +258,7 @@ function deriveBln3ScoreInputs({
   soilAnalyses,
   cultivations,
   measures,
+  drainages,
   timeframe,
 }: {
   field: Bln3Field
@@ -266,6 +267,8 @@ function deriveBln3ScoreInputs({
   soilAnalyses: SoilAnalysis[]
   cultivations: Cultivation[]
   measures: Measure[]
+  /** All drainages of the field; the ones present in `b_year` count. */
+  drainages: Drainage[]
   timeframe?: Timeframe
 }): Bln3ScoreCollectedInputs {
   // b_centroid = [lon, lat] (ST_X = longitude, ST_Y = latitude)
@@ -292,6 +295,7 @@ function deriveBln3ScoreInputs({
       }
     })
     .filter((m): m is Bln3Measure => m !== null)
+  const b_drain = deriveBDrain(drainages, b_year)
 
   return {
     a_lat,
@@ -305,6 +309,7 @@ function deriveBln3ScoreInputs({
     }),
     ...(catalogueCode && { b_lu_catalogue: catalogueCode }),
     ...(exclusionReason && { isExcluded: true, exclusionReason }),
+    ...(b_drain !== undefined && { b_drain }),
     ...(bln3Cultivations.length > 0 && {
       cultivations: bln3Cultivations,
     }),
@@ -383,6 +388,10 @@ function deriveBln3MeasureApplicabilityInputs({
  * (area-weighted). The BodemConditieScore values are taken from the most recent soil analysis
  * that has them.
  *
+ * `b_drain` follows from the drainage recorded on the field in `b_year`: `true` when a drainage
+ * other than `none` is present at any time in the year, `false` when only `none` is recorded, and
+ * left out when nothing is recorded.
+ *
  * To collect the inputs of all fields of a farm, use {@link collectInputForBln3ScoreForFarm},
  * which gives the same result with farm-level queries.
  *
@@ -410,19 +419,23 @@ export async function collectInputForBln3Score(
     // Fetch all cultivations without timeframe to cover multi-year history. The soil analyses
     // are only needed for the BodemConditieScore, which the current soil data lacks.
     const soilTimeframe = { start: undefined, end: timeframe?.end }
-    const [field, currentSoilData, soilAnalyses, cultivations, measures] = await Promise.all([
-      getField(fdm, principal_id, b_id),
-      getCurrentSoilData(fdm, principal_id, b_id, soilTimeframe),
-      getSoilAnalyses(fdm, principal_id, b_id, soilTimeframe),
-      getCultivations(fdm, principal_id, b_id),
-      getMeasures(fdm, principal_id, b_id, timeframe),
-    ])
+    // Drainages without a timeframe, because `b_year` follows from the cultivations
+    const [field, currentSoilData, soilAnalyses, cultivations, measures, drainages] =
+      await Promise.all([
+        getField(fdm, principal_id, b_id),
+        getCurrentSoilData(fdm, principal_id, b_id, soilTimeframe),
+        getSoilAnalyses(fdm, principal_id, b_id, soilTimeframe),
+        getCultivations(fdm, principal_id, b_id),
+        getMeasures(fdm, principal_id, b_id, timeframe),
+        getDrainages(fdm, principal_id, b_id),
+      ])
     return deriveBln3ScoreInputs({
       field,
       currentSoilData,
       soilAnalyses,
       cultivations,
       measures,
+      drainages,
       timeframe,
     })
   } catch (error) {
@@ -464,15 +477,21 @@ export async function collectInputForBln3ScoreForFarm(
     const soilTimeframe = { start: undefined, end: timeframe?.end }
     // Read the fields outside the transaction, so that a denied read stays in the audit log
     const fields = await getFields(fdm, principal_id, b_id_farm, timeframe)
-    const [currentSoilDataByField, soilAnalysesByField, cultivationsByField, measuresByField] =
-      await fdm.transaction((tx: FdmType) =>
-        Promise.all([
-          getCurrentSoilDataForFarm(tx, principal_id, b_id_farm, soilTimeframe),
-          getSoilAnalysesForFarm(tx, principal_id, b_id_farm, soilTimeframe),
-          getCultivationsForFarm(tx, principal_id, b_id_farm),
-          getMeasuresForFarm(tx, principal_id, b_id_farm, timeframe),
-        ]),
-      )
+    const [
+      currentSoilDataByField,
+      soilAnalysesByField,
+      cultivationsByField,
+      measuresByField,
+      drainagesByField,
+    ] = await fdm.transaction((tx: FdmType) =>
+      Promise.all([
+        getCurrentSoilDataForFarm(tx, principal_id, b_id_farm, soilTimeframe),
+        getSoilAnalysesForFarm(tx, principal_id, b_id_farm, soilTimeframe),
+        getCultivationsForFarm(tx, principal_id, b_id_farm),
+        getMeasuresForFarm(tx, principal_id, b_id_farm, timeframe),
+        getDrainagesForFarm(tx, principal_id, b_id_farm),
+      ]),
+    )
 
     // The farm getters also return fields outside the timeframe, so follow the list of fields
     const inputs = new Map<string, Bln3ScoreCollectedInputs>()
@@ -485,6 +504,7 @@ export async function collectInputForBln3ScoreForFarm(
           soilAnalyses: soilAnalysesByField.get(field.b_id) ?? [],
           cultivations: cultivationsByField.get(field.b_id) ?? [],
           measures: measuresByField.get(field.b_id) ?? [],
+          drainages: drainagesByField.get(field.b_id) ?? [],
           timeframe,
         }),
       )

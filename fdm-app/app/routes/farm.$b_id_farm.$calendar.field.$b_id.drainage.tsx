@@ -42,12 +42,7 @@ import { DrainageCard } from "~/components/blocks/drainage/drainage-card"
 import { DrainageFlushings } from "~/components/blocks/drainage/drainage-flushings"
 import { DrainageFormDialog } from "~/components/blocks/drainage/drainage-form"
 import { DrainageLevels } from "~/components/blocks/drainage/drainage-levels"
-import {
-  DRAINAGE_TYPE_DESCRIPTIONS,
-  type DrainageOptions,
-  optionLabel,
-  UNKNOWN,
-} from "~/components/blocks/drainage/format"
+import { type DrainageOptions, optionLabel, UNKNOWN } from "~/components/blocks/drainage/format"
 import { SubpolderCard } from "~/components/blocks/drainage/subpolder-card"
 import { FieldNotAvailableForYear } from "~/components/blocks/field/not-available-for-year"
 import { Button } from "~/components/ui/button"
@@ -63,6 +58,7 @@ import {
 import { getSession } from "~/lib/auth.server"
 import { getContextualDate, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
+import { getDrainageOptions } from "~/lib/drainage-options.server"
 import {
   handleActionError,
   handleLoaderError,
@@ -151,15 +147,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         new Date(drainage.b_drainage_end) < new Date(year + 1, 0, 1),
     )
 
-    const options: DrainageOptions = {
-      types: fdmSchema.drainageTypeOptions.map((option) => ({
-        ...option,
-        description: DRAINAGE_TYPE_DESCRIPTIONS[option.value] ?? "",
-        levelControl: hasLevelControl(option.value),
-      })),
-      envelopes: [...fdmSchema.drainageEnvelopeOptions],
-      layouts: [...fdmSchema.drainageLayoutOptions],
-    }
+    const options = getDrainageOptions()
 
     const otherFields: OtherField[] = farmFields
       .filter((other) => other.b_id !== b_id)
@@ -245,7 +233,7 @@ export default function FieldDrainagePage() {
           {canAddAfterCurrent && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-4">
               <p className="text-muted-foreground text-sm">
-                De drainage is afgesloten. Ligt er daarna een nieuw systeem?
+                De drainage is buiten gebruik. Ligt er daarna een nieuw systeem?
               </p>
               <Button size="sm" onClick={() => setAdding(true)}>
                 <Plus aria-hidden />
@@ -483,27 +471,31 @@ function fieldsLabel(count: number): string {
 
 /**
  * Saves a record for the field and for the chosen other fields in one transaction. An other field
- * that already has such a record there is skipped; any other error rolls back every field. The
+ * that already has such a record there is skipped, and so is this field when `ownMaySkip` is set
+ * (a selection on the fields list, where every field counts the same); any other error rolls back
+ * every field. The
  * conflict checks of fdm-core throw before they write, so the transaction stays usable.
  */
 async function saveForFields(
   b_id: string,
   others: string[],
   save: (tx: Transaction, b_id: string) => Promise<unknown>,
-): Promise<{ added: number; skipped: number }> {
+  ownMaySkip = false,
+): Promise<{ ownSaved: boolean; added: number; skipped: number }> {
+  let ownSaved = false
   let added = 0
   await fdm.transaction(async (tx) => {
-    await save(tx, b_id)
-    for (const other of others) {
+    for (const field of [b_id, ...others]) {
       try {
-        await save(tx, other)
-        added++
+        await save(tx, field)
+        if (field === b_id) ownSaved = true
+        else added++
       } catch (error) {
-        if (!isDrainageFieldConflict(error)) throw error
+        if (!isDrainageFieldConflict(error) || (field === b_id && !ownMaySkip)) throw error
       }
     }
   })
-  return { added, skipped: others.length - added }
+  return { ownSaved, added, skipped: others.length + 1 - added - (ownSaved ? 1 : 0) }
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -533,12 +525,36 @@ export async function action({ request, params }: ActionFunctionArgs) {
       case "add": {
         const values = await parse(DrainageFormSchema)
         const { b_drainage_type, b_drainage_start, ...properties } = values
-        const { added, skipped } = await saveForFields(b_id, await otherFieldIds(), (tx, field) =>
-          addDrainage(tx, principal_id, field, b_drainage_type, {
-            ...propertiesFor(b_drainage_type, properties),
-            b_drainage_start: toDate(b_drainage_start),
-          }),
+        // Sent from the fields list: the selected fields, of which this is just the first
+        const selection = formText(formData, "scope") === "selection"
+        const { ownSaved, added, skipped } = await saveForFields(
+          b_id,
+          await otherFieldIds(),
+          (tx, field) =>
+            addDrainage(tx, principal_id, field, b_drainage_type, {
+              ...propertiesFor(b_drainage_type, properties),
+              b_drainage_start: toDate(b_drainage_start),
+            }),
+          selection,
         )
+        if (selection) {
+          const total = added + (ownSaved ? 1 : 0)
+          if (total === 0) {
+            // Nothing saved: the dialog stays open, so another date can be tried
+            const warning =
+              skipped === 1
+                ? "Dit perceel heeft in die periode al drainage."
+                : `Alle ${skipped} percelen hebben in die periode al drainage.`
+            return dataWithWarning({ warning }, warning, { status: 400 })
+          }
+          const saved = `Drainage is toegevoegd aan ${fieldsLabel(total)}.`
+          return skipped > 0
+            ? dataWithWarning(
+                { submission },
+                `${saved} Overgeslagen: ${fieldsLabel(skipped)} met al drainage in deze periode.`,
+              )
+            : dataWithSuccess({ submission }, { message: saved })
+        }
         const saved = `Drainage is toegevoegd${added > 0 ? `, ook voor ${fieldsLabel(added)}` : ""}.`
         if (skipped > 0) {
           return dataWithWarning(
@@ -592,7 +608,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         await updateDrainage(fdm, principal_id, values.b_id_drainage, {
           b_drainage_end: toDate(values.b_drainage_end),
         })
-        return dataWithSuccess({ submission }, { message: "Drainage is afgesloten." })
+        return dataWithSuccess({ submission }, { message: "Drainage is buiten gebruik gesteld." })
       }
       case "delete": {
         const values = await parse(z.object({ b_id_drainage: z.string().min(1) }))

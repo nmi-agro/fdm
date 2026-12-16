@@ -7,7 +7,7 @@ describe("getDrainageRuleMessage", () => {
       getDrainageRuleMessage(
         "The field already has a drainage in this period; replace or end that drainage first",
       ),
-    ).toBe("Dit perceel heeft in deze periode al drainage. Vervang of sluit die eerst af.")
+    ).toBe("Dit perceel heeft in deze periode al drainage. Vervang die, of stel die eerst buiten gebruik.")
     expect(getDrainageRuleMessage("The level cannot lie below the drain depth")).toBe(
       "Het peil kan niet onder de draindiepte liggen.",
     )

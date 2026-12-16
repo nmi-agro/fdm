@@ -58,6 +58,7 @@ export function FetcherDialog({
   hidden = {},
   submitLabel = "Opslaan",
   validate,
+  action,
   children,
 }: {
   open: boolean
@@ -71,6 +72,8 @@ export function FetcherDialog({
   submitLabel?: string
   /** Checks the form before it is sent; returns a message to show, or `null` to send it. */
   validate?: (form: FormData) => string | null
+  /** The route whose action receives the form; the current route when left out. */
+  action?: string
   children: ReactNode
 }) {
   const fetcher = useFetcher<DialogResult>()
@@ -120,7 +123,7 @@ export function FetcherDialog({
               const id = crypto.randomUUID()
               setSubmission(id)
               formData.set("submission", id)
-              void fetcher.submit(formData, { method: "post" })
+              void fetcher.submit(formData, { method: "post", action })
             }}
           >
             <input type="hidden" name="intent" value={intent} />

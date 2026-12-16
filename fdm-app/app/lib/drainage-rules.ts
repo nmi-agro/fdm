@@ -8,7 +8,7 @@
 const DRAINAGE_RULE_MESSAGES: [part: string, message: string][] = [
   [
     "already has a drainage in this period",
-    "Dit perceel heeft in deze periode al drainage. Vervang of sluit die eerst af.",
+    "Dit perceel heeft in deze periode al drainage. Vervang die, of stel die eerst buiten gebruik.",
   ],
   [
     "has no drainage properties",
@@ -23,7 +23,7 @@ const DRAINAGE_RULE_MESSAGES: [part: string, message: string][] = [
   ],
   [
     "has already ended before this date",
-    "De drainage was op deze datum al afgesloten. Voeg een nieuwe drainage toe.",
+    "De drainage was op deze datum al buiten gebruik. Voeg een nieuwe drainage toe.",
   ],
   [
     "which only controlled drainage has",

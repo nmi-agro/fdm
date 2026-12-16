@@ -58,6 +58,8 @@ export function DrainageFormDialog({
   options,
   defaultStart,
   otherFields = [],
+  forFields,
+  action,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -69,12 +71,20 @@ export function DrainageFormDialog({
   defaultStart: string
   /** The other fields of the farm, which a new drainage can also be added to. */
   otherFields?: OtherField[]
+  /**
+   * Add the drainage to these fields instead, as chosen on the fields list. They are sent as
+   * `b_ids` to `action`, the drainage page of one of them.
+   */
+  forFields?: { b_id: string; b_name: string }[]
+  action?: string
 }) {
   // A replacement says what it replaces, so the user need not remember it
   const description =
     mode === "replace" && drainage
       ? `Vervangt: ${optionLabel(options.types, drainage.b_drainage_type)}, ${describeDrainagePeriod(drainage).toLowerCase()}. De huidige drainage eindigt op de dag voor de nieuwe begint.`
-      : DESCRIPTIONS[mode]
+      : forFields
+        ? `${describeFields(forFields)} Een perceel dat in die periode al drainage heeft, wordt overgeslagen.`
+        : DESCRIPTIONS[mode]
   return (
     <FetcherDialog
       open={open}
@@ -85,6 +95,7 @@ export function DrainageFormDialog({
       hidden={drainage && mode !== "add" ? { b_id_drainage: drainage.b_id_drainage } : {}}
       submitLabel={mode === "replace" ? "Vervangen" : "Opslaan"}
       validate={requireType}
+      action={action}
     >
       <DrainageFormFields
         mode={mode}
@@ -93,9 +104,21 @@ export function DrainageFormDialog({
         options={options}
         defaultStart={defaultStart}
       />
-      {mode === "add" && <OtherFieldsPicker fields={otherFields} showDrainage />}
+      {forFields && <input type="hidden" name="scope" value="selection" />}
+      {forFields?.map((field) => (
+        <input key={field.b_id} type="hidden" name="b_ids" value={field.b_id} />
+      ))}
+      {mode === "add" && !forFields && <OtherFieldsPicker fields={otherFields} showDrainage />}
     </FetcherDialog>
   )
+}
+
+/** "Voor 3 percelen: A, B, C." with at most five names. */
+function describeFields(fields: { b_name: string }[]): string {
+  const names = fields.slice(0, 5).map((field) => field.b_name)
+  const rest = fields.length - names.length
+  const count = fields.length === 1 ? "1 perceel" : `${fields.length} percelen`
+  return `Voor ${count}: ${names.join(", ")}${rest > 0 ? ` en ${rest} andere` : ""}.`
 }
 
 function numberValue(value: number | null | undefined): string {

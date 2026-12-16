@@ -3,16 +3,22 @@ import { cn } from "cn"
 import fuzzysort from "fuzzysort"
 import { ChevronDown, Plus } from "lucide-react"
 import { useEffect, useMemo, useState, useRef } from "react"
-import { NavLink, useParams } from "react-router"
+import { NavLink, useNavigate, useParams } from "react-router"
+import type { DrainageOptions } from "~/components/blocks/drainage/format"
 import { useFieldFilterStore } from "@/app/store/field-filter"
 import { useFieldSelectionStore } from "@/app/store/field-selection"
 import { dataTableRowCN, dataTableStickyCellCN } from "~/components/blocks/data-table/row"
+import { DrainageFormDialog } from "~/components/blocks/drainage/drainage-form"
 import { FieldFilterToggle } from "~/components/custom/field-filter-toggle"
 import { Button } from "~/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
 import { Input } from "~/components/ui/input"
@@ -34,18 +40,27 @@ interface DataTableProps<TData extends FieldExtended> {
   columns: ReturnType<typeof buildColumns>
   data: TData[]
   canAddItem: boolean
+  /** To add a drainage to the selected fields; without it, the option is left out. */
+  drainage?: { options: DrainageOptions; defaultDate: string }
 }
 
 export function DataTable<TData extends FieldExtended>({
   columns,
   data,
   canAddItem,
+  drainage,
 }: DataTableProps<TData>) {
   const isMobile = useIsMobile()
+  const navigate = useNavigate()
+  // The fields the drainage dialog adds to, fixed when it opens
+  const [drainageFor, setDrainageFor] = useState<{ b_id: string; b_name: string }[] | null>(null)
   const [columnVisibility, setColumnVisibility] = useKeyedState<boolean, Record<string, boolean>>(
     isMobile,
     (mobile): Record<string, boolean> =>
-      mobile ? { a_som_loi: false, b_soiltype_agr: false, b_area: false } : {},
+      // Drainage is hidden until chosen under Bekijk
+      mobile
+        ? { a_som_loi: false, b_soiltype_agr: false, b_area: false, drainage: false }
+        : { drainage: false },
   )
   const fieldIds = useFieldSelectionStore((state) => state.fieldIds)
   const setFieldIds = useFieldSelectionStore((state) => state.setFieldIds)
@@ -131,7 +146,9 @@ export function DataTable<TData extends FieldExtended>({
     },
   })
 
-  const selectedFieldIds = table.getFilteredSelectedRowModel().rows.map((row) => row.original.b_id)
+  const selectedRows = table.getFilteredSelectedRowModel().rows
+  const selectedFieldIds = selectedRows.map((row) => row.original.b_id)
+  const fertilizerHref = `/farm/${b_id_farm}/${calendar}/field/fertilizer?fieldIds=${selectedFieldIds.map(encodeURIComponent).join(",")}`
 
   const isFertilizerButtonDisabled = selectedFieldIds.length === 0
   const fertilizerTooltipContent = isFertilizerButtonDisabled
@@ -199,10 +216,12 @@ export function DataTable<TData extends FieldExtended>({
                     cultivations: "Gewassen",
                     fertilizerApplications: "Bemesting",
                     bcs: "BodemConditieScore",
+                    d_n_supply_base: "NLV",
                     a_som_loi: "Organische stof",
                     b_soiltype_agr: "Bodemtype",
                     b_area: "Oppervlakte",
                     b_bufferstrip: "Bufferstrook",
+                    drainage: "Drainage",
                   }
                   return (
                     <DropdownMenuCheckboxItem
@@ -222,16 +241,15 @@ export function DataTable<TData extends FieldExtended>({
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <div className={cn(!canAddItem ? "hidden" : "")}>
+                  // On a phone, this sits in the Toevoegen menu
+                  <div className={cn("hidden", canAddItem && "sm:block")}>
                     {isFertilizerButtonDisabled ? (
                       <Button disabled={isFertilizerButtonDisabled}>
                         <Plus className="mr-2 h-4 w-4" />
                         Bemesting
                       </Button>
                     ) : (
-                      <NavLink
-                        to={`/farm/${b_id_farm}/${calendar}/field/fertilizer?fieldIds=${selectedFieldIds.map(encodeURIComponent).join(",")}`}
-                      >
+                      <NavLink to={fertilizerHref}>
                         <Button>
                           <Plus className="mr-2 h-4 w-4" />
                           Bemesting
@@ -247,11 +265,60 @@ export function DataTable<TData extends FieldExtended>({
             </Tooltip>
           </TooltipProvider>
 
+          {canAddItem && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button>
+                    <Plus className="mr-2 h-4 w-4" />
+                    <span>Toevoegen</span>
+                    <ChevronDown className="ml-1 h-4 w-4" />
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="end" className="min-w-56">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>
+                    {selectedFieldIds.length === 0
+                      ? "Selecteer eerst percelen in de tabel"
+                      : `Voor ${selectedFieldIds.length === 1 ? "1 geselecteerd perceel" : `${selectedFieldIds.length} geselecteerde percelen`}`}
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem
+                    className="sm:hidden"
+                    disabled={selectedFieldIds.length === 0}
+                    onClick={() => navigate(fertilizerHref)}
+                  >
+                    <span>Bemesting</span>
+                  </DropdownMenuItem>
+                  {drainage && (
+                    <DropdownMenuItem
+                      disabled={selectedFieldIds.length === 0}
+                      onClick={() =>
+                        setDrainageFor(
+                          selectedRows.map((row) => ({
+                            b_id: row.original.b_id,
+                            b_name: row.original.b_name,
+                          })),
+                        )
+                      }
+                    >
+                      <span>Drainage</span>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator className="sm:hidden" />
+                <DropdownMenuItem className="sm:hidden" onClick={() => navigate("./new")}>
+                  <span>Nieuw perceel</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <NavLink to={"./new"} className={cn(!canAddItem ? "hidden" : "")}>
+                  <NavLink to={"./new"} className={cn("hidden", canAddItem && "sm:inline-flex")}>
                     <Button>
                       <Plus className="mr-2 h-4 w-4" />
                       Nieuw perceel
@@ -266,6 +333,17 @@ export function DataTable<TData extends FieldExtended>({
           </TooltipProvider>
         </div>
       </div>
+      {drainage && drainageFor && drainageFor.length > 0 && (
+        <DrainageFormDialog
+          open
+          onOpenChange={(open) => !open && setDrainageFor(null)}
+          mode="add"
+          options={drainage.options}
+          defaultStart={drainage.defaultDate}
+          forFields={drainageFor}
+          action={`/farm/${b_id_farm}/${calendar}/field/${drainageFor[0].b_id}/drainage`}
+        />
+      )}
       <div
         ref={tableScrollContainerRef}
         className="relative grow overflow-x-auto rounded-md border"
