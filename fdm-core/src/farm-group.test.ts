@@ -869,6 +869,53 @@ describe("Farm group functions", () => {
       )
     })
 
+    it("cannot be made part of a group again by changing a past period", async () => {
+      const { farm_owner, b_id_farm, b_id_report } = await farmWithSharedReport()
+      const b_id_group = await createFarmGroup(fdm, member_id, b_id_organization, "Reopened")
+      const t = (iso: string) => new Date(iso)
+      const update = (changes: Parameters<typeof updateFarmGroupMembership>[5]) =>
+        updateFarmGroupMembership(
+          fdm,
+          member_id,
+          b_id_group,
+          b_id_farm,
+          t("2020-01-01T00:00:00Z"),
+          changes,
+        )
+      await addFarmToGroup(
+        fdm,
+        member_id,
+        b_id_group,
+        b_id_farm,
+        t("2020-01-01T00:00:00Z"),
+        t("2021-01-01T00:00:00Z"),
+      )
+      await withdrawReport(fdm, farm_owner, b_id_report, b_id_organization)
+
+      // Removing the end date, moving it past today or moving the period into the future
+      await expectCause(update({ b_group_leaved: null }), "does not belong to the organization")
+      await expectCause(
+        update({ b_group_leaved: t("2999-01-01T00:00:00Z") }),
+        "does not belong to the organization",
+      )
+      await expectCause(
+        update({
+          b_group_joined: t("2998-01-01T00:00:00Z"),
+          b_group_leaved: t("2999-01-01T00:00:00Z"),
+        }),
+        "does not belong to the organization",
+      )
+      // A change that stays in the past is still possible
+      await update({ b_group_leaved: t("2020-06-01T00:00:00Z") })
+      expect((await getFarmGroup(fdm, member_id, b_id_group)).memberships).toEqual([
+        {
+          b_id_farm,
+          b_group_joined: t("2020-01-01T00:00:00Z"),
+          b_group_leaved: t("2020-06-01T00:00:00Z"),
+        },
+      ])
+    })
+
     it("leave the groups of the organization when the last report is withdrawn", async () => {
       const { farm_owner, b_id_farm, b_id_report } = await farmWithSharedReport()
       const b_id_group = await createFarmGroup(fdm, member_id, b_id_organization, "Leaving")

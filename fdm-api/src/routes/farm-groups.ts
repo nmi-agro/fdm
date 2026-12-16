@@ -131,7 +131,8 @@ const updateFarmGroupRoute = createRoute({
   path: "/farm-groups/{b_id_group}",
   tags: ["Farm Groups"],
   summary: "Rename a farm group",
-  description: "Renames a farm group.",
+  description:
+    "Renames a farm group. A key restricted to a selection of farms, farm groups or organizations must reach the organization of the group.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   request: {
     params: FarmGroupParamsSchema,
@@ -156,7 +157,7 @@ const deleteFarmGroupRoute = createRoute({
   tags: ["Farm Groups"],
   summary: "Delete a farm group",
   description:
-    "Permanently deletes a farm group and its membership history. The farms themselves are not affected.",
+    "Permanently deletes a farm group and its membership history. The farms themselves are not affected. A key restricted to a selection of farms, farm groups or organizations must reach the organization of the group.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   request: { params: FarmGroupParamsSchema },
   responses: {
@@ -216,7 +217,7 @@ const updateGroupMembershipRoute = createRoute({
   tags: ["Farm Groups"],
   summary: "Change the dates of a membership period",
   description:
-    "Changes the join date and/or the end date of an existing period in which a farm is part of the group. The period is identified by the b_group_joined in the path, which is its current join date. A b_group_joined in the body updates the join date to that new date; a b_group_leaved in the body updates the end date (null removes it). The dates are chosen by the caller, not the moment of the request. A period may not overlap another period of the same farm in the group.",
+    "Changes the join date and/or the end date of an existing period in which a farm is part of the group. The period is identified by the b_group_joined in the path, which is its current join date. A b_group_joined in the body updates the join date to that new date; a b_group_leaved in the body updates the end date (null removes it). The dates are chosen by the caller, not the moment of the request. A period may not overlap another period of the same farm in the group. A change that makes the farm part of the group from now on, such as removing the end date of a past period, needs what adding the farm needs: the farm must still belong to the organization of the group, and the API key must reach it.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   request: {
     params: UpdateGroupMembershipParamsSchema,

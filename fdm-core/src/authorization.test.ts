@@ -36,7 +36,9 @@ import {
   getFarmGroups,
   getFarmIdsOfOrganization,
   listFarmGroups,
+  removeFarmGroup,
   renameFarmGroup,
+  updateFarmGroupMembership,
 } from "./farm-group"
 import { createFdmServer } from "./fdm-server"
 import { addFeedBatch, addFeedingAnimal, addFeedingHerd } from "./feed"
@@ -1435,9 +1437,6 @@ describe("API key scopes", () => {
       const otherGroup = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
       await asKey({ actions: ["read", "write"], farm_group: [groupOfOrg] }, async () => {
         expect((await getFarmGroup(fdm, userId, groupOfOrg)).b_id_farms).toEqual([orgFarm])
-        await expect(
-          renameFarmGroup(fdm, userId, groupOfOrg, `Group ${createId(6)}`),
-        ).resolves.toBeUndefined()
         await expect(getFarmGroup(fdm, userId, otherGroup)).rejects.toThrowError(DENIED)
         await expect(
           createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`),
@@ -1451,6 +1450,57 @@ describe("API key scopes", () => {
         // The farms of the organization, narrowed to the farms of the group, for aggregations
         expect(await getFarmIdsOfOrganization(fdm, userId, orgId)).toEqual([orgFarm])
       })
+    })
+
+    it("should not rename or remove the listed group, which needs its organization", async () => {
+      const group = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
+      await asKey({ actions: ["read", "write"], farm_group: [group] }, async () => {
+        await expect(
+          renameFarmGroup(fdm, userId, group, `Group ${createId(6)}`),
+        ).rejects.toThrowError(DENIED)
+        await expect(removeFarmGroup(fdm, userId, group)).rejects.toThrowError(DENIED)
+      })
+      await asKey({ actions: ["read", "write"], organization: [orgId] }, async () => {
+        await expect(
+          renameFarmGroup(fdm, userId, group, `Group ${createId(6)}`),
+        ).resolves.toBeUndefined()
+        await expect(removeFarmGroup(fdm, userId, group)).resolves.toBeUndefined()
+      })
+    })
+
+    it("should not make a farm out of scope part of the group by changing a period", async () => {
+      // A farm the user owns and the organization holds a role on, once part of the group
+      const org = await addOrganization([userId])
+      const farm = await newFarm(userId)
+      await grantRole(fdm, "farm", "researcher", farm, org)
+      const group = await createFarmGroup(fdm, userId, org, `Group ${createId(6)}`)
+      const joined = new Date("2020-01-01T00:00:00Z")
+      await addFarmToGroup(fdm, userId, group, farm, joined, new Date("2021-01-01T00:00:00Z"))
+      const permissions = { actions: ["read", "write"], farm_group: [group] }
+
+      await asKey(permissions, async () => {
+        await expect(
+          updateFarmGroupMembership(fdm, userId, group, farm, joined, { b_group_leaved: null }),
+        ).rejects.toThrowError(DENIED)
+        // A change that stays in the past adds no reach
+        await expect(
+          updateFarmGroupMembership(fdm, userId, group, farm, joined, {
+            b_group_leaved: new Date("2020-06-01T00:00:00Z"),
+          }),
+        ).resolves.toBeUndefined()
+      })
+      await asKey(permissions, () =>
+        expect(checkPermission(fdm, "farm", "read", farm, userId, "test")).rejects.toThrowError(
+          DENIED,
+        ),
+      )
+
+      // A key that already reaches the farm may make it part of the group again
+      await asKey({ ...permissions, farm: [farm] }, () =>
+        expect(
+          updateFarmGroupMembership(fdm, userId, group, farm, joined, { b_group_leaved: null }),
+        ).resolves.toBeUndefined(),
+      )
     })
 
     it("should not change the listed group with a read-only key", async () => {

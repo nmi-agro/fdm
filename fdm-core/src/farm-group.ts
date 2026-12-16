@@ -3,6 +3,7 @@ import type { FarmGroup, FarmGroupMembership } from "./farm-group.types"
 import type { FdmType } from "./fdm.types"
 import {
   addFarmGroupToScope,
+  assertScopeReachesOrganization,
   checkPermission,
   grantRole,
   listPrincipalsForResource,
@@ -271,6 +272,54 @@ export async function leaveGroupsWhenUnlinked(
       }
     }
   }
+}
+
+/**
+ * Checks that a farm may be part of a group from now on: it must belong to the organization of
+ * the group, and when it belongs through a role of the organization, the principal must be able
+ * to read it, which also applies the scope of an API key. A farm that is part of a group is in the
+ * scope of a key restricted to that group, so a membership must never reach a farm that the key
+ * could not reach before. The caller holds the farm lock, so the link cannot end while it is
+ * checked.
+ *
+ * @throws {Error} When the group does not exist, the farm does not belong to its organization, or
+ *   the principal may not read the farm.
+ */
+async function assertFarmMayJoinGroup(
+  tx: FdmType,
+  principal_id: string,
+  b_id_group: string,
+  b_id_farm: string,
+  procedure: string,
+): Promise<void> {
+  const groups = await tx
+    .select({ b_id_organization: schema.farmGroups.b_id_organization })
+    .from(schema.farmGroups)
+    .where(eq(schema.farmGroups.b_id_group, b_id_group))
+    .limit(1)
+  if (groups.length === 0) {
+    throw new Error("Farm group not found")
+  }
+  const link = await getLinkOfFarm(tx, groups[0].b_id_organization, b_id_farm)
+  if (link === null) {
+    throw new Error("Farm does not belong to the organization of the group")
+  }
+  if (link === "role") {
+    await checkPermission(tx, "farm", "read", b_id_farm, principal_id, procedure)
+  }
+}
+
+/**
+ * Whether a changed period makes the farm part of the group at a moment from now on at which the
+ * old period did not. Such a change gives the group reach it did not have, just like adding the
+ * farm, now or once the period starts.
+ */
+function addsReachFromNow(old: Period, next: Period, now: Date): boolean {
+  const from = Math.max(next.b_group_joined.getTime(), now.getTime())
+  const until = next.b_group_leaved?.getTime() ?? Number.POSITIVE_INFINITY
+  if (from >= until) return false
+  const oldUntil = old.b_group_leaved?.getTime() ?? Number.POSITIVE_INFINITY
+  return old.b_group_joined.getTime() > from || oldUntil < until
 }
 
 /**
@@ -555,7 +604,7 @@ export async function listFarmGroupsOfOrganizations(
  * Renames a farm group.
  *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
- * @param principal_id - The identifier of the principal renaming the group.
+ * @param principal_id - The identifier of the principal renaming the group. Needs write permission on the group; during a request made with an API key, the key must reach the organization of the group, as for creating a group.
  * @param b_id_group - The identifier of the group.
  * @param b_name_group - The new name. Must be unique within the organization (case-insensitive).
  *
@@ -582,6 +631,8 @@ export async function renameFarmGroup(
       if (groups.length === 0) {
         throw new Error("Farm group not found")
       }
+      // Like creating a group, changing one is up to keys that reach its organization
+      assertScopeReachesOrganization(groups[0].b_id_organization, "write")
       await assertGroupNameAvailable(tx, groups[0].b_id_organization, name, b_id_group)
 
       await tx
@@ -601,7 +652,7 @@ export async function renameFarmGroup(
  * a leaving event, removing a group removes the group and its history entirely.
  *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
- * @param principal_id - The identifier of the principal removing the group.
+ * @param principal_id - The identifier of the principal removing the group. Needs write permission on the group; during a request made with an API key, the key must reach the organization of the group, as for creating a group.
  * @param b_id_group - The identifier of the group.
  *
  * @throws {Error} If the principal lacks write permission.
@@ -615,6 +666,13 @@ export async function removeFarmGroup(
 ): Promise<void> {
   try {
     await checkPermission(fdm, "farm_group", "write", b_id_group, principal_id, "removeFarmGroup")
+    const groups = await fdm
+      .select({ b_id_organization: schema.farmGroups.b_id_organization })
+      .from(schema.farmGroups)
+      .where(eq(schema.farmGroups.b_id_group, b_id_group))
+      .limit(1)
+    // Like creating a group, removing one is up to keys that reach its organization
+    if (groups.length > 0) assertScopeReachesOrganization(groups[0].b_id_organization, "write")
 
     await fdm.transaction(async (tx: FdmType) => {
       await tx
@@ -679,23 +737,9 @@ export async function addFarmToGroup(
         assertValidDate(b_group_leaved, "The date until which the farm is part of the group")
       }
 
-      const groups = await tx
-        .select({ b_id_organization: schema.farmGroups.b_id_organization })
-        .from(schema.farmGroups)
-        .where(eq(schema.farmGroups.b_id_group, b_id_group))
-        .limit(1)
-      if (groups.length === 0) {
-        throw new Error("Farm group not found")
-      }
       // Withdrawing a report takes the farm lock too, so the link cannot end while it is checked
       await lockFarm(tx, b_id_farm)
-      const link = await getLinkOfFarm(tx, groups[0].b_id_organization, b_id_farm)
-      if (link === null) {
-        throw new Error("Farm does not belong to the organization of the group")
-      }
-      if (link === "role") {
-        await checkPermission(tx, "farm", "read", b_id_farm, principal_id, "addFarmToGroup")
-      }
+      await assertFarmMayJoinGroup(tx, principal_id, b_id_group, b_id_farm, "addFarmToGroup")
 
       const periods = (await getPeriods(tx, [b_id_group])).get(b_id_group)?.get(b_id_farm) ?? []
 
@@ -874,14 +918,19 @@ export async function removeFarmFromGroup(
  * moment of the change. The new period may not overlap another period of the same farm in the
  * group.
  *
+ * A change that makes the farm part of the group at a moment from now on at which it was not, for
+ * example removing the end date of a past period, needs what adding the farm needs: the farm must
+ * still belong to the organization of the group, and when it belongs through a role of the
+ * organization, the principal needs read permission on the farm. Shortening a period needs neither.
+ *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
- * @param principal_id - The identifier of the principal changing the period. Needs write permission on the group.
+ * @param principal_id - The identifier of the principal changing the period. Needs write permission on the group, and read permission on the farm when the change makes the farm part of the group from now on.
  * @param b_id_group - The identifier of the group.
  * @param b_id_farm - The identifier of the farm.
  * @param b_group_joined - The current start date of the period, which identifies it.
  * @param changes - The new dates. Omit a date to keep it. Use `null` for `b_group_leaved` to remove the end date.
  *
- * @throws {Error} If the principal lacks write permission, a date is invalid, the period does not exist, the end date is not after the start date, or the period would overlap another period of the farm.
+ * @throws {Error} If the principal lacks permission, a date is invalid, the period does not exist, the end date is not after the start date, the period would overlap another period of the farm, or the change makes the farm part of the group from now on while it no longer belongs to the organization of the group.
  *
  * @alpha
  */
@@ -906,6 +955,8 @@ export async function updateFarmGroupMembership(
         principal_id,
         "updateFarmGroupMembership",
       )
+      // Withdrawing a report takes the farm lock too, so the link cannot end while it is checked
+      await lockFarm(tx, b_id_farm)
       assertValidDate(b_group_joined, "The current start date of the period")
       if (changes.b_group_joined !== undefined) {
         assertValidDate(changes.b_group_joined, "The date from which the farm is part of the group")
@@ -947,6 +998,18 @@ export async function updateFarmGroupMembership(
       )
       if (overlaps) {
         throw new Error("The period overlaps another period of the farm in the group")
+      }
+
+      // A change that makes the farm part of the group now or later needs what adding it needs
+      const next = { b_group_joined: newJoined, b_group_leaved: newLeaved }
+      if (addsReachFromNow(current, next, new Date())) {
+        await assertFarmMayJoinGroup(
+          tx,
+          principal_id,
+          b_id_group,
+          b_id_farm,
+          "updateFarmGroupMembership",
+        )
       }
 
       // The period consists of events, so replace them
