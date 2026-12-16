@@ -44,8 +44,22 @@ vi.mock("@nmi-agro/fdm-core", async () => {
     getGrazingForFarm: vi.fn(),
     getHerdsForFarmInPeriod: vi.fn(),
     getAnimalAssignmentsForFarm: vi.fn(),
+    getFieldsForFarms: vi.fn(),
+    getCultivationsForFarms: vi.fn(),
+    getHarvestsForFarms: vi.fn(),
+    getSoilAnalysesForFarms: vi.fn(),
+    getFertilizerApplicationsForFarms: vi.fn(),
+    getGrazingForFarms: vi.fn(),
+    getHerdsForFarmsInPeriod: vi.fn(),
+    getAnimalAssignmentsForFarms: vi.fn(),
   }
 })
+
+/** A mock of a multi-farm getter that returns `perFarm(b_id_farm)` for each requested farm. */
+const forFarms =
+  <T>(perFarm: (b_id_farm: string) => T) =>
+  async (_fdm: unknown, _principal: unknown, b_id_farms: string[]) =>
+    new Map(b_id_farms.map((b_id_farm) => [b_id_farm, perFarm(b_id_farm)]))
 
 const fdm = { transaction: async (fn: (tx: FdmType) => unknown) => fn(fdm) } as unknown as FdmType
 const principal = "user" as PrincipalId
@@ -298,13 +312,27 @@ describe("collectInputForPhosphateBalance", () => {
 describe("collectInputForPhosphateBalanceForFarms", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(fdmCore.getFields).mockResolvedValue(fields as never)
-    vi.mocked(fdmCore.getCultivationsForFarm).mockResolvedValue(
-      new Map([["f1", [cultivation("f1", "c1", "nl_265")]]]) as never,
+    vi.mocked(fdmCore.getFieldsForFarms).mockImplementation(
+      forFarms((b_id_farm) =>
+        fields.map((f) => ({ ...f, b_id: `${b_id_farm}-${f.b_id}`, b_id_farm })),
+      ) as never,
     )
-    vi.mocked(fdmCore.getHarvestsForFarm).mockResolvedValue(new Map() as never)
-    vi.mocked(fdmCore.getSoilAnalysesForFarm).mockResolvedValue(new Map() as never)
-    vi.mocked(fdmCore.getFertilizerApplicationsForFarm).mockResolvedValue(new Map() as never)
+    vi.mocked(fdmCore.getCultivationsForFarms).mockImplementation(
+      forFarms(
+        (b_id_farm) =>
+          new Map([
+            [`${b_id_farm}-f1`, [cultivation(`${b_id_farm}-f1`, `${b_id_farm}-c1`, "nl_265")]],
+          ]),
+      ) as never,
+    )
+    vi.mocked(fdmCore.getHarvestsForFarms).mockImplementation(forFarms(() => new Map()) as never)
+    vi.mocked(fdmCore.getSoilAnalysesForFarms).mockImplementation(
+      forFarms(() => new Map()) as never,
+    )
+    vi.mocked(fdmCore.getFertilizerApplicationsForFarms).mockImplementation(
+      forFarms(() => new Map()) as never,
+    )
+    vi.mocked(fdmCore.getGrazingForFarms).mockImplementation(forFarms(() => []) as never)
     vi.mocked(fdmCore.getEnabledCultivationCataloguesForFarms).mockResolvedValue({
       farm1: ["brp"],
       farm2: ["brp"],
@@ -330,12 +358,39 @@ describe("collectInputForPhosphateBalanceForFarms", () => {
     expect(fdmCore.getCultivationsFromCatalogues).toHaveBeenCalledTimes(1)
     expect(inputs.map((i) => i.b_id_farm)).toEqual(["farm1", "farm2"])
     expect(inputs[0].cultivationDetails.map((c) => c.b_lu_catalogue)).toEqual(["nl_265"])
+    expect(inputs[1].fields.map((f) => f.field.b_id)).toEqual(["farm2-f1", "farm2-f2"])
+    expect(inputs[1].fields[0].cultivations.map((c) => c.b_lu)).toEqual(["farm2-c1"])
+  })
+
+  it("should read each kind of record once for all farms, for the timeframe and the history", async () => {
+    await collectInputForPhosphateBalanceForFarms(fdm, principal, ["farm1", "farm2"], timeframe)
+    for (const getter of [
+      fdmCore.getFieldsForFarms,
+      fdmCore.getCultivationsForFarms,
+      fdmCore.getHarvestsForFarms,
+      fdmCore.getSoilAnalysesForFarms,
+      fdmCore.getFertilizerApplicationsForFarms,
+    ]) {
+      expect(getter).toHaveBeenCalledTimes(2)
+      expect(getter).toHaveBeenCalledWith(
+        fdm,
+        principal,
+        ["farm1", "farm2"],
+        ...(getter === fdmCore.getSoilAnalysesForFarms ? [] : [expect.anything()]),
+      )
+    }
+    expect(fdmCore.getGrazingForFarms).toHaveBeenCalledTimes(1)
+    expect(fdmCore.getFields).not.toHaveBeenCalled()
+    expect(fdmCore.getCultivationsForFarm).not.toHaveBeenCalled()
+    expect(fdmCore.getGrazingForFarm).not.toHaveBeenCalled()
   })
 
   it("should add the catalogue details of the crops in the crop history", async () => {
-    vi.mocked(fdmCore.getFields).mockResolvedValue([
-      { ...fields[0], b_centroid: [5.1, 52.1] },
-    ] as never)
+    vi.mocked(fdmCore.getFieldsForFarms).mockImplementation(
+      forFarms((b_id_farm) => [
+        { ...fields[0], b_id: `${b_id_farm}-f1`, b_id_farm, b_centroid: [5.1, 52.1] },
+      ]) as never,
+    )
     vi.mocked(getSoilParameterEstimates.many).mockReturnValue([Promise.resolve(estimate)] as never)
     const inputs = await collectInputForPhosphateBalanceForFarms(
       fdm,
@@ -350,23 +405,10 @@ describe("collectInputForPhosphateBalanceForFarms", () => {
     expect(inputs[0].cultivationDetails.map((c) => c.b_lu_catalogue)).toEqual(["nl_265", "nl_256"])
   })
 
-  it("should leave out a farm whose input cannot be collected", async () => {
-    vi.mocked(fdmCore.getFields).mockImplementation((async (
-      _fdm: unknown,
-      _p: unknown,
-      b_id_farm: string,
-    ) => {
-      if (b_id_farm === "farm2") throw new Error("no access")
-      return fields
-    }) as never)
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {})
-    const inputs = await collectInputForPhosphateBalanceForFarms(
-      fdm,
-      principal,
-      ["farm1", "farm2"],
-      timeframe,
-    )
-    expect(inputs.map((i) => i.b_id_farm)).toEqual(["farm1"])
-    spy.mockRestore()
+  it("should fail when the records of the farms cannot be read", async () => {
+    vi.mocked(fdmCore.getFieldsForFarms).mockRejectedValue(new Error("no access"))
+    await expect(
+      collectInputForPhosphateBalanceForFarms(fdm, principal, ["farm1", "farm2"], timeframe),
+    ).rejects.toThrow("no access")
   })
 })

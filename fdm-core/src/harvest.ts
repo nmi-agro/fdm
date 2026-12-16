@@ -4,7 +4,7 @@
 // The current join structure is: cultivations (1) => cultivation_harvesting (M) => harvestables (1) => harvestable_sampling (1) => harvestable_analyses (1)
 
 import { Decimal } from "decimal.js"
-import { and, desc, eq, gte, lte, type SQL } from "drizzle-orm"
+import { and, desc, eq, gte, inArray, lte, type SQL } from "drizzle-orm"
 import type { PrincipalId } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
 import type {
@@ -14,9 +14,10 @@ import type {
   HarvestParametersDefault,
 } from "./harvest.types"
 import type { Timeframe } from "./timeframe"
-import { checkPermission } from "./authorization"
+import { checkPermission, checkPermissionForFarms } from "./authorization"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
+import { addToFarm, emptyMapPerFarm } from "./farm-map"
 import { convertHarvestParameters } from "./harvest-conversion"
 import { createId } from "./id"
 
@@ -318,135 +319,169 @@ export async function getHarvestsForFarm(
   try {
     await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getHarvestsForFarm")
 
-    let whereClause: SQL | undefined
-    if (timeframe?.start && timeframe?.end) {
-      whereClause = and(
-        eq(schema.fieldAcquiring.b_id_farm, b_id_farm),
-        gte(schema.cultivationHarvesting.b_lu_harvest_date, timeframe.start),
-        lte(schema.cultivationHarvesting.b_lu_harvest_date, timeframe.end),
-      )
-    } else if (timeframe?.start) {
-      whereClause = and(
-        eq(schema.fieldAcquiring.b_id_farm, b_id_farm),
-        gte(schema.cultivationHarvesting.b_lu_harvest_date, timeframe.start),
-      )
-    } else if (timeframe?.end) {
-      whereClause = and(
-        eq(schema.fieldAcquiring.b_id_farm, b_id_farm),
-        lte(schema.cultivationHarvesting.b_lu_harvest_date, timeframe.end),
-      )
-    } else {
-      whereClause = eq(schema.fieldAcquiring.b_id_farm, b_id_farm)
-    }
-
-    const rows = await fdm
-      .select({
-        b_id_harvesting: schema.cultivationHarvesting.b_id_harvesting,
-        b_lu_harvest_date: schema.cultivationHarvesting.b_lu_harvest_date,
-        b_lu: schema.cultivationHarvesting.b_lu,
-        b_id_harvestable: schema.harvestables.b_id_harvestable,
-        b_id_harvestable_analysis: schema.harvestableAnalyses.b_id_harvestable_analysis,
-        b_lu_yield: schema.harvestableAnalyses.b_lu_yield,
-        b_lu_yield_fresh: schema.harvestableAnalyses.b_lu_yield_fresh,
-        b_lu_yield_bruto: schema.harvestableAnalyses.b_lu_yield_bruto,
-        b_lu_tarra: schema.harvestableAnalyses.b_lu_tarra,
-        b_lu_dm: schema.harvestableAnalyses.b_lu_dm,
-        b_lu_moist: schema.harvestableAnalyses.b_lu_moist,
-        b_lu_uww: schema.harvestableAnalyses.b_lu_uww,
-        b_lu_cp: schema.harvestableAnalyses.b_lu_cp,
-        b_lu_n_harvestable: schema.harvestableAnalyses.b_lu_n_harvestable,
-        b_lu_n_residue: schema.harvestableAnalyses.b_lu_n_residue,
-        b_lu_p_harvestable: schema.harvestableAnalyses.b_lu_p_harvestable,
-        b_lu_p_residue: schema.harvestableAnalyses.b_lu_p_residue,
-        b_lu_k_harvestable: schema.harvestableAnalyses.b_lu_k_harvestable,
-        b_lu_k_residue: schema.harvestableAnalyses.b_lu_k_residue,
-      })
-      .from(schema.cultivationHarvesting)
-      .leftJoin(
-        schema.harvestables,
-        eq(schema.harvestables.b_id_harvestable, schema.cultivationHarvesting.b_id_harvestable),
-      )
-      .leftJoin(
-        schema.harvestableSampling,
-        eq(schema.harvestableSampling.b_id_harvestable, schema.harvestables.b_id_harvestable),
-      )
-      .leftJoin(
-        schema.harvestableAnalyses,
-        eq(
-          schema.harvestableAnalyses.b_id_harvestable_analysis,
-          schema.harvestableSampling.b_id_harvestable_analysis,
-        ),
-      )
-      .innerJoin(
-        schema.cultivations,
-        eq(schema.cultivations.b_lu, schema.cultivationHarvesting.b_lu),
-      )
-      .innerJoin(
-        schema.cultivationStarting,
-        eq(schema.cultivationStarting.b_lu, schema.cultivations.b_lu),
-      )
-      .innerJoin(
-        schema.fieldAcquiring,
-        eq(schema.fieldAcquiring.b_id, schema.cultivationStarting.b_id),
-      )
-      .where(whereClause)
-      .orderBy(desc(schema.cultivationHarvesting.b_lu_harvest_date))
-
-    // Reconstruct nested Harvest objects, grouping analyses by harvest ID, then by cultivation ID
-    const harvestsById = new Map<string, Harvest>()
-    for (const row of rows) {
-      if (!row.b_lu) continue
-
-      let harvest = harvestsById.get(row.b_id_harvesting)
-      if (!harvest) {
-        harvest = {
-          b_id_harvesting: row.b_id_harvesting,
-          b_lu_harvest_date: row.b_lu_harvest_date,
-          b_lu: row.b_lu,
-          harvestable: {
-            b_id_harvestable: row.b_id_harvestable ?? "",
-            harvestable_analyses: [],
-          },
-        }
-        harvestsById.set(row.b_id_harvesting, harvest)
-      }
-
-      if (row.b_id_harvestable_analysis) {
-        harvest.harvestable.harvestable_analyses.push({
-          b_id_harvestable_analysis: row.b_id_harvestable_analysis,
-          b_lu_yield: row.b_lu_yield,
-          b_lu_yield_fresh: row.b_lu_yield_fresh,
-          b_lu_yield_bruto: row.b_lu_yield_bruto,
-          b_lu_tarra: row.b_lu_tarra,
-          b_lu_dm: row.b_lu_dm,
-          b_lu_moist: row.b_lu_moist,
-          b_lu_uww: row.b_lu_uww,
-          b_lu_cp: row.b_lu_cp,
-          b_lu_n_harvestable: row.b_lu_n_harvestable,
-          b_lu_n_residue: row.b_lu_n_residue,
-          b_lu_p_harvestable: row.b_lu_p_harvestable,
-          b_lu_p_residue: row.b_lu_p_residue,
-          b_lu_k_harvestable: row.b_lu_k_harvestable,
-          b_lu_k_residue: row.b_lu_k_residue,
-        })
-      }
-    }
-
-    const result = new Map<string, Harvest[]>()
-    for (const harvest of harvestsById.values()) {
-      const existing = result.get(harvest.b_lu)
-      if (existing) {
-        existing.push(harvest)
-      } else {
-        result.set(harvest.b_lu, [harvest])
-      }
-    }
-    return result
+    const result = await selectHarvestsOfFarms(fdm, [b_id_farm], timeframe)
+    return result.get(b_id_farm) ?? new Map()
   } catch (err) {
     throw handleError(err, "Exception for getHarvestsForFarm", {
       b_id_farm,
     })
   }
+}
+
+/**
+ * Retrieves all harvests for every cultivation on several farms at once.
+ *
+ * This is the multi-farm form of {@link getHarvestsForFarm}: it checks read access to all farms at
+ * once and then reads the harvests of all farms in a single query. The harvests of each farm are
+ * the same as `getHarvestsForFarm` returns for that farm.
+ *
+ * @param fdm The FDM instance providing the connection to the database.
+ * @param principal_id The ID of the principal making the request. Needs read access to every farm.
+ * @param b_id_farms The IDs of the farms.
+ * @param timeframe Optional timeframe to filter by harvest date.
+ * @returns A Promise resolving to a Map keyed by farm ID (`b_id_farm`). Each value is a Map keyed by
+ *   cultivation ID (`b_lu`), with arrays of {@link Harvest} as values. Every requested farm is in
+ *   the map.
+ * @throws {Error} If the principal lacks read access to any of the farms, or if the query fails.
+ * @alpha
+ */
+export async function getHarvestsForFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Map<string, Harvest[]>>> {
+  try {
+    const farmIds = [...new Set(b_id_farms)]
+    if (farmIds.length === 0) return new Map()
+
+    await checkPermissionForFarms(fdm, "read", farmIds, principal_id, "getHarvestsForFarms")
+
+    return await selectHarvestsOfFarms(fdm, farmIds, timeframe)
+  } catch (err) {
+    throw handleError(err, "Exception for getHarvestsForFarms", {
+      b_id_farms,
+    })
+  }
+}
+
+/**
+ * Reads the harvests of the cultivations on the fields of the given farms, without a permission
+ * check. Callers check read access to each farm first.
+ *
+ * @returns The harvests per farm and cultivation, latest harvest first.
+ */
+async function selectHarvestsOfFarms(
+  fdm: FdmType,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Map<string, Harvest[]>>> {
+  const whereClause = and(
+    inArray(schema.fieldAcquiring.b_id_farm, b_id_farms),
+    timeframe?.start
+      ? gte(schema.cultivationHarvesting.b_lu_harvest_date, timeframe.start)
+      : undefined,
+    timeframe?.end ? lte(schema.cultivationHarvesting.b_lu_harvest_date, timeframe.end) : undefined,
+  )
+
+  const rows = await fdm
+    .select({
+      b_id_farm: schema.fieldAcquiring.b_id_farm,
+      b_id_harvesting: schema.cultivationHarvesting.b_id_harvesting,
+      b_lu_harvest_date: schema.cultivationHarvesting.b_lu_harvest_date,
+      b_lu: schema.cultivationHarvesting.b_lu,
+      b_id_harvestable: schema.harvestables.b_id_harvestable,
+      b_id_harvestable_analysis: schema.harvestableAnalyses.b_id_harvestable_analysis,
+      b_lu_yield: schema.harvestableAnalyses.b_lu_yield,
+      b_lu_yield_fresh: schema.harvestableAnalyses.b_lu_yield_fresh,
+      b_lu_yield_bruto: schema.harvestableAnalyses.b_lu_yield_bruto,
+      b_lu_tarra: schema.harvestableAnalyses.b_lu_tarra,
+      b_lu_dm: schema.harvestableAnalyses.b_lu_dm,
+      b_lu_moist: schema.harvestableAnalyses.b_lu_moist,
+      b_lu_uww: schema.harvestableAnalyses.b_lu_uww,
+      b_lu_cp: schema.harvestableAnalyses.b_lu_cp,
+      b_lu_n_harvestable: schema.harvestableAnalyses.b_lu_n_harvestable,
+      b_lu_n_residue: schema.harvestableAnalyses.b_lu_n_residue,
+      b_lu_p_harvestable: schema.harvestableAnalyses.b_lu_p_harvestable,
+      b_lu_p_residue: schema.harvestableAnalyses.b_lu_p_residue,
+      b_lu_k_harvestable: schema.harvestableAnalyses.b_lu_k_harvestable,
+      b_lu_k_residue: schema.harvestableAnalyses.b_lu_k_residue,
+    })
+    .from(schema.cultivationHarvesting)
+    .leftJoin(
+      schema.harvestables,
+      eq(schema.harvestables.b_id_harvestable, schema.cultivationHarvesting.b_id_harvestable),
+    )
+    .leftJoin(
+      schema.harvestableSampling,
+      eq(schema.harvestableSampling.b_id_harvestable, schema.harvestables.b_id_harvestable),
+    )
+    .leftJoin(
+      schema.harvestableAnalyses,
+      eq(
+        schema.harvestableAnalyses.b_id_harvestable_analysis,
+        schema.harvestableSampling.b_id_harvestable_analysis,
+      ),
+    )
+    .innerJoin(schema.cultivations, eq(schema.cultivations.b_lu, schema.cultivationHarvesting.b_lu))
+    .innerJoin(
+      schema.cultivationStarting,
+      eq(schema.cultivationStarting.b_lu, schema.cultivations.b_lu),
+    )
+    .innerJoin(
+      schema.fieldAcquiring,
+      eq(schema.fieldAcquiring.b_id, schema.cultivationStarting.b_id),
+    )
+    .where(whereClause)
+    .orderBy(desc(schema.cultivationHarvesting.b_lu_harvest_date))
+
+  // Reconstruct nested Harvest objects, grouping analyses by farm and harvest ID, then by
+  // cultivation ID
+  const harvestsById = new Map<string, { b_id_farm: string; harvest: Harvest }>()
+  for (const row of rows) {
+    if (!row.b_lu) continue
+
+    const key = `${row.b_id_farm}|${row.b_id_harvesting}`
+    let harvest = harvestsById.get(key)?.harvest
+    if (!harvest) {
+      harvest = {
+        b_id_harvesting: row.b_id_harvesting,
+        b_lu_harvest_date: row.b_lu_harvest_date,
+        b_lu: row.b_lu,
+        harvestable: {
+          b_id_harvestable: row.b_id_harvestable ?? "",
+          harvestable_analyses: [],
+        },
+      }
+      harvestsById.set(key, { b_id_farm: row.b_id_farm, harvest })
+    }
+
+    if (row.b_id_harvestable_analysis) {
+      harvest.harvestable.harvestable_analyses.push({
+        b_id_harvestable_analysis: row.b_id_harvestable_analysis,
+        b_lu_yield: row.b_lu_yield,
+        b_lu_yield_fresh: row.b_lu_yield_fresh,
+        b_lu_yield_bruto: row.b_lu_yield_bruto,
+        b_lu_tarra: row.b_lu_tarra,
+        b_lu_dm: row.b_lu_dm,
+        b_lu_moist: row.b_lu_moist,
+        b_lu_uww: row.b_lu_uww,
+        b_lu_cp: row.b_lu_cp,
+        b_lu_n_harvestable: row.b_lu_n_harvestable,
+        b_lu_n_residue: row.b_lu_n_residue,
+        b_lu_p_harvestable: row.b_lu_p_harvestable,
+        b_lu_p_residue: row.b_lu_p_residue,
+        b_lu_k_harvestable: row.b_lu_k_harvestable,
+        b_lu_k_residue: row.b_lu_k_residue,
+      })
+    }
+  }
+
+  const result = emptyMapPerFarm<Harvest>(b_id_farms)
+  for (const { b_id_farm, harvest } of harvestsById.values()) {
+    addToFarm(result, b_id_farm, harvest.b_lu, harvest)
+  }
+  return result
 }
 
 /**

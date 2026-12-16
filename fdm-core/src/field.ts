@@ -3,7 +3,7 @@ import type { PrincipalId } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
 import type { Field } from "./field.types"
 import type { Timeframe } from "./timeframe"
-import { checkPermission } from "./authorization"
+import { checkPermission, checkPermissionForFarms } from "./authorization"
 import { adjustEndDateAtYearStart } from "./date"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
@@ -272,11 +272,7 @@ export async function getFieldsForFarms(
       return result
     }
 
-    await Promise.all(
-      farmIds.map((b_id_farm) =>
-        checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getFieldsForFarms"),
-      ),
-    )
+    await checkPermissionForFarms(fdm, "read", farmIds, principal_id, "getFieldsForFarms")
 
     // The fields come in order of descending area, so each farm keeps that order
     const fields = await selectFieldsOfFarms(fdm, farmIds, timeframe)

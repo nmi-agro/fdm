@@ -23,7 +23,7 @@ import type {
   GrazingZoneInput,
 } from "./grazing.types"
 import type { Timeframe } from "./timeframe"
-import { checkPermission } from "./authorization"
+import { checkPermission, checkPermissionForFarms } from "./authorization"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
 import { assertSameFarm, getFarmOf, lockFarm, lockFarmOf } from "./farm-scope"
@@ -392,36 +392,93 @@ export async function getGrazingForFarm(
   try {
     await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getGrazingForFarm")
 
-    const herdRows = await fdm
-      .select({ l_id_herd: schema.herdStarting.l_id_herd })
-      .from(schema.herdStarting)
-      .where(eq(schema.herdStarting.b_id_farm, b_id_farm))
-
-    const herdIds = herdRows.map((h) => h.l_id_herd)
-
-    if (herdIds.length === 0) {
-      return []
-    }
-
-    let dateWhere: SQL | undefined = inArray(schema.herdGrazing.l_id_herd, herdIds)
-    dateWhere = withPeriodTimeframe(
-      dateWhere,
-      schema.herdGrazing.l_grazing_start,
-      schema.herdGrazing.l_grazing_end,
-      timeframe,
-    )
-
-    const rows = await fdm
-      .select(grazingColumns())
-      .from(schema.herdGrazing)
-      .leftJoin(schema.fields, eq(schema.herdGrazing.b_id, schema.fields.b_id))
-      .where(dateWhere)
-      .orderBy(desc(schema.herdGrazing.l_grazing_start))
-
-    return rows as Grazing[]
+    const result = await selectGrazingOfFarms(fdm, [b_id_farm], timeframe)
+    return result.get(b_id_farm) ?? []
   } catch (err) {
     throw handleError(err, "Exception for getGrazingForFarm", { b_id_farm })
   }
+}
+
+/**
+ * Retrieves all grazing actions across herds for several farms at once.
+ *
+ * This is the multi-farm form of {@link getGrazingForFarm}: it checks read access to all farms at
+ * once and then reads the grazings of all farms together. The grazings of each farm are the same
+ * as `getGrazingForFarm` returns for that farm.
+ *
+ * @param fdm - The FDM instance.
+ * @param principal_id - Principal ID. Needs read access to every farm.
+ * @param b_id_farms - Farm IDs.
+ * @param timeframe - Optional timeframe filter; grazings that overlap it are returned, also
+ *   grazings that started before it.
+ * @returns A Map keyed by farm ID (`b_id_farm`), with the grazing records of the farm as values.
+ *   Every requested farm is in the map.
+ * @throws {Error} If the principal lacks read access to any of the farms, or if the query fails.
+ */
+export async function getGrazingForFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Grazing[]>> {
+  try {
+    const farmIds = [...new Set(b_id_farms)]
+    if (farmIds.length === 0) return new Map()
+
+    await checkPermissionForFarms(fdm, "read", farmIds, principal_id, "getGrazingForFarms")
+
+    return await selectGrazingOfFarms(fdm, farmIds, timeframe)
+  } catch (err) {
+    throw handleError(err, "Exception for getGrazingForFarms", { b_id_farms })
+  }
+}
+
+/**
+ * Reads the grazings of the herds of the given farms, without a permission check. Callers check
+ * read access to each farm first.
+ *
+ * @returns The grazings per farm, latest start first.
+ */
+async function selectGrazingOfFarms(
+  fdm: FdmType,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Grazing[]>> {
+  const result = new Map<string, Grazing[]>(b_id_farms.map((b_id_farm) => [b_id_farm, []]))
+
+  const herdRows = await fdm
+    .select({ l_id_herd: schema.herdStarting.l_id_herd, b_id_farm: schema.herdStarting.b_id_farm })
+    .from(schema.herdStarting)
+    .where(inArray(schema.herdStarting.b_id_farm, b_id_farms))
+
+  if (herdRows.length === 0) {
+    return result
+  }
+  const farmsByHerd = new Map<string, string[]>()
+  for (const { l_id_herd, b_id_farm } of herdRows) {
+    farmsByHerd.set(l_id_herd, [...(farmsByHerd.get(l_id_herd) ?? []), b_id_farm])
+  }
+
+  const dateWhere = withPeriodTimeframe(
+    inArray(schema.herdGrazing.l_id_herd, [...farmsByHerd.keys()]),
+    schema.herdGrazing.l_grazing_start,
+    schema.herdGrazing.l_grazing_end,
+    timeframe,
+  )
+
+  const rows = await fdm
+    .select(grazingColumns())
+    .from(schema.herdGrazing)
+    .leftJoin(schema.fields, eq(schema.herdGrazing.b_id, schema.fields.b_id))
+    .where(dateWhere)
+    .orderBy(desc(schema.herdGrazing.l_grazing_start))
+
+  for (const row of rows as Grazing[]) {
+    for (const b_id_farm of farmsByHerd.get(row.l_id_herd) ?? []) {
+      result.get(b_id_farm)?.push(row)
+    }
+  }
+  return result
 }
 
 /**

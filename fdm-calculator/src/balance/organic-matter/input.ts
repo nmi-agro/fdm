@@ -1,24 +1,35 @@
-import type { FdmType, fdmSchema, PrincipalId, Timeframe } from "@nmi-agro/fdm-core"
+import type {
+  Cultivation,
+  CurrentSoilData,
+  FdmType,
+  FertilizerApplication,
+  Field,
+  fdmSchema,
+  PrincipalId,
+  Timeframe,
+} from "@nmi-agro/fdm-core"
 import {
   getCultivations,
   getCultivationsForFarm,
+  getCultivationsForFarms,
   getCultivationsFromCatalogue,
-  getCultivationsFromCatalogues,
   getCurrentSoilData,
   getCurrentSoilDataForFarm,
-  getEnabledCultivationCataloguesForFarms,
-  getEnabledFertilizerCataloguesForFarms,
+  getCurrentSoilDataForFarms,
   getFertilizerApplications,
   getFertilizerApplicationsForFarm,
+  getFertilizerApplicationsForFarms,
   getFertilizersFromCatalogue,
-  getFertilizersFromCatalogues,
   getField,
   getFields,
+  getFieldsForFarms,
 } from "@nmi-agro/fdm-core"
 import type { FieldInput, OrganicMatterBalanceInput } from "./types"
+import { collectCataloguesForFarms, selectCatalogueDetailsForFarm } from "../shared/catalogues"
 import { handleInputCollectionError } from "../shared/errors"
 import {
   collectGrazingInputForFarm,
+  collectGrazingInputForFarms,
   type FarmGrazingInput,
   type GrazingInputOptions,
   grazingFrame,
@@ -106,56 +117,53 @@ async function collectInputForOrganicMatterBalanceForFarm(
       }
 
       // Farm-level path: fetch all data per farm in parallel
-      const [cultivationsByField, soilByField, fertAppsByField, farmGrazing] = await Promise.all([
+      const [cultivationsByField, soilByField, fertAppsByField, grazing] = await Promise.all([
         getCultivationsForFarm(tx, principal_id, b_id_farm, timeframe),
         getCurrentSoilDataForFarm(tx, principal_id, b_id_farm, timeframe),
         getFertilizerApplicationsForFarm(tx, principal_id, b_id_farm, timeframe),
         sharedGrazing ?? collectGrazingInputForFarm(tx, principal_id, b_id_farm, timeframe),
       ])
 
-      // Assemble per-field results from the Maps (pure in-memory, no queries)
-      return farmFields.map((field) => {
-        const grazing = selectGrazingInputForField(farmGrazing, field.b_id, grazingFrame(timeframe))
-        return {
-          field,
-          cultivations: cultivationsByField.get(field.b_id) ?? [],
-          fertilizerApplications: fertAppsByField.get(field.b_id) ?? [],
-          currentSoilData: soilByField.get(field.b_id) ?? [],
-          ...(grazing ? { grazing } : {}),
-        }
+      return assembleFieldInputs(farmFields, timeframe, {
+        cultivationsByField,
+        soilByField,
+        fertAppsByField,
+        grazing,
       })
     })
   } catch (error) {
     throw handleOrganicMatterBalanceInputCollectionError(error, b_id_farm)
   }
 }
+
+/** The records of the fields of one farm, as the farm-level fdm-core getters return them. */
+interface FarmRecords {
+  cultivationsByField: Map<string, Cultivation[]>
+  soilByField: Map<string, CurrentSoilData>
+  fertAppsByField: Map<string, FertilizerApplication[]>
+  grazing: FarmGrazingInput
+}
+
 /**
- * Collects all necessary input data from an FDM instance to calculate the organic matter balance for multiple farms or
- * their specific field while minimizing data fetches.
- *
- * This function acts as a data-gathering layer, interacting with the FDM core to fetch
- * all records required for the organic matter balance calculation. It retrieves data for a given farm
- * and timeframe, including field details, cultivation history, soil analyses, and fertilizer applications.
- * It also fetches the complete fertilizer and cultivation catalogues for the farm to provide necessary details
- * for the calculations (e.g., EOM values).
- *
- * The collected data is then structured into an `OrganicMatterBalanceInput` object, which can be directly
- * passed to the main `calculateOrganicMatterBalance` function.
- *
- * Soil data is not limited to the timeframe: for each soil parameter the most recent value sampled
- * up to `timeframe.end` is used, also when it was sampled before `timeframe.start`.
- *
- * @param fdm - The FDM instance, used for all database interactions.
- * @param principal_id - The ID of the user or service principal requesting the data, for authorization purposes.
- * @param farmIds - The unique identifiers for the farms.
- * @param timeframe - The time period (start and end dates) for which to collect the data.
- * @param b_id - Optional. If provided, the data collection will be limited to this specific field ID. Otherwise, data for all fields in the farm will be collected.
- * **Do not** provide this if collecting input for multiple farms, it will yield an unusable input.
- * @returns A promise that resolves with a single `OrganicMatterBalanceInput` object containing all the structured data for the calculation.
- * @throws {Error} Throws an error if any of the database queries fail or if a specified field is not found.
- *
- * @alpha
+ * Builds the input of each field of a farm from the records of the farm (pure, no queries).
  */
+function assembleFieldInputs(
+  farmFields: Field[],
+  timeframe: Timeframe,
+  records: FarmRecords,
+): FieldInput[] {
+  return farmFields.map((field) => {
+    const grazing = selectGrazingInputForField(records.grazing, field.b_id, grazingFrame(timeframe))
+    return {
+      field,
+      cultivations: records.cultivationsByField.get(field.b_id) ?? [],
+      fertilizerApplications: records.fertAppsByField.get(field.b_id) ?? [],
+      currentSoilData: records.soilByField.get(field.b_id) ?? [],
+      ...(grazing ? { grazing } : {}),
+    }
+  })
+}
+
 /**
  * Collects all necessary input data from an FDM instance to calculate the organic matter balance for multiple farms.
  *
@@ -184,82 +192,56 @@ export async function collectInputForOrganicMatterBalanceForFarms(
   timeframe: Timeframe,
 ): Promise<(OrganicMatterBalanceInput & { b_id_farm: string })[]> {
   try {
-    return await fdm.transaction(async (tx: FdmType) => {
-      const uniqueFarmIds = [...new Set(farmIds)]
+    const uniqueFarmIds = [...new Set(farmIds)]
 
-      // Step 1: Get enabled catalogue sources for all farms
-      const [farmCultivationCatalogues, farmFertilizerCatalogues] = await Promise.all([
-        getEnabledCultivationCataloguesForFarms(tx, principal_id, uniqueFarmIds),
-        getEnabledFertilizerCataloguesForFarms(tx, principal_id, uniqueFarmIds),
-      ])
+    // Read the catalogues and the records of all farms together, a few queries in total.
+    // No transaction: the reads run in parallel on separate pooled connections.
+    const [
+      catalogues,
+      fieldsByFarm,
+      cultivationsByFarm,
+      soilByFarm,
+      fertAppsByFarm,
+      grazingByFarm,
+    ] = await Promise.all([
+      collectCataloguesForFarms(fdm, principal_id, uniqueFarmIds),
+      getFieldsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+      getCultivationsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+      getCurrentSoilDataForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+      getFertilizerApplicationsForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+      collectGrazingInputForFarms(fdm, principal_id, uniqueFarmIds, timeframe),
+    ])
 
-      // Step 2: Deduplicate catalogue sources across farms and fetch items once
-      const uniqueCultivationSources = [...new Set(Object.values(farmCultivationCatalogues).flat())]
-      const uniqueFertilizerSources = [...new Set(Object.values(farmFertilizerCatalogues).flat())]
-      const [allCultivations, allFertilizers] = await Promise.all([
-        getCultivationsFromCatalogues(tx, uniqueCultivationSources),
-        getFertilizersFromCatalogues(tx, principal_id, uniqueFertilizerSources),
-      ])
+    // Build the input of each farm (pure, no queries)
+    return uniqueFarmIds.map((b_id_farm) => {
+      const fields = assembleFieldInputs(fieldsByFarm.get(b_id_farm) ?? [], timeframe, {
+        cultivationsByField: cultivationsByFarm.get(b_id_farm) ?? new Map(),
+        soilByField: soilByFarm.get(b_id_farm) ?? new Map(),
+        fertAppsByField: fertAppsByFarm.get(b_id_farm) ?? new Map(),
+        grazing: grazingByFarm.get(b_id_farm) ?? { grazings: [], herds: [] },
+      })
 
-      // Step 3: Process each farm using the pre-fetched catalogue data
-      const farmSettled = await Promise.allSettled(
-        uniqueFarmIds.map(async (b_id_farm) => {
-          const onlyFieldInput = await collectInputForOrganicMatterBalanceForFarm(
-            tx,
-            principal_id,
-            b_id_farm,
-            timeframe,
-          )
-
-          // Filter catalogue items to only those referenced by this farm's fields
-          const farmCultivationSources = new Set(farmCultivationCatalogues[b_id_farm] ?? [])
-          const cultivationIds = new Set(
-            onlyFieldInput.flatMap((input) =>
-              input.cultivations.map((cultivation) => cultivation.b_lu_catalogue),
-            ),
-          )
-          const cultivationDetailsForThisFarm = allCultivations.filter(
-            (c) =>
-              farmCultivationSources.has(c.b_lu_source) && cultivationIds.has(c.b_lu_catalogue),
-          )
-
-          const farmFertilizerSources = new Set(farmFertilizerCatalogues[b_id_farm] ?? [])
-          const fertilizerIds = new Set(
-            onlyFieldInput.flatMap((input) =>
-              input.fertilizerApplications.map((app) => app.p_id_catalogue),
-            ),
-          )
-          const fertilizerDetailsForThisFarm = allFertilizers.filter(
-            (f) => farmFertilizerSources.has(f.p_source) && fertilizerIds.has(f.p_id_catalogue),
-          )
-
-          return {
-            b_id_farm: b_id_farm,
-            fields: onlyFieldInput,
-            fertilizerDetails: fertilizerDetailsForThisFarm,
-            cultivationDetails: cultivationDetailsForThisFarm,
-            timeFrame: timeframe,
-          }
-        }),
+      // Only the catalogue items referenced by this farm's fields
+      const { cultivationDetails, fertilizerDetails } = selectCatalogueDetailsForFarm(
+        catalogues,
+        b_id_farm,
+        new Set(
+          fields.flatMap((input) =>
+            input.cultivations.map((cultivation) => cultivation.b_lu_catalogue),
+          ),
+        ),
+        new Set(
+          fields.flatMap((input) => input.fertilizerApplications.map((app) => app.p_id_catalogue)),
+        ),
       )
-      return farmSettled
-        .filter((result) => {
-          if (result.status === "rejected") {
-            console.error(handleOrganicMatterBalanceInputCollectionError(result.reason).message)
-            return false
-          }
-          return true
-        })
-        .map(
-          (result) =>
-            (
-              result as PromiseFulfilledResult<
-                OrganicMatterBalanceInput & {
-                  b_id_farm: string
-                }
-              >
-            ).value,
-        )
+
+      return {
+        b_id_farm: b_id_farm,
+        fields,
+        fertilizerDetails,
+        cultivationDetails,
+        timeFrame: timeframe,
+      } as OrganicMatterBalanceInput & { b_id_farm: string }
     })
   } catch (error) {
     throw handleOrganicMatterBalanceInputCollectionError(error)

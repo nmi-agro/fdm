@@ -7,6 +7,7 @@ import { type BetterAuth, createFdmAuth } from "./authentication"
 import {
   actions,
   checkPermission,
+  checkPermissionForFarms,
   getRolesOfPrincipalForResource,
   getRolesOfPrincipalForResources,
   grantRole,
@@ -436,6 +437,89 @@ describe("Authorization Functions", () => {
         .where(eq(authZSchema.audit.principal_id, principal_id_new))
         .orderBy(desc(authZSchema.audit.audit_timestamp))
       expect(auditLogs).toHaveLength(0)
+    })
+  })
+
+  describe("checkPermissionForFarms", () => {
+    const auditRows = (origin: string) =>
+      fdm
+        .select()
+        .from(authZSchema.audit)
+        .where(eq(authZSchema.audit.audit_origin, origin))
+        .orderBy(authZSchema.audit.target_resource_id)
+
+    it("should allow access when the principal may read every farm, directly or through an organization", async () => {
+      const own_farm = createId()
+      const org_farm = createId()
+      await grantRole(fdm, "farm", "owner", own_farm, organization_member_id)
+      await grantRole(fdm, "farm", "advisor", org_farm, organization_id)
+      const origin = `test-${createId()}`
+
+      await checkPermissionForFarms(
+        fdm,
+        "read",
+        [own_farm, org_farm, own_farm],
+        organization_member_id,
+        origin,
+      )
+
+      // One audit entry per farm, as checkPermission records for each farm
+      const audits = await auditRows(origin)
+      expect(audits.map((a) => a.target_resource_id).sort()).toEqual([own_farm, org_farm].sort())
+      for (const audit of audits) {
+        expect(audit.allowed).toBe(true)
+        expect(audit.target_resource).toBe("farm")
+        expect(audit.granting_resource).toBe("farm")
+        expect(audit.granting_resource_id).toBe(audit.target_resource_id)
+        expect(audit.principal_id).toBe(organization_member_id)
+      }
+    })
+
+    it("should deny access when the principal may not read one of the farms", async () => {
+      const readable = createId()
+      const other = createId()
+      await grantRole(fdm, "farm", "owner", readable, principal_id)
+      const origin = `test-${createId()}`
+
+      await expect(
+        checkPermissionForFarms(fdm, "read", [readable, other], principal_id, origin),
+      ).rejects.toThrow("Principal does not have permission to perform this action")
+
+      const audits = await auditRows(origin)
+      expect(Object.fromEntries(audits.map((a) => [a.target_resource_id, a.allowed]))).toEqual({
+        [readable]: true,
+        [other]: false,
+      })
+    })
+
+    it("should apply the roles of the action, as checkPermission does", async () => {
+      const farm = createId()
+      await grantRole(fdm, "farm", "researcher", farm, organization_id)
+
+      await checkPermissionForFarms(fdm, "read", [farm], organization_member_id, "test")
+      await expect(
+        checkPermissionForFarms(fdm, "write", [farm], organization_member_id, "test"),
+      ).rejects.toThrow("Principal does not have permission to perform this action")
+      // An organization that has no role on the farm grants nothing
+      await expect(
+        checkPermissionForFarms(fdm, "read", [farm_id], organization_member_id, "test"),
+      ).rejects.toThrow("Principal does not have permission to perform this action")
+    })
+
+    it("should ignore revoked roles", async () => {
+      const farm = createId()
+      await grantRole(fdm, "farm", "owner", farm, principal_id)
+      await revokePrincipal(fdm, "farm", farm, principal_id)
+
+      await expect(
+        checkPermissionForFarms(fdm, "read", [farm], principal_id, "test"),
+      ).rejects.toThrow("Principal does not have permission to perform this action")
+    })
+
+    it("should check nothing for an empty list", async () => {
+      const origin = `test-${createId()}`
+      await checkPermissionForFarms(fdm, "read", [], principal_id, origin)
+      expect(await auditRows(origin)).toHaveLength(0)
     })
   })
 

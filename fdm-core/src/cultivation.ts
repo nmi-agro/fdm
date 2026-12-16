@@ -22,10 +22,11 @@ import type {
 } from "./cultivation.types"
 import type { FdmType } from "./fdm.types"
 import type { Timeframe } from "./timeframe"
-import { checkPermission } from "./authorization"
+import { checkPermission, checkPermissionForFarms } from "./authorization"
 import { getEnabledCultivationCatalogues } from "./catalogues"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
+import { addToFarm, emptyMapPerFarm } from "./farm-map"
 import {
   addHarvest,
   getDefaultsForHarvestParameters,
@@ -781,72 +782,118 @@ export async function getCultivationsForFarm(
   try {
     await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getCultivationsForFarm")
 
-    const timeframeCondition = buildCultivationTimeframeCondition(timeframe)
-
-    const rows = await fdm
-      .select({
-        b_lu: schema.cultivations.b_lu,
-        b_lu_catalogue: schema.cultivationsCatalogue.b_lu_catalogue,
-        b_lu_source: schema.cultivationsCatalogue.b_lu_source,
-        b_lu_name: schema.cultivationsCatalogue.b_lu_name,
-        b_lu_name_en: schema.cultivationsCatalogue.b_lu_name_en,
-        b_lu_hcat3: schema.cultivationsCatalogue.b_lu_hcat3,
-        b_lu_hcat3_name: schema.cultivationsCatalogue.b_lu_hcat3_name,
-        b_lu_croprotation: schema.cultivationsCatalogue.b_lu_croprotation,
-        b_lu_rest_oravib: schema.cultivationsCatalogue.b_lu_rest_oravib,
-        b_lu_eom: schema.cultivationsCatalogue.b_lu_eom,
-        b_lu_eom_residue: schema.cultivationsCatalogue.b_lu_eom_residue,
-        b_lu_harvestcat: schema.cultivationsCatalogue.b_lu_harvestcat,
-        b_lu_harvestable: schema.cultivationsCatalogue.b_lu_harvestable,
-        b_lu_variety: schema.cultivations.b_lu_variety,
-        b_lu_start: schema.cultivationStarting.b_lu_start,
-        b_lu_end: schema.cultivationEnding.b_lu_end,
-        m_cropresidue: schema.cultivationEnding.m_cropresidue,
-        b_id: schema.cultivationStarting.b_id,
-      })
-      .from(schema.cultivations)
-      .leftJoin(
-        schema.cultivationStarting,
-        eq(schema.cultivationStarting.b_lu, schema.cultivations.b_lu),
-      )
-      .leftJoin(
-        schema.cultivationEnding,
-        eq(schema.cultivationEnding.b_lu, schema.cultivations.b_lu),
-      )
-      .leftJoin(
-        schema.cultivationsCatalogue,
-        eq(schema.cultivations.b_lu_catalogue, schema.cultivationsCatalogue.b_lu_catalogue),
-      )
-      .innerJoin(
-        schema.fieldAcquiring,
-        eq(schema.fieldAcquiring.b_id, schema.cultivationStarting.b_id),
-      )
-      .where(
-        timeframeCondition
-          ? and(eq(schema.fieldAcquiring.b_id_farm, b_id_farm), timeframeCondition)
-          : eq(schema.fieldAcquiring.b_id_farm, b_id_farm),
-      )
-      .orderBy(
-        desc(schema.cultivationStarting.b_lu_start),
-        asc(schema.cultivationsCatalogue.b_lu_name),
-      )
-
-    const result = new Map<string, Cultivation[]>()
-    for (const row of rows) {
-      if (!row.b_id) continue
-      const existing = result.get(row.b_id)
-      if (existing) {
-        existing.push(row as Cultivation)
-      } else {
-        result.set(row.b_id, [row as Cultivation])
-      }
-    }
-    return result
+    const result = await selectCultivationsOfFarms(fdm, [b_id_farm], timeframe)
+    return result.get(b_id_farm) ?? new Map()
   } catch (err) {
     throw handleError(err, "Exception for getCultivationsForFarm", {
       b_id_farm,
     })
   }
+}
+
+/**
+ * Retrieves all cultivations for every field on several farms at once.
+ *
+ * This is the multi-farm form of {@link getCultivationsForFarm}: it checks read access to all farms
+ * at once and then reads the cultivations of all farms in a single query. The cultivations of each
+ * farm are the same as `getCultivationsForFarm` returns for that farm.
+ *
+ * @param fdm The FDM instance providing the connection to the database.
+ * @param principal_id The ID of the principal making the request. Needs read access to every farm.
+ * @param b_id_farms The IDs of the farms.
+ * @param timeframe Optional timeframe to filter cultivations.
+ * @returns A Promise resolving to a Map keyed by farm ID (`b_id_farm`). Each value is a Map keyed by
+ *   field ID (`b_id`), with arrays of {@link Cultivation} as values. Every requested farm is in the
+ *   map.
+ * @throws {Error} If the principal lacks read access to any of the farms, or if the query fails.
+ * @alpha
+ */
+export async function getCultivationsForFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Map<string, Cultivation[]>>> {
+  try {
+    const farmIds = [...new Set(b_id_farms)]
+    if (farmIds.length === 0) return new Map()
+
+    await checkPermissionForFarms(fdm, "read", farmIds, principal_id, "getCultivationsForFarms")
+
+    return await selectCultivationsOfFarms(fdm, farmIds, timeframe)
+  } catch (err) {
+    throw handleError(err, "Exception for getCultivationsForFarms", {
+      b_id_farms,
+    })
+  }
+}
+
+/**
+ * Reads the cultivations of the fields of the given farms, without a permission check. Callers
+ * check read access to each farm first.
+ *
+ * @returns The cultivations per farm and field, latest start first.
+ */
+async function selectCultivationsOfFarms(
+  fdm: FdmType,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Map<string, Cultivation[]>>> {
+  const timeframeCondition = buildCultivationTimeframeCondition(timeframe)
+
+  const rows = await fdm
+    .select({
+      b_lu: schema.cultivations.b_lu,
+      b_lu_catalogue: schema.cultivationsCatalogue.b_lu_catalogue,
+      b_lu_source: schema.cultivationsCatalogue.b_lu_source,
+      b_lu_name: schema.cultivationsCatalogue.b_lu_name,
+      b_lu_name_en: schema.cultivationsCatalogue.b_lu_name_en,
+      b_lu_hcat3: schema.cultivationsCatalogue.b_lu_hcat3,
+      b_lu_hcat3_name: schema.cultivationsCatalogue.b_lu_hcat3_name,
+      b_lu_croprotation: schema.cultivationsCatalogue.b_lu_croprotation,
+      b_lu_rest_oravib: schema.cultivationsCatalogue.b_lu_rest_oravib,
+      b_lu_eom: schema.cultivationsCatalogue.b_lu_eom,
+      b_lu_eom_residue: schema.cultivationsCatalogue.b_lu_eom_residue,
+      b_lu_harvestcat: schema.cultivationsCatalogue.b_lu_harvestcat,
+      b_lu_harvestable: schema.cultivationsCatalogue.b_lu_harvestable,
+      b_lu_variety: schema.cultivations.b_lu_variety,
+      b_lu_start: schema.cultivationStarting.b_lu_start,
+      b_lu_end: schema.cultivationEnding.b_lu_end,
+      m_cropresidue: schema.cultivationEnding.m_cropresidue,
+      b_id: schema.cultivationStarting.b_id,
+      // For grouping only; not part of Cultivation
+      b_id_farm: schema.fieldAcquiring.b_id_farm,
+    })
+    .from(schema.cultivations)
+    .leftJoin(
+      schema.cultivationStarting,
+      eq(schema.cultivationStarting.b_lu, schema.cultivations.b_lu),
+    )
+    .leftJoin(schema.cultivationEnding, eq(schema.cultivationEnding.b_lu, schema.cultivations.b_lu))
+    .leftJoin(
+      schema.cultivationsCatalogue,
+      eq(schema.cultivations.b_lu_catalogue, schema.cultivationsCatalogue.b_lu_catalogue),
+    )
+    .innerJoin(
+      schema.fieldAcquiring,
+      eq(schema.fieldAcquiring.b_id, schema.cultivationStarting.b_id),
+    )
+    .where(
+      timeframeCondition
+        ? and(inArray(schema.fieldAcquiring.b_id_farm, b_id_farms), timeframeCondition)
+        : inArray(schema.fieldAcquiring.b_id_farm, b_id_farms),
+    )
+    .orderBy(
+      desc(schema.cultivationStarting.b_lu_start),
+      asc(schema.cultivationsCatalogue.b_lu_name),
+    )
+
+  const result = emptyMapPerFarm<Cultivation>(b_id_farms)
+  for (const { b_id_farm, ...row } of rows) {
+    if (!row.b_id) continue
+    addToFarm(result, b_id_farm, row.b_id, row as Cultivation)
+  }
+  return result
 }
 
 /**
