@@ -3,7 +3,7 @@ import type { PrincipalId } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
 import type { Herd } from "./herd.types"
 import { getAnimalCategory } from "./animal-category"
-import { checkPermission, checkPermissionForFarms } from "./authorization"
+import { checkPermission } from "./authorization"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
 import { lockFarmOf } from "./farm-scope"
@@ -243,7 +243,7 @@ export async function getHerdsForFarm(
   try {
     await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getHerdsForFarm")
 
-    return await selectHerdsOfFarm(fdm, b_id_farm, atDate, atDate)
+    return await selectHerdsOfFarms(fdm, [b_id_farm], atDate, atDate)
   } catch (err) {
     throw handleError(err, "Exception for getHerdsForFarm", { b_id_farm, atDate })
   }
@@ -269,7 +269,7 @@ export async function getHerdsForFarmInPeriod(
   try {
     await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getHerdsForFarmInPeriod")
 
-    return await selectHerdsOfFarm(fdm, b_id_farm, timeframe.start, timeframe.end)
+    return await selectHerdsOfFarms(fdm, [b_id_farm], timeframe.start, timeframe.end)
   } catch (err) {
     throw handleError(err, "Exception for getHerdsForFarmInPeriod", { b_id_farm, timeframe })
   }
@@ -300,7 +300,7 @@ export async function getHerdsForFarmsInPeriod(
     const farmIds = [...new Set(b_id_farms)]
     if (farmIds.length === 0) return new Map()
 
-    await checkPermissionForFarms(fdm, "read", farmIds, principal_id, "getHerdsForFarmsInPeriod")
+    await checkPermission(fdm, "farm", "read", farmIds, principal_id, "getHerdsForFarmsInPeriod")
 
     const herds = await selectHerdsOfFarms(fdm, farmIds, timeframe.start, timeframe.end)
     const result = new Map<string, Herd[]>(farmIds.map((b_id_farm) => [b_id_farm, []]))
@@ -314,21 +314,9 @@ export async function getHerdsForFarmsInPeriod(
 }
 
 /**
- * Reads the herds of a farm that run between two moments: started on or before `to` and not
- * ended by `from`. With `from` equal to `to` this gives the herds that run on that moment.
- */
-async function selectHerdsOfFarm(
-  fdm: FdmType,
-  b_id_farm: schema.farmsTypeSelect["b_id_farm"],
-  from: Date,
-  to: Date,
-): Promise<Herd[]> {
-  return selectHerdsOfFarms(fdm, [b_id_farm], from, to)
-}
-
-/**
- * Reads the herds of the given farms that run between two moments, as {@link selectHerdsOfFarm},
- * newest first.
+ * Reads the herds of the given farms that run between two moments: started on or before `to` and
+ * not ended by `from`, newest first. With `from` equal to `to` this gives the herds that run on
+ * that moment.
  */
 async function selectHerdsOfFarms(
   fdm: FdmType,

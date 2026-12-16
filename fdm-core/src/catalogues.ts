@@ -22,7 +22,7 @@ import { and, eq, inArray } from "drizzle-orm"
 import type { PrincipalId } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
 import type { AppAmountUnit } from "./fertilizer-application-unit-conversion"
-import { checkPermission, checkPermissionForFarms } from "./authorization"
+import { checkPermission } from "./authorization"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
 import { createId } from "./id"
@@ -140,8 +140,9 @@ export async function getEnabledFertilizerCataloguesForFarms(
   farmIds: schema.farmsTypeSelect["b_id_farm"][],
 ): Promise<Record<string, string[]>> {
   try {
-    await checkPermissionForFarms(
+    await checkPermission(
       fdm,
+      "farm",
       "read",
       farmIds,
       principal_id,
@@ -185,8 +186,9 @@ export async function getEnabledCultivationCataloguesForFarms(
   farmIds: schema.farmsTypeSelect["b_id_farm"][],
 ): Promise<Record<string, string[]>> {
   try {
-    await checkPermissionForFarms(
+    await checkPermission(
       fdm,
+      "farm",
       "read",
       farmIds,
       principal_id,

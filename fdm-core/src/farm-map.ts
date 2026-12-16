@@ -16,6 +16,7 @@ export function emptyMapPerFarm<T>(b_id_farms: string[]): Map<string, Map<string
 
 /**
  * Adds a record to the list under its farm and key, keeping the order in which records are added.
+ * A record of a farm that is not in the result, from {@link emptyMapPerFarm}, is left out.
  *
  * @param result - The records per farm and key.
  * @param b_id_farm - The farm of the record.
@@ -28,11 +29,8 @@ export function addToFarm<T>(
   key: string,
   value: T,
 ): void {
-  let byKey = result.get(b_id_farm)
-  if (!byKey) {
-    byKey = new Map<string, T[]>()
-    result.set(b_id_farm, byKey)
-  }
+  const byKey = result.get(b_id_farm)
+  if (!byKey) return
   const existing = byKey.get(key)
   if (existing) {
     existing.push(value)

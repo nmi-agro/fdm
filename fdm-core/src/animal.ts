@@ -32,7 +32,7 @@ import {
   getAnimalSexForCategory,
   getHerdCategory,
 } from "./animal-category"
-import { checkPermission, checkPermissionForFarms } from "./authorization"
+import { checkPermission } from "./authorization"
 import { getEnabledAnimalCategoryCatalogues } from "./catalogues"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
@@ -612,8 +612,9 @@ export async function getAnimalAssignmentsForFarms(
     const farmIds = [...new Set(b_id_farms)]
     if (farmIds.length === 0) return new Map()
 
-    await checkPermissionForFarms(
+    await checkPermission(
       fdm,
+      "farm",
       "read",
       farmIds,
       principal_id,

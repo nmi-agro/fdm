@@ -292,68 +292,82 @@ export const permissions: Permission[] = [
 ]
 
 /**
- * Checks whether the principal is authorized to perform an action on a resource.
+ * Checks whether the principal is authorized to perform an action on a resource, or on each of
+ * several resources of one type.
  *
  * This function retrieves the valid roles for the specified action and resource, constructs the resource hierarchy,
  * and iterates through the chain to verify if any level grants the required permission for the principal(s). It records
  * the permission check details in the audit log and throws an error if the permission is denied. `strict` may be
  * specified as false in order to disable the exception.
  *
+ * With several resources, every resource needs the permission. They are checked together: one role
+ * query per level of the resource chains and one audit insert with an entry per resource. Several
+ * farms thus cost no more queries than one; other resources still need a query each to find their
+ * chain.
+ *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param resource - The type of resource being accessed.
  * @param action - The action the principal intends to perform.
- * @param resource_id - The unique identifier of the specific resource.
+ * @param resource_id - The unique identifier of the specific resource, or a list of them.
+ *   Duplicates are checked once; an empty list checks nothing.
  * @param principal_id - The principal identifier(s); supports a single ID or an array.
  * @param origin - The source origin used for audit logging the permission check.
  * @param strict - When set to false, the function will not perform an audit log, or throw an exception if the user has no permission.
- * @returns Resolves to true if the principal is permitted to perform the action.
+ * @returns Resolves to true if the principal is permitted to perform the action on every resource.
  *
- * @throws {Error} When the principal does not have the required permission.
+ * @throws {Error} When the principal does not have the required permission for a resource.
  */
 export async function checkPermission(
   fdm: FdmType,
   resource: Resource,
   action: Action,
-  resource_id: string,
+  resource_id: ResourceId | ResourceId[],
   principal_id: PrincipalId,
   origin: string,
   strict = true,
-) {
+): Promise<boolean> {
   const start = performance.now()
   const { channel, credential_id } = getAuditContext()
   try {
-    const permission = await getPermission(fdm, resource, action, resource_id, principal_id)
-
-    const granting_resource = permission?.granting_resource ?? ""
-    const granting_resource_id = permission?.granting_resource_id ?? ""
+    const resource_ids = [...new Set(Array.isArray(resource_id) ? resource_id : [resource_id])]
+    if (resource_ids.length === 0) {
+      return true
+    }
+    const permissions = await getPermission(fdm, resource, action, resource_ids, principal_id)
+    const allowed = resource_ids.every((id) => permissions.has(id))
 
     // Store check in audit
     if (strict) {
-      await fdm.insert(authZSchema.audit).values({
-        audit_id: createId(),
-        audit_origin: origin,
-        audit_channel: channel,
-        credential_id: credential_id ?? null,
-        principal_id:
-          permission?.matched_principal_id ||
-          (Array.isArray(principal_id)
-            ? principal_id.join(",") || "unknown"
-            : principal_id || "unknown"),
-        target_resource: resource,
-        target_resource_id: resource_id,
-        granting_resource: granting_resource,
-        granting_resource_id: granting_resource_id,
-        action: action,
-        allowed: !!permission,
-        duration: Math.round(performance.now() - start),
-      })
+      const fallbackPrincipalId = Array.isArray(principal_id)
+        ? principal_id.join(",") || "unknown"
+        : principal_id || "unknown"
+      const duration = Math.round(performance.now() - start)
+      await fdm.insert(authZSchema.audit).values(
+        resource_ids.map((id) => {
+          const permission = permissions.get(id)
+          return {
+            audit_id: createId(),
+            audit_origin: origin,
+            audit_channel: channel,
+            credential_id: credential_id ?? null,
+            principal_id: permission?.matched_principal_id || fallbackPrincipalId,
+            target_resource: resource,
+            target_resource_id: id,
+            granting_resource: permission?.granting_resource ?? "",
+            granting_resource_id: permission?.granting_resource_id ?? "",
+            action: action,
+            allowed: !!permission,
+            duration: duration,
+          }
+        }),
+      )
 
-      if (!permission) {
+      if (!allowed) {
         throw new Error("Permission denied")
       }
     }
 
-    return !!permission
+    return allowed
   } catch (err) {
     let message = "Exception for checkPermission"
     if (err instanceof Error && err.message === "Permission denied") {
@@ -363,115 +377,6 @@ export async function checkPermission(
       resource: resource,
       action: action,
       resource_id: resource_id,
-      principal_id: principal_id,
-    })
-  }
-}
-
-/**
- * Checks whether the principal may perform an action on each of several farms.
- *
- * This is the multi-farm form of {@link checkPermission} for the resource `farm`: it reads the
- * roles of all farms in one query and records one audit entry per farm in one insert, instead of a
- * round of queries per farm. A farm grants the same access as with `checkPermission`: a role of
- * the principal itself, or of an organization the principal is a member of.
- *
- * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
- * @param action - The action the principal intends to perform.
- * @param b_id_farms - The farms. Duplicates are checked once; an empty list checks nothing.
- * @param principal_id - The principal identifier(s); supports a single ID or an array.
- * @param origin - The source origin used for audit logging the permission check.
- * @returns Resolves when the principal is permitted to perform the action on every farm.
- *
- * @throws {Error} When the principal does not have the required permission for one of the farms.
- */
-export async function checkPermissionForFarms(
-  fdm: FdmType,
-  action: Action,
-  b_id_farms: ResourceId[],
-  principal_id: PrincipalId,
-  origin: string,
-): Promise<void> {
-  const start = performance.now()
-  const { channel, credential_id } = getAuditContext()
-  const farmIds = [...new Set(b_id_farms)]
-  if (farmIds.length === 0) {
-    return
-  }
-  try {
-    const principal_ids = Array.isArray(principal_id) ? principal_id : [principal_id]
-    const rows = await fdm
-      .select({
-        resource_id: authZSchema.role.resource_id,
-        role_principal_id: authZSchema.role.principal_id,
-        member_user_id: authNSchema.member.userId,
-      })
-      .from(authZSchema.role)
-      .leftJoin(
-        authNSchema.member,
-        eq(authZSchema.role.principal_id, authNSchema.member.organizationId),
-      )
-      .where(
-        and(
-          eq(authZSchema.role.resource, "farm"),
-          inArray(authZSchema.role.resource_id, farmIds),
-          or(
-            inArray(authZSchema.role.principal_id, principal_ids),
-            and(
-              isNotNull(authNSchema.member.userId),
-              inArray(authNSchema.member.userId, principal_ids),
-            ),
-          ),
-          inArray(authZSchema.role.role, getRolesForAction(action, "farm")),
-          isNull(authZSchema.role.deleted),
-        ),
-      )
-
-    // The principal that was matched per farm. Prefer the user ID when access was granted via
-    // organization membership; otherwise use the role's principal_id (a direct match).
-    const matchedPrincipalByFarm = new Map<string, string>()
-    for (const row of rows) {
-      if (!matchedPrincipalByFarm.has(row.resource_id)) {
-        matchedPrincipalByFarm.set(row.resource_id, row.member_user_id ?? row.role_principal_id)
-      }
-    }
-
-    const fallbackPrincipalId = Array.isArray(principal_id)
-      ? principal_id.join(",") || "unknown"
-      : principal_id || "unknown"
-    const duration = Math.round(performance.now() - start)
-    await fdm.insert(authZSchema.audit).values(
-      farmIds.map((b_id_farm) => {
-        const matched_principal_id = matchedPrincipalByFarm.get(b_id_farm)
-        return {
-          audit_id: createId(),
-          audit_origin: origin,
-          audit_channel: channel,
-          credential_id: credential_id ?? null,
-          principal_id: matched_principal_id || fallbackPrincipalId,
-          target_resource: "farm",
-          target_resource_id: b_id_farm,
-          granting_resource: matched_principal_id ? "farm" : "",
-          granting_resource_id: matched_principal_id ? b_id_farm : "",
-          action: action,
-          allowed: !!matched_principal_id,
-          duration: duration,
-        }
-      }),
-    )
-
-    if (farmIds.some((b_id_farm) => !matchedPrincipalByFarm.has(b_id_farm))) {
-      throw new Error("Permission denied")
-    }
-  } catch (err) {
-    let message = "Exception for checkPermissionForFarms"
-    if (err instanceof Error && err.message === "Permission denied") {
-      message = "Principal does not have permission to perform this action"
-    }
-    throw handleError(err, message, {
-      resource: "farm",
-      action: action,
-      b_id_farms: farmIds,
       principal_id: principal_id,
     })
   }
@@ -524,81 +429,105 @@ export async function writeAuditEntry(
   return audit_id
 }
 
+/** The resource that grants a permission, and the principal whose role grants it. */
+interface GrantedPermission {
+  granting_resource: string
+  granting_resource_id: string
+  matched_principal_id: string
+}
+
 /**
- * Gets the granting resource type and ID if the principal has permission to perform the action in the given resource.
+ * Gets, for each resource, the granting resource type and ID if the principal has permission to
+ * perform the action on it.
+ *
+ * Each resource's chain is walked from the resource up to its farm. Per level of the chains, one
+ * role query covers all resources that are not granted yet, so several farms are checked with a
+ * single query.
  *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param resource - The type of resource being accessed.
  * @param action - The action the principal intends to perform.
- * @param resource_id - The unique identifier of the specific resource.
+ * @param resource_ids - The unique identifiers of the specific resources, without duplicates.
  * @param principal_id - The principal identifier(s); supports a single ID or an array.
- * @returns `granting_resource` is the resource type, `granting_resource_id` is the id of the specific granting resource.
- * `null` is returned if the principal does not have the permission.
+ * @returns A Map keyed by resource ID with the granting resource of each permitted resource:
+ * `granting_resource` is the resource type, `granting_resource_id` is the id of the specific
+ * granting resource. A resource the principal has no permission for is not in the Map.
  */
 async function getPermission(
   fdm: FdmType,
   resource: Resource,
   action: Action,
-  resource_id: string,
+  resource_ids: string[],
   principal_id: PrincipalId,
-): Promise<{
-  granting_resource: string
-  granting_resource_id: string
-  matched_principal_id: string
-} | null> {
-  let isAllowed = false
-  let granting_resource = ""
-  let granting_resource_id = ""
-  let matched_principal_id = ""
+): Promise<Map<string, GrantedPermission>> {
   const roles = getRolesForAction(action, resource)
-  const chain = await getResourceChain(fdm, resource, resource_id)
+  const chains = await Promise.all(
+    resource_ids.map((resource_id) => getResourceChain(fdm, resource, resource_id)),
+  )
 
   // Convert principal_id to array
   const principal_ids = Array.isArray(principal_id) ? principal_id : [principal_id]
 
+  const permissions = new Map<string, GrantedPermission>()
   await fdm.transaction(async (tx) => {
-    for (const bead of chain) {
-      const check = await tx
-        .select({
-          resource_id: authZSchema.role.resource_id,
-          role_principal_id: authZSchema.role.principal_id,
-          member_user_id: authNSchema.member.userId,
-        })
-        .from(authZSchema.role)
-        .leftJoin(
-          authNSchema.member,
-          eq(authZSchema.role.principal_id, authNSchema.member.organizationId),
-        )
-        .where(
-          and(
-            eq(authZSchema.role.resource, bead.resource),
-            eq(authZSchema.role.resource_id, bead.resource_id),
-            or(
-              inArray(authZSchema.role.principal_id, principal_ids),
-              and(
-                isNotNull(authNSchema.member.userId),
-                inArray(authNSchema.member.userId, principal_ids),
-              ),
-            ),
-            inArray(authZSchema.role.role, roles),
-            isNull(authZSchema.role.deleted),
-          ),
-        )
-        .limit(1)
+    for (let level = 0; ; level++) {
+      // The bead at this level of each resource that is not granted yet, grouped by the bead's
+      // resource and ID (resources can share a bead, such as the farm of two fields)
+      const pending = new Map<string, Map<string, string[]>>()
+      resource_ids.forEach((resource_id, i) => {
+        const bead = chains[i][level]
+        if (!bead || permissions.has(resource_id)) return
+        const byId = pending.get(bead.resource) ?? new Map<string, string[]>()
+        byId.set(bead.resource_id, [...(byId.get(bead.resource_id) ?? []), resource_id])
+        pending.set(bead.resource, byId)
+      })
+      if (pending.size === 0) break
 
-      if (check.length > 0) {
-        isAllowed = true
-        granting_resource = bead.resource
-        granting_resource_id = bead.resource_id
-        // Prefer the user ID when access was granted via org membership;
-        // otherwise use the role's principal_id (a direct match).
-        matched_principal_id = check[0].member_user_id ?? check[0].role_principal_id
-        break
+      for (const [bead_resource, byId] of pending) {
+        const rows = await tx
+          .select({
+            resource_id: authZSchema.role.resource_id,
+            role_principal_id: authZSchema.role.principal_id,
+            member_user_id: authNSchema.member.userId,
+          })
+          .from(authZSchema.role)
+          .leftJoin(
+            authNSchema.member,
+            eq(authZSchema.role.principal_id, authNSchema.member.organizationId),
+          )
+          .where(
+            and(
+              eq(authZSchema.role.resource, bead_resource),
+              inArray(authZSchema.role.resource_id, [...byId.keys()]),
+              or(
+                inArray(authZSchema.role.principal_id, principal_ids),
+                and(
+                  isNotNull(authNSchema.member.userId),
+                  inArray(authNSchema.member.userId, principal_ids),
+                ),
+              ),
+              inArray(authZSchema.role.role, roles),
+              isNull(authZSchema.role.deleted),
+            ),
+          )
+
+        for (const row of rows) {
+          for (const resource_id of byId.get(row.resource_id) ?? []) {
+            if (permissions.has(resource_id)) continue
+            permissions.set(resource_id, {
+              granting_resource: bead_resource,
+              granting_resource_id: row.resource_id,
+              // Prefer the user ID when access was granted via org membership;
+              // otherwise use the role's principal_id (a direct match).
+              matched_principal_id: row.member_user_id ?? row.role_principal_id,
+            })
+          }
+        }
       }
     }
   })
 
-  return isAllowed ? { granting_resource, granting_resource_id, matched_principal_id } : null
+  return permissions
 }
 
 /**

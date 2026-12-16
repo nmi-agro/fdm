@@ -1,3 +1,4 @@
+import type { Polygon } from "geojson"
 import { getAnimalCategoriesCatalogue, getFeedCatalogue } from "@nmi-agro/fdm-data"
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm"
 import { beforeAll, beforeEach, describe, expect, inject, it } from "vitest"
@@ -7,7 +8,6 @@ import { type BetterAuth, createFdmAuth } from "./authentication"
 import {
   actions,
   checkPermission,
-  checkPermissionForFarms,
   getRolesOfPrincipalForResource,
   getRolesOfPrincipalForResources,
   grantRole,
@@ -31,6 +31,7 @@ import * as authZSchema from "./db/schema-authz"
 import { addFarm } from "./farm"
 import { createFdmServer } from "./fdm-server"
 import { addFeedBatch, addFeedingAnimal, addFeedingHerd } from "./feed"
+import { addField } from "./field"
 import { addHerd } from "./herd"
 import { createId } from "./id"
 import { addExcreting, addManureDisposing, addManurePit } from "./manure"
@@ -440,7 +441,7 @@ describe("Authorization Functions", () => {
     })
   })
 
-  describe("checkPermissionForFarms", () => {
+  describe("checkPermission with several resources", () => {
     const auditRows = (origin: string) =>
       fdm
         .select()
@@ -455,13 +456,16 @@ describe("Authorization Functions", () => {
       await grantRole(fdm, "farm", "advisor", org_farm, organization_id)
       const origin = `test-${createId()}`
 
-      await checkPermissionForFarms(
-        fdm,
-        "read",
-        [own_farm, org_farm, own_farm],
-        organization_member_id,
-        origin,
-      )
+      expect(
+        await checkPermission(
+          fdm,
+          "farm",
+          "read",
+          [own_farm, org_farm, own_farm],
+          organization_member_id,
+          origin,
+        ),
+      ).toBe(true)
 
       // One audit entry per farm, as checkPermission records for each farm
       const audits = await auditRows(origin)
@@ -482,7 +486,7 @@ describe("Authorization Functions", () => {
       const origin = `test-${createId()}`
 
       await expect(
-        checkPermissionForFarms(fdm, "read", [readable, other], principal_id, origin),
+        checkPermission(fdm, "farm", "read", [readable, other], principal_id, origin),
       ).rejects.toThrow("Principal does not have permission to perform this action")
 
       const audits = await auditRows(origin)
@@ -492,17 +496,36 @@ describe("Authorization Functions", () => {
       })
     })
 
-    it("should apply the roles of the action, as checkPermission does", async () => {
+    it("should return false without an audit entry when not strict", async () => {
+      const readable = createId()
+      await grantRole(fdm, "farm", "owner", readable, principal_id)
+      const origin = `test-${createId()}`
+
+      expect(
+        await checkPermission(
+          fdm,
+          "farm",
+          "read",
+          [readable, createId()],
+          principal_id,
+          origin,
+          false,
+        ),
+      ).toBe(false)
+      expect(await auditRows(origin)).toHaveLength(0)
+    })
+
+    it("should apply the roles of the action", async () => {
       const farm = createId()
       await grantRole(fdm, "farm", "researcher", farm, organization_id)
 
-      await checkPermissionForFarms(fdm, "read", [farm], organization_member_id, "test")
+      await checkPermission(fdm, "farm", "read", [farm], organization_member_id, "test")
       await expect(
-        checkPermissionForFarms(fdm, "write", [farm], organization_member_id, "test"),
+        checkPermission(fdm, "farm", "write", [farm], organization_member_id, "test"),
       ).rejects.toThrow("Principal does not have permission to perform this action")
       // An organization that has no role on the farm grants nothing
       await expect(
-        checkPermissionForFarms(fdm, "read", [farm_id], organization_member_id, "test"),
+        checkPermission(fdm, "farm", "read", [farm_id], organization_member_id, "test"),
       ).rejects.toThrow("Principal does not have permission to perform this action")
     })
 
@@ -512,13 +535,66 @@ describe("Authorization Functions", () => {
       await revokePrincipal(fdm, "farm", farm, principal_id)
 
       await expect(
-        checkPermissionForFarms(fdm, "read", [farm], principal_id, "test"),
+        checkPermission(fdm, "farm", "read", [farm], principal_id, "test"),
+      ).rejects.toThrow("Principal does not have permission to perform this action")
+    })
+
+    it("should grant fields through the farm of each field", async () => {
+      const square = (x: number): Polygon => ({
+        type: "Polygon",
+        coordinates: [
+          [
+            [x, 52],
+            [x + 0.002, 52],
+            [x + 0.002, 52.002],
+            [x, 52.002],
+            [x, 52],
+          ],
+        ],
+      })
+      const shared_farm = await addFarm(fdm, principal_id, "Shared", createId(), "Street", "1234AB")
+      const other_farm = await addFarm(fdm, principal_id, "Other", createId(), "Street", "1234AB")
+      const addTestField = (b_id_farm: string, x: number) =>
+        addField(
+          fdm,
+          principal_id,
+          b_id_farm,
+          "Field",
+          createId(),
+          square(x),
+          new Date("2024-01-01"),
+          "nl_01",
+        )
+      const field_a = await addTestField(shared_farm, 5.1)
+      const field_b = await addTestField(shared_farm, 5.11)
+      const field_c = await addTestField(other_farm, 5.12)
+      await grantRole(fdm, "farm", "advisor", shared_farm, organization_member_id)
+      const origin = `test-${createId()}`
+
+      expect(
+        await checkPermission(
+          fdm,
+          "field",
+          "read",
+          [field_a, field_b],
+          organization_member_id,
+          origin,
+        ),
+      ).toBe(true)
+      for (const audit of await auditRows(origin)) {
+        expect(audit.granting_resource).toBe("farm")
+        expect(audit.granting_resource_id).toBe(shared_farm)
+        expect(audit.principal_id).toBe(organization_member_id)
+      }
+
+      await expect(
+        checkPermission(fdm, "field", "read", [field_a, field_c], organization_member_id, "test"),
       ).rejects.toThrow("Principal does not have permission to perform this action")
     })
 
     it("should check nothing for an empty list", async () => {
       const origin = `test-${createId()}`
-      await checkPermissionForFarms(fdm, "read", [], principal_id, origin)
+      expect(await checkPermission(fdm, "farm", "read", [], principal_id, origin)).toBe(true)
       expect(await auditRows(origin)).toHaveLength(0)
     })
   })

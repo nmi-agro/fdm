@@ -14,7 +14,7 @@ import type {
   HarvestParametersDefault,
 } from "./harvest.types"
 import type { Timeframe } from "./timeframe"
-import { checkPermission, checkPermissionForFarms } from "./authorization"
+import { checkPermission } from "./authorization"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
 import { addToFarm, emptyMapPerFarm } from "./farm-map"
@@ -355,7 +355,7 @@ export async function getHarvestsForFarms(
     const farmIds = [...new Set(b_id_farms)]
     if (farmIds.length === 0) return new Map()
 
-    await checkPermissionForFarms(fdm, "read", farmIds, principal_id, "getHarvestsForFarms")
+    await checkPermission(fdm, "farm", "read", farmIds, principal_id, "getHarvestsForFarms")
 
     return await selectHarvestsOfFarms(fdm, farmIds, timeframe)
   } catch (err) {

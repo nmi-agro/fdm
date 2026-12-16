@@ -22,7 +22,7 @@ import type {
 } from "./cultivation.types"
 import type { FdmType } from "./fdm.types"
 import type { Timeframe } from "./timeframe"
-import { checkPermission, checkPermissionForFarms } from "./authorization"
+import { checkPermission } from "./authorization"
 import { getEnabledCultivationCatalogues } from "./catalogues"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
@@ -818,7 +818,7 @@ export async function getCultivationsForFarms(
     const farmIds = [...new Set(b_id_farms)]
     if (farmIds.length === 0) return new Map()
 
-    await checkPermissionForFarms(fdm, "read", farmIds, principal_id, "getCultivationsForFarms")
+    await checkPermission(fdm, "farm", "read", farmIds, principal_id, "getCultivationsForFarms")
 
     return await selectCultivationsOfFarms(fdm, farmIds, timeframe)
   } catch (err) {

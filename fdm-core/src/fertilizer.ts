@@ -14,7 +14,7 @@ import type {
   FertilizerParameterDescription,
 } from "./fertilizer.types"
 import type { Timeframe } from "./timeframe"
-import { checkPermission, checkPermissionForFarms } from "./authorization"
+import { checkPermission } from "./authorization"
 import { getEnabledFertilizerCatalogues } from "./catalogues"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
@@ -1070,8 +1070,9 @@ export async function getFertilizerApplicationsForFarms(
     const farmIds = [...new Set(b_id_farms)]
     if (farmIds.length === 0) return new Map()
 
-    await checkPermissionForFarms(
+    await checkPermission(
       fdm,
+      "farm",
       "read",
       farmIds,
       principal_id,
