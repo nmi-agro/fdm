@@ -1,0 +1,1188 @@
+import type {
+  AnimalDiff,
+  AnimalImportChoice,
+  AnimalImportChoiceValues,
+  ImportReviewAction,
+  RvoAnimalReviewItem,
+  RvoAnimalWarning,
+  RvoImportAnimal,
+} from "@nmi-agro/fdm-rvo"
+import { cn } from "cn"
+import { format } from "date-fns"
+import { nl } from "date-fns/locale"
+import { AlertTriangle, ArrowRight, FlaskConical, Info, Loader2 } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { Form, useNavigation } from "react-router"
+import type {
+  AnimalImportActionResult,
+  AnimalImportCategoryOption,
+  AnimalImportHerdOption,
+  AnimalImportReview,
+} from "~/lib/rvo-animal-import.server"
+import { FarmContent } from "~/components/blocks/farm/farm-content"
+import { FarmTitle } from "~/components/blocks/farm/farm-title"
+import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
+import { Badge } from "~/components/ui/badge"
+import { Button } from "~/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "~/components/ui/card"
+import { Checkbox } from "~/components/ui/checkbox"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "~/components/ui/dialog"
+import { Label } from "~/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select"
+import { Spinner } from "~/components/ui/spinner"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table"
+import { clientConfig } from "~/lib/config"
+
+/** Dutch labels of the values the review shows, from the options of fdm-core. */
+export interface AnimalImportLabels {
+  species: Record<string, string>
+  arriving: Record<string, string>
+  leaving: Record<string, string>
+}
+
+type Status = `${RvoAnimalReviewItem["status"]}`
+
+const STATUS_LABELS: Record<Status, string> = {
+  NEW_REMOTE: "Nieuw",
+  LINK_SUGGESTED: "Geteld dier",
+  MATCH: "Gelijk",
+  CONFLICT: "Verschilt",
+  NEW_LOCAL: "Niet bij RVO",
+}
+
+const STATUS_DESCRIPTIONS: Record<Status, string> = {
+  NEW_REMOTE: "Staat bij RVO, nog niet op het bedrijf",
+  LINK_SUGGESTED: "Gekoppeld aan een geteld dier zonder levensnummer",
+  MATCH: "Hetzelfde als bij RVO",
+  CONFLICT: "Staat bij RVO met andere gegevens",
+  NEW_LOCAL: "Staat niet bij RVO voor dit jaar",
+}
+
+const STATUS_VARIANTS: Record<Status, "default" | "secondary" | "outline" | "destructive"> = {
+  NEW_REMOTE: "default",
+  LINK_SUGGESTED: "secondary",
+  MATCH: "outline",
+  CONFLICT: "secondary",
+  NEW_LOCAL: "outline",
+}
+
+function getActionLabel(action: ImportReviewAction, status: Status): string {
+  switch (action) {
+    case "ADD_REMOTE":
+      return status === "LINK_SUGGESTED" ? "Als nieuw dier toevoegen" : "Toevoegen"
+    case "UPDATE_FROM_REMOTE":
+      return status === "LINK_SUGGESTED" ? "Koppelen en bijwerken" : "Bijwerken met RVO"
+    case "KEEP_LOCAL":
+      return "Laten zoals het is"
+    case "REMOVE_LOCAL":
+      return "Verwijderen"
+    case "IGNORE":
+      return "Niet toevoegen"
+    default:
+      return "Geen actie"
+  }
+}
+
+const DIFF_LABELS: Record<AnimalDiff, string> = {
+  l_id_worknumber: "Werknummer",
+  l_birth_date: "Geboortedatum",
+  l_sex: "Geslacht",
+  l_id_eartag_mother: "Levensnummer moeder",
+  l_arriving_date: "Aankomst",
+  l_arriving_method: "Manier van aankomst",
+  l_leaving_date: "Vertrek",
+  l_leaving_method: "Manier van vertrek",
+}
+
+const DATE_DIFFS = new Set<AnimalDiff>([
+  "l_arriving_date",
+  "l_arriving_method",
+  "l_leaving_date",
+  "l_leaving_method",
+])
+
+const SEX_LABELS: Record<string, string> = { female: "Vrouwelijk", male: "Mannelijk" }
+
+const formatDay = (date: Date | string) => format(new Date(date), "d MMM yyyy", { locale: nl })
+
+// --- Fetching --------------------------------------------------------------------------------
+
+/** Shown while the animals are requested at I&R. */
+export function AnimalImportFetching({
+  farmName,
+  calendar,
+}: {
+  farmName: string
+  calendar: string
+}) {
+  return (
+    <>
+      <FarmTitle
+        title="Dieren ophalen bij RVO"
+        description={`De dieren van ${farmName} in ${calendar} worden opgehaald.`}
+      />
+      <FarmContent>
+        <div className="mx-auto w-full py-6 sm:w-[600px]">
+          <Card>
+            <CardContent className="flex items-start gap-4" role="status" aria-live="polite">
+              <Spinner className="text-primary mt-0.5 size-5 shrink-0" />
+              <div className="space-y-1.5">
+                <p className="font-medium">Dieren ophalen bij RVO…</p>
+                <p className="text-muted-foreground text-sm text-pretty">
+                  Per dier vragen we de verblijven op het bedrijf en de reden van afvoer op. Bij een
+                  paar honderd dieren duurt dat ongeveer een halve minuut. Laat deze pagina open.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </FarmContent>
+    </>
+  )
+}
+
+// --- Development mode ------------------------------------------------------------------------
+
+/** Starts a request in the I&R development mode, on RVO's acceptance environment. */
+export function RvoAnimalDevCard({
+  calendar,
+  isStarting,
+}: {
+  calendar: string
+  isStarting: boolean
+}) {
+  return (
+    <Card className="w-full">
+      <Form method="post" className="flex flex-col gap-6">
+        <input type="hidden" name="intent" value="start_dev_import" />
+        <CardHeader>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle role="heading" aria-level={2}>
+              Dieren ophalen bij RVO
+            </CardTitle>
+            <Badge variant="outline" className="text-muted-foreground gap-1 font-normal">
+              <FlaskConical className="h-3 w-3" aria-hidden="true" />
+              Testomgeving
+            </Badge>
+          </div>
+          <CardDescription className="text-pretty">
+            De I&amp;R-ontwikkelmodus staat aan. De dieren komen van het testbedrijf in de
+            acceptatieomgeving van RVO, niet van dit bedrijf. Je beoordeelt alle verschillen voordat
+            er iets verandert.
+          </CardDescription>
+        </CardHeader>
+        <CardFooter>
+          <Button type="submit" disabled={isStarting} className="w-full">
+            {isStarting ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                <span>Ophalen…</span>
+              </>
+            ) : (
+              <span>Dieren van {calendar} ophalen</span>
+            )}
+          </Button>
+        </CardFooter>
+      </Form>
+    </Card>
+  )
+}
+
+// --- Targets ---------------------------------------------------------------------------------
+
+/** Whether a herd or category is for the species of an animal; a horse may become a pony. */
+function fitsSpecies(target: string | null, remote: RvoImportAnimal): boolean {
+  if (target === remote.l_specie) return true
+  return remote.l_specie === "horse" && target === "pony"
+}
+
+function allowsSex(sexOptions: string[] | null, sex: string | null): boolean {
+  return sex === null || sexOptions === null || sexOptions.includes(sex)
+}
+
+function dayKey(date: Date | string): string {
+  return format(new Date(date), "yyyy-MM-dd")
+}
+
+/** Whether a herd runs during the stay of an animal, as fdm-core requires. */
+function herdRunsDuring(herd: AnimalImportHerdOption, remote: RvoImportAnimal): boolean {
+  if (herd.l_start && dayKey(herd.l_start) > dayKey(remote.l_arriving_date)) return false
+  if (herd.l_end && (!remote.l_leaving_date || dayKey(herd.l_end) < dayKey(remote.l_leaving_date)))
+    return false
+  return true
+}
+
+interface TargetOption {
+  value: string
+  label: string
+  values: AnimalImportChoiceValues
+}
+
+/** The herds and new herds an animal from I&R can go to. */
+function getTargetOptions(
+  remote: RvoImportAnimal,
+  herds: AnimalImportHerdOption[],
+  categories: AnimalImportCategoryOption[],
+): TargetOption[] {
+  const pony = (specie: string | null) =>
+    remote.l_specie === "horse" && specie === "pony" ? { l_specie: "pony" as const } : {}
+  const existing = herds
+    .filter(
+      (herd) =>
+        fitsSpecies(herd.l_specie, remote) &&
+        allowsSex(herd.l_sex_options, remote.l_sex) &&
+        herdRunsDuring(herd, remote),
+    )
+    .map((herd) => ({
+      value: `herd:${herd.l_id_herd}`,
+      label: herd.l_herd_name ?? herd.l_category ?? "Koppel",
+      values: { l_id_herd: herd.l_id_herd, ...pony(herd.l_specie) },
+    }))
+  const created = categories
+    .filter(
+      (category) =>
+        fitsSpecies(category.l_specie, remote) && allowsSex(category.l_sex_options, remote.l_sex),
+    )
+    .map((category) => ({
+      value: `category:${category.l_id_category}`,
+      label: `Nieuw koppel: ${category.l_category ?? category.l_id_category}`,
+      values: { l_id_category: category.l_id_category, ...pony(category.l_specie) },
+    }))
+  return [...existing, ...created]
+}
+
+function getTargetValue(values: AnimalImportChoiceValues | undefined): string {
+  if (values?.l_id_herd) return `herd:${values.l_id_herd}`
+  if (values?.l_id_category) return `category:${values.l_id_category}`
+  return ""
+}
+
+// --- Review ----------------------------------------------------------------------------------
+
+type Filter = "review" | "all" | Status
+
+function issueMessage(code: string): string {
+  switch (code) {
+    case "linked_twice":
+      return "Dit getelde dier is aan meer dan één dier van RVO gekoppeld, of wordt ook verwijderd."
+    case "invalid_value":
+      return "Het gekozen koppel of dier past niet bij dit dier: kijk naar diersoort, geslacht en de periode van het koppel."
+    default:
+      return "Deze keuze past niet bij dit dier."
+  }
+}
+
+function itemName(item: RvoAnimalReviewItem): string {
+  if (item.remote) return item.remote.l_id_eartag
+  if (item.local?.l_id_eartag) return item.local.l_id_eartag
+  return item.local?.l_id_worknumber
+    ? `Werknummer ${item.local.l_id_worknumber}`
+    : "Dier zonder nummer"
+}
+
+/** Summaries of the warnings of I&R, one sentence per kind. */
+function warningMessages(warnings: RvoAnimalWarning[]): string[] {
+  const count = (code: RvoAnimalWarning["code"]) => warnings.filter((w) => w.code === code).length
+  const animals = (n: number) => (n === 1 ? "1 dier" : `${n} dieren`)
+  const messages: string[] = []
+  if (count("truncated") > 0) {
+    messages.push(
+      "RVO gaf van één dag niet alle dieren terug. Mogelijk ontbreken er dieren; controleer de lijst.",
+    )
+  }
+  if (count("details_failed") > 0) {
+    messages.push(
+      `Van ${animals(count("details_failed"))} konden de details niet worden opgehaald. Hun aankomst en vertrek komen uit de lijst van RVO, zonder de manier van aankomst en vertrek.`,
+    )
+  }
+  if (count("withdrawn") > 0) {
+    messages.push(
+      `${animals(count("withdrawn"))} ${count("withdrawn") === 1 ? "is" : "zijn"} overgeslagen omdat de registratie bij RVO is ingetrokken.`,
+    )
+  }
+  if (count("invalid_life_number") > 0) {
+    messages.push(
+      `${animals(count("invalid_life_number"))} ${count("invalid_life_number") === 1 ? "heeft" : "hebben"} een levensnummer dat niet geldig is. Deze dieren worden niet toegevoegd.`,
+    )
+  }
+  if (count("unknown_end_reason") > 0) {
+    messages.push(
+      `Van ${animals(count("unknown_end_reason"))} is de reden van afvoer onbekend. De manier van vertrek blijft leeg.`,
+    )
+  }
+  if (count("ienr_warning") > 0) {
+    messages.push("RVO gaf een waarschuwing bij het ophalen van de dieren.")
+  }
+  return messages
+}
+
+interface AnimalImportReviewViewProps {
+  review: AnimalImportReview
+  labels: AnimalImportLabels
+  farmName: string
+  calendar: string
+  actionPath: string
+  saveResult: AnimalImportActionResult | undefined
+}
+
+/** The review of an animals import: the animals at I&R next to the farm's animals. */
+export function AnimalImportReviewView({
+  review,
+  labels,
+  farmName,
+  calendar,
+  actionPath,
+  saveResult,
+}: AnimalImportReviewViewProps) {
+  const navigation = useNavigation()
+  const isSaving =
+    navigation.state !== "idle" && navigation.formData?.get("intent") === "apply_changes"
+
+  const [choices, setChoices] = useState<Record<string, AnimalImportChoice>>(
+    () => review.defaultChoices,
+  )
+  const [filter, setFilter] = useState<Filter>("review")
+  const [isSubmitted, setIsSubmitted] = useState(false)
+
+  const setChoice = (item_id: string, choice: AnimalImportChoice) =>
+    setChoices((current) => ({ ...current, [item_id]: choice }))
+
+  const herdNames = useMemo(
+    () => new Map(review.herds.map((h) => [h.l_id_herd, h.l_herd_name ?? h.l_category ?? ""])),
+    [review.herds],
+  )
+
+  // Animals without a life number that an item can be linked to instead of the suggested one
+  const linkCandidates = useMemo(() => {
+    const seen = new Map<string, NonNullable<RvoAnimalReviewItem["local"]>>()
+    for (const item of review.items) {
+      if (item.local && !item.local.l_id_eartag) seen.set(item.local.l_id_animal, item.local)
+    }
+    return [...seen.values()].sort((a, b) =>
+      (a.l_id_worknumber ?? "").localeCompare(b.l_id_worknumber ?? "", "nl", { numeric: true }),
+    )
+  }, [review.items])
+
+  const counts = useMemo(() => {
+    const byStatus = new Map<Status, number>()
+    for (const item of review.items) {
+      byStatus.set(item.status, (byStatus.get(item.status) ?? 0) + 1)
+    }
+    return byStatus
+  }, [review.items])
+
+  const summary = useMemo(() => {
+    let add = 0
+    let update = 0
+    let remove = 0
+    let withoutHerd = 0
+    const newHerds = new Set<string>()
+    for (const item of review.items) {
+      const choice = choices[item.item_id]
+      if (!choice) continue
+      if (choice.action === "ADD_REMOTE") {
+        add++
+        if (choice.values?.l_id_category) newHerds.add(choice.values.l_id_category)
+        if (!choice.values?.l_id_herd && !choice.values?.l_id_category) withoutHerd++
+      } else if (choice.action === "UPDATE_FROM_REMOTE") {
+        update++
+      } else if (choice.action === "REMOVE_LOCAL") {
+        remove++
+      }
+    }
+    return { add, update, remove, withoutHerd, newHerds: newHerds.size }
+  }, [choices, review.items])
+
+  const visibleItems = useMemo(
+    () =>
+      review.items.filter((item) =>
+        filter === "all"
+          ? true
+          : filter === "review"
+            ? item.status !== "MATCH"
+            : item.status === filter,
+      ),
+    [review.items, filter],
+  )
+
+  // The new animals per suggested category, to choose one herd for each group at once
+  const groups = useMemo(() => {
+    const byKey = new Map<string, { label: string; items: RvoAnimalReviewItem[] }>()
+    for (const item of review.items) {
+      if (item.status !== "NEW_REMOTE" || !item.remote) continue
+      const category = review.categories.find(
+        (c) => c.l_id_category === item.remote?.suggestedCategory,
+      )
+      const key = `${item.remote.l_specie}:${item.remote.l_sex ?? ""}:${item.remote.suggestedCategory ?? ""}`
+      const label =
+        category?.l_category ?? labels.species[item.remote.l_specie] ?? item.remote.l_specie
+      const group = byKey.get(key) ?? { label, items: [] }
+      group.items.push(item)
+      byKey.set(key, group)
+    }
+    return [...byKey.values()]
+  }, [review.items, review.categories, labels.species])
+
+  const issuesByItem = useMemo(() => {
+    const map = new Map<string, string>()
+    if (saveResult?.success === false && saveResult.reason === "invalid") {
+      for (const issue of saveResult.issues) map.set(issue.item_id, issueMessage(issue.code))
+    }
+    return map
+  }, [saveResult])
+
+  // Leaving the page loses the request at RVO, so ask first
+  const guardArmed = !isSubmitted || saveResult?.success === false
+  useEffect(() => {
+    if (!guardArmed) return
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload)
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload)
+  }, [guardArmed])
+
+  const filterOptions = useMemo(
+    () =>
+      (["review", "all", ...(Object.keys(STATUS_LABELS) as Status[])] as Filter[])
+        .filter((option): boolean => option === "review" || option === "all" || counts.has(option))
+        .map((option) => ({
+          value: option,
+          label: filterLabel(option, counts, review.items.length),
+        })),
+    [counts, review.items.length],
+  )
+
+  const hasChanges = summary.add + summary.update + summary.remove > 0
+  const canSave = summary.withoutHerd === 0 && !isSaving
+  const toReview = review.items.length - (counts.get("MATCH") ?? 0)
+
+  return (
+    <>
+      <FarmTitle
+        title={`Dieren bij RVO voor ${farmName}`}
+        description={`Vergelijk de dieren in de I&R-registratie van ${calendar} met je dieren in ${clientConfig.name}. Er verandert niets tot je de wijzigingen opslaat.`}
+      />
+      <FarmContent>
+        <div className="space-y-6 pb-10">
+          {saveResult?.success === false && <SaveResultAlert result={saveResult} />}
+
+          <WarningsAlert warnings={review.warnings} />
+
+          {review.items.length === 0 ? (
+            <Alert>
+              <Info className="h-4 w-4" />
+              <AlertTitle>Geen dieren gevonden</AlertTitle>
+              <AlertDescription>
+                Bij RVO staan voor {calendar} geen runderen, schapen, geiten of paarden op de UBN's
+                van dit bedrijf, en op het bedrijf staan ook geen dieren in dat jaar.
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <>
+              {/* What the import does, and the button to save it */}
+              <div className="bg-background sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3">
+                <p className="text-muted-foreground text-sm" aria-live="polite">
+                  <span>
+                    {review.items.length} dieren, {toReview} te beoordelen
+                  </span>
+                  {review.ubnCount > 1 && <span> · {review.ubnCount} UBN's</span>}
+                </p>
+                <SaveDialog
+                  summary={summary}
+                  hasChanges={hasChanges}
+                  canSave={canSave}
+                  isSaving={isSaving}
+                  actionPath={actionPath}
+                  remoteAnimals={review.remoteAnimals}
+                  choices={choices}
+                  reviewHash={review.reviewHash}
+                  onSubmit={() => setIsSubmitted(true)}
+                />
+              </div>
+
+              {summary.withoutHerd > 0 && (
+                <p className="text-destructive text-sm" role="alert">
+                  Kies een koppel voor{" "}
+                  {summary.withoutHerd === 1
+                    ? "1 nieuw dier"
+                    : `${summary.withoutHerd} nieuwe dieren`}
+                  .
+                </p>
+              )}
+
+              {groups.length > 0 && (
+                <section className="space-y-3" aria-labelledby="rvo-nieuwe-koppels">
+                  <div className="space-y-0.5">
+                    <h2 id="rvo-nieuwe-koppels" className="text-lg font-semibold">
+                      Koppels voor nieuwe dieren
+                    </h2>
+                    <p className="text-muted-foreground text-sm">
+                      Kies per groep in welk koppel de nieuwe dieren komen. Per dier kun je dat in
+                      de lijst nog aanpassen.
+                    </p>
+                  </div>
+                  <div className="divide-y rounded-lg border">
+                    {groups.map((group) => (
+                      <GroupTarget
+                        key={group.items[0].item_id}
+                        label={group.label}
+                        items={group.items}
+                        choices={choices}
+                        herds={review.herds}
+                        categories={review.categories}
+                        onChange={(values) =>
+                          setChoices((current) => {
+                            const next = { ...current }
+                            for (const item of group.items) {
+                              if (next[item.item_id]?.action === "ADD_REMOTE") {
+                                next[item.item_id] = { action: "ADD_REMOTE", values }
+                              }
+                            }
+                            return next
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <section className="space-y-3" aria-labelledby="rvo-dieren">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <h2 id="rvo-dieren" className="text-lg font-semibold">
+                    Dieren
+                  </h2>
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="rvo-filter" className="text-muted-foreground text-sm">
+                      Toon
+                    </Label>
+                    <Select
+                      value={filter}
+                      items={filterOptions}
+                      onValueChange={(value) => {
+                        if (value !== null) setFilter(value as Filter)
+                      }}
+                    >
+                      <SelectTrigger id="rvo-filter" className="w-60">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {filterOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Dier</TableHead>
+                        <TableHead>Op het bedrijf</TableHead>
+                        <TableHead>Bij RVO</TableHead>
+                        <TableHead className="w-72">Keuze</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {visibleItems.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={4} className="text-muted-foreground py-8 text-center">
+                            Geen dieren om te beoordelen: alle dieren zijn gelijk aan RVO.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        visibleItems.map((item) => (
+                          <AnimalRow
+                            key={item.item_id}
+                            item={item}
+                            labels={labels}
+                            allowed={review.allowedActions[item.item_id] ?? []}
+                            choice={choices[item.item_id]}
+                            onChange={(choice) => setChoice(item.item_id, choice)}
+                            herds={review.herds}
+                            categories={review.categories}
+                            herdNames={herdNames}
+                            linkCandidates={linkCandidates}
+                            issue={issuesByItem.get(item.item_id)}
+                          />
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </section>
+            </>
+          )}
+        </div>
+      </FarmContent>
+    </>
+  )
+}
+
+function filterLabel(filter: Filter, counts: Map<Status, number>, total: number): string {
+  if (filter === "all") return `Alle dieren (${total})`
+  if (filter === "review") return `Te beoordelen (${total - (counts.get("MATCH") ?? 0)})`
+  return `${STATUS_LABELS[filter]} (${counts.get(filter) ?? 0})`
+}
+
+function WarningsAlert({ warnings }: { warnings: RvoAnimalWarning[] }) {
+  const messages = warningMessages(warnings)
+  if (messages.length === 0) return null
+  return (
+    <Alert>
+      <AlertTriangle className="h-4 w-4" />
+      <AlertTitle>Let op bij deze gegevens van RVO</AlertTitle>
+      <AlertDescription>
+        <ul className="list-disc space-y-1 pl-4">
+          {messages.map((message) => (
+            <li key={message}>{message}</li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+function SaveResultAlert({
+  result,
+}: {
+  result: Extract<AnimalImportActionResult, { success: false }>
+}) {
+  const message =
+    result.reason === "failed"
+      ? result.message
+      : result.reason === "stale"
+        ? "De dieren van het bedrijf zijn veranderd sinds je ze bij RVO ophaalde. Haal de dieren opnieuw op; er is niets gewijzigd."
+        : result.reason === "missing"
+          ? "De gegevens van RVO ontbreken. Haal de dieren opnieuw op; er is niets gewijzigd."
+          : "Een paar keuzes passen niet. Ze staan in de lijst gemarkeerd; er is niets gewijzigd."
+  return (
+    <Alert variant="destructive">
+      <AlertTriangle className="h-4 w-4" />
+      <AlertTitle>Niet opgeslagen</AlertTitle>
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
+  )
+}
+
+interface SaveSummary {
+  add: number
+  update: number
+  remove: number
+  newHerds: number
+}
+
+function SaveDialog({
+  summary,
+  hasChanges,
+  canSave,
+  isSaving,
+  actionPath,
+  remoteAnimals,
+  choices,
+  reviewHash,
+  onSubmit,
+}: {
+  summary: SaveSummary
+  hasChanges: boolean
+  canSave: boolean
+  isSaving: boolean
+  actionPath: string
+  remoteAnimals: RvoImportAnimal[]
+  choices: Record<string, AnimalImportChoice>
+  reviewHash: string
+  onSubmit: () => void
+}) {
+  const removes = summary.remove > 0
+  const lines = [
+    summary.add > 0 && `${summary.add} ${summary.add === 1 ? "dier" : "dieren"} toevoegen`,
+    summary.newHerds > 0 &&
+      `${summary.newHerds} ${summary.newHerds === 1 ? "nieuw koppel" : "nieuwe koppels"} aanmaken`,
+    summary.update > 0 && `${summary.update} ${summary.update === 1 ? "dier" : "dieren"} bijwerken`,
+    summary.remove > 0 &&
+      `${summary.remove} ${summary.remove === 1 ? "dier" : "dieren"} verwijderen`,
+  ].filter((line): line is string => Boolean(line))
+
+  return (
+    <Dialog>
+      <DialogTrigger
+        render={
+          <Button disabled={!canSave}>
+            {isSaving ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <span>Opslaan…</span>
+              </>
+            ) : (
+              <span key="save">Wijzigingen opslaan</span>
+            )}
+          </Button>
+        }
+      />
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Wijzigingen opslaan</DialogTitle>
+          <DialogDescription>
+            Alles wordt in één keer opgeslagen. Lukt één wijziging niet, dan verandert er niets.
+          </DialogDescription>
+        </DialogHeader>
+        {hasChanges ? (
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            {lines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground text-sm">Er zijn geen wijzigingen gekozen.</p>
+        )}
+        {removes && (
+          <p className="text-destructive text-sm">
+            Verwijderde dieren verdwijnen met hun geschiedenis. Dat kun je niet ongedaan maken.
+          </p>
+        )}
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline">Annuleren</Button>} />
+          <Form method="post" action={actionPath}>
+            <input type="hidden" name="intent" value="apply_changes" />
+            <input type="hidden" name="remoteAnimals" value={JSON.stringify(remoteAnimals)} />
+            <input type="hidden" name="choices" value={JSON.stringify(choices)} />
+            <input type="hidden" name="reviewHash" value={reviewHash} />
+            <Button
+              type="submit"
+              variant={removes ? "destructive" : "default"}
+              disabled={!canSave || !hasChanges}
+              onClick={onSubmit}
+            >
+              <span key={removes ? "remove" : "confirm"}>
+                {removes ? "Opslaan en verwijderen" : "Opslaan"}
+              </span>
+            </Button>
+          </Form>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function GroupTarget({
+  label,
+  items,
+  choices,
+  herds,
+  categories,
+  onChange,
+}: {
+  label: string
+  items: RvoAnimalReviewItem[]
+  choices: Record<string, AnimalImportChoice>
+  herds: AnimalImportHerdOption[]
+  categories: AnimalImportCategoryOption[]
+  onChange: (values: AnimalImportChoiceValues) => void
+}) {
+  const first = items[0].remote as RvoImportAnimal
+  // Only targets that fit every animal of the group
+  const options = getTargetOptions(first, herds, categories).filter((option) =>
+    items.every((item) =>
+      getTargetOptions(item.remote as RvoImportAnimal, herds, categories).some(
+        (o) => o.value === option.value,
+      ),
+    ),
+  )
+  const values = new Set(
+    items
+      .filter((item) => choices[item.item_id]?.action === "ADD_REMOTE")
+      .map((item) => getTargetValue(choices[item.item_id]?.values)),
+  )
+  const current = values.size === 1 ? [...values][0] : ""
+  const id = `group-${items[0].item_id}`
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 p-3">
+      <Label htmlFor={id} className="font-normal">
+        <span className="font-medium">{label}</span>
+        <span className="text-muted-foreground">
+          {" "}
+          · {items.length === 1 ? "1 dier" : `${items.length} dieren`}
+        </span>
+      </Label>
+      <Select
+        value={current || null}
+        items={options}
+        onValueChange={(value) => {
+          const option = options.find((o) => o.value === value)
+          if (option) onChange(option.values)
+        }}
+      >
+        <SelectTrigger id={id} className="w-72">
+          <SelectValue
+            placeholder={values.size > 1 ? "Verschillende koppels" : "Kies een koppel"}
+          />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+/** One stay: arrival and departure, with how. */
+function Stay({
+  arrival,
+  arrivingMethod,
+  leaving,
+  leavingMethod,
+  labels,
+}: {
+  arrival: Date | string | null
+  arrivingMethod: string | null
+  leaving: Date | string | null
+  leavingMethod: string | null
+  labels: AnimalImportLabels
+}) {
+  return (
+    <div className="space-y-0.5 text-sm">
+      <div>
+        {arrival ? formatDay(arrival) : "Onbekend"}
+        {arrivingMethod && (
+          <span className="text-muted-foreground">
+            {" "}
+            · {labels.arriving[arrivingMethod]?.toLowerCase() ?? arrivingMethod}
+          </span>
+        )}
+      </div>
+      <div className="text-muted-foreground">
+        {leaving ? (
+          <span>
+            tot {formatDay(leaving)}
+            {leavingMethod && (
+              <> · {labels.leaving[leavingMethod]?.toLowerCase() ?? leavingMethod}</>
+            )}
+          </span>
+        ) : (
+          <span>nog op het bedrijf</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** A value of a difference as the user reads it: a date, a label, or the text itself. */
+function formatDiffValue(
+  key: AnimalDiff,
+  value: string | Date | null | undefined,
+  labels: AnimalImportLabels,
+): string {
+  if (value === null || value === undefined || value === "") return "leeg"
+  if (value instanceof Date) return formatDay(value)
+  if (key === "l_birth_date" || key === "l_arriving_date" || key === "l_leaving_date") {
+    return formatDay(value)
+  }
+  if (key === "l_sex") return SEX_LABELS[value] ?? value
+  if (key === "l_arriving_method") return labels.arriving[value] ?? value
+  if (key === "l_leaving_method") return labels.leaving[value] ?? value
+  return value
+}
+
+function AnimalRow({
+  item,
+  labels,
+  allowed,
+  choice,
+  onChange,
+  herds,
+  categories,
+  herdNames,
+  linkCandidates,
+  issue,
+}: {
+  item: RvoAnimalReviewItem
+  labels: AnimalImportLabels
+  allowed: ImportReviewAction[]
+  choice: AnimalImportChoice | undefined
+  onChange: (choice: AnimalImportChoice) => void
+  herds: AnimalImportHerdOption[]
+  categories: AnimalImportCategoryOption[]
+  herdNames: Map<string, string>
+  linkCandidates: NonNullable<RvoAnimalReviewItem["local"]>[]
+  issue: string | undefined
+}) {
+  const { local, remote, status } = item
+  const action = choice?.action ?? allowed[0]
+  const specie = remote?.l_specie ?? local?.l_specie
+  const sex = remote?.l_sex ?? local?.l_sex
+  const facts = [
+    specie ? (labels.species[specie] ?? specie) : null,
+    sex ? SEX_LABELS[sex] : null,
+    (remote?.l_birth_date ?? local?.l_birth_date)
+      ? `geboren ${formatDay((remote?.l_birth_date ?? local?.l_birth_date) as Date)}`
+      : null,
+  ].filter(Boolean)
+
+  const linkedId = choice?.values?.l_id_animal ?? local?.l_id_animal
+  const linked =
+    status === "LINK_SUGGESTED"
+      ? (linkCandidates.find((c) => c.l_id_animal === linkedId) ?? local)
+      : local
+  const targets =
+    remote && action === "ADD_REMOTE" ? getTargetOptions(remote, herds, categories) : []
+  const candidateOptions = linkCandidates
+    .filter((candidate) => !remote || fitsSpecies(candidate.l_specie, remote))
+    .map((candidate) => ({
+      value: candidate.l_id_animal,
+      label: candidateLabel(candidate, herdNames),
+    }))
+  const hasDateDiffs = item.diffs.some((diff) => DATE_DIFFS.has(diff))
+
+  return (
+    <TableRow className={cn("align-top", issue && "bg-destructive/5")}>
+      <TableCell className="space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium tabular-nums">{itemName(item)}</span>
+          <Badge variant={STATUS_VARIANTS[status]} title={STATUS_DESCRIPTIONS[status]}>
+            {STATUS_LABELS[status]}
+          </Badge>
+        </div>
+        <div className="text-muted-foreground text-xs">
+          {(remote?.l_id_worknumber ?? local?.l_id_worknumber) && (
+            <span>Werknummer {remote?.l_id_worknumber ?? local?.l_id_worknumber} · </span>
+          )}
+          <span>{facts.join(" · ")}</span>
+        </div>
+        {issue && (
+          <p className="text-destructive text-xs" role="alert">
+            {issue}
+          </p>
+        )}
+      </TableCell>
+
+      <TableCell>
+        {linked ? (
+          <div className="space-y-1">
+            <Stay
+              arrival={linked.l_arriving_date}
+              arrivingMethod={linked.l_arriving_method}
+              leaving={linked.l_leaving_date}
+              leavingMethod={linked.l_leaving_method}
+              labels={labels}
+            />
+            <div className="text-muted-foreground text-xs">
+              {linked.l_id_herd ? herdNames.get(linked.l_id_herd) : "Geen koppel"}
+              {status === "LINK_SUGGESTED" && linked.l_id_worknumber && (
+                <span> · geteld als {linked.l_id_worknumber}</span>
+              )}
+            </div>
+          </div>
+        ) : (
+          <span className="text-muted-foreground text-sm">Nog niet op het bedrijf</span>
+        )}
+      </TableCell>
+
+      <TableCell>
+        {remote ? (
+          <div className="space-y-1.5">
+            <Stay
+              arrival={remote.l_arriving_date}
+              arrivingMethod={remote.l_arriving_method}
+              leaving={remote.l_leaving_date}
+              leavingMethod={remote.l_leaving_method}
+              labels={labels}
+            />
+            {item.diffs.length > 0 && local && (
+              <ul className="space-y-0.5 text-xs">
+                {item.diffs.map((diff) => (
+                  <li key={diff} className="flex flex-wrap items-center gap-1">
+                    <span className="text-muted-foreground">{DIFF_LABELS[diff]}:</span>
+                    <span>{formatDiffValue(diff, local[diff], labels)}</span>
+                    <ArrowRight className="text-muted-foreground h-3 w-3" aria-label="wordt" />
+                    <span className="font-medium">
+                      {formatDiffValue(diff, remote[diff], labels)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <span className="text-muted-foreground text-sm">Niet bij RVO in dit jaar</span>
+        )}
+      </TableCell>
+
+      <TableCell className="space-y-2">
+        {allowed.length > 1 ? (
+          <Select
+            value={action}
+            items={allowed.map((option) => ({
+              value: option,
+              label: getActionLabel(option, status),
+            }))}
+            onValueChange={(value) => {
+              if (value === null) return
+              const next = value as ImportReviewAction
+              if (next === "ADD_REMOTE") {
+                onChange({
+                  action: next,
+                  values: item.suggestedHerd
+                    ? { l_id_herd: item.suggestedHerd }
+                    : remote?.suggestedCategory
+                      ? { l_id_category: remote.suggestedCategory }
+                      : undefined,
+                })
+              } else {
+                onChange({ action: next })
+              }
+            }}
+          >
+            <SelectTrigger className="w-full" aria-label={`Keuze voor ${itemName(item)}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {allowed.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {getActionLabel(option, status)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <p className="text-muted-foreground text-sm">{getActionLabel(action, status)}</p>
+        )}
+
+        {action === "ADD_REMOTE" && remote && (
+          <Select
+            value={getTargetValue(choice?.values) || null}
+            items={targets}
+            onValueChange={(value) => {
+              const option = targets.find((o) => o.value === value)
+              if (option) onChange({ action: "ADD_REMOTE", values: option.values })
+            }}
+          >
+            <SelectTrigger
+              className={cn("w-full", !getTargetValue(choice?.values) && "border-destructive")}
+              aria-label={`Koppel voor ${itemName(item)}`}
+            >
+              <SelectValue placeholder="Kies een koppel" />
+            </SelectTrigger>
+            <SelectContent>
+              {targets.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+
+        {status === "LINK_SUGGESTED" && action === "ADD_REMOTE" && (
+          <p className="text-muted-foreground text-xs text-pretty">
+            Het getelde dier blijft ook staan. Verwijder het als het hetzelfde dier is.
+          </p>
+        )}
+
+        {status === "LINK_SUGGESTED" &&
+          action === "UPDATE_FROM_REMOTE" &&
+          linkCandidates.length > 1 && (
+            <Select
+              value={linkedId ?? null}
+              items={candidateOptions}
+              onValueChange={(value) => {
+                if (value === null) return
+                onChange({
+                  action: "UPDATE_FROM_REMOTE",
+                  values: { ...choice?.values, l_id_animal: value },
+                })
+              }}
+            >
+              <SelectTrigger className="w-full" aria-label={`Geteld dier voor ${itemName(item)}`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {candidateOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
+        {action === "UPDATE_FROM_REMOTE" && item.localArrivalKept && (
+          <p className="text-muted-foreground text-xs text-pretty">
+            {item.localArrivalKept === "herd_start"
+              ? `De aankomst bij RVO ligt voor de start van het koppel. De aankomst in ${clientConfig.name} blijft staan.`
+              : `De aankomst bij RVO ligt na een verplaatsing van dit dier. De aankomst in ${clientConfig.name} blijft staan.`}
+          </p>
+        )}
+
+        {action === "UPDATE_FROM_REMOTE" && hasDateDiffs && !item.localArrivalKept && (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id={`keep-${item.item_id}`}
+              checked={choice?.values?.keepLocalDates === true}
+              onCheckedChange={(checked) =>
+                onChange({
+                  action: "UPDATE_FROM_REMOTE",
+                  values: { ...choice?.values, keepLocalDates: checked === true },
+                })
+              }
+            />
+            <Label htmlFor={`keep-${item.item_id}`} className="text-xs font-normal">
+              Eigen aankomst en vertrek houden
+            </Label>
+          </div>
+        )}
+      </TableCell>
+    </TableRow>
+  )
+}
+
+function candidateLabel(
+  candidate: NonNullable<RvoAnimalReviewItem["local"]>,
+  herdNames: Map<string, string>,
+): string {
+  const herd = candidate.l_id_herd ? herdNames.get(candidate.l_id_herd) : null
+  return [
+    candidate.l_id_worknumber ? `Geteld dier ${candidate.l_id_worknumber}` : "Geteld dier",
+    herd,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+}

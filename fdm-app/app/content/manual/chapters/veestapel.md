@@ -9,6 +9,7 @@ routes:
   - farm.$b_id_farm.$calendar.livestock._index.tsx
   - farm.$b_id_farm.$calendar.livestock.new.tsx
   - farm.$b_id_farm.$calendar.livestock.animal*
+  - farm.$b_id_farm.$calendar.livestock.rvo.tsx
 watch:
   - fdm-app/app/components/blocks/livestock/**
 keywords:
@@ -64,7 +65,7 @@ Het aantal dieren in een koppel wordt niet apart opgeslagen: {{appName}} telt de
 
 Met **Al het vee bekijken** of **Vee** in het menu open je de pagina Vee. Bovenaan staan je koppels, met dezelfde kaarten als op het overzicht; zo beheer je de [koppels](#koppels) en de dieren op één plek. Met **Koppel toevoegen** maak je een nieuwe koppel. Met _Dieren bekijken_ op een kaart spring je naar de lijst met alleen de dieren van die koppel.
 
-Daaronder staat de lijst van alle dieren, op werknummer. Je zoekt in alle kolommen, zoals werknummer, levensnummer, koppel en datum, en filtert op koppel. De kop van de lijst noemt de gekozen koppel en hoeveel van al je dieren de lijst toont, bijvoorbeeld _Dieren van Melkkoeien (60 van 80)_. Een dier zonder levensnummer heeft een streepje. Met **Dier toevoegen** voeg je één dier toe en wijs je het direct aan een koppel toe. Bij **Herkomst** kies je hoe het dier op het bedrijf kwam; daar staat niets vooraf ingevuld. Is het op het bedrijf geboren, dan vul je de geboortedatum in; dat is ook de dag waarop het in de koppel kwam. Vooraf staat daar vandaag als je het huidige jaar hebt gekozen, en 1 januari van een eerder jaar. Is het aangekocht of geïmporteerd, dan vul je bij **Aanwezig sinds** de dag in waarop het op het bedrijf kwam, en de geboortedatum alleen als je die weet. Net als bij een nieuwe koppel staat bij **Aanwezig sinds** vooraf 1 januari van het gekozen jaar. Zonder geboortedatum telt het dier voor de [GVE](#gve) de schatting voor zijn diercategorie.
+Daaronder staat de lijst van alle dieren, op werknummer. Je zoekt in alle kolommen, zoals werknummer, levensnummer, koppel en datum, en filtert op koppel. De kop van de lijst noemt de gekozen koppel en hoeveel van al je dieren de lijst toont, bijvoorbeeld _Dieren van Melkkoeien (60 van 80)_. Een dier zonder levensnummer heeft een streepje. Met **Dier toevoegen** voeg je één dier toe en wijs je het direct aan een koppel toe. Bij **Herkomst** kies je hoe het dier op het bedrijf kwam; daar staat niets vooraf ingevuld. Is het op het bedrijf geboren, dan vul je de geboortedatum in; dat is ook de dag waarop het in de koppel kwam. Vooraf staat daar vandaag als je het huidige jaar hebt gekozen, en 1 januari van een eerder jaar. Is het aangevoerd van een ander bedrijf of geïmporteerd, dan vul je bij **Aanwezig sinds** de dag in waarop het op het bedrijf kwam, en de geboortedatum alleen als je die weet. Net als bij een nieuwe koppel staat bij **Aanwezig sinds** vooraf 1 januari van het gekozen jaar. Zonder geboortedatum telt het dier voor de [GVE](#gve) de schatting voor zijn diercategorie.
 
 Klik op een dier om de details te openen. Daar:
 
@@ -88,6 +89,24 @@ Het werknummer is een deel van het levensnummer op het oormerk: de 4 cijfers voo
 Een werknummer en een levensnummer horen op je bedrijf bij één dier tegelijk. Is een dier afgevoerd, dan kan een ander dier het nummer weer krijgen.
 
 De diercategorie van de koppel bepaalt welk geslacht een dier mag hebben. Een dier in de koppel melk- en kalfkoeien is bijvoorbeeld altijd vrouwelijk. Voeg je een dier zonder geslacht toe aan zo'n koppel, dan krijgt het dat geslacht vanzelf.
+
+## Dieren ophalen bij RVO {#rvo}
+
+Je runderen, schapen, geiten en paarden staan in de identificatie en registratie (I&R) van RVO. Met **Ophalen bij RVO** op het Melkvee-overzicht of op de pagina Vee haal je ze op voor het gekozen jaar. Deze functie wordt stap voor stap beschikbaar; zie je de knop niet, dan staat ze nog niet voor je aan.
+
+Je logt in bij RVO met eHerkenning, net als bij het [ophalen van percelen](/manual/bedrijf-aanmaken#rvo): met **Verbinden met RVO** ga je naar de inlogpagina van RVO en kom je daarna terug. RVO zoekt de UBN's bij het KvK-nummer van je bedrijf. Per dier vraagt {{appName}} op wanneer het op je bedrijf kwam en wegging, en waarom. Bij een paar honderd dieren duurt dat ongeveer een halve minuut. Er verandert niets tot je de wijzigingen opslaat.
+
+Daarna zie je per dier hoe het op je bedrijf staat en hoe het bij RVO staat:
+
+- _Nieuw_: het dier staat bij RVO, maar nog niet op je bedrijf. Bij **Koppels voor nieuwe dieren** kies je per groep in welke koppel de nieuwe dieren komen: een bestaande koppel, of een nieuwe koppel van de voorgestelde diercategorie. Per dier pas je dat in de lijst nog aan.
+- _Geteld dier_: heb je een koppel met een aantal dieren aangemaakt, dan hebben die dieren nog geen levensnummer. {{appName}} koppelt elk dier van RVO aan zo'n geteld dier van dezelfde diersoort, in een koppel die bij het geslacht past. Met **Koppelen en bijwerken** krijgt het getelde dier het levensnummer en de gegevens van RVO, en houdt het zijn koppel en beweiding.
+- _Verschilt_: het dier staat op je bedrijf, maar bij RVO met andere gegevens, zoals een andere aankomst of een vertrek. Je ziet wat er verandert. Met **Eigen aankomst en vertrek houden** neem je alleen de andere gegevens over.
+- _Niet bij RVO_: het dier staat op je bedrijf, maar niet bij RVO in dat jaar. Blijven er na het koppelen getelde dieren over, dan had je er meer geteld dan er bij RVO staan; die stelt {{appName}} voor te verwijderen.
+- _Gelijk_: er is niets te doen. Deze dieren zie je met de keuze _Alle dieren_.
+
+Met **Wijzigingen opslaan** zie je wat er gebeurt, en sla je alles in één keer op. Lukt één wijziging niet, dan verandert er niets en blijven je keuzes staan. Haal je de dieren later nog een keer op, dan zie je alleen wat er sindsdien bij RVO is veranderd.
+
+Een dier dat op je bedrijf geboren is, krijgt als aankomst zijn geboortedatum. Een dier dat bij RVO is afgevoerd, krijgt de reden van RVO: afgevoerd naar een ander bedrijf, geslacht, overleden, geëxporteerd, geruimd of vermist. Een dier waarvan de registratie bij RVO is ingetrokken, neemt {{appName}} niet over.
 
 ## GVE en veebezetting {#gve}
 

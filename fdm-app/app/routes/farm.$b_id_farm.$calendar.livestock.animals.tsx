@@ -29,6 +29,7 @@ import { AddAnimalDialog } from "~/components/blocks/livestock/add-animal-dialog
 import { AddHerdDialog } from "~/components/blocks/livestock/add-herd-dialog"
 import { HerdCard } from "~/components/blocks/livestock/herd-card"
 import { LsuMomentToggle } from "~/components/blocks/livestock/lsu-moment-toggle"
+import { RvoAnimalImportButton } from "~/components/blocks/livestock/rvo-import-button"
 import { PageContainer } from "~/components/custom/page-container"
 import { BreadcrumbItem, BreadcrumbLink, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
 import { Button } from "~/components/ui/button"
@@ -314,6 +315,7 @@ export default function AnimalsOverviewPage() {
                   <Plus className="h-3.5 w-3.5" />
                   <span>Dier toevoegen</span>
                 </Button>
+                <RvoAnimalImportButton b_id_farm={b_id_farm} calendar={calendar} />
               </div>
             )
           }

@@ -201,6 +201,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       animal: {
         l_id_animal: animal.l_id_animal,
         l_id_eartag: animal.l_id_eartag,
+        l_id_eartag_mother: animal.l_id_eartag_mother,
         l_id_worknumber: animal.l_id_worknumber,
         l_specie: animal.l_specie,
         // A calendar day, the same in any time zone
@@ -491,6 +492,11 @@ export default function AnimalDetailPage() {
                   <dd className="truncate font-semibold tabular-nums">
                     {animal.l_id_eartag ?? "Geen levensnummer"}
                   </dd>
+                  {animal.l_id_eartag_mother && (
+                    <dd className="text-muted-foreground truncate text-xs tabular-nums">
+                      Moeder {animal.l_id_eartag_mother}
+                    </dd>
+                  )}
                 </div>
                 <div className="min-w-0">
                   <dt className="text-muted-foreground text-xs">Huidige koppel</dt>

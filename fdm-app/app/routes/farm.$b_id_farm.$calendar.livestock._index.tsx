@@ -24,6 +24,7 @@ import { AddAnimalDialog } from "~/components/blocks/livestock/add-animal-dialog
 import { AddHerdDialog } from "~/components/blocks/livestock/add-herd-dialog"
 import { HerdCard } from "~/components/blocks/livestock/herd-card"
 import { LsuMomentToggle } from "~/components/blocks/livestock/lsu-moment-toggle"
+import { RvoAnimalImportButton } from "~/components/blocks/livestock/rvo-import-button"
 import { StatTile } from "~/components/blocks/livestock/stat-tile"
 import { PageContainer } from "~/components/custom/page-container"
 import { BreadcrumbItem, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
@@ -272,6 +273,7 @@ export default function MelkveeOverview() {
                   <Plus className="h-3.5 w-3.5" />
                   <span>Koppel toevoegen</span>
                 </Button>
+                <RvoAnimalImportButton b_id_farm={b_id_farm} calendar={calendar} />
               </div>
             ) : undefined
           }
@@ -287,14 +289,21 @@ export default function MelkveeOverview() {
                   <p className="text-muted-foreground mt-2 text-sm">
                     Voeg een eerste koppel toe om te starten met veestapel- en beweidingsbeheer.
                   </p>
-                  <Button
-                    className="mt-6 gap-1.5"
-                    nativeButton={false}
-                    render={<NavLink to={`/farm/${b_id_farm}/${calendar}/livestock/new`} />}
-                  >
-                    <Plus className="h-4 w-4" />
-                    Melkvee toevoegen
-                  </Button>
+                  <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+                    <Button
+                      className="gap-1.5"
+                      nativeButton={false}
+                      render={<NavLink to={`/farm/${b_id_farm}/${calendar}/livestock/new`} />}
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>Melkvee toevoegen</span>
+                    </Button>
+                    <RvoAnimalImportButton
+                      b_id_farm={b_id_farm}
+                      calendar={calendar}
+                      className="gap-1.5"
+                    />
+                  </div>
                 </>
               ) : (
                 <p className="text-muted-foreground mt-2 text-sm">

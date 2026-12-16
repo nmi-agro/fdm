@@ -692,6 +692,52 @@ export const RvoAnimalImportPlanSchema = z.object({
   animalsToRemove: z.array(z.string()),
 })
 
+/**
+ * Zod schema for the animals from {@link toRvoImportAnimals} as they come back from a review
+ * page, with their dates as ISO strings.
+ */
+export const RvoImportAnimalSchema = z.object({
+  remote_id: z.string(),
+  speciesCode: z.enum(["1", "3", "4", "7"]),
+  l_id_eartag: z.string().min(1),
+  l_id_worknumber: z.string().nullable(),
+  l_specie: z.enum(["cattle", "sheep", "goat", "horse"]),
+  l_sex: SexSchema.nullable(),
+  l_birth_date: z.coerce.date().nullable(),
+  l_coatcolor: z.string().nullable(),
+  l_id_eartag_mother: z.string().nullable(),
+  l_arriving_date: z.coerce.date(),
+  l_arriving_method: z.enum(RVO_ARRIVING_METHODS).nullable(),
+  l_leaving_date: z.coerce.date().nullable(),
+  l_leaving_method: z.enum(RVO_LEAVING_METHODS).nullable(),
+  suggestedCategory: z.string().nullable(),
+}) satisfies z.ZodType<RvoImportAnimal, unknown>
+
+/** Zod schema for the choices of a review, keyed by item ID (see {@link AnimalImportChoice}). */
+export const AnimalImportChoicesSchema = z.record(
+  z.string(),
+  z.object({
+    action: z.enum([
+      "ADD_REMOTE",
+      "UPDATE_FROM_REMOTE",
+      "KEEP_LOCAL",
+      "REMOVE_LOCAL",
+      "CLOSE_LOCAL",
+      "IGNORE",
+      "NO_ACTION",
+    ]),
+    values: z
+      .object({
+        l_id_herd: z.string().optional(),
+        l_id_category: z.string().optional(),
+        l_specie: z.enum(["horse", "pony"]).optional(),
+        l_id_animal: z.string().optional(),
+        keepLocalDates: z.boolean().optional(),
+      })
+      .optional(),
+  }),
+) satisfies z.ZodType<Record<string, AnimalImportChoice>, unknown>
+
 /** An animal that an import adds. */
 export type RvoAnimalInit = z.infer<typeof RvoAnimalInitSchema>
 /** A change to a local animal. */

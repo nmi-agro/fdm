@@ -50,7 +50,26 @@ export function parseRvoRequestMode(value: string | null | undefined): RvoReques
   return value === "own_farm" || value === "machtiging" ? value : undefined
 }
 
+/** The copy that differs between the fields and the animals import. */
+const KIND_COPY = {
+  fields: {
+    title: "Percelen ophalen bij RVO",
+    feature: "Het ophalen van percelen bij RVO",
+    reads: (calendar: string) => `de percelen die voor ${calendar} bij RVO geregistreerd zijn`,
+    noKvk: "Voeg het KvK-nummer toe om percelen bij RVO op te halen.",
+  },
+  animals: {
+    title: "Dieren ophalen bij RVO",
+    feature: "Het ophalen van dieren bij RVO",
+    reads: (calendar: string) =>
+      `de runderen, schapen, geiten en paarden die in ${calendar} op de UBN's van dit bedrijf geregistreerd waren`,
+    noKvk: "Voeg het KvK-nummer toe om dieren bij RVO op te halen.",
+  },
+} as const
+
 interface RvoConnectCardProps {
+  /** What the user requests at RVO. Defaults to the fields. */
+  kind?: keyof typeof KIND_COPY
   b_businessid_farm: string | null
   /** Name of the farm the fields are imported into; used to make the options unambiguous. */
   b_name_farm: string | null | undefined
@@ -69,6 +88,7 @@ interface RvoConnectCardProps {
  * then redirected to the eHerkenning login of RVO.
  */
 export function RvoConnectCard({
+  kind = "fields",
   b_businessid_farm,
   b_name_farm,
   calendar,
@@ -84,6 +104,7 @@ export function RvoConnectCard({
   const modeErrorId = `${id}-mode-error`
   const statusId = `${id}-status`
 
+  const copy = KIND_COPY[kind]
   const farmName = b_name_farm?.trim() || "dit bedrijf"
   const hasKvk = Boolean(b_businessid_farm)
   const canConnect = hasKvk && isRvoConfigured
@@ -104,7 +125,7 @@ export function RvoConnectCard({
         <CardHeader>
           <div className="flex flex-wrap items-center gap-2">
             <CardTitle role="heading" aria-level={2}>
-              Percelen ophalen bij RVO
+              {copy.title}
             </CardTitle>
             <Popover>
               <PopoverTrigger
@@ -123,9 +144,9 @@ export function RvoConnectCard({
               <PopoverContent align="start" className="w-80 space-y-3 text-sm">
                 <p className="font-medium">Deze functie is nog in ontwikkeling</p>
                 <p className="text-muted-foreground text-pretty">
-                  Het ophalen van percelen bij RVO is nieuw en we verbeteren het nog op basis van
-                  ervaringen van gebruikers. Er verandert niets in uw bedrijf zonder dat u de
-                  verschillen eerst heeft beoordeeld.
+                  {copy.feature} is nieuw en we verbeteren het nog op basis van ervaringen van
+                  gebruikers. Er verandert niets in uw bedrijf zonder dat u de verschillen eerst
+                  heeft beoordeeld.
                 </p>
                 <p className="text-muted-foreground text-pretty">
                   Werkt iets niet zoals verwacht, of heeft u een idee om het te verbeteren? Laat het
@@ -143,9 +164,8 @@ export function RvoConnectCard({
             </Popover>
           </div>
           <CardDescription className="text-pretty">
-            U logt in bij RVO met eHerkenning. Daarna lezen wij alleen de percelen die voor{" "}
-            {calendar} bij RVO geregistreerd zijn. U beoordeelt alle verschillen voordat er iets in
-            uw bedrijf verandert.
+            U logt in bij RVO met eHerkenning. Daarna lezen wij alleen {copy.reads(calendar)}. U
+            beoordeelt alle verschillen voordat er iets in uw bedrijf verandert.
           </CardDescription>
         </CardHeader>
 
@@ -226,10 +246,7 @@ export function RvoConnectCard({
                 className="text-destructive mt-0.5 h-4 w-4 shrink-0"
                 aria-hidden="true"
               />
-              <p>
-                Dit bedrijf heeft nog geen KvK-nummer. Voeg het KvK-nummer toe om percelen bij RVO
-                op te halen.
-              </p>
+              <p>Dit bedrijf heeft nog geen KvK-nummer. {copy.noKvk}</p>
             </div>
           )}
         </CardContent>
