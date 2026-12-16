@@ -359,9 +359,16 @@ export async function checkPermission(
           duration: duration,
         }
       })
-      // Each row binds 12 values, so chunks stay far below PostgreSQL's limit of 65,535 parameters
-      for (let i = 0; i < audits.length; i += AUDIT_INSERT_CHUNK) {
-        await fdm.insert(authZSchema.audit).values(audits.slice(i, i + AUDIT_INSERT_CHUNK))
+      // Each row binds 12 values, so chunks stay far below PostgreSQL's limit of 65,535 parameters.
+      // Several chunks are written in one transaction, so a check is audited completely or not at all.
+      if (audits.length <= AUDIT_INSERT_CHUNK) {
+        await fdm.insert(authZSchema.audit).values(audits)
+      } else {
+        await fdm.transaction(async (tx) => {
+          for (let i = 0; i < audits.length; i += AUDIT_INSERT_CHUNK) {
+            await tx.insert(authZSchema.audit).values(audits.slice(i, i + AUDIT_INSERT_CHUNK))
+          }
+        })
       }
 
       if (!allowed) {
