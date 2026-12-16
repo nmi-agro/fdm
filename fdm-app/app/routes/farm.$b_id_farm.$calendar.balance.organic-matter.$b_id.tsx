@@ -21,6 +21,7 @@ import {
   useLocation,
 } from "react-router"
 import { BufferStripWarning } from "~/components/blocks/balance/buffer-strip-warning"
+import { GrazingNotesPanel } from "~/components/blocks/balance/grazing-notes-panel"
 import { MissingParametersWarning } from "~/components/blocks/balance/missing-parameters-warning"
 import { OrganicMatterBalanceChart } from "~/components/blocks/balance/organic-matter-chart"
 import OrganicMatterBalanceDetails from "~/components/blocks/balance/organic-matter-details"
@@ -355,6 +356,13 @@ function OrganicMatterBalance({
             <div className="space-y-8">
               <OrganicMatterBalanceDetails balanceData={result} fieldInput={fieldInput} />
             </div>
+            <GrazingNotesPanel
+              info={result.grazing}
+              grazings={fieldInput.grazing?.grazings ?? []}
+              herds={fieldInput.grazing?.herds ?? []}
+              fieldHref={`/farm/${farm.b_id_farm}/${calendar}/field/${field.b_id}`}
+              livestockHref={`/farm/${farm.b_id_farm}/${calendar}/livestock`}
+            />
           </CardContent>
         </Card>
       </div>

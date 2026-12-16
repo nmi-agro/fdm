@@ -9,7 +9,7 @@ import {
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
 import { fdm } from "~/lib/fdm.server"
-import { farmTodayKey } from "~/lib/grazing-dates"
+import { farmTodayKey, toDayKey } from "~/lib/grazing-dates"
 import { getHerdMoveTargets, type HerdMoveTarget } from "~/lib/herd-moves.server"
 import { getAssignmentsForPeriod, livestockUnitPeriodForYear } from "~/lib/livestock-units.server"
 import { serverNow } from "~/lib/server-now.server"
@@ -40,7 +40,7 @@ export function herdGrazingStatus(
   }>,
   todayKey: string,
 ): HerdGrazingStatus {
-  const dayKey = (date: Date | string) => new Date(date).toISOString().slice(0, 10)
+  const dayKey = (date: Date | string) => toDayKey(new Date(date))
   const current = grazings.find(
     (g) =>
       dayKey(g.l_grazing_start) <= todayKey &&

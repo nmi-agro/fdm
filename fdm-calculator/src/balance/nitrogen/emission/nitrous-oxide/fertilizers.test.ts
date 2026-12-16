@@ -234,7 +234,7 @@ describe("calculateNitrogenEmissionViaNitrousOxideByFertilizers", () => {
     expect(result.mineral.total.toNumber()).toBeCloseTo(-3, 3) // 100 × 0.03
   })
 
-  it("uses the mineral factors on peaty soil", () => {
+  it("uses the peat factors on peaty soil", () => {
     const result = calculateNitrogenEmissionViaNitrousOxideByFertilizers(
       grassland,
       [application("can", 370.37037037037, "broadcasting")],
@@ -242,7 +242,7 @@ describe("calculateNitrogenEmissionViaNitrousOxideByFertilizers", () => {
       fertilizerDetailsMap,
       { b_soiltype_agr: "moerige_klei" },
     )
-    expect(result.mineral.total.toNumber()).toBeCloseTo(-0.8, 3) // 100 × 0.008
+    expect(result.mineral.total.toNumber()).toBeCloseTo(-3, 3) // 100 × 0.03
   })
 
   it("puts sewage sludge without fertilizer type in the group other", () => {

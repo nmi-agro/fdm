@@ -70,7 +70,7 @@ import { clientConfig } from "~/lib/config"
 import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { formText } from "~/lib/form"
-import { endOfFarmDay, farmTodayKey } from "~/lib/grazing-dates"
+import { dayKeysBetween, endOfFarmDay, farmTodayKey, toDayKey } from "~/lib/grazing-dates"
 import { getHerdMoveTargets } from "~/lib/herd-moves.server"
 import { serverNow } from "~/lib/server-now.server"
 
@@ -92,19 +92,6 @@ const calendarDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`)
 
 const formatAnimalDay = (iso: string, withYear = false) =>
   format(calendarDay(iso), withYear ? "d MMM yyyy" : "d MMM", { locale: nl })
-
-/** The `YYYY-MM-DD` keys of the days from `first` up to and including `last`. */
-function daysBetween(first: string, last: string): string[] {
-  const days: string[] = []
-  for (
-    let day = new Date(`${first}T00:00:00.000Z`);
-    day.toISOString().slice(0, 10) <= last;
-    day.setUTCDate(day.getUTCDate() + 1)
-  ) {
-    days.push(day.toISOString().slice(0, 10))
-  }
-  return days
-}
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   try {
@@ -134,7 +121,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const now = serverNow()
     const todayKey = farmTodayKey(now)
     // Grazing dates and the birth date are calendar days, stored as midnight UTC
-    const dayKey = (date: Date | string) => new Date(date).toISOString().slice(0, 10)
+    const dayKey = (date: Date | string) => toDayKey(new Date(date))
     // The year bounds and assignments are moments: their day is the calendar day in the
     // Netherlands
     const farmDayKey = (date: Date | string) => farmTodayKey(new Date(date))
@@ -167,9 +154,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         return grazings
           .filter((g) => g.l_id_herd === assign.l_id_herd)
           .flatMap((g) => {
-            const days = daysBetween(
-              dayKey(g.l_grazing_start),
-              dayKey(g.l_grazing_end ?? g.l_grazing_start),
+            const days = dayKeysBetween(
+              new Date(g.l_grazing_start),
+              new Date(g.l_grazing_end ?? g.l_grazing_start),
             ).filter((day) => day >= aFrom && day < aBefore && day >= yearFrom && day <= yearTo)
             if (days.length === 0) return []
             // Days up to today have happened: the hours of the herd's grazings on a day add up

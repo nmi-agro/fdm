@@ -1,14 +1,17 @@
 import type { MultiPolygon, Polygon } from "geojson"
 import {
   calculateGrazingAllocationArea,
-  GRAZING_HOURS_PER_KG_DM_MIN,
+  GRASS_INTAKE_FIRST_HOURS,
+  GRASS_INTAKE_KG_DM_PER_FIRST_HOUR,
+  GRASS_INTAKE_KG_DM_PER_HOUR,
+  GRASS_INTAKE_MAX_KG_DM_PER_DAY,
+  grassIntakeForGrazingHours,
   GRAZING_SYSTEMS,
   GROWTH_DURING_GRAZING_KG_DM_HA_DAY,
   type GrazingSystemKey,
   INSCHAREN_DRY_MATTER_TARGET_KG_HA,
   NNW_DAY_AND_NIGHT_HOURS,
   NNW_PLOT_AREA_HA_PER_COW,
-  NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM,
 } from "@nmi-agro/fdm-calculator/browser"
 import {
   addGrazings,
@@ -22,7 +25,7 @@ import {
   getHerdsForFarmInPeriod,
 } from "@nmi-agro/fdm-core"
 import { cn } from "cn"
-import { eachDayOfInterval, format } from "date-fns"
+import { eachDayOfInterval, format, subMilliseconds } from "date-fns"
 import { nl } from "date-fns/locale"
 import { AlertTriangle, ArrowRight, CheckCircle2, Info, Save } from "lucide-react"
 import { lazy, Suspense, useMemo, useState } from "react"
@@ -84,7 +87,8 @@ import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { formText } from "~/lib/form"
 import { formatHa } from "~/lib/format"
-import { censusDateForYear, farmTodayKey } from "~/lib/grazing-dates"
+import { censusDateForYear, farmTodayKey, toDayKey } from "~/lib/grazing-dates"
+import { daysBetween, shiftDay } from "~/lib/grazing-map"
 import { type Area, areaHa, cutEqualPlots, cutStrip, toMultiPolygon } from "~/lib/grazing-strip"
 import { grazingZoneSchema } from "~/lib/grazing-zone"
 
@@ -189,13 +193,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     // The first day a herd can graze (as fdm-core compares it, the UTC day of its start) and,
     // for an ended herd, the first day it can no longer graze: a grazing must end before the end
     // of the herd, and a grazing day is stored at midnight UTC
-    const utcDayKey = (date: Date) => date.toISOString().slice(0, 10)
-    const herdEndKey = (end: Date) => {
-      const lastDay = utcDayKey(new Date(end.getTime() - 1))
-      return new Date(Date.parse(`${lastDay}T00:00:00.000Z`) + 86_400_000)
-        .toISOString()
-        .slice(0, 10)
-    }
+    const herdEndKey = (end: Date) => shiftDay(toDayKey(subMilliseconds(end, 1)), 1)
 
     return {
       b_id_farm,
@@ -208,7 +206,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         l_herd_name: h.l_herd_name ?? "Koppel",
         l_id_category: h.l_id_category,
         count: censusMap.get(h.l_id_herd) ?? 0,
-        l_start: h.l_start ? utcDayKey(new Date(h.l_start)) : null,
+        l_start: h.l_start ? toDayKey(new Date(h.l_start)) : null,
         l_end: h.l_end ? herdEndKey(new Date(h.l_end)) : null,
       })),
       grasslandFields,
@@ -339,12 +337,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 /** A day of the plan, e.g. "3 mei". */
 const formatPlanDay = (day: string) => format(new Date(`${day}T12:00:00`), "d MMM", { locale: nl })
 
-const MS_PER_DAY = 86_400_000
-
-/** The day `days` days after a `YYYY-MM-DD` day, counted on calendar days (no time zone). */
-const shiftPlanDay = (day: string, days: number) =>
-  new Date(Date.parse(`${day}T00:00:00.000Z`) + days * MS_PER_DAY).toISOString().slice(0, 10)
-
 /** Most grazing hours of a herd on one day, as fdm-core allows them. */
 const MAX_HOURS_PER_DAY = 24
 
@@ -415,12 +407,10 @@ function GrazingPlanAssistent() {
   const [partialPercentage, setPartialPercentage] = useState<number>(50)
   const [partialMode, setPartialMode] = useState<PartialMode>("percentage")
   const [stripDirection, setStripDirection] = useState("90")
-  // Nieuw Nederlands Weiden: at least 1 grazing hour per kg DM, so the hours cap the grass intake.
+  // The grass intake per hour on pasture of the balances, so the hours cap the grass intake.
   // The intake follows the grazing hours until the user enters one.
   const [grassIntakeOverride, setGrassIntakeOverride] = useState<number | null>(null)
-  const grassIntake =
-    grassIntakeOverride ??
-    Math.min(NNW_TOTAL_ROUGHAGE_INTAKE_KG_DM, hoursPerDay / GRAZING_HOURS_PER_KG_DM_MIN)
+  const grassIntake = grassIntakeOverride ?? grassIntakeForGrazingHours(hoursPerDay)
   const [grassOffer, setGrassOffer] = useState<number>(INSCHAREN_DRY_MATTER_TARGET_KG_HA)
 
   const selectedSystem = GRAZING_SYSTEMS[systemKey]
@@ -523,7 +513,7 @@ function GrazingPlanAssistent() {
       const last = g.l_grazing_end ? g.l_grazing_end.slice(0, 10) : first
       for (let day = first < startDate ? startDate : first; day <= last && day <= endDate;) {
         bookedHours.set(day, (bookedHours.get(day) ?? 0) + (g.l_grazing_hours ?? 0))
-        day = shiftPlanDay(day, 1)
+        day = shiftDay(day, 1)
       }
     }
     // Whether the field has a grass cultivation on a day
@@ -536,7 +526,7 @@ function GrazingPlanAssistent() {
       to: string,
       hours: number,
     ): string | null => {
-      for (let day = from; day <= to; day = shiftPlanDay(day, 1)) {
+      for (let day = from; day <= to; day = shiftDay(day, 1)) {
         if (selectedHerd.l_start && day < selectedHerd.l_start) {
           return "Koppel liep toen nog niet"
         }
@@ -551,7 +541,7 @@ function GrazingPlanAssistent() {
       return null
     }
     const book = (from: string, to: string, hours: number) => {
-      for (let day = from; day <= to; day = shiftPlanDay(day, 1)) {
+      for (let day = from; day <= to; day = shiftDay(day, 1)) {
         bookedHours.set(day, (bookedHours.get(day) ?? 0) + hours)
       }
     }
@@ -585,7 +575,7 @@ function GrazingPlanAssistent() {
       }
       const hoursPerPlot = hoursPerDay / plotsPerDay
       let plotIndex = 0
-      for (let dayStr = startDate; dayStr <= endDate; dayStr = shiftPlanDay(dayStr, 1)) {
+      for (let dayStr = startDate; dayStr <= endDate; dayStr = shiftDay(dayStr, 1)) {
         // One new plot a day, or one in the morning and one in the evening, each its own grazing
         // with its share of the hours, also when both lie on the same field
         for (let k = 0; k < plotsPerDay; k++) {
@@ -621,7 +611,7 @@ function GrazingPlanAssistent() {
     // Periods of `periodDays` days up to and including the end date; the last one may be shorter
     let fieldIndex = 0
     for (let sStr = startDate; sStr <= endDate;) {
-      const periodEnd = shiftPlanDay(sStr, periodDays - 1)
+      const periodEnd = shiftDay(sStr, periodDays - 1)
       const eStr = periodEnd > endDate ? endDate : periodEnd
 
       const activeField = fieldsToUse[fieldIndex % fieldsToUse.length]
@@ -641,7 +631,7 @@ function GrazingPlanAssistent() {
         if (useStrips && stripAllocation && activeField.b_geometry) {
           const field = activeField.b_geometry as Area
           // A shorter last period gets a strip for its own number of days
-          const days = Math.round((Date.parse(eStr) - Date.parse(sStr)) / MS_PER_DAY) + 1
+          const days = daysBetween(sStr, eStr) + 1
           const targetAreaHa =
             days === periodDays
               ? stripAllocation.areaHa
@@ -692,7 +682,7 @@ function GrazingPlanAssistent() {
       }
 
       // Advance
-      sStr = shiftPlanDay(eStr, 1)
+      sStr = shiftDay(eStr, 1)
       fieldIndex++
     }
 
@@ -1219,12 +1209,19 @@ function GrazingPlanAssistent() {
                                 )}
                               </p>
                               <p className="text-muted-foreground text-xs">
-                                Grasopname: maximaal 1 kg ds per weide-uur (Nieuw Nederlands Weiden:
-                                minimaal 1 weide-uur per kg ds). Grasaanbod: 1.700 kg ds/ha bij
-                                inscharen plus {GROWTH_DURING_GRAZING_KG_DM_HA_DAY} kg ds/ha
-                                bijgroei per weidedag (Handboek Melkveehouderij). Pas de waarden aan
-                                voor je eigen bedrijf. Percelen zonder perceelsgrens krijgen het
-                                percentage.
+                                Grasopname:{" "}
+                                {GRASS_INTAKE_KG_DM_PER_FIRST_HOUR.toLocaleString("nl-NL")} kg ds
+                                per weide-uur in de eerste {GRASS_INTAKE_FIRST_HOURS} uur en{" "}
+                                {GRASS_INTAKE_KG_DM_PER_HOUR.toLocaleString("nl-NL", {
+                                  maximumFractionDigits: 2,
+                                })}{" "}
+                                kg ds per volgend uur, tot ten hoogste{" "}
+                                {GRASS_INTAKE_MAX_KG_DM_PER_DAY.toLocaleString("nl-NL")} kg ds per
+                                dag (rekenregel van de KringloopWijzer voor melkkoeien, ook gebruikt
+                                in de balansen). Grasaanbod: 1.700 kg ds/ha bij inscharen plus{" "}
+                                {GROWTH_DURING_GRAZING_KG_DM_HA_DAY} kg ds/ha bijgroei per weidedag
+                                (Handboek Melkveehouderij). Pas de waarden aan voor je eigen
+                                bedrijf. Percelen zonder perceelsgrens krijgen het percentage.
                               </p>
                             </div>
                           )}
