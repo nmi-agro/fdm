@@ -23,6 +23,7 @@ const scoreInputs = {
   a_lon: 5.2,
   b_year: 2025,
   b_soiltype_agr: "dekzand" as const,
+  b_drain: true,
   a_som_loi: 4.2,
   cultivations: [{ b_lu_brp: 266, b_lu_year: 2025 }],
   measures: [{ measure_id: "BM3", year: 2025 }],
@@ -51,6 +52,7 @@ describe("pickBln3Payload", () => {
       "b_year",
       "cultivations",
       "b_soiltype_agr",
+      "b_drain",
       "a_som_loi",
       "measures",
     ])
@@ -110,12 +112,14 @@ describe("BLN3 request bodies", () => {
     } as Response)
     await requestBln3Score(scoreInputs)
     expect(sentBody().b_year).toBe(2025)
+    expect(sentBody().b_drain).toBe(true)
     expect(Object.keys(sentBody())).toEqual([
       "a_lat",
       "a_lon",
       "b_year",
       "cultivations",
       "b_soiltype_agr",
+      "b_drain",
       "a_som_loi",
       "measures",
     ])

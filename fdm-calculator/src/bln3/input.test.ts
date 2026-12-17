@@ -1,6 +1,7 @@
 import type {
   Cultivation,
   CurrentSoilData,
+  Drainage,
   FdmType,
   FertilizerApplication,
   Field,
@@ -14,6 +15,8 @@ import {
   getCultivationsForFarm,
   getCurrentSoilData,
   getCurrentSoilDataForFarm,
+  getDrainages,
+  getDrainagesForFarm,
   getFertilizerApplications,
   getFertilizerApplicationsForFarm,
   getField,
@@ -47,6 +50,8 @@ vi.mock("@nmi-agro/fdm-core", async () => {
     getMeasuresForFarm: vi.fn(),
     getFertilizerApplications: vi.fn(),
     getFertilizerApplicationsForFarm: vi.fn(),
+    getDrainages: vi.fn(),
+    getDrainagesForFarm: vi.fn(),
   }
 })
 
@@ -66,6 +71,37 @@ const mockedGetMeasuresForFarm = vi.mocked(getMeasuresForFarm)
 const mockedGetFertilizerApplicationsForFarm = vi.mocked(getFertilizerApplicationsForFarm)
 const mockedGetCurrentSoilData = vi.mocked(getCurrentSoilData)
 const mockedGetCurrentSoilDataForFarm = vi.mocked(getCurrentSoilDataForFarm)
+const mockedGetDrainages = vi.mocked(getDrainages)
+const mockedGetDrainagesForFarm = vi.mocked(getDrainagesForFarm)
+
+/** A drainage of the test field; override the type and period per test. */
+function makeDrainage(overrides: Partial<Drainage> = {}): Drainage {
+  return {
+    b_id_drain: "drain-1",
+    b_id: "field-1",
+    b_drain_type: "conventional",
+    b_drain_depth: null,
+    b_drain_spacing: null,
+    b_drain_envelope: null,
+    b_drain_layout: null,
+    b_drain_diameter: null,
+    b_drain_slope: null,
+    b_drain_komo: null,
+    b_drain_start: null,
+    b_drain_end: null,
+    levels: [],
+    flushings: [],
+    created: new Date("2024-01-01"),
+    updated: null,
+    ...overrides,
+  }
+}
+
+/** No drainage recorded: the default for every test. */
+function mockNoDrainage() {
+  mockedGetDrainages.mockResolvedValue([])
+  mockedGetDrainagesForFarm.mockResolvedValue(new Map())
+}
 
 /** Soil analysis keys that are not soil parameters of the current soil data. */
 const NON_PARAMETER_KEYS = new Set([
@@ -215,6 +251,7 @@ describe("collectInputForBln3Score", () => {
   beforeEach(() => {
     vi.resetAllMocks()
     deriveCurrentSoilDataFromSoilAnalyses()
+    mockNoDrainage()
   })
 
   it("should return lat/lon from field centroid", async () => {
@@ -697,6 +734,52 @@ describe("collectInputForBln3Score", () => {
     expect(result).not.toHaveProperty("a_ew_bcs")
   })
 
+  describe("b_drain", () => {
+    beforeEach(() => {
+      mockedGetField.mockResolvedValue(mockField)
+      mockedGetSoilAnalyses.mockResolvedValue([])
+      mockedGetCultivations.mockResolvedValue([mockCultivation])
+      mockedGetMeasures.mockResolvedValue([])
+    })
+
+    it("should send true for a field drained in b_year", async () => {
+      // Replaced by 'none' in a later year: only the drainage of b_year counts
+      mockedGetDrainages.mockResolvedValue([
+        makeDrainage({
+          b_id_drain: "drain-2",
+          b_drain_type: "none",
+          b_drain_start: new Date("2025-01-01"),
+        }),
+        makeDrainage({ b_drain_end: new Date("2024-12-31") }),
+      ])
+
+      const result = await collectInputForBln3Score(mockFdm, principal_id, b_id, timeframe)
+
+      expect(result.b_year).toBe(2024)
+      expect(result.b_drain).toBe(true)
+      // All drainages, because b_year follows from the cultivations
+      expect(mockedGetDrainages).toHaveBeenCalledWith(mockFdm, principal_id, b_id)
+    })
+
+    it("should send false when only 'none' is recorded", async () => {
+      mockedGetDrainages.mockResolvedValue([makeDrainage({ b_drain_type: "none" })])
+
+      const result = await collectInputForBln3Score(mockFdm, principal_id, b_id, timeframe)
+
+      expect(result.b_drain).toBe(false)
+    })
+
+    it("should leave b_drain out when nothing is recorded for b_year", async () => {
+      mockedGetDrainages.mockResolvedValue([
+        makeDrainage({ b_drain_start: new Date("2025-04-01") }),
+      ])
+
+      const result = await collectInputForBln3Score(mockFdm, principal_id, b_id, timeframe)
+
+      expect(result).not.toHaveProperty("b_drain")
+    })
+  })
+
   it("should mark isExcluded and b_bufferstrip when field is a buffer strip", async () => {
     mockedGetField.mockResolvedValue({ ...mockField, b_bufferstrip: true })
     mockedGetSoilAnalyses.mockResolvedValue([])
@@ -833,6 +916,7 @@ describe("collectInputForBln3MeasureApplicability", () => {
   beforeEach(() => {
     vi.resetAllMocks()
     deriveCurrentSoilDataFromSoilAnalyses()
+    mockNoDrainage()
   })
 
   it("should collect applicability inputs including b_year and excluding measures", async () => {
@@ -944,6 +1028,83 @@ describe("collectInputForBln3MeasureApplicability", () => {
     expect(result.b_year).toBe(2026)
     expect(result).not.toHaveProperty("cultivations")
     expect(result).not.toHaveProperty("measures")
+  })
+
+  describe("b_drain", () => {
+    beforeEach(() => {
+      mockedGetField.mockResolvedValue(mockField)
+      mockedGetSoilAnalyses.mockResolvedValue([])
+      mockedGetCultivations.mockResolvedValue([])
+      mockedGetFertilizerApplications.mockResolvedValue([])
+    })
+
+    it("should send true for a drained field", async () => {
+      mockedGetDrainages.mockResolvedValue([makeDrainage({ b_drain_type: "mole" })])
+
+      const result = await collectInputForBln3MeasureApplicability(
+        mockFdm,
+        principal_id,
+        b_id,
+        2026,
+      )
+
+      expect(result.b_drain).toBe(true)
+      // The drainage of b_year is read
+      expect(mockedGetDrainages).toHaveBeenCalledWith(mockFdm, principal_id, b_id, {
+        start: new Date("2025-12-31T23:00:00.000Z"),
+        end: new Date("2026-12-31T22:59:59.999Z"),
+      })
+    })
+
+    it("should send true when the field was drained during part of the year", async () => {
+      mockedGetDrainages.mockResolvedValue([
+        makeDrainage({
+          b_drain_type: "none",
+          b_drain_end: new Date("2026-03-31"),
+        }),
+        makeDrainage({
+          b_id_drain: "drain-2",
+          b_drain_type: "controlled",
+          b_drain_start: new Date("2026-04-01"),
+        }),
+      ])
+
+      const result = await collectInputForBln3MeasureApplicability(
+        mockFdm,
+        principal_id,
+        b_id,
+        2026,
+      )
+
+      expect(result.b_drain).toBe(true)
+    })
+
+    it("should send false when only 'none' is recorded", async () => {
+      mockedGetDrainages.mockResolvedValue([makeDrainage({ b_drain_type: "none" })])
+
+      const result = await collectInputForBln3MeasureApplicability(
+        mockFdm,
+        principal_id,
+        b_id,
+        2026,
+      )
+
+      expect(result.b_drain).toBe(false)
+    })
+
+    it("should leave b_drain out when nothing is recorded for the year", async () => {
+      // A drainage that ended before the year does not count
+      mockedGetDrainages.mockResolvedValue([makeDrainage({ b_drain_end: new Date("2025-06-30") })])
+
+      const result = await collectInputForBln3MeasureApplicability(
+        mockFdm,
+        principal_id,
+        b_id,
+        2026,
+      )
+
+      expect(result).not.toHaveProperty("b_drain")
+    })
   })
 
   it("should wrap errors from fdm-core with a descriptive message", async () => {
@@ -1097,6 +1258,7 @@ describe("farm collectors give the same inputs as the field collectors", () => {
     cultivations: Cultivation[]
     measures: Measure[]
     fertilizerApplications: FertilizerApplication[]
+    drainages?: Drainage[]
     timeframe?: Timeframe
   }
 
@@ -1137,6 +1299,7 @@ describe("farm collectors give the same inputs as the field collectors", () => {
       cultivations: [mockCultivation, grass],
       measures: [mockMeasure, { ...mockMeasure, m_id: "other_X1", b_id_measure: "meas-2" }],
       fertilizerApplications: [application, { ...application, p_app_id: "app-2" }],
+      drainages: [makeDrainage({ b_drain_type: "controlled" })],
       timeframe,
     },
     {
@@ -1204,6 +1367,7 @@ describe("farm collectors give the same inputs as the field collectors", () => {
   beforeEach(() => {
     vi.resetAllMocks()
     deriveCurrentSoilDataFromSoilAnalyses()
+    mockNoDrainage()
   })
 
   function mockFieldGetters(scenario: Scenario) {
@@ -1212,6 +1376,7 @@ describe("farm collectors give the same inputs as the field collectors", () => {
     mockedGetCultivations.mockResolvedValue(scenario.cultivations)
     mockedGetMeasures.mockResolvedValue(scenario.measures)
     mockedGetFertilizerApplications.mockResolvedValue(scenario.fertilizerApplications)
+    mockedGetDrainages.mockResolvedValue(scenario.drainages ?? [])
   }
 
   function mockFarmGetters(scenario: Scenario) {
@@ -1233,6 +1398,13 @@ describe("farm collectors give the same inputs as the field collectors", () => {
     mockedGetMeasuresForFarm.mockResolvedValue(new Map([[b_id, scenario.measures]]))
     mockedGetFertilizerApplicationsForFarm.mockResolvedValue(
       new Map([[b_id, scenario.fertilizerApplications]]),
+    )
+    mockedGetDrainagesForFarm.mockResolvedValue(
+      new Map([
+        [b_id, scenario.drainages ?? []],
+        // The other field is not drained, which must not leak into the scenario field
+        [otherField.b_id, [makeDrainage({ b_id: otherField.b_id, b_drain_type: "none" })]],
+      ]),
     )
   }
 

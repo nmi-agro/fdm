@@ -229,7 +229,10 @@ export function registerMeasureRoutes(
       ...params,
       ...body,
     })
-    c.header("Location", `${new URL(c.req.url).origin}/measures/${measure.b_id_measure}`)
+    // Keep the base path the API is mounted under
+    const createdUrl = new URL(c.req.url)
+    const basePath = createdUrl.pathname.replace(/\/+fields\/.*$/, "")
+    c.header("Location", `${createdUrl.origin}${basePath}/measures/${measure.b_id_measure}`)
     return c.json(measure, 201)
   }
 

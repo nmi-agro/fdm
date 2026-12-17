@@ -6,6 +6,7 @@ import {
   getCultivationsForFarm,
   getCultivationsFromCatalogue,
   getCurrentSoilDataForFarm,
+  getDrainagesForFarm,
   getFarms,
   getFertilizerApplicationsForFarm,
   getFertilizers,
@@ -14,6 +15,7 @@ import {
   updateField,
 } from "@nmi-agro/fdm-core"
 import { getLastCultivationAvailabilityYear } from "@nmi-agro/fdm-data"
+import { format } from "date-fns"
 import { useEffect, useMemo } from "react"
 import {
   type ActionFunctionArgs,
@@ -28,6 +30,7 @@ import {
 import { dataWithSuccess } from "remix-toast"
 import type { CultivationSuggestion } from "~/lib/cultivation-suggestion.server"
 import type { HelpHandle } from "~/lib/manual/help-targets"
+import { optionLabel } from "~/components/blocks/drainage/format"
 import { AddFieldsButtons } from "~/components/blocks/farm-dashboard/add-fields-menu"
 import { FarmContent } from "~/components/blocks/farm/farm-content"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
@@ -42,9 +45,10 @@ import { getSession } from "~/lib/auth.server"
 import { isBcsAnalysis } from "~/lib/bcs"
 import { bcsRawInputsFromData, deriveBcsContextFromRawInputs } from "~/lib/bcs-derived.server"
 import { computeBcs } from "~/lib/bcs.server"
-import { getTimeframe } from "~/lib/calendar"
+import { getContextualDate, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { isCultivationUnavailableInPeriod } from "~/lib/cultivation-availability"
+import { getDrainageOptions } from "~/lib/drainage-options.server"
 import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
@@ -154,6 +158,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       fertilizerApplicationsForFarm,
       currentSoilDataForFarm,
       soilAnalysesForFarm,
+      drainagesForFarm,
       farmWritePermission,
     ] = await Promise.all([
       getFields(fdm, session.principal_id, b_id_farm, timeframe),
@@ -167,10 +172,13 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
         start: undefined,
         end: timeframe?.end,
       }),
+      getDrainagesForFarm(fdm, session.principal_id, b_id_farm, timeframe),
       // A field inherits its permissions from its farm, so this also answers the write
       // permission of each field
       checkPermission(fdm, "farm", "write", b_id_farm, session.principal_id, url.pathname, false),
     ])
+
+    const drainageOptions = getDrainageOptions()
 
     const fieldOptions = fields.map((field) => {
       if (!field?.b_id || !field?.b_name) {
@@ -300,6 +308,11 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
         b_soiltype_agr: b_soiltype_agr,
         b_area: Math.round((field.b_area ?? 0) * 10) / 10,
         b_bufferstrip: field.b_bufferstrip,
+        // The newest drainage in the period
+        drainage: optionLabel(
+          drainageOptions.types,
+          drainagesForFarm.get(field.b_id)?.[0]?.b_drain_type ?? null,
+        ),
         has_write_permission: farmWritePermission,
         bcs,
         missingMainCultivation: !getMainCultivation(cultivations, calendar),
@@ -323,6 +336,11 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       userName: session.userName,
       farmWritePermission: farmWritePermission,
       isRvoConfigured: getRvoCredentials() !== undefined,
+      // For adding a drainage to the selected fields
+      drainage: {
+        options: drainageOptions,
+        defaultDate: format(getContextualDate(calendar, 1, 1), "yyyy-MM-dd"),
+      },
     }
   } catch (error) {
     throw handleLoaderError(error)
@@ -439,6 +457,7 @@ export default function FarmFieldIndex() {
                   data={filteredFields as FieldExtended[]}
                   canAddItem={loaderData.farmWritePermission}
                   isRvoConfigured={loaderData.isRvoConfigured}
+                  drainage={loaderData.drainage}
                 />
               </div>
             </FarmContent>
