@@ -577,6 +577,8 @@ describe("runImportSteps", () => {
       farm(),
       step("enableAnimalCategoryCatalogue", null),
       field(),
+      // A field is grazed only on days with grassland: permanent grassland through both grazings
+      cultivation(),
       step("addHerd", {
         l_id_herd_source: "herd1",
         b_id_farm_source: "farm1",
@@ -611,7 +613,7 @@ describe("runImportSteps", () => {
     ])
 
     expect(result.results.every((r) => r.outcome === "imported")).toBe(true)
-    expect(result.results[4].resource_id).toBeUndefined()
+    expect(result.results[5].resource_id).toBeUndefined()
     const herds = await getHerdsForFarm(fdm, principal_id, result.b_id_farms[0])
     expect(herds).toHaveLength(1)
     expect(herds[0]).toMatchObject({ l_herd_name: "Koeien", l_id_category: "rvo_100" })
