@@ -166,7 +166,7 @@ export const captures = {
     ready: { text: "Demo Gebruiker" },
   },
   bedrijfsinstellingen: {
-    route: "/farm/{farm}/settings",
+    route: "/farm/{farm}/settings/properties",
     ready: { text: "Bedrijfsnaam" },
   },
   "percelen-lijst": {

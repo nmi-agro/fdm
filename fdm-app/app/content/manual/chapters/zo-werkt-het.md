@@ -3,7 +3,7 @@ title: Zo werkt {{appName}}
 description: Wat {{appName}} doet, voor wie het is en hoe je je weg vindt via de kalender, de zijbalk en het bedrijfsdashboard.
 section: Aan de slag
 order: 1
-updated: 2026-12-01
+updated: 2026-12-17
 routes:
   - farm.tsx
   - farm.$b_id_farm.tsx
@@ -11,6 +11,9 @@ routes:
 watch:
   - fdm-app/app/components/blocks/sidebar/**
   - fdm-app/app/components/blocks/farm/**
+  - fdm-app/app/components/blocks/farm-dashboard/**
+  - fdm-app/app/lib/farm-attention.ts
+  - fdm-app/app/lib/farm-dashboard.server.ts
 keywords:
   - bedrijfsregistratie
   - stikstofbalans
@@ -61,13 +64,13 @@ Handig om te weten: het jaar staat ook in het webadres. Stuur je een link naar e
 
 ### De zijbalk {#zijbalk}
 
-| Groep       | Wat je er vindt                                                                                                                                                                                                                                  |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Bedrijf     | **Mijn bedrijven**, **Kalender**, **Percelen**, **Bouwplan**, **Tijdlijn**, **Maatregelen**, **Meststoffen**, **Melkvee** (met **Beweidingskalender**, **Beweidingsplanner**, **Weidegang** en **Vee**) en de perceelkiezer **Kies een perceel** |
-| Apps        | **Atlas**, **Balans** (Stikstof, Organische stof en Fosfaat), **Bemestingsadvies**, **Gebruiksruimte** en **Indicatoren**                                                                                                                        |
-| Labs        | **Mineralisatie** en **Gerrit**: nieuwe, experimentele functies                                                                                                                                                                                  |
-| Organisatie | **Mijn organisaties** en, als je een organisatie kiest, de overzichten over meerdere bedrijven                                                                                                                                                   |
-| Onderaan    | **Handleiding**, **Ondersteuning**, de melding **Wat is er nieuw?** en het menu onder je naam (Account, Cookies, Organisaties, Uitloggen)                                                                                                        |
+| Groep       | Wat je er vindt                                                                                                                                                                                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Bedrijf     | **Mijn bedrijven**, **Kalender**, **Percelen**, **Bouwplan**, **Tijdlijn**, **Maatregelen**, **Meststoffen**, **Instellingen**, **Melkvee** (met **Beweidingskalender**, **Beweidingsplanner**, **Weidegang** en **Vee**) en de perceelkiezer **Kies een perceel** |
+| Apps        | **Atlas**, **Balans** (Stikstof, Organische stof en Fosfaat), **Bemestingsadvies**, **Gebruiksruimte** en **Indicatoren**                                                                                                                                          |
+| Labs        | **Mineralisatie** en **Gerrit**: nieuwe, experimentele functies                                                                                                                                                                                                    |
+| Organisatie | **Mijn organisaties** en, als je een organisatie kiest, de overzichten over meerdere bedrijven                                                                                                                                                                     |
+| Onderaan    | **Handleiding**, **Ondersteuning**, de melding **Wat is er nieuw?** en het menu onder je naam (Account, Cookies, Organisaties, Uitloggen)                                                                                                                          |
 
 **Melkvee** verschijnt zodra je een bedrijf hebt gekozen dat een koppel heeft of heeft gehad. Heeft het bedrijf nog nooit een koppel gehad, dan staat er **Melkvee toevoegen**, als je het bedrijf mag aanpassen.
 
@@ -79,13 +82,17 @@ Op veel pagina's staat rechtsboven een vraagteken. Daarmee open je het deel van 
 
 ### Het bedrijfsdashboard {#bedrijfsdashboard}
 
-Klik je op een bedrijf, dan kom je op het dashboard. Dit is je startpunt:
+Klik je op een bedrijf, dan kom je op het dashboard. Het laat zien hoe het bedrijf er in het gekozen jaar voor staat en wat er nog moet gebeuren:
 
-- Onder **Overzichten** staan Percelen, Bouwplan en de Beweidingskalender (als je [melkvee](/manual/veestapel) hebt).
-- Onder **Apps** staan kaarten naar Atlas, Stikstofbalans, OS Balans, Fosfaatbalans, Bemestingsadvies, Gebruiksruimte en Bemestingsplan.
-- Onder **Acties** vind je de dingen die je vaak doet als je gegevens wilt toevoegen, zoals **Nieuwe percelen**, **Ophalen bij RVO**, **RVO Shapefile uploaden**, **Upload bodemanalyses** en, met melkvee, **Beweiding vandaag**.
+- Bovenaan staan de naam, je rol, het aantal percelen en de oppervlakte, en de kenmerken die de normen bepalen, zoals biologisch en beweiding. Rechts kies je het jaar en open je **Toegang** en **Instellingen**.
+- **Dit vraagt aandacht** zet op een rij wat je nog moet doen, het dringendste eerst: percelen zonder hoofdteelt, een uitvraag die op je wacht, een gewas zonder oogst, percelen zonder gemeten bodemanalyse of, met melkvee, de beweiding van vandaag. Elke regel heeft één knop die je naar de plek brengt waar je het oplost. Mag je het bedrijf alleen bekijken, dan brengt de knop je naar het overzicht. Een regel ter info kun je met het kruisje verbergen voor dat jaar; dat onthoudt alleen je eigen browser. Is er niets te doen, dan staat er "Alles is bijgewerkt".
+- De **Bedrijfskaart** toont de percelen in de kleur van hun hoofdteelt, met per gewas de oppervlakte. Percelen zonder hoofdteelt hebben een gestippelde rand. Klik op een perceel om het te openen, of op **Open in Atlas** voor de volledige kaart.
+- **Gegevens** telt wat er dit jaar is vastgelegd: percelen, bodemanalyses, bemestingen en oogsten, met een link naar het overzicht en een knop om iets toe te voegen. Met **Percelen toevoegen** kies je percelen op de kaart, haal je ze op bij RVO of upload je een shapefile.
+- **Weidegang** verschijnt als het bedrijf [melkvee](/manual/veestapel) heeft: de voortgang naar Weidemelk met de geplande dagen, de weidedagen en het gemiddelde aantal uren. In het weideseizoen van het huidige jaar zie je ook de beweiding van de afgelopen en de komende week, en de knop **Beweiding vandaag**.
 
-![Het bedrijfsdashboard van een demobedrijf, met de apps en de acties](screenshot:bedrijf-dashboard)
+Is het bedrijf nieuw, dan staat bovenaan **Aan de slag met dit bedrijf**: de stappen die nodig zijn voor de berekeningen, van percelen tot bemesting. Een stap die klaar is, wordt afgevinkt.
+
+![Het bedrijfsdashboard van een demobedrijf, met de punten die aandacht vragen en de bedrijfskaart](screenshot:bedrijf-dashboard)
 
 Op een laptop of grotere monitor werkt {{appName}} het prettigst. Op je telefoon kun je ook veel, maar sommige onderdelen, zoals de kaarten en de tijdlijn, zijn daar beperkter.
 

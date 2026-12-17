@@ -3,7 +3,7 @@ title: Rapporten
 description: Maak een rapport van je bedrijf per teeltjaar, zoals het bemestingsplan, als PDF en JSON, en dien het in bij een uitvraag zonder toegang te geven.
 section: Resultaten
 order: 5
-updated: 2026-12-08
+updated: 2026-12-17
 aliases:
   - bemestingsplan
 inApp:
@@ -49,7 +49,7 @@ Rollen beheer je bij [Toegang](/manual/samenwerken#toegang); rapporten dien je i
 
 ## Een rapport maken {#maken}
 
-1. Kies in de zijbalk **Rapporten**, of klik op het bedrijfsdashboard op **Rapporten**.
+1. Kies in de zijbalk **Rapporten**.
 2. Kies het soort rapport en het teeltjaar, en klik op **Genereren**.
 3. Klik op de naam van het rapport om het te bekijken. Op een smal scherm gebruik je het oogpictogram (**Bekijken**). Met het downloadpictogram (**Downloaden**) download je de PDF of de **Gegevens als JSON**.
 
@@ -82,7 +82,7 @@ De naam van het bedrijf is geen link: je organisatie heeft alleen het rapport, n
 
 ## Uitvragen {#uitvragen}
 
-Met een uitvraag vraagt een organisatie bedrijven om een rapport, bijvoorbeeld het bemestingsplan van 2026 voor een project in een waterwingebied. Hoort je bedrijf bij de doelgroep, dan staat de uitvraag onder **Uitvragen** op de pagina Rapporten van je bedrijf. Je kunt ook een uitnodigingslink van de organisatie krijgen. Een uitvraag die niet bij je bedrijf past, zie je niet. Staan er nieuwe uitvragen voor je klaar, dan staat bij **Rapporten** in de zijbalk en op het bedrijfsdashboard hoeveel.
+Met een uitvraag vraagt een organisatie bedrijven om een rapport, bijvoorbeeld het bemestingsplan van 2026 voor een project in een waterwingebied. Hoort je bedrijf bij de doelgroep, dan staat de uitvraag onder **Uitvragen** op de pagina Rapporten van je bedrijf. Je kunt ook een uitnodigingslink van de organisatie krijgen. Een uitvraag die niet bij je bedrijf past, zie je niet. Staan er nieuwe uitvragen voor je klaar, dan staat bij **Rapporten** in de zijbalk hoeveel, en op het bedrijfsdashboard onder **Dit vraagt aandacht**.
 
 Open de uitvraag om te zien wie het vraagt, waarvoor, welk rapport en welke gegevens daarin staan, over welke percelen, voor welke jaren, en tot wanneer de organisatie de rapporten mag openen. Heeft de organisatie een logo, dan staat dat voor de naam; een zwart vinkje achter de naam betekent dat de organisatie geverifieerd is.
 

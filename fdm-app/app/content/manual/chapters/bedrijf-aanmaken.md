@@ -3,7 +3,7 @@ title: Een bedrijf aanmaken
 description: Zet stap voor stap een bedrijf op, haal je percelen op via RVO en eHerkenning, een shapefile of de kaart, en upload je bodemanalyses.
 section: Aan de slag
 order: 3
-updated: 2026-12-01
+updated: 2026-12-17
 inApp:
   - Mijn bedrijven
   - Nieuw bedrijf
@@ -18,6 +18,8 @@ watch:
   - fdm-app/app/components/blocks/rvo/**
   - fdm-app/app/components/blocks/fields-new/**
   - fdm-app/app/components/blocks/mijnpercelen/**
+  - fdm-app/app/components/blocks/farm-settings/**
+  - fdm-app/app/components/blocks/farm-dashboard/add-fields-menu.tsx
   - fdm-core/src/field.ts
 keywords:
   - bedrijf aanmaken
@@ -151,12 +153,13 @@ Wil je een adviseur of collega laten meekijken? Nodig ze hier alvast uit (zie [S
 
 ## Later percelen toevoegen {#percelen-toevoegen}
 
-Komt er een perceel bij, of heb je je registratie bij RVO aangepast? Op het bedrijfsdashboard vind je onder **Acties**:
+Komt er een perceel bij, of heb je je registratie bij RVO aangepast? Klik op het bedrijfsdashboard bij **Gegevens**, of boven de lijst met percelen, op **Percelen toevoegen** en kies:
 
+- **Kiezen op de kaart**: percelen aanklikken op de kaart.
 - **Ophalen bij RVO**: percelen opnieuw ophalen met eHerkenning.
 - **RVO Shapefile uploaden**: een nieuwe shapefile uploaden.
-- **Nieuwe percelen**: percelen aanklikken op de kaart.
-- **Upload bodemanalyses**: labrapporten voor meerdere percelen tegelijk uploaden.
+
+Labrapporten voor meerdere percelen tegelijk upload je bij **Bodemanalyses** in de strook **Gegevens** op het dashboard, met **Uploaden** (zie [Bodem](/manual/bodem)).
 
 Bij RVO en de shapefile vergelijkt {{appName}} wat er al in de app staat met wat RVO heeft, met dezelfde [statussen](#vergelijking). Klik daarna op **Wijzigingen toepassen** en bevestig met **Bevestigen**. Verwijder je percelen, dan heet die knop **Bevestigen en verwijderen**.
 
@@ -164,7 +167,9 @@ Bij RVO en de shapefile vergelijkt {{appName}} wat er al in de app staat met wat
 
 ## Bedrijfsinstellingen {#bedrijfsinstellingen}
 
-Via **Instellingen** op de bedrijfspagina pas je de bedrijfsgegevens aan. Eigenaren en adviseurs kunnen hier wijzigen; onderzoekers kunnen alleen kijken.
+Via **Instellingen** in de zijbalk of op het bedrijfsdashboard pas je de bedrijfsgegevens aan. Eigenaren en adviseurs kunnen hier wijzigen; onderzoekers kunnen alleen kijken.
+
+Je begint op het **Overzicht**. Daar zie je per onderdeel wat er nu is ingesteld, zoals het KvK-nummer, of het bedrijf biologisch is, of je dit jaar weidt en wie er toegang heeft. Klik op een regel om het te wijzigen, of gebruik de tabbladen:
 
 | Tabblad             | Wat stel je in?                                                                                                                                           |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |

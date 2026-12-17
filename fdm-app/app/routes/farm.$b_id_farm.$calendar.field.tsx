@@ -14,14 +14,12 @@ import {
   updateField,
 } from "@nmi-agro/fdm-core"
 import { getLastCultivationAvailabilityYear } from "@nmi-agro/fdm-data"
-import { cn } from "cn"
 import { useEffect, useMemo } from "react"
 import {
   type ActionFunctionArgs,
   data,
   type LoaderFunctionArgs,
   type MetaFunction,
-  NavLink,
   Outlet,
   redirect,
   useFetcher,
@@ -30,6 +28,7 @@ import {
 import { dataWithSuccess } from "remix-toast"
 import type { CultivationSuggestion } from "~/lib/cultivation-suggestion.server"
 import type { HelpHandle } from "~/lib/manual/help-targets"
+import { AddFieldsButtons } from "~/components/blocks/farm-dashboard/add-fields-menu"
 import { FarmContent } from "~/components/blocks/farm/farm-content"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { buildColumns, type FieldExtended } from "~/components/blocks/fields/columns"
@@ -38,7 +37,7 @@ import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
 import { PageContainer } from "~/components/custom/page-container"
 import { BreadcrumbItem, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
-import { buttonVariants } from "~/components/ui/button"
+import { getRvoCredentials } from "~/integrations/rvo.server"
 import { getSession } from "~/lib/auth.server"
 import { isBcsAnalysis } from "~/lib/bcs"
 import { bcsRawInputsFromData, deriveBcsContextFromRawInputs } from "~/lib/bcs-derived.server"
@@ -103,6 +102,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
           loadCultivationSuggestions: false,
           userName: "",
           farmWritePermission: false,
+          isRvoConfigured: false,
         }
       }
     }
@@ -322,6 +322,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       loadCultivationSuggestions,
       userName: session.userName,
       farmWritePermission: farmWritePermission,
+      isRvoConfigured: getRvoCredentials() !== undefined,
     }
   } catch (error) {
     throw handleLoaderError(error)
@@ -406,23 +407,22 @@ export default function FarmFieldIndex() {
               title={`Percelen van ${currentFarmName}`}
               description="Dit bedrijf heeft nog geen percelen"
             />
-            <div className="mx-auto flex h-full w-full flex-col items-center justify-center space-y-6 sm:w-[350px]">
-              <div className="flex flex-col space-y-2 text-center">
-                <h1 className="text-2xl font-semibold tracking-tight">
-                  Het lijkt erop dat je nog geen perceel hebt :(
-                </h1>
+            <FarmContent>
+              <div className="max-w-3xl space-y-4 pb-10">
+                <p className="text-muted-foreground text-sm">
+                  {loaderData.farmWritePermission
+                    ? "Voeg de percelen van dit bedrijf toe op een van deze manieren."
+                    : "Alleen gebruikers met schrijfrechten kunnen percelen toevoegen."}
+                </p>
+                {loaderData.farmWritePermission && loaderData.calendar && (
+                  <AddFieldsButtons
+                    b_id_farm={loaderData.b_id_farm}
+                    calendar={loaderData.calendar}
+                    isRvoConfigured={loaderData.isRvoConfigured}
+                  />
+                )}
               </div>
-              <div className="relative flex flex-col items-center">
-                <NavLink
-                  to="./new"
-                  className={cn(buttonVariants(), !loaderData.farmWritePermission && "invisible")}
-                >
-                  Maak een perceel
-                </NavLink>
-              </div>
-              {/* <p className="px-8 text-center text-sm text-muted-foreground">
-                            </p> */}
-            </div>
+            </FarmContent>
           </>
         ) : (
           <>
@@ -438,6 +438,7 @@ export default function FarmFieldIndex() {
                   columns={columns}
                   data={filteredFields as FieldExtended[]}
                   canAddItem={loaderData.farmWritePermission}
+                  isRvoConfigured={loaderData.isRvoConfigured}
                 />
               </div>
             </FarmContent>

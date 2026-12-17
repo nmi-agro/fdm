@@ -7,6 +7,7 @@ import { NavLink, useParams } from "react-router"
 import { useFieldFilterStore } from "@/app/store/field-filter"
 import { useFieldSelectionStore } from "@/app/store/field-selection"
 import { dataTableRowCN, dataTableStickyCellCN } from "~/components/blocks/data-table/row"
+import { AddFieldsMenu } from "~/components/blocks/farm-dashboard/add-fields-menu"
 import { FieldFilterToggle } from "~/components/custom/field-filter-toggle"
 import { Button } from "~/components/ui/button"
 import {
@@ -34,12 +35,15 @@ interface DataTableProps<TData extends FieldExtended> {
   columns: ReturnType<typeof buildColumns>
   data: TData[]
   canAddItem: boolean
+  /** Whether this deployment can fetch fields from RVO, for the "Percelen toevoegen" menu. */
+  isRvoConfigured: boolean
 }
 
 export function DataTable<TData extends FieldExtended>({
   columns,
   data,
   canAddItem,
+  isRvoConfigured,
 }: DataTableProps<TData>) {
   const isMobile = useIsMobile()
   const [columnVisibility, setColumnVisibility] = useKeyedState<boolean, Record<string, boolean>>(
@@ -247,23 +251,13 @@ export function DataTable<TData extends FieldExtended>({
             </Tooltip>
           </TooltipProvider>
 
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <NavLink to={"./new"} className={cn(!canAddItem ? "hidden" : "")}>
-                    <Button>
-                      <Plus className="mr-2 h-4 w-4" />
-                      Nieuw perceel
-                    </Button>
-                  </NavLink>
-                }
-              />
-              <TooltipContent>
-                <p>Voeg een nieuw perceel toe</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          {canAddItem && b_id_farm && calendar && (
+            <AddFieldsMenu
+              b_id_farm={b_id_farm}
+              calendar={calendar}
+              isRvoConfigured={isRvoConfigured}
+            />
+          )}
         </div>
       </div>
       <div

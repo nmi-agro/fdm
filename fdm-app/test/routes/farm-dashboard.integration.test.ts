@@ -1,17 +1,23 @@
 /**
- * The farm dashboard (`farm.$b_id_farm._index`) looks up the BRP-based cultivation suggestions
- * of the fields without a main cultivation for the whole farm at once, and does not wait for
- * them: the loader returns a promise. The results per field must be the same as those of the
- * per-field lookup, and accepting the suggestions adds them as before.
+ * The farm dashboard (`farm.$b_id_farm._index`) reads only the database, so the sidebar can
+ * prefetch it: the BRP-based cultivation suggestions load afterwards from the
+ * `cultivation-suggestions` resource route (tested on its own). Accepting the suggestions from
+ * the dashboard adds them as before.
  *
  * The NMI API is replaced by a stub that answers per location. Every run uses new locations, so
  * the estimates are never cached yet and the requests can be counted. The API key is set in the
  * server config with `withNmiApiKey` and `setNmiApiKey`.
  */
-import { addField, getCultivationsForFarm, getFields } from "@nmi-agro/fdm-core"
+import {
+  acceptInvitation,
+  addField,
+  getCultivationsForFarm,
+  getFields,
+  grantRoleToFarm,
+  listPendingInvitationsForPrincipal,
+} from "@nmi-agro/fdm-core"
+import { sql } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
-import type { CultivationSuggestionResult } from "~/lib/cultivation-suggestion.server"
-import { getCultivationSuggestionResult } from "~/lib/cultivation-suggestion.server"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
 import { action, loader } from "~/routes/farm.$b_id_farm._index"
@@ -176,71 +182,35 @@ function dashboardArgs() {
 }
 
 type DashboardData = {
-  fieldsMissingCultivation: number
-  fieldsMissingCultivationDetails: Promise<
-    { b_id: string; b_name: string; result: CultivationSuggestionResult }[]
-  >
+  canWrite: boolean
+  farm: { roleLabel: string | null }
+  fields: { count: number; missingMainCultivation: { b_id: string; b_name: string }[] }
+  map: { geojson: { features: { properties: { b_id: string; hasMainCultivation: boolean } }[] } }
 }
 
 describe("farm dashboard", () => {
-  it("renders without waiting for the suggestions, which match the per-field lookup", async () => {
-    let release!: () => void
-    gate = new Promise((resolve) => {
-      release = resolve
-    })
+  it("reads only the database: no request to the NMI API", async () => {
     signInAs(owner.user)
-
-    // The loader returns while the NMI API has not answered yet
     const { status, data } = await runRoute(() => loader(dashboardArgs()))
     expect(status).toBe(200)
-    const result = data as DashboardData
-    expect(result.fieldsMissingCultivation).toBe(2)
-    const pending = Symbol("pending")
-    expect(
-      await Promise.race([
-        result.fieldsMissingCultivationDetails,
-        new Promise((resolve) => setTimeout(() => resolve(pending), 50)),
-      ]),
-    ).toBe(pending)
-
-    release()
-    const details = await result.fieldsMissingCultivationDetails
-    // One request per field, as before
-    expect(estimatesRequests).toBe(2)
-
-    expect(details.map((field) => field.b_id).sort()).toEqual([grassField, noCropField].sort())
-    const byField = new Map(details.map((field) => [field.b_id, field]))
-    expect(byField.get(grassField)?.b_name).toBe("Grasland zonder gewas")
-    expect(byField.get(grassField)?.result).toMatchObject({
-      status: "suggested",
-      suggestion: { b_lu_catalogue: "nl_265" },
-    })
-    expect(byField.get(noCropField)?.result).toEqual({ status: "no_estimate" })
-
-    for (const b_id of [grassField, noCropField]) {
-      expect(byField.get(b_id)?.result).toEqual(
-        await getCultivationSuggestionResult(
-          fdm,
-          owner.user.id,
-          owner.ids.farm,
-          b_id,
-          owner.ids.year,
-          "test-key",
-        ),
-      )
-    }
-  })
-
-  it("has no suggestions without an NMI API key", async () => {
-    setNmiApiKey(undefined)
-    signInAs(owner.user)
-    const { data } = await runRoute(() => loader(dashboardArgs()))
-    const details = await (data as DashboardData).fieldsMissingCultivationDetails
-    expect(details.map((field) => field.result.status)).toEqual([
-      "not_configured",
-      "not_configured",
-    ])
     expect(estimatesRequests).toBe(0)
+
+    const result = data as DashboardData
+    expect(result.fields.missingMainCultivation).toEqual(
+      expect.arrayContaining([
+        { b_id: grassField, b_name: "Grasland zonder gewas" },
+        { b_id: noCropField, b_name: "Perceel zonder BRP-gewas" },
+      ]),
+    )
+    // The map marks the fields without a main cultivation
+    const onMap = new Map(
+      result.map.geojson.features.map((feature) => [
+        feature.properties.b_id,
+        feature.properties.hasMainCultivation,
+      ]),
+    )
+    expect(onMap.get(grassField)).toBe(false)
+    expect(onMap.get(noCropField)).toBe(false)
   })
 
   it("returns the farm, its fields and the write permission of the owner", async () => {
@@ -249,12 +219,29 @@ describe("farm dashboard", () => {
     expect(status).toBe(200)
     expect(data).toMatchObject({
       b_id_farm: owner.ids.farm,
-      roles: ["owner"],
-      farmWritePermission: true,
-      farmOptions: expect.arrayContaining([
-        expect.objectContaining({ b_id_farm: owner.ids.farm }),
-      ]),
+      canWrite: true,
+      farm: { roleLabel: "Eigenaar" },
+      farmOptions: expect.arrayContaining([expect.objectContaining({ b_id_farm: owner.ids.farm })]),
     })
+  })
+
+  it("offers no changes to a user who may only read the farm", async () => {
+    const researcher = await seedUserWithFarm("dashboardresearcher")
+    // Only a verified address can accept an invitation
+    await fdm.execute(
+      sql`update "fdm-authn"."user" set email_verified = true where id = ${researcher.user.id}`,
+    )
+    await grantRoleToFarm(fdm, owner.user.id, researcher.user.email, owner.ids.farm, "researcher")
+    const invitation = (await listPendingInvitationsForPrincipal(fdm, researcher.user.id)).find(
+      (candidate) => candidate.resource_id === owner.ids.farm,
+    )
+    if (!invitation) throw new Error("The researcher has no invitation for the farm")
+    await acceptInvitation(fdm, invitation.invitation_id, researcher.user.id)
+
+    signInAs(researcher.user)
+    const { status, data } = await runRoute(() => loader(dashboardArgs()))
+    expect(status).toBe(200)
+    expect(data).toMatchObject({ canWrite: false, farm: { roleLabel: "Onderzoeker" } })
   })
 
   it("refuses another user's farm", async () => {

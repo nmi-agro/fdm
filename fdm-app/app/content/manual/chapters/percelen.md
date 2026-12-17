@@ -3,7 +3,7 @@ title: Percelen beheren
 description: Open een perceel, voeg gewassen en oogsten toe, pas de perceelgegevens aan of verwijder een perceel dat je niet meer gebruikt.
 section: Gegevens vastleggen
 order: 1
-updated: 2026-12-01
+updated: 2026-12-17
 inApp:
   - Percelen
 routes:
@@ -36,6 +36,8 @@ Elk perceel heeft een eigen pagina met alles wat erbij hoort: gewassen, oogsten,
 ## Een perceel openen {#perceel-openen}
 
 Ga naar **Percelen** in de zijbalk en klik op een perceel, of kies het via **Kies een perceel**. In de percelentabel kun je zoeken op naam, gewas of meststof.
+
+Een perceel erbij? Klik boven de tabel op **Percelen toevoegen** en kies op de kaart, haal ze op bij RVO of upload een shapefile (zie [Later percelen toevoegen](/manual/bedrijf-aanmaken#percelen-toevoegen)).
 
 ![De percelentabel van een bedrijf](screenshot:percelen-lijst)
 

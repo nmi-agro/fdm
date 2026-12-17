@@ -23,6 +23,7 @@ related:
   - background/bodemanalyse
   - bodemkwaliteit
   - bodemconditiescore
+updated: 2026-12-17
 ---
 
 Een goede bodemanalyse is de basis voor bijna elke berekening in {{appName}}: de balansen, het bemestingsadvies, de fosfaatnorm en de bodemindicatoren. Heb je labrapporten als PDF? Dan hoef je meestal niets over te typen.
@@ -49,7 +50,7 @@ Heb je een stapel PDF-rapporten van het lab, voor verschillende percelen? Upload
 
 Je begint op een van deze plekken:
 
-- op het bedrijfsdashboard onder **Acties**: **Upload bodemanalyses**;
+- op het bedrijfsdashboard bij _Bodemanalyses_ onder **Gegevens**: **Uploaden**;
 - tijdens het aanmaken van een bedrijf, in de stap Percelen: **Bodemanalyses uploaden (pdf)**;
 - op de bodempagina van een perceel, bij "Rapporten voor meerdere percelen?": **Meerdere PDF's uploaden**.
 
