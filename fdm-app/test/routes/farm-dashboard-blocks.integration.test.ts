@@ -97,7 +97,12 @@ describe("loader", () => {
     }
 
     const { data: reports } = await loadBlock(owner.ids.farm, calendar, "reports")
-    expect(reports).toEqual({ status: "ready", data: { latestPlan: null } })
+    // No plan yet. Other test files share the database, so their data requests may show up here
+    expect(reports).toMatchObject({ status: "ready", data: { latestPlan: null } })
+    const { requests } = (reports as { data: { requests: { state: string }[] } }).data
+    for (const request of requests) {
+      expect(["participating", "open"]).toContain(request.state)
+    }
   })
 
   it("has no usage norms for a year without norms", async () => {

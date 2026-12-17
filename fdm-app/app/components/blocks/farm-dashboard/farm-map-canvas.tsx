@@ -12,15 +12,8 @@ import { Controls } from "~/components/blocks/atlas/atlas-controls"
 import { FieldTooltip } from "~/components/blocks/atlas/atlas-panels"
 import { Atlas } from "~/components/blocks/atlas/atlas-shell"
 import { FieldSourceClickable } from "~/components/blocks/atlas/atlas-sources"
-import { getFieldsStyle } from "~/components/blocks/atlas/atlas-styles"
+import { getDottedFieldOutlineStyle, getFieldsStyle } from "~/components/blocks/atlas/atlas-styles"
 import { getViewState } from "~/components/blocks/atlas/atlas-viewstate"
-
-/** The hints maplibre shows when the map needs a modifier key or two fingers, in Dutch. */
-const COOPERATIVE_GESTURES_LOCALE = {
-  "CooperativeGesturesHandler.WindowsHelpText": "Gebruik Ctrl + scrollen om in te zoomen",
-  "CooperativeGesturesHandler.MacHelpText": "Gebruik ⌘ + scrollen om in te zoomen",
-  "CooperativeGesturesHandler.MobileHelpText": "Gebruik twee vingers om de kaart te verschuiven",
-}
 
 export default function FarmMapCanvas({
   geojson,
@@ -33,34 +26,16 @@ export default function FarmMapCanvas({
   const navigate = useNavigate()
   const initialViewState = useMemo(() => getViewState(geojson), [geojson])
 
-  // The crop colours of the Atlas; a field without a main cultivation gets almost no fill and a
-  // dashed outline, as in the legend
+  // The crop colours of the Atlas; a field without a main cultivation has no fill, only the
+  // outline, as in the legend
   const fill: LayerProps = {
     id: "farm-map-fill",
     type: "fill",
     filter: ["==", ["get", "hasMainCultivation"], true],
     paint: (getFieldsStyle("farm-map-fill") as { paint: FillLayerSpecification["paint"] }).paint,
   }
-  const missingFill: LayerProps = {
-    id: "farm-map-missing-fill",
-    type: "fill",
-    filter: ["==", ["get", "hasMainCultivation"], false],
-    paint: { "fill-color": "#ffffff", "fill-opacity": 0.4 },
-  }
-  const outline: LayerProps = {
-    id: "farm-map-outline",
-    type: "line",
-    filter: ["==", ["get", "hasMainCultivation"], true],
-    paint: { "line-color": "#ffffff", "line-width": 1.5 },
-  }
-  const missingOutline: LayerProps = {
-    id: "farm-map-missing-outline",
-    type: "line",
-    filter: ["==", ["get", "hasMainCultivation"], false],
-    layout: { "line-cap": "butt", "line-join": "round" },
-    // White, as the field outlines of the Atlas, so it shows on the aerial photo
-    paint: { "line-color": "#ffffff", "line-width": 1.5, "line-dasharray": [2, 2] },
-  }
+  // Every field gets the white dotted outline of the thematic Atlas layers
+  const outline: LayerProps = { ...getDottedFieldOutlineStyle(), id: "farm-map-outline" }
   // Invisible layer for hover and click; its id makes the tooltip show name and area
   const hitArea = { ...getFieldsStyle("fieldsSaved"), id: "fieldsSaved" }
 
@@ -74,9 +49,6 @@ export default function FarmMapCanvas({
       // The aerial photo, the default basemap of the Atlas
       mapStyle="satellite"
       attributionControl={{ compact: true }}
-      // In the flow of the page: scrolling and one-finger swipes scroll the page, not the map
-      cooperativeGestures={true}
-      locale={COOPERATIVE_GESTURES_LOCALE}
       // maplibre opens the compact attribution at first; on this small map it covers the
       // MapTiler logo, so it starts folded to its "i" button
       onLoad={(event) => {
@@ -105,9 +77,7 @@ export default function FarmMapCanvas({
         }}
       >
         <Layer {...fill} />
-        <Layer {...missingFill} />
         <Layer {...outline} />
-        <Layer {...missingOutline} />
         <Layer {...hitArea} />
       </FieldSourceClickable>
       <FieldTooltip zoomLevelFields={-1} layer="fieldsSaved" touchDisplaysPopupInstead={false} />

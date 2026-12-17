@@ -24,9 +24,9 @@ export type FarmMapLegendCrop = {
 
 /**
  * "Bedrijfskaart": the fields of the farm on the aerial photo, coloured by the crop group of their
- * main cultivation, with a legend of the area per crop, largest first. Fields without a main
- * cultivation have a dashed outline. A click on a field opens it; the link under the legend opens
- * the Atlas.
+ * main cultivation, with a legend of the area per crop, largest first. Every field has the white
+ * dotted outline of the Atlas; a field without a main cultivation has no fill. A click on a field
+ * opens it; the link under the legend opens the Atlas.
  */
 export function FarmMap({
   b_id_farm,
@@ -95,7 +95,7 @@ export function FarmMap({
               <li className="flex items-start gap-2">
                 <span
                   aria-hidden="true"
-                  className="border-muted-foreground mt-1 size-3 shrink-0 rounded-sm border border-dashed"
+                  className="border-muted-foreground mt-1 size-3 shrink-0 rounded-sm border border-dotted"
                 />
                 <span className="min-w-0 flex-1">Zonder hoofdteelt</span>
                 <span className="text-muted-foreground tabular-nums">

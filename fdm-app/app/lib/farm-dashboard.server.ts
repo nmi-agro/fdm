@@ -127,6 +127,11 @@ export async function getFarmDashboardFacts(
     nature: 0,
     bufferstrip: 0,
   }
+  const excludedArea: Record<FieldExclusionReason, number> = {
+    landscape_element: 0,
+    nature: 0,
+    bufferstrip: 0,
+  }
   const productionFields = fields.filter((field) => {
     const main = mainByField.get(field.b_id)
     const reason = getFieldExclusionReason({
@@ -134,7 +139,10 @@ export async function getFarmDashboardFacts(
       b_lu_croprotation: main?.b_lu_croprotation,
       b_lu_catalogue: main?.b_lu_catalogue,
     })
-    if (reason) excluded[reason]++
+    if (reason) {
+      excluded[reason]++
+      excludedArea[reason] += field.b_area ?? 0
+    }
     return reason === null
   })
   const productionArea = productionFields.reduce((sum, field) => sum + (field.b_area ?? 0), 0)
@@ -356,6 +364,8 @@ export async function getFarmDashboardFacts(
         withMainCultivation: productionFields.filter((field) => mainByField.has(field.b_id)).length,
       },
       excluded,
+      /** Area in ha of the fields left out of the calculations, per kind. */
+      excludedArea,
     },
     map: {
       geojson: { type: "FeatureCollection" as const, features },

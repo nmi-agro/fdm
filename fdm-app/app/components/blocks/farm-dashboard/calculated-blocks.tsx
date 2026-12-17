@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { cn } from "cn"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
-import { CircleAlert, Plus, RotateCw } from "lucide-react"
+import { CheckCircle2, CircleAlert, Plus, RotateCw } from "lucide-react"
 import { Link, NavLink } from "react-router"
 import type {
   AdviceBlockData,
@@ -12,20 +12,22 @@ import type {
   ReportsBlockData,
   SoilBlockData,
 } from "~/lib/farm-dashboard-blocks.server"
-import { FieldDashboardTile } from "~/components/blocks/field-dashboard/tile"
-import { NormProgressBar } from "~/components/blocks/norms/progress-bar"
 import {
-  AdviceProgressBar,
-  formatSignedDifference,
-} from "~/components/blocks/nutrient-advice/progress-bar"
+  FieldDashboardSectionHeading,
+  FieldDashboardTile,
+} from "~/components/blocks/field-dashboard/tile"
+import { ScoreBadge } from "~/components/blocks/indicators/score-badge"
+import { NormProgressBar } from "~/components/blocks/norms/progress-bar"
+import { AdviceProgressBar } from "~/components/blocks/nutrient-advice/progress-bar"
 import { Badge } from "~/components/ui/badge"
 import { buttonVariants } from "~/components/ui/button"
+import { Separator } from "~/components/ui/separator"
 import { Skeleton } from "~/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import { type FarmNormUsage, getNormStatus } from "~/lib/farm-attention"
-import { getScoreDotClass, getScoreTextClass } from "~/lib/indicators"
+import { getScoreDotClass, getScoreTextClass, getScoreVerdict } from "~/lib/indicators"
 import type { DashboardBlockState } from "./use-dashboard-block"
-import { InlineLink, inlineLinkClass } from "./inline-link"
+import { inlineLinkClass } from "./inline-link"
 
 const formatKg = (value: number) => Math.round(value).toLocaleString("nl-NL")
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -74,10 +76,20 @@ function BlockState<T>({
       </div>
     )
   }
-  return <p className="text-muted-foreground text-sm">{state.message}</p>
+  return <p className="text-muted-foreground text-sm leading-relaxed">{state.message}</p>
 }
 
-/** The calculated blocks of the farm dashboard for one year. */
+/** The data of a block when it is ready, otherwise `null`. */
+function readyData<T>(block: DashboardBlockHandle<T>): T | null {
+  return block.state.status === "ready" ? block.state.data : null
+}
+
+/**
+ * The calculated blocks of the farm dashboard for one year, as tiles in the groups and shape of
+ * the field dashboard: "Bemesting" (usage norms and nutrient advice), "Balansen" (nitrogen,
+ * organic matter, phosphate) and "Bodemindicatoren & maatregelen" (BLN, measures and, behind its
+ * flag, mineralization).
+ */
 export function FarmCalculations({
   b_id_farm,
   calendar,
@@ -87,7 +99,6 @@ export function FarmCalculations({
   balances,
   soil,
   mineralization,
-  reports,
 }: {
   b_id_farm: string
   calendar: string
@@ -98,31 +109,32 @@ export function FarmCalculations({
   soil: DashboardBlockHandle<SoilBlockData>
   /** `null` when the mineralization feature is off. */
   mineralization: DashboardBlockHandle<MineralizationBlockData> | null
-  reports: DashboardBlockHandle<ReportsBlockData>
 }) {
   const yearPath = `/farm/${b_id_farm}/${calendar}`
-  const soilShowsColumns = soil.state.status === "loading" || soil.state.status === "ready"
   return (
     <section aria-labelledby="calculations-title" className="space-y-4">
       <h2 id="calculations-title" className="text-lg font-semibold tracking-tight">
         {`Berekeningen ${calendar}`}
       </h2>
-      <FieldDashboardTile
-        title="Gebruiksruimte"
-        detailHref={`${yearPath}/norms`}
-        detailLabel="Bekijk gebruiksruimte"
-      >
-        <BlockState block={norms} skeleton={<ColumnsSkeleton columns={3} />}>
-          {(data) => (
-            <NormsContent data={data} calendar={calendar} canWrite={canWrite} yearPath={yearPath} />
-          )}
-        </BlockState>
-      </FieldDashboardTile>
 
-      {/* The plan that leaves the app, next to the norms it is about */}
-      <ReportsRow b_id_farm={b_id_farm} calendar={calendar} canWrite={canWrite} reports={reports} />
-
-      <div className="grid gap-6 lg:grid-cols-2">
+      <FieldDashboardSectionHeading title="Bemesting" />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <FieldDashboardTile
+          title="Gebruiksruimte"
+          detailHref={`${yearPath}/norms`}
+          detailLabel="Bekijk gebruiksruimte"
+        >
+          <BlockState block={norms} skeleton={<ColumnsSkeleton columns={3} />}>
+            {(data) => (
+              <NormsContent
+                data={data}
+                calendar={calendar}
+                canWrite={canWrite}
+                yearPath={yearPath}
+              />
+            )}
+          </BlockState>
+        </FieldDashboardTile>
         <FieldDashboardTile
           title="Bemestingsadvies"
           detailHref={`${yearPath}/nutrient_advice`}
@@ -132,52 +144,36 @@ export function FarmCalculations({
             {(data) => <AdviceContent data={data} />}
           </BlockState>
         </FieldDashboardTile>
-        <FieldDashboardTile
-          title="Balansen"
-          detailHref={`${yearPath}/balance`}
-          detailLabel="Bekijk balansen"
-        >
-          <BlockState block={balances} skeleton={<RowsSkeleton rows={3} />}>
-            {(data) => <BalancesContent data={data} yearPath={yearPath} />}
-          </BlockState>
-        </FieldDashboardTile>
       </div>
 
-      {/* Each column links to its own page, so the tile has no footer link */}
-      <FieldDashboardTile title="Bodem" footer={false}>
-        <div className={cn("grid gap-6", mineralization ? "md:grid-cols-3" : "md:grid-cols-2")}>
-          {soilShowsColumns ? (
-            <>
-              <BlockState block={soil} skeleton={<FigureSkeleton />}>
-                {(data) => <SoilScoreContent data={data} yearPath={yearPath} />}
-              </BlockState>
-              <BlockState block={soil} skeleton={<FigureSkeleton />}>
-                {(data) => <MeasuresContent data={data} yearPath={yearPath} />}
-              </BlockState>
-            </>
-          ) : (
-            // One message for both columns of the soil scores
-            <div className="space-y-2 md:col-span-2">
-              <BlockState block={soil} skeleton={null}>
-                {() => null}
-              </BlockState>
-              <InlineLink to={`${yearPath}/indicators`}>Bekijk bodemindicatoren</InlineLink>
-            </div>
-          )}
-          {mineralization && (
-            <div className="space-y-2">
-              {/* A div, because the badge is one too */}
-              <div className="text-muted-foreground flex items-center gap-2 text-xs font-medium">
-                <span>Mineralisatie</span>
-                <LabsBadge />
-              </div>
-              <BlockState block={mineralization} skeleton={<FigureSkeleton bare />}>
-                {(data) => <MineralizationContent data={data} yearPath={yearPath} />}
-              </BlockState>
-            </div>
-          )}
-        </div>
-      </FieldDashboardTile>
+      <FieldDashboardSectionHeading title="Balansen" />
+      <BalanceTiles balances={balances} yearPath={yearPath} />
+
+      <FieldDashboardSectionHeading title="Bodemindicatoren & maatregelen" />
+      <div className={cn("grid gap-6", mineralization ? "md:grid-cols-3" : "md:grid-cols-2")}>
+        <BlnTile soil={soil} yearPath={yearPath} />
+        <FieldDashboardTile
+          title="Maatregelen"
+          detailHref={`${yearPath}/measures`}
+          detailLabel="Bekijk maatregelen"
+        >
+          <BlockState block={soil} skeleton={<FigureSkeleton />}>
+            {(data) => <MeasuresContent data={data} />}
+          </BlockState>
+        </FieldDashboardTile>
+        {mineralization && (
+          <FieldDashboardTile
+            title="Mineralisatie"
+            statusBadge={<LabsBadge />}
+            detailHref={`${yearPath}/mineralization`}
+            detailLabel="Bekijk mineralisatie"
+          >
+            <BlockState block={mineralization} skeleton={<FigureSkeleton />}>
+              {(data) => <MineralizationContent data={data} />}
+            </BlockState>
+          </FieldDashboardTile>
+        )}
+      </div>
     </section>
   )
 }
@@ -202,6 +198,35 @@ function LabsBadge() {
         <p>Een nieuwe functie in ontwikkeling. Ze werkt al, maar kan nog veranderen.</p>
       </TooltipContent>
     </Tooltip>
+  )
+}
+
+/** A figure in a small bordered box, as the sub-figures of the field dashboard tiles. */
+function FigureBox({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="text-muted-foreground text-xs hyphens-auto uppercase">{label}</p>
+      <div className="mt-1 text-sm font-semibold tabular-nums">{children}</div>
+    </div>
+  )
+}
+
+/** The verdict pill of a tile: green when it is in order, amber when it asks for a look. */
+function StatusPill({ good, children }: { good: boolean; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium",
+        good ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800",
+      )}
+    >
+      {good ? (
+        <CheckCircle2 className="size-3.5" aria-hidden="true" />
+      ) : (
+        <CircleAlert className="size-3.5" aria-hidden="true" />
+      )}
+      {children}
+    </span>
   )
 }
 
@@ -262,7 +287,7 @@ const normLabel = (norm: FarmNormUsage) => norm.label.charAt(0).toUpperCase() + 
 function NormRoom({ norm }: { norm: FarmNormUsage }) {
   return (
     <div className="space-y-1">
-      <p className="text-muted-foreground text-xs font-medium">{normLabel(norm)}</p>
+      <p className="text-muted-foreground text-xs hyphens-auto uppercase">{normLabel(norm)}</p>
       <p>
         <span className="text-2xl font-semibold tabular-nums">{formatKg(norm.limit)}</span>
         <span className="text-muted-foreground text-sm">{` ${norm.unit} ruimte`}</span>
@@ -282,7 +307,7 @@ function NormUsage({ norm }: { norm: FarmNormUsage }) {
         : `Nog ${formatKg(room)} ${norm.unit} ruimte`
   return (
     <div className="space-y-2">
-      <p className="text-muted-foreground text-xs font-medium">{normLabel(norm)}</p>
+      <p className="text-muted-foreground text-xs hyphens-auto uppercase">{normLabel(norm)}</p>
       <p>
         <span className="text-2xl font-semibold tabular-nums">{formatKg(norm.used)}</span>
         <span className="text-muted-foreground text-sm">{` / ${formatKg(norm.limit)} ${norm.unit}`}</span>
@@ -313,34 +338,21 @@ function NormUsage({ norm }: { norm: FarmNormUsage }) {
 
 // Nutrient advice
 
+/** Applied against advised per nutrient, in the rows of the field dashboard's advice tile. */
 function AdviceContent({ data }: { data: AdviceBlockData }) {
   return (
     <div className="space-y-4">
-      {data.nutrients.map((nutrient) => {
-        const nothingApplied = nutrient.applied === 0
-        return (
-          <div key={nutrient.symbol} className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="font-medium">{nutrient.label}</span>
-              <span
-                key={nothingApplied ? "advice" : "applied"}
-                className="text-muted-foreground tabular-nums"
-              >
-                {nothingApplied
-                  ? `Advies ${formatKg(nutrient.advised)} ${nutrient.unit}`
-                  : `${formatKg(nutrient.applied)} / ${formatKg(nutrient.advised)} ${nutrient.unit}`}
-              </span>
-            </div>
-            <AdviceProgressBar current={nutrient.applied} target={nutrient.advised} />
-            {/* With nothing applied, the difference is the advice itself */}
-            {!nothingApplied && (
-              <p className="text-muted-foreground text-xs tabular-nums">
-                {`${formatSignedDifference(nutrient.applied - nutrient.advised)} ${nutrient.unit.replace(/^kg /, "")} ten opzichte van het advies`}
-              </p>
-            )}
+      {data.nutrients.map((nutrient) => (
+        <div key={nutrient.symbol} className="space-y-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-muted-foreground text-xs hyphens-auto uppercase">{nutrient.label}</p>
+            <p className="text-sm font-semibold tabular-nums">
+              {`${formatKg(nutrient.applied)} / ${formatKg(nutrient.advised)} ${nutrient.unit}`}
+            </p>
           </div>
-        )
-      })}
+          <AdviceProgressBar current={nutrient.applied} target={nutrient.advised} />
+        </div>
+      ))}
       <p className="text-muted-foreground text-xs">
         {`Gemiddeld over ${plural(data.fieldsWithAdvice, "perceel", "percelen")} met een advies.`}
         {data.fieldsWithoutAdvice > 0 && (
@@ -353,214 +365,331 @@ function AdviceContent({ data }: { data: AdviceBlockData }) {
 
 // Balances
 
-function BalancesContent({ data, yearPath }: { data: BalancesBlockData; yearPath: string }) {
-  const nitrogen = data.nitrogen
-  const rows = [
-    {
-      key: "nitrogen",
-      label: "Stikstof",
-      href: `${yearPath}/balance/nitrogen`,
-      value: nitrogen ? `${formatKg(nitrogen.balance)} kg N/ha` : null,
-      note: nitrogen
-        ? nitrogen.hasHarvests
-          ? `Streefwaarde ${formatKg(nitrogen.target)} kg N/ha`
-          : "Nog geen oogst vastgelegd: balans onvolledig"
-        : null,
-      over: nitrogen ? nitrogen.hasHarvests && nitrogen.balance > nitrogen.target : false,
-      partial: nitrogen?.hasErrors ?? false,
-    },
-    {
-      key: "organic-matter",
-      label: "Organische stof",
-      href: `${yearPath}/balance/organic-matter`,
-      value: data.organicMatter ? `${formatKg(data.organicMatter.balance)} kg OS/ha` : null,
-      note: data.organicMatter ? "Aanvoer min afbraak; positief is opbouw" : null,
-      over: false,
-      partial: data.organicMatter?.hasErrors ?? false,
-    },
-    {
-      key: "phosphate",
-      label: "Fosfaat",
-      href: `${yearPath}/balance/phosphate`,
-      value: data.phosphate ? `${formatKg(data.phosphate.balance)} kg P₂O₅/ha` : null,
-      note: data.phosphate ? "Aanvoer min afvoer" : null,
-      over: false,
-      partial: data.phosphate?.hasErrors ?? false,
-    },
-  ]
+/** One tile per balance, as on the field dashboard; all three come from one calculation. */
+function BalanceTiles({
+  balances,
+  yearPath,
+}: {
+  balances: DashboardBlockHandle<BalancesBlockData>
+  yearPath: string
+}) {
+  const data = readyData(balances)
+  const nitrogen = data?.nitrogen
+  const organicMatter = data?.organicMatter
+  // The verdict only means something once the harvests count in the removal
+  const nitrogenJudged = nitrogen?.hasHarvests ? nitrogen : null
   return (
-    <div className="space-y-3">
-      <ul className="divide-y">
-        {rows.map((row) => (
-          <li key={row.key}>
-            <Link
-              to={row.href}
-              className="hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex items-baseline justify-between gap-3 rounded-md px-2 py-2.5 outline-none focus-visible:ring-[3px]"
-            >
-              <span className="text-sm font-medium">{row.label}</span>
-              <span className="text-right">
-                <span
-                  key={row.value === null ? "none" : "value"}
-                  className={cn(
-                    "block text-sm tabular-nums",
-                    row.value === null && "text-muted-foreground",
-                    row.over && "font-medium text-amber-800",
-                  )}
-                >
-                  {row.value ?? "Niet berekend"}
-                </span>
-                {(row.note || row.partial) && (
-                  <span className="text-muted-foreground block text-xs">
-                    {[row.note, row.partial ? "niet alle percelen tellen mee" : null]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                )}
+    <div className="grid gap-6 md:grid-cols-3">
+      <FieldDashboardTile
+        title="Stikstofbalans"
+        detailHref={`${yearPath}/balance/nitrogen`}
+        detailLabel="Bekijk stikstofbalans"
+        statusBadge={
+          nitrogenJudged ? (
+            <StatusPill good={nitrogenJudged.balance <= nitrogenJudged.target}>
+              <span key={nitrogenJudged.balance <= nitrogenJudged.target ? "under" : "over"}>
+                {nitrogenJudged.balance <= nitrogenJudged.target
+                  ? "Onder streefwaarde"
+                  : "Boven streefwaarde"}
               </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {nitrogen?.hasHarvests && (
-        <p className="text-muted-foreground text-xs">
-          De streefwaarde is een richtwaarde voor het stikstofoverschot. Ze hangt af van
-          landgebruik, grondsoort en grondwatertrap.
-        </p>
-      )}
+            </StatusPill>
+          ) : undefined
+        }
+      >
+        <BlockState block={balances} skeleton={<BalanceSkeleton boxes={4} />}>
+          {({ nitrogen }) =>
+            nitrogen ? (
+              <div className="space-y-4">
+                <div>
+                  <p className="text-3xl font-semibold tabular-nums">
+                    {`${formatKg(nitrogen.balance)} / ${formatKg(nitrogen.target)}`}
+                  </p>
+                  <p className="text-muted-foreground text-sm">
+                    Overschot / streefwaarde · kg N/ha
+                  </p>
+                  {!nitrogen.hasHarvests && (
+                    <p className="text-muted-foreground text-xs">
+                      Nog geen oogst vastgelegd: de afvoer telt nog niet mee.
+                    </p>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <FigureBox label="Aanvoer">{`${formatKg(nitrogen.supply)} kg N/ha`}</FigureBox>
+                  <FigureBox label="Afvoer">{`${formatKg(nitrogen.removal)} kg N/ha`}</FigureBox>
+                  <FigureBox label="Ammoniakemissie">
+                    {`${formatKg(nitrogen.emissionAmmonia)} kg N/ha`}
+                  </FigureBox>
+                  <FigureBox label="Nitraatuitspoeling">
+                    {`${formatKg(nitrogen.emissionNitrate)} kg N/ha`}
+                  </FigureBox>
+                </div>
+                <PartialNote show={nitrogen.hasErrors} />
+              </div>
+            ) : (
+              <NotCalculated />
+            )
+          }
+        </BlockState>
+      </FieldDashboardTile>
+
+      <FieldDashboardTile
+        title="Organische stofbalans"
+        detailHref={`${yearPath}/balance/organic-matter`}
+        detailLabel="Bekijk organische stofbalans"
+        statusBadge={
+          organicMatter ? (
+            <StatusPill good={organicMatter.balance > 0}>
+              <span key={organicMatter.balance > 0 ? "positive" : "negative"}>
+                {organicMatter.balance > 0 ? "Positief" : "Negatief"}
+              </span>
+            </StatusPill>
+          ) : undefined
+        }
+      >
+        <BlockState block={balances} skeleton={<BalanceSkeleton boxes={2} />}>
+          {({ organicMatter }) =>
+            organicMatter ? (
+              <div className="space-y-4">
+                <div>
+                  <p className="text-3xl font-semibold tabular-nums">
+                    {formatKg(organicMatter.balance)}
+                  </p>
+                  <p className="text-muted-foreground text-sm">Balans · kg OS/ha</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <FigureBox label="Aanvoer">
+                    {`${formatKg(organicMatter.supply)} kg OS/ha`}
+                  </FigureBox>
+                  <FigureBox label="Afbraak">
+                    {`${formatKg(organicMatter.degradation)} kg OS/ha`}
+                  </FigureBox>
+                </div>
+                <PartialNote show={organicMatter.hasErrors} />
+              </div>
+            ) : (
+              <NotCalculated />
+            )
+          }
+        </BlockState>
+      </FieldDashboardTile>
+
+      <FieldDashboardTile
+        title="Fosfaatbalans"
+        detailHref={`${yearPath}/balance/phosphate`}
+        detailLabel="Bekijk fosfaatbalans"
+      >
+        <BlockState block={balances} skeleton={<BalanceSkeleton boxes={2} />}>
+          {({ phosphate }) =>
+            phosphate ? (
+              <div className="space-y-4">
+                <div>
+                  <p className="text-3xl font-semibold tabular-nums">
+                    {formatKg(phosphate.balance)}
+                  </p>
+                  <p className="text-muted-foreground text-sm">Balans · kg P₂O₅/ha</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <FigureBox label="Aanvoer">{`${formatKg(phosphate.supply)} kg P₂O₅/ha`}</FigureBox>
+                  <FigureBox label="Afvoer">{`${formatKg(phosphate.removal)} kg P₂O₅/ha`}</FigureBox>
+                </div>
+                <PartialNote show={phosphate.hasErrors} />
+              </div>
+            ) : (
+              <NotCalculated />
+            )
+          }
+        </BlockState>
+      </FieldDashboardTile>
     </div>
+  )
+}
+
+function NotCalculated() {
+  return <p className="text-muted-foreground text-sm">Deze balans kon niet worden berekend.</p>
+}
+
+function PartialNote({ show }: { show: boolean }) {
+  if (!show) return null
+  return (
+    <p className="text-muted-foreground text-xs">
+      Niet alle percelen tellen mee: voor sommige kon de balans niet worden berekend.
+    </p>
   )
 }
 
 // Soil
 
-function SoilScoreContent({ data, yearPath }: { data: SoilBlockData; yearPath: string }) {
-  const tiers = [
-    { key: "green", count: data.tiers.green, label: "goed", score: 100 },
-    { key: "yellow", count: data.tiers.yellow, label: "matig", score: 50 },
-    { key: "red", count: data.tiers.red, label: "onvoldoende", score: 0 },
-  ].filter((tier) => tier.count > 0)
+/** The BLN of the farm, in the shape of the field dashboard's BLN tile. */
+function BlnTile({
+  soil,
+  yearPath,
+}: {
+  soil: DashboardBlockHandle<SoilBlockData>
+  yearPath: string
+}) {
+  const bln = readyData(soil)?.bln ?? null
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-xs font-medium">Bodemkwaliteit (BLN)</p>
-      <p>
-        <span
-          className={cn(
-            "text-2xl font-semibold tabular-nums",
-            data.bln !== null && getScoreTextClass(data.bln),
-          )}
-        >
-          {data.bln ?? "–"}
-        </span>
-        <span className="text-muted-foreground text-sm"> van 100</span>
-      </p>
-      <ul className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs">
-        {tiers.map((tier) => (
-          <li key={tier.key} className="flex items-center gap-1.5">
-            <span className={cn("size-2 rounded-full", getScoreDotClass(tier.score))} />
-            <span>{`${plural(tier.count, "perceel", "percelen")} ${tier.label}`}</span>
-          </li>
+    <FieldDashboardTile
+      title="BLN"
+      detailHref={`${yearPath}/indicators`}
+      detailLabel="Bekijk bodemindicatoren"
+      statusBadge={bln !== null ? <ScoreBadge score={bln} /> : undefined}
+    >
+      <BlockState block={soil} skeleton={<BalanceSkeleton boxes={4} />}>
+        {(data) => <BlnContent data={data} />}
+      </BlockState>
+    </FieldDashboardTile>
+  )
+}
+
+function BlnContent({ data }: { data: SoilBlockData }) {
+  const shownIndicators = data.insufficientIndicators.slice(0, 4)
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="text-3xl font-semibold tabular-nums">
+          {data.bln === null ? "–" : `${data.bln}/100`}
+        </p>
+        <p className="text-muted-foreground text-sm">
+          <span key={data.bln === null ? "none" : "verdict"}>
+            {data.bln === null ? "Nog geen score" : getScoreVerdict(data.bln)}
+          </span>
+          <span>{` · gemiddeld over ${plural(data.scoredFields, "perceel", "percelen")}`}</span>
+        </p>
+      </div>
+      <Separator />
+      <div className="grid grid-cols-2 gap-3">
+        {data.themes.map((theme) => (
+          <FigureBox key={theme.id} label={theme.label}>
+            {theme.score === null ? (
+              <span key="unknown">Onbekend</span>
+            ) : (
+              <span key="score" className="flex items-center gap-2">
+                <span className={cn("size-2 rounded-full", getScoreDotClass(theme.score))} />
+                <span>{`${theme.score}/100`}</span>
+              </span>
+            )}
+          </FigureBox>
         ))}
-      </ul>
-      <p className="text-muted-foreground text-xs">
-        {`Gemiddeld over ${plural(data.scoredFields, "perceel", "percelen")}`}
-        {data.unscoredFields > 0 && <span>{`; ${data.unscoredFields} zonder score`}</span>}
-        <span>.</span>
-      </p>
-      <InlineLink to={`${yearPath}/indicators`} className="mt-auto">
-        Bekijk bodemindicatoren
-      </InlineLink>
+      </div>
+      {shownIndicators.length > 0 && (
+        <div className="space-y-1.5 pt-1">
+          <p className="text-muted-foreground text-xs font-medium uppercase">
+            {`Onvoldoende (${data.insufficientIndicators.length})`}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {shownIndicators.map((indicator) => (
+              <Badge
+                key={indicator.id}
+                variant="outline"
+                className="flex max-w-full min-w-0 items-center gap-1.5 text-xs font-normal"
+              >
+                <span
+                  className={cn(
+                    "size-2 shrink-0 rounded-full",
+                    getScoreDotClass(indicator.lowestScore),
+                  )}
+                />
+                <span className="min-w-0 shrink truncate">{indicator.name}</span>
+                <span className="text-muted-foreground shrink-0 tabular-nums">
+                  {plural(indicator.fields, "perceel", "percelen")}
+                </span>
+              </Badge>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
-function MeasuresContent({ data, yearPath }: { data: SoilBlockData; yearPath: string }) {
+function MeasuresContent({ data }: { data: SoilBlockData }) {
   const open = data.fieldsWithOpenMeasures
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-xs font-medium">Maatregelen</p>
+    <div className="space-y-4">
       {open === null ? (
         <p key="unavailable" className="text-muted-foreground text-sm">
           De aanbevolen maatregelen konden niet worden geladen.
         </p>
       ) : (
-        <p key="count">
-          <span
+        <div key="count">
+          <p
             className={cn(
-              "text-2xl font-semibold tabular-nums",
+              "text-3xl font-semibold tabular-nums",
               open === 0 && "text-muted-foreground",
             )}
           >
             {open}
-          </span>
-          <span className="text-muted-foreground text-sm">
-            {` ${open === 1 ? "perceel" : "percelen"} met aanbevolen maatregelen`}
-          </span>
-        </p>
+          </p>
+          <p className="text-muted-foreground text-sm">
+            {`${open === 1 ? "perceel" : "percelen"} met een lage score en aanbevolen maatregelen`}
+          </p>
+        </div>
       )}
+      <FigureBox label="Laagste score">
+        {data.lowest ? (
+          <span key="lowest" className="flex flex-wrap items-baseline gap-x-2">
+            <span>{data.lowest.name}</span>
+            <span className={getScoreTextClass(data.lowest.score)}>
+              {`${data.lowest.score}/100`}
+            </span>
+          </span>
+        ) : (
+          <span key="none">Geen indicator scoort onvoldoende</span>
+        )}
+      </FigureBox>
       <p className="text-muted-foreground text-xs">
-        <span key={data.lowest ? "lowest" : "none"}>
-          {data.lowest
-            ? `Laagste score: ${data.lowest.name} (${data.lowest.score} van 100)`
-            : "Geen indicator scoort onvoldoende"}
-        </span>
+        Maatregelen zijn een keuze: ze kunnen helpen om een lage score te verbeteren.
       </p>
-      <InlineLink to={`${yearPath}/measures`} className="mt-auto">
-        Bekijk maatregelen
-      </InlineLink>
     </div>
   )
 }
 
-function MineralizationContent({
-  data,
-  yearPath,
-}: {
-  data: MineralizationBlockData
-  yearPath: string
-}) {
+function MineralizationContent({ data }: { data: MineralizationBlockData }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="space-y-4">
       {data.calculated === 0 ? (
         <p key="none" className="text-muted-foreground text-sm">
           Nog geen perceel berekend.
         </p>
       ) : (
-        <p key="some">
-          <span
+        <div key="some">
+          <p
             className={cn(
-              "text-2xl font-semibold tabular-nums",
+              "text-3xl font-semibold tabular-nums",
               data.needingAttention === 0 && "text-muted-foreground",
             )}
           >
             {data.needingAttention}
-          </span>
-          <span className="text-muted-foreground text-sm">
-            {` van ${plural(data.calculated, "perceel", "percelen")} ${data.needingAttention === 1 ? "vraagt" : "vragen"} aandacht`}
-          </span>
-        </p>
+          </p>
+          <p className="text-muted-foreground text-sm">
+            {`van ${plural(data.calculated, "perceel", "percelen")} ${data.needingAttention === 1 ? "vraagt" : "vragen"} aandacht`}
+          </p>
+        </div>
       )}
       {(data.waitingForHarvest > 0 || data.failed > 0) && (
-        <p className="text-muted-foreground text-xs">
-          {[
-            data.waitingForHarvest > 0
-              ? `${plural(data.waitingForHarvest, "perceel wacht", "percelen wachten")} op een oogst`
-              : null,
-            data.failed > 0 ? `${plural(data.failed, "perceel", "percelen")} niet gelukt` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
+        <div className="grid grid-cols-2 gap-3">
+          {data.waitingForHarvest > 0 && (
+            <FigureBox label="Wacht op oogst">
+              {plural(data.waitingForHarvest, "perceel", "percelen")}
+            </FigureBox>
+          )}
+          {data.failed > 0 && (
+            <FigureBox label="Niet gelukt">{plural(data.failed, "perceel", "percelen")}</FigureBox>
+          )}
+        </div>
       )}
-      <InlineLink to={`${yearPath}/mineralization`} className="mt-auto">
-        Bekijk mineralisatie
-      </InlineLink>
     </div>
   )
 }
 
 // Reports
 
-function ReportsRow({
+/**
+ * "Rapporten": the fertilizer plan of the year and the data requests of the farm that are open,
+ * with a way to the reports page. At the end of the dashboard: it is about what leaves the app.
+ */
+export function FarmReports({
   b_id_farm,
   calendar,
   canWrite,
@@ -572,37 +701,74 @@ function ReportsRow({
   reports: DashboardBlockHandle<ReportsBlockData>
 }) {
   const reportsPath = `/farm/${b_id_farm}/reports`
-  const state = reports.state
+  const data = readyData(reports)
   // A user who may change the farm and has no plan yet is asked to make one
-  const offerNewPlan = canWrite && state.status === "ready" && !state.data.latestPlan
+  const offerNewPlan = canWrite && data !== null && !data.latestPlan
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3">
-      <div className="min-w-0 space-y-0.5">
-        <p className="text-sm font-medium">{`Bemestingsplan ${calendar}`}</p>
-        <BlockState block={reports} skeleton={<Skeleton className="h-4 w-48" />}>
-          {(data) => {
-            const plan = data.latestPlan
-            if (!plan) return <p className="text-muted-foreground text-sm">Nog niet gemaakt.</p>
-            return (
-              <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
-                <span>{`Gemaakt op ${format(new Date(plan.b_report_date), "d MMMM yyyy", { locale: nl })}`}</span>
-                {plan.status === "fresh" && <Badge variant="secondary">Actueel</Badge>}
-                {plan.status === "expired" && (
-                  <Badge variant="outline" className="border-amber-300 text-amber-800">
-                    Verouderd
-                  </Badge>
-                )}
-              </div>
-            )
-          }}
-        </BlockState>
+    <section aria-labelledby="reports-title" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="reports-title" className="text-lg font-semibold tracking-tight">
+          Rapporten
+        </h2>
+        <NavLink to={reportsPath} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          Bekijk rapporten
+        </NavLink>
       </div>
-      <NavLink to={reportsPath} className={buttonVariants({ variant: "outline", size: "sm" })}>
-        <span key={offerNewPlan ? "new" : "view"}>
-          {offerNewPlan ? `Maak bemestingsplan ${calendar}` : "Bekijk rapporten"}
-        </span>
-      </NavLink>
-    </div>
+      <ul className="divide-y overflow-hidden rounded-xl border">
+        <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-sm font-medium">{`Bemestingsplan ${calendar}`}</p>
+            <BlockState block={reports} skeleton={<Skeleton className="h-4 w-48" />}>
+              {({ latestPlan: plan }) =>
+                plan ? (
+                  <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
+                    <span>{`Gemaakt op ${format(new Date(plan.b_report_date), "d MMMM yyyy", { locale: nl })}`}</span>
+                    {plan.status === "fresh" && <Badge variant="secondary">Actueel</Badge>}
+                    {plan.status === "expired" && (
+                      <Badge variant="outline" className="border-amber-300 text-amber-800">
+                        Verouderd
+                      </Badge>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-sm">Nog niet gemaakt.</p>
+                )
+              }
+            </BlockState>
+          </div>
+          {offerNewPlan && (
+            <NavLink to={reportsPath} className={buttonVariants({ size: "sm" })}>
+              {`Maak bemestingsplan ${calendar}`}
+            </NavLink>
+          )}
+        </li>
+        {data && data.requests.length === 0 && (
+          <li className="text-muted-foreground px-4 py-3 text-sm">
+            Er lopen geen uitvragen van organisaties voor dit bedrijf.
+          </li>
+        )}
+        {data?.requests.map((request) => (
+          <li key={request.b_id_request}>
+            <Link
+              to={`/farm/${b_id_farm}/requests/${request.b_id_request}`}
+              className="hover:bg-muted/50 focus-visible:ring-ring/50 flex flex-wrap items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+            >
+              <span className="min-w-0 space-y-0.5">
+                <span className="block text-sm font-medium">{`Uitvraag: ${request.title}`}</span>
+                <span className="text-muted-foreground block text-sm">{request.organization}</span>
+              </span>
+              <Badge
+                key={request.state}
+                variant={request.state === "open" ? "outline" : "secondary"}
+                className={request.state === "open" ? "border-amber-300 text-amber-800" : undefined}
+              >
+                {request.state === "open" ? "Nieuw voor uw bedrijf" : "U doet mee"}
+              </Badge>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -639,13 +805,30 @@ function RowsSkeleton({ rows, bars = false }: { rows: number; bars?: boolean }) 
   )
 }
 
-function FigureSkeleton({ bare = false }: { bare?: boolean }) {
+function BalanceSkeleton({ boxes }: { boxes: number }) {
   return (
-    <div className="space-y-2">
-      {!bare && <Skeleton className="h-3 w-24" />}
-      <Skeleton className="h-7 w-20" />
-      <Skeleton className="h-3 w-40" />
-      <Skeleton className="h-4 w-32" />
+    <div className="space-y-4">
+      <div className="space-y-1.5">
+        <Skeleton className="h-9 w-32" />
+        <Skeleton className="h-4 w-40" />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {Array.from({ length: boxes }, (_, index) => (
+          <Skeleton key={index} className="h-16 rounded-lg" />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function FigureSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1.5">
+        <Skeleton className="h-9 w-16" />
+        <Skeleton className="h-4 w-48" />
+      </div>
+      <Skeleton className="h-16 rounded-lg" />
     </div>
   )
 }

@@ -4,6 +4,7 @@ import {
   getFields,
   getMeasuresFromCatalogue,
   getReports,
+  listDataRequestsForFarm,
   type Timeframe,
 } from "@nmi-agro/fdm-core"
 /**
@@ -16,6 +17,7 @@ import {
  * and keeps the payload small: the dashboard shows figures, not field tables.
  */
 import { createReportStatusChecker } from "@nmi-agro/fdm-reports"
+import { isRequestOpen } from "~/components/blocks/data-requests/util"
 import { getIndicatorsForFarm } from "~/integrations/bln3.server"
 import {
   getNitrogenBalanceForFarm,
@@ -280,12 +282,24 @@ export async function getAdviceBlock(
 type BalanceFigure = { balance: number; hasErrors: boolean } | null
 
 export type BalancesBlockData = {
-  /** kg N/ha, with the target and whether harvests count in the removal yet. */
-  nitrogen: (NonNullable<BalanceFigure> & { target: number; hasHarvests: boolean }) | null
-  /** kg OS/ha. */
-  organicMatter: BalanceFigure
-  /** kg P₂O₅/ha. */
-  phosphate: BalanceFigure
+  /**
+   * kg N/ha, with the target, whether harvests count in the removal yet, and the terms of the
+   * balance page.
+   */
+  nitrogen:
+    | (NonNullable<BalanceFigure> & {
+        target: number
+        hasHarvests: boolean
+        supply: number
+        removal: number
+        emissionAmmonia: number
+        emissionNitrate: number
+      })
+    | null
+  /** kg OS/ha, with the supply and degradation. */
+  organicMatter: (NonNullable<BalanceFigure> & { supply: number; degradation: number }) | null
+  /** kg P₂O₅/ha, with the supply and removal. */
+  phosphate: (NonNullable<BalanceFigure> & { supply: number; removal: number }) | null
 }
 
 /** The farm nitrogen, organic matter and phosphate balance, as on the balance pages. */
@@ -327,10 +341,9 @@ async function calculateBalancesBlock(
     // A balance that could not be calculated for the farm carries its own message
     return result.value.errorMessage ? null : result.value
   }
-  const figure = (balance: { balance: number; hasErrors: boolean } | null): BalanceFigure =>
-    balance ? { balance: balance.balance, hasErrors: balance.hasErrors } : null
-
   const nitrogenValue = value(nitrogen, "nitrogen")
+  const organicMatterValue = value(organicMatter, "organic-matter")
+  const phosphateValue = value(phosphate, "phosphate")
   const data: BalancesBlockData = {
     nitrogen: nitrogenValue
       ? {
@@ -338,10 +351,29 @@ async function calculateBalancesBlock(
           hasErrors: nitrogenValue.hasErrors,
           target: nitrogenValue.target,
           hasHarvests: nitrogenValue.removal.harvests !== 0,
+          supply: nitrogenValue.supply.total,
+          removal: nitrogenValue.removal.total,
+          emissionAmmonia: nitrogenValue.emission.ammonia.total,
+          // On farm level the nitrate leaching is one figure, not split by source
+          emissionNitrate: nitrogenValue.emission.nitrate,
         }
       : null,
-    organicMatter: figure(value(organicMatter, "organic-matter")),
-    phosphate: figure(value(phosphate, "phosphate")),
+    organicMatter: organicMatterValue
+      ? {
+          balance: organicMatterValue.balance,
+          hasErrors: organicMatterValue.hasErrors,
+          supply: organicMatterValue.supply,
+          degradation: organicMatterValue.degradation,
+        }
+      : null,
+    phosphate: phosphateValue
+      ? {
+          balance: phosphateValue.balance,
+          hasErrors: phosphateValue.hasErrors,
+          supply: phosphateValue.supply,
+          removal: phosphateValue.removal,
+        }
+      : null,
   }
   if (!data.nitrogen && !data.organicMatter && !data.phosphate) {
     return { status: "error", message: ERROR_MESSAGE }
@@ -363,6 +395,10 @@ export type SoilBlockData = {
   lowest: { name: string; score: number; fields: number } | null
   /** Fields with at least one insufficient indicator. */
   fieldsInsufficient: number
+  /** The themes of the BLN (water, nutrients, climate, production), averaged over the area. */
+  themes: { id: string; label: string; score: number | null }[]
+  /** The indicators that are insufficient on any field, lowest score first. */
+  insufficientIndicators: { id: string; name: string; fields: number; lowestScore: number }[]
   /**
    * Fields with an insufficient indicator and a recommended measure that is not applied, or
    * `null` when the recommendations could not be loaded.
@@ -372,6 +408,14 @@ export type SoilBlockData = {
   /** Production fields without a score (buffer strips, nature and landscape elements excluded). */
   unscoredFields: number
 }
+
+/** The themes of the BLN, with the labels of the field dashboard. */
+const BLN_THEMES = [
+  { id: "S_WAT", label: "Water" },
+  { id: "S_NUT", label: "Nutriëntenkringloop" },
+  { id: "S_CLIM", label: "Klimaat" },
+  { id: "S_PROD", label: "Productie" },
+] as const
 
 /** The BLN score of the farm, its weakest indicator and the open measures. */
 export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResult<SoilBlockData>> {
@@ -396,6 +440,12 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
 
     const tiers = { green: 0, yellow: 0, red: 0 }
     const blnEntries: { value: number; area: number }[] = []
+    // The themes of the BLN, as on the field dashboard, averaged over the area
+    const themeEntries = new Map<string, { value: number; area: number }[]>(
+      BLN_THEMES.map((theme) => [theme.id, []]),
+    )
+    // Per insufficient indicator, its lowest score on any field
+    const lowestScoreByIndicator = new Map<string, number>()
     let lowest: { id: string; name: string; score: number } | null = null
     const fieldsWithInsufficientIndicator = new Set<string>()
     // Per indicator, the fields on which it is insufficient
@@ -405,6 +455,14 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
       if (typeof bln === "number" && Number.isFinite(bln)) {
         blnEntries.push({ value: bln, area: areaById.get(field.b_id) ?? 0 })
         tiers[getScoreTier(scoreToDisplay(bln))]++
+      }
+      for (const theme of BLN_THEMES) {
+        const value = field.score?.aggregations?.find(
+          (item) => item.aggregation_id === theme.id,
+        )?.score
+        if (typeof value === "number" && Number.isFinite(value)) {
+          themeEntries.get(theme.id)?.push({ value, area: areaById.get(field.b_id) ?? 0 })
+        }
       }
       for (const indicator of field.score?.indicators ?? []) {
         if (!Number.isFinite(indicator.score)) continue
@@ -416,6 +474,10 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
           insufficientFieldsByIndicator.get(indicator.indicator_id) ?? new Set<string>()
         fieldsOfIndicator.add(field.b_id)
         insufficientFieldsByIndicator.set(indicator.indicator_id, fieldsOfIndicator)
+        const lowestOfIndicator = lowestScoreByIndicator.get(indicator.indicator_id)
+        if (lowestOfIndicator === undefined || score < lowestOfIndicator) {
+          lowestScoreByIndicator.set(indicator.indicator_id, score)
+        }
         if (!lowest || score < lowest.score) {
           lowest = { id: indicator.indicator_id, name: info.name, score }
         }
@@ -459,6 +521,22 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
             }
           : null,
         fieldsInsufficient: fieldsWithInsufficientIndicator.size,
+        themes: BLN_THEMES.map((theme) => {
+          const mean = weightedMean(themeEntries.get(theme.id) ?? [])
+          return {
+            id: theme.id,
+            label: theme.label,
+            score: mean === null ? null : scoreToDisplay(mean),
+          }
+        }),
+        insufficientIndicators: [...insufficientFieldsByIndicator.entries()]
+          .map(([id, fieldIds]) => ({
+            id,
+            name: getIndicatorInfo(id)?.name ?? id,
+            fields: fieldIds.size,
+            lowestScore: lowestScoreByIndicator.get(id) ?? 0,
+          }))
+          .sort((a, b) => a.lowestScore - b.lowestScore),
         fieldsWithOpenMeasures,
         scoredFields: scored.length,
         unscoredFields: production.length - scored.length,
@@ -526,21 +604,51 @@ export type ReportsBlockData = {
     b_report_date: Date
     status: "fresh" | "expired" | "unknown"
   } | null
+  /**
+   * The open data requests of the farm: the ones it takes part in, then the ones it fits and has
+   * not answered yet. Ended and declined requests are left out.
+   */
+  requests: {
+    b_id_request: string
+    title: string
+    organization: string
+    state: "participating" | "open"
+  }[]
 }
 
-/** The newest fertilizer plan of the year and whether the data changed since. */
+/**
+ * The newest fertilizer plan of the year, whether the data changed since, and the open data
+ * requests of the farm, as on the reports page.
+ */
 export async function getReportsBlock(
   args: BlockArgs,
 ): Promise<DashboardBlockResult<ReportsBlockData>> {
   const { principal_id, b_id_farm, calendar } = args
   try {
-    const reports = await getReports(fdm, principal_id, b_id_farm, {
-      b_report_type: "fertilizer_plan",
-      b_report_year: Number(calendar),
-    })
+    const [reports, dataRequests] = await Promise.all([
+      getReports(fdm, principal_id, b_id_farm, {
+        b_report_type: "fertilizer_plan",
+        b_report_year: Number(calendar),
+      }),
+      listDataRequestsForFarm(fdm, principal_id, b_id_farm),
+    ])
+    const requests: ReportsBlockData["requests"] = [
+      ...dataRequests.participating
+        .filter((entry) => entry.participation?.active && isRequestOpen(entry.request))
+        .map((entry) => ({ entry, state: "participating" as const })),
+      ...dataRequests.open
+        .filter((entry) => isRequestOpen(entry.request))
+        .map((entry) => ({ entry, state: "open" as const })),
+    ].map(({ entry, state }) => ({
+      b_id_request: entry.request.b_id_request,
+      title: entry.request.b_request_title,
+      organization: entry.organization.name,
+      state,
+    }))
+
     // Newest first; a plan for one data request has its own scope
     const latest = reports.find((report) => !report.b_report_parameters.b_id_request) ?? null
-    if (!latest) return { status: "ready", data: { latestPlan: null } }
+    if (!latest) return { status: "ready", data: { latestPlan: null, requests } }
     const status = await createReportStatusChecker(fdm, principal_id, b_id_farm)(latest)
     return {
       status: "ready",
@@ -550,6 +658,7 @@ export async function getReportsBlock(
           b_report_date: latest.b_report_date,
           status,
         },
+        requests,
       },
     }
   } catch (error) {

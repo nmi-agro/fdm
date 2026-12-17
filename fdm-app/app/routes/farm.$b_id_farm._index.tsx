@@ -33,9 +33,8 @@ import {
   CultivationReviewDialog,
   type FieldCultivationSuggestion,
 } from "~/components/blocks/cultivation/assistant"
-import { AddFieldsMenu } from "~/components/blocks/farm-dashboard/add-fields-menu"
 import { AttentionList } from "~/components/blocks/farm-dashboard/attention-list"
-import { FarmCalculations } from "~/components/blocks/farm-dashboard/calculated-blocks"
+import { FarmCalculations, FarmReports } from "~/components/blocks/farm-dashboard/calculated-blocks"
 import { FarmDataStrip } from "~/components/blocks/farm-dashboard/data-strip"
 import { FarmMap } from "~/components/blocks/farm-dashboard/farm-map"
 import {
@@ -506,19 +505,13 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
         b_id_farm={b_id_farm}
         calendar={calendar}
         canWrite={canWrite}
+        isRvoConfigured={data.isRvoConfigured}
         fields={data.fields.production}
+        excluded={data.fields.excluded}
+        excludedArea={data.fields.excludedArea}
         soil={data.soil}
         fertilizer={data.fertilizer}
         harvest={data.harvest}
-        addFields={
-          <AddFieldsMenu
-            b_id_farm={b_id_farm}
-            calendar={calendar}
-            isRvoConfigured={data.isRvoConfigured}
-            variant="outline"
-            size="sm"
-          />
-        }
       />
       <FarmCalculations
         b_id_farm={b_id_farm}
@@ -529,6 +522,12 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
         balances={withLoading(blocks.balances)}
         soil={withLoading(blocks.soil)}
         mineralization={blocks.mineralization.state ? withLoading(blocks.mineralization) : null}
+      />
+      {/* What leaves the app comes last: the fertilizer plan and the data requests */}
+      <FarmReports
+        b_id_farm={b_id_farm}
+        calendar={calendar}
+        canWrite={canWrite}
         reports={withLoading(blocks.reports)}
       />
       {canWrite && suggestions.dialog}

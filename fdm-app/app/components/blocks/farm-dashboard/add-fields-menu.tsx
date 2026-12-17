@@ -9,7 +9,7 @@ import {
 } from "~/components/ui/dropdown-menu"
 
 /** The ways to add fields to a farm, in the order the menu shows them. */
-function getAddFieldOptions(b_id_farm: string, calendar: string, isRvoConfigured: boolean) {
+export function getAddFieldOptions(b_id_farm: string, calendar: string, isRvoConfigured: boolean) {
   return [
     {
       key: "map",
