@@ -1,25 +1,40 @@
 import { z } from "zod"
 
-/** PostHog feature flag that announces maintenance of the RVO fields service. */
+/** PostHog feature flag that announces maintenance of RVO services. */
 export const RVO_MAINTENANCE_FLAG = "rvo_maintenance"
 
 /**
- * Payload of the `rvo_maintenance` flag. Every key is optional:
- * - `start` and `end`: the maintenance window, as an ISO 8601 date-time. Give the UTC offset
+ * RVO service that a feature of the app depends on, named as in the RVO connector:
+ * - `edicrop`: EDI-Crop, used to fetch the fields of a farm.
+ */
+export type RvoService = "edicrop"
+
+/**
+ * One maintenance window in the payload of the `rvo_maintenance` flag. Every key is optional:
+ * - `services`: the RVO services under maintenance, such as `["edicrop"]`. Leave it out for
+ *   maintenance of all RVO services. Case, spaces and hyphens are ignored (`EDI-Crop` works).
+ * - `start` and `end`: the window, as an ISO 8601 date-time. Give the UTC offset
  *   (`2026-12-19T08:00:00+01:00`); without it the time is read in the server's time zone.
  * - `message`: an extra sentence shown to the user, for example what RVO announced.
  */
-const RvoMaintenancePayloadSchema = z.object({
+const RvoMaintenanceWindowSchema = z.object({
+  services: z.array(z.string()).optional(),
   start: z.string().optional(),
   end: z.string().optional(),
   message: z.string().trim().min(1).optional(),
 })
 
-/** Maintenance of the RVO fields service, as shown to the user. */
+/** The payload is a list of windows, or a single window. */
+const RvoMaintenancePayloadSchema = z.union([
+  z.array(RvoMaintenanceWindowSchema),
+  RvoMaintenanceWindowSchema,
+])
+
+/** Maintenance of an RVO service, as shown to the user. */
 export interface RvoMaintenance {
   /**
-   * `active`: fields can't be fetched from RVO now. `scheduled`: maintenance starts later, fields
-   * can still be fetched.
+   * `active`: the service can't be used now. `scheduled`: maintenance starts later, the service
+   * can still be used.
    */
   status: "active" | "scheduled"
   /** Start of the window as an ISO string, when known. */
@@ -36,26 +51,33 @@ function parseDate(value: string | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
+function normalizeServiceName(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, "")
+}
+
 /**
- * Works out whether fetching fields from RVO is under maintenance, from the `rvo_maintenance`
- * flag.
+ * Works out whether an RVO service is under maintenance, from the `rvo_maintenance` flag.
  *
  * - Flag off: no maintenance.
- * - Flag on without a window: maintenance until the flag is turned off.
- * - Flag on with a window: maintenance between `start` and `end`, announced before `start`, and
- *   over after `end`. A missing `start` means "from now", a missing `end` "until the flag is
- *   turned off".
- * - A payload that can't be read counts as maintenance without a window, as the flag was turned
- *   on on purpose.
+ * - Flag on without a payload: maintenance of all services until the flag is turned off.
+ * - Flag on with windows: only the windows that list the service, or list no services, count.
+ *   A window is announced before `start`, active between `start` and `end`, and over after
+ *   `end`. A missing `start` means "from now", a missing `end` "until the flag is turned off".
+ *   When several windows count, an active one wins over a scheduled one; of the active ones the
+ *   one that ends last is shown, of the scheduled ones the one that starts first.
+ * - A payload that can't be read counts as maintenance of all services without a window, as
+ *   the flag was turned on on purpose.
  *
  * @param enabled - Whether the flag is enabled for the user.
  * @param payload - The flag's payload, as PostHog returns it (parsed JSON or a JSON string).
+ * @param service - The RVO service to check.
  * @param now - The current moment.
- * @returns The maintenance, or `null` when fields can be fetched as usual.
+ * @returns The maintenance, or `null` when the service can be used as usual.
  */
 export function resolveRvoMaintenance(
   enabled: boolean,
   payload: unknown,
+  service: RvoService,
   now: Date,
 ): RvoMaintenance | null {
   if (!enabled) return null
@@ -73,17 +95,36 @@ export function resolveRvoMaintenance(
     return { status: "active", start: null, end: null, message: null }
   }
 
-  const start = parseDate(parsed.data.start)
-  const end = parseDate(parsed.data.end)
-  const message = parsed.data.message ?? null
+  const windows = (Array.isArray(parsed.data) ? parsed.data : [parsed.data])
+    .filter(
+      (window) =>
+        window.services === undefined ||
+        window.services.some((name) => normalizeServiceName(name) === service),
+    )
+    .map((window) => ({
+      start: parseDate(window.start),
+      end: parseDate(window.end),
+      message: window.message ?? null,
+    }))
+    .filter((window) => !window.end || now < window.end)
 
-  if (end && now >= end) return null
+  const active = windows.filter((window) => !window.start || window.start <= now)
+  const scheduled = windows.filter((window) => window.start && now < window.start)
+  // Active: the window that lasts longest, an open end first. Scheduled: the first to start.
+  const [chosen] = active.length
+    ? active.sort(
+        (a, b) =>
+          (b.end?.getTime() ?? Number.POSITIVE_INFINITY) -
+          (a.end?.getTime() ?? Number.POSITIVE_INFINITY),
+      )
+    : scheduled.sort((a, b) => (a.start?.getTime() ?? 0) - (b.start?.getTime() ?? 0))
+  if (!chosen) return null
 
   return {
-    status: start && now < start ? "scheduled" : "active",
-    start: start?.toISOString() ?? null,
-    end: end?.toISOString() ?? null,
-    message,
+    status: active.length ? "active" : "scheduled",
+    start: chosen.start?.toISOString() ?? null,
+    end: chosen.end?.toISOString() ?? null,
+    message: chosen.message,
   }
 }
 
@@ -127,7 +168,8 @@ function formatRvoMaintenanceWindow(start: string, end: string): string {
 }
 
 /**
- * Describes the maintenance in one or two Dutch sentences, for the notice on the RVO import pages.
+ * Describes maintenance of EDI-Crop in one or two Dutch sentences, for the notice on the pages
+ * that fetch fields from RVO.
  */
 export function describeRvoMaintenance(maintenance: RvoMaintenance): string {
   const { status, start, end } = maintenance

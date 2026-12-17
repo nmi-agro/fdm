@@ -123,7 +123,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
   // Check if RVO is configured
   const rvoCredentials = getRvoCredentials()
   const isRvoConfigured = rvoCredentials !== undefined
-  const rvoMaintenance = await getRvoMaintenance(session.principal_id)
+  const rvoMaintenance = await getRvoMaintenance(session.principal_id, "edicrop")
 
   const farm = await getFarm(fdm, session.principal_id, b_id_farm)
   if (farm) {
@@ -532,7 +532,7 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
       throw new Response("RVO client is not available", { status: 500 })
     }
 
-    const rvoMaintenance = await getRvoMaintenance(session.principal_id)
+    const rvoMaintenance = await getRvoMaintenance(session.principal_id, "edicrop")
     if (rvoMaintenance?.status === "active") {
       return { success: false, message: describeRvoMaintenance(rvoMaintenance) }
     }
