@@ -11,7 +11,8 @@ export type DashboardBlockState<T> = { status: "loading" } | DashboardBlockResul
  * `enabled: false` to skip a block, for example one behind a feature flag.
  *
  * @returns The block's state (`null` when it is not enabled), and `reload` to calculate it again,
- *   for example after an error. While it loads again, the state is "loading".
+ *   for example after an error. While it loads again, the state keeps the previous figures, or is
+ *   "loading" when the previous result was an error.
  */
 export function useDashboardBlock<T>(
   b_id_farm: string,
@@ -32,8 +33,13 @@ export function useDashboardBlock<T>(
     if (url) void load(url)
   }
   if (!url) return { state: null, reload }
+  // Fetchers revalidate after every action on the page. A block keeps its figures while that runs,
+  // so the attention list doesn't lose its rows; only a block without figures shows as loading,
+  // which includes a retry after an error.
   const state =
-    fetcher.state === "loading" || !fetcher.data ? ({ status: "loading" } as const) : fetcher.data
+    !fetcher.data || (fetcher.state === "loading" && fetcher.data.status === "error")
+      ? ({ status: "loading" } as const)
+      : fetcher.data
   return { state, reload }
 }
 

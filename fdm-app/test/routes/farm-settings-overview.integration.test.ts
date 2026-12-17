@@ -6,6 +6,7 @@
 import {
   acceptInvitation,
   addDerogation,
+  addOrganicCertification,
   grantRoleToFarm,
   listPendingInvitationsForPrincipal,
   setGrazingIntention,
@@ -69,6 +70,25 @@ describe("settings overview loader", () => {
     const { status, data } = await runRoute(() => loader(args()))
     expect(status).toBe(200)
     expect(data).toMatchObject({ canWrite: false, derogationYears: [2023, 2024] })
+  })
+
+  it("treats a certificate without an expiry date as valid, as the dashboard does", async () => {
+    const farmer = await seedUserWithFarm("settingsorganic")
+    await addOrganicCertification(
+      fdm,
+      farmer.user.id,
+      farmer.ids.farm,
+      null,
+      null,
+      new Date(Date.UTC(currentYear - 1, 0, 1)),
+      null,
+    )
+    signInAs(farmer.user)
+    const { status, data } = await runRoute(() =>
+      loader(loaderArgs(`/farm/${farmer.ids.farm}/settings`, { b_id_farm: farmer.ids.farm })),
+    )
+    expect(status).toBe(200)
+    expect(data).toMatchObject({ certification: { status: "valid", b_organic_expires: null } })
   })
 
   it("refuses another user's farm", async () => {

@@ -292,9 +292,18 @@ export type BalancesBlockData = {
 export async function getBalancesBlock(
   args: BlockArgs,
 ): Promise<DashboardBlockResult<BalancesBlockData>> {
+  try {
+    return await calculateBalancesBlock(args)
+  } catch (error) {
+    return failed(error, "balances", args)
+  }
+}
+
+async function calculateBalancesBlock(
+  args: BlockArgs,
+): Promise<DashboardBlockResult<BalancesBlockData>> {
   const { principal_id, b_id_farm, timeframe } = args
-  const fields = await getFields(fdm, principal_id, b_id_farm, timeframe).catch(() => null)
-  if (fields === null) return failed(new Error("Fields could not be read"), "balances", args)
+  const fields = await getFields(fdm, principal_id, b_id_farm, timeframe)
   if (fields.length === 0)
     return { status: "empty", message: "Dit bedrijf heeft nog geen percelen." }
 

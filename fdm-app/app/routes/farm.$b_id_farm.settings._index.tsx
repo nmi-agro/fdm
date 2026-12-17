@@ -55,14 +55,14 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       (intention) => intention.b_grazing_intention_year === currentYear,
     )
 
-    // A farm has at most one certificate in practice; show the one that runs longest
+    // A farm has at most one certificate in practice; show the one that runs longest. A
+    // certificate without an expiry date is open-ended, as on the dashboard.
+    const expiresAt = (expires: Date | string | null | undefined) =>
+      expires ? new Date(expires).getTime() : Number.POSITIVE_INFINITY
     const certification = organicCertifications
       .slice()
-      .sort(
-        (a, b) =>
-          new Date(b.b_organic_expires ?? 0).getTime() -
-          new Date(a.b_organic_expires ?? 0).getTime(),
-      )[0]
+      .sort((a, b) => expiresAt(b.b_organic_expires) - expiresAt(a.b_organic_expires))[0]
+    const now = new Date()
 
     const activePrincipals = principals.filter((principal) => principal.status === "active")
     const pendingInvitations = principals.length - activePrincipals.length
@@ -78,10 +78,14 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       },
       certification: certification
         ? {
+            b_organic_issued: certification.b_organic_issued,
             b_organic_expires: certification.b_organic_expires,
-            isValid:
-              !!certification.b_organic_expires &&
-              new Date(certification.b_organic_expires) >= new Date(),
+            status:
+              certification.b_organic_expires && new Date(certification.b_organic_expires) < now
+                ? ("expired" as const)
+                : certification.b_organic_issued && new Date(certification.b_organic_issued) > now
+                  ? ("upcoming" as const)
+                  : ("valid" as const),
           }
         : null,
       grazing: {
@@ -104,6 +108,18 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
 const listFormat = new Intl.ListFormat("nl", { type: "conjunction" })
 
 /** Names the first few people and organizations with access, and how many more there are. */
+/** The certificate as one line; without an expiry date it runs open-ended. */
+function certificationLabel(
+  certification: Awaited<ReturnType<typeof loader>>["certification"],
+): string {
+  if (!certification) return "Niet biologisch"
+  const date = (value: Date | string) => format(new Date(value), "d MMMM yyyy", { locale: nl })
+  const { status, b_organic_issued, b_organic_expires } = certification
+  if (status === "expired" && b_organic_expires) return `Verlopen op ${date(b_organic_expires)}`
+  if (status === "upcoming" && b_organic_issued) return `Biologisch vanaf ${date(b_organic_issued)}`
+  return b_organic_expires ? `Biologisch, geldig tot ${date(b_organic_expires)}` : "Biologisch"
+}
+
 function formatAccess(names: string[]) {
   if (names.length === 0) return "Nog niemand anders heeft toegang."
   const shown = names.slice(0, 3)
@@ -154,14 +170,7 @@ export default function FarmSettingsOverview() {
           to={`${base}/organic-certification`}
           title="Bio-certificaat"
           value={
-            certification?.b_organic_expires ? (
-              <span key={certification.isValid ? "valid" : "expired"}>
-                {certification.isValid ? "Biologisch, geldig tot " : "Verlopen op "}
-                {format(new Date(certification.b_organic_expires), "d MMMM yyyy", { locale: nl })}
-              </span>
-            ) : (
-              <span key="none">Niet biologisch</span>
-            )
+            <span key={certification?.status ?? "none"}>{certificationLabel(certification)}</span>
           }
           actionLabel={actionLabel}
         />
