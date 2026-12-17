@@ -10,6 +10,7 @@
  */
 import {
   acceptInvitation,
+  addFarm,
   addField,
   getCultivationsForFarm,
   getFields,
@@ -211,6 +212,37 @@ describe("farm dashboard", () => {
     )
     expect(onMap.get(grassField)).toBe(false)
     expect(onMap.get(noCropField)).toBe(false)
+  })
+
+  it("tells a farm under way from a new farm, also in a year without applications", async () => {
+    signInAs(owner.user)
+    type History = {
+      farm: { hasHistory: boolean }
+      fertilizer: { applicationCount: number }
+      harvest: { harvestCount: number }
+    }
+    // The seed applies fertilizer in its year only, so the year before has none of its own
+    const previousYear = String(owner.ids.year - 1)
+    const before = await runRoute(() =>
+      loader(
+        loaderArgs(`/farm/${owner.ids.farm}?calendar=${previousYear}`, {
+          b_id_farm: owner.ids.farm,
+        }),
+      ),
+    )
+    expect(before.status).toBe(200)
+    expect(before.data).toMatchObject({
+      farm: { hasHistory: true },
+      fertilizer: { applicationCount: 0 },
+      harvest: { harvestCount: 0 },
+    } satisfies History)
+
+    const emptyFarm = await addFarm(fdm, owner.user.id, "Nieuw bedrijf", null, null, null)
+    const empty = await runRoute(() =>
+      loader(loaderArgs(`/farm/${emptyFarm}?calendar=${owner.ids.year}`, { b_id_farm: emptyFarm })),
+    )
+    expect(empty.status).toBe(200)
+    expect(empty.data).toMatchObject({ farm: { hasHistory: false } })
   })
 
   it("counts buffer strips apart from the production fields", async () => {

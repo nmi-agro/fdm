@@ -41,7 +41,7 @@ import { FarmMap } from "~/components/blocks/farm-dashboard/farm-map"
 import {
   CHECKLIST_RULES,
   GettingStarted,
-  isNewFarm,
+  getChecklistKind,
 } from "~/components/blocks/farm-dashboard/getting-started"
 import { FarmGrazing } from "~/components/blocks/farm-dashboard/grazing"
 import { FarmDashboardHeader } from "~/components/blocks/farm-dashboard/header"
@@ -448,11 +448,11 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
 
   const suggestions = useCultivationSuggestions(data)
 
-  const showGettingStarted = isNewFarm({
-    withMainCultivation: data.fields.withMainCultivation,
-    grazingIntentionRecorded: data.characteristics.grazingIntentionRecorded,
-    applicationCount: data.fertilizer.applicationCount,
-    harvestCount: data.harvest.harvestCount,
+  const steps = gettingStartedSteps(data)
+  const checklist = getChecklistKind({
+    hasHistory: data.farm.hasHistory,
+    hasGrassland: data.farm.hasGrassland,
+    steps,
   })
 
   return (
@@ -465,7 +465,7 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
           onReviewSuggestions={suggestions.openReview}
           onRetry={retryFailed}
           // The checklist below is the one place for its steps while it shows
-          withChecklist={showGettingStarted}
+          checklistRules={checklist ? CHECKLIST_RULES[checklist] : []}
         />
         <FarmMap
           b_id_farm={b_id_farm}
@@ -475,13 +475,16 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
           areaWithoutMain={data.map.areaWithoutMain}
         />
       </div>
-      {showGettingStarted && (
+      {checklist && (
         <GettingStarted
+          key={checklist}
+          kind={checklist}
           b_id_farm={b_id_farm}
           calendar={calendar}
           canWrite={canWrite}
           isRvoConfigured={data.isRvoConfigured}
-          steps={gettingStartedSteps(data)}
+          steps={steps}
+          hasGrassland={data.farm.hasGrassland}
           missingMainCultivation={data.fields.missingMainCultivation.length}
           fieldsWithEstimatedSoil={
             data.soil.fieldsWithoutAnalysis + data.soil.fieldsWithOldAnalysis
@@ -614,7 +617,7 @@ function FarmAttention({
   cultivationSuggestions,
   onReviewSuggestions,
   onRetry,
-  withChecklist,
+  checklistRules,
 }: {
   data: DashboardData
   calculated: CalculatedAttentionInput
@@ -623,8 +626,8 @@ function FarmAttention({
   onReviewSuggestions: () => void
   /** Runs the failed calculations again. */
   onRetry: () => void
-  /** Whether the "Aan de slag" checklist shows; its steps are then left out here. */
-  withChecklist: boolean
+  /** The rules whose subject the checklist below shows; they are left out here. */
+  checklistRules: readonly string[]
 }) {
   const { b_id_farm, activeYear: calendar, canWrite } = data
   const missing = data.fields.missingMainCultivation
@@ -661,7 +664,7 @@ function FarmAttention({
     ...calculated,
   }
 
-  const checklistRules: readonly string[] = withChecklist ? CHECKLIST_RULES : []
+  const withChecklist = checklistRules.length > 0
   const list = (dataRequestsWaiting: FarmAttentionInput["dataRequestsWaiting"]) => {
     const withRequests = { ...input, dataRequestsWaiting }
     return (

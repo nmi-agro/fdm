@@ -10,24 +10,40 @@ import { AddFieldsButtons } from "./add-fields-menu"
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /**
- * Whether the farm still looks new in the year: no main cultivation or no farm characteristics
- * yet, and nothing applied or harvested. Then the checklist shows.
+ * Which checklist the dashboard shows:
+ * - `onboarding`: "Aan de slag met dit bedrijf", all steps, for a farm without a fertilizer
+ *   application or harvest in any year;
+ * - `year`: "Klaar voor {jaar}", the steps that belong to the year (main cultivations, and for
+ *   grassland the grazing intention), for a farm that is under way, until they are done;
+ * - `null`: no checklist.
  */
-export function isNewFarm(facts: {
-  withMainCultivation: number
-  grazingIntentionRecorded: boolean
-  applicationCount: number
-  harvestCount: number
-}): boolean {
-  return (
-    (facts.withMainCultivation === 0 || !facts.grazingIntentionRecorded) &&
-    facts.applicationCount === 0 &&
-    facts.harvestCount === 0
-  )
+export type ChecklistKind = "onboarding" | "year"
+
+export function getChecklistKind(facts: {
+  hasHistory: boolean
+  steps: GettingStartedSteps
+  hasGrassland: boolean
+}): ChecklistKind | null {
+  if (!facts.hasHistory) return "onboarding"
+  const yearDone =
+    facts.steps.mainCultivations && (!facts.hasGrassland || facts.steps.characteristics)
+  return yearDone ? null : "year"
 }
 
 /** The rules of "Dit vraagt aandacht" whose subject is a step of the checklist. */
-export const CHECKLIST_RULES = ["missing-main-cultivation", "soil-estimated"] as const
+export const CHECKLIST_RULES: Record<ChecklistKind, readonly string[]> = {
+  onboarding: ["missing-main-cultivation", "soil-estimated"],
+  year: ["missing-main-cultivation"],
+}
+
+export type GettingStartedSteps = {
+  fields: boolean
+  mainCultivations: boolean
+  /** The grazing intention of the year is filled in. */
+  characteristics: boolean
+  soil: boolean
+  fertilizer: boolean
+}
 
 type Step = {
   key: string
@@ -40,34 +56,34 @@ type Step = {
 }
 
 /**
- * "Aan de slag met dit bedrijf": the steps that make the calculations work, in order, ticked off
- * as the data comes in. While it shows, it is the only place for the missing main cultivations
- * and soil analyses; the attention list leaves them out. A farm without fields gets the three ways
- * to add them as full buttons. Users who may only view the farm see the steps as a status.
+ * The checklist of the dashboard (see {@link ChecklistKind}): the steps that make the
+ * calculations work, in order, ticked off as the data comes in. While it shows, it is the only
+ * place for the rules in {@link CHECKLIST_RULES}; the attention list leaves them out. A farm
+ * without fields gets the three ways to add them as full buttons. Users who may only view the
+ * farm see the steps as a status.
  */
 export function GettingStarted({
+  kind = "onboarding",
   b_id_farm,
   calendar,
   canWrite,
   isRvoConfigured,
   steps,
+  hasGrassland = false,
   missingMainCultivation = 0,
   fieldsWithEstimatedSoil = 0,
   cultivationSuggestions,
   onReviewSuggestions,
   collapsible = false,
 }: {
+  kind?: ChecklistKind
   b_id_farm: string
   calendar: string
   canWrite: boolean
   isRvoConfigured: boolean
-  steps: {
-    fields: boolean
-    mainCultivations: boolean
-    characteristics: boolean
-    soil: boolean
-    fertilizer: boolean
-  }
+  steps: GettingStartedSteps
+  /** Whether the year checklist asks for the grazing intention. */
+  hasGrassland?: boolean
   /** Fields without a main cultivation in the year. */
   missingMainCultivation?: number
   /** Production fields without a measured or recent soil analysis. */
@@ -75,62 +91,84 @@ export function GettingStarted({
   /** Fields with a main cultivation suggestion; `undefined` while they load. */
   cultivationSuggestions?: number
   onReviewSuggestions?: () => void
-  /** Whether the user can fold the checklist to one line (kept per farm in this browser). */
+  /**
+   * Whether the user can fold the checklist to one line, kept in this browser per farm, and for
+   * the year checklist per year, so a new year opens it again.
+   */
   collapsible?: boolean
 }) {
   const yearPath = `/farm/${b_id_farm}/${calendar}`
   const isHydrated = useHydrated()
-  const storedCollapsed = useFarmDashboardStore((state) => !!state.collapsedChecklists[b_id_farm])
+  const collapseKey = kind === "year" ? `${b_id_farm}:${calendar}` : b_id_farm
+  const storedCollapsed = useFarmDashboardStore((state) => !!state.collapsedChecklists[collapseKey])
   const setCollapsed = useFarmDashboardStore((state) => state.setChecklistCollapsed)
   // Folded lives in this browser only; it counts once hydrated, so both renders agree
   const collapsed = collapsible && isHydrated && storedCollapsed
 
   const canReview = canWrite && !!onReviewSuggestions && (cultivationSuggestions ?? 0) > 0
-  const items: Step[] = [
-    {
-      key: "fields",
-      done: steps.fields,
-      title: "Percelen toevoegen",
-      description: "Kies de percelen op de kaart, haal ze op bij RVO of upload een shapefile.",
-      href: `${yearPath}/field/new`,
-    },
-    {
-      key: "main",
-      done: steps.mainCultivations,
-      title: `Hoofdteelten vastleggen voor ${calendar}`,
-      description: canReview
-        ? `Voor ${count(cultivationSuggestions ?? 0, "perceel staat", "percelen staan")} een voorstel uit de BRP klaar. Zonder hoofdteelt tellen percelen niet mee voor de gebruiksruimte en het advies.`
-        : missingMainCultivation > 0
-          ? `${count(missingMainCultivation, "perceel heeft", "percelen hebben")} nog geen hoofdteelt. Die bepaalt de gebruiksnormen en het bemestingsadvies.`
-          : "De hoofdteelt bepaalt de gebruiksnormen en het bemestingsadvies.",
-      href: `${yearPath}/rotation`,
-      onClick: canReview ? onReviewSuggestions : undefined,
-    },
-    {
-      key: "characteristics",
-      done: steps.characteristics,
-      title: "Bedrijfskenmerken controleren",
-      description: "Beweiding en een bio-certificaat tellen mee voor de normen.",
-      href: `/farm/${b_id_farm}/settings`,
-    },
-    {
-      key: "soil",
-      done: steps.soil,
-      title: "Bodemanalyses uploaden",
-      description:
-        fieldsWithEstimatedSoil > 0
-          ? `Voor ${count(fieldsWithEstimatedSoil, "perceel", "percelen")} rekenen we nu met een schatting van de bodem.`
-          : "Zonder analyse rekenen we met een schatting van de bodem.",
-      href: `/farm/${b_id_farm}/soil-analysis/bulk`,
-    },
-    {
-      key: "fertilizer",
-      done: steps.fertilizer,
-      title: "Bemesting vastleggen",
-      description: "Dan zijn gebruiksruimte, balansen en advies compleet.",
-      href: `${yearPath}/field/fertilizer`,
-    },
-  ]
+  const fieldsStep: Step = {
+    key: "fields",
+    done: steps.fields,
+    title: "Percelen toevoegen",
+    description: "Kies de percelen op de kaart, haal ze op bij RVO of upload een shapefile.",
+    href: `${yearPath}/field/new`,
+  }
+  const mainStep: Step = {
+    key: "main",
+    done: steps.mainCultivations,
+    title: `Hoofdteelten vastleggen voor ${calendar}`,
+    description: canReview
+      ? `Voor ${count(cultivationSuggestions ?? 0, "perceel staat", "percelen staan")} een voorstel uit de BRP klaar. Zonder hoofdteelt tellen percelen niet mee voor de gebruiksruimte en het advies.`
+      : missingMainCultivation > 0
+        ? `${count(missingMainCultivation, "perceel heeft", "percelen hebben")} nog geen hoofdteelt. Die bepaalt de gebruiksnormen en het bemestingsadvies.`
+        : "De hoofdteelt bepaalt de gebruiksnormen en het bemestingsadvies.",
+    href: `${yearPath}/rotation`,
+    onClick: canReview ? onReviewSuggestions : undefined,
+  }
+  const items: Step[] =
+    kind === "year"
+      ? [
+          mainStep,
+          ...(hasGrassland
+            ? [
+                {
+                  key: "grazing",
+                  done: steps.characteristics,
+                  title: `Beweiding invullen voor ${calendar}`,
+                  description: `Of u in ${calendar} gaat weiden, telt mee voor de stikstofnorm van grasland.`,
+                  href: `/farm/${b_id_farm}/settings/grazing-intention`,
+                },
+              ]
+            : []),
+        ]
+      : [
+          fieldsStep,
+          mainStep,
+          {
+            key: "characteristics",
+            done: steps.characteristics,
+            title: "Bedrijfskenmerken controleren",
+            description: "Beweiding en een bio-certificaat tellen mee voor de normen.",
+            href: `/farm/${b_id_farm}/settings`,
+          },
+          {
+            key: "soil",
+            done: steps.soil,
+            title: "Bodemanalyses uploaden",
+            description:
+              fieldsWithEstimatedSoil > 0
+                ? `Voor ${count(fieldsWithEstimatedSoil, "perceel", "percelen")} rekenen we nu met een schatting van de bodem.`
+                : "Zonder analyse rekenen we met een schatting van de bodem.",
+            href: `/farm/${b_id_farm}/soil-analysis/bulk`,
+          },
+          {
+            key: "fertilizer",
+            done: steps.fertilizer,
+            title: "Bemesting vastleggen",
+            description: "Dan zijn gebruiksruimte, balansen en advies compleet.",
+            href: `${yearPath}/field/fertilizer`,
+          },
+        ]
   const doneCount = items.filter((item) => item.done).length
   const openCount = items.length - doneCount
   const nextKey = items.find((item) => !item.done)?.key
@@ -139,7 +177,9 @@ export function GettingStarted({
     <section aria-labelledby="getting-started-title" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 id="getting-started-title" className="text-lg font-semibold tracking-tight">
-          Aan de slag met dit bedrijf
+          <span key={kind}>
+            {kind === "year" ? `Klaar voor ${calendar}` : "Aan de slag met dit bedrijf"}
+          </span>
         </h2>
         <div className="flex items-center gap-2">
           <p className="text-muted-foreground text-sm tabular-nums">
@@ -150,7 +190,7 @@ export function GettingStarted({
               variant="ghost"
               size="sm"
               aria-expanded={!collapsed}
-              onClick={() => setCollapsed(b_id_farm, !collapsed)}
+              onClick={() => setCollapsed(collapseKey, !collapsed)}
             >
               {collapsed ? (
                 <ChevronDown className="size-4" aria-hidden="true" />
@@ -167,7 +207,9 @@ export function GettingStarted({
 
       {collapsed ? (
         <p className="text-muted-foreground text-sm">
-          {`Nog ${count(openCount, "stap", "stappen")} tot complete berekeningen.`}
+          {kind === "year"
+            ? `Nog ${count(openCount, "stap", "stappen")} voor de normen en het advies van ${calendar}.`
+            : `Nog ${count(openCount, "stap", "stappen")} tot complete berekeningen.`}
         </p>
       ) : !steps.fields && canWrite ? (
         <div className="space-y-3">

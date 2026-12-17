@@ -254,6 +254,25 @@ export async function getFarmDashboardFacts(
     else fieldsMeasured++
   }
 
+  // A farm with a fertilizer application or harvest in any year is under way: it gets the short
+  // checklist of the year instead of the one for a new farm. Earlier and later years are read
+  // only when the selected year has neither.
+  let hasHistory = applicationCount > 0 || harvestCount > 0
+  if (!hasHistory) {
+    const [allApplications, allHarvests] = await Promise.all([
+      getFertilizerApplicationsForFarm(fdm, principal_id, b_id_farm),
+      getHarvestsForFarm(fdm, principal_id, b_id_farm),
+    ])
+    hasHistory =
+      [...allApplications.values()].some((applications) => applications.length > 0) ||
+      [...allHarvests.values()].some((harvests) => harvests.length > 0)
+  }
+
+  // The grazing intention changes the norms only for grassland
+  const hasGrassland = productionFields.some(
+    (field) => mainByField.get(field.b_id)?.b_lu_croprotation === "grass",
+  )
+
   // Farm characteristics of the year
   const yearStart = timeframe.start ?? new Date(Date.UTC(year, 0, 1))
   const yearEnd = timeframe.end ?? new Date(Date.UTC(year, 11, 31))
@@ -322,6 +341,9 @@ export async function getFarmDashboardFacts(
       b_name_farm: farm.b_name_farm,
       roleLabel: role ? (ROLE_LABELS[role] ?? role) : null,
       hasHerds: farm.b_farm_livestock,
+      /** Whether the farm has a fertilizer application or harvest in any year. */
+      hasHistory,
+      hasGrassland,
     },
     accessCount: principals.filter((principal) => principal.status === "active").length,
     characteristics: {
