@@ -273,11 +273,7 @@ export async function getFieldsForFarms(
       return result
     }
 
-    await Promise.all(
-      farmIds.map((b_id_farm) =>
-        checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getFieldsForFarms"),
-      ),
-    )
+    await checkPermission(fdm, "farm", "read", farmIds, principal_id, "getFieldsForFarms")
 
     // The fields come in order of descending area, so each farm keeps that order
     const fields = await selectFieldsOfFarms(fdm, farmIds, timeframe)
