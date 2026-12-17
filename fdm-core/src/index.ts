@@ -291,6 +291,40 @@ export {
   updateMeasure,
 } from "./measure"
 export type { Measure, MeasureCatalogue, MeasureCatalogueDetails } from "./measure.types"
+export {
+  addDrainage,
+  addDrainageFlushing,
+  addDrainageLevel,
+  addSubpolderStatus,
+  DrainageNotFoundError,
+  DrainageRuleError,
+  getDrainage,
+  getDrainageFlushing,
+  getDrainageLevel,
+  getDrainages,
+  getDrainagesForFarm,
+  getSubpolderStatus,
+  getSubpolderStatuses,
+  hasLevelControl,
+  isDrained,
+  isSubpolder,
+  removeDrainage,
+  removeDrainageFlushing,
+  removeDrainageLevel,
+  removeSubpolderStatus,
+  replaceDrainage,
+  updateDrainage,
+  updateDrainageFlushing,
+  updateDrainageLevel,
+  updateSubpolderStatus,
+} from "./drainage"
+export type {
+  Drainage,
+  DrainageFlushing,
+  DrainageLevel,
+  DrainageProperties,
+  SubpolderStatus,
+} from "./drainage.types"
 export { runMigration } from "./migrate"
 export {
   addOrganicCertification,

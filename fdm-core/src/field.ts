@@ -6,6 +6,7 @@ import type { Timeframe } from "./timeframe"
 import { checkPermission } from "./authorization"
 import { adjustEndDateAtYearStart } from "./date"
 import * as schema from "./db/schema"
+import { removeDrainageDataOfField } from "./drainage"
 import { handleError } from "./error"
 import { createId } from "./id"
 
@@ -621,6 +622,9 @@ export async function removeField(
         )
         await tx.delete(schema.measures).where(inArray(schema.measures.b_id_measure, measureIds))
       }
+
+      // Delete the drainages and onderbemaling statuses of this field
+      await removeDrainageDataOfField(tx, b_id)
 
       await tx.delete(schema.fieldDiscarding).where(eq(schema.fieldDiscarding.b_id, b_id))
       await tx.delete(schema.fieldAcquiring).where(eq(schema.fieldAcquiring.b_id, b_id))

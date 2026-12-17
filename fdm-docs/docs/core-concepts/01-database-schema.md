@@ -874,6 +874,36 @@ The primary key is (`b_id_farm`, `f_source`). Farm-created catalogue entries use
 
 - Primary Key on (`b_id_farm`, `b_grazing_intention_year`).
 
+### Drainage
+
+Drainage follows the asset–action model. A drainage (the asset) is installed on a field and later removed or replaced (actions). Its level settings and flushings are actions on the drainage. A field has at most one drainage at any date, `none` included; a `none` drainage records that the field is known to be undrained. Whether a field lies in an area with onderbemaling (subpolder) is recorded per field, as statuses that hold from their date until the next one.
+
+| Table                         | Kind   | Purpose                                                                                                                                                                                       |
+| ----------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`drainages`**               | Asset  | The drainage system: type (`b_drain_type`, required), depth (`b_drain_depth`, cm below surface), spacing (`b_drain_spacing`, m), envelope, layout, diameter (mm), slope (mm/m) and KOMO mark. |
+| **`drainage_installing`**     | Action | The field of the drainage (`b_id`) and when it was installed (`b_drain_start`; `null` means present since an unknown date).                                                                   |
+| **`drainage_removing`**       | Action | When the drainage was removed or replaced (`b_drain_end`, the last day, inclusive).                                                                                                           |
+| **`drainage_level_setting`**  | Action | The outlet level of controlled drainage from a date on (`b_drain_level_date`, `b_drain_level` in cm below surface). It holds until the next setting. Unique per drainage and date.            |
+| **`drainage_flushing`**       | Action | A date the drains were flushed (`b_drain_flushing_date`). Unique per drainage and date.                                                                                                       |
+| **`field_subpolder_setting`** | Action | From a date on, whether the field lies in an area with onderbemaling (`b_subpolder`, `b_subpolder_date`). Unique per field and date.                                                          |
+
+Unknown properties are `null`. The rules that the database cannot express, such as no properties for `none`, level settings only for controlled drainage and between the surface and the drain depth, and dates within the period of the drainage, are checked by the fdm-core functions.
+
+##### `drainageTypeEnum`
+
+- **Name**: `b_drain_type`
+- **Possible values**: `none`, `conventional`, `controlled`, `controlled_subirrigation`, `submerged`, `mole`, `other`
+
+##### `drainageEnvelopeEnum`
+
+- **Name**: `b_drain_envelope`
+- **Possible values**: `coconut`, `synthetic`, `pp450`, `pp700`, `pp1000`, `polystyrene`, `iron_sand`, `textile_other`, `none`
+
+##### `drainageLayoutEnum`
+
+- **Name**: `b_drain_layout`
+- **Possible values**: `single`, `composite`, `herringbone`
+
 ### Measures
 
 #### **`measuresCatalogue`**
