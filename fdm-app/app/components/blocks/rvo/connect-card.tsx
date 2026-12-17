@@ -1,5 +1,13 @@
 import { cn } from "cn"
-import { AlertTriangle, ExternalLink, Info, LifeBuoy, Loader2 } from "lucide-react"
+import {
+  AlertTriangle,
+  CalendarClock,
+  ExternalLink,
+  Info,
+  LifeBuoy,
+  Loader2,
+  Wrench,
+} from "lucide-react"
 import { type FormEvent, useId, useState } from "react"
 import { Form, Link } from "react-router"
 import { Badge } from "~/components/ui/badge"
@@ -15,6 +23,7 @@ import {
 import { Label } from "~/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover"
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group"
+import { describeRvoMaintenance, type RvoMaintenance } from "~/lib/rvo-maintenance"
 
 /** Whose RVO data the user requests. Mirrors `RvoRequestMode` in `~/integrations/rvo.server`. */
 export type RvoRequestMode = "own_farm" | "machtiging"
@@ -60,8 +69,27 @@ interface RvoConnectCardProps {
   kvkHref: string
   isImporting: boolean
   isRvoConfigured: boolean
+  /** Maintenance of the RVO fields service; while it is active, the user can't connect. */
+  maintenance?: RvoMaintenance | null
   /** Option to select initially, for example after a retry with the other option. */
   defaultMode?: RvoRequestMode
+}
+
+/** Notice about (scheduled) maintenance at RVO, shown at the top of the card. */
+function RvoMaintenanceNotice({ maintenance }: { maintenance: RvoMaintenance }) {
+  const isActive = maintenance.status === "active"
+  const Icon = isActive ? Wrench : CalendarClock
+  return (
+    <div role="status" className="bg-muted/50 flex items-start gap-2 rounded-md border p-3 text-sm">
+      <Icon className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <div className="space-y-1">
+        <p className="font-medium">
+          {isActive ? "Onderhoud bij RVO" : "Gepland onderhoud bij RVO"}
+        </p>
+        <p className="text-pretty">{describeRvoMaintenance(maintenance)}</p>
+      </div>
+    </div>
+  )
 }
 
 /**
@@ -75,6 +103,7 @@ export function RvoConnectCard({
   kvkHref,
   isImporting,
   isRvoConfigured,
+  maintenance = null,
   defaultMode,
 }: RvoConnectCardProps) {
   const [rvoMode, setRvoMode] = useState<RvoRequestMode | "">(defaultMode ?? "")
@@ -86,7 +115,8 @@ export function RvoConnectCard({
 
   const farmName = b_name_farm?.trim() || "dit bedrijf"
   const hasKvk = Boolean(b_businessid_farm)
-  const canConnect = hasKvk && isRvoConfigured
+  const inMaintenance = maintenance?.status === "active"
+  const canConnect = hasKvk && isRvoConfigured && !inMaintenance
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     if (!rvoMode) {
@@ -150,6 +180,7 @@ export function RvoConnectCard({
         </CardHeader>
 
         <CardContent className="space-y-6">
+          {maintenance && <RvoMaintenanceNotice maintenance={maintenance} />}
           <fieldset
             className="space-y-3"
             aria-describedby={showModeError ? modeErrorId : undefined}
@@ -268,9 +299,11 @@ export function RvoConnectCard({
               ? "U wordt doorgestuurd naar de inlogpagina van RVO…"
               : !isRvoConfigured
                 ? "De koppeling met RVO is op deze server niet beschikbaar."
-                : hasKvk
-                  ? "U gaat naar de inlogpagina van RVO en komt daarna hier terug."
-                  : null}
+                : inMaintenance
+                  ? "Verbinden met RVO kan weer na het onderhoud."
+                  : hasKvk
+                    ? "U gaat naar de inlogpagina van RVO en komt daarna hier terug."
+                    : null}
           </p>
         </CardFooter>
       </Form>
