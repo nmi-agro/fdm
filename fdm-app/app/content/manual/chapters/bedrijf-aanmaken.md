@@ -75,6 +75,8 @@ Met deze manier haal je je percelen op zoals ze bij RVO geregistreerd staan, met
 
 Heeft het bedrijf nog geen KvK-nummer, dan zie je eerst **KvK-nummer toevoegen**. Ververs de pagina niet tijdens de import: dan wordt de verbinding verbroken en moet je opnieuw inloggen. Zie je deze manier niet, dan is de koppeling met RVO in deze omgeving niet beschikbaar; gebruik dan de shapefile.
 
+Voert RVO onderhoud uit, dan zie je dat bovenaan de kaart, met de tijden van het onderhoud. Tijdens het onderhoud kun je niet verbinden met RVO; probeer het daarna opnieuw. Gepland onderhoud zie je daar al van tevoren.
+
 ### RVO-shapefile uploaden {#shapefile}
 
 Heb je geen eHerkenning bij de hand, download dan een shapefile uit mijn.rvo.nl:
