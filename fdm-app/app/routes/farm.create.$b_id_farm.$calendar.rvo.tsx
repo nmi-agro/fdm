@@ -131,8 +131,10 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
     b_name_farm = farm.b_name_farm
   }
 
-  // rvo_token cookie is set by /callback/rvo after a successful token exchange
-  if (rvoToken) {
+  // rvo_token cookie is set by /callback/rvo after a successful token exchange. During active
+  // maintenance the fields are not fetched, also for a login that started before it: the token
+  // is cleared and the connect card shows the maintenance.
+  if (rvoToken && rvoMaintenance?.status !== "active") {
     const rvoAccessToken = rvoToken.accessToken
     rvoMode = rvoToken.mode
     try {

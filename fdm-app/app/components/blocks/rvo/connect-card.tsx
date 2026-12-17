@@ -79,14 +79,18 @@ interface RvoConnectCardProps {
 function RvoMaintenanceNotice({ maintenance }: { maintenance: RvoMaintenance }) {
   const isActive = maintenance.status === "active"
   const Icon = isActive ? Wrench : CalendarClock
+  const description = describeRvoMaintenance(maintenance)
   return (
     <div role="status" className="bg-muted/50 flex items-start gap-2 rounded-md border p-3 text-sm">
       <Icon className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      {/* Keyed text, so React replaces it instead of patching a translated node */}
       <div className="space-y-1">
-        <p className="font-medium">
+        <p key={maintenance.status} className="font-medium">
           {isActive ? "Onderhoud bij RVO" : "Gepland onderhoud bij RVO"}
         </p>
-        <p className="text-pretty">{describeRvoMaintenance(maintenance)}</p>
+        <p key={description} className="text-pretty">
+          {description}
+        </p>
       </div>
     </div>
   )
@@ -117,6 +121,16 @@ export function RvoConnectCard({
   const hasKvk = Boolean(b_businessid_farm)
   const inMaintenance = maintenance?.status === "active"
   const canConnect = hasKvk && isRvoConfigured && !inMaintenance
+  // Keyed below, so React replaces the text instead of patching a translated node
+  const statusText = isImporting
+    ? "U wordt doorgestuurd naar de inlogpagina van RVO…"
+    : !isRvoConfigured
+      ? "De koppeling met RVO is op deze server niet beschikbaar."
+      : inMaintenance
+        ? "Verbinden met RVO kan weer na het onderhoud."
+        : hasKvk
+          ? "U gaat naar de inlogpagina van RVO en komt daarna hier terug."
+          : null
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     if (!rvoMode) {
@@ -295,15 +309,7 @@ export function RvoConnectCard({
             </Link>
           )}
           <p id={statusId} className="text-muted-foreground text-center text-xs" aria-live="polite">
-            {isImporting
-              ? "U wordt doorgestuurd naar de inlogpagina van RVO…"
-              : !isRvoConfigured
-                ? "De koppeling met RVO is op deze server niet beschikbaar."
-                : inMaintenance
-                  ? "Verbinden met RVO kan weer na het onderhoud."
-                  : hasKvk
-                    ? "U gaat naar de inlogpagina van RVO en komt daarna hier terug."
-                    : null}
+            {statusText && <span key={statusText}>{statusText}</span>}
           </p>
         </CardFooter>
       </Form>
