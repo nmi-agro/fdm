@@ -551,6 +551,7 @@ function BlnTile({
 
 function BlnContent({ data }: { data: SoilBlockData }) {
   const shownIndicators = data.insufficientIndicators.slice(0, 4)
+  const hiddenIndicators = data.insufficientIndicators.length - shownIndicators.length
   return (
     <div className="space-y-4">
       <div>
@@ -563,6 +564,11 @@ function BlnContent({ data }: { data: SoilBlockData }) {
           </span>
           <span>{` · gemiddeld over ${plural(data.scoredFields, "perceel", "percelen")}`}</span>
         </p>
+        {data.unscoredFields > 0 && (
+          <p className="text-muted-foreground text-xs">
+            {`${plural(data.unscoredFields, "productieperceel heeft", "productiepercelen hebben")} nog geen score.`}
+          </p>
+        )}
       </div>
       <Separator />
       <div className="grid grid-cols-2 gap-3">
@@ -586,10 +592,11 @@ function BlnContent({ data }: { data: SoilBlockData }) {
           </p>
           <div className="flex flex-wrap gap-1.5">
             {shownIndicators.map((indicator) => (
+              // The name wraps instead of being cut off: a hover title would not help on touch
               <Badge
                 key={indicator.id}
                 variant="outline"
-                className="flex max-w-full min-w-0 items-center gap-1.5 text-xs font-normal"
+                className="flex h-auto max-w-full min-w-0 items-center gap-1.5 text-left text-xs font-normal whitespace-normal"
               >
                 <span
                   className={cn(
@@ -597,12 +604,17 @@ function BlnContent({ data }: { data: SoilBlockData }) {
                     getScoreDotClass(indicator.lowestScore),
                   )}
                 />
-                <span className="min-w-0 shrink truncate">{indicator.name}</span>
+                <span className="min-w-0">{indicator.name}</span>
                 <span className="text-muted-foreground shrink-0 tabular-nums">
                   {plural(indicator.fields, "perceel", "percelen")}
                 </span>
               </Badge>
             ))}
+            {hiddenIndicators > 0 && (
+              <span className="text-muted-foreground self-center text-xs">
+                {`+${hiddenIndicators} meer`}
+              </span>
+            )}
           </div>
         </div>
       )}

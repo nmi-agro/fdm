@@ -40,7 +40,7 @@ import { type FarmNormUsage, SOIL_INDICATOR_INSUFFICIENT_SCORE } from "~/lib/far
 import { getFarmMeasureStatus } from "~/lib/farm-measures.server"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
-import { getIndicatorInfo, getScoreTier, scoreToDisplay } from "~/lib/indicators"
+import { getIndicatorInfo, scoreToDisplay } from "~/lib/indicators"
 import { getAttentionItems as getMineralizationAttentionItems } from "~/lib/mineralization"
 import { startFarmNutrientAdviceCalculation } from "~/lib/nutrient-advice.server"
 
@@ -386,15 +386,11 @@ async function calculateBalancesBlock(
 export type SoilBlockData = {
   /** Area-weighted BLN score of the farm (0–100), or `null` without scored fields. */
   bln: number | null
-  /** Fields per score tier. */
-  tiers: { green: number; yellow: number; red: number }
   /**
    * The indicator with the lowest insufficient score on any field, and on how many fields that
    * indicator is insufficient; `null` when no indicator is insufficient.
    */
   lowest: { name: string; score: number; fields: number } | null
-  /** Fields with at least one insufficient indicator. */
-  fieldsInsufficient: number
   /** The themes of the BLN (water, nutrients, climate, production), averaged over the area. */
   themes: { id: string; label: string; score: number | null }[]
   /** The indicators that are insufficient on any field, lowest score first. */
@@ -438,7 +434,6 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
       return { status: "empty", message: "Nog geen bodemscores: leg eerst de hoofdteelten vast." }
     }
 
-    const tiers = { green: 0, yellow: 0, red: 0 }
     const blnEntries: { value: number; area: number }[] = []
     // The themes of the BLN, as on the field dashboard, averaged over the area
     const themeEntries = new Map<string, { value: number; area: number }[]>(
@@ -454,7 +449,6 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
       const bln = field.score?.aggregations?.find((item) => item.aggregation_id === "S_BLN")?.score
       if (typeof bln === "number" && Number.isFinite(bln)) {
         blnEntries.push({ value: bln, area: areaById.get(field.b_id) ?? 0 })
-        tiers[getScoreTier(scoreToDisplay(bln))]++
       }
       for (const theme of BLN_THEMES) {
         const value = field.score?.aggregations?.find(
@@ -512,7 +506,6 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
       status: "ready",
       data: {
         bln: bln === null ? null : scoreToDisplay(bln),
-        tiers,
         lowest: lowest
           ? {
               name: lowest.name,
@@ -520,7 +513,6 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
               fields: insufficientFieldsByIndicator.get(lowest.id)?.size ?? 0,
             }
           : null,
-        fieldsInsufficient: fieldsWithInsufficientIndicator.size,
         themes: BLN_THEMES.map((theme) => {
           const mean = weightedMean(themeEntries.get(theme.id) ?? [])
           return {

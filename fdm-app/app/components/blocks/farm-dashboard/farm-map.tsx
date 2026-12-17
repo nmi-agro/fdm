@@ -84,15 +84,18 @@ export function FarmMap({
               </li>
             ))}
             {rest.length > 0 && (
-              <li
-                className="flex items-start gap-2"
-                title={rest.map((crop) => crop.name).join(", ")}
-              >
+              <li className="flex items-start gap-2">
                 <span
                   aria-hidden="true"
                   className="bg-muted-foreground/40 mt-1 size-3 shrink-0 rounded-sm"
                 />
-                <span className="min-w-0 flex-1">{`Overige gewassen (${rest.length})`}</span>
+                {/* The names in sight, not in a hover title, so a touch screen shows them too */}
+                <span className="min-w-0 flex-1">
+                  <span className="block">{`Overige gewassen (${rest.length})`}</span>
+                  <span className="text-muted-foreground block text-xs wrap-break-word">
+                    {rest.map((crop) => crop.name).join(", ")}
+                  </span>
+                </span>
                 <span className="text-muted-foreground tabular-nums">{formatArea(restArea)}</span>
               </li>
             )}
