@@ -136,7 +136,8 @@ export async function seedUserWithFarm(label = "user"): Promise<SeededUser> {
   const suffix = randomUUID().slice(0, 8)
   const user = {
     email: `${label}-${suffix}@example.com`,
-    username: `${label}_${suffix}`,
+    // The username plugin accepts only letters, digits, "_" and "."
+    username: `${label.replace(/[^a-zA-Z0-9_.]/g, "_")}_${suffix}`,
     firstname: "Test",
     surname: label,
   }
