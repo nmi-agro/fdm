@@ -85,10 +85,18 @@ Op veel pagina's staat rechtsboven een vraagteken. Daarmee open je het deel van 
 Klik je op een bedrijf, dan kom je op het dashboard. Het laat zien hoe het bedrijf er in het gekozen jaar voor staat en wat er nog moet gebeuren:
 
 - Bovenaan staan de naam, je rol, het aantal percelen en de oppervlakte, en de kenmerken die de normen bepalen, zoals biologisch en beweiding. Rechts kies je het jaar en open je **Toegang** en **Instellingen**.
-- **Dit vraagt aandacht** zet op een rij wat je nog moet doen, het dringendste eerst: percelen zonder hoofdteelt, een uitvraag die op je wacht, een gewas zonder oogst, percelen zonder gemeten bodemanalyse of, met melkvee, de beweiding van vandaag. Elke regel heeft één knop die je naar de plek brengt waar je het oplost. Mag je het bedrijf alleen bekijken, dan brengt de knop je naar het overzicht. Een regel ter info kun je met het kruisje verbergen voor dat jaar; dat onthoudt alleen je eigen browser. Is er niets te doen, dan staat er "Alles is bijgewerkt".
+- **Dit vraagt aandacht** zet op een rij wat je nog moet doen, het dringendste eerst: een overschreden of bijna volle gebruiksruimte, percelen zonder hoofdteelt, een stikstofoverschot boven de streefwaarde, een uitvraag die op je wacht, een gewas zonder oogst, percelen zonder gemeten bodemanalyse, een verouderd bemestingsplan of, met melkvee, de beweiding van vandaag. De punten uit berekeningen verschijnen zodra die klaar zijn; zolang ze nog lopen, staat dat in de lijst. Elke regel heeft één knop die je naar de plek brengt waar je het oplost. Mag je het bedrijf alleen bekijken, dan brengt de knop je naar het overzicht. Een regel ter info kun je met het kruisje verbergen voor dat jaar; dat onthoudt alleen je eigen browser. Is er niets te doen, dan staat er "Alles is bijgewerkt".
 - De **Bedrijfskaart** toont de percelen in de kleur van hun hoofdteelt, met per gewas de oppervlakte. Percelen zonder hoofdteelt hebben een gestippelde rand. Klik op een perceel om het te openen, of op **Open in Atlas** voor de volledige kaart.
 - **Gegevens** telt wat er dit jaar is vastgelegd: percelen, bodemanalyses, bemestingen en oogsten, met een link naar het overzicht en een knop om iets toe te voegen. Met **Percelen toevoegen** kies je percelen op de kaart, haal je ze op bij RVO of upload je een shapefile.
 - **Weidegang** verschijnt als het bedrijf [melkvee](/manual/veestapel) heeft: de voortgang naar Weidemelk met de geplande dagen, de weidedagen en het gemiddelde aantal uren. In het weideseizoen van het huidige jaar zie je ook de beweiding van de afgelopen en de komende week, en de knop **Beweiding vandaag**.
+- Daaronder staan de berekeningen van het jaar, elk met een link naar de pagina met alle details:
+  - **Gebruiksruimte**: hoeveel stikstof, dierlijke mest en fosfaat je hebt gebruikt van de norm van het bedrijf, en hoeveel ruimte er nog is.
+  - **Bemestingsadvies**: de gegeven stikstof, fosfaat en kali tegenover het advies, gemiddeld per hectare over de percelen met een advies.
+  - **Balansen**: de stikstof-, organische stof- en fosfaatbalans van het bedrijf per hectare.
+  - **Bodem**: de bodemkwaliteit (BLN), de indicator die het laagst scoort en de percelen met aanbevolen maatregelen die nog openstaan. Staat mineralisatie voor je aan, dan zie je hier ook hoeveel percelen daar aandacht vragen, met het label **Labs**.
+  - Onderaan staat het bemestingsplan van het jaar: wanneer het is gemaakt en of het nog klopt met je gegevens.
+
+  De berekeningen laden na de rest van de pagina. Een berekening die niet lukt, laat de andere gewoon staan.
 
 Is het bedrijf nieuw, dan staat bovenaan **Aan de slag met dit bedrijf**: de stappen die nodig zijn voor de berekeningen, van percelen tot bemesting. Een stap die klaar is, wordt afgevinkt.
 

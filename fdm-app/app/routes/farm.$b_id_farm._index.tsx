@@ -5,6 +5,7 @@ import {
   getFarms,
   getFields,
 } from "@nmi-agro/fdm-core"
+import { useFeatureFlagEnabled } from "posthog-js/react"
 import { Suspense, use, useEffect, useRef, useState } from "react"
 import {
   type ActionFunctionArgs,
@@ -19,6 +20,14 @@ import {
 } from "react-router"
 import { dataWithSuccess } from "remix-toast"
 import type { CultivationSuggestion } from "~/lib/cultivation-suggestion.server"
+import type {
+  AdviceBlockData,
+  BalancesBlockData,
+  MineralizationBlockData,
+  NormsBlockData,
+  ReportsBlockData,
+  SoilBlockData,
+} from "~/lib/farm-dashboard-blocks.server"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import {
   CultivationReviewDialog,
@@ -26,16 +35,22 @@ import {
 } from "~/components/blocks/cultivation/assistant"
 import { AddFieldsMenu } from "~/components/blocks/farm-dashboard/add-fields-menu"
 import { AttentionList } from "~/components/blocks/farm-dashboard/attention-list"
+import { FarmCalculations } from "~/components/blocks/farm-dashboard/calculated-blocks"
 import { FarmDataStrip } from "~/components/blocks/farm-dashboard/data-strip"
 import { FarmMap } from "~/components/blocks/farm-dashboard/farm-map"
 import { GettingStarted, isNewFarm } from "~/components/blocks/farm-dashboard/getting-started"
 import { FarmGrazing } from "~/components/blocks/farm-dashboard/grazing"
 import { FarmDashboardHeader } from "~/components/blocks/farm-dashboard/header"
+import {
+  blockValue,
+  useDashboardBlock,
+} from "~/components/blocks/farm-dashboard/use-dashboard-block"
 import { FarmContent } from "~/components/blocks/farm/farm-content"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
 import { PageContainer } from "~/components/custom/page-container"
 import { useFarmWarmup } from "~/hooks/use-farm-warmup"
+import { useHydrated } from "~/hooks/use-hydrated"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import { getRvoCredentials } from "~/integrations/rvo.server"
 import { captureEvent } from "~/lib/analytics.server"
@@ -374,6 +389,55 @@ function DashboardBody({ data }: { data: DashboardData }) {
   if (data.fields.count === 0) {
     return <div className="max-w-4xl pb-10">{gettingStarted}</div>
   }
+  return <DashboardWithFields data={data} gettingStarted={gettingStarted} />
+}
+
+/** The dashboard of a farm with fields; loads the calculated blocks after render. */
+function DashboardWithFields({
+  data,
+  gettingStarted,
+}: {
+  data: DashboardData
+  gettingStarted: React.ReactNode
+}) {
+  const { b_id_farm, activeYear: calendar, canWrite } = data
+
+  // Mineralization is a Labs feature behind a flag; until hydration the flag is unknown
+  const isHydrated = useHydrated()
+  const mineralizationFlag = useFeatureFlagEnabled("mineralization")
+  const showMineralization = isHydrated && (mineralizationFlag ?? true)
+
+  const blocks = {
+    norms: useDashboardBlock<NormsBlockData>(b_id_farm, calendar, "norms"),
+    advice: useDashboardBlock<AdviceBlockData>(b_id_farm, calendar, "advice"),
+    balances: useDashboardBlock<BalancesBlockData>(b_id_farm, calendar, "balances"),
+    soil: useDashboardBlock<SoilBlockData>(b_id_farm, calendar, "soil"),
+    mineralization: useDashboardBlock<MineralizationBlockData>(
+      b_id_farm,
+      calendar,
+      "mineralization",
+      showMineralization,
+    ),
+    reports: useDashboardBlock<ReportsBlockData>(b_id_farm, calendar, "reports"),
+  }
+
+  const calculated: CalculatedAttentionInput = {
+    norms: blockValue(blocks.norms, (norms) => norms),
+    nitrogenBalance: blockValue(blocks.balances, (balances) => balances.nitrogen),
+    soilIndicators: blockValue(blocks.soil, (soil) => ({
+      lowest: soil.lowest,
+      fieldsWithOpenMeasures: soil.fieldsWithOpenMeasures ?? 0,
+    })),
+    fertilizerPlan: blockValue(blocks.reports, (reports) =>
+      reports.latestPlan ? { outdated: reports.latestPlan.status === "expired" } : null,
+    ),
+    // Before hydration the flag is unknown: wait instead of showing "nothing to do"
+    mineralization: isHydrated
+      ? blockValue(blocks.mineralization, (mineralization) => ({
+          fieldsNeedingAttention: mineralization.needingAttention,
+        }))
+      : undefined,
+  }
 
   const showGettingStarted = isNewFarm({
     withMainCultivation: data.fields.withMainCultivation,
@@ -386,7 +450,7 @@ function DashboardBody({ data }: { data: DashboardData }) {
     <div className="space-y-10 pb-10">
       {showGettingStarted && <div className="max-w-4xl">{gettingStarted}</div>}
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <FarmAttention data={data} />
+        <FarmAttention data={data} calculated={calculated} />
         <FarmMap
           b_id_farm={b_id_farm}
           calendar={calendar}
@@ -424,16 +488,41 @@ function DashboardBody({ data }: { data: DashboardData }) {
           grazing={data.grazing}
         />
       )}
+      <FarmCalculations
+        b_id_farm={b_id_farm}
+        calendar={calendar}
+        canWrite={canWrite}
+        norms={blocks.norms ?? LOADING}
+        advice={blocks.advice ?? LOADING}
+        balances={blocks.balances ?? LOADING}
+        soil={blocks.soil ?? LOADING}
+        mineralization={blocks.mineralization}
+        reports={blocks.reports ?? LOADING}
+      />
     </div>
   )
 }
+
+const LOADING = { status: "loading" } as const
+
+/** The facts of the attention rules that come from the calculated blocks. */
+type CalculatedAttentionInput = Pick<
+  FarmAttentionInput,
+  "norms" | "nitrogenBalance" | "soilIndicators" | "fertilizerPlan" | "mineralization"
+>
 
 /**
  * "Dit vraagt aandacht" with the review of the cultivation suggestions. The suggestions come from
  * the NMI API through a resource route, after render; the open data requests from the farm
  * layout, which counts them for the sidebar.
  */
-function FarmAttention({ data }: { data: DashboardData }) {
+function FarmAttention({
+  data,
+  calculated,
+}: {
+  data: DashboardData
+  calculated: CalculatedAttentionInput
+}) {
   const { b_id_farm, activeYear: calendar, canWrite } = data
   const missing = data.fields.missingMainCultivation
 
@@ -488,12 +577,7 @@ function FarmAttention({ data }: { data: DashboardData }) {
         }
       : null,
     grazingToday: data.grazing?.grazingToday ?? null,
-    // The calculated rules follow with the calculated blocks
-    norms: null,
-    nitrogenBalance: null,
-    soilIndicators: null,
-    fertilizerPlan: null,
-    mineralization: null,
+    ...calculated,
   }
 
   const list = (dataRequestsWaiting: FarmAttentionInput["dataRequestsWaiting"]) => {

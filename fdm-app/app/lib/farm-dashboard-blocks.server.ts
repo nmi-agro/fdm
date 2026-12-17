@@ -1,0 +1,503 @@
+import { getFields, getMeasuresFromCatalogue, getReports, type Timeframe } from "@nmi-agro/fdm-core"
+/**
+ * The calculated blocks of the farm dashboard: usage norms, nutrient advice, balances, soil,
+ * mineralization and reports. Each block summarises what its own page calculates, with the same
+ * functions and inputs, so it reads the same calculation cache and the page opens fast after it.
+ *
+ * The dashboard loads each block after render from `farm.$b_id_farm.$calendar.dashboard.$block`.
+ * Every function returns a {@link DashboardBlockResult}, never throws for a failed calculation,
+ * and keeps the payload small: the dashboard shows figures, not field tables.
+ */
+import { createReportStatusChecker } from "@nmi-agro/fdm-reports"
+import { getIndicatorsForFarm } from "~/integrations/bln3.server"
+import {
+  getNitrogenBalanceForFarm,
+  getOrganicMatterBalanceForFarm,
+  getPhosphateBalanceForFarm,
+} from "~/integrations/calculator"
+import {
+  calculateFarmNorms,
+  collectFarmNormsContext,
+  isNormsCalendar,
+} from "~/integrations/farm-norms.server"
+import {
+  calculateFarmMineralization,
+  getMineralizationTimeframe,
+  loadFarmMineralizationContext,
+} from "~/integrations/mineralization.server"
+import { getNmiApiKey } from "~/integrations/nmi.server"
+import { reportError } from "~/lib/error"
+import { type FarmNormUsage, SOIL_INDICATOR_INSUFFICIENT_SCORE } from "~/lib/farm-attention"
+import { getFarmMeasureStatus } from "~/lib/farm-measures.server"
+import { fdm } from "~/lib/fdm.server"
+import { getIndicatorInfo, getScoreTier, scoreToDisplay } from "~/lib/indicators"
+import { getAttentionItems as getMineralizationAttentionItems } from "~/lib/mineralization"
+import { startFarmNutrientAdviceCalculation } from "~/lib/nutrient-advice.server"
+
+/** The blocks the dashboard loads, by the name in the resource route. */
+export const DASHBOARD_BLOCKS = [
+  "norms",
+  "advice",
+  "balances",
+  "soil",
+  "mineralization",
+  "reports",
+] as const
+export type DashboardBlock = (typeof DASHBOARD_BLOCKS)[number]
+
+export function isDashboardBlock(value: string): value is DashboardBlock {
+  return (DASHBOARD_BLOCKS as readonly string[]).includes(value)
+}
+
+/**
+ * The outcome of a block: its data, nothing to show (`empty`), not available for this farm or
+ * year (`unavailable`), or a failed calculation (`error`, already reported).
+ */
+export type DashboardBlockResult<T> =
+  | { status: "ready"; data: T }
+  | { status: "empty" | "unavailable" | "error"; message: string }
+
+const ERROR_MESSAGE = "Deze berekening is nu niet gelukt. Probeer het later opnieuw."
+const NO_NMI_MESSAGE = "Deze berekening is niet beschikbaar zonder koppeling met de NMI API."
+
+/** The request context of a block. */
+interface BlockArgs {
+  principal_id: string
+  b_id_farm: string
+  calendar: string
+  timeframe: Timeframe
+}
+
+/** Reports an unexpected failure and returns the general error result. */
+function failed<T>(
+  error: unknown,
+  block: DashboardBlock,
+  args: BlockArgs,
+): DashboardBlockResult<T> {
+  reportError(
+    error,
+    { page: "farm-dashboard", scope: `block:${block}` },
+    { b_id_farm: args.b_id_farm, calendar: args.calendar },
+  )
+  return { status: "error", message: ERROR_MESSAGE }
+}
+
+/** Area-weighted average of values per ha, or `null` without area. */
+function weightedMean(entries: { value: number; area: number }[]): number | null {
+  let total = 0
+  let area = 0
+  for (const entry of entries) {
+    if (!Number.isFinite(entry.value) || !(entry.area > 0)) continue
+    total += entry.value * entry.area
+    area += entry.area
+  }
+  return area > 0 ? total / area : null
+}
+
+// Usage norms ("Gebruiksruimte")
+
+export type NormsBlockData = {
+  items: FarmNormUsage[]
+  /** Fields whose norms could not be calculated; the farm totals leave them out. */
+  fieldsNotCounted: number
+}
+
+/** The usage and limit of each farm norm in kg, as on the usage norms page. */
+export async function getNormsBlock(
+  args: BlockArgs,
+): Promise<DashboardBlockResult<NormsBlockData>> {
+  const { principal_id, b_id_farm, calendar, timeframe } = args
+  if (!isNormsCalendar(calendar)) {
+    return {
+      status: "unavailable",
+      message: `Voor ${calendar} berekent de app geen gebruiksruimte.`,
+    }
+  }
+  try {
+    const fields = await getFields(fdm, principal_id, b_id_farm, timeframe)
+    if (fields.length === 0)
+      return { status: "empty", message: "Dit bedrijf heeft nog geen percelen." }
+    const context = await collectFarmNormsContext({
+      fdm,
+      principal_id,
+      b_id_farm,
+      calendar,
+      fields,
+    })
+    const result = await calculateFarmNorms(fdm, context)
+    const items: FarmNormUsage[] = [
+      {
+        key: "nitrogen",
+        label: "stikstof",
+        used: result.farmFillings.nitrogen,
+        limit: result.farmNorms.nitrogen,
+        unit: "kg N",
+      },
+      {
+        key: "manure",
+        label: "dierlijke mest",
+        used: result.farmFillings.manure,
+        limit: result.farmNorms.manure,
+        unit: "kg N",
+      },
+      {
+        key: "phosphate",
+        label: "fosfaat",
+        used: result.farmFillings.phosphate,
+        limit: result.farmNorms.phosphate,
+        unit: "kg P₂O₅",
+      },
+    ]
+    return {
+      status: "ready",
+      data: {
+        items,
+        // A norm that does not apply to a field is no gap in the totals
+        fieldsNotCounted: result.fieldNorms.filter(
+          (field) => field.errorMessage && !field.isWarning,
+        ).length,
+      },
+    }
+  } catch (error) {
+    return failed(error, "norms", args)
+  }
+}
+
+// Nutrient advice ("Bemestingsadvies")
+
+export type AdviceBlockData = {
+  /** Applied and advised dose in kg/ha, averaged over the area of the fields with an advice. */
+  nutrients: Array<{
+    symbol: "N" | "P" | "K"
+    label: string
+    unit: string
+    applied: number
+    advised: number
+  }>
+  fieldsWithAdvice: number
+  fieldsWithoutAdvice: number
+}
+
+const ADVICE_NUTRIENTS = [
+  { symbol: "N", label: "Stikstof", unit: "kg N/ha" },
+  { symbol: "P", label: "Fosfaat", unit: "kg P₂O₅/ha" },
+  { symbol: "K", label: "Kali", unit: "kg K₂O/ha" },
+] as const
+
+/** Applied versus advised N, P and K for the farm, as on the nutrient advice page. */
+export async function getAdviceBlock(
+  args: BlockArgs,
+): Promise<DashboardBlockResult<AdviceBlockData>> {
+  if (!getNmiApiKey()) return { status: "unavailable", message: NO_NMI_MESSAGE }
+  try {
+    const fields = await getFields(fdm, args.principal_id, args.b_id_farm, args.timeframe)
+    if (fields.length === 0)
+      return { status: "empty", message: "Dit bedrijf heeft nog geen percelen." }
+    const rows = await Promise.all(startFarmNutrientAdviceCalculation(args, fields))
+    const failedRead = rows.find((row) => row.error?.code === "farm_data_unavailable")
+    if (failedRead?.error) throw new Error(failedRead.error.message)
+
+    const withAdvice = rows.filter((row) => !row.error && Object.keys(row.values).length > 0)
+    if (withAdvice.length === 0) {
+      return { status: "empty", message: "Nog geen advies: leg eerst de hoofdteelten vast." }
+    }
+    const nutrients = ADVICE_NUTRIENTS.map((nutrient) => {
+      const entries = withAdvice.flatMap((row) => {
+        const value = row.values[nutrient.symbol]
+        return value ? [{ row, value }] : []
+      })
+      return {
+        ...nutrient,
+        applied:
+          weightedMean(
+            entries.map(({ row, value }) => ({ value: value.dose, area: row.b_area ?? 0 })),
+          ) ?? 0,
+        advised:
+          weightedMean(
+            entries.map(({ row, value }) => ({ value: value.advice, area: row.b_area ?? 0 })),
+          ) ?? 0,
+      }
+    })
+    return {
+      status: "ready",
+      data: {
+        nutrients,
+        fieldsWithAdvice: withAdvice.length,
+        fieldsWithoutAdvice: rows.length - withAdvice.length,
+      },
+    }
+  } catch (error) {
+    return failed(error, "advice", args)
+  }
+}
+
+// Balances ("Balansen")
+
+/**
+ * A farm balance per ha, or `null` when it could not be calculated. `hasErrors` means some fields
+ * are left out.
+ */
+type BalanceFigure = { balance: number; hasErrors: boolean } | null
+
+export type BalancesBlockData = {
+  /** kg N/ha, with the target and whether harvests count in the removal yet. */
+  nitrogen: (NonNullable<BalanceFigure> & { target: number; hasHarvests: boolean }) | null
+  /** kg OS/ha. */
+  organicMatter: BalanceFigure
+  /** kg P₂O₅/ha. */
+  phosphate: BalanceFigure
+}
+
+/** The farm nitrogen, organic matter and phosphate balance, as on the balance pages. */
+export async function getBalancesBlock(
+  args: BlockArgs,
+): Promise<DashboardBlockResult<BalancesBlockData>> {
+  const { principal_id, b_id_farm, timeframe } = args
+  const fields = await getFields(fdm, principal_id, b_id_farm, timeframe).catch(() => null)
+  if (fields === null) return failed(new Error("Fields could not be read"), "balances", args)
+  if (fields.length === 0)
+    return { status: "empty", message: "Dit bedrijf heeft nog geen percelen." }
+
+  const [nitrogen, organicMatter, phosphate] = await Promise.allSettled([
+    getNitrogenBalanceForFarm({ fdm, principal_id, b_id_farm, timeframe }),
+    getOrganicMatterBalanceForFarm({ fdm, principal_id, b_id_farm, timeframe }),
+    getPhosphateBalanceForFarm({ fdm, principal_id, b_id_farm, timeframe }),
+  ])
+  const value = <T extends { errorMessage?: string }>(
+    result: PromiseSettledResult<T>,
+    name: string,
+  ): T | null => {
+    if (result.status === "rejected") {
+      reportError(
+        result.reason,
+        { page: "farm-dashboard", scope: `block:balances:${name}` },
+        { b_id_farm },
+      )
+      return null
+    }
+    // A balance that could not be calculated for the farm carries its own message
+    return result.value.errorMessage ? null : result.value
+  }
+  const figure = (balance: { balance: number; hasErrors: boolean } | null): BalanceFigure =>
+    balance ? { balance: balance.balance, hasErrors: balance.hasErrors } : null
+
+  const nitrogenValue = value(nitrogen, "nitrogen")
+  const data: BalancesBlockData = {
+    nitrogen: nitrogenValue
+      ? {
+          balance: nitrogenValue.balance,
+          hasErrors: nitrogenValue.hasErrors,
+          target: nitrogenValue.target,
+          hasHarvests: nitrogenValue.removal.harvests !== 0,
+        }
+      : null,
+    organicMatter: figure(value(organicMatter, "organic-matter")),
+    phosphate: figure(value(phosphate, "phosphate")),
+  }
+  if (!data.nitrogen && !data.organicMatter && !data.phosphate) {
+    return { status: "error", message: ERROR_MESSAGE }
+  }
+  return { status: "ready", data }
+}
+
+// Soil ("Bodem")
+
+export type SoilBlockData = {
+  /** Area-weighted BLN score of the farm (0–100), or `null` without scored fields. */
+  bln: number | null
+  /** Fields per score tier. */
+  tiers: { green: number; yellow: number; red: number }
+  /** The lowest insufficient indicator score on any field, if any. */
+  lowest: { name: string; score: number } | null
+  /**
+   * Fields with an insufficient indicator and a recommended measure that is not applied, or
+   * `null` when the recommendations could not be loaded.
+   */
+  fieldsWithOpenMeasures: number | null
+  scoredFields: number
+}
+
+/** The BLN score of the farm, its weakest indicator and the open measures. */
+export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResult<SoilBlockData>> {
+  if (!getNmiApiKey()) return { status: "unavailable", message: NO_NMI_MESSAGE }
+  const { principal_id, b_id_farm, calendar, timeframe } = args
+  try {
+    const fields = await getFields(fdm, principal_id, b_id_farm, timeframe)
+    if (fields.length === 0)
+      return { status: "empty", message: "Dit bedrijf heeft nog geen percelen." }
+    const [scores, catalogue] = await Promise.all([
+      getIndicatorsForFarm({ principal_id, b_id_farm, timeframe, preloadedFields: fields }),
+      getMeasuresFromCatalogue(fdm),
+    ])
+    const areaById = new Map(fields.map((field) => [field.b_id, field.b_area ?? 0]))
+    const scored = scores.filter(
+      (field) => field.score && !field.isExcluded && !field.isBufferstrip && !field.isNature,
+    )
+    if (scored.length === 0) {
+      return { status: "empty", message: "Nog geen bodemscores: leg eerst de hoofdteelten vast." }
+    }
+
+    const tiers = { green: 0, yellow: 0, red: 0 }
+    const blnEntries: { value: number; area: number }[] = []
+    let lowest: SoilBlockData["lowest"] = null
+    const fieldsWithInsufficientIndicator = new Set<string>()
+    for (const field of scored) {
+      const bln = field.score?.aggregations?.find((item) => item.aggregation_id === "S_BLN")?.score
+      if (typeof bln === "number" && Number.isFinite(bln)) {
+        blnEntries.push({ value: bln, area: areaById.get(field.b_id) ?? 0 })
+        tiers[getScoreTier(scoreToDisplay(bln))]++
+      }
+      for (const indicator of field.score?.indicators ?? []) {
+        if (!Number.isFinite(indicator.score)) continue
+        const score = scoreToDisplay(indicator.score)
+        const info = getIndicatorInfo(indicator.indicator_id)
+        if (!info || score >= SOIL_INDICATOR_INSUFFICIENT_SCORE) continue
+        fieldsWithInsufficientIndicator.add(field.b_id)
+        if (!lowest || score < lowest.score) lowest = { name: info.name, score }
+      }
+    }
+
+    const measureStatus = await getFarmMeasureStatus({
+      principal_id,
+      b_id_farm,
+      calendar,
+      timeframe,
+      catalogue,
+    }).catch((error: unknown) => {
+      reportError(error, { page: "farm-dashboard", scope: "block:soil:measures" }, { b_id_farm })
+      return null
+    })
+    let fieldsWithOpenMeasures: number | null = null
+    if (measureStatus?.recommendationsAvailable) {
+      const open = new Set<string>()
+      for (const entries of measureStatus.fieldsByMeasure.values()) {
+        for (const entry of entries) {
+          if (entry.status === "recommended" && fieldsWithInsufficientIndicator.has(entry.b_id)) {
+            open.add(entry.b_id)
+          }
+        }
+      }
+      fieldsWithOpenMeasures = open.size
+    }
+
+    const bln = weightedMean(blnEntries)
+    return {
+      status: "ready",
+      data: {
+        bln: bln === null ? null : scoreToDisplay(bln),
+        tiers,
+        lowest,
+        fieldsWithOpenMeasures,
+        scoredFields: scored.length,
+      },
+    }
+  } catch (error) {
+    return failed(error, "soil", args)
+  }
+}
+
+// Mineralization (Labs)
+
+export type MineralizationBlockData = {
+  calculated: number
+  needingAttention: number
+  waitingForHarvest: number
+  failed: number
+}
+
+/** How many fields the mineralization calculation flags, as the summary on its page. */
+export async function getMineralizationBlock(
+  args: BlockArgs,
+): Promise<DashboardBlockResult<MineralizationBlockData>> {
+  if (!getNmiApiKey()) return { status: "unavailable", message: NO_NMI_MESSAGE }
+  const { principal_id, b_id_farm, calendar } = args
+  try {
+    const year = Number(calendar)
+    const fields = await getFields(fdm, principal_id, b_id_farm, getMineralizationTimeframe(year))
+    if (fields.length === 0)
+      return { status: "empty", message: "Dit bedrijf heeft nog geen percelen." }
+    const context = await loadFarmMineralizationContext({ principal_id, b_id_farm, year })
+    const outcomes = await Promise.all(
+      calculateFarmMineralization(
+        context,
+        fields.map((field) => field.b_id),
+        principal_id,
+        b_id_farm,
+      ),
+    )
+    const data: MineralizationBlockData = {
+      calculated: 0,
+      needingAttention: 0,
+      waitingForHarvest: 0,
+      failed: 0,
+    }
+    for (const outcome of outcomes) {
+      if (outcome.status === "ok") {
+        data.calculated++
+        if (getMineralizationAttentionItems(outcome).length > 0) data.needingAttention++
+      } else if (outcome.status === "missing_harvest") data.waitingForHarvest++
+      else if (outcome.status === "error") data.failed++
+    }
+    return { status: "ready", data }
+  } catch (error) {
+    return failed(error, "mineralization", args)
+  }
+}
+
+// Reports ("Rapporten")
+
+export type ReportsBlockData = {
+  /** The newest fertilizer plan of the year for the whole farm, or `null` when there is none. */
+  latestPlan: {
+    b_id_report: string
+    b_report_date: Date
+    status: "fresh" | "expired" | "unknown"
+  } | null
+}
+
+/** The newest fertilizer plan of the year and whether the data changed since. */
+export async function getReportsBlock(
+  args: BlockArgs,
+): Promise<DashboardBlockResult<ReportsBlockData>> {
+  const { principal_id, b_id_farm, calendar } = args
+  try {
+    const reports = await getReports(fdm, principal_id, b_id_farm, {
+      b_report_type: "fertilizer_plan",
+      b_report_year: Number(calendar),
+    })
+    // Newest first; a plan for one data request has its own scope
+    const latest = reports.find((report) => !report.b_report_parameters.b_id_request) ?? null
+    if (!latest) return { status: "ready", data: { latestPlan: null } }
+    const status = await createReportStatusChecker(fdm, principal_id, b_id_farm)(latest)
+    return {
+      status: "ready",
+      data: {
+        latestPlan: {
+          b_id_report: latest.b_id_report,
+          b_report_date: latest.b_report_date,
+          status,
+        },
+      },
+    }
+  } catch (error) {
+    return failed(error, "reports", args)
+  }
+}
+
+/** Calculates one block. */
+export function getDashboardBlock(block: DashboardBlock, args: BlockArgs) {
+  switch (block) {
+    case "norms":
+      return getNormsBlock(args)
+    case "advice":
+      return getAdviceBlock(args)
+    case "balances":
+      return getBalancesBlock(args)
+    case "soil":
+      return getSoilBlock(args)
+    case "mineralization":
+      return getMineralizationBlock(args)
+    case "reports":
+      return getReportsBlock(args)
+  }
+}
