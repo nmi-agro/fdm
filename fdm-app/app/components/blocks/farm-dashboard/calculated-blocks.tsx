@@ -13,6 +13,7 @@ import type {
   SoilBlockData,
 } from "~/lib/farm-dashboard-blocks.server"
 import { FieldDashboardTile } from "~/components/blocks/field-dashboard/tile"
+import { NormProgressBar } from "~/components/blocks/norms/progress-bar"
 import {
   AdviceProgressBar,
   formatSignedDifference,
@@ -21,7 +22,7 @@ import { Badge } from "~/components/ui/badge"
 import { buttonVariants } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
-import { type FarmNormUsage, getNormStatus, type NormStatus } from "~/lib/farm-attention"
+import { type FarmNormUsage, getNormStatus } from "~/lib/farm-attention"
 import { getScoreDotClass, getScoreTextClass } from "~/lib/indicators"
 import type { DashboardBlockState } from "./use-dashboard-block"
 import { InlineLink, inlineLinkClass } from "./inline-link"
@@ -206,12 +207,6 @@ function LabsBadge() {
 
 // Usage norms
 
-const NORM_STATUS_BAR: Record<NormStatus, string> = {
-  within: "bg-primary",
-  "almost-full": "bg-amber-500",
-  exceeded: "bg-red-600",
-}
-
 function NormsContent({
   data,
   calendar,
@@ -278,7 +273,6 @@ function NormRoom({ norm }: { norm: FarmNormUsage }) {
 
 function NormUsage({ norm }: { norm: FarmNormUsage }) {
   const status = getNormStatus(norm)
-  const share = norm.limit > 0 ? Math.min(norm.used / norm.limit, 1) : norm.used > 0 ? 1 : 0
   const room = norm.limit - norm.used
   const statusText =
     status === "exceeded"
@@ -293,15 +287,12 @@ function NormUsage({ norm }: { norm: FarmNormUsage }) {
         <span className="text-2xl font-semibold tabular-nums">{formatKg(norm.used)}</span>
         <span className="text-muted-foreground text-sm">{` / ${formatKg(norm.limit)} ${norm.unit}`}</span>
       </p>
+      {/* The bar of the norms pages: green within the norm, red above it */}
       <div
         role="img"
         aria-label={`${formatKg(norm.used)} van ${formatKg(norm.limit)} ${norm.unit} gebruikt`}
-        className="bg-muted h-2 overflow-hidden rounded-full"
       >
-        <div
-          className={cn("h-full", NORM_STATUS_BAR[status])}
-          style={{ width: `${share * 100}%` }}
-        />
+        <NormProgressBar used={norm.used} limit={norm.limit} />
       </div>
       <p
         key={status}
@@ -502,7 +493,7 @@ function MeasuresContent({ data, yearPath }: { data: SoilBlockData; yearPath: st
             {open}
           </span>
           <span className="text-muted-foreground text-sm">
-            {` ${open === 1 ? "perceel" : "percelen"} met open maatregelen`}
+            {` ${open === 1 ? "perceel" : "percelen"} met aanbevolen maatregelen`}
           </span>
         </p>
       )}

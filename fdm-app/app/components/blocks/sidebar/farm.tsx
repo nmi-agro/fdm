@@ -17,7 +17,6 @@ import {
   LandPlot,
   LayoutGrid,
   Repeat,
-  Settings,
   Shapes,
   Sprout,
   Warehouse,
@@ -314,7 +313,10 @@ export function SidebarFarm({
             {isFarmSelected && (
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={location.pathname === `/farm/${farmId}`}
+                  isActive={
+                    location.pathname === `/farm/${farmId}` ||
+                    location.pathname.includes(`/farm/${farmId}/settings`)
+                  }
                   tooltip={farm?.b_name_farm ?? "Bedrijfsoverzicht"}
                   render={
                     <NavLink to={`/farm/${farmId}`}>
@@ -647,19 +649,6 @@ export function SidebarFarm({
                 </Tooltip>
               )}
             </SidebarMenuItem>
-            {isFarmSelected && (
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  isActive={location.pathname.startsWith(`/farm/${farmId}/settings`)}
-                  render={
-                    <NavLink to={`/farm/${farmId}/settings`} prefetch="intent">
-                      <Settings />
-                      <span>Instellingen</span>
-                    </NavLink>
-                  }
-                />
-              </SidebarMenuItem>
-            )}
             {/* Melkvee group or onboarding CTA */}
             {isFarmSelected &&
               (hasHerds ? (

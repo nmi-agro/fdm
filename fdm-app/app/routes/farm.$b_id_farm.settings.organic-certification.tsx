@@ -6,7 +6,6 @@ import {
   listOrganicCertifications,
   removeOrganicCertification,
 } from "@nmi-agro/fdm-core"
-import { cn } from "cn"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
 import { ScrollText, Trash2 } from "lucide-react"
@@ -22,17 +21,11 @@ import {
 } from "react-router"
 import { RemixFormProvider, useRemixForm } from "remix-hook-form"
 import { dataWithSuccess } from "remix-toast"
+import type { FarmSettingsHandle } from "~/components/blocks/farm-settings/page"
 import { formSchema } from "~/components/blocks/organic-certification/schema"
 import { DatePicker } from "~/components/custom/date-picker"
 import { Button } from "~/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card"
+import { Card, CardContent, CardFooter } from "~/components/ui/card"
 import {
   Dialog,
   DialogClose,
@@ -65,6 +58,13 @@ import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
+
+export const handle: FarmSettingsHandle = {
+  settingsPage: {
+    title: "Bio-certificaat",
+    description: "Een geldig bio-certificaat telt mee voor de normen van het bedrijf.",
+  },
+}
 
 export const meta: MetaFunction = () => {
   return [
@@ -179,104 +179,97 @@ export default function OrganicCertificationSettings() {
   const formId = useId()
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div>
       {organicCertification ? (
         <Card>
-          <CardHeader>
-            <div className="flex items-center space-x-2">
-              <ScrollText className="text-muted-foreground h-6 w-6" />
-              <CardTitle>Bio-certificaat</CardTitle>
-            </div>
-            <CardDescription>Details van het bio-certificaat voor dit bedrijf.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
-            <div className="flex flex-col">
-              <span className="text-muted-foreground text-sm">TRACES-nummer</span>
-              <span className="font-medium">
-                {organicCertification.b_organic_traces ? (
-                  <a
-                    href={`https://webgate.ec.europa.eu/tracesnt/directory/publication/organic-operator/${organicCertification.b_organic_traces}.pdf`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:underline"
-                  >
-                    {organicCertification.b_organic_traces}
-                  </a>
-                ) : (
-                  <span>Onbekend</span>
-                )}
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-muted-foreground text-sm">SKAL-nummer</span>
-              <span className="font-medium">
-                {organicCertification.b_organic_skal || "Onbekend"}
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-muted-foreground text-sm">Geldig van:</span>
-              <span className="font-medium">
-                {format(new Date(String(organicCertification.b_organic_issued)), "PP", {
-                  locale: nl,
-                })}
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-muted-foreground text-sm">Verloopt op:</span>
-              <span className="font-medium">
-                {organicCertification.b_organic_expires
-                  ? format(new Date(String(organicCertification.b_organic_expires)), "PP", {
-                      locale: nl,
-                    })
-                  : "Onbekend"}
-              </span>
-            </div>
+          <CardContent>
+            <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-muted-foreground text-sm">TRACES-nummer</dt>
+                <dd className="font-medium">
+                  {organicCertification.b_organic_traces ? (
+                    <a
+                      href={`https://webgate.ec.europa.eu/tracesnt/directory/publication/organic-operator/${organicCertification.b_organic_traces}.pdf`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-4"
+                    >
+                      {organicCertification.b_organic_traces}
+                    </a>
+                  ) : (
+                    <span>Onbekend</span>
+                  )}
+                </dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-muted-foreground text-sm">SKAL-nummer</dt>
+                <dd className="font-medium">{organicCertification.b_organic_skal || "Onbekend"}</dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-muted-foreground text-sm">Geldig vanaf</dt>
+                <dd className="font-medium">
+                  {organicCertification.b_organic_issued
+                    ? format(new Date(organicCertification.b_organic_issued), "PP", { locale: nl })
+                    : "Onbekend"}
+                </dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-muted-foreground text-sm">Verloopt op</dt>
+                <dd className="font-medium">
+                  {organicCertification.b_organic_expires
+                    ? format(new Date(organicCertification.b_organic_expires), "PP", { locale: nl })
+                    : "Geen einddatum"}
+                </dd>
+              </div>
+            </dl>
           </CardContent>
-          <CardFooter className="flex justify-end">
-            <Dialog>
-              <DialogTrigger
-                render={
-                  <Button variant="outline" size="sm">
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Verwijderen
-                  </Button>
-                }
-              />
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Weet u het zeker?</DialogTitle>
-                  <DialogDescription>
-                    Deze actie kan niet ongedaan worden gemaakt. Dit zal het bio-certificaat
-                    permanent verwijderen.
-                  </DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                  <DialogClose render={<Button variant="outline">Annuleren</Button>} />
-                  <Form method="delete">
-                    <input
-                      type="hidden"
-                      name="b_id_organic"
-                      value={organicCertification.b_id_organic}
-                    />
-                    <Button type="submit" variant="destructive" disabled={isDeleting}>
-                      {isDeleting ? (
-                        <div className="flex items-center space-x-2">
-                          <Spinner />
-                          <span>Verwijderen...</span>
-                        </div>
-                      ) : (
-                        <span>Verwijderen</span>
-                      )}
+          {farmWritePermission ? (
+            <CardFooter className="justify-end border-t">
+              <Dialog>
+                <DialogTrigger
+                  render={
+                    <Button variant="outline" size="sm">
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      Verwijderen
                     </Button>
-                  </Form>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </CardFooter>
+                  }
+                />
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Weet u het zeker?</DialogTitle>
+                    <DialogDescription>
+                      Deze actie kan niet ongedaan worden gemaakt. Dit zal het bio-certificaat
+                      permanent verwijderen.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <DialogFooter>
+                    <DialogClose render={<Button variant="outline">Annuleren</Button>} />
+                    <Form method="delete">
+                      <input
+                        type="hidden"
+                        name="b_id_organic"
+                        value={organicCertification.b_id_organic}
+                      />
+                      <Button type="submit" variant="destructive" disabled={isDeleting}>
+                        {isDeleting ? (
+                          <div className="flex items-center space-x-2">
+                            <Spinner />
+                            <span>Verwijderen...</span>
+                          </div>
+                        ) : (
+                          <span>Verwijderen</span>
+                        )}
+                      </Button>
+                    </Form>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </CardFooter>
+          ) : null}
         </Card>
       ) : (
         <Dialog>
-          <Empty>
+          <Empty className="border">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <ScrollText />
@@ -284,17 +277,15 @@ export default function OrganicCertificationSettings() {
               <EmptyTitle>Dit bedrijf heeft geen bio-certificaat</EmptyTitle>
               <EmptyDescription>
                 {farmWritePermission
-                  ? "Als dit bedrijf wel een bio-certificaat heeft, kunt u deze toevoegen."
-                  : "U heeft geen toestemming om een bio-certificaat voor dit bedrijf toe te voegen."}
+                  ? "Heeft het bedrijf een bio-certificaat? Voeg het toe, zodat het meetelt voor de normen."
+                  : "Een eigenaar of adviseur kan een bio-certificaat toevoegen."}
               </EmptyDescription>
             </EmptyHeader>
-            <EmptyContent>
-              <DialogTrigger
-                render={
-                  <Button className={cn(!farmWritePermission ? "invisible" : "")}>Voeg toe</Button>
-                }
-              />
-            </EmptyContent>
+            {farmWritePermission ? (
+              <EmptyContent>
+                <DialogTrigger render={<Button>Bio-certificaat toevoegen</Button>} />
+              </EmptyContent>
+            ) : null}
           </Empty>
           <DialogContent>
             <RemixFormProvider {...form}>

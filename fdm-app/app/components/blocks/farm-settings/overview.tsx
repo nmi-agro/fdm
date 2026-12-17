@@ -27,7 +27,7 @@ export function FarmSettingsSection({
         </h2>
         {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
       </div>
-      <ul className="divide-y overflow-hidden rounded-lg border">{children}</ul>
+      <ul className="divide-y overflow-hidden rounded-xl border">{children}</ul>
     </section>
   )
 }

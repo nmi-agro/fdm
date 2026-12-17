@@ -167,17 +167,17 @@ Bij RVO en de shapefile vergelijkt {{appName}} wat er al in de app staat met wat
 
 ## Bedrijfsinstellingen {#bedrijfsinstellingen}
 
-Via **Instellingen** in de zijbalk of op het bedrijfsdashboard pas je de bedrijfsgegevens aan. Eigenaren en adviseurs kunnen hier wijzigen; onderzoekers kunnen alleen kijken.
+Met **Instellingen** rechtsboven op het bedrijfsdashboard pas je de bedrijfsgegevens aan. Klik je op het dashboard op een kenmerk, zoals de beweiding, dan kom je direct bij die instelling. Eigenaren en adviseurs kunnen hier wijzigen; onderzoekers kunnen alleen kijken.
 
-Je begint op het **Overzicht**. Daar zie je per onderdeel wat er nu is ingesteld, zoals het KvK-nummer, of het bedrijf biologisch is, of je dit jaar weidt en wie er toegang heeft. Klik op een regel om het te wijzigen, of gebruik de tabbladen:
+Je begint op een overzicht. Daar zie je per onderdeel wat er nu is ingesteld, zoals het KvK-nummer, of het bedrijf biologisch is, of je dit jaar weidt en wie er toegang heeft. Klik op een regel om het te wijzigen. Via **Instellingen** in het pad bovenaan ga je terug naar het overzicht.
 
-| Tabblad             | Wat stel je in?                                                                                                                                           |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Gegevens**        | Bedrijfsnaam, KvK-nummer, adres en postcode.                                                                                                              |
-| **Derogatie**       | Vanaf 2026 bestaat derogatie niet meer. Voor 2020 tot en met 2025 zet je hem per jaar aan of uit; dat telt mee in de gebruiksruimte van die jaren.        |
-| **Bio-certificaat** | Start- en einddatum, TRACES- en SKAL-nummer van je biologische certificaat.                                                                               |
-| **Beweiding**       | Per jaar of je weidt of van plan bent te weiden. Dit telt mee in de berekeningen.                                                                         |
-| **Toegang**         | Wie mag er meekijken of meewerken (zie [Samenwerken](/manual/samenwerken)).                                                                               |
-| **Verwijderen**     | Het hele bedrijf verwijderen, inclusief alle percelen, gewassen, bemestingen, bodemanalyses en oogsten. Alleen de eigenaar kan dit, en het is definitief. |
+| Onderdeel               | Wat stel je in?                                                                                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Gegevens**            | Bedrijfsnaam, KvK-nummer, adres en postcode.                                                                                                                                         |
+| **Bio-certificaat**     | Start- en einddatum, TRACES- en SKAL-nummer van je biologische certificaat.                                                                                                          |
+| **Beweiding**           | Per jaar **Ja** of **Nee**: of je weidt of van plan bent te weiden. Dit telt mee voor de stikstofgebruiksruimte. Een jaar dat je nog niet hebt ingevuld, staat op **Niet ingevuld**. |
+| **Toegang**             | Wie mag er meekijken of meewerken (zie [Samenwerken](/manual/samenwerken)).                                                                                                          |
+| **Derogatie**           | Vanaf 2026 bestaat derogatie niet meer. Voor eerdere jaren kies je per jaar **Ja** of **Nee**; dat telt mee in de gebruiksruimte van die jaren.                                      |
+| **Bedrijf verwijderen** | Het hele bedrijf verwijderen, inclusief alle percelen, gewassen, bemestingen, bodemanalyses en oogsten. Alleen de eigenaar kan dit, en het is definitief.                            |
 
-![De instellingen van een bedrijf, op het tabblad met de bedrijfsgegevens](screenshot:bedrijfsinstellingen)
+![Het overzicht van de instellingen van een bedrijf](screenshot:bedrijfsinstellingen)

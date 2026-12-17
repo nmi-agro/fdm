@@ -11,20 +11,20 @@ import {
   useLoaderData,
 } from "react-router"
 import { dataWithError, dataWithSuccess } from "remix-toast"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
-import { Switch } from "~/components/ui/switch"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table"
+import type { FarmSettingsHandle } from "~/components/blocks/farm-settings/page"
+import { YearChoiceList } from "~/components/blocks/farm-settings/year-choice-list"
 import { getSession } from "~/lib/auth.server"
 import { getCalendarSelection } from "~/lib/calendar"
 import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
+
+export const handle: FarmSettingsHandle = {
+  settingsPage: {
+    title: "Derogatie",
+    description:
+      "Derogatie bestaat niet meer vanaf 2026. Geef aan in welke eerdere jaren dit bedrijf derogatie had; dat telt mee voor de gebruiksruimte van die jaren.",
+  },
+}
 
 export async function loader({ request, params, url }: LoaderFunctionArgs) {
   try {
@@ -83,61 +83,25 @@ export default function DerogationSettings() {
     .map((year) => Number(year))
     .filter((year) => year >= 2006 && year <= 2025)
 
+  // The year being changed shows its new value at once
+  const pendingYear = fetcher.formData ? Number(fetcher.formData.get("year")) : null
+  const stored = (year: number) => derogations.some((d) => d.b_derogation_year === year)
+
   return (
-    <div className="flex justify-center p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>Derogatie</CardTitle>
-          <CardDescription>
-            {farmWritePermission
-              ? "Schakel derogatie in voor de jaren waarvoor dit bedrijf in aanmerking komt."
-              : "Hieronder staan de jaren waarin dit bedrijf derogatie heeft."}{" "}
-            Dit heeft invloed op de berekening van je gebruiksruimte.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table className="w-fit">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Jaar</TableHead>
-                <TableHead>Derogatie</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {years.map((year) => {
-                const hasDerogation = derogations.some((d) => d.b_derogation_year === year)
-                return (
-                  <TableRow key={year}>
-                    <TableCell>{year}</TableCell>
-                    <TableCell>
-                      {farmWritePermission ? (
-                        <fetcher.Form method="post">
-                          <Switch
-                            checked={hasDerogation}
-                            onCheckedChange={() => {
-                              void fetcher.submit(
-                                {
-                                  year: String(year),
-                                  hasDerogation: String(hasDerogation),
-                                },
-                                {
-                                  method: "post",
-                                },
-                              )
-                            }}
-                          />
-                        </fetcher.Form>
-                      ) : (
-                        <Switch checked={hasDerogation} />
-                      )}
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </div>
+    <YearChoiceList
+      years={years}
+      // A year without derogation is a plain "no"
+      value={(year) => (year === pendingYear ? !stored(year) : stored(year))}
+      label={(year) => `Derogatie in ${year}`}
+      canWrite={farmWritePermission}
+      onChange={(year, next) => {
+        if (next === stored(year)) return
+        // The action takes the current value and switches it
+        void fetcher.submit(
+          { year: String(year), hasDerogation: String(!next) },
+          { method: "post" },
+        )
+      }}
+    />
   )
 }

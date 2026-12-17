@@ -58,8 +58,8 @@ export default function FarmMapCanvas({
     type: "line",
     filter: ["==", ["get", "hasMainCultivation"], false],
     layout: { "line-cap": "butt", "line-join": "round" },
-    // Slate, as the dashed swatch in the legend, so it shows on the light basemap
-    paint: { "line-color": "#475569", "line-width": 1.5, "line-dasharray": [2, 2] },
+    // White, as the field outlines of the Atlas, so it shows on the aerial photo
+    paint: { "line-color": "#ffffff", "line-width": 1.5, "line-dasharray": [2, 2] },
   }
   // Invisible layer for hover and click; its id makes the tooltip show name and area
   const hitArea = { ...getFieldsStyle("fieldsSaved"), id: "fieldsSaved" }
@@ -71,8 +71,8 @@ export default function FarmMapCanvas({
       interactiveLayerIds={[hitArea.id]}
       useStoredViewState={false}
       updateFromInitialViewState={true}
-      // A light basemap, so the crop colours carry the colour; the Atlas offers the aerial photo
-      mapStyle="standard"
+      // The aerial photo, the default basemap of the Atlas
+      mapStyle="satellite"
       attributionControl={{ compact: true }}
       // In the flow of the page: scrolling and one-finger swipes scroll the page, not the map
       cooperativeGestures={true}

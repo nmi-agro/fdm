@@ -9,12 +9,13 @@ import {
   useLoaderData,
 } from "react-router"
 import type { HelpHandle } from "~/lib/manual/help-targets"
-import { FarmContent } from "~/components/blocks/farm/farm-content"
+import { useFarmSettingsPage } from "~/components/blocks/farm-settings/page"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
 // import { FarmVerificationInfo } from "~/components/blocks/farm/farm-verification-info"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
+import { HeaderFarmSettings } from "~/components/blocks/header/farm-settings"
 // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
 // import { Badge } from "~/components/ui/badge"
 import { PageContainer } from "~/components/custom/page-container"
@@ -25,7 +26,6 @@ import { handleLoaderError } from "~/lib/error"
 // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
 // import { getFarmVerificationStatus } from "~/lib/farm-verification.server"
 import { fdm } from "~/lib/fdm.server"
-import { useCalendarStore } from "~/store/calendar"
 
 // Meta
 
@@ -42,14 +42,14 @@ export const meta: MetaFunction = () => {
 }
 
 /**
- * Loads farm details, farm options, and sidebar navigation items for a given farm.
+ * Loads the farm and the farm options of the header for the farm settings.
  *
  * Retrieves the farm identifier from the route parameters, validates it, and uses the user's session from the request to
  * fetch the corresponding farm details. It also retrieves all farms associated with the user, mapping them into simplified
- * farm options. Additionally, it constructs sidebar page items for navigating to farm properties, access settings, and deletion.
+ * farm options.
  *
  * @param params - Route parameters; must include a valid `b_id_farm`.
- * @returns An object containing the farm details, the farm identifier, an array of farm options, and an array of sidebar page items.
+ * @returns An object containing the farm details, the farm identifier and an array of farm options.
  *
  * @throws {Response} If `b_id_farm` is missing from the parameters.
  * @throws {Response} If no farm matches the provided `b_id_farm`.
@@ -96,39 +96,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
     // const farmVerification = await getFarmVerificationStatus(fdm, session.principal_id, b_id_farm)
 
-    // Create the items for sidebar page
-    const sidebarPageItems = [
-      {
-        to: `/farm/${b_id_farm}/settings`,
-        title: "Overzicht",
-        end: true,
-      },
-      {
-        to: `/farm/${b_id_farm}/settings/properties`,
-        title: "Gegevens",
-      },
-      {
-        to: `/farm/${b_id_farm}/settings/derogation`,
-        title: "Derogatie",
-      },
-      {
-        to: `/farm/${b_id_farm}/settings/organic-certification`,
-        title: "Bio-certificaat",
-      },
-      {
-        to: `/farm/${b_id_farm}/settings/grazing-intention`,
-        title: "Beweiding",
-      },
-      {
-        to: `/farm/${b_id_farm}/settings/access`,
-        title: "Toegang",
-      },
-      {
-        to: `/farm/${b_id_farm}/settings/delete`,
-        title: "Verwijderen",
-      },
-    ]
-
     // Return user information from loader
     return {
       farm: farm,
@@ -136,7 +103,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       farmOptions: farmOptions,
       // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
       // farmVerification,
-      sidebarPageItems: sidebarPageItems,
     }
   } catch (error) {
     throw handleLoaderError(error)
@@ -144,30 +110,27 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 /**
- * Renders the layout for managing farm settings.
+ * Renders the layout of the farm settings: the overview and one page per setting.
  *
- * This component displays a sidebar that includes the farm header, navigation options, and a link to farm fields.
- * It also renders a main section containing the farm title, description, nested routes via an Outlet, and a notification toaster.
+ * The breadcrumb ("Instellingen" and the open page) and the overview lead between the pages, so
+ * there is no menu of its own. The title block shows the open page, from its route `handle`.
  */
 export default function FarmContentBlock() {
   const loaderData = useLoaderData<typeof loader>()
-
-  const calendar = useCalendarStore((state) => state.calendar)
+  const page = useFarmSettingsPage()
 
   return (
     <PageContainer>
-      <Header
-        action={{
-          to: `/farm/${loaderData.b_id_farm}/${calendar}/field`,
-          label: "Naar percelen",
-          disabled: false,
-        }}
-      >
+      <Header action={undefined}>
         <HeaderFarm b_id_farm={loaderData.b_id_farm} farmOptions={loaderData.farmOptions} />
+        <HeaderFarmSettings b_id_farm={loaderData.b_id_farm} />
       </Header>
-      <div>
+      {/* One reading width for the title and the page, so the rule under the title ends where the content ends */}
+      <div className="max-w-4xl">
         <FarmTitle
-          title={"Instellingen"}
+          // A new page gets a new title block, so a translated title is replaced, not patched
+          key={page.title}
+          title={page.title}
           // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
           // description={
           //   "Beheer de instellingen van je bedrijf. Dit bedrijf raakt geverifieerd zodra je met eHerkenning minimaal één perceel ophaalt bij RVO en het KvK-nummer overeenkomt."
@@ -186,11 +149,11 @@ export default function FarmContentBlock() {
           //     </Badge>
           //   ) : undefined
           // }
-          description={"Beheer de instellingen van je bedrijf."}
+          description={page.description}
         />
-        <FarmContent sidebarItems={loaderData.sidebarPageItems}>
+        <div className="px-4 pb-10 md:px-8">
           <Outlet />
-        </FarmContent>
+        </div>
         <Toaster />
       </div>
     </PageContainer>

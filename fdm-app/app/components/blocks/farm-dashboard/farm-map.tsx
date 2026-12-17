@@ -10,24 +10,23 @@ const FarmMapCanvas = lazy(() => import("./farm-map-canvas"))
 const formatArea = (ha: number) =>
   `${ha.toLocaleString("nl-NL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ha`
 
-/** Crop groups beyond this many share one "Overige groepen" row in the legend. */
-const LEGEND_MAX_GROUPS = 6
+/** Crops beyond this many share one "Overige gewassen" row in the legend. */
+const LEGEND_MAX_CROPS = 6
 
-/** A crop group in the legend: its colour on the map, area and crops. */
-export type FarmMapLegendGroup = {
-  /** Dutch name of the group, such as "Grasland". */
+/** A main cultivation in the legend: its name, its colour on the map and its area. */
+export type FarmMapLegendCrop = {
+  /** The cultivation's name (`b_lu_name`), such as "Grasland, blijvend". */
   name: string
   /** The crop group (`b_lu_croprotation`), which sets the colour. */
   croprotation: string
   area: number
-  /** The crops of the group, largest area first. */
-  crops: string[]
 }
 
 /**
- * "Bedrijfskaart": the fields of the farm coloured by the crop group of their main cultivation,
- * with a legend of the area per group. Fields without a main cultivation have a dashed outline. A
- * click on a field opens it; the link under the legend opens the Atlas.
+ * "Bedrijfskaart": the fields of the farm on the aerial photo, coloured by the crop group of their
+ * main cultivation, with a legend of the area per crop, largest first. Fields without a main
+ * cultivation have a dashed outline. A click on a field opens it; the link under the legend opens
+ * the Atlas.
  */
 export function FarmMap({
   b_id_farm,
@@ -39,13 +38,13 @@ export function FarmMap({
   b_id_farm: string
   calendar: string
   geojson: FeatureCollection<Geometry, { b_id: string; hasMainCultivation: boolean }>
-  legend: FarmMapLegendGroup[]
+  legend: FarmMapLegendCrop[]
   areaWithoutMain: number
 }) {
   const isHydrated = useHydrated()
-  const shown = legend.slice(0, LEGEND_MAX_GROUPS)
-  const rest = legend.slice(LEGEND_MAX_GROUPS)
-  const restArea = rest.reduce((sum, group) => sum + group.area, 0)
+  const shown = legend.slice(0, LEGEND_MAX_CROPS)
+  const rest = legend.slice(LEGEND_MAX_CROPS)
+  const restArea = rest.reduce((sum, crop) => sum + crop.area, 0)
   const loading = <MapLoading />
 
   return (
@@ -67,32 +66,28 @@ export function FarmMap({
           <h2 id="farm-map-title" className="text-base font-semibold">
             Bedrijfskaart
           </h2>
-          <ul className="space-y-1.5 text-sm" aria-label="Legenda per gewasgroep">
-            {shown.map((group) => (
-              <li
-                key={group.croprotation}
-                className="flex items-start gap-2"
-                title={group.crops.join(", ")}
-              >
+          <ul className="space-y-1.5 text-sm" aria-label="Legenda per gewas">
+            {shown.map((crop) => (
+              <li key={`${crop.croprotation}:${crop.name}`} className="flex items-start gap-2">
                 <span
                   aria-hidden="true"
                   className="mt-1 size-3 shrink-0 rounded-sm"
-                  style={{ backgroundColor: getCultivationColor(group.croprotation) }}
+                  style={{ backgroundColor: getCultivationColor(crop.croprotation) }}
                 />
-                <span className="min-w-0 flex-1 wrap-break-word">{group.name}</span>
-                <span className="text-muted-foreground tabular-nums">{formatArea(group.area)}</span>
+                <span className="min-w-0 flex-1 wrap-break-word">{crop.name}</span>
+                <span className="text-muted-foreground tabular-nums">{formatArea(crop.area)}</span>
               </li>
             ))}
             {rest.length > 0 && (
               <li
                 className="flex items-start gap-2"
-                title={rest.map((group) => group.name).join(", ")}
+                title={rest.map((crop) => crop.name).join(", ")}
               >
                 <span
                   aria-hidden="true"
                   className="bg-muted-foreground/40 mt-1 size-3 shrink-0 rounded-sm"
                 />
-                <span className="min-w-0 flex-1">{`Overige groepen (${rest.length})`}</span>
+                <span className="min-w-0 flex-1">{`Overige gewassen (${rest.length})`}</span>
                 <span className="text-muted-foreground tabular-nums">{formatArea(restArea)}</span>
               </li>
             )}

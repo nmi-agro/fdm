@@ -20,6 +20,12 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 const listFormat = new Intl.ListFormat("nl", { type: "conjunction" })
 
+/** A trait of the farm as a badge that opens its setting. */
+const traitLinkClass = cn(
+  badgeVariants({ variant: "outline" }),
+  "hover:bg-muted focus-visible:ring-ring/50 outline-none focus-visible:ring-[3px]",
+)
+
 /**
  * The title block of the farm dashboard: the farm name, the user's role, the production fields
  * and their area (with the landscape elements, nature and buffer strips apart), the
@@ -85,21 +91,30 @@ export function FarmDashboardHeader({
               <span className="text-xs">{`+ ${listFormat.format(excludedParts)}`}</span>
             )}
           </div>
+          {/* Each trait opens its own setting, so the settings are found where they show */}
           <ul className="flex flex-wrap gap-1.5" aria-label={`Kenmerken in ${calendar}`}>
-            <li>
-              <Badge variant="outline">
-                <span key={characteristics.isOrganic ? "bio" : "regular"}>
-                  {characteristics.isOrganic ? "Biologisch" : "Niet biologisch"}
-                </span>
-              </Badge>
-            </li>
+            {characteristics.isOrganic && (
+              <li>
+                <NavLink
+                  to={`${settingsHref}/organic-certification`}
+                  prefetch="intent"
+                  className={traitLinkClass}
+                >
+                  <span>Biologisch</span>
+                </NavLink>
+              </li>
+            )}
             <li>
               {characteristics.grazingIntentionRecorded ? (
-                <Badge variant="outline">
+                <NavLink
+                  to={`${settingsHref}/grazing-intention`}
+                  prefetch="intent"
+                  className={traitLinkClass}
+                >
                   <span key={characteristics.hasGrazingIntention ? "yes" : "no"}>
                     {`Beweiding: ${characteristics.hasGrazingIntention ? "ja" : "nee"}`}
                   </span>
-                </Badge>
+                </NavLink>
               ) : (
                 // Not filled in sets the norms too, so it is not shown as "nee"
                 <NavLink
@@ -116,7 +131,13 @@ export function FarmDashboardHeader({
             </li>
             {characteristics.derogation && (
               <li>
-                <Badge variant="outline">Derogatie</Badge>
+                <NavLink
+                  to={`${settingsHref}/derogation`}
+                  prefetch="intent"
+                  className={traitLinkClass}
+                >
+                  <span>Derogatie</span>
+                </NavLink>
               </li>
             )}
           </ul>
@@ -153,10 +174,12 @@ export function FarmDashboardHeader({
               {accessCount}
             </Badge>
           </NavLink>
+          {/* The way in to the farm settings, which have no sidebar entry: filled, so it stands
+              out from the outline controls beside it */}
           <NavLink
             to={settingsHref}
             prefetch="intent"
-            className={buttonVariants({ variant: "outline" })}
+            className={buttonVariants({ variant: "secondary" })}
           >
             <Settings className="size-4" aria-hidden="true" />
             <span>Instellingen</span>

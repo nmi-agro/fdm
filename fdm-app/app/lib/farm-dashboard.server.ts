@@ -32,7 +32,6 @@ import { farmTodayKey } from "~/lib/grazing-dates"
 import { shiftDay } from "~/lib/grazing-map"
 import { GRAZING_SEASON_FIRST_MONTH, GRAZING_SEASON_LAST_MONTH } from "~/lib/grazing-status"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
-import { CROPROTATION_LABELS } from "~/lib/measure-labels"
 import { serverNow } from "~/lib/server-now.server"
 
 /** The days before and after today in the grazing window, as on the "Melkvee" page. */
@@ -114,8 +113,10 @@ export async function getFarmDashboardFacts(
     const main = getMainCultivation(cultivationsByField.get(field.b_id) ?? [], calendar)
     if (main) mainByField.set(field.b_id, main)
   }
+  // A buffer strip needs no main cultivation: the calculations leave it out anyway. Other fields
+  // without one can't be told apart from production fields yet, so they still count.
   const fieldsMissingMain = fields
-    .filter((field) => !mainByField.has(field.b_id))
+    .filter((field) => !mainByField.has(field.b_id) && !field.b_bufferstrip)
     .map((field) => ({ b_id: field.b_id, b_name: field.b_name }))
   const area = fields.reduce((sum, field) => sum + (field.b_area ?? 0), 0)
 
@@ -139,8 +140,7 @@ export async function getFarmDashboardFacts(
   const productionArea = productionFields.reduce((sum, field) => sum + (field.b_area ?? 0), 0)
 
   // Map: fields coloured by the crop group of their main cultivation, with a legend of the area
-  // per crop group (the colour), naming its crops. Simplified as on the field dashboard, so the
-  // payload stays small.
+  // per crop. Simplified as on the field dashboard, so the payload stays small.
   const features = fields
     .filter((field) => field.b_geometry)
     .map((field) => {
@@ -158,32 +158,19 @@ export async function getFarmDashboardFacts(
         geometry: simplify(field.b_geometry as Geometry, { tolerance: 0.00001, highQuality: true }),
       }
     })
-  const legendByGroup = new Map<
-    string,
-    { name: string; croprotation: string; area: number; crops: Map<string, number> }
-  >()
+  // The legend names the crops themselves; the crop group only sets the colour, as on the map
+  const legendByCrop = new Map<string, { name: string; croprotation: string; area: number }>()
   for (const field of fields) {
     const main = mainByField.get(field.b_id)
     if (!main) continue
+    const name = main.b_lu_name ?? "Onbekend gewas"
     const croprotation = main.b_lu_croprotation ?? "other"
-    const entry = legendByGroup.get(croprotation) ?? {
-      name: CROPROTATION_LABELS[croprotation] ?? CROPROTATION_LABELS.other,
-      croprotation,
-      area: 0,
-      crops: new Map<string, number>(),
-    }
-    const crop = main.b_lu_name ?? "Onbekend gewas"
+    const key = `${croprotation}:${name}`
+    const entry = legendByCrop.get(key) ?? { name, croprotation, area: 0 }
     entry.area += field.b_area ?? 0
-    entry.crops.set(crop, (entry.crops.get(crop) ?? 0) + (field.b_area ?? 0))
-    legendByGroup.set(croprotation, entry)
+    legendByCrop.set(key, entry)
   }
-  const legend = [...legendByGroup.values()]
-    .sort((a, b) => b.area - a.area)
-    .map(({ crops, ...group }) => ({
-      ...group,
-      // The crops of the group, largest area first
-      crops: [...crops.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name),
-    }))
+  const legend = [...legendByCrop.values()].sort((a, b) => b.area - a.area)
   const areaWithoutMain = fields
     .filter((field) => !mainByField.has(field.b_id))
     .reduce((sum, field) => sum + (field.b_area ?? 0), 0)
@@ -204,14 +191,18 @@ export async function getFarmDashboardFacts(
 
   // Harvests of the main cultivations. A crop harvested once is "not yet harvested" without a
   // harvest in the year, and "missing" once its usual harvest date has passed. Crops harvested
-  // several times (grassland) can be grazed only, so they never count as missing.
+  // several times (grassland) can be grazed only, so they never count as missing. Only production
+  // fields are asked for a harvest; buffer strips, nature and landscape elements are not.
   let harvestCount = 0
   for (const harvests of harvestsByCultivation.values()) harvestCount += harvests.length
-  const unharvested = [...mainByField.values()].filter(
-    (main) =>
-      getEffectiveHarvestable(main.b_lu_harvestable, main.b_lu_croprotation) === "once" &&
-      (harvestsByCultivation.get(main.b_lu) ?? []).length === 0,
-  )
+  const unharvested = productionFields
+    .map((field) => mainByField.get(field.b_id))
+    .filter((main): main is Cultivation => main !== undefined)
+    .filter(
+      (main) =>
+        getEffectiveHarvestable(main.b_lu_harvestable, main.b_lu_croprotation) === "once" &&
+        (harvestsByCultivation.get(main.b_lu) ?? []).length === 0,
+    )
   const defaultDates =
     unharvested.length > 0
       ? await getDefaultDatesOfCultivations(

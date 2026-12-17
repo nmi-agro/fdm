@@ -5,7 +5,6 @@ import {
   revokeFarmVerificationStatus,
   updateFarm,
 } from "@nmi-agro/fdm-core"
-import { cn } from "cn"
 import { useEffect } from "react"
 import { Controller, type Resolver } from "react-hook-form"
 import {
@@ -21,6 +20,7 @@ import { RemixFormProvider, useRemixForm } from "remix-hook-form"
 import { dataWithSuccess } from "remix-toast"
 import validator from "validator"
 import { z } from "zod"
+import type { FarmSettingsHandle } from "~/components/blocks/farm-settings/page"
 import {
   isValidKvkNumber,
   KVK_NUMBER_ERROR,
@@ -40,6 +40,7 @@ import {
   AlertDialogTrigger,
 } from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
+import { Card, CardContent, CardFooter } from "~/components/ui/card"
 import {
   Field,
   FieldContent,
@@ -48,7 +49,6 @@ import {
   FieldLabel,
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
-import { Separator } from "~/components/ui/separator"
 import { Spinner } from "~/components/ui/spinner"
 import { Textarea } from "~/components/ui/textarea"
 import { isKvkConfigured } from "~/integrations/kvk.server"
@@ -60,6 +60,13 @@ import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
 
 const { isPostalCode } = validator
+
+export const handle: FarmSettingsHandle = {
+  settingsPage: {
+    title: "Gegevens",
+    description: "De naam, het KvK-nummer en het adres van het bedrijf.",
+  },
+}
 
 // Meta
 export const meta: MetaFunction = () => {
@@ -175,207 +182,201 @@ export default function FarmSettingsPropertiesBlock() {
   })
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-medium">Gegevens</h3>
-        <p className="text-muted-foreground text-sm">Werk de gegevens bij van dit bedrijf</p>
-      </div>
-      <Separator />
-      <RemixFormProvider {...form}>
-        <Form id="formFarmProperties" onSubmit={form.handleSubmit} method="post">
-          <fieldset disabled={!loaderData.farmWritePermission || form.formState.isSubmitting}>
-            <div className="grid w-full grid-cols-2 items-center gap-4">
-              <div className="col-span-2 flex flex-col space-y-1.5">
-                <Controller
-                  name="b_name_farm"
-                  render={({ field, fieldState }) => (
-                    <Field>
-                      <FieldLabel htmlFor="b_name_farm">Bedrijfsnaam</FieldLabel>
-                      <FieldContent>
-                        <Input
-                          id="b_name_farm"
-                          aria-invalid={fieldState.invalid}
-                          placeholder="bv. De Vries V.O.F."
-                          {...field}
-                          required
-                        />
-                      </FieldContent>
-                      <FieldError errors={[fieldState.error]} />
-                    </Field>
-                  )}
-                />
-              </div>
-              <div className="col-span-1 flex flex-col space-y-1.5">
-                <Controller
-                  name="b_businessid_farm"
-                  render={({ field, fieldState }) => (
-                    <Field>
-                      <FieldLabel htmlFor="b_businessid_farm">Kvk nummer</FieldLabel>
-                      <div className="flex flex-col gap-2 sm:flex-row">
+    <RemixFormProvider {...form}>
+      <Form id="formFarmProperties" onSubmit={form.handleSubmit} method="post">
+        <Card>
+          <CardContent>
+            <fieldset disabled={!loaderData.farmWritePermission || form.formState.isSubmitting}>
+              <div className="grid w-full grid-cols-2 items-center gap-4">
+                <div className="col-span-2 flex flex-col space-y-1.5">
+                  <Controller
+                    name="b_name_farm"
+                    render={({ field, fieldState }) => (
+                      <Field>
+                        <FieldLabel htmlFor="b_name_farm">Bedrijfsnaam</FieldLabel>
                         <FieldContent>
                           <Input
-                            id="b_businessid_farm"
+                            id="b_name_farm"
                             aria-invalid={fieldState.invalid}
-                            placeholder="bv. 91021934"
-                            inputMode="numeric"
-                            maxLength={8}
+                            placeholder="bv. De Vries V.O.F."
                             {...field}
-                            onChange={(event) => {
-                              field.onChange(event)
-                              // Drop the error of an incomplete number as soon as it is complete
-                              if (fieldState.invalid && isValidKvkNumber(event.target.value)) {
-                                form.clearErrors("b_businessid_farm")
-                              }
-                            }}
-                            disabled={loaderData.farmVerification.isVerified}
+                            required
                           />
                         </FieldContent>
-                        {loaderData.isKvkConfigured && loaderData.farmWritePermission && (
-                          <KvkLookupButton
-                            variant="outline"
-                            // A locked number can't be corrected here, so a click could only show an error
-                            disabled={
-                              loaderData.farmVerification.isVerified &&
-                              !isValidKvkNumber(field.value)
-                            }
-                            isLoading={kvkLookup.isLoading}
-                            onLookup={() => {
-                              if (!isValidKvkNumber(field.value)) {
-                                form.setError(
-                                  "b_businessid_farm",
-                                  { message: KVK_NUMBER_ERROR },
-                                  { shouldFocus: true },
-                                )
-                                return
-                              }
-                              form.clearErrors("b_businessid_farm")
-                              kvkLookup.lookup(field.value)
-                            }}
-                          />
-                        )}
-                      </div>
-                      <FieldDescription>
-                        {loaderData.farmVerification.isVerified ? (
-                          <span
-                            key="kvk-verified"
-                            className="flex flex-wrap items-center gap-x-1.5 gap-y-1"
-                          >
-                            Het KvK-nummer is vergrendeld omdat dit bedrijf hierop is geverifieerd.
-                            Wijzig het nummer alleen als het onjuist is.
-                            <AlertDialog>
-                              <AlertDialogTrigger
-                                render={
-                                  <Button
-                                    type="button"
-                                    variant="link"
-                                    className="h-auto p-0 text-xs"
-                                    disabled={!loaderData.farmWritePermission}
-                                  >
-                                    KvK-nummer corrigeren?
-                                  </Button>
+                        <FieldError errors={[fieldState.error]} />
+                      </Field>
+                    )}
+                  />
+                </div>
+                <div className="col-span-1 flex flex-col space-y-1.5">
+                  <Controller
+                    name="b_businessid_farm"
+                    render={({ field, fieldState }) => (
+                      <Field>
+                        <FieldLabel htmlFor="b_businessid_farm">Kvk nummer</FieldLabel>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <FieldContent>
+                            <Input
+                              id="b_businessid_farm"
+                              aria-invalid={fieldState.invalid}
+                              placeholder="bv. 91021934"
+                              inputMode="numeric"
+                              maxLength={8}
+                              {...field}
+                              onChange={(event) => {
+                                field.onChange(event)
+                                // Drop the error of an incomplete number as soon as it is complete
+                                if (fieldState.invalid && isValidKvkNumber(event.target.value)) {
+                                  form.clearErrors("b_businessid_farm")
                                 }
-                              />
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>KvK-nummer wijzigen?</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    Dit bedrijf is geverifieerd op basis van het huidige KvK-nummer.
-                                    Als u het nummer wijzigt, vervalt de geverifieerde status en
-                                    moet dit bedrijf opnieuw geverifieerd worden via RVO met
-                                    eHerkenning.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Annuleren</AlertDialogCancel>
-                                  <AlertDialogAction
-                                    onClick={() =>
-                                      unlockFetcher.submit(
-                                        { intent: "unlock_kvk" },
-                                        { method: "post" },
-                                      )
-                                    }
-                                  >
-                                    KvK-nummer ontgrendelen
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </span>
-                        ) : (
-                          <span key="kvk-unlocked">
-                            Het Kamer van Koophandel nummer waarmee dit bedrijf is ingeschreven
-                          </span>
-                        )}
-                      </FieldDescription>
-                      <FieldError errors={[fieldState.error]} />
-                    </Field>
-                  )}
-                />
-              </div>
-              {kvkLookup.result && (
-                <KvkLookupStatus result={kvkLookup.result} className="col-span-2" />
-              )}
-              <div className="col-span-2 flex flex-col space-y-1.5">
-                <Controller
-                  name="b_address_farm"
-                  render={({ field, fieldState }) => (
-                    <Field>
-                      <FieldLabel htmlFor="b_address_farm">Adres</FieldLabel>
-                      <FieldContent>
-                        <Textarea
-                          id="b_address_farm"
-                          aria-invalid={fieldState.invalid}
-                          placeholder="bv. Nieuwe Kanaal 7 
+                              }}
+                              disabled={loaderData.farmVerification.isVerified}
+                            />
+                          </FieldContent>
+                          {loaderData.isKvkConfigured && loaderData.farmWritePermission && (
+                            <KvkLookupButton
+                              variant="outline"
+                              // A locked number can't be corrected here, so a click could only show an error
+                              disabled={
+                                loaderData.farmVerification.isVerified &&
+                                !isValidKvkNumber(field.value)
+                              }
+                              isLoading={kvkLookup.isLoading}
+                              onLookup={() => {
+                                if (!isValidKvkNumber(field.value)) {
+                                  form.setError(
+                                    "b_businessid_farm",
+                                    { message: KVK_NUMBER_ERROR },
+                                    { shouldFocus: true },
+                                  )
+                                  return
+                                }
+                                form.clearErrors("b_businessid_farm")
+                                kvkLookup.lookup(field.value)
+                              }}
+                            />
+                          )}
+                        </div>
+                        <FieldDescription>
+                          {loaderData.farmVerification.isVerified ? (
+                            <span
+                              key="kvk-verified"
+                              className="flex flex-wrap items-center gap-x-1.5 gap-y-1"
+                            >
+                              Het KvK-nummer is vergrendeld omdat dit bedrijf hierop is
+                              geverifieerd. Wijzig het nummer alleen als het onjuist is.
+                              <AlertDialog>
+                                <AlertDialogTrigger
+                                  render={
+                                    <Button
+                                      type="button"
+                                      variant="link"
+                                      className="h-auto p-0 text-xs"
+                                      disabled={!loaderData.farmWritePermission}
+                                    >
+                                      KvK-nummer corrigeren?
+                                    </Button>
+                                  }
+                                />
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>KvK-nummer wijzigen?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      Dit bedrijf is geverifieerd op basis van het huidige
+                                      KvK-nummer. Als u het nummer wijzigt, vervalt de geverifieerde
+                                      status en moet dit bedrijf opnieuw geverifieerd worden via RVO
+                                      met eHerkenning.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Annuleren</AlertDialogCancel>
+                                    <AlertDialogAction
+                                      onClick={() =>
+                                        unlockFetcher.submit(
+                                          { intent: "unlock_kvk" },
+                                          { method: "post" },
+                                        )
+                                      }
+                                    >
+                                      KvK-nummer ontgrendelen
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            </span>
+                          ) : (
+                            <span key="kvk-unlocked">
+                              Het Kamer van Koophandel nummer waarmee dit bedrijf is ingeschreven
+                            </span>
+                          )}
+                        </FieldDescription>
+                        <FieldError errors={[fieldState.error]} />
+                      </Field>
+                    )}
+                  />
+                </div>
+                {kvkLookup.result && (
+                  <KvkLookupStatus result={kvkLookup.result} className="col-span-2" />
+                )}
+                <div className="col-span-2 flex flex-col space-y-1.5">
+                  <Controller
+                    name="b_address_farm"
+                    render={({ field, fieldState }) => (
+                      <Field>
+                        <FieldLabel htmlFor="b_address_farm">Adres</FieldLabel>
+                        <FieldContent>
+                          <Textarea
+                            id="b_address_farm"
+                            aria-invalid={fieldState.invalid}
+                            placeholder="bv. Nieuwe Kanaal 7 
 Wageningen"
-                          className="resize-none"
-                          autoComplete="address"
-                          rows={3}
-                          maxLength={300}
-                          {...field}
-                        />
-                      </FieldContent>
-                      <FieldError errors={[fieldState.error]} />
-                    </Field>
-                  )}
-                />
+                            className="resize-none"
+                            autoComplete="address"
+                            rows={3}
+                            maxLength={300}
+                            {...field}
+                          />
+                        </FieldContent>
+                        <FieldError errors={[fieldState.error]} />
+                      </Field>
+                    )}
+                  />
+                </div>
+                <div className="col-span-1 flex flex-col space-y-1.5">
+                  <Controller
+                    name="b_postalcode_farm"
+                    render={({ field, fieldState }) => (
+                      <Field>
+                        <FieldLabel htmlFor="b_postalcode_farm">Postcode</FieldLabel>
+                        <FieldContent>
+                          <Input
+                            id="b_postalcode_farm"
+                            aria-invalid={fieldState.invalid}
+                            placeholder="bv. 1234 AB"
+                            {...field}
+                            autoComplete="postal-code"
+                            maxLength={7}
+                          />
+                        </FieldContent>
+                        <FieldError errors={[fieldState.error]} />
+                      </Field>
+                    )}
+                  />
+                </div>
               </div>
-              <div className="col-span-1 flex flex-col space-y-1.5">
-                <Controller
-                  name="b_postalcode_farm"
-                  render={({ field, fieldState }) => (
-                    <Field>
-                      <FieldLabel htmlFor="b_postalcode_farm">Postcode</FieldLabel>
-                      <FieldContent>
-                        <Input
-                          id="b_postalcode_farm"
-                          aria-invalid={fieldState.invalid}
-                          placeholder="bv. 1234 AB"
-                          {...field}
-                          autoComplete="postal-code"
-                          maxLength={7}
-                        />
-                      </FieldContent>
-                      <FieldError errors={[fieldState.error]} />
-                    </Field>
-                  )}
-                />
-              </div>
-            </div>
-          </fieldset>
-          <br />
-          <div className="ml-auto">
-            <Button
-              type="submit"
-              disabled={form.formState.isSubmitting}
-              className={cn("m-auto", cn(!loaderData.farmWritePermission ? "invisible" : ""))}
-            >
-              {form.formState.isSubmitting && <Spinner />}
-              <span>Bijwerken</span>
-            </Button>
-          </div>
-        </Form>
-      </RemixFormProvider>
-    </div>
+            </fieldset>
+          </CardContent>
+          {loaderData.farmWritePermission ? (
+            <CardFooter className="justify-end border-t">
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting && <Spinner />}
+                <span>Bijwerken</span>
+              </Button>
+            </CardFooter>
+          ) : null}
+        </Card>
+      </Form>
+    </RemixFormProvider>
   )
 }
 

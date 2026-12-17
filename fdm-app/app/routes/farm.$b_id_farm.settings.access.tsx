@@ -21,7 +21,7 @@ import {
 } from "react-router"
 import { dataWithError, dataWithSuccess } from "remix-toast"
 import isEmail from "validator/lib/isEmail"
-import type { HelpHandle } from "~/lib/manual/help-targets"
+import type { FarmSettingsHandle } from "~/components/blocks/farm-settings/page"
 import {
   AccessInfoCard,
   type AccessVerificationProvider,
@@ -45,7 +45,13 @@ import { AccessFormSchema } from "~/lib/schemas/access.schema"
 
 // Meta
 
-export const handle: HelpHandle = { help: "toegang" }
+export const handle: FarmSettingsHandle = {
+  help: "toegang",
+  settingsPage: {
+    title: "Toegang",
+    description: "Wie dit bedrijf kan bekijken of wijzigen, en met welke rol.",
+  },
+}
 
 export const meta: MetaFunction = () => {
   return [
@@ -118,8 +124,9 @@ export default function FarmSettingsAccessBlock() {
   } = useLoaderData<typeof loader>()
 
   return (
-    <div className="grid gap-4 md:grid-cols-3">
-      <div className="space-y-3 md:col-span-2">
+    // One column at the reading width of the settings; the roles follow the list of who has access
+    <div className="space-y-6">
+      <div className="space-y-3">
         <AccessManagementCard
           principals={principals}
           hasSharePermission={hasSharePermission}

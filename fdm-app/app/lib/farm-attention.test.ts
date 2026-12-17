@@ -103,6 +103,9 @@ describe("getAttentionItems", () => {
     expect(items[0].message).toContain(
       "Op 3 percelen scoort Waterretentie onvoldoende (laagste: 32 van 100).",
     )
+    // The measures are offered as help, not as something left undone
+    expect(items[0]).toMatchObject({ level: "info", dismissible: true })
+    expect(items[0].message).toContain("met een lage score zijn maatregelen aanbevolen")
     expect(ids(quietFarm({ soilIndicators: { lowest, fieldsWithOpenMeasures: 0 } }))).toEqual([])
     expect(ids(quietFarm({ soilIndicators: { lowest: null, fieldsWithOpenMeasures: 3 } }))).toEqual(
       [],

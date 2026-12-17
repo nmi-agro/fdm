@@ -143,7 +143,7 @@ export interface FarmAttentionInput {
      * below the threshold.
      */
     lowest: { name: string; score: number; fields: number } | null
-    /** Fields with an insufficient indicator and recommended measures not yet applied. */
+    /** Fields with an insufficient indicator and a recommended measure they don't apply yet. */
     fieldsWithOpenMeasures: number
   }>
   fertilizerPlan: Calculated<{ outdated: boolean }>
@@ -275,16 +275,17 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
     })
   }
 
-  // 6. Soil indicators insufficient with open measures; one row for all indicators
+  // 6. Soil indicators insufficient, with measures that can help; one row for all indicators.
+  // Measures are a choice, not an obligation, so this is a pointer (info), not a shortfall.
   const indicators = input.soilIndicators
   if (indicators?.lowest && indicators.fieldsWithOpenMeasures > 0) {
     const { lowest } = indicators
     items.push({
       id: "soil-indicators",
-      level: "attention",
-      message: `Op ${lowest.fields} ${plural(lowest.fields, "perceel", "percelen")} scoort ${lowest.name} onvoldoende (laagste: ${Math.round(lowest.score)} van 100). Voor ${indicators.fieldsWithOpenMeasures} ${plural(indicators.fieldsWithOpenMeasures, "perceel zijn", "percelen zijn")} aanbevolen maatregelen nog niet toegepast.`,
+      level: "info",
+      message: `Op ${lowest.fields} ${plural(lowest.fields, "perceel", "percelen")} scoort ${lowest.name} onvoldoende (laagste: ${Math.round(lowest.score)} van 100). Voor ${indicators.fieldsWithOpenMeasures} ${plural(indicators.fieldsWithOpenMeasures, "perceel", "percelen")} met een lage score zijn maatregelen aanbevolen die de bodem kunnen verbeteren.`,
       action: { label: "Bekijk aanbevolen maatregelen", href: `${yearPath}/measures` },
-      dismissible: false,
+      dismissible: true,
     })
   }
 

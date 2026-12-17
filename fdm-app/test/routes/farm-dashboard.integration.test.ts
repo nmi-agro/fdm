@@ -249,7 +249,7 @@ describe("farm dashboard", () => {
     const farmer = await seedUserWithFarm("dashboardbuffer")
     const start = new Date(Date.UTC(farmer.ids.year - 1, 0, 1, 12))
     const before = (await getFields(fdm, farmer.user.id, farmer.ids.farm)).length
-    await addField(
+    const strip = await addField(
       fdm,
       farmer.user.id,
       farmer.ids.farm,
@@ -276,11 +276,14 @@ describe("farm dashboard", () => {
         count: number
         production: { count: number }
         excluded: { bufferstrip: number; nature: number; landscape_element: number }
+        missingMainCultivation: { b_id: string }[]
       }
     }
     expect(result.fields.count).toBe(before + 1)
     expect(result.fields.production.count).toBe(before)
     expect(result.fields.excluded).toEqual({ bufferstrip: 1, nature: 0, landscape_element: 0 })
+    // A buffer strip without a main cultivation is no gap to fill in
+    expect(result.fields.missingMainCultivation.map((field) => field.b_id)).not.toContain(strip)
   })
 
   it("returns the farm, its fields and the write permission of the owner", async () => {

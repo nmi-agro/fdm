@@ -9,6 +9,7 @@ import {
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
 import { data, type LoaderFunctionArgs, type MetaFunction, useLoaderData } from "react-router"
+import type { FarmSettingsHandle } from "~/components/blocks/farm-settings/page"
 import { FarmSettingsRow, FarmSettingsSection } from "~/components/blocks/farm-settings/overview"
 import { getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
@@ -16,6 +17,13 @@ import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 
 // Meta
+export const handle: FarmSettingsHandle = {
+  settingsPage: {
+    title: "Instellingen",
+    description: "De gegevens en kenmerken van het bedrijf, en wie er toegang heeft.",
+  },
+}
+
 export const meta: MetaFunction = () => {
   return [
     { title: `Instellingen - Bedrijf | ${clientConfig.name}` },
@@ -90,7 +98,8 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
         : null,
       grazing: {
         year: currentYear,
-        hasIntention: grazingThisYear?.b_grazing_intention === true,
+        /** `null` when nothing is filled in for the year. */
+        intention: grazingThisYear ? grazingThisYear.b_grazing_intention : null,
       },
       derogationYears: derogations
         .map((derogation) => derogation.b_derogation_year)
@@ -112,7 +121,7 @@ const listFormat = new Intl.ListFormat("nl", { type: "conjunction" })
 function certificationLabel(
   certification: Awaited<ReturnType<typeof loader>>["certification"],
 ): string {
-  if (!certification) return "Niet biologisch"
+  if (!certification) return "Geen bio-certificaat"
   const date = (value: Date | string) => format(new Date(value), "d MMMM yyyy", { locale: nl })
   const { status, b_organic_issued, b_organic_expires } = certification
   if (status === "expired" && b_organic_expires) return `Verlopen op ${date(b_organic_expires)}`
@@ -146,7 +155,7 @@ export default function FarmSettingsOverview() {
     .join(" · ")
 
   return (
-    <div className="max-w-3xl space-y-8 pb-8">
+    <div className="space-y-8">
       <FarmSettingsSection id="bedrijf" title="Bedrijf">
         <FarmSettingsRow
           to={`${base}/properties`}
@@ -178,8 +187,10 @@ export default function FarmSettingsOverview() {
           to={`${base}/grazing-intention`}
           title="Beweiding"
           value={
-            <span key={grazing.hasIntention ? "yes" : "no"}>
-              {`Beweiding in ${grazing.year}: ${grazing.hasIntention ? "ja" : "nee"}`}
+            <span key={String(grazing.intention)}>
+              {grazing.intention === null
+                ? `Beweiding in ${grazing.year}: niet ingevuld`
+                : `Beweiding in ${grazing.year}: ${grazing.intention ? "ja" : "nee"}`}
             </span>
           }
           actionLabel={actionLabel}

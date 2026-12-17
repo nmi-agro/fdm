@@ -57,7 +57,7 @@ describe("settings overview loader", () => {
       b_id_farm: owner.ids.farm,
       canWrite: true,
       farm: { b_name_farm: expect.any(String) },
-      grazing: { year: currentYear, hasIntention: true },
+      grazing: { year: currentYear, intention: true },
       derogationYears: [2023, 2024],
       access: { pendingInvitations: 0 },
     })
