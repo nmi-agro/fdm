@@ -44,24 +44,24 @@ const LEVEL_CONTROL_TYPES: ReadonlySet<string> = new Set(["controlled", "control
 
 /** Properties of the construction of a drainage. */
 const PROPERTY_KEYS = [
-  "b_drainage_depth",
-  "b_drainage_spacing",
-  "b_drainage_envelope",
-  "b_drainage_layout",
-  "b_drainage_diameter",
-  "b_drainage_slope",
-  "b_drainage_komo",
+  "b_drain_depth",
+  "b_drain_spacing",
+  "b_drain_envelope",
+  "b_drain_layout",
+  "b_drain_diameter",
+  "b_drain_slope",
+  "b_drain_komo",
 ] as const satisfies readonly (keyof DrainageProperties)[]
 
 /** Properties that mole drains cannot have, because they have no pipe. */
-const PIPE_KEYS = ["b_drainage_envelope", "b_drainage_diameter", "b_drainage_komo"] as const
+const PIPE_KEYS = ["b_drain_envelope", "b_drain_diameter", "b_drain_komo"] as const
 
 /** Properties that must be greater than 0 when given. */
 const POSITIVE_KEYS = [
-  "b_drainage_depth",
-  "b_drainage_spacing",
-  "b_drainage_diameter",
-  "b_drainage_slope",
+  "b_drain_depth",
+  "b_drain_spacing",
+  "b_drain_diameter",
+  "b_drain_slope",
 ] as const
 
 /**
@@ -71,19 +71,19 @@ const POSITIVE_KEYS = [
  * @param drainage - The drainage, or an object with its type.
  * @returns `true` when the field is drained by it.
  */
-export function isDrained(drainage: Pick<Drainage, "b_drainage_type">): boolean {
-  return drainage.b_drainage_type !== "none"
+export function isDrained(drainage: Pick<Drainage, "b_drain_type">): boolean {
+  return drainage.b_drain_type !== "none"
 }
 
 /**
  * Returns whether the outlet level of a drainage type can be set (controlled drainage, with or
  * without subirrigation).
  *
- * @param b_drainage_type - The drainage type.
+ * @param b_drain_type - The drainage type.
  * @returns `true` when level settings can be recorded for this type.
  */
-export function hasLevelControl(b_drainage_type: schema.DrainageType): boolean {
-  return LEVEL_CONTROL_TYPES.has(b_drainage_type)
+export function hasLevelControl(b_drain_type: schema.DrainageType): boolean {
+  return LEVEL_CONTROL_TYPES.has(b_drain_type)
 }
 
 /**
@@ -122,10 +122,10 @@ export function isSubpolder(
  * @param fdm - The FDM instance.
  * @param principal_id - The principal making the change.
  * @param b_id - The field.
- * @param b_drainage_type - The drainage type; `none` records that the field is not drained.
+ * @param b_drain_type - The drainage type; `none` records that the field is not drained.
  * @param properties - The construction of the drainage (empty means unknown), and its first and
- *   last day. `b_drainage_start` omitted or `null` means present since an unknown date;
- *   `b_drainage_end` is the last day (inclusive, Europe/Amsterdam).
+ *   last day. `b_drain_start` omitted or `null` means present since an unknown date;
+ *   `b_drain_end` is the last day (inclusive, Europe/Amsterdam).
  * @returns The ID of the new drainage.
  * @throws When the principal may not change the field, or a rule is broken (a `DrainageRuleError` as cause).
  */
@@ -133,16 +133,16 @@ export async function addDrainage(
   fdm: FdmType,
   principal_id: PrincipalId,
   b_id: schema.fieldsTypeSelect["b_id"],
-  b_drainage_type: schema.DrainageType,
+  b_drain_type: schema.DrainageType,
   properties: DrainageProperties & {
-    b_drainage_start?: Date | null
-    b_drainage_end?: Date | null
+    b_drain_start?: Date | null
+    b_drain_end?: Date | null
   } = {},
-): Promise<schema.drainagesTypeSelect["b_id_drainage"]> {
+): Promise<schema.drainagesTypeSelect["b_id_drain"]> {
   try {
-    const start = properties.b_drainage_start ?? null
-    const end = properties.b_drainage_end ?? null
-    assertValidProperties(b_drainage_type, properties)
+    const start = properties.b_drain_start ?? null
+    const end = properties.b_drain_end ?? null
+    assertValidProperties(b_drain_type, properties)
     assertEndNotBeforeStart(start, end)
 
     await checkPermission(fdm, "field", "write", b_id, principal_id, "addDrainage")
@@ -151,12 +151,12 @@ export async function addDrainage(
       // Serialize with other changes on this farm, so the overlap check below holds
       await lockFarmOf(tx, { b_id })
       await assertNoOverlap(tx, b_id, toPeriod(start, end))
-      const b_id_drainage = createId()
-      await insertDrainage(tx, b_id_drainage, b_id, b_drainage_type, properties, start, end)
-      return b_id_drainage
+      const b_id_drain = createId()
+      await insertDrainage(tx, b_id_drain, b_id, b_drain_type, properties, start, end)
+      return b_id_drain
     })
   } catch (err) {
-    throw handleError(err, "Exception for addDrainage", { b_id, b_drainage_type })
+    throw handleError(err, "Exception for addDrainage", { b_id, b_drain_type })
   }
 }
 
@@ -165,25 +165,25 @@ export async function addDrainage(
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal requesting the drainage.
- * @param b_id_drainage - The drainage.
+ * @param b_id_drain - The drainage.
  * @returns The drainage.
  * @throws When the drainage does not exist or the principal may not read its field.
  */
 export async function getDrainage(
   fdm: FdmType,
   principal_id: PrincipalId,
-  b_id_drainage: schema.drainagesTypeSelect["b_id_drainage"],
+  b_id_drain: schema.drainagesTypeSelect["b_id_drain"],
 ): Promise<Drainage> {
   try {
-    const b_id = await getFieldOfDrainage(fdm, b_id_drainage)
+    const b_id = await getFieldOfDrainage(fdm, b_id_drain)
     await checkPermission(fdm, "field", "read", b_id, principal_id, "getDrainage")
 
-    const rows = await selectDrainageRows(fdm, eq(schema.drainages.b_id_drainage, b_id_drainage))
+    const rows = await selectDrainageRows(fdm, eq(schema.drainages.b_id_drain, b_id_drain))
     const [drainage] = await withLevelsAndFlushings(fdm, rows)
     if (!drainage) throw new DrainageNotFoundError("Drainage does not exist")
     return drainage
   } catch (err) {
-    throw handleError(err, "Exception for getDrainage", { b_id_drainage })
+    throw handleError(err, "Exception for getDrainage", { b_id_drain })
   }
 }
 
@@ -270,11 +270,11 @@ export async function getDrainagesForFarm(
  * use `replaceDrainage` instead.
  *
  * Only the properties that are given change; `null` clears a property (unknown) or, for
- * `b_drainage_end`, records that the drainage is still in use.
+ * `b_drain_end`, records that the drainage is still in use.
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal making the change.
- * @param b_id_drainage - The drainage.
+ * @param b_id_drain - The drainage.
  * @param properties - The properties to change.
  * @throws When the drainage does not exist, the principal may not change its field, or a rule is
  *   broken, for example a change to a type without level control while level settings exist.
@@ -282,22 +282,22 @@ export async function getDrainagesForFarm(
 export async function updateDrainage(
   fdm: FdmType,
   principal_id: PrincipalId,
-  b_id_drainage: schema.drainagesTypeSelect["b_id_drainage"],
+  b_id_drain: schema.drainagesTypeSelect["b_id_drain"],
   properties: DrainageProperties & {
-    b_drainage_type?: schema.DrainageType
-    b_drainage_start?: Date | null
-    b_drainage_end?: Date | null
+    b_drain_type?: schema.DrainageType
+    b_drain_start?: Date | null
+    b_drain_end?: Date | null
   },
 ): Promise<void> {
   try {
-    const b_id = await getFieldOfDrainage(fdm, b_id_drainage)
+    const b_id = await getFieldOfDrainage(fdm, b_id_drain)
     await checkPermission(fdm, "field", "write", b_id, principal_id, "updateDrainage")
 
     await fdm.transaction(async (tx: FdmType) => {
       await lockFarmOf(tx, { b_id })
-      const current = await getDrainageRow(tx, b_id_drainage)
+      const current = await getDrainageRow(tx, b_id_drain)
 
-      const type = properties.b_drainage_type ?? current.b_drainage_type
+      const type = properties.b_drain_type ?? current.b_drain_type
       const merged = Object.fromEntries(
         PROPERTY_KEYS.map((key) => [
           key,
@@ -305,120 +305,110 @@ export async function updateDrainage(
         ]),
       ) as Required<DrainageProperties>
       const start =
-        properties.b_drainage_start !== undefined
-          ? properties.b_drainage_start
-          : current.b_drainage_start
+        properties.b_drain_start !== undefined ? properties.b_drain_start : current.b_drain_start
       const end =
-        properties.b_drainage_end !== undefined ? properties.b_drainage_end : current.b_drainage_end
+        properties.b_drain_end !== undefined ? properties.b_drain_end : current.b_drain_end
 
       assertValidProperties(type, merged)
       assertEndNotBeforeStart(start, end)
       const period = toPeriod(start, end)
-      await assertNoOverlap(tx, b_id, period, b_id_drainage)
-      await assertChildrenFit(tx, b_id_drainage, type, merged.b_drainage_depth ?? null, period)
+      await assertNoOverlap(tx, b_id, period, b_id_drain)
+      await assertChildrenFit(tx, b_id_drain, type, merged.b_drain_depth ?? null, period)
 
       const updated = new Date()
       await tx
         .update(schema.drainages)
-        .set({ b_drainage_type: type, ...merged, updated })
-        .where(eq(schema.drainages.b_id_drainage, b_id_drainage))
-      if (properties.b_drainage_start !== undefined) {
+        .set({ b_drain_type: type, ...merged, updated })
+        .where(eq(schema.drainages.b_id_drain, b_id_drain))
+      if (properties.b_drain_start !== undefined) {
         await tx
           .update(schema.drainageInstalling)
-          .set({ b_drainage_start: properties.b_drainage_start, updated })
-          .where(eq(schema.drainageInstalling.b_id_drainage, b_id_drainage))
+          .set({ b_drain_start: properties.b_drain_start, updated })
+          .where(eq(schema.drainageInstalling.b_id_drain, b_id_drain))
       }
-      if (properties.b_drainage_end === null) {
+      if (properties.b_drain_end === null) {
         await tx
           .delete(schema.drainageRemoving)
-          .where(eq(schema.drainageRemoving.b_id_drainage, b_id_drainage))
-      } else if (properties.b_drainage_end !== undefined) {
-        await setDrainageEnd(tx, b_id_drainage, properties.b_drainage_end)
+          .where(eq(schema.drainageRemoving.b_id_drain, b_id_drain))
+      } else if (properties.b_drain_end !== undefined) {
+        await setDrainageEnd(tx, b_id_drain, properties.b_drain_end)
       }
     })
   } catch (err) {
-    throw handleError(err, "Exception for updateDrainage", { b_id_drainage })
+    throw handleError(err, "Exception for updateDrainage", { b_id_drain })
   }
 }
 
 /**
  * Records that the drainage system of a field changed, for example from `none` to `conventional`,
  * or a conversion to controlled drainage: the current drainage ends on the day before
- * `b_drainage_start` and a new drainage starts on that date.
+ * `b_drain_start` and a new drainage starts on that date.
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal making the change.
- * @param b_id_drainage - The current drainage.
- * @param b_drainage_type - The type of the new drainage.
- * @param b_drainage_start - The first day of the new drainage.
+ * @param b_id_drain - The current drainage.
+ * @param b_drain_type - The type of the new drainage.
+ * @param b_drain_start - The first day of the new drainage.
  * @param properties - The construction of the new drainage, and optionally its last day.
  * @returns The ID of the new drainage.
- * @throws When the current drainage starts on or after `b_drainage_start`, has ended before it,
+ * @throws When the current drainage starts on or after `b_drain_start`, has ended before it,
  *   has level settings or flushings on or after it, or another rule is broken.
  */
 export async function replaceDrainage(
   fdm: FdmType,
   principal_id: PrincipalId,
-  b_id_drainage: schema.drainagesTypeSelect["b_id_drainage"],
-  b_drainage_type: schema.DrainageType,
-  b_drainage_start: Date,
-  properties: DrainageProperties & { b_drainage_end?: Date | null } = {},
-): Promise<schema.drainagesTypeSelect["b_id_drainage"]> {
+  b_id_drain: schema.drainagesTypeSelect["b_id_drain"],
+  b_drain_type: schema.DrainageType,
+  b_drain_start: Date,
+  properties: DrainageProperties & { b_drain_end?: Date | null } = {},
+): Promise<schema.drainagesTypeSelect["b_id_drain"]> {
   try {
-    const end = properties.b_drainage_end ?? null
-    assertValidProperties(b_drainage_type, properties)
-    assertEndNotBeforeStart(b_drainage_start, end)
+    const end = properties.b_drain_end ?? null
+    assertValidProperties(b_drain_type, properties)
+    assertEndNotBeforeStart(b_drain_start, end)
 
-    const b_id = await getFieldOfDrainage(fdm, b_id_drainage)
+    const b_id = await getFieldOfDrainage(fdm, b_id_drain)
     await checkPermission(fdm, "field", "write", b_id, principal_id, "replaceDrainage")
 
     return await fdm.transaction(async (tx: FdmType) => {
       await lockFarmOf(tx, { b_id })
-      const current = await getDrainageRow(tx, b_id_drainage)
+      const current = await getDrainageRow(tx, b_id_drain)
       if (
-        current.b_drainage_start &&
-        toFdmDateString(current.b_drainage_start) >= toFdmDateString(b_drainage_start)
+        current.b_drain_start &&
+        toFdmDateString(current.b_drain_start) >= toFdmDateString(b_drain_start)
       ) {
         throw new DrainageRuleError(
           "The new drainage must start after the start of the drainage it replaces",
         )
       }
       const currentPeriod = periodOf(current)
-      if (currentPeriod.end !== null && currentPeriod.end < b_drainage_start.getTime()) {
+      if (currentPeriod.end !== null && currentPeriod.end < b_drain_start.getTime()) {
         throw new DrainageRuleError(
           "The drainage has already ended before this date; add a new drainage instead",
         )
       }
 
       // End the current drainage on the day before the new one starts
-      const currentEnd = dayBefore(b_drainage_start)
+      const currentEnd = dayBefore(b_drain_start)
       await assertChildrenFit(
         tx,
-        b_id_drainage,
-        current.b_drainage_type,
-        current.b_drainage_depth,
-        toPeriod(current.b_drainage_start, currentEnd),
+        b_id_drain,
+        current.b_drain_type,
+        current.b_drain_depth,
+        toPeriod(current.b_drain_start, currentEnd),
       )
-      await setDrainageEnd(tx, b_id_drainage, currentEnd)
+      await setDrainageEnd(tx, b_id_drain, currentEnd)
 
-      await assertNoOverlap(tx, b_id, toPeriod(b_drainage_start, end))
-      const b_id_drainage_new = createId()
-      await insertDrainage(
-        tx,
-        b_id_drainage_new,
-        b_id,
-        b_drainage_type,
-        properties,
-        b_drainage_start,
-        end,
-      )
-      return b_id_drainage_new
+      await assertNoOverlap(tx, b_id, toPeriod(b_drain_start, end))
+      const b_id_drain_new = createId()
+      await insertDrainage(tx, b_id_drain_new, b_id, b_drain_type, properties, b_drain_start, end)
+      return b_id_drain_new
     })
   } catch (err) {
     throw handleError(err, "Exception for replaceDrainage", {
-      b_id_drainage,
-      b_drainage_type,
-      b_drainage_start,
+      b_id_drain,
+      b_drain_type,
+      b_drain_start,
     })
   }
 }
@@ -429,70 +419,70 @@ export async function replaceDrainage(
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal making the change.
- * @param b_id_drainage - The drainage.
+ * @param b_id_drain - The drainage.
  */
 export async function removeDrainage(
   fdm: FdmType,
   principal_id: PrincipalId,
-  b_id_drainage: schema.drainagesTypeSelect["b_id_drainage"],
+  b_id_drain: schema.drainagesTypeSelect["b_id_drain"],
 ): Promise<void> {
   try {
-    const b_id = await getFieldOfDrainage(fdm, b_id_drainage)
+    const b_id = await getFieldOfDrainage(fdm, b_id_drain)
     await checkPermission(fdm, "field", "write", b_id, principal_id, "removeDrainage")
 
     await fdm.transaction(async (tx: FdmType) => {
-      await deleteDrainages(tx, [b_id_drainage])
+      await deleteDrainages(tx, [b_id_drain])
     })
   } catch (err) {
-    throw handleError(err, "Exception for removeDrainage", { b_id_drainage })
+    throw handleError(err, "Exception for removeDrainage", { b_id_drain })
   }
 }
 
 // ─── Level settings ───────────────────────────────────────────────────────────
 
 /**
- * Records a level setting of controlled drainage: from `b_drainage_level_date` on, the outlet is set
- * to `b_drainage_level`, until the next setting or the end of the drainage.
+ * Records a level setting of controlled drainage: from `b_drain_level_date` on, the outlet is set
+ * to `b_drain_level`, until the next setting or the end of the drainage.
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal making the change.
- * @param b_id_drainage - The drainage; its type must be `controlled` or `controlled_subirrigation`.
- * @param b_drainage_level_date - The date of the setting, within the period of the drainage.
- * @param b_drainage_level - The outlet level, in cm below the surface; at least 0 and at most the
+ * @param b_id_drain - The drainage; its type must be `controlled` or `controlled_subirrigation`.
+ * @param b_drain_level_date - The date of the setting, within the period of the drainage.
+ * @param b_drain_level - The outlet level, in cm below the surface; at least 0 and at most the
  *   drain depth when that is known.
  * @returns The ID of the level setting.
  */
 export async function addDrainageLevel(
   fdm: FdmType,
   principal_id: PrincipalId,
-  b_id_drainage: schema.drainagesTypeSelect["b_id_drainage"],
-  b_drainage_level_date: Date,
-  b_drainage_level: number,
-): Promise<schema.drainageLevelSettingTypeSelect["b_id_drainage_level"]> {
+  b_id_drain: schema.drainagesTypeSelect["b_id_drain"],
+  b_drain_level_date: Date,
+  b_drain_level: number,
+): Promise<schema.drainageLevelSettingTypeSelect["b_id_drain_level"]> {
   try {
-    const b_id = await getFieldOfDrainage(fdm, b_id_drainage)
+    const b_id = await getFieldOfDrainage(fdm, b_id_drain)
     await checkPermission(fdm, "field", "write", b_id, principal_id, "addDrainageLevel")
 
     return await fdm.transaction(async (tx: FdmType) => {
       await lockFarmOf(tx, { b_id })
-      const drainage = await getDrainageRow(tx, b_id_drainage)
-      assertValidLevel(drainage, b_drainage_level_date, b_drainage_level)
-      await assertNoLevelOnSameDay(tx, b_id_drainage, b_drainage_level_date)
+      const drainage = await getDrainageRow(tx, b_id_drain)
+      assertValidLevel(drainage, b_drain_level_date, b_drain_level)
+      await assertNoLevelOnSameDay(tx, b_id_drain, b_drain_level_date)
 
-      const b_id_drainage_level = createId()
+      const b_id_drain_level = createId()
       await tx.insert(schema.drainageLevelSetting).values({
-        b_id_drainage_level,
-        b_id_drainage,
-        b_drainage_level_date,
-        b_drainage_level,
+        b_id_drain_level,
+        b_id_drain,
+        b_drain_level_date,
+        b_drain_level,
       })
-      return b_id_drainage_level
+      return b_id_drain_level
     })
   } catch (err) {
     throw handleError(err, "Exception for addDrainageLevel", {
-      b_id_drainage,
-      b_drainage_level_date,
-      b_drainage_level,
+      b_id_drain,
+      b_drain_level_date,
+      b_drain_level,
     })
   }
 }
@@ -502,40 +492,40 @@ export async function addDrainageLevel(
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal making the change.
- * @param b_id_drainage_level - The level setting.
+ * @param b_id_drain_level - The level setting.
  * @param properties - The date and level to change.
  */
 export async function updateDrainageLevel(
   fdm: FdmType,
   principal_id: PrincipalId,
-  b_id_drainage_level: schema.drainageLevelSettingTypeSelect["b_id_drainage_level"],
+  b_id_drain_level: schema.drainageLevelSettingTypeSelect["b_id_drain_level"],
   properties: {
-    b_drainage_level_date?: Date
-    b_drainage_level?: number
+    b_drain_level_date?: Date
+    b_drain_level?: number
   },
 ): Promise<void> {
   try {
-    const level = await getLevelRow(fdm, b_id_drainage_level)
-    const b_id = await getFieldOfDrainage(fdm, level.b_id_drainage)
+    const level = await getLevelRow(fdm, b_id_drain_level)
+    const b_id = await getFieldOfDrainage(fdm, level.b_id_drain)
     await checkPermission(fdm, "field", "write", b_id, principal_id, "updateDrainageLevel")
 
     await fdm.transaction(async (tx: FdmType) => {
       await lockFarmOf(tx, { b_id })
       // Read the setting again under the lock, so omitted values come from the latest version
-      const current = await getLevelRow(tx, b_id_drainage_level)
-      const drainage = await getDrainageRow(tx, current.b_id_drainage)
-      const date = properties.b_drainage_level_date ?? current.b_drainage_level_date
-      const value = properties.b_drainage_level ?? current.b_drainage_level
+      const current = await getLevelRow(tx, b_id_drain_level)
+      const drainage = await getDrainageRow(tx, current.b_id_drain)
+      const date = properties.b_drain_level_date ?? current.b_drain_level_date
+      const value = properties.b_drain_level ?? current.b_drain_level
       assertValidLevel(drainage, date, value)
-      await assertNoLevelOnSameDay(tx, current.b_id_drainage, date, b_id_drainage_level)
+      await assertNoLevelOnSameDay(tx, current.b_id_drain, date, b_id_drain_level)
 
       await tx
         .update(schema.drainageLevelSetting)
-        .set({ b_drainage_level_date: date, b_drainage_level: value, updated: new Date() })
-        .where(eq(schema.drainageLevelSetting.b_id_drainage_level, b_id_drainage_level))
+        .set({ b_drain_level_date: date, b_drain_level: value, updated: new Date() })
+        .where(eq(schema.drainageLevelSetting.b_id_drain_level, b_id_drain_level))
     })
   } catch (err) {
-    throw handleError(err, "Exception for updateDrainageLevel", { b_id_drainage_level })
+    throw handleError(err, "Exception for updateDrainageLevel", { b_id_drain_level })
   }
 }
 
@@ -544,23 +534,23 @@ export async function updateDrainageLevel(
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal making the change.
- * @param b_id_drainage_level - The level setting.
+ * @param b_id_drain_level - The level setting.
  */
 export async function removeDrainageLevel(
   fdm: FdmType,
   principal_id: PrincipalId,
-  b_id_drainage_level: schema.drainageLevelSettingTypeSelect["b_id_drainage_level"],
+  b_id_drain_level: schema.drainageLevelSettingTypeSelect["b_id_drain_level"],
 ): Promise<void> {
   try {
-    const level = await getLevelRow(fdm, b_id_drainage_level)
-    const b_id = await getFieldOfDrainage(fdm, level.b_id_drainage)
+    const level = await getLevelRow(fdm, b_id_drain_level)
+    const b_id = await getFieldOfDrainage(fdm, level.b_id_drain)
     await checkPermission(fdm, "field", "write", b_id, principal_id, "removeDrainageLevel")
 
     await fdm
       .delete(schema.drainageLevelSetting)
-      .where(eq(schema.drainageLevelSetting.b_id_drainage_level, b_id_drainage_level))
+      .where(eq(schema.drainageLevelSetting.b_id_drain_level, b_id_drain_level))
   } catch (err) {
-    throw handleError(err, "Exception for removeDrainageLevel", { b_id_drainage_level })
+    throw handleError(err, "Exception for removeDrainageLevel", { b_id_drain_level })
   }
 }
 
@@ -569,22 +559,22 @@ export async function removeDrainageLevel(
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal requesting the level setting.
- * @param b_id_drainage_level - The level setting.
+ * @param b_id_drain_level - The level setting.
  * @returns The level setting.
  * @throws When the level setting does not exist or the principal may not read its field.
  */
 export async function getDrainageLevel(
   fdm: FdmType,
   principal_id: PrincipalId,
-  b_id_drainage_level: schema.drainageLevelSettingTypeSelect["b_id_drainage_level"],
+  b_id_drain_level: schema.drainageLevelSettingTypeSelect["b_id_drain_level"],
 ): Promise<DrainageLevel> {
   try {
-    const level = await getLevelRow(fdm, b_id_drainage_level)
-    const b_id = await getFieldOfDrainage(fdm, level.b_id_drainage)
+    const level = await getLevelRow(fdm, b_id_drain_level)
+    const b_id = await getFieldOfDrainage(fdm, level.b_id_drain)
     await checkPermission(fdm, "field", "read", b_id, principal_id, "getDrainageLevel")
     return level
   } catch (err) {
-    throw handleError(err, "Exception for getDrainageLevel", { b_id_drainage_level })
+    throw handleError(err, "Exception for getDrainageLevel", { b_id_drain_level })
   }
 }
 
@@ -595,38 +585,38 @@ export async function getDrainageLevel(
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal making the change.
- * @param b_id_drainage - The drainage; not of type `none`.
- * @param b_drainage_flushing_date - The date of the flushing, within the period of the drainage.
+ * @param b_id_drain - The drainage; not of type `none`.
+ * @param b_drain_flushing_date - The date of the flushing, within the period of the drainage.
  * @returns The ID of the flushing.
  */
 export async function addDrainageFlushing(
   fdm: FdmType,
   principal_id: PrincipalId,
-  b_id_drainage: schema.drainagesTypeSelect["b_id_drainage"],
-  b_drainage_flushing_date: Date,
-): Promise<schema.drainageFlushingTypeSelect["b_id_drainage_flushing"]> {
+  b_id_drain: schema.drainagesTypeSelect["b_id_drain"],
+  b_drain_flushing_date: Date,
+): Promise<schema.drainageFlushingTypeSelect["b_id_drain_flushing"]> {
   try {
-    const b_id = await getFieldOfDrainage(fdm, b_id_drainage)
+    const b_id = await getFieldOfDrainage(fdm, b_id_drain)
     await checkPermission(fdm, "field", "write", b_id, principal_id, "addDrainageFlushing")
 
     return await fdm.transaction(async (tx: FdmType) => {
       await lockFarmOf(tx, { b_id })
-      const drainage = await getDrainageRow(tx, b_id_drainage)
-      assertValidFlushing(drainage, b_drainage_flushing_date)
-      await assertNoFlushingOnSameDay(tx, b_id_drainage, b_drainage_flushing_date)
+      const drainage = await getDrainageRow(tx, b_id_drain)
+      assertValidFlushing(drainage, b_drain_flushing_date)
+      await assertNoFlushingOnSameDay(tx, b_id_drain, b_drain_flushing_date)
 
-      const b_id_drainage_flushing = createId()
+      const b_id_drain_flushing = createId()
       await tx.insert(schema.drainageFlushing).values({
-        b_id_drainage_flushing,
-        b_id_drainage,
-        b_drainage_flushing_date,
+        b_id_drain_flushing,
+        b_id_drain,
+        b_drain_flushing_date,
       })
-      return b_id_drainage_flushing
+      return b_id_drain_flushing
     })
   } catch (err) {
     throw handleError(err, "Exception for addDrainageFlushing", {
-      b_id_drainage,
-      b_drainage_flushing_date,
+      b_id_drain,
+      b_drain_flushing_date,
     })
   }
 }
@@ -636,35 +626,35 @@ export async function addDrainageFlushing(
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal making the change.
- * @param b_id_drainage_flushing - The flushing.
+ * @param b_id_drain_flushing - The flushing.
  * @param properties - The date to change.
  */
 export async function updateDrainageFlushing(
   fdm: FdmType,
   principal_id: PrincipalId,
-  b_id_drainage_flushing: schema.drainageFlushingTypeSelect["b_id_drainage_flushing"],
-  properties: { b_drainage_flushing_date?: Date },
+  b_id_drain_flushing: schema.drainageFlushingTypeSelect["b_id_drain_flushing"],
+  properties: { b_drain_flushing_date?: Date },
 ): Promise<void> {
   try {
-    const flushing = await getFlushingRow(fdm, b_id_drainage_flushing)
-    const b_id = await getFieldOfDrainage(fdm, flushing.b_id_drainage)
+    const flushing = await getFlushingRow(fdm, b_id_drain_flushing)
+    const b_id = await getFieldOfDrainage(fdm, flushing.b_id_drain)
     await checkPermission(fdm, "field", "write", b_id, principal_id, "updateDrainageFlushing")
-    if (properties.b_drainage_flushing_date === undefined) return
+    if (properties.b_drain_flushing_date === undefined) return
 
-    const date = properties.b_drainage_flushing_date
+    const date = properties.b_drain_flushing_date
     await fdm.transaction(async (tx: FdmType) => {
       await lockFarmOf(tx, { b_id })
-      const drainage = await getDrainageRow(tx, flushing.b_id_drainage)
+      const drainage = await getDrainageRow(tx, flushing.b_id_drain)
       assertValidFlushing(drainage, date)
-      await assertNoFlushingOnSameDay(tx, flushing.b_id_drainage, date, b_id_drainage_flushing)
+      await assertNoFlushingOnSameDay(tx, flushing.b_id_drain, date, b_id_drain_flushing)
 
       await tx
         .update(schema.drainageFlushing)
-        .set({ b_drainage_flushing_date: date, updated: new Date() })
-        .where(eq(schema.drainageFlushing.b_id_drainage_flushing, b_id_drainage_flushing))
+        .set({ b_drain_flushing_date: date, updated: new Date() })
+        .where(eq(schema.drainageFlushing.b_id_drain_flushing, b_id_drain_flushing))
     })
   } catch (err) {
-    throw handleError(err, "Exception for updateDrainageFlushing", { b_id_drainage_flushing })
+    throw handleError(err, "Exception for updateDrainageFlushing", { b_id_drain_flushing })
   }
 }
 
@@ -673,23 +663,23 @@ export async function updateDrainageFlushing(
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal making the change.
- * @param b_id_drainage_flushing - The flushing.
+ * @param b_id_drain_flushing - The flushing.
  */
 export async function removeDrainageFlushing(
   fdm: FdmType,
   principal_id: PrincipalId,
-  b_id_drainage_flushing: schema.drainageFlushingTypeSelect["b_id_drainage_flushing"],
+  b_id_drain_flushing: schema.drainageFlushingTypeSelect["b_id_drain_flushing"],
 ): Promise<void> {
   try {
-    const flushing = await getFlushingRow(fdm, b_id_drainage_flushing)
-    const b_id = await getFieldOfDrainage(fdm, flushing.b_id_drainage)
+    const flushing = await getFlushingRow(fdm, b_id_drain_flushing)
+    const b_id = await getFieldOfDrainage(fdm, flushing.b_id_drain)
     await checkPermission(fdm, "field", "write", b_id, principal_id, "removeDrainageFlushing")
 
     await fdm
       .delete(schema.drainageFlushing)
-      .where(eq(schema.drainageFlushing.b_id_drainage_flushing, b_id_drainage_flushing))
+      .where(eq(schema.drainageFlushing.b_id_drain_flushing, b_id_drain_flushing))
   } catch (err) {
-    throw handleError(err, "Exception for removeDrainageFlushing", { b_id_drainage_flushing })
+    throw handleError(err, "Exception for removeDrainageFlushing", { b_id_drain_flushing })
   }
 }
 
@@ -698,22 +688,22 @@ export async function removeDrainageFlushing(
  *
  * @param fdm - The FDM instance.
  * @param principal_id - The principal requesting the flushing.
- * @param b_id_drainage_flushing - The flushing.
+ * @param b_id_drain_flushing - The flushing.
  * @returns The flushing.
  * @throws When the flushing does not exist or the principal may not read its field.
  */
 export async function getDrainageFlushing(
   fdm: FdmType,
   principal_id: PrincipalId,
-  b_id_drainage_flushing: schema.drainageFlushingTypeSelect["b_id_drainage_flushing"],
+  b_id_drain_flushing: schema.drainageFlushingTypeSelect["b_id_drain_flushing"],
 ): Promise<DrainageFlushing> {
   try {
-    const flushing = await getFlushingRow(fdm, b_id_drainage_flushing)
-    const b_id = await getFieldOfDrainage(fdm, flushing.b_id_drainage)
+    const flushing = await getFlushingRow(fdm, b_id_drain_flushing)
+    const b_id = await getFieldOfDrainage(fdm, flushing.b_id_drain)
     await checkPermission(fdm, "field", "read", b_id, principal_id, "getDrainageFlushing")
     return flushing
   } catch (err) {
-    throw handleError(err, "Exception for getDrainageFlushing", { b_id_drainage_flushing })
+    throw handleError(err, "Exception for getDrainageFlushing", { b_id_drain_flushing })
   }
 }
 
@@ -892,12 +882,12 @@ export async function removeDrainageDataOfField(
   b_id: schema.fieldsTypeSelect["b_id"],
 ): Promise<void> {
   const rows = await tx
-    .select({ b_id_drainage: schema.drainageInstalling.b_id_drainage })
+    .select({ b_id_drain: schema.drainageInstalling.b_id_drain })
     .from(schema.drainageInstalling)
     .where(eq(schema.drainageInstalling.b_id, b_id))
   await deleteDrainages(
     tx,
-    rows.map((row: { b_id_drainage: string }) => row.b_id_drainage),
+    rows.map((row: { b_id_drain: string }) => row.b_id_drain),
   )
   await tx.delete(schema.fieldSubpolderSetting).where(eq(schema.fieldSubpolderSetting.b_id, b_id))
 }
@@ -905,35 +895,35 @@ export async function removeDrainageDataOfField(
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const drainageColumns = {
-  b_id_drainage: schema.drainages.b_id_drainage,
+  b_id_drain: schema.drainages.b_id_drain,
   b_id: schema.drainageInstalling.b_id,
-  b_drainage_type: schema.drainages.b_drainage_type,
-  b_drainage_depth: schema.drainages.b_drainage_depth,
-  b_drainage_spacing: schema.drainages.b_drainage_spacing,
-  b_drainage_envelope: schema.drainages.b_drainage_envelope,
-  b_drainage_layout: schema.drainages.b_drainage_layout,
-  b_drainage_diameter: schema.drainages.b_drainage_diameter,
-  b_drainage_slope: schema.drainages.b_drainage_slope,
-  b_drainage_komo: schema.drainages.b_drainage_komo,
-  b_drainage_start: schema.drainageInstalling.b_drainage_start,
-  b_drainage_end: schema.drainageRemoving.b_drainage_end,
+  b_drain_type: schema.drainages.b_drain_type,
+  b_drain_depth: schema.drainages.b_drain_depth,
+  b_drain_spacing: schema.drainages.b_drain_spacing,
+  b_drain_envelope: schema.drainages.b_drain_envelope,
+  b_drain_layout: schema.drainages.b_drain_layout,
+  b_drain_diameter: schema.drainages.b_drain_diameter,
+  b_drain_slope: schema.drainages.b_drain_slope,
+  b_drain_komo: schema.drainages.b_drain_komo,
+  b_drain_start: schema.drainageInstalling.b_drain_start,
+  b_drain_end: schema.drainageRemoving.b_drain_end,
   created: schema.drainages.created,
   updated: schema.drainages.updated,
 }
 
 const levelColumns = {
-  b_id_drainage_level: schema.drainageLevelSetting.b_id_drainage_level,
-  b_id_drainage: schema.drainageLevelSetting.b_id_drainage,
-  b_drainage_level_date: schema.drainageLevelSetting.b_drainage_level_date,
-  b_drainage_level: schema.drainageLevelSetting.b_drainage_level,
+  b_id_drain_level: schema.drainageLevelSetting.b_id_drain_level,
+  b_id_drain: schema.drainageLevelSetting.b_id_drain,
+  b_drain_level_date: schema.drainageLevelSetting.b_drain_level_date,
+  b_drain_level: schema.drainageLevelSetting.b_drain_level,
   created: schema.drainageLevelSetting.created,
   updated: schema.drainageLevelSetting.updated,
 }
 
 const flushingColumns = {
-  b_id_drainage_flushing: schema.drainageFlushing.b_id_drainage_flushing,
-  b_id_drainage: schema.drainageFlushing.b_id_drainage,
-  b_drainage_flushing_date: schema.drainageFlushing.b_drainage_flushing_date,
+  b_id_drain_flushing: schema.drainageFlushing.b_id_drain_flushing,
+  b_id_drain: schema.drainageFlushing.b_id_drain,
+  b_drain_flushing_date: schema.drainageFlushing.b_drain_flushing_date,
   created: schema.drainageFlushing.created,
   updated: schema.drainageFlushing.updated,
 }
@@ -962,32 +952,32 @@ async function selectDrainageRows(tx: FdmType, where: SQL): Promise<DrainageRow[
     .from(schema.drainages)
     .innerJoin(
       schema.drainageInstalling,
-      eq(schema.drainageInstalling.b_id_drainage, schema.drainages.b_id_drainage),
+      eq(schema.drainageInstalling.b_id_drain, schema.drainages.b_id_drain),
     )
     .leftJoin(
       schema.drainageRemoving,
-      eq(schema.drainageRemoving.b_id_drainage, schema.drainages.b_id_drainage),
+      eq(schema.drainageRemoving.b_id_drain, schema.drainages.b_id_drain),
     )
     .where(where)) as DrainageRow[]
 }
 
 async function getDrainageRow(
   tx: FdmType,
-  b_id_drainage: schema.drainagesTypeSelect["b_id_drainage"],
+  b_id_drain: schema.drainagesTypeSelect["b_id_drain"],
 ): Promise<DrainageRow> {
-  const [row] = await selectDrainageRows(tx, eq(schema.drainages.b_id_drainage, b_id_drainage))
+  const [row] = await selectDrainageRows(tx, eq(schema.drainages.b_id_drain, b_id_drain))
   if (!row) throw new DrainageNotFoundError("Drainage does not exist")
   return row
 }
 
 async function getFieldOfDrainage(
   tx: FdmType,
-  b_id_drainage: schema.drainagesTypeSelect["b_id_drainage"],
+  b_id_drain: schema.drainagesTypeSelect["b_id_drain"],
 ): Promise<schema.fieldsTypeSelect["b_id"]> {
   const rows = await tx
     .select({ b_id: schema.drainageInstalling.b_id })
     .from(schema.drainageInstalling)
-    .where(eq(schema.drainageInstalling.b_id_drainage, b_id_drainage))
+    .where(eq(schema.drainageInstalling.b_id_drain, b_id_drain))
     .limit(1)
   if (rows.length === 0) throw new DrainageNotFoundError("Drainage does not exist")
   return rows[0].b_id
@@ -995,12 +985,12 @@ async function getFieldOfDrainage(
 
 async function getLevelRow(
   tx: FdmType,
-  b_id_drainage_level: schema.drainageLevelSettingTypeSelect["b_id_drainage_level"],
+  b_id_drain_level: schema.drainageLevelSettingTypeSelect["b_id_drain_level"],
 ): Promise<DrainageLevel> {
   const rows: DrainageLevel[] = await tx
     .select(levelColumns)
     .from(schema.drainageLevelSetting)
-    .where(eq(schema.drainageLevelSetting.b_id_drainage_level, b_id_drainage_level))
+    .where(eq(schema.drainageLevelSetting.b_id_drain_level, b_id_drain_level))
     .limit(1)
   if (rows.length === 0) throw new DrainageNotFoundError("Drainage level setting does not exist")
   return rows[0]
@@ -1008,12 +998,12 @@ async function getLevelRow(
 
 async function getFlushingRow(
   tx: FdmType,
-  b_id_drainage_flushing: schema.drainageFlushingTypeSelect["b_id_drainage_flushing"],
+  b_id_drain_flushing: schema.drainageFlushingTypeSelect["b_id_drain_flushing"],
 ): Promise<DrainageFlushing> {
   const rows: DrainageFlushing[] = await tx
     .select(flushingColumns)
     .from(schema.drainageFlushing)
-    .where(eq(schema.drainageFlushing.b_id_drainage_flushing, b_id_drainage_flushing))
+    .where(eq(schema.drainageFlushing.b_id_drain_flushing, b_id_drain_flushing))
     .limit(1)
   if (rows.length === 0) throw new DrainageNotFoundError("Drainage flushing does not exist")
   return rows[0]
@@ -1034,41 +1024,41 @@ async function getSubpolderRow(
 
 async function insertDrainage(
   tx: FdmType,
-  b_id_drainage: string,
+  b_id_drain: string,
   b_id: string,
-  b_drainage_type: schema.DrainageType,
+  b_drain_type: schema.DrainageType,
   properties: DrainageProperties,
   start: Date | null,
   end: Date | null,
 ): Promise<void> {
   await tx.insert(schema.drainages).values({
-    b_id_drainage,
-    b_drainage_type,
-    b_drainage_depth: properties.b_drainage_depth ?? null,
-    b_drainage_spacing: properties.b_drainage_spacing ?? null,
-    b_drainage_envelope: properties.b_drainage_envelope ?? null,
-    b_drainage_layout: properties.b_drainage_layout ?? null,
-    b_drainage_diameter: properties.b_drainage_diameter ?? null,
-    b_drainage_slope: properties.b_drainage_slope ?? null,
-    b_drainage_komo: properties.b_drainage_komo ?? null,
+    b_id_drain,
+    b_drain_type,
+    b_drain_depth: properties.b_drain_depth ?? null,
+    b_drain_spacing: properties.b_drain_spacing ?? null,
+    b_drain_envelope: properties.b_drain_envelope ?? null,
+    b_drain_layout: properties.b_drain_layout ?? null,
+    b_drain_diameter: properties.b_drain_diameter ?? null,
+    b_drain_slope: properties.b_drain_slope ?? null,
+    b_drain_komo: properties.b_drain_komo ?? null,
   })
   await tx.insert(schema.drainageInstalling).values({
-    b_id_drainage,
+    b_id_drain,
     b_id,
-    b_drainage_start: start,
+    b_drain_start: start,
   })
   if (end) {
-    await tx.insert(schema.drainageRemoving).values({ b_id_drainage, b_drainage_end: end })
+    await tx.insert(schema.drainageRemoving).values({ b_id_drain, b_drain_end: end })
   }
 }
 
-async function setDrainageEnd(tx: FdmType, b_id_drainage: string, end: Date): Promise<void> {
+async function setDrainageEnd(tx: FdmType, b_id_drain: string, end: Date): Promise<void> {
   await tx
     .insert(schema.drainageRemoving)
-    .values({ b_id_drainage, b_drainage_end: end })
+    .values({ b_id_drain, b_drain_end: end })
     .onConflictDoUpdate({
-      target: schema.drainageRemoving.b_id_drainage,
-      set: { b_drainage_end: end, updated: new Date() },
+      target: schema.drainageRemoving.b_id_drain,
+      set: { b_drain_end: end, updated: new Date() },
     })
 }
 
@@ -1076,17 +1066,13 @@ async function deleteDrainages(tx: FdmType, ids: string[]): Promise<void> {
   if (ids.length === 0) return
   await tx
     .delete(schema.drainageLevelSetting)
-    .where(inArray(schema.drainageLevelSetting.b_id_drainage, ids))
-  await tx
-    .delete(schema.drainageFlushing)
-    .where(inArray(schema.drainageFlushing.b_id_drainage, ids))
-  await tx
-    .delete(schema.drainageRemoving)
-    .where(inArray(schema.drainageRemoving.b_id_drainage, ids))
+    .where(inArray(schema.drainageLevelSetting.b_id_drain, ids))
+  await tx.delete(schema.drainageFlushing).where(inArray(schema.drainageFlushing.b_id_drain, ids))
+  await tx.delete(schema.drainageRemoving).where(inArray(schema.drainageRemoving.b_id_drain, ids))
   await tx
     .delete(schema.drainageInstalling)
-    .where(inArray(schema.drainageInstalling.b_id_drainage, ids))
-  await tx.delete(schema.drainages).where(inArray(schema.drainages.b_id_drainage, ids))
+    .where(inArray(schema.drainageInstalling.b_id_drain, ids))
+  await tx.delete(schema.drainages).where(inArray(schema.drainages.b_id_drain, ids))
 }
 
 /** Adds the level settings and flushings to drainage rows, adjusts the end date and sorts them. */
@@ -1096,36 +1082,36 @@ async function withLevelsAndFlushings(
   timeframe?: Timeframe,
 ): Promise<Drainage[]> {
   if (rows.length === 0) return []
-  const ids = rows.map((row) => row.b_id_drainage)
+  const ids = rows.map((row) => row.b_id_drain)
   const [levels, flushings]: [DrainageLevel[], DrainageFlushing[]] = await Promise.all([
     tx
       .select(levelColumns)
       .from(schema.drainageLevelSetting)
-      .where(inArray(schema.drainageLevelSetting.b_id_drainage, ids))
-      .orderBy(asc(schema.drainageLevelSetting.b_drainage_level_date)),
+      .where(inArray(schema.drainageLevelSetting.b_id_drain, ids))
+      .orderBy(asc(schema.drainageLevelSetting.b_drain_level_date)),
     tx
       .select(flushingColumns)
       .from(schema.drainageFlushing)
-      .where(inArray(schema.drainageFlushing.b_id_drainage, ids))
-      .orderBy(desc(schema.drainageFlushing.b_drainage_flushing_date)),
+      .where(inArray(schema.drainageFlushing.b_id_drain, ids))
+      .orderBy(desc(schema.drainageFlushing.b_drain_flushing_date)),
   ])
 
   return rows
     .map((row) => ({
       ...row,
-      b_drainage_end: row.b_drainage_end ? adjustEndDateAtYearStart(row.b_drainage_end) : null,
+      b_drain_end: row.b_drain_end ? adjustEndDateAtYearStart(row.b_drain_end) : null,
       levels: withPreviousInTimeframe(
-        levels.filter((level) => level.b_id_drainage === row.b_id_drainage),
-        (level) => level.b_drainage_level_date,
+        levels.filter((level) => level.b_id_drain === row.b_id_drain),
+        (level) => level.b_drain_level_date,
         timeframe,
       ),
-      flushings: flushings.filter((flushing) => flushing.b_id_drainage === row.b_id_drainage),
+      flushings: flushings.filter((flushing) => flushing.b_id_drain === row.b_id_drain),
     }))
     .sort(
       // Newest first; a drainage present since an unknown date is the oldest
       (a, b) =>
-        (b.b_drainage_start?.getTime() ?? Number.NEGATIVE_INFINITY) -
-        (a.b_drainage_start?.getTime() ?? Number.NEGATIVE_INFINITY),
+        (b.b_drain_start?.getTime() ?? Number.NEGATIVE_INFINITY) -
+        (a.b_drain_start?.getTime() ?? Number.NEGATIVE_INFINITY),
     )
 }
 
@@ -1197,8 +1183,8 @@ function toPeriod(start: Date | null, end: Date | null): Period {
   }
 }
 
-function periodOf(row: Pick<DrainageRow, "b_drainage_start" | "b_drainage_end">): Period {
-  return toPeriod(row.b_drainage_start, row.b_drainage_end)
+function periodOf(row: Pick<DrainageRow, "b_drain_start" | "b_drain_end">): Period {
+  return toPeriod(row.b_drain_start, row.b_drain_end)
 }
 
 function periodsOverlap(a: Period, b: Period): boolean {
@@ -1234,7 +1220,7 @@ function assertValidProperties(type: schema.DrainageType, properties: DrainagePr
 
 function assertEndNotBeforeStart(start: Date | null, end: Date | null): void {
   if (start && end && endOfDay(adjustEndDateAtYearStart(end)) < start.getTime()) {
-    throw new DrainageRuleError("b_drainage_end cannot be earlier than b_drainage_start")
+    throw new DrainageRuleError("b_drain_end cannot be earlier than b_drain_start")
   }
 }
 
@@ -1246,7 +1232,7 @@ async function assertNoOverlap(
 ): Promise<void> {
   const rows = await selectDrainageRows(tx, eq(schema.drainageInstalling.b_id, b_id))
   for (const row of rows) {
-    if (row.b_id_drainage === excludeId) continue
+    if (row.b_id_drain === excludeId) continue
     if (periodsOverlap(periodOf(row), period)) {
       throw new DrainageRuleError(
         "The field already has a drainage in this period; replace or end that drainage first",
@@ -1258,7 +1244,7 @@ async function assertNoOverlap(
 /** Checks that the level settings and flushings of a drainage still fit after a change. */
 async function assertChildrenFit(
   tx: FdmType,
-  b_id_drainage: string,
+  b_id_drain: string,
   type: schema.DrainageType,
   depth: number | null,
   period: Period,
@@ -1267,11 +1253,11 @@ async function assertChildrenFit(
     tx
       .select(levelColumns)
       .from(schema.drainageLevelSetting)
-      .where(eq(schema.drainageLevelSetting.b_id_drainage, b_id_drainage)),
+      .where(eq(schema.drainageLevelSetting.b_id_drain, b_id_drain)),
     tx
       .select(flushingColumns)
       .from(schema.drainageFlushing)
-      .where(eq(schema.drainageFlushing.b_id_drainage, b_id_drainage)),
+      .where(eq(schema.drainageFlushing.b_id_drain, b_id_drain)),
   ])
   if (levels.length > 0 && !hasLevelControl(type)) {
     throw new DrainageRuleError(
@@ -1282,22 +1268,22 @@ async function assertChildrenFit(
     throw new DrainageRuleError("The drainage has flushings; delete them first")
   }
   for (const level of levels) {
-    if (!isWithinPeriod(level.b_drainage_level_date, period)) {
+    if (!isWithinPeriod(level.b_drain_level_date, period)) {
       throw new DrainageRuleError("A level setting lies outside the period of the drainage")
     }
-    if (depth !== null && level.b_drainage_level > depth) {
+    if (depth !== null && level.b_drain_level > depth) {
       throw new DrainageRuleError("A level setting lies below the drain depth")
     }
   }
   for (const flushing of flushings) {
-    if (!isWithinPeriod(flushing.b_drainage_flushing_date, period)) {
+    if (!isWithinPeriod(flushing.b_drain_flushing_date, period)) {
       throw new DrainageRuleError("A flushing lies outside the period of the drainage")
     }
   }
 }
 
 function assertValidLevel(drainage: DrainageRow, date: Date, level: number): void {
-  if (!hasLevelControl(drainage.b_drainage_type)) {
+  if (!hasLevelControl(drainage.b_drain_type)) {
     throw new DrainageRuleError("Only controlled drainage has level settings")
   }
   if (!isWithinPeriod(date, periodOf(drainage))) {
@@ -1306,13 +1292,13 @@ function assertValidLevel(drainage: DrainageRow, date: Date, level: number): voi
   if (!(level >= 0)) {
     throw new DrainageRuleError("The level cannot lie above the surface")
   }
-  if (drainage.b_drainage_depth !== null && level > drainage.b_drainage_depth) {
+  if (drainage.b_drain_depth !== null && level > drainage.b_drain_depth) {
     throw new DrainageRuleError("The level cannot lie below the drain depth")
   }
 }
 
 function assertValidFlushing(drainage: DrainageRow, date: Date): void {
-  if (drainage.b_drainage_type === "none") {
+  if (drainage.b_drain_type === "none") {
     throw new DrainageRuleError("A field without drainage has no flushings")
   }
   if (!isWithinPeriod(date, periodOf(drainage))) {
@@ -1322,20 +1308,19 @@ function assertValidFlushing(drainage: DrainageRow, date: Date): void {
 
 async function assertNoLevelOnSameDay(
   tx: FdmType,
-  b_id_drainage: string,
+  b_id_drain: string,
   date: Date,
   excludeId?: string,
 ): Promise<void> {
   const levels: DrainageLevel[] = await tx
     .select(levelColumns)
     .from(schema.drainageLevelSetting)
-    .where(eq(schema.drainageLevelSetting.b_id_drainage, b_id_drainage))
+    .where(eq(schema.drainageLevelSetting.b_id_drain, b_id_drain))
   const day = toFdmDateString(date)
   if (
     levels.some(
       (level) =>
-        level.b_id_drainage_level !== excludeId &&
-        toFdmDateString(level.b_drainage_level_date) === day,
+        level.b_id_drain_level !== excludeId && toFdmDateString(level.b_drain_level_date) === day,
     )
   ) {
     throw new DrainageRuleError("The drainage already has a level setting on this date")
@@ -1344,20 +1329,20 @@ async function assertNoLevelOnSameDay(
 
 async function assertNoFlushingOnSameDay(
   tx: FdmType,
-  b_id_drainage: string,
+  b_id_drain: string,
   date: Date,
   excludeId?: string,
 ): Promise<void> {
   const flushings: DrainageFlushing[] = await tx
     .select(flushingColumns)
     .from(schema.drainageFlushing)
-    .where(eq(schema.drainageFlushing.b_id_drainage, b_id_drainage))
+    .where(eq(schema.drainageFlushing.b_id_drain, b_id_drain))
   const day = toFdmDateString(date)
   if (
     flushings.some(
       (flushing) =>
-        flushing.b_id_drainage_flushing !== excludeId &&
-        toFdmDateString(flushing.b_drainage_flushing_date) === day,
+        flushing.b_id_drain_flushing !== excludeId &&
+        toFdmDateString(flushing.b_drain_flushing_date) === day,
     )
   ) {
     throw new DrainageRuleError("The drainage was already flushed on this date")

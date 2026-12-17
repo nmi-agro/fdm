@@ -1,5 +1,5 @@
 {
-  "id": "66450ff4-2494-40a0-8169-86a82b52c9d1",
+  "id": "b026722a-1b6b-403b-a968-876f33c298bf",
   "prevId": "584210bd-d9c6-4f81-8490-746be756406a",
   "version": "7",
   "dialect": "postgresql",
@@ -2368,20 +2368,20 @@
       "name": "drainage_flushing",
       "schema": "fdm",
       "columns": {
-        "b_id_drainage_flushing": {
-          "name": "b_id_drainage_flushing",
+        "b_id_drain_flushing": {
+          "name": "b_id_drain_flushing",
           "type": "text",
           "primaryKey": true,
           "notNull": true
         },
-        "b_id_drainage": {
-          "name": "b_id_drainage",
+        "b_id_drain": {
+          "name": "b_id_drain",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "b_drainage_flushing_date": {
-          "name": "b_drainage_flushing_date",
+        "b_drain_flushing_date": {
+          "name": "b_drain_flushing_date",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
@@ -2401,11 +2401,11 @@
         }
       },
       "indexes": {
-        "b_id_drainage_flushing_idx": {
-          "name": "b_id_drainage_flushing_idx",
+        "b_id_drain_flushing_idx": {
+          "name": "b_id_drain_flushing_idx",
           "columns": [
             {
-              "expression": "b_id_drainage_flushing",
+              "expression": "b_id_drain_flushing",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2420,13 +2420,13 @@
           "name": "drainage_flushing_date_idx",
           "columns": [
             {
-              "expression": "b_id_drainage",
+              "expression": "b_id_drain",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "b_drainage_flushing_date",
+              "expression": "b_drain_flushing_date",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2439,16 +2439,16 @@
         }
       },
       "foreignKeys": {
-        "drainage_flushing_b_id_drainage_drainages_b_id_drainage_fk": {
-          "name": "drainage_flushing_b_id_drainage_drainages_b_id_drainage_fk",
+        "drainage_flushing_b_id_drain_drainages_b_id_drain_fk": {
+          "name": "drainage_flushing_b_id_drain_drainages_b_id_drain_fk",
           "tableFrom": "drainage_flushing",
           "tableTo": "drainages",
           "schemaTo": "fdm",
           "columnsFrom": [
-            "b_id_drainage"
+            "b_id_drain"
           ],
           "columnsTo": [
-            "b_id_drainage"
+            "b_id_drain"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -2464,8 +2464,8 @@
       "name": "drainage_installing",
       "schema": "fdm",
       "columns": {
-        "b_id_drainage": {
-          "name": "b_id_drainage",
+        "b_id_drain": {
+          "name": "b_id_drain",
           "type": "text",
           "primaryKey": true,
           "notNull": true
@@ -2476,8 +2476,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "b_drainage_start": {
-          "name": "b_drainage_start",
+        "b_drain_start": {
+          "name": "b_drain_start",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -2514,16 +2514,16 @@
         }
       },
       "foreignKeys": {
-        "drainage_installing_b_id_drainage_drainages_b_id_drainage_fk": {
-          "name": "drainage_installing_b_id_drainage_drainages_b_id_drainage_fk",
+        "drainage_installing_b_id_drain_drainages_b_id_drain_fk": {
+          "name": "drainage_installing_b_id_drain_drainages_b_id_drain_fk",
           "tableFrom": "drainage_installing",
           "tableTo": "drainages",
           "schemaTo": "fdm",
           "columnsFrom": [
-            "b_id_drainage"
+            "b_id_drain"
           ],
           "columnsTo": [
-            "b_id_drainage"
+            "b_id_drain"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -2553,26 +2553,26 @@
       "name": "drainage_level_setting",
       "schema": "fdm",
       "columns": {
-        "b_id_drainage_level": {
-          "name": "b_id_drainage_level",
+        "b_id_drain_level": {
+          "name": "b_id_drain_level",
           "type": "text",
           "primaryKey": true,
           "notNull": true
         },
-        "b_id_drainage": {
-          "name": "b_id_drainage",
+        "b_id_drain": {
+          "name": "b_id_drain",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "b_drainage_level_date": {
-          "name": "b_drainage_level_date",
+        "b_drain_level_date": {
+          "name": "b_drain_level_date",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },
-        "b_drainage_level": {
-          "name": "b_drainage_level",
+        "b_drain_level": {
+          "name": "b_drain_level",
           "type": "numeric",
           "primaryKey": false,
           "notNull": true
@@ -2592,11 +2592,11 @@
         }
       },
       "indexes": {
-        "b_id_drainage_level_idx": {
-          "name": "b_id_drainage_level_idx",
+        "b_id_drain_level_idx": {
+          "name": "b_id_drain_level_idx",
           "columns": [
             {
-              "expression": "b_id_drainage_level",
+              "expression": "b_id_drain_level",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2611,13 +2611,13 @@
           "name": "drainage_level_setting_date_idx",
           "columns": [
             {
-              "expression": "b_id_drainage",
+              "expression": "b_id_drain",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "b_drainage_level_date",
+              "expression": "b_drain_level_date",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2630,16 +2630,16 @@
         }
       },
       "foreignKeys": {
-        "drainage_level_setting_b_id_drainage_drainages_b_id_drainage_fk": {
-          "name": "drainage_level_setting_b_id_drainage_drainages_b_id_drainage_fk",
+        "drainage_level_setting_b_id_drain_drainages_b_id_drain_fk": {
+          "name": "drainage_level_setting_b_id_drain_drainages_b_id_drain_fk",
           "tableFrom": "drainage_level_setting",
           "tableTo": "drainages",
           "schemaTo": "fdm",
           "columnsFrom": [
-            "b_id_drainage"
+            "b_id_drain"
           ],
           "columnsTo": [
-            "b_id_drainage"
+            "b_id_drain"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -2655,14 +2655,14 @@
       "name": "drainage_removing",
       "schema": "fdm",
       "columns": {
-        "b_id_drainage": {
-          "name": "b_id_drainage",
+        "b_id_drain": {
+          "name": "b_id_drain",
           "type": "text",
           "primaryKey": true,
           "notNull": true
         },
-        "b_drainage_end": {
-          "name": "b_drainage_end",
+        "b_drain_end": {
+          "name": "b_drain_end",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -2683,16 +2683,16 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "drainage_removing_b_id_drainage_drainages_b_id_drainage_fk": {
-          "name": "drainage_removing_b_id_drainage_drainages_b_id_drainage_fk",
+        "drainage_removing_b_id_drain_drainages_b_id_drain_fk": {
+          "name": "drainage_removing_b_id_drain_drainages_b_id_drain_fk",
           "tableFrom": "drainage_removing",
           "tableTo": "drainages",
           "schemaTo": "fdm",
           "columnsFrom": [
-            "b_id_drainage"
+            "b_id_drain"
           ],
           "columnsTo": [
-            "b_id_drainage"
+            "b_id_drain"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -2708,59 +2708,59 @@
       "name": "drainages",
       "schema": "fdm",
       "columns": {
-        "b_id_drainage": {
-          "name": "b_id_drainage",
+        "b_id_drain": {
+          "name": "b_id_drain",
           "type": "text",
           "primaryKey": true,
           "notNull": true
         },
-        "b_drainage_type": {
-          "name": "b_drainage_type",
-          "type": "b_drainage_type",
+        "b_drain_type": {
+          "name": "b_drain_type",
+          "type": "b_drain_type",
           "typeSchema": "fdm",
           "primaryKey": false,
           "notNull": true
         },
-        "b_drainage_depth": {
-          "name": "b_drainage_depth",
+        "b_drain_depth": {
+          "name": "b_drain_depth",
           "type": "numeric",
           "primaryKey": false,
           "notNull": false
         },
-        "b_drainage_spacing": {
-          "name": "b_drainage_spacing",
+        "b_drain_spacing": {
+          "name": "b_drain_spacing",
           "type": "numeric",
           "primaryKey": false,
           "notNull": false
         },
-        "b_drainage_envelope": {
-          "name": "b_drainage_envelope",
-          "type": "b_drainage_envelope",
+        "b_drain_envelope": {
+          "name": "b_drain_envelope",
+          "type": "b_drain_envelope",
           "typeSchema": "fdm",
           "primaryKey": false,
           "notNull": false
         },
-        "b_drainage_layout": {
-          "name": "b_drainage_layout",
-          "type": "b_drainage_layout",
+        "b_drain_layout": {
+          "name": "b_drain_layout",
+          "type": "b_drain_layout",
           "typeSchema": "fdm",
           "primaryKey": false,
           "notNull": false
         },
-        "b_drainage_diameter": {
-          "name": "b_drainage_diameter",
+        "b_drain_diameter": {
+          "name": "b_drain_diameter",
           "type": "numeric",
           "primaryKey": false,
           "notNull": false
         },
-        "b_drainage_slope": {
-          "name": "b_drainage_slope",
+        "b_drain_slope": {
+          "name": "b_drain_slope",
           "type": "numeric",
           "primaryKey": false,
           "notNull": false
         },
-        "b_drainage_komo": {
-          "name": "b_drainage_komo",
+        "b_drain_komo": {
+          "name": "b_drain_komo",
           "type": "boolean",
           "primaryKey": false,
           "notNull": false
@@ -2780,11 +2780,11 @@
         }
       },
       "indexes": {
-        "b_id_drainage_idx": {
-          "name": "b_id_drainage_idx",
+        "b_id_drain_idx": {
+          "name": "b_id_drain_idx",
           "columns": [
             {
-              "expression": "b_id_drainage",
+              "expression": "b_id_drain",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -9778,8 +9778,8 @@
         "a_rt_bcs"
       ]
     },
-    "fdm.b_drainage_envelope": {
-      "name": "b_drainage_envelope",
+    "fdm.b_drain_envelope": {
+      "name": "b_drain_envelope",
       "schema": "fdm",
       "values": [
         "coconut",
@@ -9793,8 +9793,8 @@
         "none"
       ]
     },
-    "fdm.b_drainage_layout": {
-      "name": "b_drainage_layout",
+    "fdm.b_drain_layout": {
+      "name": "b_drain_layout",
       "schema": "fdm",
       "values": [
         "single",
@@ -9802,8 +9802,8 @@
         "herringbone"
       ]
     },
-    "fdm.b_drainage_type": {
-      "name": "b_drainage_type",
+    "fdm.b_drain_type": {
+      "name": "b_drain_type",
       "schema": "fdm",
       "values": [
         "none",

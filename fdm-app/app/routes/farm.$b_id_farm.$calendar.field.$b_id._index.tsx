@@ -144,21 +144,21 @@ function summarizeDrainage(
   if (!drainage) return { current: null, subpolder, subpolderSince }
 
   const typeLabel =
-    fdmSchema.drainageTypeOptions.find((option) => option.value === drainage.b_drainage_type)
-      ?.label ?? drainage.b_drainage_type
+    fdmSchema.drainageTypeOptions.find((option) => option.value === drainage.b_drain_type)?.label ??
+    drainage.b_drain_type
   // The levels come in ascending order, the last earlier one included
   const latestLevel = drainage.levels.at(-1)
   return {
     current: {
       typeLabel,
       drained: isDrained(drainage),
-      start: toIsoString(drainage.b_drainage_start),
-      end: toIsoString(drainage.b_drainage_end),
-      depth: drainage.b_drainage_depth,
-      spacing: drainage.b_drainage_spacing,
-      level: latestLevel?.b_drainage_level ?? null,
-      levelSince: toIsoString(latestLevel?.b_drainage_level_date),
-      lastFlushing: toIsoString(drainage.flushings[0]?.b_drainage_flushing_date),
+      start: toIsoString(drainage.b_drain_start),
+      end: toIsoString(drainage.b_drain_end),
+      depth: drainage.b_drain_depth,
+      spacing: drainage.b_drain_spacing,
+      level: latestLevel?.b_drain_level ?? null,
+      levelSince: toIsoString(latestLevel?.b_drain_level_date),
+      lastFlushing: toIsoString(drainage.flushings[0]?.b_drain_flushing_date),
     },
     subpolder,
     subpolderSince,

@@ -59,10 +59,10 @@ export function DrainageFlushings({
             <ul className="divide-y" aria-labelledby="flushings-all-years">
               {drainage.flushings.map((flushing) => (
                 <li
-                  key={flushing.b_id_drainage_flushing}
+                  key={flushing.b_id_drain_flushing}
                   className="flex min-h-10 items-center justify-between gap-2 py-1 text-sm"
                 >
-                  <span>{formatDrainageDate(flushing.b_drainage_flushing_date)}</span>
+                  <span>{formatDrainageDate(flushing.b_drain_flushing_date)}</span>
                   {canWrite && (
                     <div className="flex gap-1">
                       <Button
@@ -70,15 +70,15 @@ export function DrainageFlushings({
                         size="icon"
                         className={ROW_ICON_BUTTON}
                         title="Bewerken"
-                        aria-label={`Doorspuiten van ${formatDrainageDate(flushing.b_drainage_flushing_date)} bewerken`}
+                        aria-label={`Doorspuiten van ${formatDrainageDate(flushing.b_drain_flushing_date)} bewerken`}
                         onClick={() => setEditing(flushing)}
                       >
                         <Pencil className="h-4 w-4" aria-hidden />
                       </Button>
                       <ConfirmDelete
                         intent="flushing-delete"
-                        hidden={{ b_id_drainage_flushing: flushing.b_id_drainage_flushing }}
-                        label={`Doorspuiten van ${formatDrainageDate(flushing.b_drainage_flushing_date)} verwijderen`}
+                        hidden={{ b_id_drain_flushing: flushing.b_id_drain_flushing }}
+                        label={`Doorspuiten van ${formatDrainageDate(flushing.b_drain_flushing_date)} verwijderen`}
                         title="Doorspuiten verwijderen?"
                         description="Deze datum wordt definitief verwijderd."
                       />
@@ -98,17 +98,15 @@ export function DrainageFlushings({
         intent={editing === "new" ? "flushing-add" : "flushing-update"}
         hidden={
           editing && editing !== "new"
-            ? { b_id_drainage_flushing: editing.b_id_drainage_flushing }
-            : { b_id_drainage: drainage.b_id_drainage }
+            ? { b_id_drain_flushing: editing.b_id_drain_flushing }
+            : { b_id_drain: drainage.b_id_drain }
         }
       >
         <FlushingDateField
-          min={toDateValue(drainage.b_drainage_start) || undefined}
-          max={toDateValue(drainage.b_drainage_end) || undefined}
+          min={toDateValue(drainage.b_drain_start) || undefined}
+          max={toDateValue(drainage.b_drain_end) || undefined}
           defaultDate={
-            editing && editing !== "new"
-              ? toDateValue(editing.b_drainage_flushing_date)
-              : defaultDate
+            editing && editing !== "new" ? toDateValue(editing.b_drain_flushing_date) : defaultDate
           }
         />
       </FetcherDialog>
@@ -129,9 +127,9 @@ function FlushingDateField({
   const [date, setDate] = useState(defaultDate)
   return (
     <>
-      <input type="hidden" name="b_drainage_flushing_date" value={date} />
+      <input type="hidden" name="b_drain_flushing_date" value={date} />
       <DateField
-        name="b_drainage_flushing_date_picker"
+        name="b_drain_flushing_date_picker"
         label="Datum"
         value={date}
         onChange={setDate}

@@ -1470,7 +1470,7 @@ export const drainageTypeOptions = [
 ] as const
 export type DrainageType = (typeof drainageTypeOptions)[number]["value"]
 export const drainageTypeEnum = fdmSchema.enum(
-  "b_drainage_type",
+  "b_drain_type",
   drainageTypeOptions.map((x) => x.value) as [string, ...string[]],
 )
 
@@ -1487,7 +1487,7 @@ export const drainageEnvelopeOptions = [
 ] as const
 export type DrainageEnvelope = (typeof drainageEnvelopeOptions)[number]["value"]
 export const drainageEnvelopeEnum = fdmSchema.enum(
-  "b_drainage_envelope",
+  "b_drain_envelope",
   drainageEnvelopeOptions.map((x) => x.value) as [string, ...string[]],
 )
 
@@ -1498,7 +1498,7 @@ export const drainageLayoutOptions = [
 ] as const
 export type DrainageLayout = (typeof drainageLayoutOptions)[number]["value"]
 export const drainageLayoutEnum = fdmSchema.enum(
-  "b_drainage_layout",
+  "b_drain_layout",
   drainageLayoutOptions.map((x) => x.value) as [string, ...string[]],
 )
 
@@ -1506,19 +1506,19 @@ export const drainageLayoutEnum = fdmSchema.enum(
 export const drainages = fdmSchema.table(
   "drainages",
   {
-    b_id_drainage: text().primaryKey(),
-    b_drainage_type: drainageTypeEnum().notNull(),
-    b_drainage_depth: numericCasted(), // cm below surface
-    b_drainage_spacing: numericCasted(), // m between drains
-    b_drainage_envelope: drainageEnvelopeEnum(), // null = unknown
-    b_drainage_layout: drainageLayoutEnum(), // null = unknown
-    b_drainage_diameter: numericCasted(), // mm
-    b_drainage_slope: numericCasted(), // mm / m
-    b_drainage_komo: boolean(), // installed with a KOMO quality mark; null = unknown
+    b_id_drain: text().primaryKey(),
+    b_drain_type: drainageTypeEnum().notNull(),
+    b_drain_depth: numericCasted(), // cm below surface
+    b_drain_spacing: numericCasted(), // m between drains
+    b_drain_envelope: drainageEnvelopeEnum(), // null = unknown
+    b_drain_layout: drainageLayoutEnum(), // null = unknown
+    b_drain_diameter: numericCasted(), // mm
+    b_drain_slope: numericCasted(), // mm / m
+    b_drain_komo: boolean(), // installed with a KOMO quality mark; null = unknown
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),
   },
-  (table) => [uniqueIndex("b_id_drainage_idx").on(table.b_id_drainage)],
+  (table) => [uniqueIndex("b_id_drain_idx").on(table.b_id_drain)],
 )
 
 export type drainagesTypeSelect = typeof drainages.$inferSelect
@@ -1528,13 +1528,13 @@ export type drainagesTypeInsert = typeof drainages.$inferInsert
 export const drainageInstalling = fdmSchema.table(
   "drainage_installing",
   {
-    b_id_drainage: text()
+    b_id_drain: text()
       .primaryKey()
-      .references(() => drainages.b_id_drainage),
+      .references(() => drainages.b_id_drain),
     b_id: text()
       .notNull()
       .references(() => fields.b_id),
-    b_drainage_start: timestamp({ withTimezone: true }), // null = present since an unknown date
+    b_drain_start: timestamp({ withTimezone: true }), // null = present since an unknown date
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),
   },
@@ -1546,10 +1546,10 @@ export type drainageInstallingTypeInsert = typeof drainageInstalling.$inferInser
 
 // Define drainage_removing table: the drainage was removed or replaced
 export const drainageRemoving = fdmSchema.table("drainage_removing", {
-  b_id_drainage: text()
+  b_id_drain: text()
     .primaryKey()
-    .references(() => drainages.b_id_drainage),
-  b_drainage_end: timestamp({ withTimezone: true }), // last day, inclusive (Europe/Amsterdam)
+    .references(() => drainages.b_id_drain),
+  b_drain_end: timestamp({ withTimezone: true }), // last day, inclusive (Europe/Amsterdam)
   created: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updated: timestamp({ withTimezone: true }),
 })
@@ -1561,21 +1561,18 @@ export type drainageRemovingTypeInsert = typeof drainageRemoving.$inferInsert
 export const drainageLevelSetting = fdmSchema.table(
   "drainage_level_setting",
   {
-    b_id_drainage_level: text().primaryKey(),
-    b_id_drainage: text()
+    b_id_drain_level: text().primaryKey(),
+    b_id_drain: text()
       .notNull()
-      .references(() => drainages.b_id_drainage, { onDelete: "cascade" }),
-    b_drainage_level_date: timestamp({ withTimezone: true }).notNull(),
-    b_drainage_level: numericCasted().notNull(), // cm below surface
+      .references(() => drainages.b_id_drain, { onDelete: "cascade" }),
+    b_drain_level_date: timestamp({ withTimezone: true }).notNull(),
+    b_drain_level: numericCasted().notNull(), // cm below surface
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),
   },
   (table) => [
-    uniqueIndex("b_id_drainage_level_idx").on(table.b_id_drainage_level),
-    uniqueIndex("drainage_level_setting_date_idx").on(
-      table.b_id_drainage,
-      table.b_drainage_level_date,
-    ),
+    uniqueIndex("b_id_drain_level_idx").on(table.b_id_drain_level),
+    uniqueIndex("drainage_level_setting_date_idx").on(table.b_id_drain, table.b_drain_level_date),
   ],
 )
 
@@ -1586,20 +1583,17 @@ export type drainageLevelSettingTypeInsert = typeof drainageLevelSetting.$inferI
 export const drainageFlushing = fdmSchema.table(
   "drainage_flushing",
   {
-    b_id_drainage_flushing: text().primaryKey(),
-    b_id_drainage: text()
+    b_id_drain_flushing: text().primaryKey(),
+    b_id_drain: text()
       .notNull()
-      .references(() => drainages.b_id_drainage, { onDelete: "cascade" }),
-    b_drainage_flushing_date: timestamp({ withTimezone: true }).notNull(),
+      .references(() => drainages.b_id_drain, { onDelete: "cascade" }),
+    b_drain_flushing_date: timestamp({ withTimezone: true }).notNull(),
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),
   },
   (table) => [
-    uniqueIndex("b_id_drainage_flushing_idx").on(table.b_id_drainage_flushing),
-    uniqueIndex("drainage_flushing_date_idx").on(
-      table.b_id_drainage,
-      table.b_drainage_flushing_date,
-    ),
+    uniqueIndex("b_id_drain_flushing_idx").on(table.b_id_drain_flushing),
+    uniqueIndex("drainage_flushing_date_idx").on(table.b_id_drain, table.b_drain_flushing_date),
   ],
 )
 

@@ -17,6 +17,8 @@ import {
   type DrainageOption,
   type DrainageOptions,
   describeDrainagePeriod,
+  formatDrainageDate,
+  formatDrainageNumber,
   optionLabel,
   shiftDateValue,
   toDateValue,
@@ -40,9 +42,41 @@ const DESCRIPTIONS: Record<DrainageFormMode, string> = {
     "Leg een nieuw systeem vast. De huidige drainage eindigt op de dag voor de nieuwe begint.",
 }
 
-/** Refuses a form without a type, before it is sent. */
-function requireType(form: FormData): string | null {
-  return form.get("b_drainage_type") ? null : "Kies een type drainage."
+/** The numbers of the form that must be greater than 0 when filled in, with their labels. */
+const POSITIVE_FIELDS: [name: string, label: string][] = [
+  ["b_drain_depth", "Diepte"],
+  ["b_drain_spacing", "Drainafstand"],
+  ["b_drain_diameter", "Diameter"],
+  ["b_drain_slope", "Afschot"],
+]
+
+/**
+ * Checks the form before it is sent: a type is chosen, the numbers are greater than 0, and a
+ * corrected depth is not shallower than a level setting of the drainage, in any year.
+ *
+ * @param form - The form data.
+ * @param levels - The level settings of the drainage that is corrected; none for a new drainage.
+ * @returns The message to show, or `null` to send the form.
+ */
+function validateDrainageForm(form: FormData, levels: Drainage["levels"]): string | null {
+  const text = (name: string) => {
+    const value = form.get(name)
+    return typeof value === "string" ? value.trim() : ""
+  }
+  if (!text("b_drain_type")) return "Kies een type drainage."
+  for (const [name, label] of POSITIVE_FIELDS) {
+    const value = text(name)
+    if (value !== "" && !(Number(value) > 0)) return `${label} moet groter zijn dan 0.`
+  }
+  const depthValue = text("b_drain_depth")
+  if (depthValue === "") return null
+  const depth = Number(depthValue)
+  // The levels card shows one year, so name the deepest level that no longer fits
+  const deepest = levels
+    .filter((level) => level.b_drain_level > depth)
+    .sort((a, b) => b.b_drain_level - a.b_drain_level)[0]
+  if (!deepest) return null
+  return `Op ${formatDrainageDate(deepest.b_drain_level_date)} staat het peil op ${formatDrainageNumber(deepest.b_drain_level)} cm-mv, dieper dan deze diepte. Pas eerst dat peil aan of kies een grotere diepte.`
 }
 
 /**
@@ -81,7 +115,7 @@ export function DrainageFormDialog({
   // A replacement says what it replaces, so the user need not remember it
   const description =
     mode === "replace" && drainage
-      ? `Vervangt: ${optionLabel(options.types, drainage.b_drainage_type)}, ${describeDrainagePeriod(drainage).toLowerCase()}. De huidige drainage eindigt op de dag voor de nieuwe begint.`
+      ? `Vervangt: ${optionLabel(options.types, drainage.b_drain_type)}, ${describeDrainagePeriod(drainage).toLowerCase()}. De huidige drainage eindigt op de dag voor de nieuwe begint.`
       : forFields
         ? `${describeFields(forFields)} Een perceel dat in die periode al drainage heeft, wordt overgeslagen; laat je de datum leeg, dan ook een perceel dat eerder drainage had.`
         : DESCRIPTIONS[mode]
@@ -92,9 +126,11 @@ export function DrainageFormDialog({
       title={TITLES[mode]}
       description={description}
       intent={mode === "add" ? "add" : mode === "edit" ? "update" : "replace"}
-      hidden={drainage && mode !== "add" ? { b_id_drainage: drainage.b_id_drainage } : {}}
+      hidden={drainage && mode !== "add" ? { b_id_drain: drainage.b_id_drain } : {}}
       submitLabel={mode === "replace" ? "Vervangen" : "Opslaan"}
-      validate={requireType}
+      validate={(form) =>
+        validateDrainageForm(form, mode === "edit" && drainage ? drainage.levels : [])
+      }
       action={action}
     >
       <DrainageFormFields
@@ -140,18 +176,18 @@ function DrainageFormFields({
   options: DrainageOptions
   defaultStart: string
 }) {
-  const [type, setType] = useState(drainage?.b_drainage_type ?? "")
+  const [type, setType] = useState(drainage?.b_drain_type ?? "")
   const [start, setStart] = useState(
-    mode === "replace" ? defaultStart : toDateValue(drainage?.b_drainage_start),
+    mode === "replace" ? defaultStart : toDateValue(drainage?.b_drain_start),
   )
   const hasConstruction =
     drainage !== undefined &&
     [
-      drainage.b_drainage_envelope,
-      drainage.b_drainage_layout,
-      drainage.b_drainage_diameter,
-      drainage.b_drainage_slope,
-      drainage.b_drainage_komo,
+      drainage.b_drain_envelope,
+      drainage.b_drain_layout,
+      drainage.b_drain_diameter,
+      drainage.b_drain_slope,
+      drainage.b_drain_komo,
     ].some((value) => value !== null)
   const [showMore, setShowMore] = useState(hasConstruction)
 
@@ -165,7 +201,7 @@ function DrainageFormFields({
         // The type is not corrected here: another type is another system, which Vervangen records
         <Field>
           <FieldLabel>Type</FieldLabel>
-          <input type="hidden" name="b_drainage_type" value={type} />
+          <input type="hidden" name="b_drain_type" value={type} />
           <p className="text-sm font-medium">{typeOption?.label ?? type}</p>
           <FieldDescription>
             Ander type of nieuwe drains? Kies dan Vervangen onder Meer.
@@ -173,14 +209,14 @@ function DrainageFormFields({
         </Field>
       ) : (
         <Field>
-          <FieldLabel htmlFor="b_drainage_type">Type</FieldLabel>
-          <input type="hidden" name="b_drainage_type" value={type} />
+          <FieldLabel htmlFor="b_drain_type">Type</FieldLabel>
+          <input type="hidden" name="b_drain_type" value={type} />
           <Select
             value={type || null}
             onValueChange={(value) => setType(String(value ?? ""))}
             items={options.types}
           >
-            <SelectTrigger id="b_drainage_type" className="w-full">
+            <SelectTrigger id="b_drain_type" className="w-full">
               <SelectValue placeholder="Kies een type" />
             </SelectTrigger>
             <SelectContent>
@@ -195,9 +231,9 @@ function DrainageFormFields({
         </Field>
       )}
 
-      <input type="hidden" name="b_drainage_start" value={start} />
+      <input type="hidden" name="b_drain_start" value={start} />
       <DateField
-        name="b_drainage_start_picker"
+        name="b_drain_start_picker"
         label={
           mode === "replace" ? "Nieuwe drainage vanaf" : isNone ? "Geldt vanaf" : "Aangelegd op"
         }
@@ -207,24 +243,24 @@ function DrainageFormFields({
         required={mode === "replace"}
         // A replacement starts after the drainage it replaces; a correction cannot start after
         // the end
-        min={shiftDateValue(replacing?.b_drainage_start, 1)}
-        max={toDateValue(drainage?.b_drainage_end) || undefined}
+        min={shiftDateValue(replacing?.b_drain_start, 1)}
+        max={toDateValue(drainage?.b_drain_end) || undefined}
       />
 
       {type && !isNone && (
         <>
           <div className="grid grid-cols-2 gap-4">
             <NumberField
-              name="b_drainage_depth"
+              name="b_drain_depth"
               label="Diepte"
               unit="cm-mv"
-              defaultValue={numberValue(drainage?.b_drainage_depth)}
+              defaultValue={numberValue(drainage?.b_drain_depth)}
             />
             <NumberField
-              name="b_drainage_spacing"
+              name="b_drain_spacing"
               label="Drainafstand"
               unit="m"
-              defaultValue={numberValue(drainage?.b_drainage_spacing)}
+              defaultValue={numberValue(drainage?.b_drain_spacing)}
             />
           </div>
 
@@ -241,49 +277,49 @@ function DrainageFormFields({
               <div className="grid gap-4 pt-4">
                 {!isMole && (
                   <CodeSelect
-                    name="b_drainage_envelope"
+                    name="b_drain_envelope"
                     label="Omhulling"
                     options={options.envelopes}
-                    defaultValue={drainage?.b_drainage_envelope ?? null}
+                    defaultValue={drainage?.b_drain_envelope ?? null}
                   />
                 )}
                 <CodeSelect
-                  name="b_drainage_layout"
+                  name="b_drain_layout"
                   label="Ligging"
                   description="Lozen de drains elk op de sloot (enkelvoudig), of via een verzameldrain (samengesteld, visgraat)?"
                   options={options.layouts}
-                  defaultValue={drainage?.b_drainage_layout ?? null}
+                  defaultValue={drainage?.b_drain_layout ?? null}
                 />
                 <div className="grid grid-cols-2 gap-4">
                   {!isMole && (
                     <NumberField
-                      name="b_drainage_diameter"
+                      name="b_drain_diameter"
                       label="Diameter"
                       unit="mm"
                       hint="meestal 60 of 80 mm"
-                      defaultValue={numberValue(drainage?.b_drainage_diameter)}
+                      defaultValue={numberValue(drainage?.b_drain_diameter)}
                     />
                   )}
                   <NumberField
-                    name="b_drainage_slope"
+                    name="b_drain_slope"
                     label="Afschot"
                     unit="mm/m"
                     hint="meestal 1 tot 3 mm per m"
-                    defaultValue={numberValue(drainage?.b_drainage_slope)}
+                    defaultValue={numberValue(drainage?.b_drain_slope)}
                   />
                 </div>
                 {!isMole && (
                   <CodeSelect
-                    name="b_drainage_komo"
+                    name="b_drain_komo"
                     label="KOMO-keurmerk"
                     options={[
                       { value: "true", label: "Ja" },
                       { value: "false", label: "Nee" },
                     ]}
                     defaultValue={
-                      drainage?.b_drainage_komo === null || drainage?.b_drainage_komo === undefined
+                      drainage?.b_drain_komo === null || drainage?.b_drain_komo === undefined
                         ? null
-                        : String(drainage.b_drainage_komo)
+                        : String(drainage.b_drain_komo)
                     }
                   />
                 )}

@@ -46,47 +46,47 @@ function drainageProperties(
   drainage: Drainage,
   options: DrainageOptions,
 ): { label: string; value: string | null }[] {
-  if (drainage.b_drainage_type === "none") return []
-  const isMole = drainage.b_drainage_type === "mole"
+  if (drainage.b_drain_type === "none") return []
+  const isMole = drainage.b_drain_type === "mole"
   const rows: { label: string; value: string | null; applies?: boolean }[] = [
     {
       label: "Diepte",
       value:
-        drainage.b_drainage_depth === null
+        drainage.b_drain_depth === null
           ? null
-          : `${formatDrainageNumber(drainage.b_drainage_depth)} cm-mv`,
+          : `${formatDrainageNumber(drainage.b_drain_depth)} cm-mv`,
     },
     {
       label: "Drainafstand",
       value:
-        drainage.b_drainage_spacing === null
+        drainage.b_drain_spacing === null
           ? null
-          : `${formatDrainageNumber(drainage.b_drainage_spacing)} m`,
+          : `${formatDrainageNumber(drainage.b_drain_spacing)} m`,
     },
     {
       label: "Omhulling",
-      value: optionLabel(options.envelopes, drainage.b_drainage_envelope),
+      value: optionLabel(options.envelopes, drainage.b_drain_envelope),
       applies: !isMole,
     },
-    { label: "Ligging", value: optionLabel(options.layouts, drainage.b_drainage_layout) },
+    { label: "Ligging", value: optionLabel(options.layouts, drainage.b_drain_layout) },
     {
       label: "Diameter",
       value:
-        drainage.b_drainage_diameter === null
+        drainage.b_drain_diameter === null
           ? null
-          : `${formatDrainageNumber(drainage.b_drainage_diameter)} mm`,
+          : `${formatDrainageNumber(drainage.b_drain_diameter)} mm`,
       applies: !isMole,
     },
     {
       label: "Afschot",
       value:
-        drainage.b_drainage_slope === null
+        drainage.b_drain_slope === null
           ? null
-          : `${formatDrainageNumber(drainage.b_drainage_slope)} mm/m`,
+          : `${formatDrainageNumber(drainage.b_drain_slope)} mm/m`,
     },
     {
       label: "KOMO-keurmerk",
-      value: drainage.b_drainage_komo === null ? null : drainage.b_drainage_komo ? "Ja" : "Nee",
+      value: drainage.b_drain_komo === null ? null : drainage.b_drain_komo ? "Ja" : "Nee",
       applies: !isMole,
     },
   ]
@@ -124,7 +124,7 @@ export function DrainageCard({
   const [formMode, setFormMode] = useState<DrainageFormMode | null>(null)
   const [ending, setEnding] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const typeLabel = optionLabel(options.types, drainage.b_drainage_type)
+  const typeLabel = optionLabel(options.types, drainage.b_drain_type)
   const all = drainageProperties(drainage, options)
   const lastFlushing = drainage.flushings[0]
   const known = [
@@ -133,16 +133,16 @@ export function DrainageCard({
       ? [
           {
             label: "Laatst doorgespoten",
-            value: formatDrainageDate(lastFlushing.b_drainage_flushing_date),
+            value: formatDrainageDate(lastFlushing.b_drain_flushing_date),
           },
         ]
       : []),
   ]
   const unknownCount = all.length - all.filter((row) => row.value !== null).length
   // "Geen drainage" has nothing to end; a change to drains is recorded with Vervangen
-  const canEnd = !drainage.b_drainage_end && drainage.b_drainage_type !== "none"
+  const canEnd = !drainage.b_drain_end && drainage.b_drain_type !== "none"
   // An end date can be corrected, or cleared when the drainage turns out to be still in use
-  const hasEnd = drainage.b_drainage_end !== null
+  const hasEnd = drainage.b_drain_end !== null
   const reopenFetcher = useFetcher()
 
   return (
@@ -191,7 +191,7 @@ export function DrainageCard({
                       disabled={reopenFetcher.state !== "idle"}
                       onClick={() =>
                         reopenFetcher.submit(
-                          { intent: "reopen", b_id_drainage: drainage.b_id_drainage },
+                          { intent: "reopen", b_id_drain: drainage.b_id_drain },
                           { method: "post" },
                         )
                       }
@@ -255,14 +255,14 @@ export function DrainageCard({
         open={ending}
         onOpenChange={setEnding}
         drainage={drainage}
-        defaultDate={hasEnd ? toDateValue(drainage.b_drainage_end) : defaultEndDate}
+        defaultDate={hasEnd ? toDateValue(drainage.b_drain_end) : defaultEndDate}
         correcting={hasEnd}
       />
       <DeleteDialog
         open={deleting}
         onOpenChange={setDeleting}
         intent="delete"
-        hidden={{ b_id_drainage: drainage.b_id_drainage }}
+        hidden={{ b_id_drain: drainage.b_id_drain }}
         title="Drainage verwijderen?"
         description={
           <>
@@ -314,12 +314,12 @@ function EndDrainageDialog({
           : "Zijn de drains verwijderd, of werken ze niet meer? De drainage telt mee tot en met de einddatum."
       }
       intent="end"
-      hidden={{ b_id_drainage: drainage.b_id_drainage }}
+      hidden={{ b_id_drain: drainage.b_id_drain }}
       submitLabel={correcting ? "Opslaan" : "Buiten gebruik stellen"}
     >
       <EndDateField
         defaultDate={defaultDate}
-        min={toDateValue(drainage.b_drainage_start) || undefined}
+        min={toDateValue(drainage.b_drain_start) || undefined}
       />
     </FetcherDialog>
   )
@@ -329,9 +329,9 @@ function EndDateField({ defaultDate, min }: { defaultDate: string; min?: string 
   const [date, setDate] = useState(defaultDate)
   return (
     <>
-      <input type="hidden" name="b_drainage_end" value={date} />
+      <input type="hidden" name="b_drain_end" value={date} />
       <DateField
-        name="b_drainage_end_picker"
+        name="b_drain_end_picker"
         label="Einddatum"
         value={date}
         onChange={setDate}

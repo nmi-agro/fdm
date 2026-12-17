@@ -50,14 +50,14 @@ export function formatDrainageDate(date: Date | string): string {
  * @returns The period as text.
  */
 export function describeDrainagePeriod(drainage: {
-  b_drainage_start: Date | string | null
-  b_drainage_end: Date | string | null
+  b_drain_start: Date | string | null
+  b_drain_end: Date | string | null
 }): string {
-  const start = drainage.b_drainage_start
-    ? formatDrainageDate(drainage.b_drainage_start)
+  const start = drainage.b_drain_start
+    ? formatDrainageDate(drainage.b_drain_start)
     : "Datum onbekend"
-  if (drainage.b_drainage_end) return `${start} – ${formatDrainageDate(drainage.b_drainage_end)}`
-  return drainage.b_drainage_start ? `Sinds ${start}` : start
+  if (drainage.b_drain_end) return `${start} – ${formatDrainageDate(drainage.b_drain_end)}`
+  return drainage.b_drain_start ? `Sinds ${start}` : start
 }
 
 /**

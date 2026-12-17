@@ -77,34 +77,34 @@ const END_DATE_DESCRIPTION =
 
 /** Property schemas of a drainage, without modifiers, so requests and responses describe them alike. */
 const drainageProperties = {
-  b_drainage_depth: {
+  b_drain_depth: {
     schema: z.number().positive(),
     description: "Depth of the drains, in cm below the surface. Greater than 0.",
   },
-  b_drainage_spacing: {
+  b_drain_spacing: {
     schema: z.number().positive(),
     description: "Distance between the drains, in m. Greater than 0.",
   },
-  b_drainage_envelope: {
+  b_drain_envelope: {
     schema: codeEnum(DRAINAGE_ENVELOPES),
     description: describeCodes(
       "Envelope around the drain pipes, which keeps soil particles and iron ochre out. Not for mole drains.",
       DRAINAGE_ENVELOPES,
     ),
   },
-  b_drainage_layout: {
+  b_drain_layout: {
     schema: codeEnum(DRAINAGE_LAYOUTS),
     description: describeCodes("Layout of the drainage system.", DRAINAGE_LAYOUTS),
   },
-  b_drainage_diameter: {
+  b_drain_diameter: {
     schema: z.number().positive(),
     description: "Diameter of the drain pipes, in mm (usually 60 or 80). Not for mole drains.",
   },
-  b_drainage_slope: {
+  b_drain_slope: {
     schema: z.number().positive(),
     description: "Slope of the drains, in mm per m (usually 1 to 3).",
   },
-  b_drainage_komo: {
+  b_drain_komo: {
     schema: z.boolean(),
     description:
       "Whether the drainage was installed with a KOMO quality mark. Not for mole drains.",
@@ -141,12 +141,12 @@ const DRAINAGE_TYPE_DESCRIPTION = describeCodes(
 /** A level setting of controlled drainage. */
 export const DrainageLevelSchema = z
   .object({
-    b_id_drainage_level: DrainageLevelIdSchema,
-    b_id_drainage: DrainageIdSchema,
-    b_drainage_level_date: DateStringSchema.describe(
+    b_id_drain_level: DrainageLevelIdSchema,
+    b_id_drain: DrainageIdSchema,
+    b_drain_level_date: DateStringSchema.describe(
       "Date from which the level applies, until the next setting or the end of the drainage, in YYYY-MM-DD format.",
     ),
-    b_drainage_level: z.number().describe("Outlet level, in cm below the surface."),
+    b_drain_level: z.number().describe("Outlet level, in cm below the surface."),
   })
   .describe("A level setting of controlled drainage: the outlet level from a date on.")
   .openapi("DrainageLevel")
@@ -154,9 +154,9 @@ export const DrainageLevelSchema = z
 /** A flushing of the drains. */
 export const DrainageFlushingSchema = z
   .object({
-    b_id_drainage_flushing: DrainageFlushingIdSchema,
-    b_id_drainage: DrainageIdSchema,
-    b_drainage_flushing_date: DateStringSchema.describe(
+    b_id_drain_flushing: DrainageFlushingIdSchema,
+    b_id_drain: DrainageIdSchema,
+    b_drain_flushing_date: DateStringSchema.describe(
       "Date the drains were flushed, in YYYY-MM-DD format.",
     ),
   })
@@ -166,14 +166,14 @@ export const DrainageFlushingSchema = z
 /** The drainage of a field during a period. */
 export const DrainageSchema = z
   .object({
-    b_id_drainage: DrainageIdSchema,
+    b_id_drain: DrainageIdSchema,
     b_id: FieldIdSchema.describe("Unique identifier of the field the drainage lies in."),
-    b_drainage_type: DrainageTypeSchema.describe(DRAINAGE_TYPE_DESCRIPTION),
+    b_drain_type: DrainageTypeSchema.describe(DRAINAGE_TYPE_DESCRIPTION),
     ...drainagePropertyShape(false),
-    b_drainage_start: DateStringSchema.nullable().describe(
+    b_drain_start: DateStringSchema.nullable().describe(
       "Date the drainage was installed, in YYYY-MM-DD format. `null` when it is present since an unknown date.",
     ),
-    b_drainage_end: DateStringSchema.nullable().describe(
+    b_drain_end: DateStringSchema.nullable().describe(
       `${END_DATE_DESCRIPTION} \`null\` while the drainage is present.`,
     ),
     levels: z
@@ -190,14 +190,14 @@ export const DrainageSchema = z
 /** Request body for adding a drainage to a field. */
 export const CreateDrainageBodySchema = z
   .object({
-    b_drainage_type: DrainageTypeSchema.describe(DRAINAGE_TYPE_DESCRIPTION),
+    b_drain_type: DrainageTypeSchema.describe(DRAINAGE_TYPE_DESCRIPTION),
     ...drainagePropertyShape(true),
-    b_drainage_start: DateStringSchema.nullable()
+    b_drain_start: DateStringSchema.nullable()
       .optional()
       .describe(
         "Date the drainage was installed, in YYYY-MM-DD format. Leave out or `null` when unknown.",
       ),
-    b_drainage_end: DateStringSchema.nullable()
+    b_drain_end: DateStringSchema.nullable()
       .optional()
       .describe(`${END_DATE_DESCRIPTION} Leave out or \`null\` while the drainage is present.`),
   })
@@ -208,14 +208,14 @@ export const CreateDrainageBodySchema = z
  */
 export const UpdateDrainageBodySchema = z
   .object({
-    b_drainage_type: DrainageTypeSchema.optional().describe(
+    b_drain_type: DrainageTypeSchema.optional().describe(
       `${DRAINAGE_TYPE_DESCRIPTION} To record a change of system, replace the drainage instead.`,
     ),
     ...drainagePropertyShape(true),
-    b_drainage_start: DateStringSchema.nullable()
+    b_drain_start: DateStringSchema.nullable()
       .optional()
       .describe("Date the drainage was installed, in YYYY-MM-DD format. `null` when unknown."),
-    b_drainage_end: DateStringSchema.nullable()
+    b_drain_end: DateStringSchema.nullable()
       .optional()
       .describe(`${END_DATE_DESCRIPTION} \`null\` reopens an ended drainage.`),
   })
@@ -224,12 +224,12 @@ export const UpdateDrainageBodySchema = z
 /** Request body for replacing a drainage. */
 export const ReplaceDrainageBodySchema = z
   .object({
-    b_drainage_type: DrainageTypeSchema.describe(DRAINAGE_TYPE_DESCRIPTION),
+    b_drain_type: DrainageTypeSchema.describe(DRAINAGE_TYPE_DESCRIPTION),
     ...drainagePropertyShape(true),
-    b_drainage_start: DateStringSchema.describe(
+    b_drain_start: DateStringSchema.describe(
       "Date the new drainage starts, in YYYY-MM-DD format. The replaced drainage ends the day before.",
     ),
-    b_drainage_end: DateStringSchema.nullable()
+    b_drain_end: DateStringSchema.nullable()
       .optional()
       .describe(`${END_DATE_DESCRIPTION} Leave out or \`null\` while the drainage is present.`),
   })
@@ -238,10 +238,10 @@ export const ReplaceDrainageBodySchema = z
 /** Request body for adding a level setting. */
 export const CreateDrainageLevelBodySchema = z
   .object({
-    b_drainage_level_date: DateStringSchema.describe(
+    b_drain_level_date: DateStringSchema.describe(
       "Date from which the level applies, in YYYY-MM-DD format. Within the period of the drainage; at most one setting per day.",
     ),
-    b_drainage_level: z
+    b_drain_level: z
       .number()
       .min(0)
       .describe(
@@ -253,21 +253,17 @@ export const CreateDrainageLevelBodySchema = z
 /** Request body for correcting a level setting. Only supplied fields are changed. */
 export const UpdateDrainageLevelBodySchema = z
   .object({
-    b_drainage_level_date: DateStringSchema.optional().describe(
+    b_drain_level_date: DateStringSchema.optional().describe(
       "Date from which the level applies, in YYYY-MM-DD format.",
     ),
-    b_drainage_level: z
-      .number()
-      .min(0)
-      .optional()
-      .describe("Outlet level, in cm below the surface."),
+    b_drain_level: z.number().min(0).optional().describe("Outlet level, in cm below the surface."),
   })
   .openapi("UpdateDrainageLevel")
 
 /** Request body for recording a flushing. */
 export const CreateDrainageFlushingBodySchema = z
   .object({
-    b_drainage_flushing_date: DateStringSchema.describe(
+    b_drain_flushing_date: DateStringSchema.describe(
       "Date the drains were flushed, in YYYY-MM-DD format. Within the period of the drainage.",
     ),
   })
@@ -276,7 +272,7 @@ export const CreateDrainageFlushingBodySchema = z
 /** Request body for correcting a flushing. */
 export const UpdateDrainageFlushingBodySchema = z
   .object({
-    b_drainage_flushing_date: DateStringSchema.optional().describe(
+    b_drain_flushing_date: DateStringSchema.optional().describe(
       "Date the drains were flushed, in YYYY-MM-DD format.",
     ),
   })
@@ -330,14 +326,14 @@ export const DrainageFieldParamsSchema = z.object({ b_id: FieldIdSchema })
 export const DrainageFarmParamsSchema = z.object({ b_id_farm: FarmIdSchema })
 
 /** Path parameters that identify a drainage. */
-export const DrainageParamsSchema = z.object({ b_id_drainage: DrainageIdSchema })
+export const DrainageParamsSchema = z.object({ b_id_drain: DrainageIdSchema })
 
 /** Path parameters that identify a level setting. */
-export const DrainageLevelParamsSchema = z.object({ b_id_drainage_level: DrainageLevelIdSchema })
+export const DrainageLevelParamsSchema = z.object({ b_id_drain_level: DrainageLevelIdSchema })
 
 /** Path parameters that identify a flushing. */
 export const DrainageFlushingParamsSchema = z.object({
-  b_id_drainage_flushing: DrainageFlushingIdSchema,
+  b_id_drain_flushing: DrainageFlushingIdSchema,
 })
 
 /** Path parameters that identify an onderbemaling status. */
@@ -347,10 +343,10 @@ export const SubpolderStatusParamsSchema = z.object({ b_id_subpolder: SubpolderS
 
 function serialiseLevel(level: core.DrainageLevel): z.infer<typeof DrainageLevelSchema> {
   return {
-    b_id_drainage_level: level.b_id_drainage_level,
-    b_id_drainage: level.b_id_drainage,
-    b_drainage_level_date: serializeDate(level.b_drainage_level_date) ?? "",
-    b_drainage_level: level.b_drainage_level,
+    b_id_drain_level: level.b_id_drain_level,
+    b_id_drain: level.b_id_drain,
+    b_drain_level_date: serializeDate(level.b_drain_level_date) ?? "",
+    b_drain_level: level.b_drain_level,
   }
 }
 
@@ -358,26 +354,26 @@ function serialiseFlushing(
   flushing: core.DrainageFlushing,
 ): z.infer<typeof DrainageFlushingSchema> {
   return {
-    b_id_drainage_flushing: flushing.b_id_drainage_flushing,
-    b_id_drainage: flushing.b_id_drainage,
-    b_drainage_flushing_date: serializeDate(flushing.b_drainage_flushing_date) ?? "",
+    b_id_drain_flushing: flushing.b_id_drain_flushing,
+    b_id_drain: flushing.b_id_drain,
+    b_drain_flushing_date: serializeDate(flushing.b_drain_flushing_date) ?? "",
   }
 }
 
 function serialiseDrainage(drainage: core.Drainage): z.infer<typeof DrainageSchema> {
   return {
-    b_id_drainage: drainage.b_id_drainage,
+    b_id_drain: drainage.b_id_drain,
     b_id: drainage.b_id,
-    b_drainage_type: drainage.b_drainage_type,
-    b_drainage_depth: drainage.b_drainage_depth,
-    b_drainage_spacing: drainage.b_drainage_spacing,
-    b_drainage_envelope: drainage.b_drainage_envelope,
-    b_drainage_layout: drainage.b_drainage_layout,
-    b_drainage_diameter: drainage.b_drainage_diameter,
-    b_drainage_slope: drainage.b_drainage_slope,
-    b_drainage_komo: drainage.b_drainage_komo,
-    b_drainage_start: serializeDate(drainage.b_drainage_start),
-    b_drainage_end: serializeDate(drainage.b_drainage_end),
+    b_drain_type: drainage.b_drain_type,
+    b_drain_depth: drainage.b_drain_depth,
+    b_drain_spacing: drainage.b_drain_spacing,
+    b_drain_envelope: drainage.b_drain_envelope,
+    b_drain_layout: drainage.b_drain_layout,
+    b_drain_diameter: drainage.b_drain_diameter,
+    b_drain_slope: drainage.b_drain_slope,
+    b_drain_komo: drainage.b_drain_komo,
+    b_drain_start: serializeDate(drainage.b_drain_start),
+    b_drain_end: serializeDate(drainage.b_drain_end),
     levels: drainage.levels.map(serialiseLevel),
     flushings: drainage.flushings.map(serialiseFlushing),
   }
@@ -462,8 +458,8 @@ export const listFarmDrainages = defineOperation({
     items.sort(
       (a, b) =>
         a.b_id.localeCompare(b.b_id) ||
-        (a.b_drainage_start ?? "").localeCompare(b.b_drainage_start ?? "") ||
-        a.b_id_drainage.localeCompare(b.b_id_drainage),
+        (a.b_drain_start ?? "").localeCompare(b.b_drain_start ?? "") ||
+        a.b_id_drain.localeCompare(b.b_id_drain),
     )
     return items
   },
@@ -478,21 +474,21 @@ export const createDrainage = defineOperation({
   output: DrainageSchema,
   run: async (
     { fdm, services, principal }: OperationContext<DrainageServices>,
-    { b_id, b_drainage_type, b_drainage_start, b_drainage_end, ...properties },
+    { b_id, b_drain_type, b_drain_start, b_drain_end, ...properties },
   ) => {
-    const b_id_drainage = await services.addDrainage(
+    const b_id_drain = await services.addDrainage(
       fdm,
       principal.effectivePrincipalId,
       b_id,
-      b_drainage_type as core.fdmSchema.DrainageType,
+      b_drain_type as core.fdmSchema.DrainageType,
       {
         ...parseProperties(properties),
-        b_drainage_start: parseOptionalDate(b_drainage_start),
-        b_drainage_end: parseOptionalDate(b_drainage_end),
+        b_drain_start: parseOptionalDate(b_drain_start),
+        b_drain_end: parseOptionalDate(b_drain_end),
       },
     )
     return serialiseDrainage(
-      await services.getDrainage(fdm, principal.effectivePrincipalId, b_id_drainage),
+      await services.getDrainage(fdm, principal.effectivePrincipalId, b_id_drain),
     )
   },
 })
@@ -504,13 +500,8 @@ export const getDrainage = defineOperation({
   bucket: "general",
   input: DrainageParamsSchema,
   output: DrainageSchema,
-  run: async (
-    { fdm, services, principal }: OperationContext<DrainageServices>,
-    { b_id_drainage },
-  ) =>
-    serialiseDrainage(
-      await services.getDrainage(fdm, principal.effectivePrincipalId, b_id_drainage),
-    ),
+  run: async ({ fdm, services, principal }: OperationContext<DrainageServices>, { b_id_drain }) =>
+    serialiseDrainage(await services.getDrainage(fdm, principal.effectivePrincipalId, b_id_drain)),
 })
 
 /** Corrects a drainage, or sets or clears its end date. Only supplied fields are changed. */
@@ -522,18 +513,18 @@ export const updateDrainage = defineOperation({
   output: DrainageSchema,
   run: async (
     { fdm, services, principal }: OperationContext<DrainageServices>,
-    { b_id_drainage, ...body },
+    { b_id_drain, ...body },
   ) => {
     assertNotEmpty(body)
-    const { b_drainage_type, b_drainage_start, b_drainage_end, ...properties } = body
-    await services.updateDrainage(fdm, principal.effectivePrincipalId, b_id_drainage, {
+    const { b_drain_type, b_drain_start, b_drain_end, ...properties } = body
+    await services.updateDrainage(fdm, principal.effectivePrincipalId, b_id_drain, {
       ...parseProperties(properties),
-      b_drainage_type: b_drainage_type as core.fdmSchema.DrainageType | undefined,
-      b_drainage_start: parseOptionalDate(b_drainage_start),
-      b_drainage_end: parseOptionalDate(b_drainage_end),
+      b_drain_type: b_drain_type as core.fdmSchema.DrainageType | undefined,
+      b_drain_start: parseOptionalDate(b_drain_start),
+      b_drain_end: parseOptionalDate(b_drain_end),
     })
     return serialiseDrainage(
-      await services.getDrainage(fdm, principal.effectivePrincipalId, b_id_drainage),
+      await services.getDrainage(fdm, principal.effectivePrincipalId, b_id_drain),
     )
   },
 })
@@ -550,15 +541,15 @@ export const replaceDrainage = defineOperation({
   output: DrainageSchema,
   run: async (
     { fdm, services, principal }: OperationContext<DrainageServices>,
-    { b_id_drainage, b_drainage_type, b_drainage_start, b_drainage_end, ...properties },
+    { b_id_drain, b_drain_type, b_drain_start, b_drain_end, ...properties },
   ) => {
     const b_id_new = await services.replaceDrainage(
       fdm,
       principal.effectivePrincipalId,
-      b_id_drainage,
-      b_drainage_type as core.fdmSchema.DrainageType,
-      new Date(b_drainage_start),
-      { ...parseProperties(properties), b_drainage_end: parseOptionalDate(b_drainage_end) },
+      b_id_drain,
+      b_drain_type as core.fdmSchema.DrainageType,
+      new Date(b_drain_start),
+      { ...parseProperties(properties), b_drain_end: parseOptionalDate(b_drain_end) },
     )
     return serialiseDrainage(
       await services.getDrainage(fdm, principal.effectivePrincipalId, b_id_new),
@@ -573,11 +564,8 @@ export const deleteDrainage = defineOperation({
   bucket: "write",
   input: DrainageParamsSchema,
   output: DeletedSchema,
-  run: async (
-    { fdm, services, principal }: OperationContext<DrainageServices>,
-    { b_id_drainage },
-  ) => {
-    await services.removeDrainage(fdm, principal.effectivePrincipalId, b_id_drainage)
+  run: async ({ fdm, services, principal }: OperationContext<DrainageServices>, { b_id_drain }) => {
+    await services.removeDrainage(fdm, principal.effectivePrincipalId, b_id_drain)
     return DELETED
   },
 })
@@ -591,11 +579,8 @@ export const listDrainageLevels = defineOperation({
   bucket: "general",
   input: DrainageParamsSchema,
   output: z.array(DrainageLevelSchema),
-  run: async (
-    { fdm, services, principal }: OperationContext<DrainageServices>,
-    { b_id_drainage },
-  ) => {
-    const drainage = await services.getDrainage(fdm, principal.effectivePrincipalId, b_id_drainage)
+  run: async ({ fdm, services, principal }: OperationContext<DrainageServices>, { b_id_drain }) => {
+    const drainage = await services.getDrainage(fdm, principal.effectivePrincipalId, b_id_drain)
     return drainage.levels.map(serialiseLevel)
   },
 })
@@ -609,17 +594,17 @@ export const createDrainageLevel = defineOperation({
   output: DrainageLevelSchema,
   run: async (
     { fdm, services, principal }: OperationContext<DrainageServices>,
-    { b_id_drainage, b_drainage_level_date, b_drainage_level },
+    { b_id_drain, b_drain_level_date, b_drain_level },
   ) => {
-    const b_id_drainage_level = await services.addDrainageLevel(
+    const b_id_drain_level = await services.addDrainageLevel(
       fdm,
       principal.effectivePrincipalId,
-      b_id_drainage,
-      new Date(b_drainage_level_date),
-      b_drainage_level,
+      b_id_drain,
+      new Date(b_drain_level_date),
+      b_drain_level,
     )
     return serialiseLevel(
-      await services.getDrainageLevel(fdm, principal.effectivePrincipalId, b_id_drainage_level),
+      await services.getDrainageLevel(fdm, principal.effectivePrincipalId, b_id_drain_level),
     )
   },
 })
@@ -633,17 +618,15 @@ export const updateDrainageLevel = defineOperation({
   output: DrainageLevelSchema,
   run: async (
     { fdm, services, principal }: OperationContext<DrainageServices>,
-    { b_id_drainage_level, ...body },
+    { b_id_drain_level, ...body },
   ) => {
     assertNotEmpty(body)
-    await services.updateDrainageLevel(fdm, principal.effectivePrincipalId, b_id_drainage_level, {
-      b_drainage_level_date: body.b_drainage_level_date
-        ? new Date(body.b_drainage_level_date)
-        : undefined,
-      b_drainage_level: body.b_drainage_level,
+    await services.updateDrainageLevel(fdm, principal.effectivePrincipalId, b_id_drain_level, {
+      b_drain_level_date: body.b_drain_level_date ? new Date(body.b_drain_level_date) : undefined,
+      b_drain_level: body.b_drain_level,
     })
     return serialiseLevel(
-      await services.getDrainageLevel(fdm, principal.effectivePrincipalId, b_id_drainage_level),
+      await services.getDrainageLevel(fdm, principal.effectivePrincipalId, b_id_drain_level),
     )
   },
 })
@@ -657,9 +640,9 @@ export const deleteDrainageLevel = defineOperation({
   output: DeletedSchema,
   run: async (
     { fdm, services, principal }: OperationContext<DrainageServices>,
-    { b_id_drainage_level },
+    { b_id_drain_level },
   ) => {
-    await services.removeDrainageLevel(fdm, principal.effectivePrincipalId, b_id_drainage_level)
+    await services.removeDrainageLevel(fdm, principal.effectivePrincipalId, b_id_drain_level)
     return DELETED
   },
 })
@@ -673,11 +656,8 @@ export const listDrainageFlushings = defineOperation({
   bucket: "general",
   input: DrainageParamsSchema,
   output: z.array(DrainageFlushingSchema),
-  run: async (
-    { fdm, services, principal }: OperationContext<DrainageServices>,
-    { b_id_drainage },
-  ) => {
-    const drainage = await services.getDrainage(fdm, principal.effectivePrincipalId, b_id_drainage)
+  run: async ({ fdm, services, principal }: OperationContext<DrainageServices>, { b_id_drain }) => {
+    const drainage = await services.getDrainage(fdm, principal.effectivePrincipalId, b_id_drain)
     return drainage.flushings.map(serialiseFlushing)
   },
 })
@@ -691,20 +671,16 @@ export const createDrainageFlushing = defineOperation({
   output: DrainageFlushingSchema,
   run: async (
     { fdm, services, principal }: OperationContext<DrainageServices>,
-    { b_id_drainage, b_drainage_flushing_date },
+    { b_id_drain, b_drain_flushing_date },
   ) => {
-    const b_id_drainage_flushing = await services.addDrainageFlushing(
+    const b_id_drain_flushing = await services.addDrainageFlushing(
       fdm,
       principal.effectivePrincipalId,
-      b_id_drainage,
-      new Date(b_drainage_flushing_date),
+      b_id_drain,
+      new Date(b_drain_flushing_date),
     )
     return serialiseFlushing(
-      await services.getDrainageFlushing(
-        fdm,
-        principal.effectivePrincipalId,
-        b_id_drainage_flushing,
-      ),
+      await services.getDrainageFlushing(fdm, principal.effectivePrincipalId, b_id_drain_flushing),
     )
   },
 })
@@ -718,25 +694,21 @@ export const updateDrainageFlushing = defineOperation({
   output: DrainageFlushingSchema,
   run: async (
     { fdm, services, principal }: OperationContext<DrainageServices>,
-    { b_id_drainage_flushing, ...body },
+    { b_id_drain_flushing, ...body },
   ) => {
     assertNotEmpty(body)
     await services.updateDrainageFlushing(
       fdm,
       principal.effectivePrincipalId,
-      b_id_drainage_flushing,
+      b_id_drain_flushing,
       {
-        b_drainage_flushing_date: body.b_drainage_flushing_date
-          ? new Date(body.b_drainage_flushing_date)
+        b_drain_flushing_date: body.b_drain_flushing_date
+          ? new Date(body.b_drain_flushing_date)
           : undefined,
       },
     )
     return serialiseFlushing(
-      await services.getDrainageFlushing(
-        fdm,
-        principal.effectivePrincipalId,
-        b_id_drainage_flushing,
-      ),
+      await services.getDrainageFlushing(fdm, principal.effectivePrincipalId, b_id_drain_flushing),
     )
   },
 })
@@ -750,13 +722,9 @@ export const deleteDrainageFlushing = defineOperation({
   output: DeletedSchema,
   run: async (
     { fdm, services, principal }: OperationContext<DrainageServices>,
-    { b_id_drainage_flushing },
+    { b_id_drain_flushing },
   ) => {
-    await services.removeDrainageFlushing(
-      fdm,
-      principal.effectivePrincipalId,
-      b_id_drainage_flushing,
-    )
+    await services.removeDrainageFlushing(fdm, principal.effectivePrincipalId, b_id_drain_flushing)
     return DELETED
   },
 })

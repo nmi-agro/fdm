@@ -65,8 +65,8 @@ function deriveBDrain(drainages: Drainage[], b_year: number): boolean | undefine
   const { start, end } = getYearTimeframe(b_year)
   const inYear = drainages.filter(
     (drainage) =>
-      (!drainage.b_drainage_start || (end && drainage.b_drainage_start <= end)) &&
-      (!drainage.b_drainage_end || (start && drainage.b_drainage_end >= start)),
+      (!drainage.b_drain_start || (end && drainage.b_drain_start <= end)) &&
+      (!drainage.b_drain_end || (start && drainage.b_drain_end >= start)),
   )
   if (inYear.length === 0) return undefined
   return inYear.some(isDrained)

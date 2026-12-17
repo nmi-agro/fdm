@@ -128,7 +128,7 @@ const listFarmDrainagesRoute = createRoute({
 const getDrainageRoute = createRoute({
   operationId: getDrainage.name,
   method: "get",
-  path: "/drainages/{b_id_drainage}",
+  path: "/drainages/{b_id_drain}",
   tags: TAGS,
   summary: "Get a drainage",
   description: "Returns a single drainage with all its level settings and flushings.",
@@ -144,7 +144,7 @@ const getDrainageRoute = createRoute({
 const updateDrainageRoute = createRoute({
   operationId: updateDrainage.name,
   method: "patch",
-  path: "/drainages/{b_id_drainage}",
+  path: "/drainages/{b_id_drain}",
   tags: TAGS,
   summary: "Correct a drainage",
   description: `Corrects a drainage, or sets or clears its end date. Only supplied fields are changed; \`null\` clears a value. To record a change of system, replace the drainage instead. ${RULE_DESCRIPTION}`,
@@ -160,7 +160,7 @@ const updateDrainageRoute = createRoute({
 const replaceDrainageRoute = createRoute({
   operationId: replaceDrainage.name,
   method: "post",
-  path: "/drainages/{b_id_drainage}/replace",
+  path: "/drainages/{b_id_drain}/replace",
   tags: TAGS,
   summary: "Replace a drainage",
   description: `Records a change of system, for example from no drainage to conventional drainage: the drainage ends the day before the new one starts, and the new drainage is added. Returns the new drainage. ${RULE_DESCRIPTION}`,
@@ -176,7 +176,7 @@ const replaceDrainageRoute = createRoute({
 const deleteDrainageRoute = createRoute({
   operationId: deleteDrainage.name,
   method: "delete",
-  path: "/drainages/{b_id_drainage}",
+  path: "/drainages/{b_id_drain}",
   tags: TAGS,
   summary: "Delete a drainage",
   description:
@@ -195,7 +195,7 @@ const deleteDrainageRoute = createRoute({
 const listDrainageLevelsRoute = createRoute({
   operationId: listDrainageLevels.name,
   method: "get",
-  path: "/drainages/{b_id_drainage}/levels",
+  path: "/drainages/{b_id_drain}/levels",
   tags: TAGS,
   summary: "List the level settings of a drainage",
   description:
@@ -212,7 +212,7 @@ const listDrainageLevelsRoute = createRoute({
 const createDrainageLevelRoute = createRoute({
   operationId: createDrainageLevel.name,
   method: "post",
-  path: "/drainages/{b_id_drainage}/levels",
+  path: "/drainages/{b_id_drain}/levels",
   tags: TAGS,
   summary: "Add a level setting",
   description: `Sets the outlet level of controlled drainage from a date on. Only for the types \`controlled\` and \`controlled_subirrigation\`. ${RULE_DESCRIPTION}`,
@@ -228,7 +228,7 @@ const createDrainageLevelRoute = createRoute({
 const updateDrainageLevelRoute = createRoute({
   operationId: updateDrainageLevel.name,
   method: "patch",
-  path: "/drainage-levels/{b_id_drainage_level}",
+  path: "/drainage-levels/{b_id_drain_level}",
   tags: TAGS,
   summary: "Correct a level setting",
   description: `Corrects the date or level of a level setting. Only supplied fields are changed. ${RULE_DESCRIPTION}`,
@@ -247,7 +247,7 @@ const updateDrainageLevelRoute = createRoute({
 const deleteDrainageLevelRoute = createRoute({
   operationId: deleteDrainageLevel.name,
   method: "delete",
-  path: "/drainage-levels/{b_id_drainage_level}",
+  path: "/drainage-levels/{b_id_drain_level}",
   tags: TAGS,
   summary: "Delete a level setting",
   description: "Permanently deletes a level setting.",
@@ -265,7 +265,7 @@ const deleteDrainageLevelRoute = createRoute({
 const listDrainageFlushingsRoute = createRoute({
   operationId: listDrainageFlushings.name,
   method: "get",
-  path: "/drainages/{b_id_drainage}/flushings",
+  path: "/drainages/{b_id_drain}/flushings",
   tags: TAGS,
   summary: "List the flushings of a drainage",
   description: "Returns all flushings of the drains, newest first.",
@@ -281,7 +281,7 @@ const listDrainageFlushingsRoute = createRoute({
 const createDrainageFlushingRoute = createRoute({
   operationId: createDrainageFlushing.name,
   method: "post",
-  path: "/drainages/{b_id_drainage}/flushings",
+  path: "/drainages/{b_id_drain}/flushings",
   tags: TAGS,
   summary: "Record a flushing",
   description: `Records that the drains were flushed, to remove silt and iron ochre. Not for type \`none\`. ${RULE_DESCRIPTION}`,
@@ -297,7 +297,7 @@ const createDrainageFlushingRoute = createRoute({
 const updateDrainageFlushingRoute = createRoute({
   operationId: updateDrainageFlushing.name,
   method: "patch",
-  path: "/drainage-flushings/{b_id_drainage_flushing}",
+  path: "/drainage-flushings/{b_id_drain_flushing}",
   tags: TAGS,
   summary: "Correct a flushing",
   description: `Corrects the date of a flushing. ${RULE_DESCRIPTION}`,
@@ -316,7 +316,7 @@ const updateDrainageFlushingRoute = createRoute({
 const deleteDrainageFlushingRoute = createRoute({
   operationId: deleteDrainageFlushing.name,
   method: "delete",
-  path: "/drainage-flushings/{b_id_drainage_flushing}",
+  path: "/drainage-flushings/{b_id_drain_flushing}",
   tags: TAGS,
   summary: "Delete a flushing",
   description: "Permanently deletes a flushing.",
@@ -450,7 +450,7 @@ export function registerDrainageRoutes(
     // Keep the base path the API is mounted under
     const createdUrl = new URL(c.req.url)
     const basePath = createdUrl.pathname.replace(/\/+fields\/.*$/, "")
-    c.header("Location", `${createdUrl.origin}${basePath}/drainages/${drainage.b_id_drainage}`)
+    c.header("Location", `${createdUrl.origin}${basePath}/drainages/${drainage.b_id_drain}`)
     return c.json(drainage, 201)
   }
 
@@ -491,7 +491,7 @@ export function registerDrainageRoutes(
     // Keep the base path the API is mounted under
     const createdUrl = new URL(c.req.url)
     const basePath = createdUrl.pathname.replace(/\/+drainages\/.*$/, "")
-    c.header("Location", `${createdUrl.origin}${basePath}/drainages/${drainage.b_id_drainage}`)
+    c.header("Location", `${createdUrl.origin}${basePath}/drainages/${drainage.b_id_drain}`)
     return c.json(drainage, 201)
   }
 

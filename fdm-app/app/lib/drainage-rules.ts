@@ -103,25 +103,25 @@ export const UNKNOWN_START_NOT_FIRST =
  *   the earlier drainage lasts until the end of the year, so no day is left for the new one.
  */
 export function periodForUnknownStart(
-  drainages: { b_drainage_start: Date | null; b_drainage_end: Date | null }[],
+  drainages: { b_drain_start: Date | null; b_drain_end: Date | null }[],
   year: number,
   type: string,
-): { b_drainage_start: Date | null; b_drainage_end: Date | null } | null | "occupied" {
+): { b_drain_start: Date | null; b_drain_end: Date | null } | null | "occupied" {
   const nextYearStart = new Date(year + 1, 0, 1)
   let start: Date | null = null
   let end: Date | null = null
   for (const drainage of drainages) {
     // An earlier drainage that ended before or during the year
-    if (drainage.b_drainage_end && drainage.b_drainage_end < nextYearStart) {
-      const dayAfter = startOfDay(addDays(drainage.b_drainage_end, 1))
+    if (drainage.b_drain_end && drainage.b_drain_end < nextYearStart) {
+      const dayAfter = startOfDay(addDays(drainage.b_drain_end, 1))
       if (!start || dayAfter > start) start = dayAfter
     }
-    if (drainage.b_drainage_start && drainage.b_drainage_start >= nextYearStart) {
-      const dayBefore = subDays(startOfDay(drainage.b_drainage_start), 1)
+    if (drainage.b_drain_start && drainage.b_drain_start >= nextYearStart) {
+      const dayBefore = subDays(startOfDay(drainage.b_drain_start), 1)
       if (!end || dayBefore < end) end = dayBefore
     }
   }
   if (start && (start >= nextYearStart || (end && end < start))) return "occupied"
   if (start && type !== "none") return null
-  return { b_drainage_start: start, b_drainage_end: end }
+  return { b_drain_start: start, b_drain_end: end }
 }

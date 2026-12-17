@@ -37,35 +37,35 @@ function coreError(name: string, message: string): Error {
 }
 
 const level = {
-  b_id_drainage_level: "level-1",
-  b_id_drainage: "drain-1",
-  b_drainage_level_date: new Date("2025-04-01T00:00:00Z"),
-  b_drainage_level: 30,
+  b_id_drain_level: "level-1",
+  b_id_drain: "drain-1",
+  b_drain_level_date: new Date("2025-04-01T00:00:00Z"),
+  b_drain_level: 30,
   created: new Date(),
   updated: null,
 }
 
 const flushing = {
-  b_id_drainage_flushing: "flush-1",
-  b_id_drainage: "drain-1",
-  b_drainage_flushing_date: new Date("2024-03-01T00:00:00Z"),
+  b_id_drain_flushing: "flush-1",
+  b_id_drain: "drain-1",
+  b_drain_flushing_date: new Date("2024-03-01T00:00:00Z"),
   created: new Date(),
   updated: null,
 }
 
 const drainage = {
-  b_id_drainage: "drain-1",
+  b_id_drain: "drain-1",
   b_id: "field-1",
-  b_drainage_type: "controlled" as const,
-  b_drainage_depth: 120,
-  b_drainage_spacing: 8,
-  b_drainage_envelope: "coconut" as const,
-  b_drainage_layout: null,
-  b_drainage_diameter: 60,
-  b_drainage_slope: null,
-  b_drainage_komo: true,
-  b_drainage_start: new Date("2020-05-01T00:00:00Z"),
-  b_drainage_end: null,
+  b_drain_type: "controlled" as const,
+  b_drain_depth: 120,
+  b_drain_spacing: 8,
+  b_drain_envelope: "coconut" as const,
+  b_drain_layout: null,
+  b_drain_diameter: 60,
+  b_drain_slope: null,
+  b_drain_komo: true,
+  b_drain_start: new Date("2020-05-01T00:00:00Z"),
+  b_drain_end: null,
   levels: [level],
   flushings: [flushing],
   created: new Date(),
@@ -93,13 +93,13 @@ describe("GET /fields/:b_id/drainages", () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.data[0]).toMatchObject({
-      b_id_drainage: "drain-1",
-      b_drainage_type: "controlled",
-      b_drainage_start: "2020-05-01",
-      b_drainage_end: null,
-      b_drainage_komo: true,
-      levels: [{ b_id_drainage_level: "level-1", b_drainage_level_date: "2025-04-01" }],
-      flushings: [{ b_drainage_flushing_date: "2024-03-01" }],
+      b_id_drain: "drain-1",
+      b_drain_type: "controlled",
+      b_drain_start: "2020-05-01",
+      b_drain_end: null,
+      b_drain_komo: true,
+      levels: [{ b_id_drain_level: "level-1", b_drain_level_date: "2025-04-01" }],
+      flushings: [{ b_drain_flushing_date: "2024-03-01" }],
     })
     expect(getDrainages.mock.calls[0][3]).toEqual({
       start: new Date("2025-01-01"),
@@ -128,7 +128,7 @@ describe("GET /farms/:b_id_farm/drainages", () => {
     const app = makeApp({
       getDrainagesForFarm: vi.fn().mockResolvedValue(
         new Map([
-          ["field-2", [{ ...drainage, b_id: "field-2", b_id_drainage: "drain-2" }]],
+          ["field-2", [{ ...drainage, b_id: "field-2", b_id_drain: "drain-2" }]],
           ["field-1", [drainage]],
         ]),
       ),
@@ -150,19 +150,19 @@ describe("POST /fields/:b_id/drainages", () => {
       method: "POST",
       headers: jsonHeaders,
       body: JSON.stringify({
-        b_drainage_type: "controlled",
-        b_drainage_depth: 120,
-        b_drainage_komo: null,
-        b_drainage_start: "2020-05-01",
+        b_drain_type: "controlled",
+        b_drain_depth: 120,
+        b_drain_komo: null,
+        b_drain_start: "2020-05-01",
       }),
     })
     expect(res.status).toBe(201)
     expect(res.headers.get("location")).toContain("/drainages/drain-1")
     expect(addDrainage).toHaveBeenCalledWith(mockFdm, "user-1", "field-1", "controlled", {
-      b_drainage_depth: 120,
-      b_drainage_komo: null,
-      b_drainage_start: new Date("2020-05-01"),
-      b_drainage_end: undefined,
+      b_drain_depth: 120,
+      b_drain_komo: null,
+      b_drain_start: new Date("2020-05-01"),
+      b_drain_end: undefined,
     })
   })
 
@@ -175,16 +175,16 @@ describe("POST /fields/:b_id/drainages", () => {
         countFieldsOfFarms: async () => ({}),
         addDrainage: vi.fn().mockResolvedValue("drain-1"),
         replaceDrainage: vi.fn().mockResolvedValue("drain-2"),
-        getDrainage: vi.fn().mockImplementation((_fdm, _principal, b_id_drainage: string) => ({
+        getDrainage: vi.fn().mockImplementation((_fdm, _principal, b_id_drain: string) => ({
           ...drainage,
-          b_id_drainage,
+          b_id_drain,
         })),
       },
     )
     const created = await app.request("http://localhost/api/fields/field-1/drainages", {
       method: "POST",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_type: "controlled" }),
+      body: JSON.stringify({ b_drain_type: "controlled" }),
     })
     expect(created.status).toBe(201)
     expect(created.headers.get("location")).toBe("http://localhost/api/drainages/drain-1")
@@ -192,7 +192,7 @@ describe("POST /fields/:b_id/drainages", () => {
     const replaced = await app.request("http://localhost/api/drainages/drain-1/replace", {
       method: "POST",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_type: "conventional", b_drainage_start: "2025-04-01" }),
+      body: JSON.stringify({ b_drain_type: "conventional", b_drain_start: "2025-04-01" }),
     })
     expect(replaced.status).toBe(201)
     expect(replaced.headers.get("location")).toBe("http://localhost/api/drainages/drain-2")
@@ -202,7 +202,7 @@ describe("POST /fields/:b_id/drainages", () => {
     const res = await makeApp().request("/fields/field-1/drainages", {
       method: "POST",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_type: "tile" }),
+      body: JSON.stringify({ b_drain_type: "tile" }),
     })
     expect(res.status).toBe(400)
   })
@@ -211,7 +211,7 @@ describe("POST /fields/:b_id/drainages", () => {
     const res = await makeApp().request("/fields/field-1/drainages", {
       method: "POST",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_type: "conventional", b_drainage_spacing: 0 }),
+      body: JSON.stringify({ b_drain_type: "conventional", b_drain_spacing: 0 }),
     })
     expect(res.status).toBe(400)
   })
@@ -220,7 +220,7 @@ describe("POST /fields/:b_id/drainages", () => {
     const res = await makeApp().request("/fields/field-1/drainages", {
       method: "POST",
       headers,
-      body: JSON.stringify({ b_drainage_type: "none" }),
+      body: JSON.stringify({ b_drain_type: "none" }),
     })
     expect(res.status).toBe(415)
   })
@@ -236,7 +236,7 @@ describe("POST /fields/:b_id/drainages", () => {
     const res = await app.request("/fields/field-1/drainages", {
       method: "POST",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_type: "none" }),
+      body: JSON.stringify({ b_drain_type: "none" }),
     })
     expect(res.status).toBe(422)
     expect(res.headers.get("content-type")).toContain("application/problem+json")
@@ -246,14 +246,14 @@ describe("POST /fields/:b_id/drainages", () => {
   })
 })
 
-describe("GET /drainages/:b_id_drainage", () => {
+describe("GET /drainages/:b_id_drain", () => {
   beforeEach(validKey)
 
   it("returns 200 with the drainage", async () => {
     const app = makeApp({ getDrainage: vi.fn().mockResolvedValue(drainage) })
     const res = await app.request("/drainages/drain-1", { headers })
     expect(res.status).toBe(200)
-    expect((await res.json()).b_id_drainage).toBe("drain-1")
+    expect((await res.json()).b_id_drain).toBe("drain-1")
   })
 
   it("returns 404 when the drainage does not exist", async () => {
@@ -268,7 +268,7 @@ describe("GET /drainages/:b_id_drainage", () => {
   })
 })
 
-describe("PATCH /drainages/:b_id_drainage", () => {
+describe("PATCH /drainages/:b_id_drain", () => {
   beforeEach(validKey)
 
   it("passes null to clear a value and leaves out what the body leaves out", async () => {
@@ -277,14 +277,14 @@ describe("PATCH /drainages/:b_id_drainage", () => {
     const res = await app.request("/drainages/drain-1", {
       method: "PATCH",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_end: "2025-12-31", b_drainage_envelope: null }),
+      body: JSON.stringify({ b_drain_end: "2025-12-31", b_drain_envelope: null }),
     })
     expect(res.status).toBe(200)
     expect(updateDrainage).toHaveBeenCalledWith(mockFdm, "user-1", "drain-1", {
-      b_drainage_envelope: null,
-      b_drainage_type: undefined,
-      b_drainage_start: undefined,
-      b_drainage_end: new Date("2025-12-31"),
+      b_drain_envelope: null,
+      b_drain_type: undefined,
+      b_drain_start: undefined,
+      b_drain_end: new Date("2025-12-31"),
     })
   })
 
@@ -298,29 +298,29 @@ describe("PATCH /drainages/:b_id_drainage", () => {
   })
 })
 
-describe("POST /drainages/:b_id_drainage/replace", () => {
+describe("POST /drainages/:b_id_drain/replace", () => {
   beforeEach(validKey)
 
   it("returns 201 with the new drainage", async () => {
     const replaceDrainage = vi.fn().mockResolvedValue("drain-2")
     const getDrainage = vi
       .fn()
-      .mockResolvedValue({ ...drainage, b_id_drainage: "drain-2", levels: [], flushings: [] })
+      .mockResolvedValue({ ...drainage, b_id_drain: "drain-2", levels: [], flushings: [] })
     const app = makeApp({ replaceDrainage, getDrainage })
     const res = await app.request("/drainages/drain-1/replace", {
       method: "POST",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_type: "conventional", b_drainage_start: "2026-03-01" }),
+      body: JSON.stringify({ b_drain_type: "conventional", b_drain_start: "2026-03-01" }),
     })
     expect(res.status).toBe(201)
-    expect((await res.json()).b_id_drainage).toBe("drain-2")
+    expect((await res.json()).b_id_drain).toBe("drain-2")
     expect(replaceDrainage).toHaveBeenCalledWith(
       mockFdm,
       "user-1",
       "drain-1",
       "conventional",
       new Date("2026-03-01"),
-      { b_drainage_end: undefined },
+      { b_drain_end: undefined },
     )
     expect(getDrainage).toHaveBeenCalledWith(mockFdm, "user-1", "drain-2")
   })
@@ -329,13 +329,13 @@ describe("POST /drainages/:b_id_drainage/replace", () => {
     const res = await makeApp().request("/drainages/drain-1/replace", {
       method: "POST",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_type: "conventional" }),
+      body: JSON.stringify({ b_drain_type: "conventional" }),
     })
     expect(res.status).toBe(400)
   })
 })
 
-describe("DELETE /drainages/:b_id_drainage", () => {
+describe("DELETE /drainages/:b_id_drain", () => {
   beforeEach(validKey)
 
   it("returns 204 on success", async () => {
@@ -362,10 +362,10 @@ describe("level settings", () => {
     expect(res.status).toBe(200)
     expect((await res.json()).data).toEqual([
       {
-        b_id_drainage_level: "level-1",
-        b_id_drainage: "drain-1",
-        b_drainage_level_date: "2025-04-01",
-        b_drainage_level: 30,
+        b_id_drain_level: "level-1",
+        b_id_drain: "drain-1",
+        b_drain_level_date: "2025-04-01",
+        b_drain_level: 30,
       },
     ])
   })
@@ -376,7 +376,7 @@ describe("level settings", () => {
     const res = await app.request("/drainages/drain-1/levels", {
       method: "POST",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_level_date: "2025-04-01", b_drainage_level: 30 }),
+      body: JSON.stringify({ b_drain_level_date: "2025-04-01", b_drain_level: 30 }),
     })
     expect(res.status).toBe(201)
     expect(addDrainageLevel).toHaveBeenCalledWith(
@@ -392,7 +392,7 @@ describe("level settings", () => {
     const res = await makeApp().request("/drainages/drain-1/levels", {
       method: "POST",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_level_date: "2025-04-01", b_drainage_level: -5 }),
+      body: JSON.stringify({ b_drain_level_date: "2025-04-01", b_drain_level: -5 }),
     })
     expect(res.status).toBe(400)
   })
@@ -401,19 +401,19 @@ describe("level settings", () => {
     const updateDrainageLevel = vi.fn().mockResolvedValue(undefined)
     const app = makeApp({
       updateDrainageLevel,
-      getDrainageLevel: vi.fn().mockResolvedValue({ ...level, b_drainage_level: 40 }),
+      getDrainageLevel: vi.fn().mockResolvedValue({ ...level, b_drain_level: 40 }),
       removeDrainageLevel: vi.fn().mockResolvedValue(undefined),
     })
     const patched = await app.request("/drainage-levels/level-1", {
       method: "PATCH",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_level: 40 }),
+      body: JSON.stringify({ b_drain_level: 40 }),
     })
     expect(patched.status).toBe(200)
-    expect((await patched.json()).b_drainage_level).toBe(40)
+    expect((await patched.json()).b_drain_level).toBe(40)
     expect(updateDrainageLevel).toHaveBeenCalledWith(mockFdm, "user-1", "level-1", {
-      b_drainage_level_date: undefined,
-      b_drainage_level: 40,
+      b_drain_level_date: undefined,
+      b_drain_level: 40,
     })
 
     const deleted = await app.request("/drainage-levels/level-1", { method: "DELETE", headers })
@@ -431,7 +431,7 @@ describe("level settings", () => {
     const res = await app.request("/drainage-levels/missing", {
       method: "PATCH",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_level: 40 }),
+      body: JSON.stringify({ b_drain_level: 40 }),
     })
     expect(res.status).toBe(404)
   })
@@ -452,12 +452,12 @@ describe("flushings", () => {
     })
 
     const listed = await app.request("/drainages/drain-1/flushings", { headers })
-    expect((await listed.json()).data[0].b_drainage_flushing_date).toBe("2024-03-01")
+    expect((await listed.json()).data[0].b_drain_flushing_date).toBe("2024-03-01")
 
     const created = await app.request("/drainages/drain-1/flushings", {
       method: "POST",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_flushing_date: "2024-03-01" }),
+      body: JSON.stringify({ b_drain_flushing_date: "2024-03-01" }),
     })
     expect(created.status).toBe(201)
     expect(addDrainageFlushing).toHaveBeenCalledWith(
@@ -470,11 +470,11 @@ describe("flushings", () => {
     const patched = await app.request("/drainage-flushings/flush-1", {
       method: "PATCH",
       headers: jsonHeaders,
-      body: JSON.stringify({ b_drainage_flushing_date: "2024-03-02" }),
+      body: JSON.stringify({ b_drain_flushing_date: "2024-03-02" }),
     })
     expect(patched.status).toBe(200)
     expect(updateDrainageFlushing).toHaveBeenCalledWith(mockFdm, "user-1", "flush-1", {
-      b_drainage_flushing_date: new Date("2024-03-02"),
+      b_drain_flushing_date: new Date("2024-03-02"),
     })
 
     const deleted = await app.request("/drainage-flushings/flush-1", {

@@ -311,7 +311,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
         // The newest drainage in the period
         drainage: optionLabel(
           drainageOptions.types,
-          drainagesForFarm.get(field.b_id)?.[0]?.b_drainage_type ?? null,
+          drainagesForFarm.get(field.b_id)?.[0]?.b_drain_type ?? null,
         ),
         has_write_permission: farmWritePermission,
         bcs,

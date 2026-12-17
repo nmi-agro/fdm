@@ -41,15 +41,15 @@ describe("periodForUnknownStart", () => {
 
   it("keeps an unknown start for the first drainage of a field", () => {
     expect(periodForUnknownStart([], 2026, "conventional")).toEqual({
-      b_drainage_start: null,
-      b_drainage_end: null,
+      b_drain_start: null,
+      b_drain_end: null,
     })
   })
 
   it("needs the start date after an earlier drainage", () => {
     expect(
       periodForUnknownStart(
-        [{ b_drainage_start: null, b_drainage_end: day(2022, 6, 30) }],
+        [{ b_drain_start: null, b_drain_end: day(2022, 6, 30) }],
         2026,
         "conventional",
       ),
@@ -60,24 +60,24 @@ describe("periodForUnknownStart", () => {
     expect(
       periodForUnknownStart(
         [
-          { b_drainage_start: null, b_drainage_end: day(2015, 6, 30) },
+          { b_drain_start: null, b_drain_end: day(2015, 6, 30) },
           // As fdm-core returns an end on 1 January: the end of 31 December
           {
-            b_drainage_start: day(2015, 7, 1),
-            b_drainage_end: new Date(2022, 11, 31, 23, 59, 59, 999),
+            b_drain_start: day(2015, 7, 1),
+            b_drain_end: new Date(2022, 11, 31, 23, 59, 59, 999),
           },
         ],
         2026,
         "none",
       ),
-    ).toEqual({ b_drainage_start: day(2023, 1, 1), b_drainage_end: null })
+    ).toEqual({ b_drain_start: day(2023, 1, 1), b_drain_end: null })
   })
 
   it("counts an earlier drainage that ended during the year", () => {
-    const ended = [{ b_drainage_start: day(2020, 1, 1), b_drainage_end: day(2026, 6, 30) }]
+    const ended = [{ b_drain_start: day(2020, 1, 1), b_drain_end: day(2026, 6, 30) }]
     expect(periodForUnknownStart(ended, 2026, "none")).toEqual({
-      b_drainage_start: day(2026, 7, 1),
-      b_drainage_end: null,
+      b_drain_start: day(2026, 7, 1),
+      b_drain_end: null,
     })
     expect(periodForUnknownStart(ended, 2026, "conventional")).toBeNull()
   })
@@ -85,13 +85,13 @@ describe("periodForUnknownStart", () => {
   it("finds no room when an earlier drainage lasts until the end of the year", () => {
     // As fdm-core returns an end on 1 January: the end of 31 December
     const untilYearEnd = {
-      b_drainage_start: day(2020, 1, 1),
-      b_drainage_end: new Date(2026, 11, 31, 23, 59, 59, 999),
+      b_drain_start: day(2020, 1, 1),
+      b_drain_end: new Date(2026, 11, 31, 23, 59, 59, 999),
     }
     expect(periodForUnknownStart([untilYearEnd], 2026, "none")).toBe("occupied")
     expect(
       periodForUnknownStart(
-        [untilYearEnd, { b_drainage_start: day(2027, 1, 1), b_drainage_end: null }],
+        [untilYearEnd, { b_drain_start: day(2027, 1, 1), b_drain_end: null }],
         2026,
         "none",
       ),
@@ -102,20 +102,20 @@ describe("periodForUnknownStart", () => {
   it("ends the day before a later drainage starts", () => {
     expect(
       periodForUnknownStart(
-        [{ b_drainage_start: day(2027, 4, 1), b_drainage_end: null }],
+        [{ b_drain_start: day(2027, 4, 1), b_drain_end: null }],
         2026,
         "conventional",
       ),
-    ).toEqual({ b_drainage_start: null, b_drainage_end: day(2027, 3, 31) })
+    ).toEqual({ b_drain_start: null, b_drain_end: day(2027, 3, 31) })
   })
 
   it("leaves a drainage present in the year to the overlap check", () => {
     expect(
       periodForUnknownStart(
-        [{ b_drainage_start: day(2020, 1, 1), b_drainage_end: null }],
+        [{ b_drain_start: day(2020, 1, 1), b_drain_end: null }],
         2026,
         "conventional",
       ),
-    ).toEqual({ b_drainage_start: null, b_drainage_end: null })
+    ).toEqual({ b_drain_start: null, b_drain_end: null })
   })
 })

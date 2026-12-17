@@ -29,13 +29,13 @@ export const SOIL_TYPES: readonly CodeOption[] = fdmSchema.soilTypesOptions
 /** Groundwater classes (`b_gwl_class`, Dutch "grondwatertrap"). */
 export const GROUNDWATER_CLASSES: readonly CodeOption[] = fdmSchema.gwlClassesOptions
 
-/** Types of field drainage (`b_drainage_type`); `none` records that the field has no drainage. */
+/** Types of field drainage (`b_drain_type`); `none` records that the field has no drainage. */
 export const DRAINAGE_TYPES: readonly CodeOption[] = fdmSchema.drainageTypeOptions
 
-/** Envelopes around the drain pipes (`b_drainage_envelope`). */
+/** Envelopes around the drain pipes (`b_drain_envelope`). */
 export const DRAINAGE_ENVELOPES: readonly CodeOption[] = fdmSchema.drainageEnvelopeOptions
 
-/** Layouts of a drainage system (`b_drainage_layout`). */
+/** Layouts of a drainage system (`b_drain_layout`). */
 export const DRAINAGE_LAYOUTS: readonly CodeOption[] = fdmSchema.drainageLayoutOptions
 
 /** Laboratories and datasets that produce soil analyses (`a_source`). */

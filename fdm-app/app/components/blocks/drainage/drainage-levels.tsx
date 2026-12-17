@@ -55,14 +55,13 @@ export function getLevelsOfYear(
 ): { atStart: DrainageLevel | null; inYear: DrainageLevel[] } {
   const { start, end } = yearBounds(year)
   const sorted = [...levels].sort(
-    (a, b) =>
-      new Date(a.b_drainage_level_date).getTime() - new Date(b.b_drainage_level_date).getTime(),
+    (a, b) => new Date(a.b_drain_level_date).getTime() - new Date(b.b_drain_level_date).getTime(),
   )
-  const before = sorted.filter((level) => new Date(level.b_drainage_level_date) < start)
+  const before = sorted.filter((level) => new Date(level.b_drain_level_date) < start)
   return {
     atStart: before.at(-1) ?? null,
     inYear: sorted.filter((level) => {
-      const date = new Date(level.b_drainage_level_date)
+      const date = new Date(level.b_drain_level_date)
       return date >= start && date <= end
     }),
   }
@@ -130,20 +129,20 @@ export function DrainageLevels({
                     <TableCell>
                       <span>1 januari {year}</span>{" "}
                       <span className="text-xs">
-                        (ingesteld op {formatDrainageDate(atStart.b_drainage_level_date)})
+                        (ingesteld op {formatDrainageDate(atStart.b_drain_level_date)})
                       </span>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatDrainageNumber(atStart.b_drainage_level)}
+                      {formatDrainageNumber(atStart.b_drain_level)}
                     </TableCell>
                     {canWrite && <TableCell />}
                   </TableRow>
                 )}
                 {inYear.map((level) => (
-                  <TableRow key={level.b_id_drainage_level}>
-                    <TableCell>{formatDrainageDate(level.b_drainage_level_date)}</TableCell>
+                  <TableRow key={level.b_id_drain_level}>
+                    <TableCell>{formatDrainageDate(level.b_drain_level_date)}</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatDrainageNumber(level.b_drainage_level)}
+                      {formatDrainageNumber(level.b_drain_level)}
                     </TableCell>
                     {canWrite && (
                       <TableCell className="text-right">
@@ -153,15 +152,15 @@ export function DrainageLevels({
                             size="icon"
                             className={ROW_ICON_BUTTON}
                             title="Bewerken"
-                            aria-label={`Peil van ${formatDrainageDate(level.b_drainage_level_date)} bewerken`}
+                            aria-label={`Peil van ${formatDrainageDate(level.b_drain_level_date)} bewerken`}
                             onClick={() => setEditing(level)}
                           >
                             <Pencil className="h-4 w-4" aria-hidden />
                           </Button>
                           <ConfirmDelete
                             intent="level-delete"
-                            hidden={{ b_id_drainage_level: level.b_id_drainage_level }}
-                            label={`Peil van ${formatDrainageDate(level.b_drainage_level_date)} verwijderen`}
+                            hidden={{ b_id_drain_level: level.b_id_drain_level }}
+                            label={`Peil van ${formatDrainageDate(level.b_drain_level_date)} verwijderen`}
                             title="Peil verwijderen?"
                             description="Het peil wordt definitief verwijderd. Tot het volgende peil geldt dan het vorige."
                           />
@@ -182,22 +181,22 @@ export function DrainageLevels({
         title={editing === "new" ? "Peil instellen" : "Peil bewerken"}
         description={
           editing === "new" && latest
-            ? `Huidig peil: ${formatDrainageNumber(latest.b_drainage_level)} cm-mv, sinds ${formatDrainageDate(latest.b_drainage_level_date)}.`
+            ? `Huidig peil: ${formatDrainageNumber(latest.b_drain_level)} cm-mv, sinds ${formatDrainageDate(latest.b_drain_level_date)}.`
             : undefined
         }
         intent={editing === "new" ? "level-add" : "level-update"}
         hidden={
           editing && editing !== "new"
-            ? { b_id_drainage_level: editing.b_id_drainage_level }
-            : { b_id_drainage: drainage.b_id_drainage }
+            ? { b_id_drain_level: editing.b_id_drain_level }
+            : { b_id_drain: drainage.b_id_drain }
         }
       >
         <LevelFields
           level={editing && editing !== "new" ? editing : null}
           defaultDate={defaultDate}
-          depth={drainage.b_drainage_depth}
-          min={toDateValue(drainage.b_drainage_start) || undefined}
-          max={toDateValue(drainage.b_drainage_end) || undefined}
+          depth={drainage.b_drain_depth}
+          min={toDateValue(drainage.b_drain_start) || undefined}
+          max={toDateValue(drainage.b_drain_end) || undefined}
         />
       </FetcherDialog>
     </Card>
@@ -218,12 +217,12 @@ function LevelFields({
   min?: string
   max?: string
 }) {
-  const [date, setDate] = useState(level ? toDateValue(level.b_drainage_level_date) : defaultDate)
+  const [date, setDate] = useState(level ? toDateValue(level.b_drain_level_date) : defaultDate)
   return (
     <>
-      <input type="hidden" name="b_drainage_level_date" value={date} />
+      <input type="hidden" name="b_drain_level_date" value={date} />
       <DateField
-        name="b_drainage_level_date_picker"
+        name="b_drain_level_date_picker"
         label="Vanaf"
         value={date}
         onChange={setDate}
@@ -232,22 +231,22 @@ function LevelFields({
         required
       />
       <Field>
-        <FieldLabel htmlFor="b_drainage_level">
+        <FieldLabel htmlFor="b_drain_level">
           Peil <span className="text-muted-foreground font-normal">(cm-mv)</span>
         </FieldLabel>
         <Input
-          id="b_drainage_level"
-          name="b_drainage_level"
+          id="b_drain_level"
+          name="b_drain_level"
           type="number"
           inputMode="decimal"
           min="0"
           max={depth ?? undefined}
           step="any"
           required
-          aria-describedby="b_drainage_level-description"
-          defaultValue={level ? String(level.b_drainage_level) : ""}
+          aria-describedby="b_drain_level-description"
+          defaultValue={level ? String(level.b_drain_level) : ""}
         />
-        <FieldDescription id="b_drainage_level-description">
+        <FieldDescription id="b_drain_level-description">
           {depth === null
             ? "0 is maaiveld. Hoe groter het getal, hoe lager het peil."
             : `0 is maaiveld; de drains liggen op ${formatDrainageNumber(depth)} cm-mv.`}
@@ -270,14 +269,14 @@ function LevelChart({
 }) {
   const { start, end } = yearBounds(year)
   const drainageEnd =
-    drainage.b_drainage_end && new Date(drainage.b_drainage_end) < end
-      ? new Date(drainage.b_drainage_end)
+    drainage.b_drain_end && new Date(drainage.b_drain_end) < end
+      ? new Date(drainage.b_drain_end)
       : end
   const points = [
-    ...(atStart ? [{ time: start.getTime(), level: atStart.b_drainage_level }] : []),
+    ...(atStart ? [{ time: start.getTime(), level: atStart.b_drain_level }] : []),
     ...inYear.map((level) => ({
-      time: new Date(level.b_drainage_level_date).getTime(),
-      level: level.b_drainage_level,
+      time: new Date(level.b_drain_level_date).getTime(),
+      level: level.b_drain_level,
     })),
   ]
   const first = points[0]
@@ -285,12 +284,12 @@ function LevelChart({
   if (last) points.push({ time: drainageEnd.getTime(), level: last.level })
   // From the start of the year, or of a drainage laid during the year, to the first known level
   const drainageStart =
-    drainage.b_drainage_start && new Date(drainage.b_drainage_start) > start
-      ? new Date(drainage.b_drainage_start)
+    drainage.b_drain_start && new Date(drainage.b_drain_start) > start
+      ? new Date(drainage.b_drain_start)
       : start
   const unknownUntil = first && first.time > drainageStart.getTime() ? first.time : null
 
-  const depth = drainage.b_drainage_depth
+  const depth = drainage.b_drain_depth
   const maxValue = Math.max(depth ?? 0, ...points.map((point) => point.level))
   // Room below the deepest value, so the drain depth label fits under its line
   const axisMax = Math.max(20, Math.ceil((maxValue + 10) / 20) * 20)

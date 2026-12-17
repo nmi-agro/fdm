@@ -96,8 +96,8 @@ function isPresentInYear(drainage: Drainage, year: number): boolean {
   const start = new Date(year, 0, 1)
   const end = new Date(year + 1, 0, 1)
   return (
-    (!drainage.b_drainage_start || new Date(drainage.b_drainage_start) < end) &&
-    (!drainage.b_drainage_end || new Date(drainage.b_drainage_end) >= start)
+    (!drainage.b_drain_start || new Date(drainage.b_drain_start) < end) &&
+    (!drainage.b_drain_end || new Date(drainage.b_drain_end) >= start)
   )
 }
 
@@ -146,8 +146,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const earlier = drainages.filter(
       (drainage) =>
         drainage !== current &&
-        drainage.b_drainage_end !== null &&
-        new Date(drainage.b_drainage_end) < new Date(year + 1, 0, 1),
+        drainage.b_drain_end !== null &&
+        new Date(drainage.b_drain_end) < new Date(year + 1, 0, 1),
     )
 
     const options = getDrainageOptions()
@@ -161,7 +161,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         return {
           b_id: other.b_id,
           b_name: other.b_name ?? "Naamloos perceel",
-          drainage: present ? optionLabel(options.types, present.b_drainage_type) : null,
+          drainage: present ? optionLabel(options.types, present.b_drain_type) : null,
         }
       })
       .sort((a, b) => a.b_name.localeCompare(b.b_name, "nl"))
@@ -222,10 +222,10 @@ export default function FieldDrainagePage() {
   } = loaderData
   const levelControl =
     current !== null &&
-    options.types.some((option) => option.value === current.b_drainage_type && option.levelControl)
-  const drained = current !== null && current.b_drainage_type !== "none"
+    options.types.some((option) => option.value === current.b_drain_type && option.levelControl)
+  const drained = current !== null && current.b_drain_type !== "none"
   // A new drainage can follow one that ended during the year
-  const canAddAfterCurrent = canWrite && current?.b_drainage_end
+  const canAddAfterCurrent = canWrite && current?.b_drain_end
 
   return (
     <div className="space-y-6">
@@ -384,7 +384,7 @@ function EarlierDrainages({
       </CollapsibleTrigger>
       <CollapsibleContent className="space-y-4">
         {drainages.map((drainage) => (
-          <div key={drainage.b_id_drainage} className="space-y-4">
+          <div key={drainage.b_id_drain} className="space-y-4">
             <DrainageCard
               drainage={drainage}
               options={options}
@@ -396,7 +396,7 @@ function EarlierDrainages({
             {/* Its level settings and flushings stay correctable, for example after a replacement in
                 the same year */}
             {options.types.some(
-              (option) => option.value === drainage.b_drainage_type && option.levelControl,
+              (option) => option.value === drainage.b_drain_type && option.levelControl,
             ) &&
               drainage.levels.length > 0 && (
                 <DrainageLevels
@@ -452,25 +452,25 @@ const drainageType = z.enum(codes(fdmSchema.drainageTypeOptions), {
 
 /** The properties of a drainage as the form sends them; a hidden or empty field is unknown. */
 const PropertiesSchema = z.object({
-  b_drainage_depth: optionalPositive,
-  b_drainage_spacing: optionalPositive,
-  b_drainage_envelope: z.preprocess(
+  b_drain_depth: optionalPositive,
+  b_drain_spacing: optionalPositive,
+  b_drain_envelope: z.preprocess(
     emptyToNull,
     z.enum(codes(fdmSchema.drainageEnvelopeOptions)).nullable(),
   ),
-  b_drainage_layout: z.preprocess(
+  b_drain_layout: z.preprocess(
     emptyToNull,
     z.enum(codes(fdmSchema.drainageLayoutOptions)).nullable(),
   ),
-  b_drainage_diameter: optionalPositive,
-  b_drainage_slope: optionalPositive,
-  b_drainage_komo: z.preprocess(emptyToNull, z.boolean().nullable()),
+  b_drain_diameter: optionalPositive,
+  b_drain_slope: optionalPositive,
+  b_drain_komo: z.preprocess(emptyToNull, z.boolean().nullable()),
 })
 type DrainagePropertyValues = z.infer<typeof PropertiesSchema>
 
 const DrainageFormSchema = PropertiesSchema.extend({
-  b_drainage_type: drainageType,
-  b_drainage_start: optionalDate,
+  b_drain_type: drainageType,
+  b_drain_start: optionalDate,
 })
 
 function toDate(value: string): Date
@@ -486,13 +486,13 @@ function propertiesFor(
 ): DrainagePropertyValues {
   if (type !== "none") return values
   return {
-    b_drainage_depth: null,
-    b_drainage_spacing: null,
-    b_drainage_envelope: null,
-    b_drainage_layout: null,
-    b_drainage_diameter: null,
-    b_drainage_slope: null,
-    b_drainage_komo: null,
+    b_drain_depth: null,
+    b_drain_spacing: null,
+    b_drain_envelope: null,
+    b_drain_layout: null,
+    b_drain_diameter: null,
+    b_drain_slope: null,
+    b_drain_komo: null,
   }
 }
 
@@ -509,8 +509,8 @@ async function periodFor(
   type: fdmSchema.DrainageType,
   start: string | null,
   year: number,
-): Promise<{ b_drainage_start: Date | null; b_drainage_end?: Date | null }> {
-  if (start !== null) return { b_drainage_start: toDate(start) }
+): Promise<{ b_drain_start: Date | null; b_drain_end?: Date | null }> {
+  if (start !== null) return { b_drain_start: toDate(start) }
   const period = periodForUnknownStart(await getDrainages(tx, principal_id, b_id), year, type)
   if (period === "occupied") {
     // The same refusal as fdm-core gives for an overlap, so a bulk add skips the field
@@ -602,23 +602,16 @@ export async function action({ request, params }: ActionFunctionArgs) {
     switch (intent) {
       case "add": {
         const values = await parse(DrainageFormSchema)
-        const { b_drainage_type, b_drainage_start, ...properties } = values
+        const { b_drain_type, b_drain_start, ...properties } = values
         // Sent from the fields list: the selected fields, of which this is just the first
         const selection = formText(formData, "scope") === "selection"
         const { ownSaved, added, skipped, needsDate } = await saveForFields(
           b_id,
           await otherFieldIds(),
           async (tx, field) =>
-            addDrainage(tx, principal_id, field, b_drainage_type, {
-              ...propertiesFor(b_drainage_type, properties),
-              ...(await periodFor(
-                tx,
-                principal_id,
-                field,
-                b_drainage_type,
-                b_drainage_start,
-                year,
-              )),
+            addDrainage(tx, principal_id, field, b_drain_type, {
+              ...propertiesFor(b_drain_type, properties),
+              ...(await periodFor(tx, principal_id, field, b_drain_type, b_drain_start, year)),
             }),
           selection,
         )
@@ -646,7 +639,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         return dataWithSuccess(
           { submission },
           {
-            message: hasLevelControl(b_drainage_type) ? `${saved} Stel nu het peil in.` : saved,
+            message: hasLevelControl(b_drain_type) ? `${saved} Stel nu het peil in.` : saved,
           },
         )
       }
@@ -661,110 +654,110 @@ export async function action({ request, params }: ActionFunctionArgs) {
         return dataWithSuccess({ submission }, { message: "Vastgelegd: geen drainage." })
       }
       case "update": {
-        const values = await parse(DrainageFormSchema.extend({ b_id_drainage: z.string().min(1) }))
-        const { b_id_drainage, b_drainage_type, b_drainage_start, ...properties } = values
-        await updateDrainage(fdm, principal_id, b_id_drainage, {
-          ...propertiesFor(b_drainage_type, properties),
-          b_drainage_type,
-          b_drainage_start: toDate(b_drainage_start),
+        const values = await parse(DrainageFormSchema.extend({ b_id_drain: z.string().min(1) }))
+        const { b_id_drain, b_drain_type, b_drain_start, ...properties } = values
+        await updateDrainage(fdm, principal_id, b_id_drain, {
+          ...propertiesFor(b_drain_type, properties),
+          b_drain_type,
+          b_drain_start: toDate(b_drain_start),
         })
         return dataWithSuccess({ submission }, { message: "Drainage is bijgewerkt." })
       }
       case "replace": {
         const values = await parse(
           DrainageFormSchema.extend({
-            b_id_drainage: z.string().min(1),
-            b_drainage_start: dateSchema,
+            b_id_drain: z.string().min(1),
+            b_drain_start: dateSchema,
           }),
         )
-        const { b_id_drainage, b_drainage_type, b_drainage_start, ...properties } = values
+        const { b_id_drain, b_drain_type, b_drain_start, ...properties } = values
         await replaceDrainage(
           fdm,
           principal_id,
-          b_id_drainage,
-          b_drainage_type,
-          toDate(b_drainage_start),
-          propertiesFor(b_drainage_type, properties),
+          b_id_drain,
+          b_drain_type,
+          toDate(b_drain_start),
+          propertiesFor(b_drain_type, properties),
         )
         return dataWithSuccess({ submission }, { message: "Drainage is vervangen." })
       }
       case "end": {
         const values = await parse(
-          z.object({ b_id_drainage: z.string().min(1), b_drainage_end: dateSchema }),
+          z.object({ b_id_drain: z.string().min(1), b_drain_end: dateSchema }),
         )
-        await updateDrainage(fdm, principal_id, values.b_id_drainage, {
-          b_drainage_end: toDate(values.b_drainage_end),
+        await updateDrainage(fdm, principal_id, values.b_id_drain, {
+          b_drain_end: toDate(values.b_drain_end),
         })
         return dataWithSuccess({ submission }, { message: "Drainage is buiten gebruik gesteld." })
       }
       case "reopen": {
-        const values = await parse(z.object({ b_id_drainage: z.string().min(1) }))
-        await updateDrainage(fdm, principal_id, values.b_id_drainage, { b_drainage_end: null })
+        const values = await parse(z.object({ b_id_drain: z.string().min(1) }))
+        await updateDrainage(fdm, principal_id, values.b_id_drain, { b_drain_end: null })
         return dataWithSuccess({ submission }, { message: "Drainage is weer in gebruik." })
       }
       case "delete": {
-        const values = await parse(z.object({ b_id_drainage: z.string().min(1) }))
-        await removeDrainage(fdm, principal_id, values.b_id_drainage)
+        const values = await parse(z.object({ b_id_drain: z.string().min(1) }))
+        await removeDrainage(fdm, principal_id, values.b_id_drain)
         return dataWithSuccess({ submission }, { message: "Drainage is verwijderd." })
       }
       case "level-add":
       case "level-update": {
         const LevelSchema = z.object({
-          b_drainage_level_date: dateSchema,
-          b_drainage_level: z.coerce
+          b_drain_level_date: dateSchema,
+          b_drain_level: z.coerce
             .number<string | number>()
             .min(0, "Het peil kan niet boven maaiveld liggen."),
         })
         if (intent === "level-add") {
-          const values = await parse(LevelSchema.extend({ b_id_drainage: z.string().min(1) }))
+          const values = await parse(LevelSchema.extend({ b_id_drain: z.string().min(1) }))
           await addDrainageLevel(
             fdm,
             principal_id,
-            values.b_id_drainage,
-            toDate(values.b_drainage_level_date),
-            values.b_drainage_level,
+            values.b_id_drain,
+            toDate(values.b_drain_level_date),
+            values.b_drain_level,
           )
           return dataWithSuccess({ submission }, { message: "Peil is ingesteld." })
         }
-        const values = await parse(LevelSchema.extend({ b_id_drainage_level: z.string().min(1) }))
-        await updateDrainageLevel(fdm, principal_id, values.b_id_drainage_level, {
-          b_drainage_level_date: toDate(values.b_drainage_level_date),
-          b_drainage_level: values.b_drainage_level,
+        const values = await parse(LevelSchema.extend({ b_id_drain_level: z.string().min(1) }))
+        await updateDrainageLevel(fdm, principal_id, values.b_id_drain_level, {
+          b_drain_level_date: toDate(values.b_drain_level_date),
+          b_drain_level: values.b_drain_level,
         })
         return dataWithSuccess({ submission }, { message: "Peil is bijgewerkt." })
       }
       case "level-delete": {
-        const values = await parse(z.object({ b_id_drainage_level: z.string().min(1) }))
-        await removeDrainageLevel(fdm, principal_id, values.b_id_drainage_level)
+        const values = await parse(z.object({ b_id_drain_level: z.string().min(1) }))
+        await removeDrainageLevel(fdm, principal_id, values.b_id_drain_level)
         return dataWithSuccess({ submission }, { message: "Peil is verwijderd." })
       }
       case "flushing-add": {
         const values = await parse(
-          z.object({ b_id_drainage: z.string().min(1), b_drainage_flushing_date: dateSchema }),
+          z.object({ b_id_drain: z.string().min(1), b_drain_flushing_date: dateSchema }),
         )
         await addDrainageFlushing(
           fdm,
           principal_id,
-          values.b_id_drainage,
-          toDate(values.b_drainage_flushing_date),
+          values.b_id_drain,
+          toDate(values.b_drain_flushing_date),
         )
         return dataWithSuccess({ submission }, { message: "Doorspuiten is vastgelegd." })
       }
       case "flushing-update": {
         const values = await parse(
           z.object({
-            b_id_drainage_flushing: z.string().min(1),
-            b_drainage_flushing_date: dateSchema,
+            b_id_drain_flushing: z.string().min(1),
+            b_drain_flushing_date: dateSchema,
           }),
         )
-        await updateDrainageFlushing(fdm, principal_id, values.b_id_drainage_flushing, {
-          b_drainage_flushing_date: toDate(values.b_drainage_flushing_date),
+        await updateDrainageFlushing(fdm, principal_id, values.b_id_drain_flushing, {
+          b_drain_flushing_date: toDate(values.b_drain_flushing_date),
         })
         return dataWithSuccess({ submission }, { message: "Doorspuiten is bijgewerkt." })
       }
       case "flushing-delete": {
-        const values = await parse(z.object({ b_id_drainage_flushing: z.string().min(1) }))
-        await removeDrainageFlushing(fdm, principal_id, values.b_id_drainage_flushing)
+        const values = await parse(z.object({ b_id_drain_flushing: z.string().min(1) }))
+        await removeDrainageFlushing(fdm, principal_id, values.b_id_drain_flushing)
         return dataWithSuccess({ submission }, { message: "Doorspuiten is verwijderd." })
       }
       case "subpolder-add":
