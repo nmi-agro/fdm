@@ -40,7 +40,7 @@ import {
   grazingFrame,
   selectGrazingInputForField,
 } from "../shared/grazing/input"
-import { collectPerFarmOnFailure } from "../shared/per-farm"
+import { tryCollectPerFarm } from "../shared/per-farm"
 import { calculateAllFieldsNitrogenSupplyByDeposition } from "./supply/deposition"
 
 type FieldInputWithoutDeposition = Omit<FieldInput, "depositionSupply">
@@ -248,7 +248,7 @@ async function addDepositionSupply(
  * @param timeframe - The timeframe for which to collect the data.
  * @returns A promise that resolves with an array of `NitrogenBalanceInput` objects with b_id_farm containing all the necessary data.
  *   A farm whose input cannot be collected is logged and left out.
- * @throws {Error} - When the principal may not read one of the farms, or no farm can be collected.
+ * @throws {Error} - When the principal may not read one of the farms.
  *
  * @alpha
  */
@@ -260,7 +260,7 @@ export async function collectInputForNitrogenBalanceForFarms(
 ): Promise<(NitrogenBalanceInput & { b_id_farm: string })[]> {
   try {
     // A farm that cannot be collected is logged and left out, and does not stop the others
-    return await collectPerFarmOnFailure(
+    return await tryCollectPerFarm(
       [...new Set(farmIds)],
       (ids) => collectNitrogenInputOfFarms(fdm, principal_id, ids, timeframe),
       (error, b_id_farm) =>

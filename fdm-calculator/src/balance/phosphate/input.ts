@@ -42,7 +42,7 @@ import {
   type GrazingInputOptions,
   selectGrazingInputForField,
 } from "../shared/grazing/input"
-import { collectPerFarmOnFailure } from "../shared/per-farm"
+import { tryCollectPerFarm } from "../shared/per-farm"
 import { PHOSPHATE_HISTORY_YEARS } from "./long-term"
 
 /** Maximum number of simultaneous requests to the NMI API for the soil estimates. */
@@ -454,7 +454,7 @@ export async function collectInputForPhosphateBalance(
  *   `nmiApiKey`: adds the NMI soil estimates and crop history.
  * @returns The input per farm, with its `b_id_farm`. A farm whose input cannot be collected is
  *   logged and left out.
- * @throws When the principal may not read one of the farms, or no farm can be collected.
+ * @throws When the principal may not read one of the farms.
  * @alpha
  */
 export async function collectInputForPhosphateBalanceForFarms(
@@ -465,7 +465,7 @@ export async function collectInputForPhosphateBalanceForFarms(
   options: PhosphateInputOptions = {},
 ): Promise<(PhosphateBalanceInput & { b_id_farm: string })[]> {
   // A farm that cannot be collected is logged and left out, and does not stop the others
-  return collectPerFarmOnFailure(
+  return tryCollectPerFarm(
     [...new Set(farmIds)],
     (ids) => collectPhosphateInputOfFarms(fdm, principal_id, ids, timeframe, options),
     (error, b_id_farm) =>

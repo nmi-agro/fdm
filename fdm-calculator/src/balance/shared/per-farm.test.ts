@@ -1,17 +1,17 @@
 import { describe, expect, it, vi } from "vitest"
-import { collectPerFarmOnFailure, isPermissionDenied } from "./per-farm"
+import { isPermissionDenied, tryCollectPerFarm } from "./per-farm"
 
 const denied = () =>
   new Error("Exception for getFieldsForFarms", {
     cause: new Error("Principal does not have permission to perform this action"),
   })
 
-describe("collectPerFarmOnFailure", () => {
+describe("tryCollectPerFarm", () => {
   it("collects all farms in one batch when it succeeds", async () => {
     const collect = vi.fn(async (ids: string[]) => ids.map((id) => ({ id })))
     const onFarmError = vi.fn()
 
-    const result = await collectPerFarmOnFailure(["a", "b"], collect, onFarmError)
+    const result = await tryCollectPerFarm(["a", "b"], collect, onFarmError)
 
     expect(result).toEqual([{ id: "a" }, { id: "b" }])
     expect(collect).toHaveBeenCalledTimes(1)
@@ -25,7 +25,7 @@ describe("collectPerFarmOnFailure", () => {
     })
     const onFarmError = vi.fn()
 
-    const result = await collectPerFarmOnFailure(["a", "b", "c"], collect, onFarmError)
+    const result = await tryCollectPerFarm(["a", "b", "c"], collect, onFarmError)
 
     expect(result).toEqual([{ id: "a" }, { id: "c" }])
     expect(collect).toHaveBeenCalledTimes(4)
@@ -33,24 +33,44 @@ describe("collectPerFarmOnFailure", () => {
     expect(onFarmError).toHaveBeenCalledWith(expect.any(Error), "b")
   })
 
-  it("throws the batch error when every farm fails", async () => {
-    const batchError = new Error("Database unavailable")
+  it("reports every farm and returns an empty list when every farm fails", async () => {
     const collect = vi.fn(async () => {
-      throw batchError
+      throw new Error("Database unavailable")
     })
+    const onFarmError = vi.fn()
 
-    await expect(collectPerFarmOnFailure(["a", "b"], collect, vi.fn())).rejects.toBe(batchError)
+    const result = await tryCollectPerFarm(["a", "b"], collect, onFarmError)
+
+    expect(result).toEqual([])
+    expect(onFarmError).toHaveBeenCalledTimes(2)
+    expect(onFarmError).toHaveBeenCalledWith(expect.any(Error), "a")
+    expect(onFarmError).toHaveBeenCalledWith(expect.any(Error), "b")
+  })
+
+  it("reports a single farm that fails without retrying it", async () => {
+    const collect = vi.fn(async () => {
+      throw new Error("Database error")
+    })
+    const onFarmError = vi.fn()
+
+    const result = await tryCollectPerFarm(["a"], collect, onFarmError)
+
+    expect(result).toEqual([])
+    expect(collect).toHaveBeenCalledTimes(1)
+    expect(onFarmError).toHaveBeenCalledWith(expect.any(Error), "a")
   })
 
   it("does not retry a permission denial of the batch", async () => {
     const collect = vi.fn(async () => {
       throw denied()
     })
+    const onFarmError = vi.fn()
 
-    await expect(collectPerFarmOnFailure(["a", "b"], collect, vi.fn())).rejects.toThrow(
+    await expect(tryCollectPerFarm(["a", "b"], collect, onFarmError)).rejects.toThrow(
       "Exception for getFieldsForFarms",
     )
     expect(collect).toHaveBeenCalledTimes(1)
+    expect(onFarmError).not.toHaveBeenCalled()
   })
 
   it("fails the whole collection when one farm is denied on its own", async () => {
@@ -63,18 +83,9 @@ describe("collectPerFarmOnFailure", () => {
     })
     const onFarmError = vi.fn()
 
-    await expect(collectPerFarmOnFailure(["a", "b"], collect, onFarmError)).rejects.toSatisfy(
+    await expect(tryCollectPerFarm(["a", "b"], collect, onFarmError)).rejects.toSatisfy(
       isPermissionDenied,
     )
     expect(onFarmError).not.toHaveBeenCalled()
-  })
-
-  it("does not retry a single farm", async () => {
-    const collect = vi.fn(async () => {
-      throw new Error("Database error")
-    })
-
-    await expect(collectPerFarmOnFailure(["a"], collect, vi.fn())).rejects.toThrow("Database error")
-    expect(collect).toHaveBeenCalledTimes(1)
   })
 })

@@ -405,10 +405,29 @@ describe("collectInputForPhosphateBalanceForFarms", () => {
     expect(inputs[0].cultivationDetails.map((c) => c.b_lu_catalogue)).toEqual(["nl_265", "nl_256"])
   })
 
-  it("should fail when the records of the farms cannot be read", async () => {
-    vi.mocked(fdmCore.getFieldsForFarms).mockRejectedValue(new Error("no access"))
+  it("should log and leave out farms whose records cannot be read", async () => {
+    vi.mocked(fdmCore.getFieldsForFarms).mockRejectedValue(new Error("Database error"))
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {})
+
+    const result = await collectInputForPhosphateBalanceForFarms(
+      fdm,
+      principal,
+      ["farm1", "farm2"],
+      timeframe,
+    )
+
+    expect(result).toEqual([])
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("farm1"), expect.any(Error))
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("farm2"), expect.any(Error))
+    consoleError.mockRestore()
+  })
+
+  it("should fail when the principal may not read one of the farms", async () => {
+    vi.mocked(fdmCore.getFieldsForFarms).mockRejectedValue(
+      new Error("Principal does not have permission to perform this action"),
+    )
     await expect(
       collectInputForPhosphateBalanceForFarms(fdm, principal, ["farm1", "farm2"], timeframe),
-    ).rejects.toThrow("no access")
+    ).rejects.toThrow("Principal does not have permission to perform this action")
   })
 })

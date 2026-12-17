@@ -14,21 +14,22 @@ export function isPermissionDenied(error: unknown): boolean {
 }
 
 /**
- * Runs a collection for several farms in one batch, and falls back to one collection per farm when
- * the batch fails.
+ * Collects the input of several farms, so that a farm that fails does not stop the others.
  *
- * The batch reads the records of all farms with a few queries. When it fails, for example because
- * the records of one farm cannot be read, each farm is collected on its own: a farm that fails is
- * passed to `onFarmError` and left out of the result, so it does not stop the others. A permission
- * denial is not retried and fails the whole collection, because the principal needs read access to
- * every requested farm. When every farm fails, the error of the batch is thrown.
+ * First all farms are collected together in one batch, with a few queries. Only when the batch
+ * fails is each farm collected on its own. A farm that still fails is passed to `onFarmError` and
+ * left out of the result; when every farm fails, the result is empty.
+ *
+ * A permission denial is the exception: it is thrown and fails the whole collection, because the
+ * principal needs read access to every requested farm.
  *
  * @param farmIds - The farms, without duplicates.
  * @param collect - Collects the input of the given farms.
  * @param onFarmError - Called with the error of each farm that is left out.
  * @returns The inputs of the farms that could be collected.
+ * @throws When the principal may not read one of the farms.
  */
-export async function collectPerFarmOnFailure<T>(
+export async function tryCollectPerFarm<T>(
   farmIds: string[],
   collect: (farmIds: string[]) => Promise<T[]>,
   onFarmError: (error: unknown, b_id_farm: string) => void,
@@ -36,19 +37,23 @@ export async function collectPerFarmOnFailure<T>(
   try {
     return await collect(farmIds)
   } catch (error) {
-    if (farmIds.length <= 1 || isPermissionDenied(error)) throw error
-
-    const settled = await Promise.allSettled(farmIds.map((b_id_farm) => collect([b_id_farm])))
-    const denied = settled.find(
-      (result) => result.status === "rejected" && isPermissionDenied(result.reason),
-    )
-    if (denied?.status === "rejected") throw denied.reason
-    if (settled.every((result) => result.status === "rejected")) throw error
-
-    return settled.flatMap((result, i) => {
-      if (result.status === "fulfilled") return result.value
-      onFarmError(result.reason, farmIds[i])
+    if (isPermissionDenied(error)) throw error
+    if (farmIds.length === 1) {
+      onFarmError(error, farmIds[0])
       return []
-    })
+    }
   }
+
+  // The batch failed: collect each farm on its own
+  const settled = await Promise.allSettled(farmIds.map((b_id_farm) => collect([b_id_farm])))
+  const denied = settled.find(
+    (result) => result.status === "rejected" && isPermissionDenied(result.reason),
+  )
+  if (denied?.status === "rejected") throw denied.reason
+
+  return settled.flatMap((result, i) => {
+    if (result.status === "fulfilled") return result.value
+    onFarmError(result.reason, farmIds[i])
+    return []
+  })
 }
