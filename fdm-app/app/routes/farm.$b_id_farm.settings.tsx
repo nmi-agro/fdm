@@ -99,6 +99,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     // Create the items for sidebar page
     const sidebarPageItems = [
       {
+        to: `/farm/${b_id_farm}/settings`,
+        title: "Overzicht",
+        end: true,
+      },
+      {
         to: `/farm/${b_id_farm}/settings/properties`,
         title: "Gegevens",
       },

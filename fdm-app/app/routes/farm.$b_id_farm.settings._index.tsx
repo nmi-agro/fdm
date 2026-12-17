@@ -1,5 +1,19 @@
-import { type MetaFunction, redirect } from "react-router"
+import {
+  checkPermission,
+  getFarm,
+  getGrazingIntentions,
+  listDerogations,
+  listOrganicCertifications,
+  listPrincipalsForFarm,
+} from "@nmi-agro/fdm-core"
+import { format } from "date-fns"
+import { nl } from "date-fns/locale"
+import { data, type LoaderFunctionArgs, type MetaFunction, useLoaderData } from "react-router"
+import { FarmSettingsRow, FarmSettingsSection } from "~/components/blocks/farm-settings/overview"
+import { getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
+import { handleLoaderError } from "~/lib/error"
+import { fdm } from "~/lib/fdm.server"
 
 // Meta
 export const meta: MetaFunction = () => {
@@ -7,12 +21,213 @@ export const meta: MetaFunction = () => {
     { title: `Instellingen - Bedrijf | ${clientConfig.name}` },
     {
       name: "description",
-      content: "Bekijk en bewerk de instellingen van je bedrijf.",
+      content: "Bekijk en bewerk de instellingen van uw bedrijf.",
     },
   ]
 }
 
-export async function loader() {
-  // Redirect to properties page
-  return redirect("./properties")
+/**
+ * Loads the current value of each farm setting for the settings overview. Reads only the
+ * database, so the sidebar link can be prefetched.
+ */
+export async function loader({ request, params, url }: LoaderFunctionArgs) {
+  try {
+    const b_id_farm = params.b_id_farm
+    if (!b_id_farm) {
+      throw data("invalid: b_id_farm", { status: 400, statusText: "invalid: b_id_farm" })
+    }
+
+    const session = await getSession(request)
+
+    const [farm, organicCertifications, grazingIntentions, derogations, principals, canWrite] =
+      await Promise.all([
+        getFarm(fdm, session.principal_id, b_id_farm),
+        listOrganicCertifications(fdm, session.principal_id, b_id_farm),
+        getGrazingIntentions(fdm, session.principal_id, b_id_farm),
+        listDerogations(fdm, session.principal_id, b_id_farm),
+        listPrincipalsForFarm(fdm, session.principal_id, b_id_farm),
+        checkPermission(fdm, "farm", "write", b_id_farm, session.principal_id, url.pathname, false),
+      ])
+
+    // The grazing intention of the current year: the setting that counts for the norms now
+    const currentYear = new Date().getFullYear()
+    const grazingThisYear = grazingIntentions.find(
+      (intention) => intention.b_grazing_intention_year === currentYear,
+    )
+
+    // A farm has at most one certificate in practice; show the one that runs longest
+    const certification = organicCertifications
+      .slice()
+      .sort(
+        (a, b) =>
+          new Date(b.b_organic_expires ?? 0).getTime() -
+          new Date(a.b_organic_expires ?? 0).getTime(),
+      )[0]
+
+    const activePrincipals = principals.filter((principal) => principal.status === "active")
+    const pendingInvitations = principals.length - activePrincipals.length
+
+    return {
+      b_id_farm,
+      canWrite: !!canWrite,
+      farm: {
+        b_name_farm: farm.b_name_farm,
+        b_businessid_farm: farm.b_businessid_farm,
+        b_address_farm: farm.b_address_farm,
+        b_postalcode_farm: farm.b_postalcode_farm,
+      },
+      certification: certification
+        ? {
+            b_organic_expires: certification.b_organic_expires,
+            isValid:
+              !!certification.b_organic_expires &&
+              new Date(certification.b_organic_expires) >= new Date(),
+          }
+        : null,
+      grazing: {
+        year: currentYear,
+        hasIntention: grazingThisYear?.b_grazing_intention === true,
+      },
+      derogationYears: derogations
+        .map((derogation) => derogation.b_derogation_year)
+        .sort((a, b) => a - b),
+      access: {
+        names: activePrincipals.map((principal) => principal.displayUserName ?? principal.username),
+        pendingInvitations,
+      },
+    }
+  } catch (error) {
+    throw handleLoaderError(error)
+  }
+}
+
+const listFormat = new Intl.ListFormat("nl", { type: "conjunction" })
+
+/** Names the first few people and organizations with access, and how many more there are. */
+function formatAccess(names: string[]) {
+  if (names.length === 0) return "Nog niemand anders heeft toegang."
+  const shown = names.slice(0, 3)
+  const rest = names.length - shown.length
+  if (rest > 0) return `${shown.join(", ")} en ${rest} ${rest === 1 ? "ander" : "anderen"}`
+  return listFormat.format(shown)
+}
+
+/**
+ * The settings overview: the current value of every farm setting, grouped by what it is for,
+ * with a link to the page where it is changed.
+ */
+export default function FarmSettingsOverview() {
+  const loaderData = useLoaderData<typeof loader>()
+  const base = `/farm/${loaderData.b_id_farm}/settings`
+  const actionLabel = loaderData.canWrite ? "Wijzigen" : "Bekijken"
+  const { farm, certification, grazing, derogationYears, access } = loaderData
+
+  const farmDetails = [
+    farm.b_businessid_farm ? `KvK ${farm.b_businessid_farm}` : "Nog geen KvK-nummer",
+    [farm.b_address_farm, farm.b_postalcode_farm].filter(Boolean).join(", "),
+  ]
+    .filter(Boolean)
+    .join(" · ")
+
+  return (
+    <div className="max-w-3xl space-y-8 pb-8">
+      <FarmSettingsSection id="bedrijf" title="Bedrijf">
+        <FarmSettingsRow
+          to={`${base}/properties`}
+          title="Gegevens"
+          value={
+            <>
+              <span className="text-foreground block">{farm.b_name_farm}</span>
+              <span className="block">{farmDetails}</span>
+            </>
+          }
+          actionLabel={actionLabel}
+        />
+      </FarmSettingsSection>
+
+      <FarmSettingsSection
+        id="kenmerken"
+        title="Kenmerken die de normen bepalen"
+        description="Deze kenmerken bepalen mee hoeveel u mag bemesten."
+      >
+        <FarmSettingsRow
+          to={`${base}/organic-certification`}
+          title="Bio-certificaat"
+          value={
+            certification?.b_organic_expires ? (
+              <span key={certification.isValid ? "valid" : "expired"}>
+                {certification.isValid ? "Biologisch, geldig tot " : "Verlopen op "}
+                {format(new Date(certification.b_organic_expires), "d MMMM yyyy", { locale: nl })}
+              </span>
+            ) : (
+              <span key="none">Niet biologisch</span>
+            )
+          }
+          actionLabel={actionLabel}
+        />
+        <FarmSettingsRow
+          to={`${base}/grazing-intention`}
+          title="Beweiding"
+          value={
+            <span key={grazing.hasIntention ? "yes" : "no"}>
+              {`Beweiding in ${grazing.year}: ${grazing.hasIntention ? "ja" : "nee"}`}
+            </span>
+          }
+          actionLabel={actionLabel}
+        />
+      </FarmSettingsSection>
+
+      <FarmSettingsSection id="samenwerken" title="Samenwerken">
+        <FarmSettingsRow
+          to={`${base}/access`}
+          title="Toegang"
+          value={
+            <>
+              <span className="block">{formatAccess(access.names)}</span>
+              {access.pendingInvitations > 0 ? (
+                <span className="block">
+                  {access.pendingInvitations === 1
+                    ? "1 openstaande uitnodiging"
+                    : `${access.pendingInvitations} openstaande uitnodigingen`}
+                </span>
+              ) : null}
+            </>
+          }
+          actionLabel={actionLabel}
+        />
+      </FarmSettingsSection>
+
+      <FarmSettingsSection
+        id="eerdere-jaren"
+        title="Eerdere jaren"
+        description="Instellingen die alleen gelden voor jaren die voorbij zijn."
+      >
+        <FarmSettingsRow
+          to={`${base}/derogation`}
+          title="Derogatie"
+          badge="t/m 2025"
+          value={
+            <span key={derogationYears.length > 0 ? "some" : "none"}>
+              {derogationYears.length > 0
+                ? `Derogatie in ${listFormat.format(derogationYears.map(String))}`
+                : "Geen derogatie vastgelegd"}
+            </span>
+          }
+          actionLabel={actionLabel}
+        />
+      </FarmSettingsSection>
+
+      {loaderData.canWrite ? (
+        <FarmSettingsSection id="gevarenzone" title="Gevarenzone">
+          <FarmSettingsRow
+            to={`${base}/delete`}
+            title="Bedrijf verwijderen"
+            value="Verwijdert het bedrijf met alle percelen en gegevens. Dit kunt u niet ongedaan maken."
+            actionLabel="Verwijderen"
+            destructive
+          />
+        </FarmSettingsSection>
+      ) : null}
+    </div>
+  )
 }

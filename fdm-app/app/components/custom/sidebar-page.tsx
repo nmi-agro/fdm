@@ -6,6 +6,8 @@ export interface SidebarPageProps extends React.HTMLAttributes<HTMLElement> {
   items: {
     to: string
     title: string
+    /** Active on this exact path only, not on the pages below it (like an overview page). */
+    end?: boolean
   }[]
 }
 
@@ -21,23 +23,27 @@ export function SidebarPage({ className, items, children, ...props }: SidebarPag
       )}
       {...props}
     >
-      {items.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          aria-current={domainUrl.startsWith(item.to) ? "page" : undefined}
-          aria-label={item.title}
-          className={cn(
-            buttonVariants({ variant: "ghost", size: "sm" }),
-            domainUrl.startsWith(item.to)
-              ? "bg-muted hover:bg-muted "
-              : "hover:bg-transparent hover:underline",
-            "justify-start",
-          )}
-        >
-          {item.title}
-        </NavLink>
-      ))}
+      {items.map((item) => {
+        const isActive = item.end
+          ? pathname.replace(/\/$/, "") === item.to
+          : domainUrl.startsWith(item.to)
+        return (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            aria-current={isActive ? "page" : undefined}
+            aria-label={item.title}
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              isActive ? "bg-muted hover:bg-muted " : "hover:bg-transparent hover:underline",
+              "justify-start",
+            )}
+          >
+            {item.title}
+          </NavLink>
+        )
+      })}
 
       {children}
     </nav>
