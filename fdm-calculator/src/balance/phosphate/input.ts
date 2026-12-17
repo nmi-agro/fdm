@@ -486,7 +486,7 @@ async function collectPhosphateInputOfFarms(
 
   // Read the catalogues and the records of all farms together, a few queries per kind of record
   // in total. No transaction: the reads run in parallel on separate pooled connections.
-  const [catalogues, fieldsByFarm, historyFieldsByFarm, grazingByFarm] = await Promise.all([
+  const [catalogues, fieldsByFarm, historyFieldsByFarm] = await Promise.all([
     collectCataloguesForFarms(fdm, principal_id, uniqueFarmIds),
     collectFieldInputsForFarms(fdm, principal_id, uniqueFarmIds, timeFrame),
     historyYears > 0
@@ -497,12 +497,13 @@ async function collectPhosphateInputOfFarms(
           historyPeriod(timeFrame, historyYears),
         )
       : new Map<string, PhosphateFieldInput[]>(),
-    // The grazings of the timeframe and its earlier years, as collectGrazingInputForBalances
-    collectGrazingInputForFarms(fdm, principal_id, uniqueFarmIds, {
-      start: subYears(timeFrame.start, Math.max(historyYears, 0)),
-      end: timeFrame.end,
-    }),
   ])
+  // The grazings of the timeframe and its earlier years, as collectGrazingInputForBalances. Read
+  // after the fields, so they include the grazings of every field that was read.
+  const grazingByFarm = await collectGrazingInputForFarms(fdm, principal_id, uniqueFarmIds, {
+    start: subYears(timeFrame.start, Math.max(historyYears, 0)),
+    end: timeFrame.end,
+  })
 
   const farms = await Promise.all(
     uniqueFarmIds.map(async (b_id_farm) => {
