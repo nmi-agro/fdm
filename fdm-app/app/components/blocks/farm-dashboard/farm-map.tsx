@@ -48,9 +48,14 @@ export function FarmMap({
   const loading = <MapLoading />
 
   return (
-    <section aria-labelledby="farm-map-title" className="overflow-hidden rounded-xl border">
-      <div className="grid md:grid-cols-[minmax(0,1fr)_16rem]">
-        <div className="bg-muted/40 h-72 md:h-80">
+    // The block's own width decides whether the legend fits beside the map: beside the sidebar
+    // on a tablet the viewport is wide but the block is not
+    <section
+      aria-labelledby="farm-map-title"
+      className="@container overflow-hidden rounded-xl border"
+    >
+      <div className="grid @lg:grid-cols-[minmax(0,1fr)_16rem]">
+        <div className="bg-muted/40 h-72 @lg:h-80">
           {isHydrated ? (
             <Suspense fallback={loading}>
               <FarmMapCanvas
@@ -62,7 +67,7 @@ export function FarmMap({
             loading
           )}
         </div>
-        <div className="flex flex-col gap-3 border-t p-4 md:border-t-0 md:border-l">
+        <div className="flex flex-col gap-3 border-t p-4 @lg:border-t-0 @lg:border-l">
           <h2 id="farm-map-title" className="text-base font-semibold">
             Bedrijfskaart
           </h2>

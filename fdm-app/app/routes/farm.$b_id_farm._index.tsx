@@ -455,8 +455,9 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
   })
 
   return (
-    <div className="space-y-10 pb-10">
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    // The sections size to the width beside the sidebar, not to the viewport (container queries)
+    <div className="@container space-y-10 pb-10">
+      <div className="grid gap-8 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <FarmAttention
           data={data}
           calculated={calculated}

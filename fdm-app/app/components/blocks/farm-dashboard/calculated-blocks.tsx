@@ -29,6 +29,13 @@ import { getScoreDotClass, getScoreTextClass, getScoreVerdict } from "~/lib/indi
 import type { DashboardBlockState } from "./use-dashboard-block"
 import { inlineLinkClass } from "./inline-link"
 
+/**
+ * A row of three tiles, sized to the width beside the sidebar (the page is a container): one
+ * column on a phone, two on a tablet with the last tile across both, three on a laptop.
+ */
+const THREE_TILES =
+  "grid gap-6 @2xl:grid-cols-2 @5xl:grid-cols-3 @2xl:[&>:last-child]:col-span-2 @5xl:[&>:last-child]:col-span-1"
+
 const formatKg = (value: number) => Math.round(value).toLocaleString("nl-NL")
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
@@ -118,7 +125,7 @@ export function FarmCalculations({
       </h2>
 
       <FieldDashboardSectionHeading title="Bemesting" />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid gap-6 @5xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <FieldDashboardTile
           title="Gebruiksruimte"
           detailHref={`${yearPath}/norms`}
@@ -150,7 +157,7 @@ export function FarmCalculations({
       <BalanceTiles balances={balances} yearPath={yearPath} />
 
       <FieldDashboardSectionHeading title="Bodemindicatoren & maatregelen" />
-      <div className={cn("grid gap-6", mineralization ? "md:grid-cols-3" : "md:grid-cols-2")}>
+      <div className={mineralization ? THREE_TILES : "grid gap-6 @2xl:grid-cols-2"}>
         <BlnTile soil={soil} yearPath={yearPath} />
         <FieldDashboardTile
           title="Maatregelen"
@@ -263,7 +270,7 @@ function NormsContent({
           )}
         </div>
       )}
-      <div className="grid gap-6 sm:grid-cols-3">
+      <div className="grid gap-6 @xl:grid-cols-3">
         {data.items.map((norm) =>
           nothingApplied ? (
             <NormRoom key={norm.key} norm={norm} />
@@ -379,7 +386,7 @@ function BalanceTiles({
   // The verdict only means something once the harvests count in the removal
   const nitrogenJudged = nitrogen?.hasHarvests ? nitrogen : null
   return (
-    <div className="grid gap-6 md:grid-cols-3">
+    <div className={THREE_TILES}>
       <FieldDashboardTile
         title="Stikstofbalans"
         detailHref={`${yearPath}/balance/nitrogen`}
@@ -776,7 +783,7 @@ export function FarmReports({
 
 function ColumnsSkeleton({ columns }: { columns: number }) {
   return (
-    <div className="grid gap-6 sm:grid-cols-3">
+    <div className="grid gap-6 @xl:grid-cols-3">
       {Array.from({ length: columns }, (_, index) => (
         <div key={index} className="space-y-2">
           <Skeleton className="h-3 w-20" />

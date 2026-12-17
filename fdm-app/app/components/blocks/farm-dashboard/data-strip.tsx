@@ -71,8 +71,8 @@ export function FarmDataStrip({
         Gegevens
       </h2>
       {/* A 1px gap on the border colour draws the lines between the items in every layout */}
-      {/* One column on a phone: the list of excluded fields needs the width */}
-      <dl className="bg-border grid gap-px overflow-hidden rounded-xl border sm:grid-cols-2 lg:grid-cols-4">
+      {/* Columns follow the width beside the sidebar; the list of excluded fields needs room */}
+      <dl className="bg-border grid gap-px overflow-hidden rounded-xl border @xl:grid-cols-2 @5xl:grid-cols-4">
         <DataItem
           label="Productiepercelen"
           value={fields.count}
@@ -195,7 +195,13 @@ function QuickActions({
         <span key={action.key} className="contents">
           {/* The soil upload is another kind of action: a little space sets it apart */}
           {action.key === "soil" && <span aria-hidden="true" className="w-2" />}
-          <NavLink to={action.href} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <NavLink
+            to={action.href}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "pointer-coarse:h-10 pointer-coarse:px-3",
+            )}
+          >
             <action.icon className="size-4" aria-hidden="true" />
             <span>{action.label}</span>
           </NavLink>
@@ -247,7 +253,7 @@ function DataItem({
         {add && (
           <Link
             to={add.href}
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex min-h-6 items-center gap-1 rounded-sm text-xs underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex min-h-6 items-center gap-1 rounded-sm text-xs underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] pointer-coarse:min-h-10"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             <span>{add.label}</span>

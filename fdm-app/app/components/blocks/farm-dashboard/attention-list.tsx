@@ -200,7 +200,7 @@ function AttentionRow({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground size-7"
+                  className="text-muted-foreground size-7 pointer-coarse:size-10"
                   aria-label={hideLabel}
                   onClick={onHide}
                 >

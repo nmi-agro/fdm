@@ -8,7 +8,7 @@ import { Link } from "react-router"
  * click target, with an underline on hover and a focus ring.
  */
 export const inlineLinkClass =
-  "text-foreground focus-visible:ring-ring/50 inline-flex min-h-6 shrink-0 items-center gap-1 rounded-sm text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
+  "text-foreground focus-visible:ring-ring/50 inline-flex min-h-6 shrink-0 pointer-coarse:min-h-10 items-center gap-1 rounded-sm text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
 
 /**
  * A text link to another page, with an arrow. The label starts with "Bekijk" to view something,
