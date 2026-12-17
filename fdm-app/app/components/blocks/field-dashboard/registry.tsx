@@ -4,6 +4,7 @@ import {
   FieldDashboardBlnTile,
   FieldDashboardCultivationHistoryTile,
   FieldDashboardCurrentCultivationTile,
+  FieldDashboardDrainageTile,
   FieldDashboardFertilizerApplicationsTile,
   FieldDashboardIdentityTile,
   FieldDashboardMapTile,
@@ -200,6 +201,16 @@ export function buildFieldDashboardRegistry({
       detailHref: fieldMeasuresHref,
       dataKey: "measures",
       Component: FieldDashboardMeasuresTile,
+    },
+    {
+      // Below the indicators: whether a field is drained decides which measures apply
+      id: "drainage",
+      section: "bodemindicatoren",
+      title: "Drainage",
+      span: "xl:col-span-1",
+      detailHref: "./drainage",
+      dataKey: "drainage",
+      Component: FieldDashboardDrainageTile,
     },
   ]
 }

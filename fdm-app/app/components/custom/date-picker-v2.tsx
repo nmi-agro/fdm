@@ -8,7 +8,7 @@ import { cn } from "cn"
 import { format, parseISO } from "date-fns"
 import { nl } from "date-fns/locale"
 import { CalendarIcon } from "lucide-react"
-import { type ChangeEvent, useEffect, useState } from "react"
+import { type ChangeEvent, useEffect, useId, useState } from "react"
 import { flushSync } from "react-dom"
 import { Button } from "~/components/ui/button"
 import { Calendar } from "~/components/ui/calendar"
@@ -47,6 +47,10 @@ export function DatePicker({
   const referenceDate = getDefaultPickerMonth(calendarYear)
 
   const [open, setOpen] = useState(false)
+  // Links the label, hint and error to the input, and keeps ids unique when a page has several pickers
+  const inputId = useId()
+  const descriptionId = description ? `${inputId}-description` : undefined
+  const errorId = fieldState.invalid ? `${inputId}-error` : undefined
   const effectiveOpen = open && !field.disabled
 
   // `field.value` is already reactive (it's a Controller render prop), so the displayed date is
@@ -96,10 +100,12 @@ export function DatePicker({
 
   return (
     <Field data-invalid={fieldState.invalid} className={cn("gap-1", className)}>
-      {label ? <FieldLabel>{label}</FieldLabel> : null}
+      {label ? <FieldLabel htmlFor={inputId}>{label}</FieldLabel> : null}
       <div className="relative flex gap-2">
         <Input
           {...field}
+          id={inputId}
+          aria-describedby={[descriptionId, errorId].filter(Boolean).join(" ") || undefined}
           value={inputValue}
           aria-required={required ? "true" : "false"}
           aria-invalid={fieldState.invalid}
@@ -133,7 +139,6 @@ export function DatePicker({
           <PopoverTrigger
             render={
               <Button
-                id="date-picker"
                 variant="ghost"
                 className="absolute top-1/2 right-2 size-6 -translate-y-1/2"
                 disabled={field.disabled}
@@ -159,8 +164,8 @@ export function DatePicker({
           </PopoverContent>
         </Popover>
       </div>
-      {description && <FieldDescription>{description}</FieldDescription>}
-      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+      {description && <FieldDescription id={descriptionId}>{description}</FieldDescription>}
+      {fieldState.invalid && <FieldError id={errorId} errors={[fieldState.error]} />}
     </Field>
   )
 }

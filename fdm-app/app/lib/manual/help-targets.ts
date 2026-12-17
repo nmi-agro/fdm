@@ -38,6 +38,7 @@ export const helpTargets = {
   dashboard: { kind: "chapter", slug: "zo-werkt-het", anchor: "bedrijfsdashboard" },
   percelen: { kind: "chapter", slug: "percelen" },
   gewassen: { kind: "chapter", slug: "percelen", anchor: "gewas-toevoegen" },
+  drainage: { kind: "chapter", slug: "percelen", anchor: "drainage" },
   bouwplan: { kind: "chapter", slug: "bouwplan" },
   bodem: { kind: "chapter", slug: "bodem" },
   "bodemanalyses-uploaden": { kind: "chapter", slug: "bodem", anchor: "bodemanalyses-uploaden" },
