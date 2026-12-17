@@ -20,6 +20,8 @@ import {
   AtlasTooltipHeader,
 } from "~/components/blocks/atlas/atlas-tooltip"
 import { getViewState } from "~/components/blocks/atlas/atlas-viewstate"
+import { getCultivationColor } from "~/components/custom/cultivation-colors"
+import { Badge } from "~/components/ui/badge"
 import { buttonVariants } from "~/components/ui/button"
 import { CardDescription, CardTitle } from "~/components/ui/card"
 import { useIsCoarsePointer } from "~/hooks/use-coarse-pointer"
@@ -139,6 +141,8 @@ function FarmFieldTooltipBody({
   const area = typeof properties.b_area === "number" ? properties.b_area : null
   // maplibre leaves out properties that are null, so a missing name means no main cultivation
   const mainCultivation = typeof properties.b_lu_name === "string" ? properties.b_lu_name : null
+  const croprotation =
+    typeof properties.b_lu_croprotation === "string" ? properties.b_lu_croprotation : undefined
   return (
     <>
       <AtlasTooltipHeader>
@@ -151,12 +155,20 @@ function FarmFieldTooltipBody({
       </AtlasTooltipHeader>
       <AtlasTooltipContent>
         <span className="text-muted-foreground shrink-0">Hoofdteelt</span>
-        <span
-          key={mainCultivation ? "main" : "none"}
-          className={mainCultivation ? "text-right font-medium" : "text-muted-foreground italic"}
-        >
-          {mainCultivation ?? "Geen hoofdteelt"}
-        </span>
+        {mainCultivation ? (
+          // In the colour of the crop group, as on the map and in the badges of the balances
+          <Badge
+            key="main"
+            className="h-auto min-w-0 shrink text-xs font-normal whitespace-normal text-white"
+            style={{ backgroundColor: getCultivationColor(croprotation) }}
+          >
+            {mainCultivation}
+          </Badge>
+        ) : (
+          <span key="none" className="text-muted-foreground italic">
+            Geen hoofdteelt
+          </span>
+        )}
       </AtlasTooltipContent>
       {href && (
         <AtlasTooltipFooter>
