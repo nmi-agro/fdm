@@ -1,4 +1,5 @@
 import { getFarm, identifyPrincipal, isAllowedToShareFarm } from "@nmi-agro/fdm-core"
+import { cn } from "cn"
 import { TriangleAlert } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 import {
@@ -537,11 +538,16 @@ function AdvisorsForm({
                           <FarmRoleSelectItems acceptedRoles={null} principalName={null} />
                         </SelectContent>
                       </Select>
-                      {selected.has(email) && (
-                        <p key={roles[email]} className="text-muted-foreground text-xs">
-                          {ROLE_RIGHTS[roles[email]]}
-                        </p>
-                      )}
+                      <p
+                        key={roles[email]}
+                        aria-hidden={!selected.has(email)}
+                        className={cn(
+                          "text-muted-foreground h-8 text-xs",
+                          !selected.has(email) && "invisible",
+                        )}
+                      >
+                        {ROLE_RIGHTS[roles[email]]}
+                      </p>
                     </div>
                   </li>
                 )
