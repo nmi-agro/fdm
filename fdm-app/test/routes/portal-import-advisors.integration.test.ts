@@ -105,9 +105,12 @@ describe("NMI Portal import, advisors step", () => {
           target: owner.user.email,
           reason: "Heeft al toegang tot het bedrijf.",
           role: "advisor",
-          retry: false,
+          pending: false,
+          retry: null,
         },
       ],
+      invited: 1,
+      total: 2,
     })
     const principals = await listPrincipalsForFarm(fdm, owner.user.id, owner.ids.farm)
     expect(principals).toContainEqual(expect.objectContaining({ email, role: "researcher" }))
@@ -132,11 +135,14 @@ describe("NMI Portal import, advisors step", () => {
       failed: [
         {
           target: email,
-          reason: "De uitnodiging staat klaar, maar de e-mail kon niet worden verstuurd.",
+          reason: "De e-mail met de uitnodiging kon niet worden verstuurd.",
           role: "owner",
-          retry: true,
+          pending: true,
+          retry: "now",
         },
       ],
+      invited: 0,
+      total: 1,
     })
     const principals = await listPrincipalsForFarm(fdm, owner.user.id, owner.ids.farm)
     expect(principals).toContainEqual(
@@ -163,9 +169,12 @@ describe("NMI Portal import, advisors step", () => {
         {
           target: stranger.user.email,
           reason: "Dit e-mailadres kan geen e-mail ontvangen.",
-          retry: false,
+          pending: false,
+          retry: null,
         },
       ],
+      invited: 0,
+      total: 1,
     })
     const principals = await listPrincipalsForFarm(fdm, owner.user.id, owner.ids.farm)
     expect(principals).not.toContainEqual(
@@ -188,7 +197,17 @@ describe("NMI Portal import, advisors step", () => {
     )
     expect(result.status).toBe(200)
     expect(result.data).toEqual({
-      failed: [expect.objectContaining({ target: "BodemUp", retry: false })],
+      failed: [
+        {
+          target: "BodemUp",
+          reason:
+            "BodemUp kan op dit moment geen toegang tot bedrijven krijgen. Daarom is BodemUp niet uitgenodigd.",
+          pending: false,
+          retry: null,
+        },
+      ],
+      invited: 0,
+      total: 1,
     })
   })
 

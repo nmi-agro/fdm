@@ -1,8 +1,9 @@
 import { getFarm, identifyPrincipal, isAllowedToShareFarm } from "@nmi-agro/fdm-core"
 import { TriangleAlert } from "lucide-react"
-import { useEffect, useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import {
   data,
+  Link,
   type MetaFunction,
   NavLink,
   useActionData,
@@ -10,7 +11,7 @@ import {
   useNavigation,
   useSubmit,
 } from "react-router"
-import { dataWithWarning, redirectWithSuccess } from "remix-toast"
+import { redirectWithSuccess } from "remix-toast"
 import isEmail from "validator/lib/isEmail"
 import { z } from "zod"
 import type { PortalImportInvitation } from "~/components/blocks/portal-import/run-import"
@@ -21,7 +22,6 @@ import { Header } from "~/components/blocks/header/base"
 import { HeaderFarmCreate } from "~/components/blocks/header/create-farm"
 import { PortalImportWizardSteps } from "~/components/blocks/portal-import/wizard-steps"
 import { PageContainer } from "~/components/custom/page-container"
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Checkbox } from "~/components/ui/checkbox"
 import { Select, SelectContent, SelectTrigger, SelectValue } from "~/components/ui/select"
@@ -125,28 +125,28 @@ function parseJson(value: FormDataEntryValue | null): unknown {
 }
 
 /**
- * Why an invitation failed, in Dutch, from the error that `inviteToFarm` threw, and whether
- * inviting again later can work.
+ * Why an invitation failed, in Dutch, from the error that `inviteToFarm` threw, and when inviting
+ * again can work (see {@link FailedInvitation}).
  */
-function invitationFailure(error: unknown): { reason: string; retry: boolean } {
+function invitationFailure(error: unknown): Pick<FailedInvitation, "reason" | "retry"> {
   if (containsErrorMessage(error, "already a member")) {
-    return { reason: "Heeft al toegang tot het bedrijf.", retry: false }
+    return { reason: "Heeft al toegang tot het bedrijf.", retry: null }
   }
   if (containsErrorMessage(error, "Rate limit exceeded")) {
     return {
       reason:
-        "U heeft in het afgelopen uur te veel uitnodigingen verstuurd. Nodig later opnieuw uit.",
-      retry: true,
+        "U heeft in het afgelopen uur te veel uitnodigingen verstuurd. Probeer het over een uur opnieuw.",
+      retry: "later",
     }
   }
   if (containsErrorMessage(error, "too many pending invitations")) {
     return {
-      reason: "Heeft te veel openstaande uitnodigingen. Nodig later opnieuw uit.",
-      retry: true,
+      reason: "Heeft te veel openstaande uitnodigingen. Probeer het over een paar dagen opnieuw.",
+      retry: "later",
     }
   }
   const errorId = reportInvitationError(error)
-  return { reason: `Er ging iets mis (foutcode ${errorId}).`, retry: true }
+  return { reason: `Er ging iets mis (foutcode ${errorId}).`, retry: "now" }
 }
 
 /**
@@ -165,14 +165,27 @@ function reportInvitationError(error: unknown) {
   })
 }
 
-/** An invitation that was not sent, with the reason. */
+/** An invitation that was not sent, or whose email was not sent, with the reason. */
 interface FailedInvitation {
   target: string
   reason: string
   /** The role the user chose, for an advisor. */
   role?: FarmRole
-  /** Whether inviting again later can work, so the advisor is kept to try again. */
-  retry: boolean
+  /** Whether the invitation exists and only its email could not be sent. */
+  pending: boolean
+  /**
+   * When inviting again can work: `now`, `later` (after a limit, so the page offers no retry yet)
+   * or `null` (not by inviting again). Advisors with `now` or `later` are kept to try again.
+   */
+  retry: "now" | "later" | null
+}
+
+/** What the action returns when not every invitation went out. */
+interface InvitationResult {
+  failed: FailedInvitation[]
+  /** The invitations that went out, and all that were chosen (BodemUp included). */
+  invited: number
+  total: number
 }
 
 /**
@@ -225,7 +238,8 @@ export async function action({ request, params }: Route.ActionArgs) {
     // any more, nothing is sent, so a changed role never goes out without the user seeing it
     const bodemup = parsed.data.bodemup !== null
     if (parsed.data.bodemup !== null) {
-      if ((await getBodemUpRole()) === parsed.data.bodemup) {
+      const currentRole = await getBodemUpRole()
+      if (currentRole === parsed.data.bodemup) {
         targets.push({
           target: BODEMUP_SLUG,
           label: "BodemUp",
@@ -233,11 +247,14 @@ export async function action({ request, params }: Route.ActionArgs) {
           isAdvisor: false,
         })
       } else {
+        const roleLabel = FARM_ROLES.find((option) => option.value === currentRole)?.label
         failed.push({
           target: "BodemUp",
-          reason:
-            "De rol die BodemUp krijgt is intussen gewijzigd, daarom is BodemUp niet uitgenodigd. Geef BodemUp toegang bij Toegang als u dat nog wilt.",
-          retry: false,
+          reason: roleLabel
+            ? `BodemUp krijgt inmiddels de rol ${roleLabel.toLowerCase()}, niet de rol die hier stond. Daarom is BodemUp niet uitgenodigd. Wilt u BodemUp toch toegang geven, doe dat dan bij Toegang beheren.`
+            : "BodemUp kan op dit moment geen toegang tot bedrijven krijgen. Daarom is BodemUp niet uitgenodigd.",
+          pending: false,
+          retry: null,
         })
       }
     }
@@ -257,20 +274,28 @@ export async function action({ request, params }: Route.ActionArgs) {
           failed.push({
             target: label,
             reason: "Dit e-mailadres kan geen e-mail ontvangen.",
-            retry: false,
+            pending: false,
+            retry: null,
           })
         } else if (outcome === "email_failed") {
           // The invitation is pending; inviting again sends the email again
           failed.push({
             target: label,
-            reason: "De uitnodiging staat klaar, maar de e-mail kon niet worden verstuurd.",
+            reason: "De e-mail met de uitnodiging kon niet worden verstuurd.",
             ...advisorRole,
-            retry: isAdvisor,
+            pending: true,
+            retry: isAdvisor ? "now" : null,
           })
         }
       } catch (error) {
         const { reason, retry } = invitationFailure(error)
-        failed.push({ target: label, reason, ...advisorRole, retry: retry && isAdvisor })
+        failed.push({
+          target: label,
+          reason,
+          ...advisorRole,
+          pending: false,
+          retry: isAdvisor ? retry : null,
+        })
       }
     }
 
@@ -293,12 +318,8 @@ export async function action({ request, params }: Route.ActionArgs) {
             : `Uw bedrijf staat klaar. ${invited} uitnodigingen verstuurd.`,
       })
     }
-    return dataWithWarning(
-      { failed },
-      invited > 0
-        ? `${invited} van de ${total} uitnodigingen verstuurd.`
-        : "Er zijn geen uitnodigingen verstuurd.",
-    )
+    // No toast: the page itself shows the outcome, and moves the focus to it
+    return { failed, invited, total } satisfies InvitationResult
   } catch (error) {
     return handleActionError(error)
   }
@@ -319,21 +340,23 @@ export default function PortalImportAdvisorsPage({ loaderData }: Route.Component
   // `undefined` when this browser tab doesn't know the advisors (any more), `[]` when there were none
   const invitations = usePortalImportSummaryStore((state) => state.invitations[b_id_farm])
   const keepInvitations = usePortalImportSummaryStore((state) => state.keepInvitations)
-  const failed =
+  const result =
     actionData && typeof actionData === "object" && "failed" in actionData
-      ? (actionData.failed as FailedInvitation[])
+      ? (actionData as InvitationResult)
       : undefined
   const pagePath = `/farm/create/${b_id_farm}/${calendar}/import-advisors`
 
   // The advisors are personal data: once the invitations went out, only the advisors whose
   // invitation can be tried again stay in sessionStorage, with the role the user chose
   useEffect(() => {
-    if (!failed) return
+    if (!result) return
     keepInvitations(
       b_id_farm,
-      failed.flatMap(({ target, role, retry }) => (retry && role ? [{ email: target, role }] : [])),
+      result.failed.flatMap(({ target, role, retry }) =>
+        retry && role ? [{ email: target, role }] : [],
+      ),
     )
-  }, [b_id_farm, keepInvitations, failed])
+  }, [b_id_farm, keepInvitations, result])
 
   return (
     <PageContainer>
@@ -349,8 +372,8 @@ export default function PortalImportAdvisorsPage({ loaderData }: Route.Component
         </FarmTitle>
         <div className="p-4 pb-8 md:px-8">
           <div className="max-w-3xl">
-            {failed ? (
-              <FailedInvitations b_id_farm={b_id_farm} failed={failed} retryPath={pagePath} />
+            {result ? (
+              <FailedInvitations b_id_farm={b_id_farm} result={result} retryPath={pagePath} />
             ) : !canShare ? (
               <NoSharePermission b_id_farm={b_id_farm} />
             ) : hasHydrated ? (
@@ -392,7 +415,10 @@ function AdvisorsForm({
   const location = useLocation()
   const keepInvitations = usePortalImportSummaryStore((state) => state.keepInvitations)
   const bodemUpId = useId()
+  const capNoteId = useId()
   const invitations = storedInvitations ?? NO_INVITATIONS
+  // Opened again from the list of failed invitations, with only those advisors
+  const isRetry = (location.state as { retry?: boolean } | null)?.retry === true
 
   // The advisors are selected, up to the most that can be invited at once, each with the role from
   // the import (or the one the user chose before an invitation failed)
@@ -471,49 +497,69 @@ function AdvisorsForm({
                   ? "Ze krijgen een e-mail met de uitnodiging. Wie nog geen account heeft, kan er daarmee een aanmaken."
                   : "In NMI Portal waren geen adviseurs aan uw bedrijf gekoppeld."}
             </p>
-            {invitations.length > MAX_INVITATIONS && (
+            {isRetry && invitations.length > 0 && (
               <p className="text-muted-foreground text-sm">
-                {`U kunt ${MAX_INVITATIONS} adviseurs tegelijk uitnodigen. Nodig de anderen daarna uit bij Toegang in de instellingen van uw bedrijf.`}
+                Deze adviseurs zijn de vorige keer niet uitgenodigd of hebben de e-mail niet
+                gekregen. Ze staan klaar met de rol die u koos.
               </p>
             )}
           </div>
           {invitations.length > 0 && (
             <ul className="divide-y rounded-lg border">
-              {invitations.map(({ email }) => (
-                <li key={email} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start">
-                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 sm:min-h-9">
-                    <Checkbox
-                      checked={selected.has(email)}
-                      onCheckedChange={(checked) => toggle(email, checked === true)}
-                      disabled={isFull && !selected.has(email)}
-                    />
-                    <span className="min-w-0 text-sm font-medium break-all">{email}</span>
-                  </label>
-                  <div className="space-y-1 sm:w-56">
-                    <Select
-                      value={roles[email]}
-                      items={FARM_ROLES}
-                      onValueChange={(value) =>
-                        setRoles({ ...roles, [email]: RoleSchema.parse(value) })
-                      }
-                      disabled={!selected.has(email)}
-                    >
-                      <SelectTrigger aria-label={`Rol voor ${email}`} className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <FarmRoleSelectItems acceptedRoles={null} principalName={null} />
-                      </SelectContent>
-                    </Select>
-                    {selected.has(email) && (
-                      <p key={roles[email]} className="text-muted-foreground text-xs">
-                        {ROLE_RIGHTS[roles[email]]}
-                      </p>
-                    )}
-                  </div>
-                </li>
-              ))}
+              {invitations.map(({ email }) => {
+                const isLocked = isFull && !selected.has(email)
+                return (
+                  <li key={email} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start">
+                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 has-[:disabled]:cursor-not-allowed sm:min-h-9">
+                      <Checkbox
+                        checked={selected.has(email)}
+                        onCheckedChange={(checked) => toggle(email, checked === true)}
+                        disabled={isLocked}
+                        aria-describedby={isLocked ? capNoteId : undefined}
+                      />
+                      <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
+                        {email}
+                      </span>
+                    </label>
+                    <div className="space-y-1 sm:w-56">
+                      <Select
+                        value={roles[email]}
+                        items={FARM_ROLES}
+                        onValueChange={(value) =>
+                          setRoles({ ...roles, [email]: RoleSchema.parse(value) })
+                        }
+                        disabled={!selected.has(email)}
+                      >
+                        <SelectTrigger aria-label={`Rol voor ${email}`} className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <FarmRoleSelectItems acceptedRoles={null} principalName={null} />
+                        </SelectContent>
+                      </Select>
+                      {selected.has(email) && (
+                        <p key={roles[email]} className="text-muted-foreground text-xs">
+                          {ROLE_RIGHTS[roles[email]]}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
+          )}
+          {/* Only with enough advisors to reach the limit; announced when it is reached */}
+          {invitations.length >= MAX_INVITATIONS && (
+            <p id={capNoteId} aria-live="polite" className="flex items-start gap-2 text-sm">
+              {isFull && (
+                <>
+                  <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    {`U heeft ${MAX_INVITATIONS} adviseurs aangevinkt, het maximum per keer. Vink een adviseur uit om een ander te kiezen.`}
+                  </span>
+                </>
+              )}
+            </p>
           )}
           {storedInvitations === undefined && (
             <NavLink
@@ -559,8 +605,9 @@ function AdvisorsForm({
               ? `${count === 1 ? "Er gaat 1 uitnodiging" : `Er gaan ${count} uitnodigingen`} per e-mail de deur uit. Later meer mensen uitnodigen kan bij Toegang in de instellingen van uw bedrijf.`
               : "Later mensen uitnodigen kan bij Toegang in de instellingen van uw bedrijf."}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit">
+          {/* Stacked at full width on a phone, in a row from sm up */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button type="submit" className="w-full sm:w-auto">
               {isSubmitting && submittedIntent !== "skip" && (
                 <Spinner aria-hidden="true" role="presentation" />
               )}
@@ -569,14 +616,22 @@ function AdvisorsForm({
               </span>
             </Button>
             {count > 0 && (
-              <Button type="button" variant="ghost" onClick={() => void send("skip")}>
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full sm:w-auto"
+                onClick={() => void send("skip")}
+              >
                 {isSubmitting && submittedIntent === "skip" && (
                   <Spinner aria-hidden="true" role="presentation" />
                 )}
                 <span>Overslaan</span>
               </Button>
             )}
-            <NavLink to={overviewPath} className={buttonVariants({ variant: "ghost" })}>
+            <NavLink
+              to={overviewPath}
+              className={buttonVariants({ variant: "ghost", className: "w-full sm:w-auto" })}
+            >
               Terug naar het overzicht
             </NavLink>
           </div>
@@ -587,57 +642,120 @@ function AdvisorsForm({
 }
 
 /**
- * The invitations that were not sent, with the reason, and the way on to the farm. When some can be
- * tried again, the user can go back to the form with those advisors and the roles they chose;
- * leaving to the farm or the access settings removes them.
+ * The end of the import when not every invitation went out: the farm is ready, how many invitations
+ * were sent, and per advisor what went wrong, in two groups: invited without an email, and not
+ * invited. When some can be tried again now, the user can go back to the form with those advisors
+ * and the roles they chose; leaving to the farm or the access settings removes them. The heading
+ * gets the focus, so a screen reader reads the outcome once.
  */
 function FailedInvitations({
   b_id_farm,
-  failed,
+  result,
   retryPath,
 }: {
   b_id_farm: string
-  failed: FailedInvitation[]
+  result: InvitationResult
   /** This step, to show the form again with the advisors that can be tried again. */
   retryPath: string
 }) {
+  const { failed, invited, total } = result
   const keepInvitations = usePortalImportSummaryStore((state) => state.keepInvitations)
-  const canRetry = failed.some(({ retry, role }) => retry && role)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => headingRef.current?.focus(), [])
+
+  const unsent = failed.filter(({ pending }) => pending)
+  const notInvited = failed.filter(({ pending }) => !pending)
+  const retryNow = failed.filter(({ retry, role }) => retry === "now" && role).length
+  const isKept = failed.some(({ retry, role }) => retry && role)
   const leave = () => keepInvitations(b_id_farm, [])
+  const fullWidth = "w-full sm:w-auto"
+
   return (
     <div className="space-y-6">
-      <Alert>
-        <TriangleAlert aria-hidden="true" className="size-4" />
-        <AlertTitle>Niet iedereen is uitgenodigd</AlertTitle>
-        <AlertDescription>
-          <ul className="mt-2 space-y-2">
-            {failed.map(({ target, reason }) => (
-              <li key={target}>
-                <span className="text-foreground font-medium break-all">{target}</span>
-                <span>{`: ${reason}`}</span>
-              </li>
-            ))}
-          </ul>
-        </AlertDescription>
-      </Alert>
-      <div className="flex flex-wrap gap-2">
-        <NavLink to={`/farm/${b_id_farm}`} onClick={leave} className={buttonVariants({})}>
-          Naar het bedrijf
-        </NavLink>
-        {canRetry && (
-          <NavLink to={retryPath} className={buttonVariants({ variant: "outline" })}>
-            Opnieuw proberen
-          </NavLink>
+      <div className="space-y-1">
+        <h3 ref={headingRef} tabIndex={-1} className="text-lg font-semibold outline-none">
+          Uw bedrijf staat klaar
+        </h3>
+        <p key={invited > 0 ? "some" : "none"} className="text-muted-foreground text-sm">
+          {invited > 0
+            ? `${invited} van de ${total} uitnodigingen zijn verstuurd. Hieronder staat wat niet is gelukt.`
+            : "Er zijn geen uitnodigingen verstuurd. Hieronder staat waarom."}
+        </p>
+      </div>
+
+      {unsent.length > 0 && (
+        <section aria-labelledby="unsent-heading" className="space-y-2">
+          <h4 id="unsent-heading" className="text-sm font-medium">
+            Uitgenodigd, maar de e-mail is niet verstuurd
+          </h4>
+          <p className="text-muted-foreground text-sm">
+            De uitnodiging staat klaar, maar zonder e-mail weet de adviseur er niet van. Nodig
+            opnieuw uit om de e-mail nog eens te sturen.
+          </p>
+          <FailedList rows={unsent} showReason={false} />
+        </section>
+      )}
+
+      {notInvited.length > 0 && (
+        <section aria-labelledby="not-invited-heading" className="space-y-2">
+          <h4 id="not-invited-heading" className="text-sm font-medium">
+            Niet uitgenodigd
+          </h4>
+          <FailedList rows={notInvited} showReason />
+        </section>
+      )}
+
+      <div className="space-y-3">
+        {isKept && (
+          <p className="text-muted-foreground text-sm">
+            Wie u opnieuw kunt uitnodigen, onthoudt deze pagina tot u verdergaat. Wilt u ze later
+            uitnodigen, noteer dan hun e-mailadres.
+          </p>
         )}
-        <NavLink
-          to={`/farm/${b_id_farm}/settings/access`}
-          onClick={leave}
-          className={buttonVariants({ variant: canRetry ? "ghost" : "outline" })}
-        >
-          Toegang beheren
-        </NavLink>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <NavLink
+            to={`/farm/${b_id_farm}`}
+            onClick={leave}
+            className={buttonVariants({ className: fullWidth })}
+          >
+            Naar het bedrijf
+          </NavLink>
+          {retryNow > 0 && (
+            <Link
+              to={retryPath}
+              state={{ retry: true }}
+              className={buttonVariants({ variant: "outline", className: fullWidth })}
+            >
+              {`${retryNow} ${retryNow === 1 ? "adviseur" : "adviseurs"} opnieuw uitnodigen`}
+            </Link>
+          )}
+          <NavLink
+            to={`/farm/${b_id_farm}/settings/access`}
+            onClick={leave}
+            className={buttonVariants({
+              variant: retryNow > 0 ? "ghost" : "outline",
+              className: fullWidth,
+            })}
+          >
+            Toegang beheren
+          </NavLink>
+        </div>
       </div>
     </div>
+  )
+}
+
+/** The advisors of one group of failed invitations, with the reason when it differs per row. */
+function FailedList({ rows, showReason }: { rows: FailedInvitation[]; showReason: boolean }) {
+  return (
+    <ul className="divide-y rounded-lg border">
+      {rows.map(({ target, reason }) => (
+        <li key={target} className="space-y-0.5 p-3">
+          <p className="text-sm font-medium [overflow-wrap:anywhere]">{target}</p>
+          {showReason && <p className="text-muted-foreground text-sm">{reason}</p>}
+        </li>
+      ))}
+    </ul>
   )
 }
 
