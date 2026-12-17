@@ -213,6 +213,44 @@ describe("farm dashboard", () => {
     expect(onMap.get(noCropField)).toBe(false)
   })
 
+  it("counts buffer strips apart from the production fields", async () => {
+    const farmer = await seedUserWithFarm("dashboardbuffer")
+    const start = new Date(Date.UTC(farmer.ids.year - 1, 0, 1, 12))
+    const before = (await getFields(fdm, farmer.user.id, farmer.ids.farm)).length
+    await addField(
+      fdm,
+      farmer.user.id,
+      farmer.ids.farm,
+      "Bufferstrook langs de sloot",
+      null,
+      square(),
+      start,
+      "nl_01",
+      undefined,
+      true,
+    )
+
+    signInAs(farmer.user)
+    const { status, data } = await runRoute(() =>
+      loader(
+        loaderArgs(`/farm/${farmer.ids.farm}?calendar=${farmer.ids.year}`, {
+          b_id_farm: farmer.ids.farm,
+        }),
+      ),
+    )
+    expect(status).toBe(200)
+    const result = data as {
+      fields: {
+        count: number
+        production: { count: number }
+        excluded: { bufferstrip: number; nature: number; landscape_element: number }
+      }
+    }
+    expect(result.fields.count).toBe(before + 1)
+    expect(result.fields.production.count).toBe(before)
+    expect(result.fields.excluded).toEqual({ bufferstrip: 1, nature: 0, landscape_element: 0 })
+  })
+
   it("returns the farm, its fields and the write permission of the owner", async () => {
     signInAs(owner.user)
     const { status, data } = await runRoute(() => loader(dashboardArgs()))

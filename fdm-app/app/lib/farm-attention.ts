@@ -17,6 +17,7 @@ export type AttentionLevel = "urgent" | "attention" | "info"
 /** The rules, in the order of the issue table: legal before agronomic within a level. */
 export const ATTENTION_RULES = [
   "norm-exceeded",
+  "calculation-failed",
   "missing-main-cultivation",
   "norm-almost-full",
   "nitrogen-surplus",
@@ -39,10 +40,13 @@ export interface AttentionItem {
   /** One sentence that says what is the matter. */
   message: string
   /**
-   * The single action of the row: a link, or `review-suggestions` to open the review of the
-   * cultivation suggestions on the dashboard itself.
+   * The single action of the row: a link; `review-suggestions` to open the review of the
+   * cultivation suggestions on the dashboard itself; `retry` to run the failed calculations
+   * again; or `pending` while the action is not known yet (shown disabled).
    */
-  action: { label: string; href: string } | { label: string; kind: "review-suggestions" }
+  action:
+    | { label: string; href: string }
+    | { label: string; kind: "review-suggestions" | "retry" | "pending" }
   /** Only info rows can be hidden for the year. */
   dismissible: boolean
 }
@@ -126,11 +130,19 @@ export interface FarmAttentionInput {
    * grazing, outside the grazing season or not the current year).
    */
   grazingToday: null | { recorded: boolean }
+  /**
+   * The Dutch names of the calculations that failed, such as "de gebruiksruimte". Their rules
+   * cannot be evaluated, so the list must not look complete.
+   */
+  failedCalculations: string[]
   norms: Calculated<{ items: FarmNormUsage[]; fieldsNotCounted: number }>
   nitrogenBalance: Calculated<{ balance: number; target: number; hasHarvests: boolean }>
   soilIndicators: Calculated<{
-    /** The lowest scoring indicator below the threshold, on any field. */
-    lowest: { name: string; score: number } | null
+    /**
+     * The indicator with the lowest score below the threshold, and on how many fields it is
+     * below the threshold.
+     */
+    lowest: { name: string; score: number; fields: number } | null
     /** Fields with an insufficient indicator and recommended measures not yet applied. */
     fieldsWithOpenMeasures: number
   }>
@@ -188,18 +200,35 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
     })
   }
 
+  // Calculations that failed: their rules are unknown, so say so instead of looking complete
+  const failed = input.failedCalculations
+  if (failed.length > 0) {
+    const names = listFormat.format(failed)
+    items.push({
+      id: "calculation-failed",
+      level: "attention",
+      message: `${names.charAt(0).toUpperCase()}${names.slice(1)} ${failed.length === 1 ? "kon" : "konden"} niet worden berekend. Daardoor kunnen hier punten ontbreken.`,
+      action: { label: "Opnieuw proberen", kind: "retry" },
+      dismissible: false,
+    })
+  }
+
   // 2. Fields without a main cultivation
   const missing = input.fields.missingMainCultivation
   if (missing > 0) {
-    const suggestions = input.cultivationSuggestions ?? 0
+    const suggestions = input.cultivationSuggestions
     items.push({
       id: "missing-main-cultivation",
       level: "attention",
       message: `${missing} ${plural(missing, "perceel heeft", "percelen hebben")} nog geen hoofdteelt in ${calendar}. Zonder hoofdteelt tellen ze niet mee voor de gebruiksruimte en het advies.`,
-      action:
-        canWrite && suggestions > 0
-          ? { label: "Controleer voorstellen", kind: "review-suggestions" }
-          : { label: "Naar bouwplan", href: `${yearPath}/rotation` },
+      action: !canWrite
+        ? { label: "Bekijk bouwplan", href: `${yearPath}/rotation` }
+        : suggestions === undefined
+          ? // The suggestions still load; the action is known once they arrive
+            { label: "Voorstellen zoeken", kind: "pending" }
+          : suggestions && suggestions > 0
+            ? { label: "Controleer voorstellen", kind: "review-suggestions" }
+            : { label: "Hoofdteelten vastleggen", href: `${yearPath}/rotation` },
       dismissible: false,
     })
   }
@@ -249,10 +278,11 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
   // 6. Soil indicators insufficient with open measures; one row for all indicators
   const indicators = input.soilIndicators
   if (indicators?.lowest && indicators.fieldsWithOpenMeasures > 0) {
+    const { lowest } = indicators
     items.push({
       id: "soil-indicators",
       level: "attention",
-      message: `${indicators.lowest.name} scoort onvoldoende (${Math.round(indicators.lowest.score)}). Voor ${indicators.fieldsWithOpenMeasures} ${plural(indicators.fieldsWithOpenMeasures, "perceel zijn", "percelen zijn")} aanbevolen maatregelen nog niet toegepast.`,
+      message: `Op ${lowest.fields} ${plural(lowest.fields, "perceel", "percelen")} scoort ${lowest.name} onvoldoende (laagste: ${Math.round(lowest.score)} van 100). Voor ${indicators.fieldsWithOpenMeasures} ${plural(indicators.fieldsWithOpenMeasures, "perceel zijn", "percelen zijn")} aanbevolen maatregelen nog niet toegepast.`,
       action: { label: "Bekijk aanbevolen maatregelen", href: `${yearPath}/measures` },
       dismissible: false,
     })

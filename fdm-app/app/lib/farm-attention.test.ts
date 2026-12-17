@@ -23,6 +23,7 @@ function quietFarm(overrides: Partial<FarmAttentionInput> = {}): FarmAttentionIn
     dataRequestsWaiting: 0,
     weidemelk: null,
     grazingToday: null,
+    failedCalculations: [],
     norms: {
       items: [
         { key: "nitrogen", label: "stikstof", used: 100, limit: 200, unit: "kg N" },
@@ -93,10 +94,15 @@ describe("getAttentionItems", () => {
   })
 
   it("shows the soil indicator row only with an insufficient score and open measures", () => {
-    const lowest = { name: "Waterretentie", score: 32 }
-    expect(ids(quietFarm({ soilIndicators: { lowest, fieldsWithOpenMeasures: 2 } }))).toEqual([
-      "soil-indicators",
-    ])
+    const lowest = { name: "Waterretentie", score: 32, fields: 3 }
+    const items = getAttentionItems(
+      quietFarm({ soilIndicators: { lowest, fieldsWithOpenMeasures: 2 } }),
+    )
+    expect(items.map((item) => item.id)).toEqual(["soil-indicators"])
+    // Per field, with the scale, not as a verdict on the farm
+    expect(items[0].message).toContain(
+      "Op 3 percelen scoort Waterretentie onvoldoende (laagste: 32 van 100).",
+    )
     expect(ids(quietFarm({ soilIndicators: { lowest, fieldsWithOpenMeasures: 0 } }))).toEqual([])
     expect(ids(quietFarm({ soilIndicators: { lowest: null, fieldsWithOpenMeasures: 3 } }))).toEqual(
       [],
@@ -137,10 +143,36 @@ describe("getAttentionItems", () => {
       kind: "review-suggestions",
     })
     expect(getAttentionItems({ ...input, cultivationSuggestions: 0 })[0].action).toMatchObject({
-      label: "Naar bouwplan",
+      label: "Hoofdteelten vastleggen",
     })
     expect(getAttentionItems({ ...input, canWrite: false })[0].action).toMatchObject({
-      label: "Naar bouwplan",
+      label: "Bekijk bouwplan",
+    })
+  })
+
+  it("shows a pending action while the suggestions load, so the label does not swap", () => {
+    const input = quietFarm({
+      fields: { count: 4, missingMainCultivation: 2 },
+      cultivationSuggestions: undefined,
+    })
+    expect(getAttentionItems(input)[0].action).toEqual({
+      label: "Voorstellen zoeken",
+      kind: "pending",
+    })
+  })
+
+  it("says which calculations failed, with a retry, instead of looking complete", () => {
+    const items = getAttentionItems(
+      quietFarm({ failedCalculations: ["de gebruiksruimte", "de balansen"], norms: null }),
+    )
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({
+      id: "calculation-failed",
+      level: "attention",
+      message:
+        "De gebruiksruimte en de balansen konden niet worden berekend. Daardoor kunnen hier punten ontbreken.",
+      action: { label: "Opnieuw proberen", kind: "retry" },
+      dismissible: false,
     })
   })
 
@@ -151,11 +183,11 @@ describe("getAttentionItems", () => {
       fertilizerPlan: { outdated: true },
       canWrite: false,
     })
-    expect(getAttentionItems(input).map((item) => item.action.label)).toEqual([
-      "Bekijk bouwplan",
-      "Bekijk percelen",
-      "Bekijk rapporten",
-    ])
+    expect(
+      getAttentionItems({ ...input, fields: { count: 4, missingMainCultivation: 1 } }).map(
+        (item) => item.action.label,
+      ),
+    ).toEqual(["Bekijk bouwplan", "Bekijk bouwplan", "Bekijk percelen", "Bekijk rapporten"])
   })
 
   it("lets only info rows be hidden", () => {

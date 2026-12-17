@@ -1,7 +1,13 @@
+import type { ReactNode } from "react"
 import { cn } from "cn"
-import { ArrowRight, Check } from "lucide-react"
+import { ArrowRight, Check, ChevronDown, ChevronUp } from "lucide-react"
 import { Link } from "react-router"
+import { Button } from "~/components/ui/button"
+import { useHydrated } from "~/hooks/use-hydrated"
+import { useFarmDashboardStore } from "~/store/farm-dashboard"
 import { AddFieldsButtons } from "./add-fields-menu"
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /**
  * Whether the farm still looks new in the year: no main cultivation or no farm characteristics
@@ -20,9 +26,24 @@ export function isNewFarm(facts: {
   )
 }
 
+/** The rules of "Dit vraagt aandacht" whose subject is a step of the checklist. */
+export const CHECKLIST_RULES = ["missing-main-cultivation", "soil-estimated"] as const
+
+type Step = {
+  key: string
+  done: boolean
+  title: string
+  description: string
+  href: string
+  /** Opens a dialog on the page instead of following `href`. */
+  onClick?: () => void
+}
+
 /**
  * "Aan de slag met dit bedrijf": the steps that make the calculations work, in order, ticked off
- * as the data comes in. A farm without fields gets the three ways to add them as full buttons.
+ * as the data comes in. While it shows, it is the only place for the missing main cultivations
+ * and soil analyses; the attention list leaves them out. A farm without fields gets the three ways
+ * to add them as full buttons. Users who may only view the farm see the steps as a status.
  */
 export function GettingStarted({
   b_id_farm,
@@ -30,6 +51,11 @@ export function GettingStarted({
   canWrite,
   isRvoConfigured,
   steps,
+  missingMainCultivation = 0,
+  fieldsWithEstimatedSoil = 0,
+  cultivationSuggestions,
+  onReviewSuggestions,
+  collapsible = false,
 }: {
   b_id_farm: string
   calendar: string
@@ -42,9 +68,25 @@ export function GettingStarted({
     soil: boolean
     fertilizer: boolean
   }
+  /** Fields without a main cultivation in the year. */
+  missingMainCultivation?: number
+  /** Production fields without a measured or recent soil analysis. */
+  fieldsWithEstimatedSoil?: number
+  /** Fields with a main cultivation suggestion; `undefined` while they load. */
+  cultivationSuggestions?: number
+  onReviewSuggestions?: () => void
+  /** Whether the user can fold the checklist to one line (kept per farm in this browser). */
+  collapsible?: boolean
 }) {
   const yearPath = `/farm/${b_id_farm}/${calendar}`
-  const items = [
+  const isHydrated = useHydrated()
+  const storedCollapsed = useFarmDashboardStore((state) => !!state.collapsedChecklists[b_id_farm])
+  const setCollapsed = useFarmDashboardStore((state) => state.setChecklistCollapsed)
+  // Folded lives in this browser only; it counts once hydrated, so both renders agree
+  const collapsed = collapsible && isHydrated && storedCollapsed
+
+  const canReview = canWrite && !!onReviewSuggestions && (cultivationSuggestions ?? 0) > 0
+  const items: Step[] = [
     {
       key: "fields",
       done: steps.fields,
@@ -56,8 +98,13 @@ export function GettingStarted({
       key: "main",
       done: steps.mainCultivations,
       title: `Hoofdteelten vastleggen voor ${calendar}`,
-      description: "De hoofdteelt bepaalt de gebruiksnormen en het bemestingsadvies.",
+      description: canReview
+        ? `Voor ${count(cultivationSuggestions ?? 0, "perceel staat", "percelen staan")} een voorstel uit de BRP klaar. Zonder hoofdteelt tellen percelen niet mee voor de gebruiksruimte en het advies.`
+        : missingMainCultivation > 0
+          ? `${count(missingMainCultivation, "perceel heeft", "percelen hebben")} nog geen hoofdteelt. Die bepaalt de gebruiksnormen en het bemestingsadvies.`
+          : "De hoofdteelt bepaalt de gebruiksnormen en het bemestingsadvies.",
       href: `${yearPath}/rotation`,
+      onClick: canReview ? onReviewSuggestions : undefined,
     },
     {
       key: "characteristics",
@@ -70,7 +117,10 @@ export function GettingStarted({
       key: "soil",
       done: steps.soil,
       title: "Bodemanalyses uploaden",
-      description: "Zonder analyse rekenen we met een schatting van de bodem.",
+      description:
+        fieldsWithEstimatedSoil > 0
+          ? `Voor ${count(fieldsWithEstimatedSoil, "perceel", "percelen")} rekenen we nu met een schatting van de bodem.`
+          : "Zonder analyse rekenen we met een schatting van de bodem.",
       href: `/farm/${b_id_farm}/soil-analysis/bulk`,
     },
     {
@@ -82,18 +132,44 @@ export function GettingStarted({
     },
   ]
   const doneCount = items.filter((item) => item.done).length
+  const openCount = items.length - doneCount
   const nextKey = items.find((item) => !item.done)?.key
 
   return (
     <section aria-labelledby="getting-started-title" className="space-y-3">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 id="getting-started-title" className="text-lg font-semibold tracking-tight">
           Aan de slag met dit bedrijf
         </h2>
-        <p className="text-muted-foreground text-sm tabular-nums">{`${doneCount} van ${items.length} klaar`}</p>
+        <div className="flex items-center gap-2">
+          <p className="text-muted-foreground text-sm tabular-nums">
+            {`${doneCount} van ${items.length} klaar`}
+          </p>
+          {collapsible && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={!collapsed}
+              onClick={() => setCollapsed(b_id_farm, !collapsed)}
+            >
+              {collapsed ? (
+                <ChevronDown className="size-4" aria-hidden="true" />
+              ) : (
+                <ChevronUp className="size-4" aria-hidden="true" />
+              )}
+              <span key={collapsed ? "show" : "hide"}>
+                {collapsed ? "Toon stappen" : "Inklappen"}
+              </span>
+            </Button>
+          )}
+        </div>
       </div>
 
-      {!steps.fields && canWrite ? (
+      {collapsed ? (
+        <p className="text-muted-foreground text-sm">
+          {`Nog ${count(openCount, "stap", "stappen")} tot complete berekeningen.`}
+        </p>
+      ) : !steps.fields && canWrite ? (
         <div className="space-y-3">
           <p className="text-muted-foreground text-sm">
             Begin met de percelen. Daarna kunt u teelten, bodemanalyses en bemesting vastleggen.
@@ -106,53 +182,78 @@ export function GettingStarted({
         </div>
       ) : (
         <ol className="divide-y overflow-hidden rounded-xl border">
-          {items.map((item, index) => {
-            const isNext = item.key === nextKey
-            return (
-              <li key={item.key} className={cn(isNext && "bg-muted/40")}>
-                <Link
-                  to={item.href}
-                  className="hover:bg-muted/60 flex items-center gap-3 px-4 py-3 transition-colors"
-                >
-                  <span
-                    className={cn(
-                      "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
-                      item.done && "bg-primary border-primary text-primary-foreground",
-                    )}
-                  >
-                    {item.done ? (
-                      <Check className="size-3.5" aria-label="Klaar" />
-                    ) : (
-                      <span>{index + 1}</span>
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className={cn(
-                        "block text-sm font-medium",
-                        item.done && "text-muted-foreground",
-                      )}
-                    >
-                      {item.title}
-                    </span>
-                    {!item.done && (
-                      <span className="text-muted-foreground block text-xs">
-                        {item.description}
-                      </span>
-                    )}
-                  </span>
-                  {isNext && (
-                    <ArrowRight
-                      className="text-muted-foreground size-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                  )}
-                </Link>
-              </li>
-            )
-          })}
+          {items.map((item, index) => (
+            <li key={item.key} className={cn(item.key === nextKey && "bg-muted/40")}>
+              <StepRow
+                item={item}
+                index={index}
+                isNext={item.key === nextKey}
+                canWrite={canWrite}
+              />
+            </li>
+          ))}
         </ol>
       )}
     </section>
+  )
+}
+
+/** One step: a link (or a button for a dialog) for users who may change the farm, else a status. */
+function StepRow({
+  item,
+  index,
+  isNext,
+  canWrite,
+}: {
+  item: Step
+  index: number
+  isNext: boolean
+  canWrite: boolean
+}) {
+  const content: ReactNode = (
+    <>
+      <span
+        className={cn(
+          "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
+          item.done && "bg-primary border-primary text-primary-foreground",
+        )}
+      >
+        {item.done ? <Check className="size-3.5" aria-label="Klaar" /> : <span>{index + 1}</span>}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={cn("block text-sm font-medium", item.done && "text-muted-foreground")}>
+          {item.title}
+        </span>
+        {!item.done && (
+          <span className="text-muted-foreground block text-xs text-pretty">
+            {item.description}
+          </span>
+        )}
+      </span>
+      {canWrite && isNext && !item.onClick && (
+        <ArrowRight className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+      )}
+    </>
+  )
+  const rowClass = "flex w-full items-center gap-3 px-4 py-3 text-left"
+  const interactiveClass =
+    "hover:bg-muted/60 focus-visible:ring-ring/50 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+
+  if (!canWrite) return <div className={rowClass}>{content}</div>
+  if (item.onClick && !item.done) {
+    return (
+      <button
+        type="button"
+        className={cn(rowClass, interactiveClass, "cursor-pointer")}
+        onClick={item.onClick}
+      >
+        {content}
+      </button>
+    )
+  }
+  return (
+    <Link to={item.href} className={cn(rowClass, interactiveClass)}>
+      {content}
+    </Link>
   )
 }

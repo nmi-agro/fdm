@@ -5,6 +5,7 @@
  * loader stays fast and can be prefetched; calculated figures load after render.
  */
 import type { Geometry } from "geojson"
+import { type FieldExclusionReason, getFieldExclusionReason } from "@nmi-agro/fdm-calculator"
 import {
   type Cultivation,
   checkPermission,
@@ -31,6 +32,7 @@ import { farmTodayKey } from "~/lib/grazing-dates"
 import { shiftDay } from "~/lib/grazing-map"
 import { GRAZING_SEASON_FIRST_MONTH, GRAZING_SEASON_LAST_MONTH } from "~/lib/grazing-status"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
+import { CROPROTATION_LABELS } from "~/lib/measure-labels"
 import { serverNow } from "~/lib/server-now.server"
 
 /** The days before and after today in the grazing window, as on the "Melkvee" page. */
@@ -117,8 +119,28 @@ export async function getFarmDashboardFacts(
     .map((field) => ({ b_id: field.b_id, b_name: field.b_name }))
   const area = fields.reduce((sum, field) => sum + (field.b_area ?? 0), 0)
 
-  // Map: fields coloured by the crop rotation of their main cultivation, with a legend of the
-  // area per crop. Simplified as on the field dashboard, so the payload stays small.
+  // Production fields: everything but buffer strips, nature and landscape elements, which the
+  // calculations leave out too. Their soil analyses and harvests are what the counts are about.
+  const excluded: Record<FieldExclusionReason, number> = {
+    landscape_element: 0,
+    nature: 0,
+    bufferstrip: 0,
+  }
+  const productionFields = fields.filter((field) => {
+    const main = mainByField.get(field.b_id)
+    const reason = getFieldExclusionReason({
+      b_bufferstrip: field.b_bufferstrip,
+      b_lu_croprotation: main?.b_lu_croprotation,
+      b_lu_catalogue: main?.b_lu_catalogue,
+    })
+    if (reason) excluded[reason]++
+    return reason === null
+  })
+  const productionArea = productionFields.reduce((sum, field) => sum + (field.b_area ?? 0), 0)
+
+  // Map: fields coloured by the crop group of their main cultivation, with a legend of the area
+  // per crop group (the colour), naming its crops. Simplified as on the field dashboard, so the
+  // payload stays small.
   const features = fields
     .filter((field) => field.b_geometry)
     .map((field) => {
@@ -136,23 +158,32 @@ export async function getFarmDashboardFacts(
         geometry: simplify(field.b_geometry as Geometry, { tolerance: 0.00001, highQuality: true }),
       }
     })
-  const legendByCrop = new Map<
+  const legendByGroup = new Map<
     string,
-    { name: string; croprotation: string | null; area: number }
+    { name: string; croprotation: string; area: number; crops: Map<string, number> }
   >()
   for (const field of fields) {
     const main = mainByField.get(field.b_id)
     if (!main) continue
-    const key = main.b_lu_catalogue
-    const entry = legendByCrop.get(key) ?? {
-      name: main.b_lu_name ?? "Onbekend gewas",
-      croprotation: main.b_lu_croprotation ?? null,
+    const croprotation = main.b_lu_croprotation ?? "other"
+    const entry = legendByGroup.get(croprotation) ?? {
+      name: CROPROTATION_LABELS[croprotation] ?? CROPROTATION_LABELS.other,
+      croprotation,
       area: 0,
+      crops: new Map<string, number>(),
     }
+    const crop = main.b_lu_name ?? "Onbekend gewas"
     entry.area += field.b_area ?? 0
-    legendByCrop.set(key, entry)
+    entry.crops.set(crop, (entry.crops.get(crop) ?? 0) + (field.b_area ?? 0))
+    legendByGroup.set(croprotation, entry)
   }
-  const legend = [...legendByCrop.values()].sort((a, b) => b.area - a.area)
+  const legend = [...legendByGroup.values()]
+    .sort((a, b) => b.area - a.area)
+    .map(({ crops, ...group }) => ({
+      ...group,
+      // The crops of the group, largest area first
+      crops: [...crops.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name),
+    }))
   const areaWithoutMain = fields
     .filter((field) => !mainByField.has(field.b_id))
     .reduce((sum, field) => sum + (field.b_area ?? 0), 0)
@@ -206,7 +237,7 @@ export async function getFarmDashboardFacts(
   let fieldsMeasured = 0
   let fieldsWithoutAnalysis = 0
   let fieldsWithOldAnalysis = 0
-  for (const field of fields) {
+  for (const field of productionFields) {
     const measured = (soilAnalysesByField.get(field.b_id) ?? []).filter(
       (analysis) => !isBcsAnalysis(analysis) && analysis.a_source !== ESTIMATE_SOURCE,
     )
@@ -305,6 +336,13 @@ export async function getFarmDashboardFacts(
       area,
       withMainCultivation: mainByField.size,
       missingMainCultivation: fieldsMissingMain,
+      /** Fields the calculations count: not a buffer strip, nature or landscape element. */
+      production: {
+        count: productionFields.length,
+        area: productionArea,
+        withMainCultivation: productionFields.filter((field) => mainByField.has(field.b_id)).length,
+      },
+      excluded,
     },
     map: {
       geojson: { type: "FeatureCollection" as const, features },

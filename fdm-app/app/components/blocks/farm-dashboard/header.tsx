@@ -1,7 +1,8 @@
-import { Settings, Users } from "lucide-react"
+import { cn } from "cn"
+import { CircleHelp, Settings, Users } from "lucide-react"
 import { NavLink } from "react-router"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
-import { Badge } from "~/components/ui/badge"
+import { Badge, badgeVariants } from "~/components/ui/badge"
 import { buttonVariants } from "~/components/ui/button"
 import {
   Select,
@@ -15,16 +16,21 @@ import { getCalendarSelection } from "~/lib/calendar"
 const formatArea = (ha: number) =>
   ha.toLocaleString("nl-NL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+const listFormat = new Intl.ListFormat("nl", { type: "conjunction" })
+
 /**
- * The title block of the farm dashboard: the farm name, the user's role, the number of fields
- * and their area, the characteristics that set the norms, and the year, access and settings.
+ * The title block of the farm dashboard: the farm name, the user's role, the production fields
+ * and their area (with the landscape elements, nature and buffer strips apart), the
+ * characteristics that set the norms, and the year, access and settings.
  */
 export function FarmDashboardHeader({
   b_id_farm,
   name,
   roleLabel,
-  fieldCount,
-  area,
+  production,
+  excluded,
   characteristics,
   calendar,
   onCalendarChange,
@@ -33,11 +39,15 @@ export function FarmDashboardHeader({
   b_id_farm: string
   name: string
   roleLabel: string | null
-  fieldCount: number
-  area: number
+  /** The fields the calculations count, and their area in ha. */
+  production: { count: number; area: number }
+  /** Fields left out of the calculations, per kind. */
+  excluded: { landscape_element: number; nature: number; bufferstrip: number }
   characteristics: {
     isOrganic: boolean
     hasGrazingIntention: boolean
+    /** Whether the grazing intention of the year is filled in at all. */
+    grazingIntentionRecorded: boolean
     /** `null` from 2026, when derogation no longer exists. */
     derogation: boolean | null
   }
@@ -47,21 +57,34 @@ export function FarmDashboardHeader({
 }) {
   const years = getCalendarSelection()
   const settingsHref = `/farm/${b_id_farm}/settings`
+  const excludedParts = [
+    excluded.landscape_element > 0
+      ? count(excluded.landscape_element, "landschapselement", "landschapselementen")
+      : null,
+    excluded.nature > 0 ? count(excluded.nature, "natuurperceel", "natuurpercelen") : null,
+    excluded.bufferstrip > 0 ? count(excluded.bufferstrip, "bufferstrook", "bufferstroken") : null,
+  ].filter((part): part is string => part !== null)
 
   return (
     <FarmTitle
       title={name}
       description=""
+      help="dashboard"
       descriptionNode={
         <div className="space-y-2 pt-1">
-          <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-sm">
+          <div className="text-muted-foreground flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
             {roleLabel && <span className="text-foreground font-medium">{roleLabel}</span>}
             {roleLabel && <span aria-hidden="true">·</span>}
             <span>
-              {fieldCount === 1 ? "1 perceel" : `${fieldCount} percelen`}
-              {fieldCount > 0 ? `, ${formatArea(area)} ha` : ""}
+              <span className="text-foreground font-medium">
+                {count(production.count, "productieperceel", "productiepercelen")}
+              </span>
+              <span>{production.count > 0 ? `, ${formatArea(production.area)} ha` : ""}</span>
             </span>
-          </p>
+            {excludedParts.length > 0 && (
+              <span className="text-xs">{`+ ${listFormat.format(excludedParts)}`}</span>
+            )}
+          </div>
           <ul className="flex flex-wrap gap-1.5" aria-label={`Kenmerken in ${calendar}`}>
             <li>
               <Badge variant="outline">
@@ -71,11 +94,25 @@ export function FarmDashboardHeader({
               </Badge>
             </li>
             <li>
-              <Badge variant="outline">
-                <span key={characteristics.hasGrazingIntention ? "yes" : "no"}>
-                  {`Beweiding: ${characteristics.hasGrazingIntention ? "ja" : "nee"}`}
-                </span>
-              </Badge>
+              {characteristics.grazingIntentionRecorded ? (
+                <Badge variant="outline">
+                  <span key={characteristics.hasGrazingIntention ? "yes" : "no"}>
+                    {`Beweiding: ${characteristics.hasGrazingIntention ? "ja" : "nee"}`}
+                  </span>
+                </Badge>
+              ) : (
+                // Not filled in sets the norms too, so it is not shown as "nee"
+                <NavLink
+                  to={`${settingsHref}/grazing-intention`}
+                  className={cn(
+                    badgeVariants({ variant: "outline" }),
+                    "gap-1 border-amber-300 text-amber-800 hover:bg-amber-50",
+                  )}
+                >
+                  <CircleHelp className="size-3" aria-hidden="true" />
+                  <span>Beweiding: niet ingevuld</span>
+                </NavLink>
+              )}
             </li>
             {characteristics.derogation && (
               <li>
@@ -108,9 +145,13 @@ export function FarmDashboardHeader({
             to={`${settingsHref}/access`}
             prefetch="intent"
             className={buttonVariants({ variant: "outline" })}
+            aria-label={`Toegang: ${count(accessCount, "persoon", "personen")}`}
           >
             <Users className="size-4" aria-hidden="true" />
-            <span>{`Toegang · ${accessCount}`}</span>
+            <span>Toegang</span>
+            <Badge variant="secondary" className="px-1.5 tabular-nums">
+              {accessCount}
+            </Badge>
           </NavLink>
           <NavLink
             to={settingsHref}

@@ -10,14 +10,15 @@ export type DashboardBlockState<T> = { status: "loading" } | DashboardBlockResul
  * fetcher key includes the farm and year, so a block of another year is never shown. Pass
  * `enabled: false` to skip a block, for example one behind a feature flag.
  *
- * @returns The block's state; `null` when it is not enabled.
+ * @returns The block's state (`null` when it is not enabled), and `reload` to calculate it again,
+ *   for example after an error. While it loads again, the state is "loading".
  */
 export function useDashboardBlock<T>(
   b_id_farm: string,
   calendar: string,
   block: DashboardBlock,
   enabled = true,
-): DashboardBlockState<T> | null {
+): { state: DashboardBlockState<T> | null; reload: () => void } {
   const url = enabled ? `/farm/${b_id_farm}/${calendar}/dashboard/${block}` : null
   const fetcher = useFetcher<DashboardBlockResult<T>>({
     key: `farm-dashboard:${block}:${b_id_farm}:${calendar}`,
@@ -27,8 +28,13 @@ export function useDashboardBlock<T>(
     if (url) void load(url)
   }, [url, load])
 
-  if (!url) return null
-  return fetcher.data ?? { status: "loading" }
+  const reload = () => {
+    if (url) void load(url)
+  }
+  if (!url) return { state: null, reload }
+  const state =
+    fetcher.state === "loading" || !fetcher.data ? ({ status: "loading" } as const) : fetcher.data
+  return { state, reload }
 }
 
 /**

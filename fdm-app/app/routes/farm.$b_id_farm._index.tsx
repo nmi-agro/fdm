@@ -38,14 +38,18 @@ import { AttentionList } from "~/components/blocks/farm-dashboard/attention-list
 import { FarmCalculations } from "~/components/blocks/farm-dashboard/calculated-blocks"
 import { FarmDataStrip } from "~/components/blocks/farm-dashboard/data-strip"
 import { FarmMap } from "~/components/blocks/farm-dashboard/farm-map"
-import { GettingStarted, isNewFarm } from "~/components/blocks/farm-dashboard/getting-started"
+import {
+  CHECKLIST_RULES,
+  GettingStarted,
+  isNewFarm,
+} from "~/components/blocks/farm-dashboard/getting-started"
 import { FarmGrazing } from "~/components/blocks/farm-dashboard/grazing"
 import { FarmDashboardHeader } from "~/components/blocks/farm-dashboard/header"
 import {
   blockValue,
+  type DashboardBlockState,
   useDashboardBlock,
 } from "~/components/blocks/farm-dashboard/use-dashboard-block"
-import { FarmContent } from "~/components/blocks/farm/farm-content"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
 import { PageContainer } from "~/components/custom/page-container"
@@ -329,13 +333,8 @@ export default function FarmDashboardIndex() {
 
   return (
     <PageContainer>
-      <Header
-        action={{
-          to: "/",
-          label: "Naar overzicht bedrijven",
-          disabled: false,
-        }}
-      >
+      {/* No header action: the breadcrumb and "Mijn bedrijven" in the sidebar lead to the list */}
+      <Header action={undefined}>
         <HeaderFarm b_id_farm={b_id_farm} farmOptions={loaderData.farmOptions} />
       </Header>
       <div>
@@ -343,17 +342,18 @@ export default function FarmDashboardIndex() {
           b_id_farm={b_id_farm}
           name={loaderData.farm.b_name_farm ?? ""}
           roleLabel={loaderData.farm.roleLabel}
-          fieldCount={loaderData.fields.count}
-          area={loaderData.fields.area}
+          production={loaderData.fields.production}
+          excluded={loaderData.fields.excluded}
           characteristics={loaderData.characteristics}
           calendar={activeYear}
           onCalendarChange={setCalendar}
           accessCount={loaderData.accessCount}
         />
-        <FarmContent>
+        {/* The same inset as the title block above, so their edges line up */}
+        <div className="px-4 md:px-8">
           {/* Remounted per farm and year, so nothing of another year shows while it loads */}
           <DashboardBody key={`${b_id_farm}:${activeYear}`} data={loaderData} />
-        </FarmContent>
+        </div>
       </div>
     </PageContainer>
   )
@@ -373,33 +373,34 @@ type DashboardData = ReturnType<typeof useLoaderData<typeof loader>>
 
 /** The body of the dashboard for one farm and year. */
 function DashboardBody({ data }: { data: DashboardData }) {
-  const { b_id_farm, activeYear: calendar, canWrite } = data
-
-  const gettingStarted = (
-    <GettingStarted
-      b_id_farm={b_id_farm}
-      calendar={calendar}
-      canWrite={canWrite}
-      isRvoConfigured={data.isRvoConfigured}
-      steps={gettingStartedSteps(data)}
-    />
-  )
-
   // A farm without fields: only the way to start
   if (data.fields.count === 0) {
-    return <div className="max-w-4xl pb-10">{gettingStarted}</div>
+    return (
+      <div className="max-w-4xl pb-10">
+        <GettingStarted
+          b_id_farm={data.b_id_farm}
+          calendar={data.activeYear}
+          canWrite={data.canWrite}
+          isRvoConfigured={data.isRvoConfigured}
+          steps={gettingStartedSteps(data)}
+        />
+      </div>
+    )
   }
-  return <DashboardWithFields data={data} gettingStarted={gettingStarted} />
+  return <DashboardWithFields data={data} />
 }
 
+/** The calculations whose failure leaves rules of "Dit vraagt aandacht" unknown. */
+const RULE_CALCULATIONS = [
+  { block: "norms", name: "de gebruiksruimte" },
+  { block: "balances", name: "de balansen" },
+  { block: "soil", name: "de bodemindicatoren" },
+  { block: "reports", name: "het bemestingsplan" },
+  { block: "mineralization", name: "de mineralisatie" },
+] as const
+
 /** The dashboard of a farm with fields; loads the calculated blocks after render. */
-function DashboardWithFields({
-  data,
-  gettingStarted,
-}: {
-  data: DashboardData
-  gettingStarted: React.ReactNode
-}) {
+function DashboardWithFields({ data }: { data: DashboardData }) {
   const { b_id_farm, activeYear: calendar, canWrite } = data
 
   // Mineralization is a Labs feature behind a flag; until hydration the flag is unknown
@@ -421,23 +422,31 @@ function DashboardWithFields({
     reports: useDashboardBlock<ReportsBlockData>(b_id_farm, calendar, "reports"),
   }
 
+  // A failed calculation is not the same as "not applicable": the attention list says so
+  const failed = RULE_CALCULATIONS.filter(({ block }) => blocks[block].state?.status === "error")
   const calculated: CalculatedAttentionInput = {
-    norms: blockValue(blocks.norms, (norms) => norms),
-    nitrogenBalance: blockValue(blocks.balances, (balances) => balances.nitrogen),
-    soilIndicators: blockValue(blocks.soil, (soil) => ({
+    failedCalculations: failed.map(({ name }) => name),
+    norms: blockValue(blocks.norms.state, (norms) => norms),
+    nitrogenBalance: blockValue(blocks.balances.state, (balances) => balances.nitrogen),
+    soilIndicators: blockValue(blocks.soil.state, (soil) => ({
       lowest: soil.lowest,
       fieldsWithOpenMeasures: soil.fieldsWithOpenMeasures ?? 0,
     })),
-    fertilizerPlan: blockValue(blocks.reports, (reports) =>
+    fertilizerPlan: blockValue(blocks.reports.state, (reports) =>
       reports.latestPlan ? { outdated: reports.latestPlan.status === "expired" } : null,
     ),
     // Before hydration the flag is unknown: wait instead of showing "nothing to do"
     mineralization: isHydrated
-      ? blockValue(blocks.mineralization, (mineralization) => ({
+      ? blockValue(blocks.mineralization.state, (mineralization) => ({
           fieldsNeedingAttention: mineralization.needingAttention,
         }))
       : undefined,
   }
+  const retryFailed = () => {
+    for (const { block } of failed) blocks[block].reload()
+  }
+
+  const suggestions = useCultivationSuggestions(data)
 
   const showGettingStarted = isNewFarm({
     withMainCultivation: data.fields.withMainCultivation,
@@ -448,9 +457,16 @@ function DashboardWithFields({
 
   return (
     <div className="space-y-10 pb-10">
-      {showGettingStarted && <div className="max-w-4xl">{gettingStarted}</div>}
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <FarmAttention data={data} calculated={calculated} />
+        <FarmAttention
+          data={data}
+          calculated={calculated}
+          cultivationSuggestions={suggestions.count}
+          onReviewSuggestions={suggestions.openReview}
+          onRetry={retryFailed}
+          // The checklist below is the one place for its steps while it shows
+          withChecklist={showGettingStarted}
+        />
         <FarmMap
           b_id_farm={b_id_farm}
           calendar={calendar}
@@ -459,14 +475,35 @@ function DashboardWithFields({
           areaWithoutMain={data.map.areaWithoutMain}
         />
       </div>
+      {showGettingStarted && (
+        <GettingStarted
+          b_id_farm={b_id_farm}
+          calendar={calendar}
+          canWrite={canWrite}
+          isRvoConfigured={data.isRvoConfigured}
+          steps={gettingStartedSteps(data)}
+          missingMainCultivation={data.fields.missingMainCultivation.length}
+          fieldsWithEstimatedSoil={
+            data.soil.fieldsWithoutAnalysis + data.soil.fieldsWithOldAnalysis
+          }
+          cultivationSuggestions={suggestions.count}
+          onReviewSuggestions={suggestions.openReview}
+          collapsible
+        />
+      )}
+      {data.grazing && (
+        <FarmGrazing
+          b_id_farm={b_id_farm}
+          calendar={calendar}
+          canWrite={canWrite}
+          grazing={data.grazing}
+        />
+      )}
       <FarmDataStrip
         b_id_farm={b_id_farm}
         calendar={calendar}
         canWrite={canWrite}
-        fields={{
-          count: data.fields.count,
-          withMainCultivation: data.fields.withMainCultivation,
-        }}
+        fields={data.fields.production}
         soil={data.soil}
         fertilizer={data.fertilizer}
         harvest={data.harvest}
@@ -480,49 +517,50 @@ function DashboardWithFields({
           />
         }
       />
-      {data.grazing && (
-        <FarmGrazing
-          b_id_farm={b_id_farm}
-          calendar={calendar}
-          canWrite={canWrite}
-          grazing={data.grazing}
-        />
-      )}
       <FarmCalculations
         b_id_farm={b_id_farm}
         calendar={calendar}
         canWrite={canWrite}
-        norms={blocks.norms ?? LOADING}
-        advice={blocks.advice ?? LOADING}
-        balances={blocks.balances ?? LOADING}
-        soil={blocks.soil ?? LOADING}
-        mineralization={blocks.mineralization}
-        reports={blocks.reports ?? LOADING}
+        norms={withLoading(blocks.norms)}
+        advice={withLoading(blocks.advice)}
+        balances={withLoading(blocks.balances)}
+        soil={withLoading(blocks.soil)}
+        mineralization={blocks.mineralization.state ? withLoading(blocks.mineralization) : null}
+        reports={withLoading(blocks.reports)}
       />
+      {canWrite && suggestions.dialog}
     </div>
   )
 }
 
-const LOADING = { status: "loading" } as const
+/** A block handle whose state is never `null`: a block that is not enabled shows as loading. */
+function withLoading<T>(block: { state: DashboardBlockState<T> | null; reload: () => void }): {
+  state: DashboardBlockState<T>
+  reload: () => void
+} {
+  return { state: block.state ?? { status: "loading" }, reload: block.reload }
+}
 
 /** The facts of the attention rules that come from the calculated blocks. */
 type CalculatedAttentionInput = Pick<
   FarmAttentionInput,
-  "norms" | "nitrogenBalance" | "soilIndicators" | "fertilizerPlan" | "mineralization"
+  | "failedCalculations"
+  | "norms"
+  | "nitrogenBalance"
+  | "soilIndicators"
+  | "fertilizerPlan"
+  | "mineralization"
 >
 
 /**
- * "Dit vraagt aandacht" with the review of the cultivation suggestions. The suggestions come from
- * the NMI API through a resource route, after render; the open data requests from the farm
- * layout, which counts them for the sidebar.
+ * The cultivation suggestions for the fields without a main cultivation, and their review
+ * dialog. They come from the NMI API through a resource route, after render, and only for users
+ * who may change the farm. The attention list and the checklist both open the same review.
+ *
+ * @returns The number of fields with a suggestion (`undefined` while they load), a function that
+ *   opens the review, and the dialog to render.
  */
-function FarmAttention({
-  data,
-  calculated,
-}: {
-  data: DashboardData
-  calculated: CalculatedAttentionInput
-}) {
+function useCultivationSuggestions(data: DashboardData) {
   const { b_id_farm, activeYear: calendar, canWrite } = data
   const missing = data.fields.missingMainCultivation
 
@@ -548,6 +586,49 @@ function FarmAttention({
   const [reviewOpen, setReviewOpen] = useState(false)
   const [reviewKey, setReviewKey] = useState(0)
 
+  return {
+    count: suggestions ? Object.keys(suggestions).length : undefined,
+    openReview: () => {
+      setReviewKey((key) => key + 1)
+      setReviewOpen(true)
+    },
+    dialog: (
+      <CultivationReviewDialog
+        key={reviewKey}
+        open={reviewOpen}
+        onOpenChange={setReviewOpen}
+        cultivationYear={calendar}
+        fields={suggestedFields}
+      />
+    ),
+  }
+}
+
+/**
+ * "Dit vraagt aandacht". The open data requests come from the farm layout, which counts them for
+ * the sidebar.
+ */
+function FarmAttention({
+  data,
+  calculated,
+  cultivationSuggestions,
+  onReviewSuggestions,
+  onRetry,
+  withChecklist,
+}: {
+  data: DashboardData
+  calculated: CalculatedAttentionInput
+  /** Fields with a cultivation suggestion; `undefined` while they load. */
+  cultivationSuggestions: number | undefined
+  onReviewSuggestions: () => void
+  /** Runs the failed calculations again. */
+  onRetry: () => void
+  /** Whether the "Aan de slag" checklist shows; its steps are then left out here. */
+  withChecklist: boolean
+}) {
+  const { b_id_farm, activeYear: calendar, canWrite } = data
+  const missing = data.fields.missingMainCultivation
+
   // Counted by the farm layout for the sidebar; a redirect has no data
   const layoutData = useRouteLoaderData<typeof farmLayoutLoader>("routes/farm")
   const requestsNeedingAttention =
@@ -561,7 +642,7 @@ function FarmAttention({
     currentYear: data.currentYear,
     canWrite,
     fields: { count: data.fields.count, missingMainCultivation: missing.length },
-    cultivationSuggestions: suggestions ? Object.keys(suggestions).length : undefined,
+    cultivationSuggestions,
     harvestsMissing: data.harvest.missing,
     soil: {
       fieldsWithoutAnalysis: data.soil.fieldsWithoutAnalysis,
@@ -580,41 +661,32 @@ function FarmAttention({
     ...calculated,
   }
 
+  const checklistRules: readonly string[] = withChecklist ? CHECKLIST_RULES : []
   const list = (dataRequestsWaiting: FarmAttentionInput["dataRequestsWaiting"]) => {
     const withRequests = { ...input, dataRequestsWaiting }
     return (
       <AttentionList
         b_id_farm={b_id_farm}
         calendar={calendar}
-        items={getAttentionItems(withRequests)}
+        items={getAttentionItems(withRequests).filter((item) => !checklistRules.includes(item.id))}
         pending={hasPendingCalculations(withRequests)}
-        onReviewSuggestions={() => {
-          setReviewKey((key) => key + 1)
-          setReviewOpen(true)
-        }}
+        emptyMessage={
+          withChecklist
+            ? "Niets anders vraagt aandacht. Begin met de stappen hieronder."
+            : undefined
+        }
+        onReviewSuggestions={onReviewSuggestions}
+        onRetry={onRetry}
       />
     )
   }
 
-  return (
-    <>
-      {requestsNeedingAttention ? (
-        <Suspense fallback={list(undefined)}>
-          <WithResolved promise={requestsNeedingAttention}>{(count) => list(count)}</WithResolved>
-        </Suspense>
-      ) : (
-        list(null)
-      )}
-      {canWrite && (
-        <CultivationReviewDialog
-          key={reviewKey}
-          open={reviewOpen}
-          onOpenChange={setReviewOpen}
-          cultivationYear={calendar}
-          fields={suggestedFields}
-        />
-      )}
-    </>
+  return requestsNeedingAttention ? (
+    <Suspense fallback={list(undefined)}>
+      <WithResolved promise={requestsNeedingAttention}>{(count) => list(count)}</WithResolved>
+    </Suspense>
+  ) : (
+    list(null)
   )
 }
 

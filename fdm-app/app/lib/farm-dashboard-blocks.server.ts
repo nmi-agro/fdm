@@ -1,4 +1,11 @@
-import { getFields, getMeasuresFromCatalogue, getReports, type Timeframe } from "@nmi-agro/fdm-core"
+import { getFieldExclusionReason } from "@nmi-agro/fdm-calculator"
+import {
+  getCultivationsForFarm,
+  getFields,
+  getMeasuresFromCatalogue,
+  getReports,
+  type Timeframe,
+} from "@nmi-agro/fdm-core"
 /**
  * The calculated blocks of the farm dashboard: usage norms, nutrient advice, balances, soil,
  * mineralization and reports. Each block summarises what its own page calculates, with the same
@@ -30,6 +37,7 @@ import { reportError } from "~/lib/error"
 import { type FarmNormUsage, SOIL_INDICATOR_INSUFFICIENT_SCORE } from "~/lib/farm-attention"
 import { getFarmMeasureStatus } from "~/lib/farm-measures.server"
 import { fdm } from "~/lib/fdm.server"
+import { getMainCultivation } from "~/lib/hoofdteelt.server"
 import { getIndicatorInfo, getScoreTier, scoreToDisplay } from "~/lib/indicators"
 import { getAttentionItems as getMineralizationAttentionItems } from "~/lib/mineralization"
 import { startFarmNutrientAdviceCalculation } from "~/lib/nutrient-advice.server"
@@ -57,7 +65,8 @@ export type DashboardBlockResult<T> =
   | { status: "ready"; data: T }
   | { status: "empty" | "unavailable" | "error"; message: string }
 
-const ERROR_MESSAGE = "Deze berekening is nu niet gelukt. Probeer het later opnieuw."
+// The block offers "Opnieuw proberen" next to it
+const ERROR_MESSAGE = "Deze berekening is nu niet gelukt."
 const NO_NMI_MESSAGE = "Deze berekening is niet beschikbaar zonder koppeling met de NMI API."
 
 /** The request context of a block. */
@@ -80,6 +89,32 @@ function failed<T>(
     { b_id_farm: args.b_id_farm, calendar: args.calendar },
   )
   return { status: "error", message: ERROR_MESSAGE }
+}
+
+/**
+ * The production fields: without the buffer strips, nature and landscape elements, which the
+ * calculations leave out, as the dashboard counts do.
+ */
+async function getProductionFields<T extends { b_id: string; b_bufferstrip?: boolean | null }>(
+  args: BlockArgs,
+  fields: T[],
+): Promise<T[]> {
+  const cultivationsByField = await getCultivationsForFarm(
+    fdm,
+    args.principal_id,
+    args.b_id_farm,
+    args.timeframe,
+  )
+  return fields.filter((field) => {
+    const main = getMainCultivation(cultivationsByField.get(field.b_id) ?? [], args.calendar)
+    return (
+      getFieldExclusionReason({
+        b_bufferstrip: field.b_bufferstrip,
+        b_lu_croprotation: main?.b_lu_croprotation,
+        b_lu_catalogue: main?.b_lu_catalogue,
+      }) === null
+    )
+  })
 }
 
 /** Area-weighted average of values per ha, or `null` without area. */
@@ -190,9 +225,14 @@ export async function getAdviceBlock(
 ): Promise<DashboardBlockResult<AdviceBlockData>> {
   if (!getNmiApiKey()) return { status: "unavailable", message: NO_NMI_MESSAGE }
   try {
-    const fields = await getFields(fdm, args.principal_id, args.b_id_farm, args.timeframe)
-    if (fields.length === 0)
+    const allFields = await getFields(fdm, args.principal_id, args.b_id_farm, args.timeframe)
+    if (allFields.length === 0)
       return { status: "empty", message: "Dit bedrijf heeft nog geen percelen." }
+    // Advice is about production fields; this also spares a request per buffer strip or ditch
+    const fields = await getProductionFields(args, allFields)
+    if (fields.length === 0) {
+      return { status: "empty", message: "Dit bedrijf heeft geen productiepercelen." }
+    }
     const rows = await Promise.all(startFarmNutrientAdviceCalculation(args, fields))
     const failedRead = rows.find((row) => row.error?.code === "farm_data_unavailable")
     if (failedRead?.error) throw new Error(failedRead.error.message)
@@ -307,14 +347,21 @@ export type SoilBlockData = {
   bln: number | null
   /** Fields per score tier. */
   tiers: { green: number; yellow: number; red: number }
-  /** The lowest insufficient indicator score on any field, if any. */
-  lowest: { name: string; score: number } | null
+  /**
+   * The indicator with the lowest insufficient score on any field, and on how many fields that
+   * indicator is insufficient; `null` when no indicator is insufficient.
+   */
+  lowest: { name: string; score: number; fields: number } | null
+  /** Fields with at least one insufficient indicator. */
+  fieldsInsufficient: number
   /**
    * Fields with an insufficient indicator and a recommended measure that is not applied, or
    * `null` when the recommendations could not be loaded.
    */
   fieldsWithOpenMeasures: number | null
   scoredFields: number
+  /** Production fields without a score (buffer strips, nature and landscape elements excluded). */
+  unscoredFields: number
 }
 
 /** The BLN score of the farm, its weakest indicator and the open measures. */
@@ -330,17 +377,20 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
       getMeasuresFromCatalogue(fdm),
     ])
     const areaById = new Map(fields.map((field) => [field.b_id, field.b_area ?? 0]))
-    const scored = scores.filter(
-      (field) => field.score && !field.isExcluded && !field.isBufferstrip && !field.isNature,
+    const production = scores.filter(
+      (field) => !field.isExcluded && !field.isBufferstrip && !field.isNature,
     )
+    const scored = production.filter((field) => field.score)
     if (scored.length === 0) {
       return { status: "empty", message: "Nog geen bodemscores: leg eerst de hoofdteelten vast." }
     }
 
     const tiers = { green: 0, yellow: 0, red: 0 }
     const blnEntries: { value: number; area: number }[] = []
-    let lowest: SoilBlockData["lowest"] = null
+    let lowest: { id: string; name: string; score: number } | null = null
     const fieldsWithInsufficientIndicator = new Set<string>()
+    // Per indicator, the fields on which it is insufficient
+    const insufficientFieldsByIndicator = new Map<string, Set<string>>()
     for (const field of scored) {
       const bln = field.score?.aggregations?.find((item) => item.aggregation_id === "S_BLN")?.score
       if (typeof bln === "number" && Number.isFinite(bln)) {
@@ -353,7 +403,13 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
         const info = getIndicatorInfo(indicator.indicator_id)
         if (!info || score >= SOIL_INDICATOR_INSUFFICIENT_SCORE) continue
         fieldsWithInsufficientIndicator.add(field.b_id)
-        if (!lowest || score < lowest.score) lowest = { name: info.name, score }
+        const fieldsOfIndicator =
+          insufficientFieldsByIndicator.get(indicator.indicator_id) ?? new Set<string>()
+        fieldsOfIndicator.add(field.b_id)
+        insufficientFieldsByIndicator.set(indicator.indicator_id, fieldsOfIndicator)
+        if (!lowest || score < lowest.score) {
+          lowest = { id: indicator.indicator_id, name: info.name, score }
+        }
       }
     }
 
@@ -386,9 +442,17 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
       data: {
         bln: bln === null ? null : scoreToDisplay(bln),
         tiers,
-        lowest,
+        lowest: lowest
+          ? {
+              name: lowest.name,
+              score: lowest.score,
+              fields: insufficientFieldsByIndicator.get(lowest.id)?.size ?? 0,
+            }
+          : null,
+        fieldsInsufficient: fieldsWithInsufficientIndicator.size,
         fieldsWithOpenMeasures,
         scoredFields: scored.length,
+        unscoredFields: production.length - scored.length,
       },
     }
   } catch (error) {

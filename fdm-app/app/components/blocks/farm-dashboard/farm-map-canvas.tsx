@@ -15,6 +15,13 @@ import { FieldSourceClickable } from "~/components/blocks/atlas/atlas-sources"
 import { getFieldsStyle } from "~/components/blocks/atlas/atlas-styles"
 import { getViewState } from "~/components/blocks/atlas/atlas-viewstate"
 
+/** The hints maplibre shows when the map needs a modifier key or two fingers, in Dutch. */
+const COOPERATIVE_GESTURES_LOCALE = {
+  "CooperativeGesturesHandler.WindowsHelpText": "Gebruik Ctrl + scrollen om in te zoomen",
+  "CooperativeGesturesHandler.MacHelpText": "Gebruik ⌘ + scrollen om in te zoomen",
+  "CooperativeGesturesHandler.MobileHelpText": "Gebruik twee vingers om de kaart te verschuiven",
+}
+
 export default function FarmMapCanvas({
   geojson,
   fieldHref,
@@ -38,7 +45,7 @@ export default function FarmMapCanvas({
     id: "farm-map-missing-fill",
     type: "fill",
     filter: ["==", ["get", "hasMainCultivation"], false],
-    paint: { "fill-color": "#ffffff", "fill-opacity": 0.15 },
+    paint: { "fill-color": "#ffffff", "fill-opacity": 0.4 },
   }
   const outline: LayerProps = {
     id: "farm-map-outline",
@@ -51,7 +58,8 @@ export default function FarmMapCanvas({
     type: "line",
     filter: ["==", ["get", "hasMainCultivation"], false],
     layout: { "line-cap": "butt", "line-join": "round" },
-    paint: { "line-color": "#ffffff", "line-width": 2, "line-dasharray": [2, 2] },
+    // Slate, as the dashed swatch in the legend, so it shows on the light basemap
+    paint: { "line-color": "#475569", "line-width": 1.5, "line-dasharray": [2, 2] },
   }
   // Invisible layer for hover and click; its id makes the tooltip show name and area
   const hitArea = { ...getFieldsStyle("fieldsSaved"), id: "fieldsSaved" }
@@ -63,11 +71,28 @@ export default function FarmMapCanvas({
       interactiveLayerIds={[hitArea.id]}
       useStoredViewState={false}
       updateFromInitialViewState={true}
+      // A light basemap, so the crop colours carry the colour; the Atlas offers the aerial photo
+      mapStyle="standard"
+      attributionControl={{ compact: true }}
+      // In the flow of the page: scrolling and one-finger swipes scroll the page, not the map
+      cooperativeGestures={true}
+      locale={COOPERATIVE_GESTURES_LOCALE}
+      // maplibre opens the compact attribution at first; on this small map it covers the
+      // MapTiler logo, so it starts folded to its "i" button
+      onLoad={(event) => {
+        event.target
+          .getContainer()
+          .querySelector(".maplibregl-ctrl-attrib")
+          ?.classList.remove("maplibregl-compact-show")
+      }}
       style={{ height: "100%", width: "100%" }}
     >
       <Controls
         initialViewState={initialViewState}
         showGeocoder={false}
+        showStyleSelect={false}
+        showGeolocate={false}
+        showCompass={false}
         showFlyToFields={geojson.features.length > 0}
       />
       <MapTilerAttribution />

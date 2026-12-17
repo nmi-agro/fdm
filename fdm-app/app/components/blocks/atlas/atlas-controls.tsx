@@ -23,6 +23,10 @@ type ControlsProps = {
   onToggleSoil?: () => void
   showSampling?: boolean
   onToggleSampling?: () => void
+  /** Show the button that centres the map on the user's location. Default `true`. */
+  showGeolocate?: boolean
+  /** Show the compass under the zoom buttons. Default `true`. */
+  showCompass?: boolean
 }
 
 /**
@@ -80,8 +84,10 @@ export function Controls(props: ControlsProps) {
           />
         )}
       </AtlasControls>
-      <GeolocateControl positionOptions={{ enableHighAccuracy: true }} trackUserLocation={true} />
-      <NavigationControl />
+      {(props.showGeolocate ?? true) && (
+        <GeolocateControl positionOptions={{ enableHighAccuracy: true }} trackUserLocation={true} />
+      )}
+      <NavigationControl showCompass={props.showCompass ?? true} />
     </>
   )
 }

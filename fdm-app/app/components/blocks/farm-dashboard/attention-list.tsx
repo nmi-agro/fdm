@@ -1,7 +1,6 @@
 import { cn } from "cn"
-import { ArrowRight, CircleAlert, CircleCheck, Info, Loader2, TriangleAlert, X } from "lucide-react"
+import { CircleAlert, CircleCheck, Info, Loader2, RotateCw, TriangleAlert, X } from "lucide-react"
 import { useState } from "react"
-import { Link } from "react-router"
 import { Button } from "~/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import { useHydrated } from "~/hooks/use-hydrated"
@@ -11,6 +10,7 @@ import {
   splitVisibleAttentionItems,
 } from "~/lib/farm-attention"
 import { farmDashboardKey, useFarmDashboardStore } from "~/store/farm-dashboard"
+import { InlineLink, inlineLinkClass } from "./inline-link"
 
 const LEVEL_ICON: Record<AttentionLevel, typeof CircleAlert> = {
   urgent: CircleAlert,
@@ -43,14 +43,20 @@ export function AttentionList({
   calendar,
   items,
   pending,
+  emptyMessage,
   onReviewSuggestions,
+  onRetry,
 }: {
   b_id_farm: string
   calendar: string
   items: AttentionItem[]
   /** Whether calculated rules are still loading. */
   pending: boolean
+  /** What to say when no row remains; by default that nothing needs attention in the year. */
+  emptyMessage?: string
   onReviewSuggestions: () => void
+  /** Runs the failed calculations again. */
+  onRetry: () => void
 }) {
   const key = farmDashboardKey(b_id_farm, calendar)
   // Hidden rows live in this browser only; they count once the page is hydrated, so the server
@@ -74,11 +80,12 @@ export function AttentionList({
       </h2>
       {shownItems.length === 0 && !pending ? (
         <p className="text-muted-foreground flex items-center gap-2 text-sm">
-          <CircleCheck className="size-4 text-emerald-600" aria-hidden="true" />
-          <span>{`Alles is bijgewerkt voor ${calendar}.`}</span>
+          <CircleCheck className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+          <span>{emptyMessage ?? `Niets vraagt aandacht in ${calendar}.`}</span>
         </p>
       ) : (
-        <ul className="divide-y overflow-hidden rounded-xl border">
+        // A container, so the rows stack by the width of the list, not of the screen
+        <ul className="@container/attention divide-y overflow-hidden rounded-xl border">
           {pending && (
             <li
               key="pending"
@@ -95,6 +102,7 @@ export function AttentionList({
               calendar={calendar}
               onHide={() => hideRule(key, item.id)}
               onReviewSuggestions={onReviewSuggestions}
+              onRetry={onRetry}
             />
           ))}
         </ul>
@@ -136,20 +144,22 @@ function AttentionRow({
   calendar,
   onHide,
   onReviewSuggestions,
+  onRetry,
 }: {
   item: AttentionItem
   calendar: string
   onHide: () => void
   onReviewSuggestions: () => void
+  onRetry: () => void
 }) {
   const Icon = LEVEL_ICON[item.level]
-  const actionClass =
-    "inline-flex shrink-0 items-center gap-1 text-sm font-medium text-foreground underline-offset-4 hover:underline"
+  const { action } = item
+  const hideLabel = `Verbergen voor ${calendar} in deze browser`
 
   return (
     <li
       className={cn(
-        "flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4",
+        "flex flex-col gap-2 px-4 py-3 @2xl/attention:flex-row @2xl/attention:items-center @2xl/attention:gap-4",
         item.level === "urgent" && "bg-destructive/5",
       )}
     >
@@ -158,25 +168,29 @@ function AttentionRow({
           className={cn("mt-0.5 size-4 shrink-0", LEVEL_ICON_CLASS[item.level])}
           aria-hidden="true"
         />
-        <p className="text-sm">
+        <p className="text-sm text-pretty">
           <span className="sr-only">{`${LEVEL_LABEL[item.level]}: `}</span>
           <span>{item.message}</span>
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-2 pl-7 sm:pl-0">
-        {"href" in item.action ? (
-          <Link to={item.action.href} className={actionClass}>
-            <span>{item.action.label}</span>
-            <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Link>
+      <div className="flex shrink-0 items-center gap-2 pl-7 @2xl/attention:pl-0">
+        {"href" in action ? (
+          <InlineLink to={action.href}>{action.label}</InlineLink>
+        ) : action.kind === "pending" ? (
+          // Not known yet: a disabled placeholder, so the label does not change under the cursor
+          <span className="text-muted-foreground inline-flex min-h-6 items-center gap-1.5 text-sm">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+            <span>{`${action.label}…`}</span>
+          </span>
         ) : (
+          // Opens a dialog or acts on this page, so no arrow
           <button
             type="button"
-            className={cn(actionClass, "cursor-pointer")}
-            onClick={onReviewSuggestions}
+            className={cn(inlineLinkClass, "cursor-pointer")}
+            onClick={action.kind === "retry" ? onRetry : onReviewSuggestions}
           >
-            <span>{item.action.label}</span>
-            <ArrowRight className="size-3.5" aria-hidden="true" />
+            {action.kind === "retry" && <RotateCw className="size-3.5" aria-hidden="true" />}
+            <span>{action.label}</span>
           </button>
         )}
         {item.dismissible && (
@@ -187,7 +201,7 @@ function AttentionRow({
                   variant="ghost"
                   size="icon"
                   className="text-muted-foreground size-7"
-                  aria-label={`Verbergen voor ${calendar}`}
+                  aria-label={hideLabel}
                   onClick={onHide}
                 >
                   <X className="size-4" />
@@ -195,7 +209,7 @@ function AttentionRow({
               }
             />
             <TooltipContent>
-              <p>{`Verbergen voor ${calendar}`}</p>
+              <p>{hideLabel}</p>
             </TooltipContent>
           </Tooltip>
         )}
