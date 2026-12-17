@@ -1,8 +1,11 @@
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
 
-/** The chosen answer is filled, so the stored value reads at a glance. */
+/**
+ * The chosen answer is filled, so the stored value reads at a glance. On touch screens the
+ * answers are finger-sized, as elsewhere in the app.
+ */
 const choiceClass =
-  "min-w-12 data-pressed:bg-primary data-pressed:text-primary-foreground data-pressed:hover:bg-primary/90"
+  "min-w-12 pointer-coarse:h-10 pointer-coarse:min-w-14 data-pressed:bg-primary data-pressed:text-primary-foreground data-pressed:hover:bg-primary/90"
 
 /**
  * A yes-or-no setting per year, such as derogation or the grazing intention: one row per year,
@@ -27,7 +30,8 @@ export function YearChoiceList({
 }) {
   const sorted = [...years].sort((a, b) => b - a)
   return (
-    <ul className="divide-y overflow-hidden rounded-xl border">
+    // Narrow, so a year and its answer stay within one glance
+    <ul className="max-w-md divide-y overflow-hidden rounded-xl border">
       {sorted.map((year) => {
         const current = value(year)
         return (

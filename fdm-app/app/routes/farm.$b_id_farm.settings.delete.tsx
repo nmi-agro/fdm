@@ -17,7 +17,6 @@ import {
 import { redirectWithSuccess } from "remix-toast"
 import type { FarmSettingsHandle } from "~/components/blocks/farm-settings/page"
 import { FarmDeleteDialog } from "~/components/blocks/farm/delete"
-import { Card, CardContent, CardFooter } from "~/components/ui/card"
 import { deleteObject } from "~/integrations/gcs.server"
 import { captureEvent } from "~/lib/analytics.server"
 import { getSession } from "~/lib/auth.server"
@@ -105,20 +104,19 @@ export default function FarmSettingsDeleteBlock() {
   const isSubmitting =
     navigation.state !== "idle" && navigation.formMethod?.toLowerCase() === "delete"
   return (
-    <Card className="ring-destructive/30">
-      <CardContent>
-        <p key={canDeleteFarm ? "can" : "cannot"} className="text-pretty">
-          {canDeleteFarm
-            ? `Dit verwijdert het bedrijf "${farm.b_name_farm ?? ""}" met alle percelen, gewassen, bemestingen, bodemanalyses en oogsten. Dit kunt u niet ongedaan maken.`
-            : "Alleen de eigenaar kan dit bedrijf verwijderen."}
-        </p>
-      </CardContent>
+    // The warning and the button that acts on it in one block; the button drops below on a phone
+    <div className="border-destructive/30 flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
+      <p key={canDeleteFarm ? "can" : "cannot"} className="max-w-prose text-sm text-pretty">
+        {canDeleteFarm
+          ? `Dit verwijdert het bedrijf "${farm.b_name_farm ?? ""}" met alle percelen, gewassen, bemestingen, bodemanalyses en oogsten. Dit kunt u niet ongedaan maken.`
+          : "Alleen de eigenaar kan dit bedrijf verwijderen."}
+      </p>
       {canDeleteFarm ? (
-        <CardFooter className="justify-end border-t">
+        <div className="shrink-0">
           <FarmDeleteDialog farmName={farm.b_name_farm || ""} isSubmitting={isSubmitting} />
-        </CardFooter>
+        </div>
       ) : null}
-    </Card>
+    </div>
   )
 }
 

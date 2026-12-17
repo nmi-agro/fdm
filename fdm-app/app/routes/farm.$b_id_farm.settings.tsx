@@ -1,4 +1,5 @@
-import { getFarm, getFarms } from "@nmi-agro/fdm-core"
+import { checkPermission, getFarm, getFarms } from "@nmi-agro/fdm-core"
+import { cn } from "cn"
 // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
 // import { BadgeCheck } from "lucide-react"
 import {
@@ -9,6 +10,8 @@ import {
   useLoaderData,
 } from "react-router"
 import type { HelpHandle } from "~/lib/manual/help-targets"
+import { FarmSettingsAside } from "~/components/blocks/farm-settings/aside"
+import { FarmSettingsNav } from "~/components/blocks/farm-settings/nav"
 import { useFarmSettingsPage } from "~/components/blocks/farm-settings/page"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
@@ -30,6 +33,9 @@ import { fdm } from "~/lib/fdm.server"
 // Meta
 
 export const handle: HelpHandle = { help: "bedrijfsinstellingen" }
+
+/** The description under the title "Instellingen", on the overview and on every settings page. */
+const SETTINGS_DESCRIPTION = "De gegevens en kenmerken van het bedrijf, en wie er toegang heeft."
 
 export const meta: MetaFunction = () => {
   return [
@@ -55,7 +61,7 @@ export const meta: MetaFunction = () => {
  * @throws {Response} If no farm matches the provided `b_id_farm`.
  * @throws {Response} If no farms associated with the user are found.
  */
-export async function loader({ request, params }: LoaderFunctionArgs) {
+export async function loader({ request, params, url }: LoaderFunctionArgs) {
   try {
     // Get the farm id
     const b_id_farm = params.b_id_farm
@@ -69,8 +75,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     // Get the session
     const session = await getSession(request)
 
-    // Get details of farm
-    const farm = await getFarm(fdm, session.principal_id, b_id_farm)
+    // The farm, the farms of the header, and whether the menu offers "Bedrijf verwijderen"
+    const [farm, farms, canWrite] = await Promise.all([
+      getFarm(fdm, session.principal_id, b_id_farm),
+      getFarms(fdm, session.principal_id),
+      checkPermission(fdm, "farm", "write", b_id_farm, session.principal_id, url.pathname, false),
+    ])
     if (!farm) {
       throw data("not found: b_id_farm", {
         status: 404,
@@ -78,8 +88,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       })
     }
 
-    // Get a list of possible farms of the user
-    const farms = await getFarms(fdm, session.principal_id)
     if (!farms || farms.length === 0) {
       throw data("not found: farms", {
         status: 404,
@@ -101,6 +109,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       farm: farm,
       b_id_farm: b_id_farm,
       farmOptions: farmOptions,
+      canWrite: !!canWrite,
       // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
       // farmVerification,
     }
@@ -112,8 +121,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 /**
  * Renders the layout of the farm settings: the overview and one page per setting.
  *
- * The breadcrumb ("Instellingen" and the open page) and the overview lead between the pages, so
- * there is no menu of its own. The title block shows the open page, from its route `handle`.
+ * Every page has the title "Instellingen" and the settings menu, grouped like the overview. A
+ * settings page shows its own heading above its content, from its route `handle`, and a page with
+ * background to it (`settingsPage.aside`) gets a side column.
  */
 export default function FarmContentBlock() {
   const loaderData = useLoaderData<typeof loader>()
@@ -125,12 +135,12 @@ export default function FarmContentBlock() {
         <HeaderFarm b_id_farm={loaderData.b_id_farm} farmOptions={loaderData.farmOptions} />
         <HeaderFarmSettings b_id_farm={loaderData.b_id_farm} />
       </Header>
-      {/* One reading width for the title and the page, so the rule under the title ends where the content ends */}
-      <div className="max-w-4xl">
+      {/* One width for the title and the settings, so the rule under the title ends where the content ends */}
+      {/* A container: the menu goes beside the page when the settings get room for both, whether
+          the app sidebar is open or not */}
+      <div className="@container max-w-7xl">
         <FarmTitle
-          // A new page gets a new title block, so a translated title is replaced, not patched
-          key={page.title}
-          title={page.title}
+          title="Instellingen"
           // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
           // description={
           //   "Beheer de instellingen van je bedrijf. Dit bedrijf raakt geverifieerd zodra je met eHerkenning minimaal één perceel ophaalt bij RVO en het KvK-nummer overeenkomt."
@@ -149,10 +159,29 @@ export default function FarmContentBlock() {
           //     </Badge>
           //   ) : undefined
           // }
-          description={page.description}
+          description={SETTINGS_DESCRIPTION}
         />
-        <div className="px-4 pb-10 md:px-8">
-          <Outlet />
+        {/* The menu beside the open page from 56rem of room (a content column of about 36rem),
+            above it below that. A page with background to it (Toegang) gets a column of its own
+            on the right from 72rem; below that the background follows the page. */}
+        <div
+          className={cn(
+            "grid gap-6 px-4 pb-10 md:px-8 @4xl:grid-cols-[13rem_minmax(0,1fr)] @4xl:gap-10",
+            page.aside && "@6xl:grid-cols-[13rem_minmax(0,1fr)_20rem]",
+          )}
+        >
+          <FarmSettingsNav b_id_farm={loaderData.b_id_farm} canWrite={loaderData.canWrite} />
+          <div className="min-w-0">
+            {page.isOverview ? null : (
+              // A new page gets a new heading, so a translated heading is replaced, not patched
+              <div key={page.title} className="mb-6 space-y-1">
+                <h3 className="text-lg font-semibold">{page.title}</h3>
+                <p className="text-muted-foreground text-sm text-pretty">{page.description}</p>
+              </div>
+            )}
+            <Outlet />
+          </div>
+          <FarmSettingsAside className="@4xl:col-start-2 @6xl:sticky @6xl:top-6 @6xl:col-start-3 @6xl:row-start-1 @6xl:self-start" />
         </div>
         <Toaster />
       </div>

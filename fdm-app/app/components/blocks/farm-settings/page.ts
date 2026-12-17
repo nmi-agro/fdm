@@ -1,3 +1,4 @@
+import type { ComponentType } from "react"
 import { useMatches } from "react-router"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 
@@ -5,6 +6,8 @@ import type { HelpHandle } from "~/lib/manual/help-targets"
 export type FarmSettingsPage = {
   title: string
   description: string
+  /** Background to the page, shown in the side column beside it (below it in narrow space). */
+  aside?: ComponentType
 }
 
 /** The `handle` of a farm settings route: its manual page and its title. */
@@ -24,6 +27,7 @@ export function useFarmSettingsPage(): FarmSettingsPage & { isOverview: boolean 
   return {
     title: page?.title ?? "Instellingen",
     description: page?.description ?? "",
+    aside: page?.aside,
     isOverview: !page || match?.id === "routes/farm.$b_id_farm.settings._index",
   }
 }

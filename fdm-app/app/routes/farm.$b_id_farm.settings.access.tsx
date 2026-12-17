@@ -50,6 +50,8 @@ export const handle: FarmSettingsHandle = {
   settingsPage: {
     title: "Toegang",
     description: "Wie dit bedrijf kan bekijken of wijzigen, en met welke rol.",
+    // What each role may do, beside the list of who has access
+    aside: AccessInfoCard,
   },
 }
 
@@ -124,30 +126,27 @@ export default function FarmSettingsAccessBlock() {
   } = useLoaderData<typeof loader>()
 
   return (
-    // One column at the reading width of the settings; the roles follow the list of who has access
-    <div className="space-y-6">
-      <div className="space-y-3">
-        <AccessManagementCard
-          principals={principals}
-          hasSharePermission={hasSharePermission}
-          verificationProviders={verificationProviders}
-          farmName={farmName}
-        />
-        {/* Shared reports give no access, so they follow the list of who has access and are
+    // The roles are explained in the side column of the settings (`handle.settingsPage.aside`)
+    <div className="space-y-3">
+      <AccessManagementCard
+        principals={principals}
+        hasSharePermission={hasSharePermission}
+        verificationProviders={verificationProviders}
+        farmName={farmName}
+      />
+      {/* Shared reports give no access, so they follow the list of who has access and are
             managed on "Rapporten" */}
-        {sharingSummary && (
-          <p className="text-muted-foreground px-1 text-sm">
-            <span>{`Daarnaast heeft u ${sharingSummary}. `}</span>
-            <NavLink
-              to={`/farm/${b_id_farm}/reports`}
-              className="text-foreground font-medium underline underline-offset-4"
-            >
-              Bekijk bij Rapporten
-            </NavLink>
-          </p>
-        )}
-      </div>
-      <AccessInfoCard />
+      {sharingSummary && (
+        <p className="text-muted-foreground px-1 text-sm">
+          <span>{`Daarnaast heeft u ${sharingSummary}. `}</span>
+          <NavLink
+            to={`/farm/${b_id_farm}/reports`}
+            className="text-foreground font-medium underline underline-offset-4"
+          >
+            Bekijk bij Rapporten
+          </NavLink>
+        </p>
+      )}
     </div>
   )
 }

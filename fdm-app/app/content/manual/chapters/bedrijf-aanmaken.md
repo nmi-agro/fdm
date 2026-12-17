@@ -169,7 +169,7 @@ Bij RVO en de shapefile vergelijkt {{appName}} wat er al in de app staat met wat
 
 Met **Instellingen** rechtsboven op het bedrijfsdashboard pas je de bedrijfsgegevens aan. Klik je op het dashboard op een kenmerk, zoals de beweiding, dan kom je direct bij die instelling. Eigenaren en adviseurs kunnen hier wijzigen; onderzoekers kunnen alleen kijken.
 
-Je begint op een overzicht. Daar zie je per onderdeel wat er nu is ingesteld, zoals het KvK-nummer, of het bedrijf biologisch is, of je dit jaar weidt en wie er toegang heeft. Klik op een regel om het te wijzigen. Via **Instellingen** in het pad bovenaan ga je terug naar het overzicht.
+Je begint op een overzicht. Daar zie je per onderdeel wat er nu is ingesteld, zoals het KvK-nummer, of het bedrijf biologisch is, of je dit jaar weidt en wie er toegang heeft. Klik op een regel om het te wijzigen. Links staat een menu met alle instellingen (op een telefoon boven de pagina); met **Overzicht** ga je terug naar het overzicht.
 
 | Onderdeel               | Wat stel je in?                                                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

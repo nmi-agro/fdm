@@ -116,7 +116,6 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
 
 const listFormat = new Intl.ListFormat("nl", { type: "conjunction" })
 
-/** Names the first few people and organizations with access, and how many more there are. */
 /** The certificate as one line; without an expiry date it runs open-ended. */
 function certificationLabel(
   certification: Awaited<ReturnType<typeof loader>>["certification"],
@@ -129,6 +128,7 @@ function certificationLabel(
   return b_organic_expires ? `Biologisch, geldig tot ${date(b_organic_expires)}` : "Biologisch"
 }
 
+/** Names the first few people and organizations with access, and how many more there are. */
 function formatAccess(names: string[]) {
   if (names.length === 0) return "Nog niemand anders heeft toegang."
   const shown = names.slice(0, 3)

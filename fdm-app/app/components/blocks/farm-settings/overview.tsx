@@ -5,8 +5,8 @@ import { NavLink } from "react-router"
 import { Badge } from "~/components/ui/badge"
 
 /**
- * A group of settings on the settings overview, with a small heading and the rows in one
- * bordered list.
+ * A group of settings on the settings overview: a small heading and its explanation above the
+ * rows in one bordered list.
  */
 export function FarmSettingsSection({
   id,
@@ -22,10 +22,12 @@ export function FarmSettingsSection({
   return (
     <section aria-labelledby={`${id}-heading`} className="space-y-2">
       <div>
-        <h2 id={`${id}-heading`} className="text-sm font-semibold">
+        <h3 id={`${id}-heading`} className="text-sm font-semibold">
           {title}
-        </h2>
-        {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
+        </h3>
+        {description ? (
+          <p className="text-muted-foreground text-sm text-pretty">{description}</p>
+        ) : null}
       </div>
       <ul className="divide-y overflow-hidden rounded-xl border">{children}</ul>
     </section>
