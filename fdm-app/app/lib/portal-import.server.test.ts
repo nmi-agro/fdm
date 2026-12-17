@@ -719,12 +719,15 @@ describe("getPortalImportInvitations", () => {
           { type: "user", lookup: "boer@example.com", role: "advisor" },
           { type: "user", lookup: "geen e-mailadres", role: "advisor" },
           { type: "user", lookup: "onderzoeker@example.com", role: "researcher" },
+          { type: "user", lookup: "mede-eigenaar@example.com", role: "owner" },
         ],
         "Boer@example.com",
       ),
     ).toEqual([
       { email: "adviseur@example.com", role: "advisor" },
       { email: "onderzoeker@example.com", role: "researcher" },
+      // An owner in NMI Portal is invited as advisor unless the user chooses otherwise
+      { email: "mede-eigenaar@example.com", role: "advisor" },
     ])
   })
 })

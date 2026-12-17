@@ -239,7 +239,7 @@ describe("NMI Portal import route", () => {
         imported: { ...noItems, fields: 2, cultivations: 1 },
         skipped: noItems,
       },
-      autoAssigned: {},
+      autoAssigned: [],
       invitations: [],
     })
     const b_id_farm = (last as { b_id_farm: string }).b_id_farm
@@ -546,13 +546,13 @@ describe("NMI Portal import route, main cultivations", () => {
     const last = events.at(-1) as Extract<PortalImportEvent, { type: "done" }>
     expect(last.type).toBe("done")
     const [imported] = await getFields(fdm, user.user.id, last.b_id_farm)
-    // The first year gets the crop; a crop that lasts into the next year also fills that one
-    expect(last.autoAssigned["2023"]).toEqual([imported.b_id])
+    // The first year gets the crop; a crop that lasts into the next year also fills that one, as
+    // the same cultivation
     const cultivations = await getCultivationsForFarm(fdm, user.user.id, last.b_id_farm)
     for (const year of ["2023", "2024"]) {
-      expect(getMainCultivation(cultivations.get(imported.b_id) ?? [], year)?.b_lu_catalogue).toBe(
-        "nl_265",
-      )
+      const main = getMainCultivation(cultivations.get(imported.b_id) ?? [], year)
+      expect(main?.b_lu_catalogue).toBe("nl_265")
+      expect(last.autoAssigned).toEqual([{ b_lu: main?.b_lu, b_lu_catalogue: "nl_265" }])
     }
     expect(events.filter((e) => e.type === "progress" && e.phase === "crops").at(-1)).toEqual({
       type: "progress",

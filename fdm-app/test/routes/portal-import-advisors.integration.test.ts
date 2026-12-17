@@ -6,6 +6,7 @@
 import type { ActionFunctionArgs } from "react-router"
 import { listPrincipalsForFarm } from "@nmi-agro/fdm-core"
 import { beforeAll, describe, expect, it, vi } from "vitest"
+import { sendEmail } from "~/lib/email.server"
 import { fdm } from "~/lib/fdm.server"
 import { action, loader } from "~/routes/farm.create.$b_id_farm.$calendar.import-advisors"
 import { loaderArgs, runRoute, type SeededUser, seedUserWithFarm, TEST_ORIGIN } from "../helpers"
@@ -68,8 +69,7 @@ describe("NMI Portal import, advisors step", () => {
           intent: "invite",
           suggested: "1",
           invitations: JSON.stringify([{ email: email.toUpperCase(), role: "advisor" }]),
-          // Ignored: the organization does not exist in the test database
-          bodemup: "true",
+          bodemup: "",
         }) as never,
       ),
     )
@@ -94,16 +94,102 @@ describe("NMI Portal import, advisors step", () => {
             { email: owner.user.email, role: "advisor" },
             { email, role: "researcher" },
           ]),
-          bodemup: "false",
+          bodemup: "",
         }) as never,
       ),
     )
     expect(result.status).toBe(200)
     expect(result.data).toEqual({
-      failed: [{ target: owner.user.email, reason: "Heeft al toegang tot het bedrijf." }],
+      failed: [
+        {
+          target: owner.user.email,
+          reason: "Heeft al toegang tot het bedrijf.",
+          role: "advisor",
+          retry: false,
+        },
+      ],
     })
     const principals = await listPrincipalsForFarm(fdm, owner.user.id, owner.ids.farm)
     expect(principals).toContainEqual(expect.objectContaining({ email, role: "researcher" }))
+  })
+
+  it("keeps an invitation whose email could not be sent, to try again with the chosen role", async () => {
+    signInAs(owner.user)
+    const email = advisorEmail("unsent")
+    vi.mocked(sendEmail).mockRejectedValueOnce(new Error("Mail server unavailable"))
+    const result = await runRoute(() =>
+      action(
+        args({
+          intent: "invite",
+          suggested: "1",
+          invitations: JSON.stringify([{ email, role: "owner" }]),
+          bodemup: "",
+        }) as never,
+      ),
+    )
+    expect(result.status).toBe(200)
+    expect(result.data).toEqual({
+      failed: [
+        {
+          target: email,
+          reason: "De uitnodiging staat klaar, maar de e-mail kon niet worden verstuurd.",
+          role: "owner",
+          retry: true,
+        },
+      ],
+    })
+    const principals = await listPrincipalsForFarm(fdm, owner.user.id, owner.ids.farm)
+    expect(principals).toContainEqual(
+      expect.objectContaining({ email, role: "owner", status: "pending" }),
+    )
+  })
+
+  it("cancels the invitation of a registered user whose address can't receive email", async () => {
+    signInAs(owner.user)
+    vi.mocked(sendEmail).mockRejectedValueOnce(Object.assign(new Error("Inactive"), { code: 406 }))
+    const result = await runRoute(() =>
+      action(
+        args({
+          intent: "invite",
+          suggested: "1",
+          invitations: JSON.stringify([{ email: stranger.user.email, role: "advisor" }]),
+          bodemup: "",
+        }) as never,
+      ),
+    )
+    expect(result.status).toBe(200)
+    expect(result.data).toEqual({
+      failed: [
+        {
+          target: stranger.user.email,
+          reason: "Dit e-mailadres kan geen e-mail ontvangen.",
+          retry: false,
+        },
+      ],
+    })
+    const principals = await listPrincipalsForFarm(fdm, owner.user.id, owner.ids.farm)
+    expect(principals).not.toContainEqual(
+      expect.objectContaining({ email: stranger.user.email, status: "pending" }),
+    )
+  })
+
+  it("doesn't invite BodemUp with a role other than the one the page showed", async () => {
+    signInAs(owner.user)
+    const result = await runRoute(() =>
+      action(
+        args({
+          intent: "invite",
+          suggested: "0",
+          invitations: JSON.stringify([]),
+          // The organization doesn't exist in the test database, so it can't get this role now
+          bodemup: "researcher",
+        }) as never,
+      ),
+    )
+    expect(result.status).toBe(200)
+    expect(result.data).toEqual({
+      failed: [expect.objectContaining({ target: "BodemUp", retry: false })],
+    })
   })
 
   it("goes to the farm without inviting anyone when the user skips the step", async () => {
@@ -124,7 +210,7 @@ describe("NMI Portal import, advisors step", () => {
           intent: "invite",
           suggested: "1",
           invitations: JSON.stringify([{ email: "not-an-email", role: "advisor" }]),
-          bodemup: "false",
+          bodemup: "",
         }) as never,
       ),
     )
@@ -139,7 +225,7 @@ describe("NMI Portal import, advisors step", () => {
           intent: "invite",
           suggested: "1",
           invitations: JSON.stringify([{ email: advisorEmail("stranger"), role: "advisor" }]),
-          bodemup: "false",
+          bodemup: "",
         }) as never,
       ),
     )

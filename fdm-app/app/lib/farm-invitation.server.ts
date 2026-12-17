@@ -1,8 +1,9 @@
 import {
+  cancelInvitationForFarm,
   getFarm,
   grantRoleToFarm,
   identifyPrincipal,
-  revokePrincipalFromFarm,
+  listPendingInvitationsForFarm,
 } from "@nmi-agro/fdm-core"
 import isEmail from "validator/lib/isEmail"
 import { isInactiveRecipientError, renderFarmInvitationEmail, sendEmail } from "~/lib/email.server"
@@ -11,21 +12,28 @@ import { fdm } from "~/lib/fdm.server"
 /** The roles a farm can give. */
 export type FarmRole = "owner" | "advisor" | "researcher"
 
-/** What happened to an invitation that {@link inviteToFarm} made. */
-export type FarmInvitationOutcome = "invited" | "inactive_recipient"
+/**
+ * What happened to an invitation that {@link inviteToFarm} made:
+ * - `invited`: the invitation is pending and its email was sent, or it needs none (an
+ *   organization).
+ * - `inactive_recipient`: the address is marked inactive and can't receive email.
+ * - `email_failed`: the invitation is pending, but its email could not be sent. Inviting the same
+ *   target again sends it again.
+ */
+export type FarmInvitationOutcome = "invited" | "inactive_recipient" | "email_failed"
 
 /**
- * Invites a user (by username or email address) or an organization (by slug) to a farm and
- * emails a user the invitation. An email address without an account gets an invitation to sign
- * up. When the email can't be delivered because the address is marked inactive, a registered user
- * loses the invitation again; an invitation by email address is kept.
+ * Invites a user (by email address) or an organization (by slug) to a farm and emails a user the
+ * invitation. An email address without an account gets an invitation to sign up. When the email
+ * can't be delivered because the address is marked inactive, the invitation of a registered user
+ * is cancelled again; an invitation by email address is kept.
  *
  * @param principal_id - The user who invites; needs share permission on the farm.
  * @param inviterName - The name of that user, for the email.
  * @param b_id_farm - The farm.
- * @param target - The username, email address or organization slug to invite.
+ * @param target - The email address or organization slug to invite.
  * @param role - The role to give.
- * @returns `inactive_recipient` when the email could not be sent to an inactive address.
+ * @returns Whether the invitation and its email went out (see {@link FarmInvitationOutcome}).
  * @throws The errors of `grantRoleToFarm`, such as for a target that already has access or an
  *   inviter who sent too many invitations.
  */
@@ -61,14 +69,17 @@ export async function inviteToFarm(
     }
   } catch (emailError) {
     console.error("Error sending farm invitation email:", emailError)
-    if (isInactiveRecipientError(emailError)) {
-      // Only revoke if we resolved a registered principal;
-      // otherwise (email-only invite), keep the pending invitation.
-      if (targetPrincipal?.type === "user") {
-        await revokePrincipalFromFarm(fdm, principal_id, target, b_id_farm)
+    if (!isInactiveRecipientError(emailError)) return "email_failed"
+    // Only for a registered user; an invitation by email address is kept
+    if (targetPrincipal?.type === "user") {
+      const userId = targetPrincipal.id
+      const pending = await listPendingInvitationsForFarm(fdm, principal_id, b_id_farm)
+      const invitation = pending.find((entry) => entry.target_principal_id === userId)
+      if (invitation) {
+        await cancelInvitationForFarm(fdm, principal_id, invitation.invitation_id)
       }
-      return "inactive_recipient"
     }
+    return "inactive_recipient"
   }
   return "invited"
 }

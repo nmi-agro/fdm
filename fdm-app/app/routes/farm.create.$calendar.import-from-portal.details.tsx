@@ -112,7 +112,8 @@ export default function PortalImportDetailsPage({ loaderData }: Route.ComponentP
     if (result.status !== "found") return
     const options = { shouldDirty: true, shouldValidate: true }
     form.setValue("b_address_farm", result.address ?? "", options)
-    if (result.postalcode) form.setValue("b_postalcode_farm", result.postalcode, options)
+    // Also without a postcode, so the postcode of a previous address doesn't stay
+    form.setValue("b_postalcode_farm", result.postalcode ?? "", options)
   })
 
   const lookupKvk = () => {

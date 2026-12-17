@@ -7,6 +7,7 @@ import {
   updateCultivation,
 } from "@nmi-agro/fdm-core"
 import { data } from "react-router"
+import type { PortalImportBrpCultivation } from "~/components/blocks/portal-import/run-import"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import { captureEvent } from "~/lib/analytics.server"
 import { getTimeframe, getTimeframeForYears } from "~/lib/calendar"
@@ -45,6 +46,8 @@ export interface AcceptedCultivationSuggestions {
   failedCount: number
   /** The fields that got their suggestion as main cultivation. */
   acceptedBIds: string[]
+  /** The cultivations that were added, or that run on, as main cultivation of those fields. */
+  acceptedCultivations: PortalImportBrpCultivation[]
 }
 
 /**
@@ -117,6 +120,7 @@ export async function acceptCultivationSuggestions(
 
   let failedCount = 0
   const acceptedBIds: string[] = []
+  const acceptedCultivations: PortalImportBrpCultivation[] = []
   for (const fieldsChunk of chunk(suggestedFields, CULTIVATION_SUGGESTION_CONCURRENCY)) {
     const results = await Promise.allSettled(
       fieldsChunk.map(async (suggestion) => {
@@ -125,11 +129,13 @@ export async function acceptCultivationSuggestions(
           suggestion.b_lu_catalogue,
           year,
         )
+        let b_lu: string
         if (continued) {
           // The crop runs on: without an end date, as the suggestion of such a crop has none
           await updateCultivation(fdm, principal_id, continued.b_lu, undefined, undefined, null)
+          b_lu = continued.b_lu
         } else {
-          await addCultivation(
+          b_lu = await addCultivation(
             fdm,
             principal_id,
             suggestion.b_lu_catalogue,
@@ -147,19 +153,21 @@ export async function acceptCultivationSuggestions(
           source,
           continued: continued !== undefined,
         })
+        return { b_lu, b_lu_catalogue: suggestion.b_lu_catalogue }
       }),
     )
 
     results.forEach((res, index) => {
       if (res.status === "fulfilled") {
         acceptedBIds.push(fieldsChunk[index].b_id)
+        acceptedCultivations.push(res.value)
       } else {
         failedCount++
       }
     })
   }
 
-  return { acceptedCount: acceptedBIds.length, failedCount, acceptedBIds }
+  return { acceptedCount: acceptedBIds.length, failedCount, acceptedBIds, acceptedCultivations }
 }
 
 /** Dutch toast message for the outcome of {@link acceptCultivationSuggestions}. */
@@ -248,8 +256,8 @@ export async function getFirstYearOfFarm(
 
 /** Outcome of {@link assignMissingMainCultivations}. */
 export interface AssignedMainCultivations {
-  /** The fields that got a main cultivation, per calendar year; years without any are left out. */
-  assigned: Record<string, string[]>
+  /** The cultivations that became the main cultivation of a field, over all years. */
+  assigned: PortalImportBrpCultivation[]
   /** The number of years that had fields without a main cultivation. */
   years: number
   /** The fields still without a main cultivation afterwards, summed over the years. */
@@ -282,11 +290,11 @@ export async function assignMissingMainCultivations(
 ): Promise<AssignedMainCultivations> {
   const firstYear = await getFirstYearOfFarm(principal_id, b_id_farm)
   if (firstYear === undefined) {
-    return { assigned: {}, years: 0, missing: 0, failed: 0 }
+    return { assigned: [], years: 0, missing: 0, failed: 0 }
   }
 
   const years = await getYearsWithoutCultivations(principal_id, b_id_farm, calendar, firstYear)
-  const assigned: Record<string, string[]> = {}
+  const assigned: PortalImportBrpCultivation[] = []
   let failed = 0
   for (const [index, { year, fields: fieldsOfYear }] of years.entries()) {
     const result = await acceptCultivationSuggestions(
@@ -296,7 +304,7 @@ export async function assignMissingMainCultivations(
       fieldsOfYear.map((field) => field.b_id),
       source,
     )
-    if (result.acceptedBIds.length > 0) assigned[year] = result.acceptedBIds
+    assigned.push(...result.acceptedCultivations)
     failed += result.failedCount
     onProgress?.(index + 1, years.length)
   }

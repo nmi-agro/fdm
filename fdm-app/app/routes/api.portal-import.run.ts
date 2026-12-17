@@ -176,7 +176,7 @@ export async function action({ request }: ActionFunctionArgs) {
         const { b_id_farm } = runResult
 
         // The import is committed: a failure here leaves the fields without the crop to fill in.
-        let crops: AssignedMainCultivations = { assigned: {}, years: 0, missing: 0, failed: 0 }
+        let crops: AssignedMainCultivations = { assigned: [], years: 0, missing: 0, failed: 0 }
         try {
           crops = await assignMissingMainCultivations(
             principal_id,
@@ -204,7 +204,7 @@ export async function action({ request }: ActionFunctionArgs) {
             ]),
           ),
           crops_years: crops.years,
-          crops_assigned: Object.values(crops.assigned).reduce((sum, ids) => sum + ids.length, 0),
+          crops_assigned: crops.assigned.length,
           crops_missing: crops.missing,
           crops_failed: crops.failed,
           invitation_suggestions: invitations.length,

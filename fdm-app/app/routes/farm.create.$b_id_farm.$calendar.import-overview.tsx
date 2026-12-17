@@ -16,6 +16,7 @@ import {
   useNavigate,
   useNavigation,
 } from "react-router"
+import type { PortalImportBrpCultivation } from "~/components/blocks/portal-import/run-import"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { Header } from "~/components/blocks/header/base"
@@ -37,7 +38,7 @@ import {
   getFirstYearOfFarm,
   getYearsWithoutCultivations,
 } from "~/lib/cultivation-suggestion.server"
-import { getMainCultivationYear, getYearsToFill } from "~/lib/cultivation-years"
+import { getYearsToFill } from "~/lib/cultivation-years"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
@@ -125,12 +126,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           b_area: Math.round((field.b_area ?? 0) * 10) / 10,
           cultivations: cultivations.map((cultivation) => ({
             b_lu: cultivation.b_lu,
+            b_lu_catalogue: cultivation.b_lu_catalogue,
             b_lu_name: cultivation.b_lu_name,
             b_lu_croprotation: cultivation.b_lu_croprotation ?? null,
             isMain: cultivation.b_lu === main?.b_lu,
-            mainYear: cultivation.b_lu_start
-              ? getMainCultivationYear(cultivation.b_lu_start)
-              : null,
           })),
           fertilizers: [...appliedIds].flatMap((p_id) => {
             const fertilizer = fertilizersById.get(p_id)
@@ -294,4 +293,4 @@ export default function PortalImportOverviewPage({ loaderData }: Route.Component
 }
 
 /** The same empty value on every render, so the store selector stays stable. */
-const NO_AUTO_ASSIGNED: Record<string, string[]> = {}
+const NO_AUTO_ASSIGNED: PortalImportBrpCultivation[] = []

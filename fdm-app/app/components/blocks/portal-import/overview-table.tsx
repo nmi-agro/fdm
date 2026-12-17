@@ -1,5 +1,6 @@
 import { CirclePlus } from "lucide-react"
 import { NavLink } from "react-router"
+import type { PortalImportBrpCultivation } from "~/components/blocks/portal-import/run-import"
 import { getFertilizerCategoryFromRvoCode } from "~/components/blocks/fertilizer/utils"
 import { getCultivationColor } from "~/components/custom/cultivation-colors"
 import { FertilizerIcon } from "~/components/custom/fertilizer-icon"
@@ -22,12 +23,11 @@ export interface ImportOverviewField {
   b_area: number
   cultivations: {
     b_lu: string
+    b_lu_catalogue: string
     b_lu_name: string
     b_lu_croprotation: string | null
     /** Whether this is the main cultivation of the year. */
     isMain: boolean
-    /** The first year in which the cultivation can be the main cultivation. */
-    mainYear: number | null
   }[]
   fertilizers: { p_id: string; p_name_nl: string | null; p_type_rvo: string | null }[]
   measures: number
@@ -40,7 +40,7 @@ export interface ImportOverviewField {
  * cultivation page, which comes back here.
  *
  * @param year - The year shown.
- * @param autoAssigned - The fields that got a BRP-based main cultivation during the import, per year.
+ * @param autoAssigned - The cultivations that became a BRP-based main cultivation during the import.
  * @param addCultivationPath - The path to add a cultivation to a field in this year.
  */
 export function ImportOverviewTable({
@@ -51,18 +51,18 @@ export function ImportOverviewTable({
 }: {
   year: string
   fields: ImportOverviewField[]
-  autoAssigned: Record<string, string[]>
+  autoAssigned: PortalImportBrpCultivation[]
   addCultivationPath: (b_id: string) => string
 }) {
-  // Added for this year, or for the year it became the main cultivation and runs on since
-  const isAutoAssigned = (b_id: string, mainYear: number | null) =>
-    (autoAssigned[year]?.includes(b_id) ?? false) ||
-    (mainYear !== null && (autoAssigned[String(mainYear)]?.includes(b_id) ?? false))
+  // The same cultivation with the same crop, also in the later years it runs on; not once the user
+  // replaced it or changed its crop
+  const isAutoAssigned = ({ b_lu, b_lu_catalogue }: ImportOverviewField["cultivations"][number]) =>
+    autoAssigned.some(
+      (assigned) => assigned.b_lu === b_lu && assigned.b_lu_catalogue === b_lu_catalogue,
+    )
 
   const showsBrpLabel = fields.some((field) =>
-    field.cultivations.some(
-      (cultivation) => cultivation.isMain && isAutoAssigned(field.b_id, cultivation.mainYear),
-    ),
+    field.cultivations.some((cultivation) => cultivation.isMain && isAutoAssigned(cultivation)),
   )
 
   return (
@@ -114,12 +114,11 @@ export function ImportOverviewTable({
                           {cultivation.isMain && field.cultivations.length > 1 && (
                             <span className="text-muted-foreground text-xs">Hoofdteelt</span>
                           )}
-                          {cultivation.isMain &&
-                            isAutoAssigned(field.b_id, cultivation.mainYear) && (
-                              <Badge variant="outline" className="text-muted-foreground">
-                                Uit de BRP
-                              </Badge>
-                            )}
+                          {cultivation.isMain && isAutoAssigned(cultivation) && (
+                            <Badge variant="outline" className="text-muted-foreground">
+                              Uit de BRP
+                            </Badge>
+                          )}
                         </div>
                       ))}
                       {!hasMain && (

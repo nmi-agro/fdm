@@ -15,7 +15,7 @@ import {
   NavLink,
   useLoaderData,
 } from "react-router"
-import { dataWithError, dataWithSuccess } from "remix-toast"
+import { dataWithError, dataWithSuccess, dataWithWarning } from "remix-toast"
 import isEmail from "validator/lib/isEmail"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import {
@@ -178,6 +178,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
         return dataWithError(
           null,
           `We kunnen geen e-mails naar ${formValues.username} sturen omdat het als inactief is gemarkeerd. Neem contact op met de ondersteuning voor hulp.`,
+        )
+      }
+      if (outcome === "email_failed") {
+        return dataWithWarning(
+          null,
+          `${formValues.username} is uitgenodigd, maar de e-mail kon niet worden verstuurd. Nodig opnieuw uit om de e-mail nog eens te sturen.`,
         )
       }
 
