@@ -40,8 +40,21 @@ vi.mock("@nmi-agro/fdm-core", async () => {
     getHarvestsForFarm: vi.fn(async () => new Map()),
     getHerdsForFarmInPeriod: vi.fn(async () => []),
     getAnimalAssignmentsForFarm: vi.fn(async () => []),
+    getFieldsForFarms: vi.fn(),
+    getCultivationsForFarms: vi.fn(),
+    getCurrentSoilDataForFarms: vi.fn(),
+    getFertilizerApplicationsForFarms: vi.fn(),
+    getGrazingForFarms: vi.fn(),
+    getHerdsForFarmsInPeriod: vi.fn(),
+    getAnimalAssignmentsForFarms: vi.fn(),
   }
 })
+
+/** A mock of a multi-farm getter that returns `perFarm(b_id_farm)` for each requested farm. */
+const forFarms =
+  <T>(perFarm: (b_id_farm: string) => T) =>
+  async (_fdm: unknown, _principal: unknown, b_id_farms: string[]) =>
+    new Map(b_id_farms.map((b_id_farm) => [b_id_farm, perFarm(b_id_farm)]))
 
 const mockCurrentSoilData = currentSoilDataFixture(
   {
@@ -403,30 +416,36 @@ describe("collectInputForOrganicMatterBalanceForFarms", () => {
       b_id_farm: "test-farm-id-2",
     }))
 
-    // Setup mocks
-    vi.spyOn(fdmCore, "getFields").mockImplementation(async (_1, _2, b_id_farm) =>
-      b_id_farm === "test-farm-id-2" ? mockFieldsData2 : mockFieldsData,
+    // Setup mocks: the multi-farm getters return the records per farm
+    const isFarm2 = (b_id_farm: string) => b_id_farm === "test-farm-id-2"
+    vi.spyOn(fdmCore, "getFieldsForFarms").mockImplementation(
+      forFarms((b_id_farm) => (isFarm2(b_id_farm) ? mockFieldsData2 : mockFieldsData)),
     )
-    vi.spyOn(fdmCore, "getCultivationsForFarm").mockImplementation(async (_1, _2, b_id_farm) =>
-      b_id_farm === "test-farm-id-2"
-        ? new Map(mockFieldsData2.map((f) => [f.b_id, mockCultivationsData2]))
-        : new Map(mockFieldsData.map((f) => [f.b_id, mockCultivationsData])),
+    vi.spyOn(fdmCore, "getCultivationsForFarms").mockImplementation(
+      forFarms((b_id_farm) =>
+        isFarm2(b_id_farm)
+          ? new Map(mockFieldsData2.map((f) => [f.b_id, mockCultivationsData2]))
+          : new Map(mockFieldsData.map((f) => [f.b_id, mockCultivationsData])),
+      ),
     )
-    vi.spyOn(fdmCore, "getCurrentSoilDataForFarm").mockImplementation(async (_1, _2, b_id_farm) =>
-      b_id_farm === "test-farm-id-2"
-        ? (new Map(
-            mockFieldsData2.map((f) => [f.b_id, mockCurrentSoilData] as [string, CurrentSoilData]),
-          ) as any)
-        : (new Map(
-            mockFieldsData.map((f) => [f.b_id, mockCurrentSoilData] as [string, CurrentSoilData]),
-          ) as any),
+    vi.spyOn(fdmCore, "getCurrentSoilDataForFarms").mockImplementation(
+      forFarms(
+        (b_id_farm) =>
+          new Map(
+            (isFarm2(b_id_farm) ? mockFieldsData2 : mockFieldsData).map(
+              (f) => [f.b_id, mockCurrentSoilData] as [string, CurrentSoilData],
+            ),
+          ),
+      ),
     )
-    vi.spyOn(fdmCore, "getFertilizerApplicationsForFarm").mockImplementation(
-      async (_1, _2, b_id_farm) =>
-        b_id_farm === "test-farm-id-2"
+    vi.spyOn(fdmCore, "getFertilizerApplicationsForFarms").mockImplementation(
+      forFarms((b_id_farm) =>
+        isFarm2(b_id_farm)
           ? new Map(mockFieldsData2.map((f) => [f.b_id, mockFertilizerApplicationsData2]))
           : new Map(mockFieldsData.map((f) => [f.b_id, mockFertilizerApplicationsData])),
+      ),
     )
+    vi.spyOn(fdmCore, "getGrazingForFarms").mockImplementation(forFarms(() => []))
     const cultDetailsWithSource1 = mockCultivationDetailsData.map((c) => ({
       ...c,
       b_lu_source: "brp",
@@ -523,5 +542,72 @@ describe("collectInputForOrganicMatterBalanceForFarms", () => {
       expect.arrayContaining(["test-farm-id", "test-farm-id-2"]),
     )
     expect(fdmCore.getFertilizersFromCatalogues).toHaveBeenCalledTimes(1)
+
+    // Each kind of record is read once for all farms, not per farm
+    for (const getter of [
+      fdmCore.getFieldsForFarms,
+      fdmCore.getCultivationsForFarms,
+      fdmCore.getCurrentSoilDataForFarms,
+      fdmCore.getFertilizerApplicationsForFarms,
+      fdmCore.getGrazingForFarms,
+    ]) {
+      expect(getter).toHaveBeenCalledTimes(1)
+      expect(getter).toHaveBeenCalledWith(
+        mockFdm,
+        principal_id,
+        ["test-farm-id", "test-farm-id-2"],
+        expect.anything(),
+      )
+    }
+    expect(fdmCore.getFields).not.toHaveBeenCalled()
+    expect(fdmCore.getCultivationsForFarm).not.toHaveBeenCalled()
+  })
+
+  it("leaves out a farm whose records cannot be read and keeps the others", async () => {
+    const { mockFieldsData } = createMockData()
+    vi.spyOn(fdmCore, "getFieldsForFarms").mockImplementation(forFarms(() => mockFieldsData))
+    vi.spyOn(fdmCore, "getCultivationsForFarms").mockImplementation(
+      async (_fdm, _principal, b_id_farms) => {
+        if (b_id_farms.includes("broken-farm")) throw new Error("Database error")
+        return new Map(b_id_farms.map((b_id_farm) => [b_id_farm, new Map()]))
+      },
+    )
+    vi.spyOn(fdmCore, "getCurrentSoilDataForFarms").mockImplementation(forFarms(() => new Map()))
+    vi.spyOn(fdmCore, "getFertilizerApplicationsForFarms").mockImplementation(
+      forFarms(() => new Map()),
+    )
+    vi.spyOn(fdmCore, "getGrazingForFarms").mockImplementation(forFarms(() => []))
+    vi.spyOn(fdmCore, "getEnabledCultivationCataloguesForFarms").mockResolvedValue({})
+    vi.spyOn(fdmCore, "getEnabledFertilizerCataloguesForFarms").mockResolvedValue({})
+    vi.spyOn(fdmCore, "getCultivationsFromCatalogues").mockResolvedValue([])
+    vi.spyOn(fdmCore, "getFertilizersFromCatalogues").mockResolvedValue([])
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {})
+
+    const result = await collectInputForOrganicMatterBalanceForFarms(
+      mockFdm,
+      principal_id,
+      ["test-farm-id", "broken-farm"],
+      timeframe,
+    )
+
+    expect(result.map((farm) => farm.b_id_farm)).toEqual(["test-farm-id"])
+    expect(result[0].fields).toHaveLength(mockFieldsData.length)
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("broken-farm"))
+  })
+
+  it("fails when the principal may not read one of the farms", async () => {
+    vi.spyOn(fdmCore, "getFieldsForFarms").mockRejectedValue(
+      new Error("Principal does not have permission to perform this action"),
+    )
+
+    await expect(
+      collectInputForOrganicMatterBalanceForFarms(
+        mockFdm,
+        principal_id,
+        ["test-farm-id", "other-farm"],
+        timeframe,
+      ),
+    ).rejects.toThrow("Principal does not have permission to perform this action")
+    expect(fdmCore.getFieldsForFarms).toHaveBeenCalledTimes(1)
   })
 })

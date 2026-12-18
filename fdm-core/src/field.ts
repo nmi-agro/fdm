@@ -6,6 +6,7 @@ import type { Timeframe } from "./timeframe"
 import { checkPermission } from "./authorization"
 import { adjustEndDateAtYearStart } from "./date"
 import * as schema from "./db/schema"
+import { removeDrainageDataOfField } from "./drainage"
 import { handleError } from "./error"
 import { createId } from "./id"
 
@@ -272,11 +273,7 @@ export async function getFieldsForFarms(
       return result
     }
 
-    await Promise.all(
-      farmIds.map((b_id_farm) =>
-        checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getFieldsForFarms"),
-      ),
-    )
+    await checkPermission(fdm, "farm", "read", farmIds, principal_id, "getFieldsForFarms")
 
     // The fields come in order of descending area, so each farm keeps that order
     const fields = await selectFieldsOfFarms(fdm, farmIds, timeframe)
@@ -625,6 +622,9 @@ export async function removeField(
         )
         await tx.delete(schema.measures).where(inArray(schema.measures.b_id_measure, measureIds))
       }
+
+      // Delete the drainages and onderbemaling statuses of this field
+      await removeDrainageDataOfField(tx, b_id)
 
       await tx.delete(schema.fieldDiscarding).where(eq(schema.fieldDiscarding.b_id, b_id))
       await tx.delete(schema.fieldAcquiring).where(eq(schema.fieldAcquiring.b_id, b_id))

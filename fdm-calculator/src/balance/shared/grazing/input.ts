@@ -1,8 +1,18 @@
-import type { FdmType, PrincipalId, Timeframe } from "@nmi-agro/fdm-core"
+import type {
+  AnimalAssignmentOfFarm,
+  FdmType,
+  Grazing,
+  Herd,
+  PrincipalId,
+  Timeframe,
+} from "@nmi-agro/fdm-core"
 import {
   getAnimalAssignmentsForFarm,
+  getAnimalAssignmentsForFarms,
   getGrazingForFarm,
+  getGrazingForFarms,
   getHerdsForFarmInPeriod,
+  getHerdsForFarmsInPeriod,
 } from "@nmi-agro/fdm-core"
 import { addDays, differenceInCalendarDays, subDays } from "date-fns"
 import type { GrazingBalanceGrazing, GrazingBalanceHerd } from "./types"
@@ -87,6 +97,69 @@ export async function collectGrazingInputForFarm(
     getAnimalAssignmentsForFarm(fdm, principal_id, b_id_farm, period),
   ])
 
+  return toFarmGrazingInput(grazingRows, herdRows, assignments)
+}
+
+/**
+ * Collects the grazing input of several farms at once, as {@link collectGrazingInputForFarm} does
+ * for one farm: the grazings, herds and animals of all farms are read together, and the herds and
+ * animals only for the farms with grazings.
+ *
+ * @param fdm - The FDM instance or transaction.
+ * @param principal_id - The principal that collects the input. Needs read access to every farm.
+ * @param farmIds - The farms.
+ * @param timeframe - The timeframe of the balance. Without a start or end, no grazing is collected.
+ * @returns The grazings and herds per farm. Every farm is in the map.
+ */
+export async function collectGrazingInputForFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  farmIds: string[],
+  timeframe: Timeframe,
+): Promise<Map<string, FarmGrazingInput>> {
+  const result = new Map<string, FarmGrazingInput>(
+    farmIds.map((b_id_farm) => [b_id_farm, { grazings: [], herds: [] }]),
+  )
+  if (!timeframe.start || !timeframe.end || farmIds.length === 0) {
+    return result
+  }
+  // A day more on each side covers the whole first and last Dutch day of the timeframe
+  const period = { start: subDays(timeframe.start, 1), end: addDays(timeframe.end, 1) }
+
+  const grazingsByFarm = await getGrazingForFarms(fdm, principal_id, farmIds, period)
+  const grazedFarmIds = farmIds.filter(
+    (b_id_farm) => (grazingsByFarm.get(b_id_farm) ?? []).length > 0,
+  )
+  if (grazedFarmIds.length === 0) {
+    return result
+  }
+
+  const [herdsByFarm, assignmentsByFarm] = await Promise.all([
+    getHerdsForFarmsInPeriod(fdm, principal_id, grazedFarmIds, period),
+    getAnimalAssignmentsForFarms(fdm, principal_id, grazedFarmIds, period),
+  ])
+  for (const b_id_farm of grazedFarmIds) {
+    result.set(
+      b_id_farm,
+      toFarmGrazingInput(
+        grazingsByFarm.get(b_id_farm) ?? [],
+        herdsByFarm.get(b_id_farm) ?? [],
+        assignmentsByFarm.get(b_id_farm) ?? [],
+      ),
+    )
+  }
+  return result
+}
+
+/**
+ * Builds the grazing input of a farm from its grazings, herds and herd assignments: only the herds
+ * of the grazings, each with one period with count 1 per assignment of an animal.
+ */
+function toFarmGrazingInput(
+  grazingRows: Grazing[],
+  herdRows: Herd[],
+  assignments: AnimalAssignmentOfFarm[],
+): FarmGrazingInput {
   const grazings: GrazingBalanceGrazing[] = grazingRows.map((g) => ({
     l_id_grazing: g.l_id_grazing,
     l_id_herd: g.l_id_herd,

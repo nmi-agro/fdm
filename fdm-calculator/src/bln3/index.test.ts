@@ -47,11 +47,15 @@ vi.mock("./api", () => ({
   getBln3Scores: vi.fn(),
 }))
 
-vi.mock("./input", () => ({
-  collectInputForBln3MeasureApplicability: vi.fn(),
-  collectInputForBln3Score: vi.fn(),
-  collectInputForBln3ScoreForFarm: vi.fn(),
-}))
+vi.mock("./input", async () => {
+  const actual = await vi.importActual<typeof import("./input")>("./input")
+  return {
+    getYearTimeframe: actual.getYearTimeframe,
+    collectInputForBln3MeasureApplicability: vi.fn(),
+    collectInputForBln3Score: vi.fn(),
+    collectInputForBln3ScoreForFarm: vi.fn(),
+  }
+})
 
 const mockedGetBln3Score = vi.mocked(getBln3Score)
 const mockedGetBln3Scores = vi.mocked(getBln3Scores)

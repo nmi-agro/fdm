@@ -580,59 +580,116 @@ export async function getAnimalAssignmentsForFarm(
       "getAnimalAssignmentsForFarm",
     )
 
-    const rows = await fdm
-      .select({
-        l_id_animal: schema.animalAssigning.l_id_animal,
-        l_id_herd: schema.animalAssigning.l_id_herd,
-        l_id_category: schema.herds.l_id_category,
-        l_birth_date: schema.animals.l_birth_date,
-        l_assigning_start: schema.animalAssigning.l_assigning_start,
-        l_assigning_end: schema.animalAssigning.l_assigning_end,
-        l_leaving_date: schema.animalLeaving.l_leaving_date,
-      })
-      .from(schema.animalAssigning)
-      .innerJoin(schema.herds, eq(schema.animalAssigning.l_id_herd, schema.herds.l_id_herd))
-      .innerJoin(
-        schema.herdStarting,
-        and(
-          eq(schema.herds.l_id_herd, schema.herdStarting.l_id_herd),
-          eq(schema.herdStarting.b_id_farm, b_id_farm),
-        ),
-      )
-      .innerJoin(schema.animals, eq(schema.animalAssigning.l_id_animal, schema.animals.l_id_animal))
-      .leftJoin(
-        schema.animalLeaving,
-        eq(schema.animalAssigning.l_id_animal, schema.animalLeaving.l_id_animal),
-      )
-      .where(
-        and(
-          lte(schema.animalAssigning.l_assigning_start, timeframe.end),
-          or(
-            isNull(schema.animalAssigning.l_assigning_end),
-            gt(schema.animalAssigning.l_assigning_end, timeframe.start),
-          ),
-          notDepartedBy(timeframe.start),
-        ),
-      )
-      .orderBy(
-        asc(schema.animalAssigning.l_id_animal),
-        asc(schema.animalAssigning.l_assigning_start),
-      )
-
-    return rows.flatMap(({ l_leaving_date, ...row }) => {
-      const l_assigning_end =
-        l_leaving_date && (!row.l_assigning_end || l_leaving_date < row.l_assigning_end)
-          ? l_leaving_date
-          : row.l_assigning_end
-      // An assignment that starts after the animal left has no days on the farm
-      if (l_assigning_end && l_assigning_end <= row.l_assigning_start) {
-        return []
-      }
-      return [{ ...row, l_assigning_end }]
-    })
+    const result = await selectAnimalAssignmentsOfFarms(fdm, [b_id_farm], timeframe)
+    return result.get(b_id_farm) ?? []
   } catch (err) {
     throw handleError(err, "Exception for getAnimalAssignmentsForFarm", { b_id_farm, timeframe })
   }
+}
+
+/**
+ * Retrieves the periods in which animals were in the herds of several farms within a timeframe.
+ *
+ * This is the multi-farm form of {@link getAnimalAssignmentsForFarm}: it checks read access to all
+ * farms at once and then reads the assignments of all farms in a single query. The assignments of
+ * each farm are the same as `getAnimalAssignmentsForFarm` returns for that farm.
+ *
+ * @param fdm - The FDM instance.
+ * @param principal_id - Principal requesting the assignments. Needs read access to every farm.
+ * @param b_id_farms - Farm IDs.
+ * @param timeframe - The period, with its start and end.
+ * @returns A Map keyed by farm ID (`b_id_farm`), with the assignments of the farm ordered by animal
+ *   and start. Every requested farm is in the map.
+ * @throws {Error} If the principal lacks read access to any of the farms, or if the query fails.
+ */
+export async function getAnimalAssignmentsForFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe: { start: Date; end: Date },
+): Promise<Map<string, AnimalAssignmentOfFarm[]>> {
+  try {
+    const farmIds = [...new Set(b_id_farms)]
+    if (farmIds.length === 0) return new Map()
+
+    await checkPermission(
+      fdm,
+      "farm",
+      "read",
+      farmIds,
+      principal_id,
+      "getAnimalAssignmentsForFarms",
+    )
+
+    return await selectAnimalAssignmentsOfFarms(fdm, farmIds, timeframe)
+  } catch (err) {
+    throw handleError(err, "Exception for getAnimalAssignmentsForFarms", { b_id_farms, timeframe })
+  }
+}
+
+/**
+ * Reads the herd assignments of the animals of the given farms that overlap a timeframe, without a
+ * permission check. Callers check read access to each farm first.
+ *
+ * @returns The assignments per farm, ordered by animal and start.
+ */
+async function selectAnimalAssignmentsOfFarms(
+  fdm: FdmType,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe: { start: Date; end: Date },
+): Promise<Map<string, AnimalAssignmentOfFarm[]>> {
+  const rows = await fdm
+    .select({
+      b_id_farm: schema.herdStarting.b_id_farm,
+      l_id_animal: schema.animalAssigning.l_id_animal,
+      l_id_herd: schema.animalAssigning.l_id_herd,
+      l_id_category: schema.herds.l_id_category,
+      l_birth_date: schema.animals.l_birth_date,
+      l_assigning_start: schema.animalAssigning.l_assigning_start,
+      l_assigning_end: schema.animalAssigning.l_assigning_end,
+      l_leaving_date: schema.animalLeaving.l_leaving_date,
+    })
+    .from(schema.animalAssigning)
+    .innerJoin(schema.herds, eq(schema.animalAssigning.l_id_herd, schema.herds.l_id_herd))
+    .innerJoin(
+      schema.herdStarting,
+      and(
+        eq(schema.herds.l_id_herd, schema.herdStarting.l_id_herd),
+        inArray(schema.herdStarting.b_id_farm, b_id_farms),
+      ),
+    )
+    .innerJoin(schema.animals, eq(schema.animalAssigning.l_id_animal, schema.animals.l_id_animal))
+    .leftJoin(
+      schema.animalLeaving,
+      eq(schema.animalAssigning.l_id_animal, schema.animalLeaving.l_id_animal),
+    )
+    .where(
+      and(
+        lte(schema.animalAssigning.l_assigning_start, timeframe.end),
+        or(
+          isNull(schema.animalAssigning.l_assigning_end),
+          gt(schema.animalAssigning.l_assigning_end, timeframe.start),
+        ),
+        notDepartedBy(timeframe.start),
+      ),
+    )
+    .orderBy(asc(schema.animalAssigning.l_id_animal), asc(schema.animalAssigning.l_assigning_start))
+
+  const result = new Map<string, AnimalAssignmentOfFarm[]>(
+    b_id_farms.map((b_id_farm) => [b_id_farm, []]),
+  )
+  for (const { b_id_farm, l_leaving_date, ...row } of rows) {
+    const l_assigning_end =
+      l_leaving_date && (!row.l_assigning_end || l_leaving_date < row.l_assigning_end)
+        ? l_leaving_date
+        : row.l_assigning_end
+    // An assignment that starts after the animal left has no days on the farm
+    if (l_assigning_end && l_assigning_end <= row.l_assigning_start) {
+      continue
+    }
+    result.get(b_id_farm)?.push({ ...row, l_assigning_end })
+  }
+  return result
 }
 
 /**

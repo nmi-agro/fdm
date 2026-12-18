@@ -196,6 +196,41 @@ Scores are on the normalized indicator scale (0..1, higher is better).
 
 ---
 
+## Drainage
+
+Record whether a field is drained, and how. A field has at most one drainage at any date. An empty list means it is not known whether the field is drained; the type `none` records that it is not. A drainage starts on `b_drain_start` (`null` when it is present since an unknown date) and lasts up to and including `b_drain_end`.
+
+- **Corrections and changes.** `PATCH /api/drainages/{b_id_drain}` corrects a record or sets its end date. A change of system, for example from no drainage to conventional drainage, is a replacement: `POST /api/drainages/{b_id_drain}/replace` ends the drainage the day before the new one starts and returns the new drainage.
+- **Level settings** (`/levels`) are only for controlled drainage (`controlled`, `controlled_subirrigation`). A setting holds from its date until the next setting or the end of the drainage. The level is in cm below the surface, between 0 and the drain depth. When a list of drainages is limited with `from` and `to`, each drainage has the settings within the period plus the last one before it, so the level at its start is known.
+- **Flushings** (`/flushings`) record when the drains were flushed, newest first.
+- **Onderbemaling** (`/subpolder-statuses`) records whether the field lies in an area where a pump keeps the surface water below the surrounding target level. A status holds from its date until the next status; before the first status it is unknown.
+- A change that breaks one of these rules returns `422 unprocessable-entity`, with the rule in `detail`.
+
+| Method   | Path                                            | Description                            | `fdm-core` mapping       |
+| -------- | ----------------------------------------------- | -------------------------------------- | ------------------------ |
+| `GET`    | `/api/fields/{b_id}/drainages`                  | List the drainages of a field          | `getDrainages`           |
+| `POST`   | `/api/fields/{b_id}/drainages`                  | Add a drainage (or `none`)             | `addDrainage`            |
+| `GET`    | `/api/drainages/{b_id_drain}`                   | Get a drainage                         | `getDrainage`            |
+| `PATCH`  | `/api/drainages/{b_id_drain}`                   | Correct a drainage or set its end date | `updateDrainage`         |
+| `POST`   | `/api/drainages/{b_id_drain}/replace`           | Replace a drainage                     | `replaceDrainage`        |
+| `DELETE` | `/api/drainages/{b_id_drain}`                   | Remove a drainage                      | `removeDrainage`         |
+| `GET`    | `/api/drainages/{b_id_drain}/levels`            | List the level settings                | `getDrainage`            |
+| `POST`   | `/api/drainages/{b_id_drain}/levels`            | Add a level setting                    | `addDrainageLevel`       |
+| `PATCH`  | `/api/drainage-levels/{b_id_drain_level}`       | Correct a level setting                | `updateDrainageLevel`    |
+| `DELETE` | `/api/drainage-levels/{b_id_drain_level}`       | Remove a level setting                 | `removeDrainageLevel`    |
+| `GET`    | `/api/drainages/{b_id_drain}/flushings`         | List the flushings                     | `getDrainage`            |
+| `POST`   | `/api/drainages/{b_id_drain}/flushings`         | Record a flushing                      | `addDrainageFlushing`    |
+| `PATCH`  | `/api/drainage-flushings/{b_id_drain_flushing}` | Correct a flushing                     | `updateDrainageFlushing` |
+| `DELETE` | `/api/drainage-flushings/{b_id_drain_flushing}` | Remove a flushing                      | `removeDrainageFlushing` |
+| `GET`    | `/api/fields/{b_id}/subpolder-statuses`         | List the onderbemaling statuses        | `getSubpolderStatuses`   |
+| `POST`   | `/api/fields/{b_id}/subpolder-statuses`         | Record an onderbemaling status         | `addSubpolderStatus`     |
+| `PATCH`  | `/api/subpolder-statuses/{b_id_subpolder}`      | Correct an onderbemaling status        | `updateSubpolderStatus`  |
+| `DELETE` | `/api/subpolder-statuses/{b_id_subpolder}`      | Remove an onderbemaling status         | `removeSubpolderStatus`  |
+
+The drainages of all fields of a farm are listed under [Lists per farm](#lists-per-farm).
+
+---
+
 ## Lists per farm
 
 These endpoints return the records of all fields or cultivations of a farm in one request. They accept the `from` and `to` query parameters (YYYY-MM-DD) to limit the period, and `limit` and `offset` for pagination.
@@ -205,6 +240,7 @@ These endpoints return the records of all fields or cultivations of a farm in on
 | `GET`  | `/api/farms/{b_id_farm}/fertilizer-applications` | Fertilizer applications of all fields, with their `b_id` | `getFertilizerApplicationsForFarm` |
 | `GET`  | `/api/farms/{b_id_farm}/harvests`                | Harvests of all cultivations, with their `b_lu`          | `getHarvestsForFarm`               |
 | `GET`  | `/api/farms/{b_id_farm}/measures`                | Measures of all fields, with their `b_id`                | `getMeasuresForFarm`               |
+| `GET`  | `/api/farms/{b_id_farm}/drainages`               | Drainages of all fields, with their `b_id`               | `getDrainagesForFarm`              |
 | `GET`  | `/api/farms/{b_id_farm}/current-soil-data`       | Current soil data per field, paginated by field          | `getCurrentSoilDataForFarm`        |
 
 Current soil data, per field and per farm, includes the nitrogen supplying capacity (`d_n_supply_base`) calculated from organic matter, clay and C/N when no analysis has it. Its single source has `a_source: "calculated"`.
