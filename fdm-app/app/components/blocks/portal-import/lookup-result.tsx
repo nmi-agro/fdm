@@ -105,7 +105,9 @@ function LookupState({
         <EmptyTitle>
           <h3>{title}</h3>
         </EmptyTitle>
-        <EmptyDescription role={isError ? "alert" : undefined}>{children}</EmptyDescription>
+        <EmptyDescription role={isError ? "alert" : undefined} className="space-y-2">
+          {children}
+        </EmptyDescription>
       </EmptyHeader>
       <Form method="POST">
         <EmptyContent className="flex-row flex-wrap justify-center gap-2">{actions}</EmptyContent>
