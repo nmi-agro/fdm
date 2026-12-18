@@ -78,6 +78,13 @@ test("add a cultivation to a field", async ({ page }) => {
   await dialog.getByRole("button", { name: "Voeg toe" }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByText("Gewas is toegevoegd!")).toBeVisible()
+
+  // Adding the same crop on the same day again keeps the dialog open with the reason
+  await page.getByRole("button", { name: "Gewas toevoegen" }).click()
+  await pickComboboxOption(page, "Gewas", "Gras", /Grasland, tijdelijk/i)
+  await typeDate(dialog.getByPlaceholder("Kies een datum").first(), `${day}-${month}-${farm.year}`)
+  await dialog.getByRole("button", { name: "Voeg toe" }).click()
+  await expect(dialog.getByText("Dit gewas is al toegevoegd met deze zaaidatum.")).toBeVisible()
 })
 
 test("add a fertilizer application to a field", async ({ page }) => {
