@@ -188,6 +188,7 @@ describe("inviteAdvisedFarmers", () => {
       "Proefbedrijf Zonneveld",
       expect.stringMatching(/^\/farm\/create\/\d{4}\/import-from-portal$/),
     )
+    expect(email.sendEmail).toHaveBeenCalledWith(expect.anything(), { hideRecipient: true })
     expect(service.releaseFarmerInvitationOfUser).not.toHaveBeenCalled()
     expect(JSON.stringify(results)).not.toContain("farmer@example.com")
     expect(JSON.stringify(results)).not.toContain("request-1")

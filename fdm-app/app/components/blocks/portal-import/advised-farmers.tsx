@@ -22,6 +22,9 @@ import {
 } from "~/components/ui/empty"
 import { Spinner } from "~/components/ui/spinner"
 
+/** How many farmers can be invited in one submission; the action refuses more. */
+export const MAX_INVITES_PER_SUBMIT = 100
+
 /** Response of the invite intent of the advice page. */
 export interface InviteActionData {
   results: AdvisorInvitationResult[]
@@ -404,7 +407,10 @@ function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
 
   const invitable = farmers.flatMap((farmer) => inviteReference(farmer) ?? [])
   const selected = invitable.filter((reference) => selection.has(reference))
-  const allSelected = invitable.length > 0 && selected.length === invitable.length
+  // "Alles selecteren" takes at most what one submission may hold.
+  const selectable = invitable.slice(0, MAX_INVITES_PER_SUBMIT)
+  const allSelected = invitable.length > 0 && selected.length === selectable.length
+  const selectionFull = selected.length >= MAX_INVITES_PER_SUBMIT
 
   function toggle(reference: string, checked: boolean) {
     const next = new Set(selection)
@@ -414,7 +420,7 @@ function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
   }
 
   function invite(references: string[]) {
-    if (references.length === 0) return
+    if (references.length === 0 || references.length > MAX_INVITES_PER_SUBMIT) return
     // Keep the outcomes of the last submission, which the fetcher replaces.
     setEarlierResults(results)
     setSelection(new Set())
@@ -463,7 +469,7 @@ function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
                   checked={allSelected}
                   indeterminate={selected.length > 0 && !allSelected}
                   onCheckedChange={(checked) =>
-                    setSelection(checked === true ? new Set(invitable) : new Set())
+                    setSelection(checked === true ? new Set(selectable) : new Set())
                   }
                 />
                 <span>Alles selecteren</span>
@@ -477,7 +483,7 @@ function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
                 ? dailyLimitUntil !== undefined
                   ? `Je hebt in de afgelopen 24 uur het maximum aantal uitnodigingen verstuurd.${dailyLimitUntil ? ` Opnieuw uitnodigen vanaf ${formatDateTime(dailyLimitUntil)}.` : ""}`
                   : "Je kunt nu geen van deze boeren uitnodigen."
-                : `${invitable.length} van ${farmers.length} ${farmers.length === 1 ? "boer" : "boeren"} kun je nu uitnodigen`}
+                : `${invitable.length} van ${farmers.length} ${farmers.length === 1 ? "boer" : "boeren"} kun je nu uitnodigen${invitable.length > MAX_INVITES_PER_SUBMIT ? `, ${MAX_INVITES_PER_SUBMIT} per keer` : ""}`}
             </span>
           </div>
           {invitable.length > 0 || submitting ? (
@@ -518,6 +524,7 @@ function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
                   <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
                     <Checkbox
                       checked={isSelected}
+                      disabled={!isSelected && selectionFull}
                       onCheckedChange={(checked) => toggle(reference, checked === true)}
                     />
                     <FarmerName farmer={farmer} />
@@ -540,7 +547,8 @@ function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
                       reason="invite_limit"
                       disabled={supportPending}
                     />
-                  ) : result?.outcome === "undeliverable" ? (
+                  ) : result?.outcome === "undeliverable" ||
+                    (reference === null && farmer.blocked === "limited" && farmer.invited_at) ? (
                     <SupportButton
                       farmer={farmer}
                       reason="wrong_address"

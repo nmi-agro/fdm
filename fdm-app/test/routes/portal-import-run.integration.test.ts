@@ -775,8 +775,9 @@ describe("NMI Portal advice page", () => {
       "ref-1",
       expect.anything(),
     )
-    // The email went to the address of the service; the response holds no address.
-    expect(console.log).toHaveBeenCalledWith("To:      boer@example.com")
+    // An email was sent, but neither the log nor the response holds the address of the service.
+    expect(console.log).toHaveBeenCalledWith("To:      [hidden]")
+    expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toContain("boer@example.com")
     expect(JSON.stringify(data)).not.toContain("boer@example.com")
     expect(captured("portal_advisor_requests")).toMatchObject([
       { requested: 2, sent: 1, refused: 1, undeliverable: 0, failed: 0 },

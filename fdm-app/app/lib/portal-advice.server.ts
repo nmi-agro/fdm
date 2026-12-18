@@ -188,7 +188,8 @@ async function inviteAdvisedFarmer(
       request.b_name_farm,
       importPath,
     )
-    await sendEmail(email)
+    // The address of the service stays out of logs, also in the local email simulation.
+    await sendEmail(email, { hideRecipient: true })
     return { lookup_reference, outcome: "sent" }
   } catch (err) {
     await releaseInvitation(fdm, principal_id, request.request_id)

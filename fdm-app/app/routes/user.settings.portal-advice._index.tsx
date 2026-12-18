@@ -10,6 +10,7 @@ import type { HelpHandle } from "~/lib/manual/help-targets"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import {
   AdvisedFarmers,
+  MAX_INVITES_PER_SUBMIT,
   type InviteActionData,
 } from "~/components/blocks/portal-import/advised-farmers"
 import { getSession } from "~/lib/auth.server"
@@ -51,13 +52,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   }
 }
 
-/** At most this many farmers are invited with one submission. */
-const MAX_INVITES = 100
-
 const ActionSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("invite"),
-    lookup_reference: z.array(z.string().min(1)).min(1).max(MAX_INVITES),
+    lookup_reference: z.array(z.string().min(1)).min(1).max(MAX_INVITES_PER_SUBMIT),
   }),
   z.object({
     intent: z.literal("support"),

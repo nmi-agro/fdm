@@ -516,11 +516,17 @@ export async function renderDataRequestUpdateEmail(
   }
 }
 
-export async function sendEmail(email: Email): Promise<void> {
+export async function sendEmail(
+  email: Email,
+  options: {
+    /** Leave the recipient out of the local log, for an address the user must not learn. */
+    hideRecipient?: boolean
+  } = {},
+): Promise<void> {
   if (!hasPostmarkApiKey()) {
     if (isLocalEmailLoggingEnabled()) {
       console.log("\n==================== [LOCAL DEV EMAIL] ====================")
-      console.log(`To:      ${email.To}`)
+      console.log(`To:      ${options.hideRecipient ? "[hidden]" : email.To}`)
       console.log(`Subject: ${email.Subject}`)
       console.log(`Tag:     ${email.Tag}`)
       if (email.ReplyTo) console.log(`ReplyTo: ${email.ReplyTo}`)
