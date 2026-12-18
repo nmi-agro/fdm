@@ -3,6 +3,7 @@ import {
   checkPermission,
   getAnimal,
   getAnimalAssignmentHistory,
+  getAnimalsForFarmInPeriod,
   getFarm,
   getFarms,
   getGrazingCalendarForFarm,
@@ -96,6 +97,15 @@ const calendarDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`)
 const formatAnimalDay = (iso: string, withYear = false) =>
   format(calendarDay(iso), withYear ? "d MMM yyyy" : "d MMM", { locale: nl })
 
+/** A moment a record was saved, e.g. "18 dec 2026", on the day in the Netherlands. */
+const formatMoment = (iso: string) =>
+  new Intl.DateTimeFormat("nl-NL", {
+    timeZone: "Europe/Amsterdam",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(iso))
+
 export async function loader({ request, params }: LoaderFunctionArgs) {
   try {
     const b_id_farm = params.b_id_farm
@@ -121,6 +131,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     if (animal.b_id_farm !== b_id_farm) {
       throw data("Dier niet gevonden op dit bedrijf", { status: 404 })
     }
+    // The mother's page, when she is or was on this farm; life numbers are stored normalized
+    const mother = animal.l_id_eartag_mother
+      ? (
+          await getAnimalsForFarmInPeriod(fdm, session.principal_id, b_id_farm, {
+            start: new Date(0),
+            end: new Date("9999-12-31T00:00:00Z"),
+          })
+        ).find((candidate) => candidate.l_id_eartag === animal.l_id_eartag_mother)
+      : undefined
     const now = serverNow()
     const todayKey = farmTodayKey(now)
     // Grazing dates and the birth date are calendar days, stored as midnight UTC
@@ -202,6 +221,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         l_id_animal: animal.l_id_animal,
         l_id_eartag: animal.l_id_eartag,
         l_id_eartag_mother: animal.l_id_eartag_mother,
+        motherAnimalId: mother?.l_id_animal ?? null,
         l_id_worknumber: animal.l_id_worknumber,
         l_specie: animal.l_specie,
         // A calendar day, the same in any time zone
@@ -220,6 +240,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         l_id_herd: animal.l_id_herd,
         l_id_category: animal.l_id_category,
         l_category: animal.l_category,
+        // When the animal's own record was added and last changed (not its arrival or departure)
+        created: new Date(animal.created).toISOString(),
+        updated: animal.updated ? new Date(animal.updated).toISOString() : null,
       },
       history: history.map((h) => ({
         l_id_herd: h.l_id_herd,
@@ -354,6 +377,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function AnimalDetailPage() {
+  const { animal } = useLoaderData<typeof loader>()
+  // A link to the mother stays on this route: start the forms afresh for the other animal
+  return <AnimalDetail key={animal.l_id_animal} />
+}
+
+function AnimalDetail() {
   const {
     b_id_farm,
     calendar,
@@ -494,7 +523,17 @@ export default function AnimalDetailPage() {
                   </dd>
                   {animal.l_id_eartag_mother && (
                     <dd className="text-muted-foreground truncate text-xs tabular-nums">
-                      Moeder {animal.l_id_eartag_mother}
+                      <span>Moeder </span>
+                      {animal.motherAnimalId ? (
+                        <NavLink
+                          to={`/farm/${b_id_farm}/${calendar}/livestock/animal/${animal.motherAnimalId}`}
+                          className="text-foreground underline underline-offset-2 hover:no-underline"
+                        >
+                          {animal.l_id_eartag_mother}
+                        </NavLink>
+                      ) : (
+                        <span>{animal.l_id_eartag_mother}</span>
+                      )}
                     </dd>
                   )}
                 </div>
@@ -517,6 +556,10 @@ export default function AnimalDetailPage() {
                   </dd>
                 </div>
               </dl>
+              <p className="text-muted-foreground mt-3 border-t pt-3 text-xs">
+                <span>Toegevoegd op {formatMoment(animal.created)}</span>
+                {animal.updated && <span> · gewijzigd op {formatMoment(animal.updated)}</span>}
+              </p>
             </Card>
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
