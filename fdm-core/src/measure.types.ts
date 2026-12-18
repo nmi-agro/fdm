@@ -21,6 +21,13 @@ export type MeasureCatalogue = {
   m_effect_size?: CatalogueMeasureEffectSize[] | null
   /** IDs of the measure in related schemes, e.g. `{ bbwp: "B121" }` */
   m_external_ids?: Record<string, string> | null
+  /** First day the measure is available (`YYYY-MM-DD`), `null` when it has no start */
+  m_available_start?: string | null
+  /**
+   * Last day the measure is available (`YYYY-MM-DD`, inclusive), `null` when it is still
+   * available. A measure that was set to inactive has an end date in the past.
+   */
+  m_available_end?: string | null
 }
 
 /**
@@ -44,4 +51,8 @@ export type Measure = {
   m_summary: string | null
   m_conflicts: string[] | null
   m_stage_applicability?: "field" | "farm" | null
+  /** First day the measure is available in the catalogue (`YYYY-MM-DD`), `null` when it has no start */
+  m_available_start?: string | null
+  /** Last day the measure is available in the catalogue (`YYYY-MM-DD`, inclusive), `null` when it has no end */
+  m_available_end?: string | null
 }

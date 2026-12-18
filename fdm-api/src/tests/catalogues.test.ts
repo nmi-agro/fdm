@@ -237,6 +237,42 @@ describe("Catalogues - list catalogue items", () => {
     expect(data).toEqual({ data: bln, limit: 50, offset: 0, total: 1 })
   })
 
+  it("passes the year to fdm-core for GET /farms/{b_id_farm}/catalogues/measure/items?year=2026", async () => {
+    const bln = [
+      {
+        m_id: "bln_BM100",
+        m_source: "bln",
+        m_available_start: "1970-01-01",
+        m_available_end: null,
+      },
+    ]
+    services.getEnabledMeasureCatalogues.mockResolvedValueOnce(["bln"])
+    services.getMeasuresFromCatalogue.mockResolvedValueOnce(bln)
+    const res = await app.request(`/farms/farm-1/catalogues/measure/items?year=2026`, {
+      headers: { "x-api-key": "valid-key" },
+    })
+    expect(res.status).toBe(200)
+    expect(services.getMeasuresFromCatalogue).toHaveBeenCalledWith(expect.anything(), 2026)
+    const data = await res.json()
+    expect(data).toEqual({ data: bln, limit: 50, offset: 0, total: 1 })
+  })
+
+  it("lists all measures without a year for GET /farms/{b_id_farm}/catalogues/measure/items", async () => {
+    services.getEnabledMeasureCatalogues.mockResolvedValueOnce(["bln"])
+    services.getMeasuresFromCatalogue.mockResolvedValueOnce([])
+    await app.request(`/farms/farm-1/catalogues/measure/items`, {
+      headers: { "x-api-key": "valid-key" },
+    })
+    expect(services.getMeasuresFromCatalogue).toHaveBeenCalledWith(expect.anything(), undefined)
+  })
+
+  it("returns 400 for GET /farms/{b_id_farm}/catalogues/measure/items?year=26", async () => {
+    const res = await app.request(`/farms/farm-1/catalogues/measure/items?year=26`, {
+      headers: { "x-api-key": "valid-key" },
+    })
+    expect(res.status).toBe(400)
+  })
+
   it("returns no measures for GET /farms/{b_id_farm}/catalogues/measure/items?source=anlb", async () => {
     services.getEnabledMeasureCatalogues.mockResolvedValueOnce(["anlb"])
     services.getMeasuresFromCatalogue.mockResolvedValueOnce([])

@@ -59,11 +59,13 @@ Neem je al maatregelen om je bodem te verbeteren? Leg ze dan vast onder **Maatre
 3. Kies de periode: **Doorlopend**, tot het einde van het teeltseizoen, of tot een vaste datum.
 4. Sla op.
 
+Niet elke maatregel is elk jaar beschikbaar: een maatregel kan vanaf een bepaalde datum gelden, of zijn vervallen. Je kunt alleen maatregelen kiezen die beschikbaar zijn in het jaar waarin je werkt, en de startdatum moet in de periode vallen waarin de maatregel beschikbaar is. Heb je een maatregel al vastgelegd en is hij in dat jaar niet meer beschikbaar, dan blijft hij staan, met de melding "Telt niet mee in" en het jaar. Hij telt in dat jaar niet mee in de scores en in de verwachte impact.
+
 ![De maatregelen voor bodemkwaliteit, met de verwachte impact](screenshot:maatregelen)
 
 ## Maatregelencatalogus {#maatregelencatalogus}
 
-De **Maatregelencatalogus** bevat alle maatregelen die je kunt vastleggen, voor het bedrijf en het jaar waarin je werkt. Je opent hem onder Maatregelen met de knop **Maatregelencatalogus**, rechts naast de titel. Bij een maatregel in je bedrijf, in de lijst bij **Maatregel toevoegen** of in de aanbevelingen opent een icoontje de maatregel in de catalogus in een nieuw tabblad.
+De **Maatregelencatalogus** bevat alle maatregelen die je kunt vastleggen, voor het bedrijf en het jaar waarin je werkt. Maatregelen die in dat jaar niet beschikbaar zijn, staan er niet in, behalve als je ze al hebt vastgelegd; die staan er met de melding dat ze niet meetellen. Open je een maatregel die in het jaar niet beschikbaar is, dan zie je dat boven de maatregel en kun je hem niet toevoegen. Je opent hem onder Maatregelen met de knop **Maatregelencatalogus**, rechts naast de titel. Bij een maatregel in je bedrijf, in de lijst bij **Maatregel toevoegen** of in de aanbevelingen opent een icoontje de maatregel in de catalogus in een nieuw tabblad.
 
 Je kunt zoeken op naam, code of beschrijving; met de toets `/` spring je naar het zoekveld. Met **Sorteer** zet je de maatregelen op naam, op code of met **Meest aanbevolen** bovenaan de maatregelen die op de meeste percelen worden aanbevolen. Zolang de aanbevelingen nog laden of niet beschikbaar zijn, staat de lijst op naam; dat staat er dan ook bij. Onder **Meer filters** filter je ook op effect, kosten en thema. Je zoekopdracht en filters blijven bewaard in de link, zodat je ze kunt delen. Vanuit een maatregel kom je met **Terug naar catalogus** (of de terugknop van je browser) weer op dezelfde lijst. Met **Status** kies je welke maatregelen je ziet; achter elke status staat hoeveel maatregelen die status hebben:
 

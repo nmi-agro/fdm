@@ -110,9 +110,18 @@ export type SortMode = "name" | "code" | "recommended"
 export type StatusFilter = "all" | FieldMeasureStatus
 
 /** A measure in the catalogue list, with its short code and the ecosystem services it affects. */
-export type CatalogueRow = MeasureCatalogue & {
+export type CatalogueRow = CatalogueEntry & {
   code: string
   ecosysteemdiensten: Ecosysteemdienst[]
+}
+
+/** A measure of the catalogue as listed for a calendar year. */
+export type CatalogueEntry = MeasureCatalogue & {
+  /**
+   * The calendar year in which the measure is not available, when it is listed only because it
+   * was recorded on the farm in that year. It does not count in that year.
+   */
+  notCountedInYear?: number
 }
 
 /** The search and filters of the catalogue list. */
@@ -195,7 +204,7 @@ export function countStatusesByMeasure(
  *
  * @param catalogue - The measures catalogue.
  */
-export function buildCatalogueRows(catalogue: MeasureCatalogue[]): CatalogueRow[] {
+export function buildCatalogueRows(catalogue: CatalogueEntry[]): CatalogueRow[] {
   return catalogue.map((item) => ({
     ...item,
     code: getMeasureCode(item.m_id),

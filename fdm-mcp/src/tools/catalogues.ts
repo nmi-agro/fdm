@@ -87,6 +87,6 @@ export const catalogueTools: McpTool[] = [
     name: "search_measure_catalogue",
     title: "Search the measure catalogue",
     description:
-      "Searches the measure catalogues enabled on a farm (`b_id_farm`) by name or code (`query`, case-insensitive). Returns the `m_id` codes that `create_measure` needs.",
+      "Searches the measure catalogues enabled on a farm (`b_id_farm`) by name or code (`query`, case-insensitive). Pass `year` to get only the measures available in that year; a measure can only be recorded with a start date in its availability period (`m_available_start` to `m_available_end`). Returns the `m_id` codes that `create_measure` needs.",
   }),
 ]
