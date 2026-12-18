@@ -36,11 +36,11 @@ Elk bedrijf krijgt bij het aanmaken een standaardlijst met meststoffen mee. Je v
 
 Kies de plek die het snelst is:
 
-| Situatie                          | Waar?                                               |
-| --------------------------------- | --------------------------------------------------- |
-| Eén perceel                       | Perceelpagina → **Bemesting** → **Toevoegen**       |
-| Een paar losse percelen           | **Percelen** → vink de percelen aan → **Bemesting** |
-| Alle percelen met hetzelfde gewas | **Bouwplan** → vink het gewas aan → **Bemesting**   |
+| Situatie                          | Waar?                                                                                    |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| Eén perceel                       | Perceelpagina → **Bemesting** → **Toevoegen**                                            |
+| Een paar losse percelen           | **Percelen** → vink de percelen aan → **Bemesting** (op de telefoon onder **Toevoegen**) |
+| Alle percelen met hetzelfde gewas | **Bouwplan** → vink het gewas aan → **Bemesting**                                        |
 
 Het formulier is overal hetzelfde:
 

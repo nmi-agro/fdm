@@ -30,6 +30,12 @@ import {
   getHerdsForFarmInPeriod,
   getCurrentSoilData,
   getCurrentSoilDataForFarm,
+  getCultivationsForFarms,
+  getCurrentSoilDataForFarms,
+  getFertilizerApplicationsForFarms,
+  getFieldsForFarms,
+  getGrazingForFarms,
+  getHarvestsForFarms,
 } from "@nmi-agro/fdm-core"
 import Decimal from "decimal.js"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -62,6 +68,14 @@ vi.mock("@nmi-agro/fdm-core", async () => {
     getGrazingForFarm: vi.fn(),
     getHerdsForFarmInPeriod: vi.fn(),
     getAnimalAssignmentsForFarm: vi.fn(),
+    getFieldsForFarms: vi.fn(),
+    getCultivationsForFarms: vi.fn(),
+    getHarvestsForFarms: vi.fn(),
+    getCurrentSoilDataForFarms: vi.fn(),
+    getFertilizerApplicationsForFarms: vi.fn(),
+    getGrazingForFarms: vi.fn(),
+    getHerdsForFarmsInPeriod: vi.fn(),
+    getAnimalAssignmentsForFarms: vi.fn(),
   }
 })
 
@@ -97,6 +111,18 @@ const mockedGetAnimalAssignmentsForFarm = vi.mocked(getAnimalAssignmentsForFarm)
 const mockedCalculateAllFieldsNitrogenSupplyByDeposition = vi.mocked(
   calculateAllFieldsNitrogenSupplyByDeposition,
 )
+const mockedGetFieldsForFarms = vi.mocked(getFieldsForFarms)
+const mockedGetCultivationsForFarms = vi.mocked(getCultivationsForFarms)
+const mockedGetHarvestsForFarms = vi.mocked(getHarvestsForFarms)
+const mockedGetCurrentSoilDataForFarms = vi.mocked(getCurrentSoilDataForFarms)
+const mockedGetFertilizerApplicationsForFarms = vi.mocked(getFertilizerApplicationsForFarms)
+const mockedGetGrazingForFarms = vi.mocked(getGrazingForFarms)
+
+/** A mock of a multi-farm getter that returns `perFarm(b_id_farm)` for each requested farm. */
+const forFarms =
+  <T>(perFarm: (b_id_farm: string) => T) =>
+  async (_fdm: unknown, _principal: unknown, b_id_farms: string[]) =>
+    new Map(b_id_farms.map((b_id_farm) => [b_id_farm, perFarm(b_id_farm)]))
 
 const mockCurrentSoilData = currentSoilDataFixture(
   {
@@ -774,31 +800,43 @@ describe("collectInputForNitrogenBalanceForFarms", () => {
       b_id_farm: "test-farm-id-2",
     }))
 
-    // Setup mocks
-    mockedGetFields.mockImplementation(async (_1, _2, b_id_farm) =>
-      b_id_farm === "test-farm-id-2" ? mockFieldsData2 : mockFieldsData,
+    // Setup mocks: the multi-farm getters return the records per farm
+    const isFarm2 = (b_id_farm: string) => b_id_farm === "test-farm-id-2"
+    mockedGetFieldsForFarms.mockImplementation(
+      forFarms((b_id_farm) => (isFarm2(b_id_farm) ? mockFieldsData2 : mockFieldsData)),
     )
-    mockedGetCultivationsForFarm.mockImplementation(async (_1, _2, b_id_farm) =>
-      b_id_farm === "test-farm-id-2"
-        ? new Map(mockFieldsData2.map((f) => [f.b_id, mockCultivationsData2]))
-        : new Map(mockFieldsData.map((f) => [f.b_id, mockCultivationsData])),
+    mockedGetCultivationsForFarms.mockImplementation(
+      forFarms((b_id_farm) =>
+        isFarm2(b_id_farm)
+          ? new Map(mockFieldsData2.map((f) => [f.b_id, mockCultivationsData2]))
+          : new Map(mockFieldsData.map((f) => [f.b_id, mockCultivationsData])),
+      ),
     )
-    mockedGetHarvestsForFarm.mockImplementation(async (_1, _2, b_id_farm) =>
-      b_id_farm === "test-farm-id-2"
-        ? new Map([["cult-2", mockHarvestsData]])
-        : new Map([["cult-1", mockHarvestsData]]),
+    mockedGetHarvestsForFarms.mockImplementation(
+      forFarms((b_id_farm) =>
+        isFarm2(b_id_farm)
+          ? new Map([["cult-2", mockHarvestsData]])
+          : new Map([["cult-1", mockHarvestsData]]),
+      ),
     )
-    mockedGetCurrentSoilDataForFarm.mockResolvedValue(
-      new Map([
-        ...mockFieldsData.map((f) => [f.b_id, mockCurrentSoilData] as [string, CurrentSoilData]),
-        ...mockFieldsData2.map((f) => [f.b_id, mockCurrentSoilData] as [string, CurrentSoilData]),
-      ]),
+    mockedGetCurrentSoilDataForFarms.mockImplementation(
+      forFarms(
+        (b_id_farm) =>
+          new Map(
+            (isFarm2(b_id_farm) ? mockFieldsData2 : mockFieldsData).map(
+              (f) => [f.b_id, mockCurrentSoilData] as [string, CurrentSoilData],
+            ),
+          ),
+      ),
     )
-    mockedGetFertilizerApplicationsForFarm.mockImplementation(async (_1, _2, b_id_farm) =>
-      b_id_farm === "test-farm-id-2"
-        ? new Map(mockFieldsData2.map((f) => [f.b_id, mockFertilizerApplicationsData2]))
-        : new Map(mockFieldsData.map((f) => [f.b_id, mockFertilizerApplicationsData])),
+    mockedGetFertilizerApplicationsForFarms.mockImplementation(
+      forFarms((b_id_farm) =>
+        isFarm2(b_id_farm)
+          ? new Map(mockFieldsData2.map((f) => [f.b_id, mockFertilizerApplicationsData2]))
+          : new Map(mockFieldsData.map((f) => [f.b_id, mockFertilizerApplicationsData])),
+      ),
     )
+    mockedGetGrazingForFarms.mockImplementation(forFarms(() => []))
     const cultDetailsWithSource1 = mockCultivationDetailsData.map((c) => ({
       ...c,
       b_lu_source: "brp",
@@ -898,5 +936,69 @@ describe("collectInputForNitrogenBalanceForFarms", () => {
       expect.arrayContaining(["test-farm-id", "test-farm-id-2"]),
     )
     expect(mockedgetFertilizersFromCatalogues).toHaveBeenCalledTimes(1)
+
+    // Each kind of record is read once for all farms, not per farm
+    for (const getter of [
+      mockedGetFieldsForFarms,
+      mockedGetCultivationsForFarms,
+      mockedGetHarvestsForFarms,
+      mockedGetCurrentSoilDataForFarms,
+      mockedGetFertilizerApplicationsForFarms,
+      mockedGetGrazingForFarms,
+    ]) {
+      expect(getter).toHaveBeenCalledTimes(1)
+      expect(getter).toHaveBeenCalledWith(
+        mockFdm,
+        principal_id,
+        ["test-farm-id", "test-farm-id-2"],
+        expect.anything(),
+      )
+    }
+    expect(mockedGetFields).not.toHaveBeenCalled()
+    expect(mockedGetCultivationsForFarm).not.toHaveBeenCalled()
+    expect(mockedGetGrazingForFarm).not.toHaveBeenCalled()
+  })
+
+  it("should leave out a farm whose deposition cannot be calculated", async () => {
+    const { mockFieldsData, mockDepositionSupplyMap } = createMockData()
+    const mockFieldsData2 = mockFieldsData.map((field) => ({
+      ...field,
+      b_id: `2-${field.b_id}`,
+      b_id_farm: "test-farm-id-2",
+    }))
+    mockedGetFieldsForFarms.mockImplementation(
+      forFarms((b_id_farm) => (b_id_farm === "test-farm-id-2" ? mockFieldsData2 : mockFieldsData)),
+    )
+    for (const getter of [
+      mockedGetCultivationsForFarms,
+      mockedGetHarvestsForFarms,
+      mockedGetCurrentSoilDataForFarms,
+      mockedGetFertilizerApplicationsForFarms,
+    ]) {
+      getter.mockImplementation(forFarms(() => new Map()) as never)
+    }
+    mockedGetGrazingForFarms.mockImplementation(forFarms(() => []))
+    mockedGetEnabledCultivationCataloguesForFarms.mockResolvedValue({})
+    mockedGetEnabledFertilizerCataloguesForFarms.mockResolvedValue({})
+    mockedgetCultivationsFromCatalogues.mockResolvedValue([])
+    mockedgetFertilizersFromCatalogues.mockResolvedValue([])
+    mockedCalculateAllFieldsNitrogenSupplyByDeposition.mockImplementation(async (fields) => {
+      if (fields.some((field) => field.b_id_farm === "test-farm-id-2")) {
+        throw new Error("raster unavailable")
+      }
+      return mockDepositionSupplyMap
+    })
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {})
+
+    const result = await collectInputForNitrogenBalanceForFarms(
+      mockFdm,
+      principal_id,
+      ["test-farm-id", "test-farm-id-2"],
+      timeframe,
+    )
+
+    expect(result.map((input) => input.b_id_farm)).toEqual(["test-farm-id"])
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining("test-farm-id-2: raster unavailable"))
+    spy.mockRestore()
   })
 })

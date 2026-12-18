@@ -1,10 +1,9 @@
-import type { FdmType, PrincipalId, Timeframe } from "@nmi-agro/fdm-core"
+import type { FdmType, PrincipalId } from "@nmi-agro/fdm-core"
 import {
   getEnabledMeasureCatalogues,
   getField,
   getMeasures,
   getMeasuresFromCatalogue,
-  startOfDayInFdmTimeZone,
 } from "@nmi-agro/fdm-core"
 import type { Bln3ExclusionReason } from "./exclusion"
 import type { Bln3Score, Bln3ScoreCollectedInputs } from "./types"
@@ -19,6 +18,7 @@ import {
   collectInputForBln3MeasureApplicability,
   collectInputForBln3Score,
   collectInputForBln3ScoreForFarm,
+  getYearTimeframe,
 } from "./input"
 import { buildMeasureOptions, type MeasureOption } from "./recommendations"
 import { aggregateFarmScores, type FarmScores } from "./scoring"
@@ -28,6 +28,7 @@ export {
   collectInputForBln3MeasureApplicabilityForFarm,
   collectInputForBln3Score,
   collectInputForBln3ScoreForFarm,
+  getYearTimeframe,
 } from "./input"
 export {
   getBln3MeasureAdvice,
@@ -41,20 +42,6 @@ export {
 
 /** Maximum number of NMI API requests at the same time when scoring a whole farm. */
 const FARM_BATCH_SIZE = 5
-
-/**
- * Builds the timeframe of a calendar year, from 1 January 00:00 up to and including
- * 31 December 23:59:59.999 in Europe/Amsterdam, matching how fdm-core interprets calendar dates.
- *
- * @param year - Four-digit calendar year.
- * @returns The timeframe covering the full year.
- */
-export function getYearTimeframe(year: number): Timeframe {
-  return {
-    start: startOfDayInFdmTimeZone(year, 1, 1),
-    end: new Date(startOfDayInFdmTimeZone(year + 1, 1, 1).getTime() - 1),
-  }
-}
 
 function requireKey(nmiApiKey: string | undefined): string {
   if (!nmiApiKey) {

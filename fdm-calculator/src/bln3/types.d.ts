@@ -48,6 +48,8 @@ export type Bln3ScoreCollectedInputs = {
   b_soiltype_agr?: SoilTypes
   /** Groundwater class */
   b_gwl_class?: GwlClasses
+  /** Whether the field is drained in `b_year`; left out when no drainage is recorded for it. */
+  b_drain?: boolean
   /** Buffer strip flag. @internal Exclusion check only; not sent to the NMI API. */
   b_bufferstrip?: boolean
   /** Crop rotation category of the target year's main cultivation. @internal Exclusion check only; not sent to the NMI API (FDM vocabulary differs). */

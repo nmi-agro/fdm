@@ -140,17 +140,13 @@ export async function getEnabledFertilizerCataloguesForFarms(
   farmIds: schema.farmsTypeSelect["b_id_farm"][],
 ): Promise<Record<string, string[]>> {
   try {
-    await Promise.all(
-      farmIds.map((b_id_farm) =>
-        checkPermission(
-          fdm,
-          "farm",
-          "read",
-          b_id_farm,
-          principal_id,
-          "getEnabledFertilizerCataloguesForFarms",
-        ),
-      ),
+    await checkPermission(
+      fdm,
+      "farm",
+      "read",
+      farmIds,
+      principal_id,
+      "getEnabledFertilizerCataloguesForFarms",
     )
     const rows = await fdm
       .select({
@@ -190,17 +186,13 @@ export async function getEnabledCultivationCataloguesForFarms(
   farmIds: schema.farmsTypeSelect["b_id_farm"][],
 ): Promise<Record<string, string[]>> {
   try {
-    await Promise.all(
-      farmIds.map((b_id_farm) =>
-        checkPermission(
-          fdm,
-          "farm",
-          "read",
-          b_id_farm,
-          principal_id,
-          "getEnabledCultivationCataloguesForFarms",
-        ),
-      ),
+    await checkPermission(
+      fdm,
+      "farm",
+      "read",
+      farmIds,
+      principal_id,
+      "getEnabledCultivationCataloguesForFarms",
     )
     const rows = await fdm
       .select({
