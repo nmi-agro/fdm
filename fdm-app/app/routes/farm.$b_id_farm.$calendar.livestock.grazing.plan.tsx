@@ -112,7 +112,7 @@ export const meta: MetaFunction = () => {
     {
       name: "description",
       content:
-        "Maak een beweidingsplan voor uw koppel volgens een graslandgebruikssysteem, zoals omweiden of Nieuw Nederlands Weiden.",
+        "Maak een beweidingsplan voor je koppel volgens een graslandgebruikssysteem, zoals omweiden of Nieuw Nederlands Weiden.",
     },
   ]
 }
@@ -789,7 +789,7 @@ function GrazingPlanAssistent() {
       <div>
         <FarmTitle
           title="Beweidingsplanner"
-          description="Genereer een rotatieschema voor de percelen die u wilt beweiden, passend bij uw koppel en het gekozen graslandgebruikssysteem."
+          description="Genereer een rotatieschema voor de percelen die je wilt beweiden, passend bij je koppel en het gekozen graslandgebruikssysteem."
           help="beweidingsplan"
         />
 
@@ -800,7 +800,7 @@ function GrazingPlanAssistent() {
               {/* Step 1: System Selection */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Stap 1: Welk systeem wilt u toepassen?</CardTitle>
+                  <CardTitle className="text-lg">Stap 1: Welk systeem wil je toepassen?</CardTitle>
                   <CardDescription className="text-xs">
                     Gebaseerd op de richtlijnen van het Handboek Melkveehouderij (§3.10) en Nieuw
                     Nederlands Weiden.
@@ -845,7 +845,7 @@ function GrazingPlanAssistent() {
                     <div className="mt-4 space-y-1 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-200">
                       <p className="font-semibold">Let op bij {selectedSystem.name}:</p>
                       <p>
-                        Bij dit systeem is er geen weidegang. In de stikstofgebruiksnorm telt al uw
+                        Bij dit systeem is er geen weidegang. In de stikstofgebruiksnorm telt al je
                         grasland mee als <strong>geheel maaien</strong>, wat leidt tot een hogere
                         stikstofgebruiksruimte. Er worden geen weidedagen vastgelegd.
                       </p>
@@ -864,7 +864,7 @@ function GrazingPlanAssistent() {
               {selectedSystem.requiresGrazingRecords && (
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-lg">Stap 2: Wat neemt u mee in het plan?</CardTitle>
+                    <CardTitle className="text-lg">Stap 2: Wat neem je mee in het plan?</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-5">
                     <FieldGroup>
@@ -934,7 +934,7 @@ function GrazingPlanAssistent() {
 
                       {isPlanDay(startDate) && isPlanDay(endDate) && !datesInYear && (
                         <FieldError className="text-xs">
-                          Kies een periode binnen {calendarYear}. Voor een ander jaar kiest u dat
+                          Kies een periode binnen {calendarYear}. Voor een ander jaar kies je dat
                           jaar in de kalender.
                         </FieldError>
                       )}
@@ -1220,7 +1220,7 @@ function GrazingPlanAssistent() {
                                 dag (rekenregel van de KringloopWijzer voor melkkoeien, ook gebruikt
                                 in de balansen). Grasaanbod: 1.700 kg ds/ha bij inscharen plus{" "}
                                 {GROWTH_DURING_GRAZING_KG_DM_HA_DAY} kg ds/ha bijgroei per weidedag
-                                (Handboek Melkveehouderij). Pas de waarden aan voor uw eigen
+                                (Handboek Melkveehouderij). Pas de waarden aan voor je eigen
                                 bedrijf. Percelen zonder perceelsgrens krijgen het percentage.
                               </p>
                             </div>
@@ -1277,7 +1277,7 @@ function GrazingPlanAssistent() {
                       {/* Keyed, so a translated text is replaced instead of patched */}
                       <span key={planTiming}>
                         {planTiming === "past"
-                          ? `${calendarYear} is voorbij: de perioden worden vastgelegd als beweiding die al heeft plaatsgevonden.`
+                          ? `${calendarYear} ligt achter je: de perioden worden vastgelegd als beweiding die al heeft plaatsgevonden.`
                           : planTiming === "future"
                             ? "Alle perioden worden vastgelegd als geplande beweiding."
                             : "Perioden die na vandaag beginnen, worden vastgelegd als geplande beweiding; eerdere perioden als beweiding die al heeft plaatsgevonden."}

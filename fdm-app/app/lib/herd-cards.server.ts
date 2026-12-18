@@ -8,7 +8,6 @@ import {
 } from "@nmi-agro/fdm-core"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
-import { compareByAnimalCategory } from "~/lib/animal-category-order"
 import { fdm } from "~/lib/fdm.server"
 import { farmTodayKey, toDayKey } from "~/lib/grazing-dates"
 import { getHerdMoveTargets, type HerdMoveTarget } from "~/lib/herd-moves.server"
@@ -76,11 +75,6 @@ export interface HerdCardData {
   /** Number of animals in the herd now. */
   count: number
   /**
-   * Of those, the animals with a life number. A herd with such animals is kept per animal, so its
-   * card offers no quick count of −/+.
-   */
-  identified: number
-  /**
    * Livestock units (GVE) of the herd, unrounded: averaged over the calendar year (up to today
    * this year), or of today for a future year, see `lsuBasis`.
    */
@@ -103,7 +97,7 @@ export interface HerdCardData {
  * @param b_id_farm - The farm.
  * @param timeframe - The calendar year whose grazings count.
  * @param year - The calendar year whose average livestock units the cards show.
- * @returns One entry per herd, ordered by animal category (RVO code, `rvo_100` first) and name.
+ * @returns One entry per herd, in the order of the farm's herds.
  */
 export async function getHerdCards(
   principal_id: string,
@@ -135,18 +129,11 @@ export async function getHerdCards(
           period: { start: todayKey, end: todayKey },
         }).byHerd
       : null
-  const ordered = [...herds].sort((a, b) =>
-    compareByAnimalCategory(
-      { l_id_category: a.l_id_category, name: a.l_herd_name },
-      { l_id_category: b.l_id_category, name: b.l_herd_name },
-    ),
-  )
-  return ordered.map((h) => {
+  return herds.map((h) => {
     const status = herdGrazingStatus(
       grazings.filter((g) => g.l_id_herd === h.l_id_herd),
       todayKey,
     )
-    const members = animals.filter((a) => a.l_id_herd === h.l_id_herd)
     return {
       l_id_herd: h.l_id_herd,
       l_herd_name: h.l_herd_name ?? "Koppel",
@@ -154,14 +141,13 @@ export async function getHerdCards(
       l_category: h.l_category ?? null,
       l_specie: h.l_specie ?? null,
       count: censusMap.get(h.l_id_herd) ?? 0,
-      identified: members.filter((a) => a.l_id_eartag).length,
       lsu: lsuByHerd[h.l_id_herd] ?? 0,
       lsuBasis,
       lsuToday: lsuTodayByHerd ? (lsuTodayByHerd[h.l_id_herd] ?? 0) : null,
       status,
       moveTargets: getHerdMoveTargets(
         h.l_id_category,
-        members.map((a) => a.l_sex),
+        animals.filter((a) => a.l_id_herd === h.l_id_herd).map((a) => a.l_sex),
         herds.filter((other) => other.l_id_herd !== h.l_id_herd),
       ),
     }

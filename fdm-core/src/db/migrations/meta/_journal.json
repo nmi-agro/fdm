@@ -379,20 +379,6 @@
       "when": 1797513237137,
       "tag": "0053_zippy_ghost_rider",
       "breakpoints": true
-    },
-    {
-      "idx": 54,
-      "version": "7",
-      "when": 1797589502681,
-      "tag": "0054_animal-methods-i-and-r",
-      "breakpoints": true
-    },
-    {
-      "idx": 55,
-      "version": "7",
-      "when": 1797589515061,
-      "tag": "0055_youthful_saracen",
-      "breakpoints": true
     }
   ]
 }

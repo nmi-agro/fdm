@@ -11,7 +11,6 @@ import {
   getAnimalAssignmentHistory,
   getAnimalAssignmentsForFarm,
   getAnimalsForFarm,
-  getAnimalsForFarmInPeriod,
   getAnimalsForHerd,
   getCensusForFarm,
   leaveHerd,
@@ -379,7 +378,7 @@ describe("Animal Domain", () => {
       b_id_farm,
       { l_herd_name: "Nieuwe kudde", l_id_category: "rvo_100" },
       5,
-      { l_specie: "cattle", l_arriving_method: "transferred" },
+      { l_specie: "cattle", l_arriving_method: "purchased" },
     )
 
     expect(l_id_animals.length).toBe(5)
@@ -387,7 +386,7 @@ describe("Animal Domain", () => {
     const herdAnimals = await getAnimalsForHerd(fdm, principal_id, newHerdId)
     expect(herdAnimals.length).toBe(5)
     expect(herdAnimals.every((a) => a.l_specie === "cattle")).toBe(true)
-    expect(herdAnimals.every((a) => a.l_arriving_method === "transferred")).toBe(true)
+    expect(herdAnimals.every((a) => a.l_arriving_method === "purchased")).toBe(true)
   })
 
   it("should add animals to a herd on a given arrival date", async () => {
@@ -423,14 +422,14 @@ describe("Animal Domain", () => {
     const refused = { cause: { message: "Departure cannot be before the arrival" } }
     await expect(
       addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-        l_arriving_method: "transferred",
+        l_arriving_method: "purchased",
         l_arriving_date: new Date("2025-03-01"),
         l_leaving_date: new Date("2025-02-01"),
       }),
     ).rejects.toMatchObject(refused)
 
     const l_id_animal = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-      l_arriving_method: "transferred",
+      l_arriving_method: "purchased",
       l_arriving_date: new Date("2025-03-01"),
     })
     await expect(
@@ -464,15 +463,13 @@ describe("Animal Domain", () => {
     await expect(
       updateAnimal(fdm, principal_id, l_id_animal, { l_birth_date: new Date("2025-05-01") }),
     ).rejects.toMatchObject({
-      cause: {
-        message: expect.stringContaining("cannot be after the end of the animal's first herd"),
-      },
+      cause: { message: expect.stringContaining("cannot be after the end of its first herd") },
     })
   })
 
-  it("should keep the arrival of a transferred animal when its birth date changes", async () => {
+  it("should keep the arrival of a purchased animal when its birth date changes", async () => {
     const l_id_animal = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-      l_arriving_method: "transferred",
+      l_arriving_method: "purchased",
       l_arriving_date: new Date("2025-06-01"),
       l_birth_date: new Date("2024-02-01"),
     })
@@ -480,135 +477,6 @@ describe("Animal Domain", () => {
     const animal = await getAnimal(fdm, principal_id, l_id_animal)
     expect(animal.l_birth_date).toEqual(new Date("2024-02-10"))
     expect(animal.l_arriving_date).toEqual(new Date("2025-06-01"))
-  })
-
-  it("should change the arrival date and method of an animal", async () => {
-    const l_id_animal = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-      l_arriving_method: "transferred",
-      l_arriving_date: new Date("2025-06-01"),
-      l_birth_date: new Date("2024-02-01"),
-    })
-
-    // An arrival date moves the start of the first herd assignment along
-    await updateAnimal(fdm, principal_id, l_id_animal, {
-      l_arriving_date: new Date("2025-05-01"),
-      l_arriving_method: "imported",
-    })
-    let animal = await getAnimal(fdm, principal_id, l_id_animal)
-    expect(animal.l_arriving_date).toEqual(new Date("2025-05-01"))
-    expect(animal.l_arriving_method).toBe("imported")
-    const [assignment] = await fdm
-      .select({ start: schema.animalAssigning.l_assigning_start })
-      .from(schema.animalAssigning)
-      .where(eq(schema.animalAssigning.l_id_animal, l_id_animal))
-    expect(assignment.start).toEqual(new Date("2025-05-01"))
-
-    // Born on the farm: the arrival follows the birth date, and may not differ from it
-    await expect(
-      updateAnimal(fdm, principal_id, l_id_animal, {
-        l_arriving_method: "born",
-        l_arriving_date: new Date("2025-05-01"),
-      }),
-    ).rejects.toMatchObject({
-      cause: { message: expect.stringContaining("must be equal when l_arriving_method is 'born'") },
-    })
-    await updateAnimal(fdm, principal_id, l_id_animal, { l_arriving_method: "born" })
-    animal = await getAnimal(fdm, principal_id, l_id_animal)
-    expect(animal.l_arriving_method).toBe("born")
-    expect(animal.l_arriving_date).toEqual(new Date("2024-02-01"))
-
-    // Not after the departure
-    await updateAnimal(fdm, principal_id, l_id_animal, {
-      l_arriving_method: "transferred",
-      l_leaving_date: new Date("2025-08-01"),
-      l_leaving_method: "transferred",
-    })
-    await expect(
-      updateAnimal(fdm, principal_id, l_id_animal, { l_arriving_date: new Date("2025-09-01") }),
-    ).rejects.toMatchObject({ cause: { message: "Arrival cannot be after the departure" } })
-  })
-
-  it("should not move the arrival to a day its herd does not run", async () => {
-    const laterHerd = await addHerd(fdm, principal_id, b_id_farm, {
-      l_herd_name: "Vanaf maart",
-      l_id_category: "rvo_100",
-      l_start: new Date("2025-03-01"),
-    })
-    const l_id_animal = await addAnimal(fdm, principal_id, b_id_farm, laterHerd, {
-      l_arriving_method: "transferred",
-      l_arriving_date: new Date("2025-04-01"),
-    })
-    await expect(
-      updateAnimal(fdm, principal_id, l_id_animal, { l_arriving_date: new Date("2025-02-01") }),
-    ).rejects.toMatchObject({ cause: { message: expect.stringContaining("has not started") } })
-  })
-
-  it("should store the life number of the mother", async () => {
-    const l_id_animal = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-      l_birth_date: new Date("2025-03-01"),
-      l_id_eartag_mother: "nl 1234 5678 2",
-    })
-    let animal = await getAnimal(fdm, principal_id, l_id_animal)
-    expect(animal.l_id_eartag_mother).toBe("NL123456782")
-
-    // A foreign life number is stored as entered; an empty one clears it
-    await updateAnimal(fdm, principal_id, l_id_animal, { l_id_eartag_mother: "DE0123456789" })
-    animal = await getAnimal(fdm, principal_id, l_id_animal)
-    expect(animal.l_id_eartag_mother).toBe("DE0123456789")
-    await updateAnimal(fdm, principal_id, l_id_animal, { l_id_eartag_mother: "" })
-    animal = await getAnimal(fdm, principal_id, l_id_animal)
-    expect(animal.l_id_eartag_mother).toBeNull()
-
-    // A Dutch cattle life number with a wrong check digit is refused
-    await expect(
-      updateAnimal(fdm, principal_id, l_id_animal, { l_id_eartag_mother: "NL123456783" }),
-    ).rejects.toMatchObject({ cause: { message: expect.stringContaining("check digit") } })
-  })
-
-  it("should list the animals that were on the farm during a period", async () => {
-    const youngHerd = await addHerd(fdm, principal_id, b_id_farm, {
-      l_herd_name: "Jongvee",
-      l_id_category: "rvo_102",
-    })
-    const stayed = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-      l_arriving_method: "transferred",
-      l_arriving_date: new Date("2024-06-01"),
-    })
-    const left = await addAnimal(fdm, principal_id, b_id_farm, youngHerd, {
-      l_arriving_method: "transferred",
-      l_arriving_date: new Date("2024-06-01"),
-      l_sex: "female",
-    })
-    await assignAnimalToHerd(fdm, principal_id, left, l_id_herd, new Date("2025-03-01"))
-    await updateAnimal(fdm, principal_id, left, {
-      l_leaving_date: new Date("2025-05-01"),
-      l_leaving_method: "slaughtered",
-    })
-    const leftBefore = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-      l_arriving_method: "transferred",
-      l_arriving_date: new Date("2024-06-01"),
-      l_leaving_date: new Date("2025-01-01"),
-      l_leaving_method: "transferred",
-    })
-    const arrivedAfter = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
-      l_arriving_method: "transferred",
-      l_arriving_date: new Date("2026-02-01"),
-    })
-
-    const animals = await getAnimalsForFarmInPeriod(fdm, principal_id, b_id_farm, {
-      start: new Date("2025-01-01"),
-      end: new Date("2025-12-31"),
-    })
-    const ids = animals.map((a) => a.l_id_animal)
-    expect(ids).toEqual(expect.arrayContaining([stayed, left]))
-    expect(ids).not.toContain(leftBefore)
-    expect(ids).not.toContain(arrivedAfter)
-    expect(new Set(ids).size).toBe(ids.length)
-
-    // The herd is the last one the animal was in during the period
-    const leftAnimal = animals.find((a) => a.l_id_animal === left)
-    expect(leftAnimal?.l_id_herd).toBe(l_id_herd)
-    expect(leftAnimal?.l_leaving_method).toBe("slaughtered")
   })
 
   it("should create a herd whose animals arrive on a given date", async () => {
@@ -717,10 +585,10 @@ describe("Animal Domain", () => {
     // Record departure while preserving history
     await updateAnimal(fdm, principal_id, leftAnimal, {
       l_leaving_date: new Date(Date.now() - 60_000),
-      l_leaving_method: "transferred",
+      l_leaving_method: "sold",
     })
     const leftAnimalDetails = await getAnimal(fdm, principal_id, leftAnimal)
-    expect(leftAnimalDetails.l_leaving_method).toBe("transferred")
+    expect(leftAnimalDetails.l_leaving_method).toBe("sold")
 
     // Recording a departure also closes the animal's active herd assignment
     const herdAnimalsAfterLeaving = await getAnimalsForHerd(fdm, principal_id, l_id_herd)
@@ -745,7 +613,7 @@ describe("Animal Domain", () => {
       l_id_eartag: "NL700000058",
       l_arriving_date: arrivingDate,
       l_leaving_date: leavingDate,
-      l_leaving_method: "transferred",
+      l_leaving_method: "sold",
     })
 
     const presentOnJulyFirst = await getAnimalsForFarm(
@@ -772,11 +640,11 @@ describe("Animal Domain", () => {
   it("should leave every animal when a herd leaves the farm", async () => {
     const animalIds = await addAnimalsToHerd(fdm, principal_id, l_id_herd, 3, {
       l_specie: "cattle",
-      l_arriving_method: "transferred",
+      l_arriving_method: "purchased",
     })
     const leavingDate = new Date(Date.now() + 60_000)
 
-    const leftAnimalIds = await leaveHerd(fdm, principal_id, l_id_herd, leavingDate, "transferred")
+    const leftAnimalIds = await leaveHerd(fdm, principal_id, l_id_herd, leavingDate, "sold")
     expect(leftAnimalIds.sort()).toEqual(animalIds.sort())
 
     // Until the leaving date the herd and its animals are still there
@@ -786,7 +654,7 @@ describe("Animal Domain", () => {
     for (const l_id_animal of animalIds) {
       const animal = await getAnimal(fdm, principal_id, l_id_animal)
       expect(animal.l_leaving_date?.toISOString()).toBe(leavingDate.toISOString())
-      expect(animal.l_leaving_method).toBe("transferred")
+      expect(animal.l_leaving_method).toBe("sold")
       expect(animal.l_id_herd).toBe(l_id_herd)
     }
     const censusBefore = await getCensusForFarm(fdm, principal_id, b_id_farm)
@@ -842,7 +710,7 @@ describe("Animal Domain", () => {
     const departure = new Date(Date.now() + 7 * 86_400_000)
     await updateAnimal(fdm, principal_id, l_id_animal, {
       l_leaving_date: departure,
-      l_leaving_method: "transferred",
+      l_leaving_method: "sold",
     })
 
     expect((await getAnimal(fdm, principal_id, l_id_animal)).l_id_herd).toBe(l_id_herd)
@@ -886,7 +754,7 @@ describe("Animal Domain", () => {
       l_id_worknumber: "0777",
       l_arriving_date: new Date("2025-01-01"),
       l_leaving_date: new Date("2025-02-01"),
-      l_leaving_method: "transferred",
+      l_leaving_method: "sold",
     })
     // The departed animal's work number may be used again
     await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, { l_id_worknumber: "0777" })
@@ -1097,7 +965,7 @@ describe("Animal Domain", () => {
     await assignAnimalToHerd(fdm, principal_id, l_id_animal, sucklerHerd, moveDate)
     await removeAnimalsFromHerd(fdm, principal_id, sucklerHerd, 1, {
       l_leaving_date: moveDate,
-      l_leaving_method: "transferred",
+      l_leaving_method: "sold",
     })
 
     await updateAnimal(fdm, principal_id, l_id_animal, { l_leaving_date: new Date("2025-04-01") })
@@ -1240,7 +1108,7 @@ describe("Animal Domain", () => {
     const l_id_animal = await addAnimal(fdm, principal_id, b_id_farm, herd, {
       l_arriving_date: start,
     })
-    await leaveHerd(fdm, principal_id, herd, new Date("2025-02-01"), "transferred")
+    await leaveHerd(fdm, principal_id, herd, new Date("2025-02-01"), "sold")
 
     // An end-only edit cannot reopen the assignment or extend it
     await expect(
@@ -1285,7 +1153,7 @@ describe("Animal Domain", () => {
       l_arriving_date: new Date("2025-01-01"),
     })
     const end = new Date("2025-02-01")
-    await leaveHerd(fdm, principal_id, herd, end, "transferred")
+    await leaveHerd(fdm, principal_id, herd, end, "sold")
 
     await expect(
       updateAnimal(fdm, principal_id, l_id_animal, { l_leaving_date: null }),
@@ -1588,12 +1456,12 @@ describe("Animal Domain", () => {
     const arrivingDate = new Date("2025-02-10")
     const l_id_animal = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
       l_id_eartag: "NL666666660",
-      l_arriving_method: "transferred",
+      l_arriving_method: "purchased",
       l_arriving_date: arrivingDate,
     })
 
     const animal = await getAnimal(fdm, principal_id, l_id_animal)
-    expect(animal.l_arriving_method).toBe("transferred")
+    expect(animal.l_arriving_method).toBe("purchased")
     expect(animal.l_arriving_date?.toISOString()).toBe(arrivingDate.toISOString())
   })
 
@@ -1649,14 +1517,14 @@ describe("Animal Domain", () => {
 
     // Remove 2 animals - should remove 2 placeholder animals first
     const removedIds = await removeAnimalsFromHerd(fdm, principal_id, l_id_herd, 2, {
-      l_leaving_method: "transferred",
+      l_leaving_method: "sold",
     })
     expect(removedIds.length).toBe(2)
     // The removed animals should be placeholders
     for (const id of removedIds) {
       expect(placeholderIds).toContain(id)
       const animal = await getAnimal(fdm, principal_id, id)
-      expect(animal.l_leaving_method).toBe("transferred")
+      expect(animal.l_leaving_method).toBe("sold")
       expect(animal.l_leaving_date).toBeDefined()
     }
 
@@ -1761,7 +1629,7 @@ describe("Animal Domain", () => {
 
       await updateAnimal(fdm, principal_id, first, {
         l_leaving_date: new Date(Date.now() - 24 * 60 * 60 * 1000),
-        l_leaving_method: "transferred",
+        l_leaving_method: "sold",
       })
 
       // Once the first animal has left, its numbers can be used again

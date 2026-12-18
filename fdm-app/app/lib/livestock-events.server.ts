@@ -9,7 +9,6 @@ import {
   addAnimalsToHerd,
   createHerdWithAnimals,
   getAnimalCategoriesForFarm,
-  getAnimalsForFarm,
   reassignHerdAnimals,
   removeAnimalsFromHerd,
   removeHerd,
@@ -88,7 +87,7 @@ export function parseBirthDay(formData: FormData): string | undefined {
 }
 
 /** How an animal came to the farm, as the add-animal form offers it. */
-const ARRIVING_METHODS = ["born", "transferred", "imported"] as const
+const ARRIVING_METHODS = ["born", "purchased", "imported"] as const
 type ArrivingMethod = (typeof ARRIVING_METHODS)[number]
 
 /**
@@ -192,7 +191,7 @@ export async function handleLivestockEvent(
         principal_id,
         l_id_herd,
         toRemove,
-        { l_leaving_method: "transferred" },
+        { l_leaving_method: "sold" },
         options,
       )
       return dataWithSuccess(
@@ -213,20 +212,12 @@ export async function handleLivestockEvent(
     if (!isGrazingCategory(categories, l_id_category)) {
       throw data("Kies een diercategorie voor weidegang.", { status: 400 })
     }
-    // A farm that keeps its animals one by one, with life numbers (as from RVO), may start an
-    // empty herd to fill later; a farm that counts its animals adds at least one
-    const countText = formText(formData, "count").trim()
-    const isEmpty = countText === "" || countText === "0"
-    if (isEmpty) {
-      const animals = await getAnimalsForFarm(fdm, principal_id, b_id_farm)
-      if (!animals.some((animal) => animal.l_id_eartag)) parseAnimalCount(countText)
-    }
     await createHerdWithAnimals(
       fdm,
       principal_id,
       b_id_farm,
       { l_herd_name, l_id_category },
-      isEmpty ? 0 : parseAnimalCount(countText),
+      parseAnimalCount(formText(formData, "count")),
       { l_arriving_date: parseHerdArrival(formData) },
     )
     return dataWithSuccess({ l_herd_name }, { message: `Koppel ${l_herd_name} aangemaakt.` })

@@ -23,7 +23,7 @@ import {
 import { Label } from "~/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover"
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group"
-import { describeRvoMaintenance, type RvoMaintenance, type RvoService } from "~/lib/rvo-maintenance"
+import { describeRvoMaintenance, type RvoMaintenance } from "~/lib/rvo-maintenance"
 
 /** Whose RVO data the user requests. Mirrors `RvoRequestMode` in `~/integrations/rvo.server`. */
 export type RvoRequestMode = "own_farm" | "machtiging"
@@ -59,28 +59,7 @@ export function parseRvoRequestMode(value: string | null | undefined): RvoReques
   return value === "own_farm" || value === "machtiging" ? value : undefined
 }
 
-/** The copy that differs between the fields and the animals import. */
-const KIND_COPY = {
-  fields: {
-    service: "edicrop",
-    title: "Percelen ophalen bij RVO",
-    feature: "Het ophalen van percelen bij RVO",
-    reads: (calendar: string) => `de percelen die voor ${calendar} bij RVO geregistreerd zijn`,
-    noKvk: "Voeg het KvK-nummer toe om percelen bij RVO op te halen.",
-  },
-  animals: {
-    service: "ienr",
-    title: "Dieren ophalen bij RVO",
-    feature: "Het ophalen van dieren bij RVO",
-    reads: (calendar: string) =>
-      `de runderen, schapen, geiten en paarden die in ${calendar} op de UBN's van dit bedrijf geregistreerd waren`,
-    noKvk: "Voeg het KvK-nummer toe om dieren bij RVO op te halen.",
-  },
-} as const
-
 interface RvoConnectCardProps {
-  /** What the user requests at RVO. Defaults to the fields. */
-  kind?: keyof typeof KIND_COPY
   b_businessid_farm: string | null
   /** Name of the farm the fields are imported into; used to make the options unambiguous. */
   b_name_farm: string | null | undefined
@@ -90,28 +69,17 @@ interface RvoConnectCardProps {
   kvkHref: string
   isImporting: boolean
   isRvoConfigured: boolean
-  /**
-   * Maintenance of the RVO service of this kind (EDI-Crop for fields, I&R for animals); while it
-   * is active, the user can't connect.
-   */
+  /** Maintenance of the RVO fields service; while it is active, the user can't connect. */
   maintenance?: RvoMaintenance | null
   /** Option to select initially, for example after a retry with the other option. */
   defaultMode?: RvoRequestMode
-  /** Where the card posts to start; the current route when not set. */
-  actionPath?: string
 }
 
-/** Notice about (scheduled) maintenance at RVO, shown at the top of a card that fetches from RVO. */
-export function RvoMaintenanceNotice({
-  maintenance,
-  service,
-}: {
-  maintenance: RvoMaintenance
-  service: RvoService
-}) {
+/** Notice about (scheduled) maintenance at RVO, shown at the top of the card. */
+function RvoMaintenanceNotice({ maintenance }: { maintenance: RvoMaintenance }) {
   const isActive = maintenance.status === "active"
   const Icon = isActive ? Wrench : CalendarClock
-  const description = describeRvoMaintenance(maintenance, service)
+  const description = describeRvoMaintenance(maintenance)
   return (
     <div role="status" className="bg-muted/50 flex items-start gap-2 rounded-md border p-3 text-sm">
       <Icon className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -133,7 +101,6 @@ export function RvoMaintenanceNotice({
  * then redirected to the eHerkenning login of RVO.
  */
 export function RvoConnectCard({
-  kind = "fields",
   b_businessid_farm,
   b_name_farm,
   calendar,
@@ -142,7 +109,6 @@ export function RvoConnectCard({
   isRvoConfigured,
   maintenance = null,
   defaultMode,
-  actionPath,
 }: RvoConnectCardProps) {
   const [rvoMode, setRvoMode] = useState<RvoRequestMode | "">(defaultMode ?? "")
   const [showModeError, setShowModeError] = useState(false)
@@ -151,7 +117,6 @@ export function RvoConnectCard({
   const modeErrorId = `${id}-mode-error`
   const statusId = `${id}-status`
 
-  const copy = KIND_COPY[kind]
   const farmName = b_name_farm?.trim() || "dit bedrijf"
   const hasKvk = Boolean(b_businessid_farm)
   const inMaintenance = maintenance?.status === "active"
@@ -178,18 +143,12 @@ export function RvoConnectCard({
 
   return (
     <Card className="w-full">
-      <Form
-        method="post"
-        action={actionPath}
-        noValidate
-        onSubmit={handleSubmit}
-        className="flex flex-col gap-6"
-      >
+      <Form method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
         <input type="hidden" name="intent" value="start_import" />
         <CardHeader>
           <div className="flex flex-wrap items-center gap-2">
             <CardTitle role="heading" aria-level={2}>
-              {copy.title}
+              Percelen ophalen bij RVO
             </CardTitle>
             <Popover>
               <PopoverTrigger
@@ -208,9 +167,9 @@ export function RvoConnectCard({
               <PopoverContent align="start" className="w-80 space-y-3 text-sm">
                 <p className="font-medium">Deze functie is nog in ontwikkeling</p>
                 <p className="text-muted-foreground text-pretty">
-                  {copy.feature} is nieuw en we verbeteren het nog op basis van ervaringen van
-                  gebruikers. Er verandert niets in uw bedrijf zonder dat u de verschillen eerst
-                  heeft beoordeeld.
+                  Het ophalen van percelen bij RVO is nieuw en we verbeteren het nog op basis van
+                  ervaringen van gebruikers. Er verandert niets in uw bedrijf zonder dat u de
+                  verschillen eerst heeft beoordeeld.
                 </p>
                 <p className="text-muted-foreground text-pretty">
                   Werkt iets niet zoals verwacht, of heeft u een idee om het te verbeteren? Laat het
@@ -228,13 +187,14 @@ export function RvoConnectCard({
             </Popover>
           </div>
           <CardDescription className="text-pretty">
-            U logt in bij RVO met eHerkenning. Daarna lezen wij alleen {copy.reads(calendar)}. U
-            beoordeelt alle verschillen voordat er iets in uw bedrijf verandert.
+            U logt in bij RVO met eHerkenning. Daarna lezen wij alleen de percelen die voor{" "}
+            {calendar} bij RVO geregistreerd zijn. U beoordeelt alle verschillen voordat er iets in
+            uw bedrijf verandert.
           </CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-6">
-          {maintenance && <RvoMaintenanceNotice maintenance={maintenance} service={copy.service} />}
+          {maintenance && <RvoMaintenanceNotice maintenance={maintenance} />}
           <fieldset
             className="space-y-3"
             aria-describedby={showModeError ? modeErrorId : undefined}
@@ -311,7 +271,10 @@ export function RvoConnectCard({
                 className="text-destructive mt-0.5 h-4 w-4 shrink-0"
                 aria-hidden="true"
               />
-              <p>Dit bedrijf heeft nog geen KvK-nummer. {copy.noKvk}</p>
+              <p>
+                Dit bedrijf heeft nog geen KvK-nummer. Voeg het KvK-nummer toe om percelen bij RVO
+                op te halen.
+              </p>
             </div>
           )}
         </CardContent>
