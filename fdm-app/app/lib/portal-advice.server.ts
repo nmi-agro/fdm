@@ -116,13 +116,14 @@ export async function lookupAdvisedFarmersOfUser(
  * What happened to the invitation of one farmer:
  * - `sent`: recorded at the service and emailed.
  * - `refused`: not recorded, because the list expired or the farm was imported in the meantime.
+ * - `undeliverable`: recorded, but the address can't receive email; the helpdesk can correct it.
  * - `failed`: not recorded because the service failed, or recorded but the email could not be
- *   sent.
+ *   sent for another reason. Trying again may work.
  */
 export interface AdvisorInvitationResult {
   lookup_reference: string
-  outcome: "sent" | "refused" | "failed"
-  /** Dutch message for `refused` and `failed`. */
+  outcome: "sent" | "refused" | "undeliverable" | "failed"
+  /** Dutch message for every outcome but `sent`. */
   error?: string
 }
 
@@ -165,7 +166,7 @@ async function inviteAdvisedFarmer(
     if (isInactiveRecipientError(err)) {
       return {
         lookup_reference,
-        outcome: "failed",
+        outcome: "undeliverable",
         error:
           "Het e-mailadres van deze boer kan geen e-mail ontvangen. Vraag de helpdesk om het adres te controleren.",
       }
@@ -235,6 +236,7 @@ export function captureAdvisorRequests(principal_id: string, results: AdvisorInv
     requested: results.length,
     sent: count("sent"),
     refused: count("refused"),
+    undeliverable: count("undeliverable"),
     failed: count("failed"),
   })
 }

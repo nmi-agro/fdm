@@ -176,6 +176,16 @@ function LookupResultInner({ calendar, email, result: resultPromise }: LookupRes
           Gebruikte u in NMI Portal een ander e-mailadres van uzelf? Log dan met dat adres in. U
           kunt uw bedrijf ook zelf aanmaken.
         </span>
+        <span className="block">
+          Was u in NMI Portal adviseur van boeren?{" "}
+          <NavLink
+            to="/user/settings/portal-advice"
+            className="hover:text-primary underline underline-offset-4"
+          >
+            Nodig ze uit om over te stappen
+          </NavLink>
+          .
+        </span>
       </LookupState>
     )
   }

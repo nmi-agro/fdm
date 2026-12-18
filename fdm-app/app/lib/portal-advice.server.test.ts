@@ -219,7 +219,7 @@ describe("inviteAdvisedFarmers", () => {
     expect(handleActionError).toHaveBeenCalledTimes(1)
   })
 
-  it("fails with a helpdesk hint when the address can't receive email", async () => {
+  it("is undeliverable, with a helpdesk hint, when the address can't receive email", async () => {
     vi.mocked(service.requestFarmerInvitationOfUser).mockResolvedValue({
       result: "success",
       looked_up_at: "2026-12-18T10:00:00.000Z",
@@ -230,7 +230,7 @@ describe("inviteAdvisedFarmers", () => {
 
     const [result] = await inviteAdvisedFarmers(fdm, principal_id, "Anna", ["ref-1"])
 
-    expect(result.outcome).toBe("failed")
+    expect(result.outcome).toBe("undeliverable")
     expect(result.error).toContain("helpdesk")
     expect(handleActionError).not.toHaveBeenCalled()
   })
@@ -273,6 +273,7 @@ describe("captureAdvisorRequests", () => {
       requested: 4,
       sent: 2,
       refused: 1,
+      undeliverable: 0,
       failed: 1,
     })
   })
