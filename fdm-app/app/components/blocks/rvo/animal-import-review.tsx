@@ -12,7 +12,14 @@ import { cn } from "cn"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
 import { AlertTriangle, ArrowRight, FlaskConical, Info, Loader2 } from "lucide-react"
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { Form, NavLink, useNavigation } from "react-router"
 import type {
   AnimalImportActionResult,
@@ -56,6 +63,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select"
+import { Switch } from "~/components/ui/switch"
 import {
   Table,
   TableBody,
@@ -608,6 +616,66 @@ export function AnimalImportReviewView({
     )
   }, [review.items, review.categories, labels.species])
 
+  // A first import over counted animals: no animal of the farm has a life number yet. The page
+  // then shows what happens per category, with the animals one by one on request.
+  const isFirstImport = useMemo(
+    () => review.items.every((item) => !item.local?.l_id_eartag),
+    [review.items],
+  )
+  const [showDetails, setShowDetails] = useState(false)
+
+  // Per category: the animals at I&R, and what the choices do with them
+  const categoryRows = useMemo(() => {
+    if (!isFirstImport) return []
+    const byCategory = new Map<string, CategoryRow>()
+    for (const item of review.items) {
+      const l_id_category = item.remote?.suggestedCategory ?? item.local?.l_id_category ?? null
+      const specie = item.remote?.l_specie ?? item.local?.l_specie ?? ""
+      const key = l_id_category ?? `specie:${specie}`
+      const row = byCategory.get(key) ?? {
+        key,
+        l_id_category,
+        label:
+          review.categories.find((c) => c.l_id_category === l_id_category)?.l_category ??
+          labels.species[specie] ??
+          specie,
+        atRvo: 0,
+        departed: 0,
+        linked: 0,
+        added: 0,
+        removed: 0,
+        newItems: [],
+      }
+      if (item.remote) {
+        row.atRvo++
+        if (item.remote.l_leaving_date) row.departed++
+      }
+      if (item.status === "NEW_REMOTE") row.newItems.push(item)
+      const action = choices[item.item_id]?.action
+      if (action === "UPDATE_FROM_REMOTE") row.linked++
+      else if (action === "ADD_REMOTE") row.added++
+      else if (action === "REMOVE_LOCAL") row.removed++
+      byCategory.set(key, row)
+    }
+    return [...byCategory.values()].sort((a, b) =>
+      compareByAnimalCategory(
+        { l_id_category: a.l_id_category, name: a.label },
+        { l_id_category: b.l_id_category, name: b.label },
+      ),
+    )
+  }, [isFirstImport, review.items, review.categories, labels.species, choices])
+
+  const setGroupTarget = (items: RvoAnimalReviewItem[], values: AnimalImportChoiceValues) =>
+    setChoices((current) => {
+      const next = { ...current }
+      for (const item of items) {
+        if (next[item.item_id]?.action === "ADD_REMOTE") {
+          next[item.item_id] = { action: "ADD_REMOTE", values }
+        }
+      }
+      return next
+    })
+
   const issuesByItem = useMemo(() => {
     const map = new Map<string, string>()
     if (saveResult?.success === false && saveResult.reason === "invalid") {
@@ -711,7 +779,57 @@ export function AnimalImportReviewView({
                 </p>
               )}
 
-              {groups.length > 0 && (
+              {isFirstImport && (
+                <section className="space-y-3" aria-labelledby="rvo-per-categorie">
+                  <div className="space-y-0.5">
+                    <h2 id="rvo-per-categorie" className="text-lg font-semibold">
+                      Per diercategorie
+                    </h2>
+                    <p className="text-muted-foreground text-sm text-pretty">
+                      Je getelde dieren krijgen het levensnummer van een dier bij RVO. Kies per
+                      categorie in welk koppel de nieuwe dieren komen.
+                    </p>
+                  </div>
+                  <div className="divide-y rounded-lg border">
+                    {categoryRows.map((row) => {
+                      const count =
+                        row.atRvo === 1 ? "1 dier bij RVO" : `${row.atRvo} dieren bij RVO`
+                      const details = <CategoryEffects row={row} calendar={calendar} />
+                      return row.newItems.length > 0 ? (
+                        <GroupTarget
+                          key={row.key}
+                          label={row.label}
+                          count={count}
+                          details={details}
+                          items={row.newItems}
+                          choices={choices}
+                          herds={review.herds}
+                          categories={review.categories}
+                          onChange={(values) => setGroupTarget(row.newItems, values)}
+                        />
+                      ) : (
+                        <div key={row.key} className="space-y-1 p-3">
+                          <p className="text-sm">
+                            <span className="font-medium">{row.label}</span>
+                            <span className="text-muted-foreground"> · {count}</span>
+                          </p>
+                          {details}
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      id="rvo-details"
+                      checked={showDetails}
+                      onCheckedChange={setShowDetails}
+                    />
+                    <Label htmlFor="rvo-details">Details per dier</Label>
+                  </div>
+                </section>
+              )}
+
+              {!isFirstImport && groups.length > 0 && (
                 <section className="space-y-3" aria-labelledby="rvo-nieuwe-koppels">
                   <div className="space-y-0.5">
                     <h2 id="rvo-nieuwe-koppels" className="text-lg font-semibold">
@@ -731,96 +849,133 @@ export function AnimalImportReviewView({
                         choices={choices}
                         herds={review.herds}
                         categories={review.categories}
-                        onChange={(values) =>
-                          setChoices((current) => {
-                            const next = { ...current }
-                            for (const item of group.items) {
-                              if (next[item.item_id]?.action === "ADD_REMOTE") {
-                                next[item.item_id] = { action: "ADD_REMOTE", values }
-                              }
-                            }
-                            return next
-                          })
-                        }
+                        onChange={(values) => setGroupTarget(group.items, values)}
                       />
                     ))}
                   </div>
                 </section>
               )}
 
-              <section className="space-y-3" aria-labelledby="rvo-dieren">
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <h2 id="rvo-dieren" className="text-lg font-semibold">
-                    Dieren
-                  </h2>
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor="rvo-filter" className="text-muted-foreground text-sm">
-                      Toon
-                    </Label>
-                    <Select
-                      value={filter}
-                      items={filterOptions}
-                      onValueChange={(value) => {
-                        if (value !== null) setFilter(value as Filter)
-                      }}
-                    >
-                      <SelectTrigger id="rvo-filter" className="w-60">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {filterOptions.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+              {(!isFirstImport || showDetails) && (
+                <section className="space-y-3" aria-labelledby="rvo-dieren">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <h2 id="rvo-dieren" className="text-lg font-semibold">
+                      Dieren
+                    </h2>
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor="rvo-filter" className="text-muted-foreground text-sm">
+                        Toon
+                      </Label>
+                      <Select
+                        value={filter}
+                        items={filterOptions}
+                        onValueChange={(value) => {
+                          if (value !== null) setFilter(value as Filter)
+                        }}
+                      >
+                        <SelectTrigger id="rvo-filter" className="w-60">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {filterOptions.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
-                </div>
 
-                <div className="rounded-lg border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Dier</TableHead>
-                        <TableHead>Op het bedrijf</TableHead>
-                        <TableHead>Bij RVO</TableHead>
-                        <TableHead className="w-72">Keuze</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {visibleItems.length === 0 ? (
+                  <div className="rounded-lg border">
+                    <Table>
+                      <TableHeader>
                         <TableRow>
-                          <TableCell colSpan={4} className="text-muted-foreground py-8 text-center">
-                            Geen dieren om te beoordelen: alle dieren zijn gelijk aan RVO.
-                          </TableCell>
+                          <TableHead>Dier</TableHead>
+                          <TableHead>Op het bedrijf</TableHead>
+                          <TableHead>Bij RVO</TableHead>
+                          <TableHead className="w-72">Keuze</TableHead>
                         </TableRow>
-                      ) : (
-                        visibleItems.map((item) => (
-                          <AnimalRow
-                            key={item.item_id}
-                            item={item}
-                            labels={labels}
-                            allowed={review.allowedActions[item.item_id] ?? []}
-                            choice={choices[item.item_id]}
-                            onChange={(choice) => setChoice(item.item_id, choice)}
-                            herds={review.herds}
-                            categories={review.categories}
-                            herdNames={herdNames}
-                            linkCandidates={linkCandidates}
-                            issue={issuesByItem.get(item.item_id)}
-                          />
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </section>
+                      </TableHeader>
+                      <TableBody>
+                        {visibleItems.length === 0 ? (
+                          <TableRow>
+                            <TableCell
+                              colSpan={4}
+                              className="text-muted-foreground py-8 text-center"
+                            >
+                              Geen dieren om te beoordelen: alle dieren zijn gelijk aan RVO.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          visibleItems.map((item) => (
+                            <AnimalRow
+                              key={item.item_id}
+                              item={item}
+                              labels={labels}
+                              allowed={review.allowedActions[item.item_id] ?? []}
+                              choice={choices[item.item_id]}
+                              onChange={(choice) => setChoice(item.item_id, choice)}
+                              herds={review.herds}
+                              categories={review.categories}
+                              herdNames={herdNames}
+                              linkCandidates={linkCandidates}
+                              issue={issuesByItem.get(item.item_id)}
+                            />
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </section>
+              )}
             </>
           )}
         </div>
       </FarmContent>
     </>
+  )
+}
+
+/** One category in the summary of a first import. */
+interface CategoryRow {
+  key: string
+  l_id_category: string | null
+  label: string
+  /** Animals at I&R in this category. */
+  atRvo: number
+  /** Of those, the animals that left the farm in the year. */
+  departed: number
+  /** Counted animals that get the life number of an animal at I&R. */
+  linked: number
+  added: number
+  /** Counted animals that are removed. */
+  removed: number
+  /** The new animals, to choose their herd at once. */
+  newItems: RvoAnimalReviewItem[]
+}
+
+const animals = (n: number, one: string, more: string) => (n === 1 ? `1 ${one}` : `${n} ${more}`)
+
+/** What the chosen actions do with the animals of one category. */
+function CategoryEffects({ row, calendar }: { row: CategoryRow; calendar: string }) {
+  const effects = [
+    row.linked > 0 &&
+      `${animals(row.linked, "geteld dier krijgt", "getelde dieren krijgen")} een levensnummer`,
+    row.added > 0 && `${animals(row.added, "nieuw dier", "nieuwe dieren")}`,
+    row.removed > 0 &&
+      `${animals(row.removed, "geteld dier", "getelde dieren")} verwijderen (niet bij RVO)`,
+    row.departed > 0 && `${animals(row.departed, "dier", "dieren")} afgevoerd in ${calendar}`,
+  ].filter((effect): effect is string => typeof effect === "string")
+  if (effects.length === 0) {
+    return <p className="text-muted-foreground text-sm">Geen wijzigingen</p>
+  }
+  return (
+    <ul className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5 text-sm">
+      {effects.map((effect) => (
+        <li key={effect}>{effect}</li>
+      ))}
+    </ul>
   )
 }
 
@@ -976,6 +1131,8 @@ function GroupTarget({
   herds,
   categories,
   onChange,
+  count,
+  details,
 }: {
   label: string
   items: RvoAnimalReviewItem[]
@@ -983,6 +1140,10 @@ function GroupTarget({
   herds: AnimalImportHerdOption[]
   categories: AnimalImportCategoryOption[]
   onChange: (values: AnimalImportChoiceValues) => void
+  /** Replaces the count of animals next to the label. */
+  count?: string
+  /** What happens to the group, under the label. */
+  details?: ReactNode
 }) {
   const first = items[0].remote as RvoImportAnimal
   // Only targets that fit every animal of the group
@@ -1003,13 +1164,16 @@ function GroupTarget({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 p-3">
-      <Label htmlFor={id} className="font-normal">
-        <span className="font-medium">{label}</span>
-        <span className="text-muted-foreground">
-          {" "}
-          · {items.length === 1 ? "1 dier" : `${items.length} dieren`}
-        </span>
-      </Label>
+      <div className="space-y-1">
+        <Label htmlFor={id} className="font-normal">
+          <span className="font-medium">{label}</span>
+          <span className="text-muted-foreground">
+            {" "}
+            · {count ?? (items.length === 1 ? "1 dier" : `${items.length} dieren`)}
+          </span>
+        </Label>
+        {details}
+      </div>
       <Select
         value={current || null}
         items={options}

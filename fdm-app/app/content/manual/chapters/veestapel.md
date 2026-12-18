@@ -94,11 +94,13 @@ De diercategorie van de koppel bepaalt welk geslacht een dier mag hebben. Een di
 
 Je runderen, schapen, geiten en paarden staan in de identificatie en registratie (I&R) van RVO. Met **Ophalen bij RVO** op het Melkvee-overzicht of op de pagina Vee haal je ze op voor het gekozen jaar. Deze functie wordt stap voor stap beschikbaar; zie je de knop niet, dan staat ze nog niet voor je aan.
 
-Je logt in bij RVO met eHerkenning, net als bij het [ophalen van percelen](/manual/bedrijf-aanmaken#rvo): met **Verbinden met RVO** ga je naar de inlogpagina van RVO en kom je daarna terug. RVO zoekt de UBN's bij het KvK-nummer van je bedrijf. Per dier vraagt {{appName}} op wanneer het op je bedrijf kwam en wegging, en waarom. Bij een paar honderd dieren duurt dat ongeveer een halve minuut. Er verandert niets tot je de wijzigingen opslaat.
+Je logt in bij RVO met eHerkenning, net als bij het [ophalen van percelen](/manual/bedrijf-aanmaken#rvo): met **Verbinden met RVO** ga je naar de inlogpagina van RVO en kom je daarna terug. RVO zoekt de UBN's bij het KvK-nummer van je bedrijf. Per dier vraagt {{appName}} op wanneer het op je bedrijf kwam en wegging, en waarom. Een balk laat zien hoeveel dieren al zijn opgevraagd; bij een paar honderd dieren duurt dat ongeveer een halve minuut. Er verandert niets tot je de wijzigingen opslaat.
 
 Voert RVO onderhoud uit aan de I&R, dan zie je dat bovenaan de kaart, met de tijden van het onderhoud. Tijdens het onderhoud kun je geen dieren ophalen; probeer het daarna opnieuw. Dieren die je al hebt opgehaald, kun je wel opslaan. Gepland onderhoud zie je al van tevoren.
 
-Daarna zie je per dier hoe het op je bedrijf staat en hoe het bij RVO staat:
+Haal je voor het eerst dieren op en heeft nog geen dier op je bedrijf een levensnummer, bijvoorbeeld omdat je koppels met een aantal dieren hebt aangemaakt, dan zie je eerst een samenvatting **Per diercategorie**: hoeveel dieren er bij RVO staan, hoeveel getelde dieren een levensnummer krijgen, hoeveel dieren nieuw zijn en hoeveel er in dat jaar zijn afgevoerd. Per categorie kies je in welke koppel de nieuwe dieren komen. Wil je de dieren een voor een zien, zet dan **Details per dier** aan.
+
+Anders, of met **Details per dier**, zie je per dier hoe het op je bedrijf staat en hoe het bij RVO staat:
 
 - _Nieuw_: het dier staat bij RVO, maar nog niet op je bedrijf. Bij **Koppels voor nieuwe dieren** kies je per groep in welke koppel de nieuwe dieren komen: een bestaande koppel, of een nieuwe koppel van de voorgestelde diercategorie. Per dier pas je dat in de lijst nog aan.
 - _Geteld dier_: heb je een koppel met een aantal dieren aangemaakt, dan hebben die dieren nog geen levensnummer. {{appName}} koppelt elk dier van RVO aan zo'n geteld dier van dezelfde diersoort, in een koppel die bij het geslacht past. Met **Koppelen en bijwerken** krijgt het getelde dier het levensnummer en de gegevens van RVO, en houdt het zijn koppel en beweiding.
