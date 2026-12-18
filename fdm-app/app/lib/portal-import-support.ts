@@ -4,13 +4,16 @@ import type { AppLookupResult } from "~/lib/portal-import.server"
  * Why an advisor asks for help with a farmer on the advice page:
  * - `no_address`: no email address is known that finds the farmer's farm.
  * - `wrong_address`: the farmer didn't get the invitation, or it could not be delivered.
+ * - `invite_limit`: the farm was invited the maximum number of times; only the helpdesk can allow
+ *   another invitation.
  */
-export type PortalAdviceSupportReason = "no_address" | "wrong_address"
+export type PortalAdviceSupportReason = "no_address" | "wrong_address" | "invite_limit"
 
 /**
  * Builds the pre-filled support message for an advisor who can't reach an advised farmer. It
- * names the farmer and the farm as the advisor saw them, and asks for the correct address, which
- * the advisor types in the ticket. It contains no email address and no legacy identifier.
+ * names the farmer and the farm as the advisor saw them. For an address problem it asks for the
+ * correct address, which the advisor types in the ticket; for the invitation limit it asks to
+ * allow another invitation. It contains no email address and no legacy identifier.
  *
  * @param reason - Why the advisor asks for help.
  * @param farmerName - Name of the farmer, `null` when unknown.
@@ -23,6 +26,14 @@ export function buildPortalAdviceSupportMessage(
 ): string {
   const who = [farmerName, farmName ? `bedrijf ${farmName}` : null].filter(Boolean).join(", ")
   const subject = who ? `de boer ${who}` : "een boer"
+  if (reason === "invite_limit") {
+    return [
+      `Ik was in NMI Portal adviseur van ${subject}. Ik wil deze boer uitnodigen om over te stappen, maar de boer is al 3 keer uitgenodigd en ik kan geen uitnodiging meer sturen.`,
+      "",
+      "Kunt u nog een uitnodiging toestaan?",
+      "",
+    ].join("\n")
+  }
   const problem =
     reason === "no_address"
       ? "maar er is geen e-mailadres bekend waarmee de boer het bedrijf kan vinden."

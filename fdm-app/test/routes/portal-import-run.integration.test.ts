@@ -37,6 +37,7 @@ const portal = vi.hoisted(() => ({
   claimLegacyFarmOfUser: vi.fn(),
   lookupAdvisedFarmersOfUser: vi.fn(),
   requestFarmerInvitationOfUser: vi.fn(),
+  releaseFarmerInvitationOfUser: vi.fn(),
 }))
 
 /** The lookup result of a user with a legacy farm that was not imported yet. */
@@ -223,6 +224,7 @@ beforeEach(() => {
   portal.claimLegacyFarmOfUser.mockResolvedValue({ claim: {}, created: true })
   portal.lookupAdvisedFarmersOfUser.mockReset()
   portal.requestFarmerInvitationOfUser.mockReset()
+  portal.releaseFarmerInvitationOfUser.mockReset()
   posthog.capture.mockReset()
   signInAs(user.user)
 })
@@ -635,6 +637,9 @@ describe("NMI Portal advice page", () => {
       b_name_farm: "Proefbedrijf Advies",
       status: "not_invited",
       invited_at: null,
+      can_invite: true,
+      invite_limit: null,
+      next_invite_at: null,
       lookup_reference: "ref-1",
       looked_up_at: new Date().toISOString(),
       ...overrides,
@@ -644,6 +649,7 @@ describe("NMI Portal advice page", () => {
   /** A request recorded by the service, with the synthetic address to send to. */
   const recorded = {
     result: "success",
+    request_id: "request-1",
     looked_up_at: new Date().toISOString(),
     email: "boer@example.com",
     b_name_farm: "Proefbedrijf Advies",
@@ -685,6 +691,9 @@ describe("NMI Portal advice page", () => {
         name: "Kees Testboer",
         status: "invited",
         invited_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+        can_invite: false,
+        invite_limit: "farm_week",
+        next_invite_at: new Date(Date.now() + 6 * 24 * 60 * 60 * 1000).toISOString(),
         lookup_reference: "ref-3",
       }),
     ])
@@ -705,9 +714,9 @@ describe("NMI Portal advice page", () => {
     expect(lookup.farmers.map((farmer) => [farmer.name, farmer.blocked])).toEqual([
       ["Jan Testboer", null],
       ["Piet Testboer", "imported"],
-      ["Kees Testboer", "recently_invited"],
+      ["Kees Testboer", "limited"],
     ])
-    // The 7-day guard drops the reference, so the farmer can't be invited from the page.
+    // A farmer under an invitation limit keeps no reference, so they can't be invited from the page.
     expect(lookup.farmers[2].lookup_reference).toBeNull()
     expect(JSON.stringify(lookup)).not.toContain("@")
     expect(portal.lookupAdvisedFarmersOfUser).toHaveBeenCalledWith(

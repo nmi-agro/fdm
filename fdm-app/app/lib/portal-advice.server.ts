@@ -16,9 +16,6 @@ import {
   TIMEOUT_MS,
 } from "./portal-import.server"
 
-/** How long after an invitation the same farmer can be invited again. */
-export const REINVITE_AFTER_MS = 7 * 24 * 60 * 60 * 1000
-
 /** How many invitations are requested and sent at the same time. */
 const BATCH_SIZE = 5
 
@@ -38,11 +35,13 @@ export interface AdvisedFarmerRow {
    * Why the farmer can't be invited now, or `null` when they can:
    * - `imported`: the farm is already in the app.
    * - `no_address`: no email address is known that finds the farm; the helpdesk can help.
-   * - `recently_invited`: invited less than {@link REINVITE_AFTER_MS} ago, until `reinvite_from`.
+   * - `limited`: an invitation limit of the service applies, see `invite_limit`.
    */
-  blocked: "imported" | "no_address" | "recently_invited" | null
-  /** From when the farmer can be invited again, ISO 8601, for `recently_invited`. */
-  reinvite_from: string | null
+  blocked: "imported" | "no_address" | "limited" | null
+  /** The invitation limit that applies, for `limited`. */
+  invite_limit: service.AdvisorRequestLimit | null
+  /** From when the farmer can be invited again, ISO 8601; `null` for `farm_total`. */
+  next_invite_at: string | null
 }
 
 /**
@@ -57,18 +56,18 @@ export type AdvisedFarmersLookup =
   | { result: "not_enabled" }
   | { result: "error"; error: string }
 
-/** Turns a farmer of the service into a row of the advice page, with the 7-day guard applied. */
-export function toAdvisedFarmerRow(farmer: service.AdvisedFarmer, now: number): AdvisedFarmerRow {
-  const invitedAt = farmer.invited_at ? Date.parse(farmer.invited_at) : null
-  const reinviteFrom = invitedAt !== null ? invitedAt + REINVITE_AFTER_MS : null
-
+/**
+ * Turns a farmer of the service into a row of the advice page. The service decides whether the
+ * farmer can be invited now; the row keeps the reference only when they can.
+ */
+export function toAdvisedFarmerRow(farmer: service.AdvisedFarmer): AdvisedFarmerRow {
   let blocked: AdvisedFarmerRow["blocked"] = null
   if (farmer.status === "imported") {
     blocked = "imported"
   } else if (farmer.lookup_reference === null) {
     blocked = "no_address"
-  } else if (reinviteFrom !== null && reinviteFrom > now) {
-    blocked = "recently_invited"
+  } else if (!farmer.can_invite) {
+    blocked = "limited"
   }
 
   return {
@@ -78,17 +77,14 @@ export function toAdvisedFarmerRow(farmer: service.AdvisedFarmer, now: number): 
     invited_at: farmer.invited_at,
     lookup_reference: blocked === null ? farmer.lookup_reference : null,
     blocked,
-    reinvite_from:
-      blocked === "recently_invited" && reinviteFrom !== null
-        ? new Date(reinviteFrom).toISOString()
-        : null,
+    invite_limit: blocked === "limited" ? farmer.invite_limit : null,
+    next_invite_at: blocked === "limited" ? farmer.next_invite_at : null,
   }
 }
 
 /**
- * Looks up the farmers whom the user advised in NMI Portal, for the advice page. A farmer who was
- * invited less than 7 days ago can't be invited again yet; this guard lives in the app only, so
- * it holds for this page and not for other clients of the service.
+ * Looks up the farmers whom the user advised in NMI Portal, for the advice page, with whether the
+ * invitation limits of the service allow inviting each one now.
  *
  * @param fdm - The FDM instance.
  * @param principal_id - ID of the signed-in user.
@@ -104,8 +100,7 @@ export async function lookupAdvisedFarmersOfUser(
     const farmers = await service.lookupAdvisedFarmersOfUser(fdm, principal_id, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-    const now = Date.now()
-    return { result: "found", farmers: farmers.map((farmer) => toAdvisedFarmerRow(farmer, now)) }
+    return { result: "found", farmers: farmers.map(toAdvisedFarmerRow) }
   } catch (err) {
     handleLoaderError(err)
     return { result: "error", error: getErrorMessage(err) }
@@ -115,20 +110,49 @@ export async function lookupAdvisedFarmersOfUser(
 /**
  * What happened to the invitation of one farmer:
  * - `sent`: recorded at the service and emailed.
- * - `refused`: not recorded, because the list expired or the farm was imported in the meantime.
- * - `undeliverable`: recorded, but the address can't receive email; the helpdesk can correct it.
- * - `failed`: not recorded because the service failed, or recorded but the email could not be
- *   sent for another reason. Trying again may work.
+ * - `refused`: not recorded, because the list expired, the farm was imported in the meantime, or
+ *   an invitation limit applies (`invite_limit`).
+ * - `undeliverable`: the address can't receive email; the helpdesk can correct it.
+ * - `failed`: the service failed, or the email could not be sent for another reason. Trying again
+ *   may work.
+ *
+ * An invitation whose email was not sent is released at the service, so it doesn't count toward
+ * the invitation limits.
  */
 export interface AdvisorInvitationResult {
   lookup_reference: string
   outcome: "sent" | "refused" | "undeliverable" | "failed"
   /** Dutch message for every outcome but `sent`. */
   error?: string
+  /** The invitation limit that refused the invitation, if one did. */
+  invite_limit?: service.AdvisorRequestLimit
+  /** From when the farmer can be invited again, ISO 8601, for a refusal by a limit. */
+  next_invite_at?: string | null
 }
 
 /** Codes of the service for which an invitation is refused rather than failed. */
-const REFUSED_CODES = new Set(["lookup_reference_expired", "farmer_already_imported"])
+const REFUSED_CODES = new Set([
+  "lookup_reference_expired",
+  "farmer_already_imported",
+  "advisor_request_limited",
+])
+
+/** The fields of an `advisor_request_limited` error of the service. */
+type LimitedError = Pick<service.AdvisorRequestLimitedError, "limit" | "retry_at">
+
+/**
+ * Releases an invitation whose email was not sent, so it doesn't count toward the limits. A
+ * failure is reported, but doesn't change the outcome of the invitation.
+ */
+async function releaseInvitation(fdm: FdmType, principal_id: string, request_id: string) {
+  try {
+    await service.releaseFarmerInvitationOfUser(fdm, principal_id, request_id, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+  } catch (err) {
+    if (getErrorCode(err) !== "advisor_request_not_releasable") void handleActionError(err)
+  }
+}
 
 async function inviteAdvisedFarmer(
   fdm: FdmType,
@@ -144,12 +168,16 @@ async function inviteAdvisedFarmer(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch (err) {
-    const refused = REFUSED_CODES.has(getErrorCode(err))
+    const code = getErrorCode(err)
+    const refused = REFUSED_CODES.has(code)
     if (!refused) void handleActionError(err)
+    const limited = code === "advisor_request_limited" ? (err as LimitedError) : null
+    const limit = limited ? { invite_limit: limited.limit, next_invite_at: limited.retry_at } : {}
     return {
       lookup_reference,
       outcome: refused ? "refused" : "failed",
       error: getErrorMessage(err),
+      ...limit,
     }
   }
 
@@ -163,6 +191,7 @@ async function inviteAdvisedFarmer(
     await sendEmail(email)
     return { lookup_reference, outcome: "sent" }
   } catch (err) {
+    await releaseInvitation(fdm, principal_id, request.request_id)
     if (isInactiveRecipientError(err)) {
       return {
         lookup_reference,

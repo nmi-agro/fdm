@@ -61,7 +61,7 @@ const ActionSchema = z.discriminatedUnion("intent", [
   }),
   z.object({
     intent: z.literal("support"),
-    reason: z.enum(["no_address", "wrong_address"]),
+    reason: z.enum(["no_address", "wrong_address", "invite_limit"]),
     name: z.string().max(200),
     b_name_farm: z.string().max(200),
   }),

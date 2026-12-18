@@ -1,9 +1,10 @@
-import type { AdvisedFarmer } from "@nmi-agro/fdm-portal-import"
+import type { AdvisedFarmer, AdvisorRequestResult } from "@nmi-agro/fdm-portal-import"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@nmi-agro/fdm-portal-import", () => ({
   lookupAdvisedFarmersOfUser: vi.fn(),
   requestFarmerInvitationOfUser: vi.fn(),
+  releaseFarmerInvitationOfUser: vi.fn(),
 }))
 vi.mock("./email.server", () => ({
   isInactiveRecipientError: (e: any) => e?.code === 406,
@@ -32,14 +33,11 @@ const {
   captureAdvisorRequests,
   inviteAdvisedFarmers,
   lookupAdvisedFarmersOfUser,
-  REINVITE_AFTER_MS,
   toAdvisedFarmerRow,
 } = await import("./portal-advice.server")
 
 const fdm = {} as never
 const principal_id = "user-1"
-const now = Date.parse("2026-12-18T10:00:00.000Z")
-const day = 24 * 60 * 60 * 1000
 
 function farmer(overrides: Partial<AdvisedFarmer> = {}): AdvisedFarmer {
   return {
@@ -47,14 +45,28 @@ function farmer(overrides: Partial<AdvisedFarmer> = {}): AdvisedFarmer {
     b_name_farm: "Proefbedrijf Zonneveld",
     status: "not_invited",
     invited_at: null,
+    can_invite: true,
+    invite_limit: null,
+    next_invite_at: null,
     lookup_reference: "ref-1",
     looked_up_at: "2026-12-18T10:00:00.000Z",
     ...overrides,
   }
 }
 
-function serviceError(code: string) {
-  return Object.assign(new Error(code), { code })
+function requestResult(overrides: Partial<AdvisorRequestResult> = {}): AdvisorRequestResult {
+  return {
+    result: "success",
+    request_id: "request-1",
+    looked_up_at: "2026-12-18T10:00:00.000Z",
+    email: "farmer@example.com",
+    b_name_farm: null,
+    ...overrides,
+  }
+}
+
+function serviceError(code: string, fields: Record<string, unknown> = {}) {
+  return Object.assign(new Error(code), { code, ...fields })
 }
 
 beforeEach(() => {
@@ -69,44 +81,52 @@ beforeEach(() => {
 })
 
 describe("toAdvisedFarmerRow", () => {
-  it("can invite a farmer who was not invited", () => {
-    expect(toAdvisedFarmerRow(farmer(), now)).toMatchObject({
+  it("can invite a farmer whom the service allows to invite", () => {
+    expect(toAdvisedFarmerRow(farmer())).toMatchObject({
       blocked: null,
       lookup_reference: "ref-1",
-      reinvite_from: null,
+      invite_limit: null,
+      next_invite_at: null,
     })
+  })
+
+  it("can invite a farmer again when the service allows it", () => {
+    expect(
+      toAdvisedFarmerRow(farmer({ status: "invited", invited_at: "2026-12-01T09:00:00.000Z" })),
+    ).toMatchObject({ blocked: null, lookup_reference: "ref-1" })
   })
 
   it("blocks an imported farm and drops its reference", () => {
     expect(
-      toAdvisedFarmerRow(farmer({ status: "imported", lookup_reference: null }), now),
+      toAdvisedFarmerRow(farmer({ status: "imported", can_invite: false, lookup_reference: null })),
     ).toMatchObject({ blocked: "imported", lookup_reference: null })
   })
 
   it("blocks a farmer without a known address", () => {
-    expect(toAdvisedFarmerRow(farmer({ lookup_reference: null }), now)).toMatchObject({
-      blocked: "no_address",
-    })
-  })
-
-  it("blocks a farmer invited less than 7 days ago until 7 days have passed", () => {
-    const invited_at = new Date(now - 2 * day).toISOString()
-    expect(toAdvisedFarmerRow(farmer({ status: "invited", invited_at }), now)).toEqual(
-      expect.objectContaining({
-        blocked: "recently_invited",
-        lookup_reference: null,
-        reinvite_from: new Date(now - 2 * day + REINVITE_AFTER_MS).toISOString(),
-      }),
+    expect(toAdvisedFarmerRow(farmer({ can_invite: false, lookup_reference: null }))).toMatchObject(
+      { blocked: "no_address" },
     )
   })
 
-  it("can invite a farmer again 7 days after the last invitation", () => {
-    const invited_at = new Date(now - 7 * day).toISOString()
-    expect(toAdvisedFarmerRow(farmer({ status: "invited", invited_at }), now)).toMatchObject({
-      blocked: null,
-      lookup_reference: "ref-1",
-    })
-  })
+  it.each([
+    ["farm_week", "2026-12-22T09:00:00.000Z"],
+    ["farm_total", null],
+    ["advisor_day", "2026-12-19T08:00:00.000Z"],
+  ] as const)(
+    "blocks a farmer under the %s limit and drops the reference",
+    (invite_limit, next_invite_at) => {
+      expect(
+        toAdvisedFarmerRow(farmer({ can_invite: false, invite_limit, next_invite_at })),
+      ).toEqual(
+        expect.objectContaining({
+          blocked: "limited",
+          lookup_reference: null,
+          invite_limit,
+          next_invite_at,
+        }),
+      )
+    },
+  )
 })
 
 describe("lookupAdvisedFarmersOfUser", () => {
@@ -146,12 +166,7 @@ describe("inviteAdvisedFarmers", () => {
     const order: string[] = []
     vi.mocked(service.requestFarmerInvitationOfUser).mockImplementation(async () => {
       order.push("request")
-      return {
-        result: "success",
-        looked_up_at: "2026-12-18T10:00:00.000Z",
-        email: "farmer@example.com",
-        b_name_farm: "Proefbedrijf Zonneveld",
-      }
+      return requestResult({ b_name_farm: "Proefbedrijf Zonneveld" })
     })
     vi.mocked(email.sendEmail).mockImplementation(async () => {
       order.push("send")
@@ -173,16 +188,13 @@ describe("inviteAdvisedFarmers", () => {
       "Proefbedrijf Zonneveld",
       expect.stringMatching(/^\/farm\/create\/\d{4}\/import-from-portal$/),
     )
+    expect(service.releaseFarmerInvitationOfUser).not.toHaveBeenCalled()
     expect(JSON.stringify(results)).not.toContain("farmer@example.com")
+    expect(JSON.stringify(results)).not.toContain("request-1")
   })
 
   it("invites each reference once", async () => {
-    vi.mocked(service.requestFarmerInvitationOfUser).mockResolvedValue({
-      result: "success",
-      looked_up_at: "2026-12-18T10:00:00.000Z",
-      email: "farmer@example.com",
-      b_name_farm: null,
-    })
+    vi.mocked(service.requestFarmerInvitationOfUser).mockResolvedValue(requestResult())
 
     const results = await inviteAdvisedFarmers(fdm, principal_id, "Anna", ["ref-1", "ref-1"])
 
@@ -203,15 +215,31 @@ describe("inviteAdvisedFarmers", () => {
     },
   )
 
+  it("refuses with the limit and its retry time when an invitation limit applies", async () => {
+    vi.mocked(service.requestFarmerInvitationOfUser).mockRejectedValue(
+      serviceError("advisor_request_limited", {
+        limit: "advisor_day",
+        retry_at: "2026-12-19T08:00:00.000Z",
+      }),
+    )
+
+    expect(await inviteAdvisedFarmers(fdm, principal_id, "Anna", ["ref-1"])).toEqual([
+      {
+        lookup_reference: "ref-1",
+        outcome: "refused",
+        error: "message for advisor_request_limited",
+        invite_limit: "advisor_day",
+        next_invite_at: "2026-12-19T08:00:00.000Z",
+      },
+    ])
+    expect(email.sendEmail).not.toHaveBeenCalled()
+    expect(handleActionError).not.toHaveBeenCalled()
+  })
+
   it("fails and reports other errors of the service, and goes on with the next farmer", async () => {
     vi.mocked(service.requestFarmerInvitationOfUser)
       .mockRejectedValueOnce(serviceError("unknown_error"))
-      .mockResolvedValueOnce({
-        result: "success",
-        looked_up_at: "2026-12-18T10:00:00.000Z",
-        email: "farmer@example.com",
-        b_name_farm: null,
-      })
+      .mockResolvedValueOnce(requestResult())
 
     const results = await inviteAdvisedFarmers(fdm, principal_id, "Anna", ["ref-1", "ref-2"])
 
@@ -219,13 +247,8 @@ describe("inviteAdvisedFarmers", () => {
     expect(handleActionError).toHaveBeenCalledTimes(1)
   })
 
-  it("is undeliverable, with a helpdesk hint, when the address can't receive email", async () => {
-    vi.mocked(service.requestFarmerInvitationOfUser).mockResolvedValue({
-      result: "success",
-      looked_up_at: "2026-12-18T10:00:00.000Z",
-      email: "farmer@example.com",
-      b_name_farm: null,
-    })
+  it("is undeliverable, with a helpdesk hint, and releases the request when the address can't receive email", async () => {
+    vi.mocked(service.requestFarmerInvitationOfUser).mockResolvedValue(requestResult())
     vi.mocked(email.sendEmail).mockRejectedValue({ code: 406 })
 
     const [result] = await inviteAdvisedFarmers(fdm, principal_id, "Anna", ["ref-1"])
@@ -233,21 +256,53 @@ describe("inviteAdvisedFarmers", () => {
     expect(result.outcome).toBe("undeliverable")
     expect(result.error).toContain("helpdesk")
     expect(handleActionError).not.toHaveBeenCalled()
+    expect(service.releaseFarmerInvitationOfUser).toHaveBeenCalledWith(
+      fdm,
+      principal_id,
+      "request-1",
+      expect.anything(),
+    )
   })
 
-  it("fails when the email can't be sent", async () => {
-    vi.mocked(service.requestFarmerInvitationOfUser).mockResolvedValue({
-      result: "success",
-      looked_up_at: "2026-12-18T10:00:00.000Z",
-      email: "farmer@example.com",
-      b_name_farm: null,
-    })
+  it("fails and releases the request when the email can't be sent", async () => {
+    vi.mocked(service.requestFarmerInvitationOfUser).mockResolvedValue(requestResult())
     vi.mocked(email.sendEmail).mockRejectedValue(new Error("postmark down"))
 
     const [result] = await inviteAdvisedFarmers(fdm, principal_id, "Anna", ["ref-1"])
 
     expect(result).toMatchObject({ outcome: "failed" })
     expect(handleActionError).toHaveBeenCalled()
+    expect(service.releaseFarmerInvitationOfUser).toHaveBeenCalledWith(
+      fdm,
+      principal_id,
+      "request-1",
+      expect.anything(),
+    )
+  })
+
+  it("reports a failed release without changing the outcome", async () => {
+    const releaseError = serviceError("unknown_error")
+    vi.mocked(service.requestFarmerInvitationOfUser).mockResolvedValue(requestResult())
+    vi.mocked(email.sendEmail).mockRejectedValue({ code: 406 })
+    vi.mocked(service.releaseFarmerInvitationOfUser).mockRejectedValue(releaseError)
+
+    const [result] = await inviteAdvisedFarmers(fdm, principal_id, "Anna", ["ref-1"])
+
+    expect(result.outcome).toBe("undeliverable")
+    expect(handleActionError).toHaveBeenCalledWith(releaseError)
+  })
+
+  it("doesn't report a request that can no longer be released", async () => {
+    vi.mocked(service.requestFarmerInvitationOfUser).mockResolvedValue(requestResult())
+    vi.mocked(email.sendEmail).mockRejectedValue({ code: 406 })
+    vi.mocked(service.releaseFarmerInvitationOfUser).mockRejectedValue(
+      serviceError("advisor_request_not_releasable"),
+    )
+
+    const [result] = await inviteAdvisedFarmers(fdm, principal_id, "Anna", ["ref-1"])
+
+    expect(result.outcome).toBe("undeliverable")
+    expect(handleActionError).not.toHaveBeenCalled()
   })
 
   it("refuses all without calling the service when the flag is off", async () => {

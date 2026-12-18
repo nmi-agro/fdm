@@ -148,6 +148,91 @@ function formatDate(iso: string) {
   return format(new Date(iso), "d MMMM yyyy", { locale: nl })
 }
 
+/** Formats an ISO date as a Dutch date and time, such as `18 december 2026 om 14:30`. */
+function formatDateTime(iso: string) {
+  return format(new Date(iso), "d MMMM yyyy 'om' HH:mm", { locale: nl })
+}
+
+/** Whether the farmer reached the total number of invitations, which only the helpdesk can lift. */
+function reachedTotalLimit(farmer: AdvisedFarmerRow, result: AdvisorInvitationResult | undefined) {
+  return (result?.invite_limit ?? farmer.invite_limit) === "farm_total"
+}
+
+/**
+ * How many times a farm can be invited in total, by all advisors together. The migration service
+ * sets the invitation limits; keep this number, and the 7 days in the intro, in step with it.
+ */
+const INVITATIONS_PER_FARM = 3
+
+/**
+ * Why an invitation limit of NMI Portal stops inviting the farmer now, and from when it is
+ * possible again. The farm limits count the invitations of all advisors of the farm. The limit of
+ * the advisor (`advisor_day`) is shown once above the list, so the row only shows the farmer.
+ *
+ * @param invitedAt - When this user last invited the farmer, as far as known.
+ * @param otherAdvisorKnown - Whether an invitation without `invitedAt` is known to be by another
+ *   advisor: true for the lookup, false right after a refusal on this page.
+ */
+function LimitStatus({
+  limit,
+  nextInviteAt,
+  invitedAt,
+  otherAdvisorKnown,
+}: {
+  limit: AdvisedFarmerRow["invite_limit"]
+  nextInviteAt: string | null
+  invitedAt: string | null
+  otherAdvisorKnown: boolean
+}) {
+  const lines: string[] = []
+  if (invitedAt) lines.push(`Uitgenodigd op ${formatDate(invitedAt)}.`)
+  switch (limit) {
+    case "farm_week":
+      if (!invitedAt) {
+        lines.push(
+          otherAdvisorKnown
+            ? "Deze week uitgenodigd door een andere adviseur."
+            : "Deze week al uitgenodigd.",
+        )
+      }
+      if (nextInviteAt) lines.push(`Opnieuw uitnodigen vanaf ${formatDate(nextInviteAt)}.`)
+      break
+    case "farm_total":
+      lines.push(`${INVITATIONS_PER_FARM} keer uitgenodigd, ook door andere adviseurs.`)
+      lines.push("Alleen de helpdesk kan nog een uitnodiging toestaan.")
+      break
+    case "advisor_day":
+      if (!invitedAt) lines.push("Nog niet uitgenodigd.")
+      break
+    default:
+      lines.push("Nu niet uit te nodigen. Probeer het later opnieuw.")
+  }
+  return (
+    <span className="text-muted-foreground">
+      {lines.map((line, index) => (
+        <span key={index} className="block">
+          {line}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/**
+ * When the daily limit of this user applies, from when they can invite again; `undefined` when it
+ * doesn't. `null` when the service gave no time.
+ */
+function advisorDayLimitUntil(
+  farmers: AdvisedFarmerRow[],
+  results: Record<string, AdvisorInvitationResult>,
+): string | null | undefined {
+  for (const result of Object.values(results)) {
+    if (result.invite_limit === "advisor_day") return result.next_invite_at ?? null
+  }
+  const farmer = farmers.find((row) => row.invite_limit === "advisor_day")
+  return farmer ? farmer.next_invite_at : undefined
+}
+
 /** Status text with an icon, for an outcome of this page that colour alone must not carry. */
 function OutcomeStatus({ tone, children }: { tone: "sent" | "error"; children: ReactNode }) {
   const Icon = tone === "sent" ? Check : CircleAlert
@@ -179,6 +264,17 @@ function FarmerStatus({
       </OutcomeStatus>
     )
   }
+  if (result?.invite_limit) {
+    return (
+      <LimitStatus
+        key={`limit-${result.invite_limit}`}
+        limit={result.invite_limit}
+        nextInviteAt={result.next_invite_at ?? null}
+        invitedAt={farmer.invited_at}
+        otherAdvisorKnown={false}
+      />
+    )
+  }
   if (result) {
     return (
       <OutcomeStatus key={`error-${result.error ?? ""}`} tone="error">
@@ -191,18 +287,15 @@ function FarmerStatus({
       return <span className="text-muted-foreground">Al overgestapt</span>
     case "no_address":
       return <span className="text-muted-foreground">Geen e-mailadres bekend</span>
-    case "recently_invited":
+    case "limited":
       return (
-        <span className="text-muted-foreground">
-          {farmer.invited_at && (
-            <span className="block">{`Uitgenodigd op ${formatDate(farmer.invited_at)}`}</span>
-          )}
-          {farmer.reinvite_from && (
-            <span className="block">
-              {`Opnieuw uitnodigen vanaf ${formatDate(farmer.reinvite_from)}`}
-            </span>
-          )}
-        </span>
+        <LimitStatus
+          key="limited"
+          limit={farmer.invite_limit}
+          nextInviteAt={farmer.next_invite_at}
+          invitedAt={farmer.invited_at}
+          otherAdvisorKnown
+        />
       )
     case null:
       return farmer.invited_at ? (
@@ -229,10 +322,14 @@ function SupportButton({
   disabled,
 }: {
   farmer: AdvisedFarmerRow
-  reason: "no_address" | "wrong_address"
+  reason: "no_address" | "wrong_address" | "invite_limit"
   disabled: boolean
 }) {
-  const label = reason === "no_address" ? "Adres doorgeven" : "Adres klopt niet?"
+  const label = {
+    no_address: "Adres doorgeven",
+    wrong_address: "Adres klopt niet?",
+    invite_limit: "Extra uitnodiging vragen",
+  }[reason]
   return (
     <Form method="POST">
       <input type="hidden" name="reason" value={reason} />
@@ -294,12 +391,15 @@ function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
     farmer.lookup_reference ? results[farmer.lookup_reference] : undefined
 
   /**
-   * The reference to invite the farmer with now, or `null`: not when blocked, and not when invited
-   * on this page already. An undeliverable invitation was recorded, so it is not sent again here.
+   * The reference to invite the farmer with now, or `null`: not when blocked, not when invited on
+   * this page already, and not when a limit refused it. An undeliverable address waits for the
+   * helpdesk, so it is not tried again here.
    */
   const inviteReference = (farmer: AdvisedFarmerRow) => {
-    const outcome = resultOf(farmer)?.outcome
-    return outcome === "sent" || outcome === "undeliverable" ? null : farmer.lookup_reference
+    const result = resultOf(farmer)
+    return result?.outcome === "sent" || result?.outcome === "undeliverable" || result?.invite_limit
+      ? null
+      : farmer.lookup_reference
   }
 
   const invitable = farmers.flatMap((farmer) => inviteReference(farmer) ?? [])
@@ -327,6 +427,7 @@ function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
   const lastResults = fetcher.data?.results ?? []
   const sentCount = lastResults.filter((result) => result.outcome === "sent").length
   const notSentCount = lastResults.length - sentCount
+  const dailyLimitUntil = advisorDayLimitUntil(farmers, results)
 
   return (
     <section aria-labelledby="advised-farmers-heading" className="space-y-3">
@@ -335,8 +436,7 @@ function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
           Boeren uit NMI Portal
         </h3>
         <p className="text-muted-foreground text-sm">
-          De boer krijgt een e-mail met je naam, op het adres dat in NMI Portal bekend is. Na 7
-          dagen kun je een boer opnieuw uitnodigen.
+          {`De boer krijgt een e-mail met je naam, op het adres dat in NMI Portal bekend is. Een boer kan één keer per 7 dagen en hooguit ${INVITATIONS_PER_FARM} keer worden uitgenodigd; uitnodigingen van andere adviseurs tellen mee.`}
         </p>
       </div>
 
@@ -374,7 +474,9 @@ function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
               className="text-muted-foreground text-sm"
             >
               {invitable.length === 0
-                ? "Je kunt nu geen van deze boeren uitnodigen."
+                ? dailyLimitUntil !== undefined
+                  ? `Je hebt in de afgelopen 24 uur het maximum aantal uitnodigingen verstuurd.${dailyLimitUntil ? ` Opnieuw uitnodigen vanaf ${formatDateTime(dailyLimitUntil)}.` : ""}`
+                  : "Je kunt nu geen van deze boeren uitnodigen."
                 : `${invitable.length} van ${farmers.length} ${farmers.length === 1 ? "boer" : "boeren"} kun je nu uitnodigen`}
             </span>
           </div>
@@ -432,6 +534,12 @@ function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
                 <div className={cn("sm:flex sm:w-44 sm:shrink-0 sm:justify-end", UNDER_NAME)}>
                   {farmer.blocked === "no_address" ? (
                     <SupportButton farmer={farmer} reason="no_address" disabled={supportPending} />
+                  ) : reachedTotalLimit(farmer, result) ? (
+                    <SupportButton
+                      farmer={farmer}
+                      reason="invite_limit"
+                      disabled={supportPending}
+                    />
                   ) : result?.outcome === "undeliverable" ? (
                     <SupportButton
                       farmer={farmer}

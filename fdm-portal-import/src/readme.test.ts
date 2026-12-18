@@ -194,7 +194,7 @@ describe("examples in README.md", () => {
   const farmers = await lookupAdvisedFarmersOfUser(fdm, principal_id)
 
   for (const farmer of farmers) {
-    if (farmer.lookup_reference === null) continue
+    if (!farmer.can_invite || farmer.lookup_reference === null) continue
 
     const request = await requestFarmerInvitationOfUser(fdm, principal_id, farmer.lookup_reference)
 
@@ -209,6 +209,9 @@ describe("examples in README.md", () => {
       b_name_farm: "Farm",
       status: lookup_reference ? "not_invited" : "imported",
       invited_at: null,
+      can_invite: lookup_reference !== null,
+      invite_limit: null,
+      next_invite_at: null,
       lookup_reference,
       looked_up_at: "2026-12-18T10:00:00.000Z",
     })
@@ -227,6 +230,7 @@ describe("examples in README.md", () => {
           Response.json(
             {
               result: "success",
+              request_id: "request-1",
               looked_up_at: "2026-12-18T10:00:00.000Z",
               email: "farmer@example.com",
               b_name_farm: "Farm",

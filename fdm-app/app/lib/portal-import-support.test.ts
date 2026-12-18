@@ -81,6 +81,13 @@ describe("buildPortalAdviceSupportMessage", () => {
     expect(message).toContain("komt niet aan")
   })
 
+  it("asks to allow another invitation after the invitation limit, without asking for an address", () => {
+    const message = buildPortalAdviceSupportMessage("invite_limit", "Jan Testboer", null)
+    expect(message).toContain("al 3 keer uitgenodigd")
+    expect(message).toContain("Kunt u nog een uitnodiging toestaan?")
+    expect(message).not.toContain("e-mailadres")
+  })
+
   it("still reads without names", () => {
     expect(buildPortalAdviceSupportMessage("no_address", null, null)).toContain(
       "adviseur van een boer.",
