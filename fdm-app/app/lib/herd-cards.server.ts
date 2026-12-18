@@ -76,6 +76,11 @@ export interface HerdCardData {
   /** Number of animals in the herd now. */
   count: number
   /**
+   * Of those, the animals with a life number. A herd with such animals is kept per animal, so its
+   * card offers no quick count of −/+.
+   */
+  identified: number
+  /**
    * Livestock units (GVE) of the herd, unrounded: averaged over the calendar year (up to today
    * this year), or of today for a future year, see `lsuBasis`.
    */
@@ -141,6 +146,7 @@ export async function getHerdCards(
       grazings.filter((g) => g.l_id_herd === h.l_id_herd),
       todayKey,
     )
+    const members = animals.filter((a) => a.l_id_herd === h.l_id_herd)
     return {
       l_id_herd: h.l_id_herd,
       l_herd_name: h.l_herd_name ?? "Koppel",
@@ -148,13 +154,14 @@ export async function getHerdCards(
       l_category: h.l_category ?? null,
       l_specie: h.l_specie ?? null,
       count: censusMap.get(h.l_id_herd) ?? 0,
+      identified: members.filter((a) => a.l_id_eartag).length,
       lsu: lsuByHerd[h.l_id_herd] ?? 0,
       lsuBasis,
       lsuToday: lsuTodayByHerd ? (lsuTodayByHerd[h.l_id_herd] ?? 0) : null,
       status,
       moveTargets: getHerdMoveTargets(
         h.l_id_category,
-        animals.filter((a) => a.l_id_herd === h.l_id_herd).map((a) => a.l_sex),
+        members.map((a) => a.l_sex),
         herds.filter((other) => other.l_id_herd !== h.l_id_herd),
       ),
     }

@@ -6,13 +6,20 @@ vi.mock("@nmi-agro/fdm-core", () => ({
   addAnimalsToHerd: vi.fn(),
   createHerdWithAnimals: vi.fn(),
   getAnimalCategoriesForFarm: vi.fn(),
+  getAnimalsForFarm: vi.fn(),
   reassignHerdAnimals: vi.fn(),
   removeAnimalsFromHerd: vi.fn(),
   removeHerd: vi.fn(),
   updateHerd: vi.fn(),
 }))
 
-const { addAnimal, getAnimalCategoriesForFarm, removeHerd } = await import("@nmi-agro/fdm-core")
+const {
+  addAnimal,
+  createHerdWithAnimals,
+  getAnimalCategoriesForFarm,
+  getAnimalsForFarm,
+  removeHerd,
+} = await import("@nmi-agro/fdm-core")
 const { handleLivestockEvent, isLivestockIntent, parseAnimalCount, parseArrivingMethod } =
   await import("./livestock-events.server")
 
@@ -43,6 +50,38 @@ describe("handleLivestockEvent", () => {
       data: "Kies een diercategorie voor weidegang.",
       init: { status: 400 },
     })
+  })
+
+  it("rejects an empty herd on a farm without animals with a life number", async () => {
+    vi.mocked(getAnimalCategoriesForFarm).mockResolvedValue([
+      { l_id_category: "rvo_100", l_specie: "cattle" },
+    ] as never)
+    vi.mocked(getAnimalsForFarm).mockResolvedValue([{ l_id_eartag: null }] as never)
+    await expect(
+      handleLivestockEvent(
+        form({ intent: "add_herd", l_id_category: "rvo_100", l_herd_name: "Melkkoeien" }),
+        context,
+      ),
+    ).rejects.toMatchObject({ init: { status: 400 } })
+  })
+
+  it("creates an empty herd on a farm with animals with a life number", async () => {
+    vi.mocked(getAnimalCategoriesForFarm).mockResolvedValue([
+      { l_id_category: "rvo_100", l_specie: "cattle" },
+    ] as never)
+    vi.mocked(getAnimalsForFarm).mockResolvedValue([{ l_id_eartag: "NL123456789" }] as never)
+    await handleLivestockEvent(
+      form({ intent: "add_herd", l_id_category: "rvo_100", l_herd_name: "Melkkoeien" }),
+      context,
+    )
+    expect(createHerdWithAnimals).toHaveBeenLastCalledWith(
+      expect.anything(),
+      context.principal_id,
+      context.b_id_farm,
+      { l_herd_name: "Melkkoeien", l_id_category: "rvo_100" },
+      0,
+      expect.anything(),
+    )
   })
 
   it("rejects an unknown intent", async () => {

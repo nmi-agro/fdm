@@ -9,6 +9,7 @@ import {
   addAnimalsToHerd,
   createHerdWithAnimals,
   getAnimalCategoriesForFarm,
+  getAnimalsForFarm,
   reassignHerdAnimals,
   removeAnimalsFromHerd,
   removeHerd,
@@ -212,12 +213,20 @@ export async function handleLivestockEvent(
     if (!isGrazingCategory(categories, l_id_category)) {
       throw data("Kies een diercategorie voor weidegang.", { status: 400 })
     }
+    // A farm that keeps its animals one by one, with life numbers (as from RVO), may start an
+    // empty herd to fill later; a farm that counts its animals adds at least one
+    const countText = formText(formData, "count").trim()
+    const isEmpty = countText === "" || countText === "0"
+    if (isEmpty) {
+      const animals = await getAnimalsForFarm(fdm, principal_id, b_id_farm)
+      if (!animals.some((animal) => animal.l_id_eartag)) parseAnimalCount(countText)
+    }
     await createHerdWithAnimals(
       fdm,
       principal_id,
       b_id_farm,
       { l_herd_name, l_id_category },
-      parseAnimalCount(formText(formData, "count")),
+      isEmpty ? 0 : parseAnimalCount(countText),
       { l_arriving_date: parseHerdArrival(formData) },
     )
     return dataWithSuccess({ l_herd_name }, { message: `Koppel ${l_herd_name} aangemaakt.` })

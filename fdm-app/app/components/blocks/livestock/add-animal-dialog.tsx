@@ -95,8 +95,11 @@ export function AddAnimalDialog({
   const canSubmit =
     herdId !== "" && arrivingMethod !== null && (isBorn ? birthdate !== "" : arrivalDay !== "")
 
+  // The category in parentheses, unless the herd already carries its name
   const herdLabel = (h: (typeof herds)[number]) =>
-    h.l_category ? `${h.l_herd_name ?? "Koppel"} (${h.l_category})` : (h.l_herd_name ?? "Koppel")
+    h.l_category && h.l_category !== h.l_herd_name
+      ? `${h.l_herd_name ?? "Koppel"} (${h.l_category})`
+      : (h.l_herd_name ?? "Koppel")
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -212,7 +215,7 @@ export function AddAnimalDialog({
                 <DatePicker
                   key={isBorn ? "born" : "arrived"}
                   label={isBorn ? "Geboortedatum *" : "Geboortedatum"}
-                  description={isBorn ? undefined : "Leeg laten als je die niet weet."}
+                  description={isBorn ? undefined : "Leeg laten als u die niet weet."}
                   required={isBorn}
                   field={{
                     name: "add_birthdate",

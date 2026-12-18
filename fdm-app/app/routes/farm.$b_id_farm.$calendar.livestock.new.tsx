@@ -6,6 +6,7 @@ import {
   getFarm,
   getFarms,
 } from "@nmi-agro/fdm-core"
+import { getDefaultHerdName } from "@nmi-agro/fdm-data"
 import { cn } from "cn"
 import { useState } from "react"
 import {
@@ -58,7 +59,7 @@ export const meta: MetaFunction = () => {
     { title: `Melkvee toevoegen | ${clientConfig.name}` },
     {
       name: "description",
-      content: "Voeg je eerste koppel toe om te starten met veestapel- en beweidingsbeheer.",
+      content: "Voeg uw eerste koppel toe om te starten met veestapel- en beweidingsbeheer.",
     },
   ]
 }
@@ -151,11 +152,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     const formData = await request.formData()
     const l_id_category = formText(formData, "l_id_category")
-    const l_herd_name = formText(formData, "l_herd_name", "Melkkoeien").trim()
-
     if (!l_id_category) {
       throw data("Diercategorie is verplicht.", { status: 400 })
     }
+    // Without a name the herd is named after its category
+    const l_herd_name =
+      formText(formData, "l_herd_name").trim() || getDefaultHerdName(l_id_category)
     const categories = await getAnimalCategoriesForFarm(fdm, session.principal_id, b_id_farm)
     if (!isGrazingCategory(categories, l_id_category)) {
       throw data("Kies een diercategorie voor weidegang.", { status: 400 })
@@ -210,7 +212,11 @@ export default function LivestockOnboarding() {
   const defaultCategory = categories.find((c) => c.l_id_category === "rvo_100") ?? categories[0]
   const [selectedCategory, setSelectedCategory] = useState(defaultCategory?.l_id_category ?? "")
   const hasCategories = categories.length > 0
-  const [herdName, setHerdName] = useState("Melkkoeien")
+  const [herdName, setHerdName] = useState(
+    defaultCategory
+      ? getDefaultHerdName(defaultCategory.l_id_category, defaultCategory.l_category)
+      : "Koppel",
+  )
   // Starts empty, so changing only the category does not create a number of animals by accident
   const [countText, setCountText] = useState("")
   const count = Number.parseInt(countText, 10)
@@ -225,12 +231,8 @@ export default function LivestockOnboarding() {
   const handleCategoryChange = (catId: string) => {
     setSelectedCategory(catId)
     const cat = categories.find((c) => c.l_id_category === catId)
-    if (cat) {
-      if (cat.l_id_category === "rvo_100") setHerdName("Melkkoeien")
-      else if (cat.l_id_category === "rvo_101") setHerdName("Jongvee < 1 jaar")
-      else if (cat.l_id_category === "rvo_102") setHerdName("Jongvee ≥ 1 jaar")
-      else setHerdName(cat.l_category.split("-")[1]?.trim() ?? "Koppel")
-    }
+    // The same name an import from RVO gives a new herd of this category
+    if (cat) setHerdName(getDefaultHerdName(cat.l_id_category, cat.l_category))
   }
 
   return (
@@ -258,8 +260,8 @@ export default function LivestockOnboarding() {
           title="Melkvee toevoegen"
           description={
             rvoImport
-              ? "Haal je dieren op bij RVO, of voeg zelf een koppel toe met een aantal dieren. Daarna kun je beweiding vastleggen en zie je direct je weidedagen en veebezetting."
-              : "Voeg een koppel toe met een aantal dieren van één diercategorie. Daarna kun je beweiding vastleggen en zie je direct je weidedagen en veebezetting."
+              ? "Haal uw dieren op bij RVO, of voeg zelf een koppel toe met een aantal dieren. Daarna kunt u beweiding vastleggen en ziet u direct uw weidedagen en veebezetting."
+              : "Voeg een koppel toe met een aantal dieren van één diercategorie. Daarna kunt u beweiding vastleggen en ziet u direct uw weidedagen en veebezetting."
           }
         />
 
@@ -411,13 +413,13 @@ const START_OPTIONS = [
     value: "rvo",
     label: "Ophalen bij RVO",
     description:
-      "Haal je runderen, schapen, geiten en paarden op uit de I&R-registratie. Elk dier krijgt zijn levensnummer, en de koppels worden per diercategorie voorgesteld.",
+      "Haal uw runderen, schapen, geiten en paarden op uit de I&R-registratie. Elk dier krijgt zijn levensnummer, en de koppels worden per diercategorie voorgesteld.",
   },
   {
     value: "manual",
     label: "Zelf een koppel invoeren",
     description:
-      "Voer een koppel in met een aantal dieren, zonder levensnummers. Je kunt de dieren later alsnog bij RVO ophalen.",
+      "Voer een koppel in met een aantal dieren, zonder levensnummers. U kunt de dieren later alsnog bij RVO ophalen.",
   },
 ] as const
 
@@ -431,7 +433,7 @@ function StartChoice({
 }) {
   return (
     <fieldset className="max-w-[40rem] space-y-2">
-      <legend className="mb-2 text-sm font-medium">Hoe wil je beginnen?</legend>
+      <legend className="mb-2 text-sm font-medium">Hoe wilt u beginnen?</legend>
       <RadioGroup
         value={value}
         onValueChange={(next) => onValueChange(next as "rvo" | "manual")}

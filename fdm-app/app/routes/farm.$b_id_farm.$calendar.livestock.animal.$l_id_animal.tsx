@@ -1,4 +1,5 @@
 import {
+  arrivingMethodOptions,
   assignAnimalToHerd,
   checkPermission,
   getAnimal,
@@ -23,6 +24,7 @@ import {
   NavLink,
   useFetcher,
   useLoaderData,
+  useSearchParams,
 } from "react-router"
 import { dataWithSuccess } from "remix-toast"
 import type { HelpHandle } from "~/lib/manual/help-targets"
@@ -90,21 +92,18 @@ export const meta: MetaFunction = () => {
 /** How an animal left the farm. */
 type LeavingMethod = (typeof leavingMethodOptions)[number]["value"]
 
-/** A day on this page, e.g. "3 mei", or "3 mei 2024" with the year. */
 /** A stored calendar day (midnight UTC, or `YYYY-MM-DD`) as a date, the same day in any time zone. */
 const calendarDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`)
 
+/** A day on this page, e.g. "3 mei", or "3 mei 2024" with the year. */
 const formatAnimalDay = (iso: string, withYear = false) =>
   format(calendarDay(iso), withYear ? "d MMM yyyy" : "d MMM", { locale: nl })
 
-/** A moment a record was saved, e.g. "18 dec 2026", on the day in the Netherlands. */
-const formatMoment = (iso: string) =>
-  new Intl.DateTimeFormat("nl-NL", {
-    timeZone: "Europe/Amsterdam",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(iso))
+/**
+ * A moment a record was saved, on its day in the Netherlands, written like the other days on the
+ * page (e.g. "18 dec. 2026").
+ */
+const formatMoment = (iso: string) => formatAnimalDay(farmTodayKey(new Date(iso)), true)
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   try {
@@ -231,6 +230,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           ? new Date(animal.l_arriving_date).toISOString()
           : null,
         l_arriving_method: animal.l_arriving_method,
+        // The Dutch label of how it arrived, e.g. "Geboren"
+        arrivingLabel:
+          arrivingMethodOptions.find((o) => o.value === animal.l_arriving_method)?.label ?? null,
         l_leaving_date: animal.l_leaving_date
           ? new Date(animal.l_leaving_date).toISOString()
           : null,
@@ -431,6 +433,17 @@ function AnimalDetail() {
   const currentHerd = herds.find((h) => h.l_id_herd === animal.l_id_herd)
   const sexAfterMove = moveTargets.find((t) => t.l_id_herd === targetHerdId)?.l_sex_after
 
+  // Back to the list as it was: the same herd filter and search
+  const [searchParams] = useSearchParams()
+  const listQuery = new URLSearchParams(
+    [...searchParams].filter(([key]) => key === "herd" || key === "q"),
+  ).toString()
+  const listHref = `/farm/${b_id_farm}/${calendar}/livestock/animals${listQuery ? `?${listQuery}` : ""}#vee-dieren`
+  // Category and herd under the title, once when the herd carries the category's name
+  const subtitle = [animal.l_category, currentHerd?.l_herd_name]
+    .filter((part, index, parts): part is string => Boolean(part) && parts.indexOf(part) === index)
+    .join(" · ")
+
   const handleDetailsSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (getEartagError(editEartag, isCattle)) {
@@ -471,9 +484,10 @@ function AnimalDetail() {
     <PageContainer className="bg-background">
       <Header
         action={{
-          to: `/farm/${b_id_farm}/${calendar}/livestock/animals`,
+          to: listHref,
           label: "Terug naar dierenoverzicht",
           disabled: false,
+          variant: "outline",
         }}
       >
         <HeaderFarm b_id_farm={b_id_farm} farmOptions={farmOptions} />
@@ -485,11 +499,7 @@ function AnimalDetail() {
         </BreadcrumbItem>
         <BreadcrumbSeparator className="hidden xl:block" />
         <BreadcrumbItem className="hidden xl:block">
-          <BreadcrumbLink
-            render={<NavLink to={`/farm/${b_id_farm}/${calendar}/livestock/animals`} />}
-          >
-            Vee
-          </BreadcrumbLink>
+          <BreadcrumbLink render={<NavLink to={listHref} />}>Vee</BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>{animalName}</BreadcrumbItem>
@@ -498,7 +508,7 @@ function AnimalDetail() {
       <div>
         <FarmTitle
           title={animalName}
-          description={[animal.l_category, currentHerd?.l_herd_name].filter(Boolean).join(" · ")}
+          description={subtitle}
           rightNode={
             isLeft ? (
               <Badge variant="outline" className="text-muted-foreground">
@@ -515,7 +525,7 @@ function AnimalDetail() {
           <div className="space-y-6">
             {/* Key facts of the animal */}
             <Card className="p-4">
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 xl:grid-cols-5">
                 <div className="min-w-0">
                   <dt className="text-muted-foreground text-xs">Levensnummer</dt>
                   <dd className="truncate font-semibold tabular-nums">
@@ -539,13 +549,27 @@ function AnimalDetail() {
                 </div>
                 <div className="min-w-0">
                   <dt className="text-muted-foreground text-xs">Huidige koppel</dt>
-                  <dd className="truncate font-semibold">
+                  <dd
+                    className="line-clamp-2 font-semibold"
+                    title={currentHerd?.l_herd_name ?? undefined}
+                  >
                     {currentHerd?.l_herd_name ?? "Geen koppel"}
                   </dd>
                 </div>
                 <div className="min-w-0">
                   <dt className="text-muted-foreground text-xs">Diercategorie</dt>
-                  <dd className="truncate font-semibold">{animal.l_category ?? "—"}</dd>
+                  <dd className="line-clamp-2 font-semibold" title={animal.l_category ?? undefined}>
+                    {animal.l_category ?? "—"}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-muted-foreground text-xs">Op het bedrijf sinds</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {animal.l_arriving_date ? formatAnimalDay(animal.l_arriving_date, true) : "—"}
+                  </dd>
+                  {animal.arrivingLabel && (
+                    <dd className="text-muted-foreground text-xs">{animal.arrivingLabel}</dd>
+                  )}
                 </div>
                 <div className="min-w-0">
                   <dt className="text-muted-foreground text-xs">Weidegang {calendar}</dt>
@@ -557,7 +581,9 @@ function AnimalDetail() {
                 </div>
               </dl>
               <p className="text-muted-foreground mt-3 border-t pt-3 text-xs">
-                <span>Toegevoegd op {formatMoment(animal.created)}</span>
+                <span>
+                  In {clientConfig.name} sinds {formatMoment(animal.created)}
+                </span>
                 {animal.updated && <span> · gewijzigd op {formatMoment(animal.updated)}</span>}
               </p>
             </Card>
@@ -568,8 +594,10 @@ function AnimalDetail() {
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-base">Kenmerken & Gegevens</CardTitle>
-                    <CardDescription className="text-xs">
+                    <CardDescription className="text-xs text-pretty">
                       Pas levensnummer, werknummer, geboortedatum of geslacht aan.
+                      {animal.l_id_eartag &&
+                        " Dit dier staat ook bij RVO: wat u hier wijzigt, ziet u bij de volgende keer ophalen als verschil met RVO."}
                     </CardDescription>
                   </CardHeader>
                   <form

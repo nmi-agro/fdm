@@ -60,7 +60,7 @@ export const meta: MetaFunction = () => {
     {
       name: "description",
       content:
-        "Overzicht van je melkvee: koppels en dieren, de beweiding van de afgelopen en komende dagen en de kengetallen voor weidegang.",
+        "Overzicht van uw melkvee: koppels en dieren, de beweiding van de afgelopen en komende dagen en de kengetallen voor weidegang.",
     },
   ]
 }
@@ -215,6 +215,7 @@ export default function MelkveeOverview() {
   const centerDay = defaultMapDay(todayKey, calendarYear)
 
   const totalAnimals = herds.reduce((acc, h) => acc + h.count, 0)
+  const hasDairyCows = herds.some((h) => h.l_id_category === "rvo_100")
   // The average over the year, of all herds that had animals in it, and in the current year also
   // the livestock units of today. A future year has no average yet and counts today.
   const formatLsu = (lsu: number) => lsu.toLocaleString("nl-NL", { maximumFractionDigits: 1 })
@@ -241,7 +242,7 @@ export default function MelkveeOverview() {
       <div>
         <FarmTitle
           title={`Melkvee ${calendar}`}
-          description="Je koppels en dieren, de beweiding van deze dagen en de kengetallen voor weidegang."
+          description="Uw koppels en dieren, de beweiding van deze dagen en de kengetallen voor weidegang."
           rightNode={
             herds.length > 0 && farmWritePermission ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -295,7 +296,7 @@ export default function MelkveeOverview() {
                     className="text-muted-foreground mt-2 text-sm"
                   >
                     {canImportFromRvo
-                      ? "Haal je dieren op bij RVO, of voeg zelf een eerste koppel toe om te starten met veestapel- en beweidingsbeheer."
+                      ? "Haal uw dieren op bij RVO, of voeg zelf een eerste koppel toe om te starten met veestapel- en beweidingsbeheer."
                       : "Voeg een eerste koppel toe om te starten met veestapel- en beweidingsbeheer."}
                   </p>
                   {/* With the I&R import on, fetching from RVO is the first step */}
@@ -343,7 +344,12 @@ export default function MelkveeOverview() {
                     Weidegang
                   </Button>
                 </div>
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div
+                  className={cn(
+                    "grid grid-cols-2 gap-3",
+                    hasDairyCows ? "lg:grid-cols-4" : "lg:grid-cols-3",
+                  )}
+                >
                   <StatTile
                     label="Dieren"
                     value={totalAnimals.toLocaleString("nl-NL")}
@@ -354,17 +360,22 @@ export default function MelkveeOverview() {
                     value={summary.weidedagen.toLocaleString("nl-NL")}
                     detail={`gemiddeld ${summary.averageHours.toLocaleString("nl-NL")} uur per dag`}
                   />
-                  <Card className="gap-2 p-4">
-                    <p className="text-muted-foreground text-xs">Weidemelk (120 dagen × 6 uur)</p>
-                    <p className="text-2xl font-semibold tabular-nums">
-                      {summary.weidemelkDays}
-                      <span className="text-muted-foreground text-sm font-normal">/120 dagen</span>
-                    </p>
-                    <Progress
-                      value={Math.min(100, (summary.weidemelkDays / 120) * 100)}
-                      aria-label="Voortgang naar Weidemelk"
-                    />
-                  </Card>
+                  {/* Weidemelk is about dairy cows, so only a farm with dairy cows sees it */}
+                  {hasDairyCows && (
+                    <Card className="gap-2 p-4">
+                      <p className="text-muted-foreground text-xs">Weidemelk (120 dagen × 6 uur)</p>
+                      <p className="text-2xl font-semibold tabular-nums">
+                        {summary.weidemelkDays}
+                        <span className="text-muted-foreground text-sm font-normal">
+                          /120 dagen
+                        </span>
+                      </p>
+                      <Progress
+                        value={Math.min(100, (summary.weidemelkDays / 120) * 100)}
+                        aria-label="Voortgang naar Weidemelk"
+                      />
+                    </Card>
+                  )}
                   <StatTile
                     label="Beweidingsplatform"
                     value={`${summary.platformArea.toLocaleString("nl-NL", { maximumFractionDigits: 2 })} ha`}
@@ -449,6 +460,7 @@ export default function MelkveeOverview() {
         onOpenChange={setIsAddHerdOpen}
         categories={categories}
         defaultArrivalDay={defaultArrivalDay}
+        allowEmpty={herds.some((h) => h.identified > 0)}
       />
     </PageContainer>
   )

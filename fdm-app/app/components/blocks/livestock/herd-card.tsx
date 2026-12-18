@@ -51,6 +51,8 @@ export interface HerdCardProps {
     l_id_category: string | null
     l_category: string | null
     count: number
+    /** Of those, the animals with a life number; such a herd is kept per animal, without −/+. */
+    identified: number
     /** Livestock units (GVE) of the herd, averaged over the calendar year or of today. */
     lsu: number
     /** What `lsu` covers: the average over the year, or today (for a future year). */
@@ -197,7 +199,10 @@ export function HerdCard({
           <div className="flex items-start justify-between">
             {/* One line for the category, so the rows of cards next to each other line up */}
             <div className="min-w-0">
-              <h3 className="text-base leading-none font-semibold">
+              <h3
+                className="line-clamp-2 text-base leading-tight font-semibold text-pretty"
+                title={herd.l_herd_name ?? undefined}
+              >
                 {herd.l_herd_name ?? "Koppel"}
               </h3>
               <p
@@ -238,35 +243,58 @@ export function HerdCard({
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {/* Count Stepper */}
-          <div className="flex items-center justify-between">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={handleDecrement}
-              disabled={!canWrite || count <= 0}
-              className="h-9 w-9 shrink-0 cursor-pointer rounded-md"
-            >
-              <Minus className="h-4 w-4" />
-              <span className="sr-only">Dier minder</span>
-            </Button>
-            <div className="text-center">
-              <span className="text-2xl font-semibold tracking-tight tabular-nums">{count}</span>
-              <span className="text-muted-foreground ml-1.5 text-xs">dieren</span>
+          {herd.identified > 0 ? (
+            // Animals with a life number are kept one by one (and come from RVO): a count of −/+
+            // would end the wrong animal, so the card only shows the number
+            <div>
+              <span key={count} className="text-2xl font-semibold tracking-tight tabular-nums">
+                {count}
+              </span>
+              <span
+                key={count === 1 ? "one" : "many"}
+                className="text-muted-foreground ml-1.5 text-xs"
+              >
+                {count === 1 ? "dier" : "dieren"}
+              </span>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={handleIncrement}
-              disabled={!canWrite || isCountPending}
-              className="h-9 w-9 shrink-0 cursor-pointer rounded-md"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="sr-only">Dieren toevoegen</span>
-            </Button>
-          </div>
+          ) : (
+            // Count stepper, for herds that are counted rather than kept per animal
+            <div className="flex items-center justify-between">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={handleDecrement}
+                disabled={!canWrite || count <= 0}
+                className="h-9 w-9 shrink-0 cursor-pointer rounded-md"
+              >
+                <Minus className="h-4 w-4" />
+                <span className="sr-only">Dier minder</span>
+              </Button>
+              <div className="text-center">
+                <span key={count} className="text-2xl font-semibold tracking-tight tabular-nums">
+                  {count}
+                </span>
+                <span
+                  key={count === 1 ? "one" : "many"}
+                  className="text-muted-foreground ml-1.5 text-xs"
+                >
+                  {count === 1 ? "dier" : "dieren"}
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={handleIncrement}
+                disabled={!canWrite || isCountPending}
+                className="h-9 w-9 shrink-0 cursor-pointer rounded-md"
+              >
+                <Plus className="h-4 w-4" />
+                <span className="sr-only">Dieren toevoegen</span>
+              </Button>
+            </div>
+          )}
 
           {/* GVE stats */}
           <p className="text-muted-foreground text-xs">
@@ -477,8 +505,8 @@ export function HerdCard({
             <AlertDialogTitle>Koppel {herd.l_herd_name} verwijderen?</AlertDialogTitle>
             <AlertDialogDescription>
               {count > 0
-                ? "Deze koppel bevat nog actieve dieren. Voer eerst de dieren af of verplaats ze naar een andere koppel voordat je de koppel kunt verwijderen."
-                : "Weet je zeker dat je deze koppel wilt verwijderen? Dit kan niet ongedaan worden gemaakt als er al beweidingsregistraties aan gekoppeld zijn."}
+                ? "Deze koppel bevat nog actieve dieren. Voer eerst de dieren af of verplaats ze naar een andere koppel voordat u de koppel kunt verwijderen."
+                : "Weet u zeker dat u deze koppel wilt verwijderen? Dit kan niet ongedaan worden gemaakt als er al beweidingsregistraties aan gekoppeld zijn."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

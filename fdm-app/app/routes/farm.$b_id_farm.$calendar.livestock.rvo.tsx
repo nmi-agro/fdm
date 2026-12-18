@@ -194,7 +194,9 @@ export default function RvoAnimalImportPage() {
 
   return (
     <PageContainer className="bg-background">
-      <Header action={{ to: livestockHref, label: "Terug naar Vee", disabled: false }}>
+      <Header
+        action={{ to: livestockHref, label: "Terug naar Vee", disabled: false, variant: "outline" }}
+      >
         <HeaderFarm b_id_farm={b_id_farm} farmOptions={farmOptions} />
         <BreadcrumbSeparator className="hidden xl:block" />
         <BreadcrumbItem className="hidden xl:block">
@@ -215,7 +217,7 @@ export default function RvoAnimalImportPage() {
           <>
             <FarmTitle
               title="Dieren ophalen bij RVO"
-              description={`Haal de runderen, schapen, geiten en paarden van ${farmName} in ${calendar} op uit de I&R-registratie en vergelijk ze met je dieren in ${clientConfig.name}.`}
+              description={`Haal de runderen, schapen, geiten en paarden van ${farmName} in ${calendar} op uit de I&R-registratie en vergelijk ze met uw dieren in ${clientConfig.name}.`}
             />
             <FarmContent>
               <div className="mx-auto flex w-full flex-col items-center gap-6 py-6 sm:w-[600px]">
@@ -319,7 +321,12 @@ function FetchedAnimals({
   const state = useAnimalImportStream(streamKey, streamUrl)
   if (state.phase === "running") {
     return (
-      <AnimalImportFetching farmName={farmName} calendar={calendar} progress={state.progress} />
+      <AnimalImportFetching
+        farmName={farmName}
+        calendar={calendar}
+        progress={state.progress}
+        secondsLeft={state.secondsLeft}
+      />
     )
   }
   return children(state.result)
@@ -432,7 +439,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         return {
           success: false,
           reason: "failed",
-          message: `Het opslaan van de dieren is mislukt; er is niets gewijzigd. Je keuzes zijn bewaard. Probeer het opnieuw of neem contact op met de ondersteuning (foutcode ${errorId}).`,
+          message: `Het opslaan van de dieren is mislukt; er is niets gewijzigd. Uw keuzes zijn bewaard. Probeer het opnieuw of neem contact op met de ondersteuning (foutcode ${errorId}).`,
         } satisfies AnimalImportActionResult
       }
     }
