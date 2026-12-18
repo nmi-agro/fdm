@@ -215,7 +215,13 @@ export function HerdCard({
             {canWrite && (
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  render={<Button variant="ghost" size="icon" className="h-8 w-8" />}
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 pointer-coarse:size-11"
+                    />
+                  }
                 >
                   <MoreHorizontal className="h-4 w-4" />
                   <span className="sr-only">Koppelopties</span>
@@ -266,7 +272,7 @@ export function HerdCard({
                 size="icon"
                 onClick={handleDecrement}
                 disabled={!canWrite || count <= 0}
-                className="h-9 w-9 shrink-0 cursor-pointer rounded-md"
+                className="h-9 w-9 shrink-0 cursor-pointer rounded-md pointer-coarse:size-11"
               >
                 <Minus className="h-4 w-4" />
                 <span className="sr-only">Dier minder</span>
@@ -288,7 +294,7 @@ export function HerdCard({
                 size="icon"
                 onClick={handleIncrement}
                 disabled={!canWrite || isCountPending}
-                className="h-9 w-9 shrink-0 cursor-pointer rounded-md"
+                className="h-9 w-9 shrink-0 cursor-pointer rounded-md pointer-coarse:size-11"
               >
                 <Plus className="h-4 w-4" />
                 <span className="sr-only">Dieren toevoegen</span>

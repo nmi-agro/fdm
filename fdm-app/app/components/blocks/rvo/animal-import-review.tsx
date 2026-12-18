@@ -939,10 +939,6 @@ export function AnimalImportReviewView({
       />
       <FarmContent>
         <div className="space-y-6 pb-10">
-          <p className="text-muted-foreground text-sm md:hidden">
-            Deze pagina werkt het best op een laptop of computer.
-          </p>
-
           {saveResult?.success === false && <SaveResultAlert result={saveResult} />}
 
           <WarningsAlert warnings={review.warnings} />
@@ -996,7 +992,8 @@ export function AnimalImportReviewView({
                         <button
                           type="button"
                           onClick={goToMissingHerd}
-                          className="font-medium underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                          // A larger hit area on touch screens, without moving the line
+                          className="font-medium underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:-my-3 pointer-coarse:py-3"
                         >
                           Koppel kiezen
                         </button>
@@ -1277,9 +1274,10 @@ function AnimalTable({
 
   return (
     <div className="space-y-3">
+      {/* A table on a laptop; on a phone every animal is a card with its parts stacked */}
       <div className="rounded-lg border">
-        <Table className="min-w-[44rem] table-fixed">
-          <TableHeader>
+        <Table className="max-md:block md:min-w-[44rem] md:table-fixed">
+          <TableHeader className="max-md:hidden">
             <TableRow>
               <TableHead className={showFarmColumn ? "w-[30%]" : "w-[38%]"}>Dier</TableHead>
               {showFarmColumn && <TableHead className="w-[22%]">Op het bedrijf</TableHead>}
@@ -1287,10 +1285,13 @@ function AnimalTable({
               <TableHead className="w-64">Keuze</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className="max-md:block">
             {shown.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={columns} className="text-muted-foreground py-8 text-center">
+              <TableRow className="max-md:block">
+                <TableCell
+                  colSpan={columns}
+                  className="text-muted-foreground py-8 text-center max-md:block"
+                >
                   {emptyText}
                 </TableCell>
               </TableRow>
@@ -1317,7 +1318,11 @@ function AnimalTable({
       </div>
       {rest > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="outline" onClick={() => setLimit((current) => current + PAGE_SIZE)}>
+          <Button
+            variant="outline"
+            className="max-sm:w-full pointer-coarse:h-11"
+            onClick={() => setLimit((current) => current + PAGE_SIZE)}
+          >
             <span key={Math.min(rest, PAGE_SIZE)}>
               Nog {Math.min(rest, PAGE_SIZE)} {Math.min(rest, PAGE_SIZE) === 1 ? "dier" : "dieren"}{" "}
               tonen
@@ -1534,6 +1539,8 @@ function SaveDialog({
               variant={removes ? "destructive" : "default"}
               disabled={!canSave || !hasChanges}
               onClick={onSubmit}
+              // Full width on a phone, like the cancel button above it
+              className="max-sm:w-full"
             >
               <span key={removes ? "remove" : "confirm"}>
                 {removes ? "Opslaan en verwijderen" : "Opslaan"}
@@ -1779,8 +1786,13 @@ const AnimalRow = memo(function AnimalRow({
   }
 
   return (
-    <TableRow className={cn("align-top", issue && "bg-destructive/5")}>
-      <TableCell className="space-y-1">
+    <TableRow
+      className={cn(
+        "align-top max-md:flex max-md:flex-col max-md:gap-3 max-md:px-3 max-md:py-4",
+        issue && "bg-destructive/5",
+      )}
+    >
+      <TableCell className="space-y-1 max-md:p-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium tabular-nums">{itemName(item)}</span>
           <Badge variant={STATUS_VARIANTS[status]} title={STATUS_DESCRIPTIONS[status]}>
@@ -1802,7 +1814,9 @@ const AnimalRow = memo(function AnimalRow({
       </TableCell>
 
       {showFarmColumn && (
-        <TableCell>
+        <TableCell className="max-md:p-0">
+          {/* The column heading, which a phone does not show */}
+          <p className="text-muted-foreground mb-1 text-xs font-medium md:hidden">Op het bedrijf</p>
           {linked ? (
             <div className="space-y-1">
               <Stay
@@ -1825,7 +1839,8 @@ const AnimalRow = memo(function AnimalRow({
         </TableCell>
       )}
 
-      <TableCell>
+      <TableCell className="max-md:p-0">
+        <p className="text-muted-foreground mb-1 text-xs font-medium md:hidden">Bij RVO</p>
         {remote ? (
           <div className="space-y-1.5">
             <Stay
@@ -1855,7 +1870,7 @@ const AnimalRow = memo(function AnimalRow({
         )}
       </TableCell>
 
-      <TableCell className="space-y-2">
+      <TableCell className="space-y-2 max-md:p-0">
         {isAddOrIgnore(allowed) ? (
           <div className="flex items-center gap-2">
             <Checkbox
@@ -1863,7 +1878,7 @@ const AnimalRow = memo(function AnimalRow({
               checked={action === "ADD_REMOTE"}
               onCheckedChange={(checked) => chooseAction(checked ? "ADD_REMOTE" : "IGNORE")}
             />
-            <Label htmlFor={`add-${item.item_id}`} className="font-normal">
+            <Label htmlFor={`add-${item.item_id}`} className="font-normal pointer-coarse:min-h-11">
               Toevoegen
             </Label>
           </div>
@@ -1983,7 +1998,10 @@ const AnimalRow = memo(function AnimalRow({
                 })
               }
             />
-            <Label htmlFor={`keep-${item.item_id}`} className="text-xs font-normal">
+            <Label
+              htmlFor={`keep-${item.item_id}`}
+              className="text-xs font-normal pointer-coarse:min-h-11"
+            >
               Eigen aankomst en vertrek houden
             </Label>
           </div>

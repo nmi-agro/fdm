@@ -379,13 +379,16 @@ export default function AnimalsOverviewPage() {
     const Icon = active ? (sort.desc ? ArrowDown : ArrowUp) : ArrowUpDown
     return (
       <TableHead
-        className={className}
+        className={cn("max-md:h-auto max-md:w-auto max-md:p-0", className)}
         aria-sort={active ? (sort.desc ? "descending" : "ascending") : "none"}
       >
         <button
           type="button"
           onClick={() => toggleSort(key)}
-          className="hover:text-foreground focus-visible:ring-ring -mx-1 inline-flex items-center gap-1 rounded px-1 focus-visible:ring-2 focus-visible:outline-none"
+          className={cn(
+            "hover:text-foreground focus-visible:ring-ring -mx-1 inline-flex items-center gap-1 rounded px-1 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11",
+            active && "text-foreground",
+          )}
         >
           <span>{label}</span>
           <Icon
@@ -429,7 +432,7 @@ export default function AnimalsOverviewPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => setIsAddHerdOpen(true)}
-                  className="gap-1.5 text-xs"
+                  className="gap-1.5 text-xs pointer-coarse:h-10"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Koppel toevoegen</span>
@@ -438,7 +441,7 @@ export default function AnimalsOverviewPage() {
                   size="sm"
                   onClick={() => setIsAddOpen(true)}
                   disabled={herds.length === 0}
-                  className="gap-1.5 text-xs"
+                  className="gap-1.5 text-xs pointer-coarse:h-10"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Dier toevoegen</span>
@@ -515,11 +518,12 @@ export default function AnimalsOverviewPage() {
                     />
                     <Input
                       type="search"
-                      placeholder="Zoek op werknummer, levensnummer, koppel of datum"
-                      aria-label="Zoek in de dieren"
+                      placeholder="Zoek op nummer, koppel of datum"
+                      aria-label="Zoek een dier op werknummer, levensnummer, koppel of datum"
                       value={search}
                       onChange={(e) => handleSearchChange(e.target.value)}
-                      className="pl-9 text-xs"
+                      // 16px on a phone, so iOS does not zoom in when the field gets focus
+                      className="pl-9 md:text-xs"
                     />
                   </div>
                 </div>
@@ -547,7 +551,10 @@ export default function AnimalsOverviewPage() {
                       if (v !== null) handleHerdFilterChange(v)
                     }}
                   >
-                    <SelectTrigger className="w-64 text-xs" aria-label="Toon de dieren van">
+                    <SelectTrigger
+                      className="w-full text-xs sm:w-64"
+                      aria-label="Toon de dieren van"
+                    >
                       <SelectValue placeholder="Filter op koppel" />
                     </SelectTrigger>
                     <SelectContent align="end" className="w-auto max-w-[min(28rem,90vw)]">
@@ -569,27 +576,29 @@ export default function AnimalsOverviewPage() {
 
               {/* Animals Table */}
               <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
-                {/* On a phone the table scrolls sideways instead of breaking dates over lines */}
-                <Table className="whitespace-nowrap">
-                  <TableHeader>
-                    <TableRow>
+                {/* On a phone every animal is a two-line item (work number and koppel on the
+                    left, life number and date on the right) and the headings become a row of
+                    sort buttons. Birth date and sex stay on the animal's own page there. */}
+                <Table className="whitespace-nowrap max-md:block">
+                  <TableHeader className="max-md:block">
+                    <TableRow className="max-md:flex max-md:flex-wrap max-md:gap-x-4 max-md:px-3 max-md:py-2 max-md:hover:bg-transparent">
                       {sortHeader("worknumber", "Werknr", "w-24")}
                       {sortHeader("eartag", "Levensnummer", "w-44")}
                       {sortHeader("herd", "Koppel")}
-                      {hasBirthDates && sortHeader("birth", "Geboortedatum")}
-                      {hasSexes && <TableHead>Geslacht</TableHead>}
+                      {hasBirthDates && sortHeader("birth", "Geboortedatum", "max-md:hidden")}
+                      {hasSexes && <TableHead className="max-md:hidden">Geslacht</TableHead>}
                       {sortHeader("arrival", showDeparted ? "Afgevoerd" : "Op bedrijf sinds")}
-                      <TableHead className="w-12 text-right">
+                      <TableHead className="w-12 text-right max-md:hidden">
                         <span className="sr-only">Openen</span>
                       </TableHead>
                     </TableRow>
                   </TableHeader>
-                  <TableBody>
+                  <TableBody className="max-md:block">
                     {filteredAnimals.length === 0 ? (
-                      <TableRow>
+                      <TableRow className="max-md:block">
                         <TableCell
                           colSpan={columnCount}
-                          className="text-muted-foreground py-12 text-center"
+                          className="text-muted-foreground py-12 text-center whitespace-normal max-md:block"
                         >
                           {search || (selectedHerdFilter !== "all" && !showDeparted)
                             ? "Geen dieren gevonden voor deze selectie."
@@ -607,10 +616,11 @@ export default function AnimalsOverviewPage() {
                             onClick={() => handleRowClick(animal.l_id_animal)}
                             className={cn(
                               "hover:bg-muted/50 cursor-pointer transition-colors",
+                              "max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-3 max-md:py-2.5 max-md:[grid-template-areas:'work_tag_open''herd_date_open']",
                               showDeparted && "text-muted-foreground",
                             )}
                           >
-                            <TableCell className="text-xs font-semibold tabular-nums">
+                            <TableCell className="text-xs font-semibold tabular-nums max-md:p-0 max-md:text-sm max-md:[grid-area:work]">
                               {/* The link makes the row reachable by keyboard */}
                               <NavLink
                                 to={animalHref(animal.l_id_animal)}
@@ -620,7 +630,7 @@ export default function AnimalsOverviewPage() {
                                 {animal.l_id_worknumber ?? "Zonder werknr"}
                               </NavLink>
                             </TableCell>
-                            <TableCell className="text-xs tabular-nums">
+                            <TableCell className="text-xs tabular-nums max-md:p-0 max-md:text-right max-md:[grid-area:tag]">
                               {animal.l_id_eartag ? (
                                 <span>{animal.l_id_eartag}</span>
                               ) : (
@@ -630,18 +640,18 @@ export default function AnimalsOverviewPage() {
                                 </span>
                               )}
                             </TableCell>
-                            <TableCell className="max-w-56 text-xs font-medium">
+                            <TableCell className="max-w-56 text-xs font-medium max-md:max-w-none max-md:min-w-0 max-md:p-0 max-md:font-normal max-md:[grid-area:herd]">
                               <span className="block truncate" title={herdName}>
                                 {herdName}
                               </span>
                             </TableCell>
                             {hasBirthDates && (
-                              <TableCell className="text-muted-foreground text-xs tabular-nums">
+                              <TableCell className="text-muted-foreground text-xs tabular-nums max-md:hidden">
                                 {animal.l_birth_date ? formatAnimalDate(animal.l_birth_date) : "—"}
                               </TableCell>
                             )}
                             {hasSexes && (
-                              <TableCell className="text-xs">
+                              <TableCell className="text-xs max-md:hidden">
                                 {animal.l_sex === "female"
                                   ? "Vrouwelijk"
                                   : animal.l_sex === "male"
@@ -649,7 +659,7 @@ export default function AnimalsOverviewPage() {
                                     : "—"}
                               </TableCell>
                             )}
-                            <TableCell className="text-muted-foreground text-xs tabular-nums">
+                            <TableCell className="text-muted-foreground text-xs tabular-nums max-md:p-0 max-md:text-right max-md:whitespace-normal max-md:[grid-area:date]">
                               {showDeparted ? (
                                 <span>
                                   {animal.l_leaving_date
@@ -663,7 +673,7 @@ export default function AnimalsOverviewPage() {
                                 "—"
                               )}
                             </TableCell>
-                            <TableCell className="text-right">
+                            <TableCell className="text-right max-md:p-0 max-md:[grid-area:open]">
                               <ChevronRight
                                 aria-hidden="true"
                                 className="text-muted-foreground inline-block h-4 w-4"
