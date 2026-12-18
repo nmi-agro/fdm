@@ -12,6 +12,7 @@ import type { HelpHandle } from "~/lib/manual/help-targets"
 import { NewFieldsSidebar } from "~/components/blocks/fields-new/sidebar"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarmCreate } from "~/components/blocks/header/create-farm"
+import { PortalImportSummaryAlert } from "~/components/blocks/portal-import/import-summary"
 import { PageContainer } from "~/components/custom/page-container"
 import { Button } from "~/components/ui/button"
 import { Separator } from "~/components/ui/separator"
@@ -124,6 +125,7 @@ export default function Index() {
               </NavLink>
             </div>
           </div>
+          <PortalImportSummaryAlert b_id_farm={b_id_farm} />
           <Separator className="my-6" />
           <div className="space-y-6 pb-0">
             <div className="flex flex-col space-y-0 lg:flex-row lg:space-y-0 lg:space-x-4">

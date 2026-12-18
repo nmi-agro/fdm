@@ -66,7 +66,7 @@ try {
 }
 ```
 
-`revalidateImportSteps` checks the steps against the FDM catalogues of this environment and the links between the steps. It does not throw for bad data: it marks steps `invalid` or `corrected` with a warning code, so the user can review them. The one exception is a missing catalogue step: every import must contain `enableCultivationCatalogue`, `enableFertilizerCatalogue`, `enableMeasureCatalogue` and `enableAnimalCategoryCatalogue`, not `invalid`, or an `invalid_backend_response` error is thrown. Fertilizers are checked against the whole `baat` catalogue, also for a user who has no farm yet.
+`revalidateImportSteps` checks the steps against the FDM catalogues of this environment and the links between the steps. It does not throw for bad data: it marks steps `invalid` or `corrected` with a warning code, so the user can review them. Cultivation steps of a field that describe one cultivation are merged into one (`cultivations_merged`): duplicates with the same code and start date, and a crop without a default end date, such as grassland, that the legacy portal records per year. The one exception is a missing catalogue step: every import must contain `enableCultivationCatalogue`, `enableFertilizerCatalogue`, `enableMeasureCatalogue` and `enableAnimalCategoryCatalogue`, not `invalid`, or an `invalid_backend_response` error is thrown. Fertilizers are checked against the whole `baat` catalogue, also for a user who has no farm yet.
 
 #### 5. Running the Import
 

@@ -125,6 +125,14 @@ export const serverConfig: ServerConfig = {
           },
         }
       : {}),
+    // fdm-portal-import reads LEGACY_SERVICE_BASE_URL and LEGACY_SERVICE_ID_TOKEN itself.
+    ...(process.env.LEGACY_SERVICE_BASE_URL?.trim()
+      ? {
+          portal_import: {
+            base_url: process.env.LEGACY_SERVICE_BASE_URL.trim(),
+          },
+        }
+      : {}),
   },
 
   // Analytics

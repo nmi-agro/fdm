@@ -40,6 +40,85 @@ export function withNmiApiKey(apiKey = "test-key"): void {
   })
 }
 
+/** The soil parameters of an NMI estimates answer; the stubs give each the value 1. */
+const ESTIMATED_SOIL_PARAMETERS = [
+  "a_al_ox",
+  "a_ca_co",
+  "a_ca_co_po",
+  "a_caco3_if",
+  "a_cec_co",
+  "a_clay_mi",
+  "a_cn_fr",
+  "a_com_fr",
+  "a_cu_cc",
+  "a_fe_ox",
+  "a_k_cc",
+  "a_k_co",
+  "a_k_co_po",
+  "a_mg_cc",
+  "a_mg_co",
+  "a_mg_co_po",
+  "a_n_pmn",
+  "a_n_rt",
+  "a_p_al",
+  "a_p_cc",
+  "a_p_ox",
+  "a_p_rt",
+  "a_p_sg",
+  "a_p_wa",
+  "a_ph_cc",
+  "a_s_rt",
+  "a_sand_mi",
+  "a_silt_mi",
+  "a_som_loi",
+  "a_zn_cc",
+  "b_gwl_ghg",
+  "b_gwl_glg",
+  "b_c_st03",
+  "b_som_potential",
+  "b_c_st03_potential",
+  "b_c_delta",
+]
+
+/**
+ * A small valid answer of the NMI estimates endpoint, for a `fetch` stub.
+ *
+ * @param cultivations - The BRP crop per year at the location; none for no crop.
+ */
+export function nmiEstimatesBody(cultivations: { year: number; b_lu_brp: number }[]) {
+  return {
+    data: {
+      ...Object.fromEntries(ESTIMATED_SOIL_PARAMETERS.map((key) => [key, 1])),
+      b_soiltype_agr: "dekzand",
+      b_gwl_class: "IIb",
+      cultivations,
+      cultivations_advanced: [],
+    },
+  }
+}
+
+/**
+ * A small square at a random location in the Netherlands, so its NMI estimates are not cached
+ * yet by an earlier test run.
+ */
+export function randomSquare() {
+  const lon = 5 + Math.random()
+  const lat = 52 + Math.random()
+  const d = 0.001
+  return {
+    type: "Polygon" as const,
+    coordinates: [
+      [
+        [lon, lat],
+        [lon + d, lat],
+        [lon + d, lat + d],
+        [lon, lat + d],
+        [lon, lat],
+      ],
+    ],
+  }
+}
+
 /** A seeded user with a `minimal` farm. */
 export interface SeededUser {
   user: TestUser

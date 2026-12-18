@@ -1,7 +1,7 @@
 ---
 name: fdm-portal-import
 description: Use when working on the fdm-portal-import package — the legacy portal farm import: looking up a legacy farm by email, fetching the export as a sequence of fdm-core calls, validating the steps against the FDM catalogues, running them with runImportSteps, the step and warning schemas, the error codes, or writing fdm-portal-import tests. Covers the data-minimisation rule (legacy farm ids and other unnecessary data never reach fdm-app, except in the helpdesk), the step status model, the single-transaction runner and the mocking pattern of its tests. Not for the fdm-core functions the steps call (see fdm-schema and the fdm-core conventions in AGENTS.md), the import screens in fdm-app (fdm-app-conventions), REST endpoints (fdm-api), or the fdm-rvo field import.
-version: 1.5.0
+version: 1.7.0
 user-invocable: true
 argument-hint: "[explain|add-step|review|test] [target]"
 license: MIT
@@ -17,12 +17,12 @@ The legacy farm belongs to the user's email address. fdm-app only needs what the
 
 | Data | Reaches fdm-app? |
 |---|---|
-| Legacy farm id (`legacy_farm_id`, `LegacyFarmIdSchema`) | **Only the helpdesk** (the endpoints and screens for users with helpdesk access, and the claim response). Never in the lookup summary, the export steps, loader data, the URL, a form field, logs or analytics. |
+| Legacy farm id (`legacy_farm_id`, `LegacyFarmIdSchema`) | **Only the helpdesk** (the endpoints and screens for users with helpdesk access). The service's claim response holds it, but `FarmClaimSchema` strips it, so `claimLegacyFarmOfUser` never returns it. Never in the lookup summary, the export steps, loader data, the URL, a form field, logs or analytics. |
 | Ids inside the steps (`b_id_farm_source`, `b_id_source`, `b_lu_id_source`, …) | Only as far as needed to link the steps of **one** export. They are obfuscated and differ between exports. Don't store them, don't show them, don't use them as a lasting reference. |
 | Any other legacy identifier, internal code, user or account data | No. If an endpoint starts returning one, drop it in this package before fdm-app sees it, and tell the maintainers of the export service. |
-| Email address | Server side only, taken from the signed-in user (`resolveUserEmailAddress`), never typed in by the user. Send it in the POST body (`FormData`), never in a URL: URLs are logged. |
-| `LEGACY_SERVICE_ID_TOKEN` | Server side only. Never in client bundles, loader data or logs. |
-| Advisor suggestions (`invitationSuggestions`) | Personal data. Show them only on the import review screen, don't persist them beyond the invitation the user confirms. |
+| Email address | Server side only, taken from the signed-in user (`resolveUserEmailAddress`), never typed in by the user. Send it in the JSON POST body, never in a URL: URLs are logged. |
+| ID token (`LEGACY_SERVICE_ID_TOKEN`, or the Cloud Run ID token that `authorized()` gets with `google-auth-library`) | Server side only. Never in client bundles, loader data or logs. |
+| Advisor suggestions (`invitationSuggestions`) | Personal data. fdm-app passes only user suggestions on (email and role, `getPortalImportInvitations`), in the `done` event of the import, to offer them in the wizard's invitation step. Don't persist them beyond the invitation the user confirms, and never send them to logs or analytics (counts only). |
 
 Rules that follow:
 
@@ -35,10 +35,12 @@ Rules that follow:
 ## Flow
 
 ```
-lookupLegacyFarmOfUser ─▶ importLegacyFarmOfUser ─▶ revalidateImportSteps ─▶ user review ─▶ runImportSteps
-   POST /lookups              POST /farms/export        catalogue checks        (fdm-app)      one transaction
-   summary + counts           steps + warnings          + step linkage                         in fdm-core
+lookupLegacyFarmOfUser ─▶ importLegacyFarmOfUser ─▶ revalidateImportSteps ─▶ user review ─▶ runImportSteps ─▶ claimLegacyFarmOfUser
+   POST /lookups              POST /farms/export        catalogue checks        (fdm-app)      one transaction     POST /farm-claims
+   summary + counts           steps + warnings          + step linkage                         in fdm-core         after the commit
 ```
+
+Every request goes through `authorized()` (`src/legacy-service-client.ts`): `LEGACY_SERVICE_ID_TOKEN` when set (local development against a deployed service), no token for a service on localhost, and otherwise a Cloud Run ID token for the origin of `LEGACY_SERVICE_BASE_URL` from the credentials of the environment (one cached `IdTokenClient` per audience). Tests stub the env or spy on `googleAuth.getIdTokenClient`, and call `resetIdTokenClients()`.
 
 | Function | Does |
 |---|---|
@@ -46,6 +48,7 @@ lookupLegacyFarmOfUser ─▶ importLegacyFarmOfUser ─▶ revalidateImportStep
 | `importLegacyFarmOfUser(fdm, principal_id)` / `importLegacyFarmByEmail(email)` | Fetches the export (`ExportFarmResponseSchema`): `stats`, `steps`, `invitationSuggestions`. |
 | `revalidateImportSteps(fdm, principal_id, steps)` | Checks the steps against the FDM catalogues and links; marks steps `invalid` or `corrected` with a warning. Never throws for bad data, except `invalid_backend_response` when one of the four catalogue steps is missing or `invalid`. |
 | `runImportSteps(fdm, principal_id, steps, onProgress?)` | Runs the `valid` and `corrected` steps in fdm-core in one transaction; `onProgress({ completed, total })` is called after each step that runs (imported or skipped), inside the transaction. |
+| `claimLegacyFarmOfUser(fdm, principal_id, b_id_farm)` | Records at the service that the legacy farm was imported into `b_id_farm`, so later lookups return `already_imported`. Needs write access to the farm. Idempotent (`created: false` for an existing claim); `ClaimConflictError` (409, `claim_conflict`) when it is claimed for another farm. Call it after the import committed; fdm-app reports a failure but doesn't fail the import. |
 
 The `…OfUser` variants look up the email address of the principal first (`getPrincipals`); organizations are refused (`OrganizationNotAllowedError`). The `…ByEmail` variants skip that lookup and trust the caller to pass an email address that was verified server side (for example in a helpdesk override); they are also what the tests call.
 
@@ -64,8 +67,10 @@ The validators are pure functions of `(steps, catalogue)`; `revalidateImportStep
 
 | Validator | Marks invalid / corrected, with warning |
 |---|---|
+| `mergeImportedCultivations` | runs first; merges, per field, cultivations of the same code with the same start date (fdm-core refuses the second: `Cultivation already exists`, which aborts the import), and continuations of a crop without a default end date (`b_lu_harvestable` `multiple`/`none`, such as the legacy grassland per year): the previous one has no end, the next starts by the day after its end, or in the next year with no other crop starting in the gap. `once` crops (also asparagus) keep one cultivation per year. The merged step keeps the place and id of the first step (so its harvests still follow it), the earliest start and the last end; *corrected*, `cultivations_merged`. The other steps are removed and their harvests point to the merged one |
+| `validateImportedFarms` | a farm with the portal's default name `Farm 1` (ignoring case and whitespace): *corrected* to `Mijn Bedrijf`, `default_name_overridden` |
 | `validateImportedCultivations` | unknown catalogue code `unknown_cultivation`; end not after start (as `addCultivation` requires) `invalid_end_date`; a year outside `b_lu_ya` (checked without iterating over the period, so a very long period can't bypass it) `cultivation_not_valid_in_year` |
-| `validateImportedHarvests` | a once-harvested cultivation with its own harvest step (not invalid, dated, after the cultivation; the last one counts) whose end date differs from the harvest date: *corrected* to the harvest date, `cultivation_ended_by_harvest`. A harvest dated before the start of its cultivation (any kind): invalid, `invalid_harvest_date`, and it doesn't count for the end date. Runs **first**, so `validateImportedCultivations` checks the years against that end date |
+| `validateImportedHarvests` | a once-harvested cultivation with its own harvest step (not invalid, dated, after the cultivation; the last one counts) whose end date differs from the harvest date: *corrected* to the harvest date, `cultivation_ended_by_harvest`. A harvest dated before the start of its cultivation (any kind): invalid, `invalid_harvest_date`, and it doesn't count for the end date. Runs before `validateImportedCultivations`, so that one checks the years against that end date |
 | `validateImportedFertilizerApplications` | unknown fertilizer `unknown_fertilizer`; amount (kg/ha, step `addFertilizerApplicationInKgHa`) missing, not finite or ≤ 0 `invalid_amount`; more than the fdm-core maximum: *corrected* to the maximum, `amount_too_high` |
 | `validateImportedMeasures` | unknown measure `unknown_measure`; no start `missing_start_date`; end before start `invalid_end_date`; conflicting catalogue measures, or the same measure twice, on the same field with overlapping periods `conflicting_measure`. As in fdm-core, an end date on 1 January counts as 31 December of the year before |
 | `validateImportedHerds` | unknown category `unknown_cattle_type` |
@@ -73,7 +78,7 @@ The validators are pure functions of `(steps, catalogue)`; `revalidateImportStep
 | `validateImportStepLinkage` | a parent (farm, field, cultivation, herd) that is missing, later in the steps or invalid: the child becomes invalid, its parent id becomes `null` where the schema allows it (not the farm id of a field, derogation or herd, nor the herd id of `addAnimalsToHerd`/`removeAnimalsFromHerd`), and gets `unknown_*` / `invalid_*`. A grazing whose herd and field belong to different farms (fdm-core refuses it): invalid, `field_of_other_farm`, ids kept |
 | `fillImportedHarvestDefaults` | not a check: a harvest parameter that is `null` gets the cultivation's default from the `brp` catalogue (`getDefaultsForHarvestParameters`, once per code). Status and warnings unchanged. Runs **after** the last linkage, so only harvests that will be imported (not invalid, with a valid cultivation) are filled; `runImportSteps` passes only the non-null parameters |
 
-The fdm-core fertilizer getters only return catalogues enabled on a farm of the principal, and the new farm doesn't exist yet at validation time. So `revalidateImportSteps` reads the `baat` catalogue itself (`getImportFertilizerCatalogue`): only that catalogue and only the fields the check needs. Read its TSDoc before changing how it loads fertilizers.
+The new farm doesn't exist yet at validation time, so `revalidateImportSteps` reads the `baat` catalogue with `getFertilizersFromPublicCatalogues` of fdm-core, which needs no farm with the catalogue enabled. The other fdm-core fertilizer getters only return catalogues enabled on a farm of the principal.
 
 ## Running the steps (`src/import.ts`)
 
@@ -87,7 +92,7 @@ The fdm-core fertilizer getters only return catalogues enabled on a farm of the 
 
 ## Errors
 
-Errors are `BaseError` subclasses from `makeError(status, code, description)` in `src/error.ts`; wrap unknown exceptions with `handleError(err, message)`. The domain errors in `legacy-service-util.ts` use status **400**, not 401/403/404, so that fdm-app does not trigger a new sign-in. `handleErrorResponse` maps other service statuses to codes (`unauthorized`, `forbidden`, `too_many_requests`, …). A response that is not JSON or doesn't match the schema is `invalid_backend_response` (`parseResponseBody`). Don't put emails or response bodies in a message.
+Errors are `BaseError` subclasses from `makeError(status, code, description)` in `src/error.ts`; wrap unknown exceptions with `handleError(err, message)`. The domain errors in `legacy-service-util.ts` use status **400**, not 401/403/404, so that fdm-app does not trigger a new sign-in; `ClaimConflictError` is 409. `handleErrorResponse` maps other service statuses to codes (`unauthorized`, `forbidden`, `too_many_requests`, …). A response that is not JSON or doesn't match the schema is `invalid_backend_response` (`parseResponseBody`). Don't put emails or response bodies in a message.
 
 ## Adding or changing a step type
 
