@@ -8,6 +8,7 @@ import {
 } from "@nmi-agro/fdm-core"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
+import { compareByAnimalCategory } from "~/lib/animal-category-order"
 import { fdm } from "~/lib/fdm.server"
 import { farmTodayKey, toDayKey } from "~/lib/grazing-dates"
 import { getHerdMoveTargets, type HerdMoveTarget } from "~/lib/herd-moves.server"
@@ -97,7 +98,7 @@ export interface HerdCardData {
  * @param b_id_farm - The farm.
  * @param timeframe - The calendar year whose grazings count.
  * @param year - The calendar year whose average livestock units the cards show.
- * @returns One entry per herd, in the order of the farm's herds.
+ * @returns One entry per herd, ordered by animal category (RVO code, `rvo_100` first) and name.
  */
 export async function getHerdCards(
   principal_id: string,
@@ -129,7 +130,13 @@ export async function getHerdCards(
           period: { start: todayKey, end: todayKey },
         }).byHerd
       : null
-  return herds.map((h) => {
+  const ordered = [...herds].sort((a, b) =>
+    compareByAnimalCategory(
+      { l_id_category: a.l_id_category, name: a.l_herd_name },
+      { l_id_category: b.l_id_category, name: b.l_herd_name },
+    ),
+  )
+  return ordered.map((h) => {
     const status = herdGrazingStatus(
       grazings.filter((g) => g.l_id_herd === h.l_id_herd),
       todayKey,

@@ -62,6 +62,7 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table"
+import { compareByAnimalCategory } from "~/lib/animal-category-order"
 import { clientConfig } from "~/lib/config"
 
 /** Dutch labels of the values the review shows, from the options of fdm-core. */
@@ -450,7 +451,10 @@ export function AnimalImportReviewView({
 
   // The new animals per suggested category, to choose one herd for each group at once
   const groups = useMemo(() => {
-    const byKey = new Map<string, { label: string; items: RvoAnimalReviewItem[] }>()
+    const byKey = new Map<
+      string,
+      { label: string; l_id_category: string | null; items: RvoAnimalReviewItem[] }
+    >()
     for (const item of review.items) {
       if (item.status !== "NEW_REMOTE" || !item.remote) continue
       const category = review.categories.find(
@@ -459,11 +463,21 @@ export function AnimalImportReviewView({
       const key = `${item.remote.l_specie}:${item.remote.l_sex ?? ""}:${item.remote.suggestedCategory ?? ""}`
       const label =
         category?.l_category ?? labels.species[item.remote.l_specie] ?? item.remote.l_specie
-      const group = byKey.get(key) ?? { label, items: [] }
+      const group = byKey.get(key) ?? {
+        label,
+        l_id_category: item.remote.suggestedCategory ?? null,
+        items: [],
+      }
       group.items.push(item)
       byKey.set(key, group)
     }
-    return [...byKey.values()]
+    // In the order of the RVO table: rvo_100 first
+    return [...byKey.values()].sort((a, b) =>
+      compareByAnimalCategory(
+        { l_id_category: a.l_id_category, name: a.label },
+        { l_id_category: b.l_id_category, name: b.label },
+      ),
+    )
   }, [review.items, review.categories, labels.species])
 
   const issuesByItem = useMemo(() => {

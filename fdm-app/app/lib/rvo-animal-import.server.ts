@@ -7,6 +7,7 @@ import {
 } from "@nmi-agro/fdm-core"
 import { data } from "react-router"
 import { captureEvent } from "~/lib/analytics.server"
+import { compareByAnimalCategory } from "~/lib/animal-category-order"
 import { fdm } from "~/lib/fdm.server"
 import {
   AnimalImportChoiceError,
@@ -222,17 +223,25 @@ export async function fetchAnimalImportReview(
         ),
         remoteAnimals: mapped.animals,
         reviewHash,
-        herds: herds.map((herd) => ({
-          l_id_herd: herd.l_id_herd,
-          l_herd_name: herd.l_herd_name,
-          l_id_category: herd.l_id_category,
-          l_category: herd.l_category,
-          l_specie: herd.l_specie,
-          l_sex_options: herd.l_sex_options,
-          l_start: herd.l_start,
-          l_end: herd.l_end,
-        })),
-        categories: categories.map((category) => ({
+        // In the order of the RVO table, so the choices read like the herds on Melkvee
+        herds: [...herds]
+          .sort((a, b) =>
+            compareByAnimalCategory(
+              { l_id_category: a.l_id_category, name: a.l_herd_name },
+              { l_id_category: b.l_id_category, name: b.l_herd_name },
+            ),
+          )
+          .map((herd) => ({
+            l_id_herd: herd.l_id_herd,
+            l_herd_name: herd.l_herd_name,
+            l_id_category: herd.l_id_category,
+            l_category: herd.l_category,
+            l_specie: herd.l_specie,
+            l_sex_options: herd.l_sex_options,
+            l_start: herd.l_start,
+            l_end: herd.l_end,
+          })),
+        categories: [...categories].sort(compareByAnimalCategory).map((category) => ({
           l_id_category: category.l_id_category,
           l_category: category.l_category,
           l_specie: category.l_specie,
