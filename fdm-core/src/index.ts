@@ -181,6 +181,7 @@ export type { FdmServerType } from "./fdm-server.types"
 export {
   addFertilizer,
   addFertilizerApplication,
+  addFertilizerApplicationInKgHa,
   addFertilizerToCatalogue,
   getFertilizer,
   getFertilizerApplication,
