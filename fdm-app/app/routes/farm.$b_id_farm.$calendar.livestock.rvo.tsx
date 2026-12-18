@@ -22,7 +22,7 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router"
-import { redirectWithSuccess } from "remix-toast"
+import { dataWithError, redirectWithSuccess } from "remix-toast"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { FarmContent } from "~/components/blocks/farm/farm-content"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
@@ -60,6 +60,8 @@ import {
   RVO_ANIMAL_IMPORT_FLAG,
   saveAnimalImport,
 } from "~/lib/rvo-animal-import.server"
+import { describeRvoMaintenance } from "~/lib/rvo-maintenance"
+import { getRvoMaintenance } from "~/lib/rvo-maintenance.server"
 import {
   AnimalImportChoicesSchema,
   generateAuthUrl,
@@ -136,9 +138,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const session = await getSession(request)
     await assertCanImport(request, session.principal_id, b_id_farm)
 
-    const [farm, farms] = await Promise.all([
+    const [farm, farms, rvoMaintenance] = await Promise.all([
       getFarm(fdm, session.principal_id, b_id_farm),
       getFarms(fdm, session.principal_id),
+      getRvoMaintenance(session.principal_id, "ienr"),
     ])
 
     const credentials = getRvoCredentials()
@@ -146,9 +149,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const rvoToken = await parseRvoToken(request.headers.get("Cookie"), "animals")
     const url = new URL(request.url)
 
-    // Not awaited: the page shows its progress while I&R is asked, which takes a while
+    // Not awaited: the page shows its progress while I&R is asked, which takes a while. During
+    // active maintenance nothing is fetched, also for a login that started before it: the token
+    // is cleared and the card shows the maintenance.
+    const inMaintenance = rvoMaintenance?.status === "active"
     let review: Promise<AnimalImportFetchResult> | null = null
-    if (rvoToken && credentials && farm.b_businessid_farm) {
+    if (!inMaintenance && rvoToken && credentials && farm.b_businessid_farm) {
       const rvoClient = createConfiguredRvoClient(credentials)
       rvoClient.setAccessToken(rvoToken.accessToken)
       review = fetchAnimalImportReview(
@@ -158,7 +164,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         { year, kvkNumber: farm.b_businessid_farm },
         "eherkenning",
       )
-    } else if (dev && url.searchParams.has(DEV_FETCH_PARAM)) {
+    } else if (!inMaintenance && dev && url.searchParams.has(DEV_FETCH_PARAM)) {
       review = fetchAnimalImportReview(
         dev.client,
         session.principal_id,
@@ -179,6 +185,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         isRvoConfigured: credentials !== undefined,
         isDevMode: dev !== undefined,
         rvoMode: rvoToken?.mode ?? null,
+        rvoMaintenance,
         labels: {
           species: Object.fromEntries(animalSpeciesOptions.map((o) => [o.value, o.label])),
           arriving: Object.fromEntries(arrivingMethodOptions.map((o) => [o.value, o.label])),
@@ -206,6 +213,7 @@ export default function RvoAnimalImportPage() {
     isRvoConfigured,
     isDevMode,
     rvoMode,
+    rvoMaintenance,
     labels,
     permissionDeniedMessage,
     review,
@@ -250,7 +258,11 @@ export default function RvoAnimalImportPage() {
             <FarmContent>
               <div className="mx-auto flex w-full flex-col items-center gap-6 py-6 sm:w-[600px]">
                 {isDevMode ? (
-                  <RvoAnimalDevCard calendar={calendar} isStarting={isStarting} />
+                  <RvoAnimalDevCard
+                    calendar={calendar}
+                    isStarting={isStarting}
+                    maintenance={rvoMaintenance}
+                  />
                 ) : (
                   <RvoConnectCard
                     kind="animals"
@@ -261,6 +273,7 @@ export default function RvoAnimalImportPage() {
                     defaultMode={parseRvoRequestMode(searchParams.get("rvo_mode"))}
                     isImporting={isStarting}
                     isRvoConfigured={isRvoConfigured}
+                    maintenance={rvoMaintenance}
                   />
                 )}
               </div>
@@ -335,6 +348,15 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     const formData = await request.formData()
     const intent = formData.get("intent")
+
+    // Fetching waits for active maintenance of I&R; saving animals that were already fetched
+    // doesn't call RVO, so it stays possible.
+    if (intent === "start_import" || intent === "start_dev_import") {
+      const rvoMaintenance = await getRvoMaintenance(session.principal_id, "ienr")
+      if (rvoMaintenance?.status === "active") {
+        return dataWithError(null, describeRvoMaintenance(rvoMaintenance, "ienr"))
+      }
+    }
 
     if (intent === "start_import") {
       const credentials = getRvoCredentials()

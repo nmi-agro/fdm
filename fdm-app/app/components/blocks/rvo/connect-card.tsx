@@ -23,7 +23,7 @@ import {
 import { Label } from "~/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover"
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group"
-import { describeRvoMaintenance, type RvoMaintenance } from "~/lib/rvo-maintenance"
+import { describeRvoMaintenance, type RvoMaintenance, type RvoService } from "~/lib/rvo-maintenance"
 
 /** Whose RVO data the user requests. Mirrors `RvoRequestMode` in `~/integrations/rvo.server`. */
 export type RvoRequestMode = "own_farm" | "machtiging"
@@ -62,12 +62,14 @@ export function parseRvoRequestMode(value: string | null | undefined): RvoReques
 /** The copy that differs between the fields and the animals import. */
 const KIND_COPY = {
   fields: {
+    service: "edicrop",
     title: "Percelen ophalen bij RVO",
     feature: "Het ophalen van percelen bij RVO",
     reads: (calendar: string) => `de percelen die voor ${calendar} bij RVO geregistreerd zijn`,
     noKvk: "Voeg het KvK-nummer toe om percelen bij RVO op te halen.",
   },
   animals: {
+    service: "ienr",
     title: "Dieren ophalen bij RVO",
     feature: "Het ophalen van dieren bij RVO",
     reads: (calendar: string) =>
@@ -88,17 +90,26 @@ interface RvoConnectCardProps {
   kvkHref: string
   isImporting: boolean
   isRvoConfigured: boolean
-  /** Maintenance of the RVO fields service; while it is active, the user can't connect. */
+  /**
+   * Maintenance of the RVO service of this kind (EDI-Crop for fields, I&R for animals); while it
+   * is active, the user can't connect.
+   */
   maintenance?: RvoMaintenance | null
   /** Option to select initially, for example after a retry with the other option. */
   defaultMode?: RvoRequestMode
 }
 
-/** Notice about (scheduled) maintenance at RVO, shown at the top of the card. */
-function RvoMaintenanceNotice({ maintenance }: { maintenance: RvoMaintenance }) {
+/** Notice about (scheduled) maintenance at RVO, shown at the top of a card that fetches from RVO. */
+export function RvoMaintenanceNotice({
+  maintenance,
+  service,
+}: {
+  maintenance: RvoMaintenance
+  service: RvoService
+}) {
   const isActive = maintenance.status === "active"
   const Icon = isActive ? Wrench : CalendarClock
-  const description = describeRvoMaintenance(maintenance)
+  const description = describeRvoMaintenance(maintenance, service)
   return (
     <div role="status" className="bg-muted/50 flex items-start gap-2 rounded-md border p-3 text-sm">
       <Icon className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -214,7 +225,7 @@ export function RvoConnectCard({
         </CardHeader>
 
         <CardContent className="space-y-6">
-          {maintenance && <RvoMaintenanceNotice maintenance={maintenance} />}
+          {maintenance && <RvoMaintenanceNotice maintenance={maintenance} service={copy.service} />}
           <fieldset
             className="space-y-3"
             aria-describedby={showModeError ? modeErrorId : undefined}

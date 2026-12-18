@@ -19,8 +19,10 @@ import type {
   AnimalImportHerdOption,
   AnimalImportReview,
 } from "~/lib/rvo-animal-import.server"
+import type { RvoMaintenance } from "~/lib/rvo-maintenance"
 import { FarmContent } from "~/components/blocks/farm/farm-content"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
+import { RvoMaintenanceNotice } from "~/components/blocks/rvo/connect-card"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
@@ -176,10 +178,14 @@ export function AnimalImportFetching({
 export function RvoAnimalDevCard({
   calendar,
   isStarting,
+  maintenance = null,
 }: {
   calendar: string
   isStarting: boolean
+  /** Maintenance of I&R; while it is active, fetching is not possible, as on the real card. */
+  maintenance?: RvoMaintenance | null
 }) {
+  const inMaintenance = maintenance?.status === "active"
   return (
     <Card className="w-full">
       <Form method="post" className="flex flex-col gap-6">
@@ -200,8 +206,13 @@ export function RvoAnimalDevCard({
             er iets verandert.
           </CardDescription>
         </CardHeader>
+        {maintenance && (
+          <CardContent>
+            <RvoMaintenanceNotice maintenance={maintenance} service="ienr" />
+          </CardContent>
+        )}
         <CardFooter>
-          <Button type="submit" disabled={isStarting} className="w-full">
+          <Button type="submit" disabled={isStarting || inMaintenance} className="w-full">
             {isStarting ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />

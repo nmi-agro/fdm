@@ -6,13 +6,29 @@ export const RVO_MAINTENANCE_FLAG = "rvo_maintenance"
 /**
  * RVO service that a feature of the app depends on, named as in the RVO connector:
  * - `edicrop`: EDI-Crop, used to fetch the fields of a farm.
+ * - `ienr`: identification and registration of animals (I&R), used to fetch the animals of a
+ *   farm.
  */
-export type RvoService = "edicrop"
+export type RvoService = "edicrop" | "ienr"
+
+/** The names a window may use for a service, after `normalizeServiceName`. */
+const SERVICE_NAMES: Record<RvoService, string[]> = {
+  edicrop: ["edicrop"],
+  // "I&R" normalizes to "ir"
+  ienr: ["ienr", "ir"],
+}
+
+/** What the user can't fetch while a service is under maintenance. */
+const SERVICE_SUBJECTS: Record<RvoService, string> = {
+  edicrop: "percelen",
+  ienr: "dieren",
+}
 
 /**
  * One maintenance window in the payload of the `rvo_maintenance` flag. Every key is optional:
- * - `services`: the RVO services under maintenance, such as `["edicrop"]`. Leave it out for
- *   maintenance of all RVO services. Case, spaces and hyphens are ignored (`EDI-Crop` works).
+ * - `services`: the RVO services under maintenance, such as `["edicrop"]` or `["ienr"]`. Leave it
+ *   out for maintenance of all RVO services. Case, spaces, hyphens and `&` are ignored
+ *   (`EDI-Crop` and `I&R` work).
  * - `start` and `end`: the window, as an ISO 8601 date-time. Give the UTC offset
  *   (`2026-12-19T08:00:00+01:00`); without it the time is read in the server's time zone.
  * - `message`: an extra sentence shown to the user, for example what RVO announced.
@@ -99,7 +115,7 @@ export function resolveRvoMaintenance(
     .filter(
       (window) =>
         window.services === undefined ||
-        window.services.some((name) => normalizeServiceName(name) === service),
+        window.services.some((name) => SERVICE_NAMES[service].includes(normalizeServiceName(name))),
     )
     .map((window) => ({
       start: parseDate(window.start),
@@ -168,21 +184,27 @@ function formatRvoMaintenanceWindow(start: string, end: string): string {
 }
 
 /**
- * Describes maintenance of EDI-Crop in one or two Dutch sentences, for the notice on the pages
- * that fetch fields from RVO.
+ * Describes maintenance of an RVO service in one or two Dutch sentences, for the notice on the
+ * pages that fetch fields or animals from RVO.
+ *
+ * @param maintenance - The maintenance, from `resolveRvoMaintenance`.
+ * @param service - The service it is about; decides what can't be fetched. Defaults to `edicrop`.
  */
-export function describeRvoMaintenance(maintenance: RvoMaintenance): string {
+export function describeRvoMaintenance(
+  maintenance: RvoMaintenance,
+  service: RvoService = "edicrop",
+): string {
   const { status, start, end } = maintenance
+  const subject = SERVICE_SUBJECTS[service]
   let text: string
   if (status === "scheduled" && start) {
     text = end
-      ? `Door onderhoud bij RVO kunt u ${formatRvoMaintenanceWindow(start, end)} geen percelen ophalen bij RVO.`
-      : `Door onderhoud bij RVO kunt u vanaf ${formatRvoMaintenanceMoment(start)} tijdelijk geen percelen ophalen bij RVO.`
+      ? `Door onderhoud bij RVO kunt u ${formatRvoMaintenanceWindow(start, end)} geen ${subject} ophalen bij RVO.`
+      : `Door onderhoud bij RVO kunt u vanaf ${formatRvoMaintenanceMoment(start)} tijdelijk geen ${subject} ophalen bij RVO.`
   } else if (end) {
-    text = `Door onderhoud bij RVO kunt u tot ${formatRvoMaintenanceMoment(end)} geen percelen ophalen bij RVO.`
+    text = `Door onderhoud bij RVO kunt u tot ${formatRvoMaintenanceMoment(end)} geen ${subject} ophalen bij RVO.`
   } else {
-    text =
-      "Door onderhoud bij RVO kunt u op dit moment geen percelen ophalen bij RVO. Probeer het later opnieuw."
+    text = `Door onderhoud bij RVO kunt u op dit moment geen ${subject} ophalen bij RVO. Probeer het later opnieuw.`
   }
   return maintenance.message ? `${text} ${maintenance.message}` : text
 }

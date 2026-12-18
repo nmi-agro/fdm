@@ -96,6 +96,8 @@ Je runderen, schapen, geiten en paarden staan in de identificatie en registratie
 
 Je logt in bij RVO met eHerkenning, net als bij het [ophalen van percelen](/manual/bedrijf-aanmaken#rvo): met **Verbinden met RVO** ga je naar de inlogpagina van RVO en kom je daarna terug. RVO zoekt de UBN's bij het KvK-nummer van je bedrijf. Per dier vraagt {{appName}} op wanneer het op je bedrijf kwam en wegging, en waarom. Bij een paar honderd dieren duurt dat ongeveer een halve minuut. Er verandert niets tot je de wijzigingen opslaat.
 
+Voert RVO onderhoud uit aan de I&R, dan zie je dat bovenaan de kaart, met de tijden van het onderhoud. Tijdens het onderhoud kun je geen dieren ophalen; probeer het daarna opnieuw. Dieren die je al hebt opgehaald, kun je wel opslaan. Gepland onderhoud zie je al van tevoren.
+
 Daarna zie je per dier hoe het op je bedrijf staat en hoe het bij RVO staat:
 
 - _Nieuw_: het dier staat bij RVO, maar nog niet op je bedrijf. Bij **Koppels voor nieuwe dieren** kies je per groep in welke koppel de nieuwe dieren komen: een bestaande koppel, of een nieuwe koppel van de voorgestelde diercategorie. Per dier pas je dat in de lijst nog aan.
