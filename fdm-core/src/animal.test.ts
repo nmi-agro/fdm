@@ -440,6 +440,39 @@ describe("Animal Domain", () => {
     await updateAnimal(fdm, principal_id, l_id_animal, { l_leaving_date: new Date("2025-03-01") })
   })
 
+  it("should move a whole stay in one update, later or earlier", async () => {
+    const l_id_animal = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
+      l_arriving_method: "transferred",
+      l_arriving_date: new Date("2025-01-01"),
+      l_leaving_date: new Date("2025-02-01"),
+    })
+
+    // The new arrival is after the stored departure, but not after the departure of this update
+    await updateAnimal(fdm, principal_id, l_id_animal, {
+      l_arriving_date: new Date("2025-03-01"),
+      l_leaving_date: new Date("2025-04-01"),
+    })
+    let animal = await getAnimal(fdm, principal_id, l_id_animal)
+    expect(animal.l_arriving_date).toEqual(new Date("2025-03-01"))
+    expect(animal.l_leaving_date).toEqual(new Date("2025-04-01"))
+
+    await updateAnimal(fdm, principal_id, l_id_animal, {
+      l_arriving_date: new Date("2025-01-01"),
+      l_leaving_date: new Date("2025-02-01"),
+    })
+    animal = await getAnimal(fdm, principal_id, l_id_animal)
+    expect(animal.l_arriving_date).toEqual(new Date("2025-01-01"))
+    expect(animal.l_leaving_date).toEqual(new Date("2025-02-01"))
+
+    // A departure of the same update still has to come after the new arrival
+    await expect(
+      updateAnimal(fdm, principal_id, l_id_animal, {
+        l_arriving_date: new Date("2025-05-01"),
+        l_leaving_date: new Date("2025-04-01"),
+      }),
+    ).rejects.toMatchObject({ cause: { message: expect.stringContaining("after the departure") } })
+  })
+
   it("should move the arrival of an animal born on the farm with a corrected birth date", async () => {
     const l_id_animal = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
       l_birth_date: new Date("2025-03-01"),
@@ -589,6 +622,11 @@ describe("Animal Domain", () => {
         l_sex: "female",
         l_coatcolor: "rvo_VOS",
       }),
+    ).rejects.toMatchObject({ cause: { message: expect.stringContaining("does not belong") } })
+
+    // Changing only the species keeps the stored colour, so it must fit the new species
+    await expect(
+      updateAnimal(fdm, principal_id, l_id_animal, { l_specie: "horse" }),
     ).rejects.toMatchObject({ cause: { message: expect.stringContaining("does not belong") } })
 
     await updateAnimal(fdm, principal_id, l_id_animal, { l_coatcolor: null })

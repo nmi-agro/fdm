@@ -31,7 +31,9 @@ import {
   type ImportReviewAction,
   isRvoPermissionDeniedError,
   resolveAnimalImportChoices,
+  RVO_ANIMAL_SPECIES,
   type RvoAnimalRequest,
+  type RvoAnimalSpeciesCode,
   type RvoAnimalReviewItem,
   type RvoAnimalWarning,
   type RvoImportAnimal,
@@ -124,12 +126,45 @@ async function compareWithFarm(
   return { items, localAnimals, herds, categories, reviewHash: getAnimalReviewHash(items) }
 }
 
+/**
+ * The FDM species whose list from I&R is complete: requested on a UBN, without a list that I&R
+ * cut off, an animal left out for a withdrawn registration, or another I&R warning on a list.
+ */
+function getCompleteSpecies(
+  ubns: { speciesCodes: RvoAnimalSpeciesCode[] }[],
+  warnings: RvoAnimalWarning[],
+): Set<string> {
+  const gaps = warnings.filter(
+    (w) => w.code === "truncated" || w.code === "withdrawn" || w.code === "ienr_warning",
+  )
+  // A gap without a species could be in any species
+  if (gaps.some((w) => !w.speciesCode)) return new Set()
+  const incomplete = new Set(gaps.map((w) => w.speciesCode))
+  const species = new Set<string>()
+  for (const code of ubns.flatMap((u) => u.speciesCodes)) {
+    if (incomplete.has(code)) continue
+    species.add(RVO_ANIMAL_SPECIES[code])
+    // I&R registers horses and ponies as one species
+    if (RVO_ANIMAL_SPECIES[code] === "horse") species.add("pony")
+  }
+  return species
+}
+
 /** The default choice of an item: the first allowed action, with the suggested herd. */
 function getDefaultChoice(
   item: RvoAnimalReviewItem,
   invalidLifeNumbers: Set<string>,
+  completeSpecies: Set<string>,
 ): AnimalImportChoice {
   const allowed = getAllowedAnimalImportActions(item)
+  // A local animal that I&R lacks is only removed by default when I&R listed its species in full
+  if (
+    allowed[0] === "REMOVE_LOCAL" &&
+    !(item.local && completeSpecies.has(item.local.l_specie)) &&
+    allowed.includes("KEEP_LOCAL")
+  ) {
+    return { action: "KEEP_LOCAL" }
+  }
   // A life number that fdm-core refuses would fail the whole save
   if (
     item.remote &&
@@ -216,6 +251,7 @@ export async function fetchAnimalImportReview(
         w.code === "invalid_life_number" && w.l_id_eartag ? [w.l_id_eartag] : [],
       ),
     )
+    const completeSpecies = getCompleteSpecies(result.ubns, warnings)
     captureEvent(principal_id, "animals_requested_rvo_successful", {
       b_id_farm,
       calendar: year,
@@ -233,7 +269,10 @@ export async function fetchAnimalImportReview(
           items.map((item) => [item.item_id, getAllowedAnimalImportActions(item)]),
         ),
         defaultChoices: Object.fromEntries(
-          items.map((item) => [item.item_id, getDefaultChoice(item, invalidLifeNumbers)]),
+          items.map((item) => [
+            item.item_id,
+            getDefaultChoice(item, invalidLifeNumbers, completeSpecies),
+          ]),
         ),
         remoteAnimals: mapped.animals,
         reviewHash,

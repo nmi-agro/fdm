@@ -871,19 +871,23 @@ export async function updateAnimal(
       // Serialize with every other livestock change on this farm before reading anything
       await lockFarmOf(tx, { l_id_animal })
 
-      // A coat colour belongs to the species the animal has after this change
-      if (properties.l_coatcolor) {
-        let l_specie = properties.l_specie
-        if (!l_specie) {
-          const [current] = await tx
-            .select({ l_specie: schema.animals.l_specie })
-            .from(schema.animals)
-            .where(eq(schema.animals.l_id_animal, l_id_animal))
-            .limit(1)
-          if (!current) throw new Error("Animal does not exist")
-          l_specie = current.l_specie
+      // The coat colour belongs to the species the animal has after this change, also when only
+      // the species changes
+      if (properties.l_coatcolor || properties.l_specie) {
+        const [current] = await tx
+          .select({
+            l_specie: schema.animals.l_specie,
+            l_coatcolor: schema.animals.l_coatcolor,
+          })
+          .from(schema.animals)
+          .where(eq(schema.animals.l_id_animal, l_id_animal))
+          .limit(1)
+        if (!current) throw new Error("Animal does not exist")
+        const l_coatcolor =
+          properties.l_coatcolor !== undefined ? properties.l_coatcolor : current.l_coatcolor
+        if (l_coatcolor) {
+          assertCoatColorMatchesSpecies(l_coatcolor, properties.l_specie ?? current.l_specie)
         }
-        assertCoatColorMatchesSpecies(properties.l_coatcolor, l_specie)
       }
 
       // A changed arrival moves the start of the first herd assignment along; an animal born on
@@ -893,7 +897,8 @@ export async function updateAnimal(
         properties.l_arriving_date ||
         properties.l_arriving_method !== undefined
       ) {
-        const birthDate = await updateArrival(tx, l_id_animal, properties)
+        // The departure of this same call counts, so the grouping of the dates does not matter
+        const birthDate = await updateArrival(tx, l_id_animal, properties, l_leaving_date)
         if (birthDate) animalProperties.l_birth_date = birthDate
       }
 
@@ -1129,6 +1134,8 @@ function assertNotBefore(date: Date | string, reference: Date, message: string):
  * an arrival date that differs from the birth date is refused, and an animal of unknown birth date
  * gets its arrival date as birth date. Any other animal arrives on its own arrival date.
  *
+ * @param newLeavingDate - The departure set by the same update, or `undefined` when it keeps its
+ *   departure.
  * @returns The birth date to store when it follows from the arrival, otherwise `undefined`.
  */
 async function updateArrival(
@@ -1139,6 +1146,7 @@ async function updateArrival(
     l_arriving_date?: schema.animalArrivingTypeInsert["l_arriving_date"]
     l_arriving_method?: schema.animalArrivingTypeInsert["l_arriving_method"]
   },
+  newLeavingDate: Date | null | undefined,
 ): Promise<Date | undefined> {
   const [current] = await tx
     .select({
@@ -1182,7 +1190,7 @@ async function updateArrival(
   }
 
   if (arrivalDate && arrivalDate.getTime() !== current.l_arriving_date?.getTime()) {
-    await moveArrival(tx, l_id_animal, arrivalDate)
+    await moveArrival(tx, l_id_animal, arrivalDate, newLeavingDate)
   }
   if (method !== current.l_arriving_method) {
     await tx
@@ -1197,6 +1205,9 @@ async function updateArrival(
  * Moves the arrival of an animal, together with the start of its first herd assignment, so the
  * animal joins its first herd on the day it arrives. Runs under the farm lock.
  *
+ * A departure set by the same update counts instead of the stored one, also for the end of an
+ * assignment that ends at the stored departure, as the departure moves that end along.
+ *
  * @throws When the new date is after the departure, after the end of the first assignment or the
  *   start of a later one, or on a day the herd of the first assignment does not run.
  */
@@ -1204,14 +1215,17 @@ async function moveArrival(
   tx: FdmType,
   l_id_animal: schema.animalsTypeSelect["l_id_animal"],
   arrivalDate: Date,
+  newLeavingDate: Date | null | undefined,
 ): Promise<void> {
   const [leaving] = await tx
     .select({ l_leaving_date: schema.animalLeaving.l_leaving_date })
     .from(schema.animalLeaving)
     .where(eq(schema.animalLeaving.l_id_animal, l_id_animal))
     .limit(1)
-  if (leaving?.l_leaving_date) {
-    assertNotBefore(leaving.l_leaving_date, arrivalDate, "Arrival cannot be after the departure")
+  const storedLeavingDate = leaving?.l_leaving_date ?? null
+  const leavingDate = newLeavingDate !== undefined ? newLeavingDate : storedLeavingDate
+  if (leavingDate) {
+    assertNotBefore(leavingDate, arrivalDate, "Arrival cannot be after the departure")
   }
 
   const assignments = await tx
@@ -1225,9 +1239,15 @@ async function moveArrival(
     .orderBy(asc(schema.animalAssigning.l_assigning_start), asc(schema.animalAssigning.created))
   const [first, ...later] = assignments
   if (first) {
-    if (first.l_assigning_end) {
+    const endsAtDeparture =
+      newLeavingDate !== undefined &&
+      first.l_assigning_end !== null &&
+      storedLeavingDate !== null &&
+      first.l_assigning_end.getTime() === new Date(storedLeavingDate).getTime()
+    const firstEnd = endsAtDeparture ? newLeavingDate : first.l_assigning_end
+    if (firstEnd) {
       assertNotBefore(
-        first.l_assigning_end,
+        firstEnd,
         arrivalDate,
         "Arrival cannot be after the end of the animal's first herd assignment",
       )

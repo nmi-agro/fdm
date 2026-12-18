@@ -96,6 +96,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
     const session = await getSession(request)
     const timeframe = getTimeframe(params)
+    const period = {
+      start: timeframe.start ?? new Date(`${calendar}-01-01T00:00:00`),
+      end: timeframe.end ?? serverNow(),
+    }
     const [farm, farms, herds, animals, animalsInYear, categories] = await Promise.all([
       getFarm(fdm, session.principal_id, b_id_farm),
       getFarms(fdm, session.principal_id),
@@ -108,10 +112,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ),
       getAnimalsForFarm(fdm, session.principal_id, b_id_farm),
       // Also the animals that left the farm during the year, for the "Afgevoerd" view
-      getAnimalsForFarmInPeriod(fdm, session.principal_id, b_id_farm, {
-        start: timeframe.start ?? new Date(`${calendar}-01-01T00:00:00`),
-        end: timeframe.end ?? serverNow(),
-      }),
+      getAnimalsForFarmInPeriod(fdm, session.principal_id, b_id_farm, period),
       getAnimalCategoriesForFarm(fdm, session.principal_id, b_id_farm),
     ])
     const activeIds = new Set(animals.map((a) => a.l_id_animal))
@@ -156,9 +157,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       defaultArrivalDay: herdArrivalDefaultKey(calendar, serverNow()),
       defaultBirthDay: birthDefaultKey(calendar, serverNow()),
       animals: animals.map(toRow),
-      // Animals that left in the year and are not on the farm now
+      // Animals that left in the year and are not on the farm now; not those that left later
       departed: animalsInYear
-        .filter((a) => !activeIds.has(a.l_id_animal) && a.l_leaving_date)
+        .filter(
+          (a) =>
+            !activeIds.has(a.l_id_animal) &&
+            a.l_leaving_date &&
+            new Date(a.l_leaving_date) <= period.end,
+        )
         .map(toRow),
       farmWritePermission,
     }

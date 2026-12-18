@@ -105,7 +105,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const headers = new Headers({
     "Content-Type": "text/event-stream",
-    "Cache-Control": "no-cache",
+    // no-transform keeps the compression middleware from buffering the events
+    "Cache-Control": "no-cache, no-transform",
     Connection: "keep-alive",
     "X-Accel-Buffering": "no",
   })

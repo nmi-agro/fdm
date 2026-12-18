@@ -565,9 +565,10 @@ function whyLocalArrivalIsKept(
  *   I&R), `ADD_REMOTE` (adds it as a new animal and leaves the local one), `IGNORE`.
  * - `MATCH`: `KEEP_LOCAL`.
  * - `CONFLICT`: `UPDATE_FROM_REMOTE`, `KEEP_LOCAL`.
- * - `NEW_LOCAL`: without a life number `REMOVE_LOCAL`, `KEEP_LOCAL`: I&R lists every animal of
- *   these species, so a left-over counted animal means the count was too high. With a life
- *   number `KEEP_LOCAL`, `REMOVE_LOCAL`.
+ * - `NEW_LOCAL`: without a life number `REMOVE_LOCAL`, `KEEP_LOCAL`: when I&R lists every animal
+ *   of the species, a left-over counted animal means the count was too high. The caller keeps
+ *   the animal by default when the list of its species is not complete. With a life number
+ *   `KEEP_LOCAL`, `REMOVE_LOCAL`.
  *
  * @param item - The review item.
  * @returns The allowed actions, default first.
@@ -630,20 +631,26 @@ export function getDefaultAnimalImportChoices(
 
 /**
  * Computes a stable hash of the review items: their IDs, statuses, linked local animals and
- * differences. Saving with an outdated hash means the farm or I&R changed after the review.
+ * differences, with the local and I&R values of each difference. Saving with an outdated hash
+ * means the farm or I&R changed after the review.
  *
  * @param items - The review items.
  * @returns A hex-encoded SHA-256 hash.
  */
 export function getAnimalReviewHash(items: RvoAnimalReviewItem[]): string {
-  const normalized = items
+  // Dates by day, so a review whose dates went through JSON still matches
+  const value = (v: unknown) => (v instanceof Date ? dayKey(v) : (v ?? null))
+  const normalized = [...items]
+    .sort((a, b) => a.item_id.localeCompare(b.item_id))
     .map((item) => [
       item.item_id,
       item.status,
       item.local?.l_id_animal ?? null,
-      [...item.diffs].sort(),
+      // The compared values too, so a value changed after the review makes the review stale
+      [...item.diffs]
+        .sort()
+        .map((key) => [key, value(item.local?.[key]), value(item.remote?.[key])]),
     ])
-    .sort((a, b) => String(a[0]).localeCompare(String(b[0])))
   return createHash("sha256").update(JSON.stringify(normalized)).digest("hex")
 }
 

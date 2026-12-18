@@ -14,6 +14,7 @@ import {
   resolveAnimalImportChoices,
   RvoAnimalReviewStatus,
   type RvoImportAnimal,
+  RvoImportAnimalSchema,
   toRvoImportAnimals,
 } from "./animal-import"
 
@@ -563,6 +564,33 @@ describe("getAnimalReviewHash", () => {
       i === 0 ? { ...item, status: RvoAnimalReviewStatus.CONFLICT } : item,
     )
     expect(getAnimalReviewHash(changed)).not.toBe(getAnimalReviewHash(items))
+  })
+
+  it("changes when a compared value changes, not when a date goes through JSON", () => {
+    const items = compareAnimals(
+      [local({ l_id_worknumber: "0001" })],
+      [remote({ l_id_worknumber: "0099" })],
+      [COWS],
+    )
+    expect(items[0].diffs).toContain("l_id_worknumber")
+    const otherLocal = compareAnimals(
+      [local({ l_id_worknumber: "0002" })],
+      [remote({ l_id_worknumber: "0099" })],
+      [COWS],
+    )
+    expect(otherLocal[0].diffs).toEqual(items[0].diffs)
+    expect(getAnimalReviewHash(otherLocal)).not.toBe(getAnimalReviewHash(items))
+
+    const viaJson = compareAnimals(
+      [local({ l_id_worknumber: "0001" })],
+      [
+        RvoImportAnimalSchema.parse(
+          JSON.parse(JSON.stringify(remote({ l_id_worknumber: "0099" }))),
+        ),
+      ],
+      [COWS],
+    )
+    expect(getAnimalReviewHash(viaJson)).toBe(getAnimalReviewHash(items))
   })
 })
 
