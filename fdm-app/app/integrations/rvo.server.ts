@@ -2,7 +2,7 @@ import { nanoid } from "nanoid"
 import { createCookie } from "react-router"
 import { z } from "zod"
 import { serverConfig } from "~/lib/config.server"
-import { createRvoClient, type RvoLogXml } from "~/lib/rvo.server"
+import { createRvoAbaClient, createRvoClient, type RvoLogXml } from "~/lib/rvo.server"
 
 /**
  * Whose RVO data the user requests.
@@ -14,6 +14,17 @@ import { createRvoClient, type RvoLogXml } from "~/lib/rvo.server"
  */
 export const RvoRequestModeSchema = z.enum(["own_farm", "machtiging"])
 export type RvoRequestMode = z.infer<typeof RvoRequestModeSchema>
+
+/**
+ * What the user requests at RVO: the fields, or the animals from I&R. The two log in for different
+ * services, so a token is only used by the page of its own kind.
+ */
+export type RvoImportKind = "fields" | "animals"
+
+function parseRvoImportKind(value: unknown): RvoImportKind {
+  // An older state or token cookie, without a kind, is from the fields import
+  return value === "animals" ? "animals" : "fields"
+}
 
 /** Mode used when an older state or token cookie does not contain a mode. */
 const DEFAULT_RVO_REQUEST_MODE: RvoRequestMode = "machtiging"
@@ -74,28 +85,43 @@ export const rvoTokenCookie = createCookie("rvo_token", {
 })
 
 /**
- * Serializes the RVO access token and the request mode into the signed `rvo_token` cookie.
+ * Serializes the RVO access token, the request mode and the import kind into the signed
+ * `rvo_token` cookie.
  * @returns The `Set-Cookie` header value.
  */
-export async function serializeRvoToken(accessToken: string, mode: RvoRequestMode) {
-  return await rvoTokenCookie.serialize({ accessToken, mode })
+export async function serializeRvoToken(
+  accessToken: string,
+  mode: RvoRequestMode,
+  kind: RvoImportKind = "fields",
+) {
+  return await rvoTokenCookie.serialize({ accessToken, mode, kind })
 }
 
 /**
  * Reads the RVO access token and the request mode from the signed `rvo_token` cookie.
  * A cookie that only contains the access token is read with the `machtiging` mode.
- * @returns The access token and mode, or `null` when the cookie is missing or empty.
+ * @param cookieHeader The `Cookie` header of the request.
+ * @param kind The import of the page that reads it; a token of the other kind is ignored.
+ * @returns The access token and mode, or `null` when the cookie is missing, empty or of the
+ *   other kind.
  */
 export async function parseRvoToken(
   cookieHeader: string | null,
+  kind: RvoImportKind = "fields",
 ): Promise<{ accessToken: string; mode: RvoRequestMode } | null> {
   const value: unknown = await rvoTokenCookie.parse(cookieHeader)
   if (typeof value === "string") {
-    return value ? { accessToken: value, mode: DEFAULT_RVO_REQUEST_MODE } : null
+    return value && kind === "fields"
+      ? { accessToken: value, mode: DEFAULT_RVO_REQUEST_MODE }
+      : null
   }
   if (value && typeof value === "object" && "accessToken" in value) {
-    const { accessToken, mode } = value as { accessToken: unknown; mode?: unknown }
-    if (typeof accessToken === "string" && accessToken) {
+    const {
+      accessToken,
+      mode,
+      kind: tokenKind,
+    } = value as { accessToken: unknown; mode?: unknown; kind?: unknown }
+    if (typeof accessToken === "string" && accessToken && parseRvoImportKind(tokenKind) === kind) {
       return { accessToken, mode: parseRvoRequestMode(mode) }
     }
   }
@@ -107,9 +133,15 @@ export async function parseRvoToken(
  * @param farmId The farm the RVO data is requested for.
  * @param returnUrl The page to return to after the callback.
  * @param mode Whose RVO data the user requests; carried through the OAuth round trip.
+ * @param kind What the user requests: the fields (default) or the animals.
  * @returns { state, cookieHeader } The base64 state string and the serialized cookie header.
  */
-export async function createRvoState(farmId: string, returnUrl: string, mode: RvoRequestMode) {
+export async function createRvoState(
+  farmId: string,
+  returnUrl: string,
+  mode: RvoRequestMode,
+  kind: RvoImportKind = "fields",
+) {
   // Store path-only to avoid fragile origin comparisons and prevent open redirects.
   // isOfOrigin returns true for root-relative paths, so no origin check needed.
   // request.url is always an absolute URL, so new URL() is safe here.
@@ -121,6 +153,7 @@ export async function createRvoState(farmId: string, returnUrl: string, mode: Rv
       farmId,
       returnUrl: safeReturnUrl,
       mode,
+      kind,
       nonce,
     }),
   ).toString("base64")
@@ -184,9 +217,14 @@ export async function parseRvoState(request: Request, stateFromUrl: string) {
       farmId: string
       returnUrl: string
       mode?: unknown
+      kind?: unknown
       nonce: string
     }
-    return { ...decodedState, mode: parseRvoRequestMode(decodedState.mode) }
+    return {
+      ...decodedState,
+      mode: parseRvoRequestMode(decodedState.mode),
+      kind: parseRvoImportKind(decodedState.kind),
+    }
   } catch {
     throw new Response("Ongeldig state formaat", { status: 400 })
   }
@@ -217,6 +255,23 @@ type RvoCredentials = {
   clientName: string
   pkioPrivateKey: string
   logXml: RvoLogXml
+}
+
+/**
+ * The I&R development mode, when it is set: a client that logs in to RVO's acceptance environment
+ * with the I&R account, and the test farm to request. Never set in production (see
+ * `config.server.ts`).
+ */
+export function getRvoIenrDevClient() {
+  const dev = serverConfig.integrations.rvoIenrDev
+  if (!dev) return undefined
+  const { clientName, logXml } = serverConfig.integrations.rvo
+  const name = clientName?.trim() && clientName !== "undefined" ? clientName : "fdm-app"
+  return {
+    client: createRvoAbaClient(dev.username, dev.password, name, logXml),
+    kvkNumber: dev.kvkNumber,
+    ubn: dev.ubn,
+  }
 }
 
 /**

@@ -63,6 +63,15 @@ export const EXPECTED_STATUS: Record<string, { status: number; reason: string }>
   "/support/settings/agents": { status: 403, reason: "only for helpdesk agents" },
   "/support/settings/blocked-emails": { status: 403, reason: "only for helpdesk agents" },
   "/support/settings/profile": { status: 403, reason: "only for helpdesk agents" },
+  "/farm/:b_id_farm/:calendar/livestock/rvo": {
+    status: 403,
+    reason:
+      "behind the feature flag rvo-animal-import, which stays off without PostHog; checks that the flag fails closed",
+  },
+  "/farm/:b_id_farm/:calendar/livestock/rvo/stream": {
+    status: 403,
+    reason: "the stream of the RVO animals import, behind the same feature flag as its page",
+  },
   "/organization/:slug/requests/new": {
     status: 403,
     reason: "only for admins of a verified organization; the seeded organization is not verified",

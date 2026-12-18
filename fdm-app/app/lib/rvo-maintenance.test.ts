@@ -63,6 +63,19 @@ describe("resolveRvoMaintenance", () => {
     expect(resolveRvoMaintenance(true, named, "edicrop", now)?.status).toBe("active")
   })
 
+  it("keeps the windows of EDI-Crop and I&R apart", () => {
+    const fields = { ...window, services: ["edicrop"] }
+    const animals = { ...window, services: ["ienr"] }
+    expect(resolveRvoMaintenance(true, fields, "ienr", now)).toBeNull()
+    expect(resolveRvoMaintenance(true, animals, "edicrop", now)).toBeNull()
+    expect(resolveRvoMaintenance(true, animals, "ienr", now)?.status).toBe("active")
+  })
+
+  it("reads I&R written as on the RVO site", () => {
+    const named = { ...window, services: ["I&R"] }
+    expect(resolveRvoMaintenance(true, named, "ienr", now)?.status).toBe("active")
+  })
+
   it("picks the window of the service from a list", () => {
     const payload = [
       {
@@ -173,5 +186,11 @@ describe("describeRvoMaintenance", () => {
     })
     expect(text).toContain("Probeer het later opnieuw.")
     expect(text.endsWith("Zie de website van RVO.")).toBe(true)
+  })
+
+  it("names what can't be fetched per service", () => {
+    const maintenance = resolveRvoMaintenance(true, window, "edicrop", now)!
+    expect(describeRvoMaintenance(maintenance)).toContain("geen percelen ophalen")
+    expect(describeRvoMaintenance(maintenance, "ienr")).toContain("geen dieren ophalen")
   })
 })

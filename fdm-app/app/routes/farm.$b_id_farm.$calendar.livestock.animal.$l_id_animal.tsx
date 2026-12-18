@@ -1,8 +1,10 @@
 import {
+  arrivingMethodOptions,
   assignAnimalToHerd,
   checkPermission,
   getAnimal,
   getAnimalAssignmentHistory,
+  getAnimalsForFarmInPeriod,
   getFarm,
   getFarms,
   getGrazingCalendarForFarm,
@@ -22,6 +24,7 @@ import {
   NavLink,
   useFetcher,
   useLoaderData,
+  useSearchParams,
 } from "react-router"
 import { dataWithSuccess } from "remix-toast"
 import type { HelpHandle } from "~/lib/manual/help-targets"
@@ -86,12 +89,21 @@ export const meta: MetaFunction = () => {
   ]
 }
 
-/** A day on this page, e.g. "3 mei", or "3 mei 2024" with the year. */
+/** How an animal left the farm. */
+type LeavingMethod = (typeof leavingMethodOptions)[number]["value"]
+
 /** A stored calendar day (midnight UTC, or `YYYY-MM-DD`) as a date, the same day in any time zone. */
 const calendarDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`)
 
+/** A day on this page, e.g. "3 mei", or "3 mei 2024" with the year. */
 const formatAnimalDay = (iso: string, withYear = false) =>
   format(calendarDay(iso), withYear ? "d MMM yyyy" : "d MMM", { locale: nl })
+
+/**
+ * A moment a record was saved, on its day in the Netherlands, written like the other days on the
+ * page (e.g. "18 dec. 2026").
+ */
+const formatMoment = (iso: string) => formatAnimalDay(farmTodayKey(new Date(iso)), true)
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   try {
@@ -118,6 +130,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     if (animal.b_id_farm !== b_id_farm) {
       throw data("Dier niet gevonden op dit bedrijf", { status: 404 })
     }
+    // The mother's page, when she is or was on this farm; life numbers are stored normalized
+    const mother = animal.l_id_eartag_mother
+      ? (
+          await getAnimalsForFarmInPeriod(fdm, session.principal_id, b_id_farm, {
+            start: new Date(0),
+            end: new Date("9999-12-31T00:00:00Z"),
+          })
+        ).find((candidate) => candidate.l_id_eartag === animal.l_id_eartag_mother)
+      : undefined
     const now = serverNow()
     const todayKey = farmTodayKey(now)
     // Grazing dates and the birth date are calendar days, stored as midnight UTC
@@ -198,6 +219,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       animal: {
         l_id_animal: animal.l_id_animal,
         l_id_eartag: animal.l_id_eartag,
+        l_id_eartag_mother: animal.l_id_eartag_mother,
+        motherAnimalId: mother?.l_id_animal ?? null,
         l_id_worknumber: animal.l_id_worknumber,
         l_specie: animal.l_specie,
         // A calendar day, the same in any time zone
@@ -207,6 +230,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           ? new Date(animal.l_arriving_date).toISOString()
           : null,
         l_arriving_method: animal.l_arriving_method,
+        // The Dutch label of how it arrived, e.g. "Geboren"
+        arrivingLabel:
+          arrivingMethodOptions.find((o) => o.value === animal.l_arriving_method)?.label ?? null,
         l_leaving_date: animal.l_leaving_date
           ? new Date(animal.l_leaving_date).toISOString()
           : null,
@@ -216,6 +242,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         l_id_herd: animal.l_id_herd,
         l_id_category: animal.l_id_category,
         l_category: animal.l_category,
+        // When the animal's own record was added and last changed (not its arrival or departure)
+        created: new Date(animal.created).toISOString(),
+        updated: animal.updated ? new Date(animal.updated).toISOString() : null,
       },
       history: history.map((h) => ({
         l_id_herd: h.l_id_herd,
@@ -320,9 +349,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     if (intent === "record_departure") {
       const leavingDateVal = formText(formData, "l_leaving_date")
+      const submittedMethod = formData.get("l_leaving_method")
       const l_leaving_method =
-        (formData.get("l_leaving_method") as "died" | "sold" | "slaughtered" | "exported" | null) ??
-        "sold"
+        leavingMethodOptions.find((o) => o.value === submittedMethod)?.value ?? "transferred"
 
       if (!leavingDateVal) {
         throw data("Kies de datum van vertrek.", { status: 400 })
@@ -350,6 +379,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function AnimalDetailPage() {
+  const { animal } = useLoaderData<typeof loader>()
+  // A link to the mother stays on this route: start the forms afresh for the other animal
+  return <AnimalDetail key={animal.l_id_animal} />
+}
+
+function AnimalDetail() {
   const {
     b_id_farm,
     calendar,
@@ -391,12 +426,23 @@ export default function AnimalDetailPage() {
     : undefined
   const plannedLeavingMethod = plannedMethod?.label.toLowerCase()
   const [leavingDate, setLeavingDate] = useState(plannedLeavingDay ?? "")
-  const [leavingMethod, setLeavingMethod] = useState<"sold" | "died" | "slaughtered" | "exported">(
-    plannedMethod?.value ?? "sold",
+  const [leavingMethod, setLeavingMethod] = useState<LeavingMethod>(
+    plannedMethod?.value ?? "transferred",
   )
 
   const currentHerd = herds.find((h) => h.l_id_herd === animal.l_id_herd)
   const sexAfterMove = moveTargets.find((t) => t.l_id_herd === targetHerdId)?.l_sex_after
+
+  // Back to the list as it was: the same herd filter and search
+  const [searchParams] = useSearchParams()
+  const listQuery = new URLSearchParams(
+    [...searchParams].filter(([key]) => key === "herd" || key === "q"),
+  ).toString()
+  const listHref = `/farm/${b_id_farm}/${calendar}/livestock/animals${listQuery ? `?${listQuery}` : ""}#vee-dieren`
+  // Category and herd under the title, once when the herd carries the category's name
+  const subtitle = [animal.l_category, currentHerd?.l_herd_name]
+    .filter((part, index, parts): part is string => Boolean(part) && parts.indexOf(part) === index)
+    .join(" · ")
 
   const handleDetailsSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -438,9 +484,10 @@ export default function AnimalDetailPage() {
     <PageContainer className="bg-background">
       <Header
         action={{
-          to: `/farm/${b_id_farm}/${calendar}/livestock/animals`,
+          to: listHref,
           label: "Terug naar dierenoverzicht",
           disabled: false,
+          variant: "outline",
         }}
       >
         <HeaderFarm b_id_farm={b_id_farm} farmOptions={farmOptions} />
@@ -452,11 +499,7 @@ export default function AnimalDetailPage() {
         </BreadcrumbItem>
         <BreadcrumbSeparator className="hidden xl:block" />
         <BreadcrumbItem className="hidden xl:block">
-          <BreadcrumbLink
-            render={<NavLink to={`/farm/${b_id_farm}/${calendar}/livestock/animals`} />}
-          >
-            Vee
-          </BreadcrumbLink>
+          <BreadcrumbLink render={<NavLink to={listHref} />}>Vee</BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>{animalName}</BreadcrumbItem>
@@ -465,7 +508,7 @@ export default function AnimalDetailPage() {
       <div>
         <FarmTitle
           title={animalName}
-          description={[animal.l_category, currentHerd?.l_herd_name].filter(Boolean).join(" · ")}
+          description={subtitle}
           rightNode={
             isLeft ? (
               <Badge variant="outline" className="text-muted-foreground">
@@ -482,22 +525,51 @@ export default function AnimalDetailPage() {
           <div className="space-y-6">
             {/* Key facts of the animal */}
             <Card className="p-4">
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 xl:grid-cols-5">
                 <div className="min-w-0">
                   <dt className="text-muted-foreground text-xs">Levensnummer</dt>
                   <dd className="truncate font-semibold tabular-nums">
                     {animal.l_id_eartag ?? "Geen levensnummer"}
                   </dd>
+                  {animal.l_id_eartag_mother && (
+                    <dd className="text-muted-foreground truncate text-xs tabular-nums">
+                      <span>Moeder </span>
+                      {animal.motherAnimalId ? (
+                        <NavLink
+                          to={`/farm/${b_id_farm}/${calendar}/livestock/animal/${animal.motherAnimalId}`}
+                          className="text-foreground underline underline-offset-2 hover:no-underline"
+                        >
+                          {animal.l_id_eartag_mother}
+                        </NavLink>
+                      ) : (
+                        <span>{animal.l_id_eartag_mother}</span>
+                      )}
+                    </dd>
+                  )}
                 </div>
                 <div className="min-w-0">
                   <dt className="text-muted-foreground text-xs">Huidige koppel</dt>
-                  <dd className="truncate font-semibold">
+                  <dd
+                    className="line-clamp-2 font-semibold"
+                    title={currentHerd?.l_herd_name ?? undefined}
+                  >
                     {currentHerd?.l_herd_name ?? "Geen koppel"}
                   </dd>
                 </div>
                 <div className="min-w-0">
                   <dt className="text-muted-foreground text-xs">Diercategorie</dt>
-                  <dd className="truncate font-semibold">{animal.l_category ?? "—"}</dd>
+                  <dd className="line-clamp-2 font-semibold" title={animal.l_category ?? undefined}>
+                    {animal.l_category ?? "—"}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-muted-foreground text-xs">Op het bedrijf sinds</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {animal.l_arriving_date ? formatAnimalDay(animal.l_arriving_date, true) : "—"}
+                  </dd>
+                  {animal.arrivingLabel && (
+                    <dd className="text-muted-foreground text-xs">{animal.arrivingLabel}</dd>
+                  )}
                 </div>
                 <div className="min-w-0">
                   <dt className="text-muted-foreground text-xs">Weidegang {calendar}</dt>
@@ -508,6 +580,12 @@ export default function AnimalDetailPage() {
                   </dd>
                 </div>
               </dl>
+              <p className="text-muted-foreground mt-3 border-t pt-3 text-xs">
+                <span>
+                  In {clientConfig.name} sinds {formatMoment(animal.created)}
+                </span>
+                {animal.updated && <span> · gewijzigd op {formatMoment(animal.updated)}</span>}
+              </p>
             </Card>
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -516,8 +594,10 @@ export default function AnimalDetailPage() {
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-base">Kenmerken & Gegevens</CardTitle>
-                    <CardDescription className="text-xs">
+                    <CardDescription className="text-xs text-pretty">
                       Pas levensnummer, werknummer, geboortedatum of geslacht aan.
+                      {animal.l_id_eartag &&
+                        " Dit dier staat ook bij RVO: wat u hier wijzigt, ziet u bij de volgende keer ophalen als verschil met RVO."}
                     </CardDescription>
                   </CardHeader>
                   <form
