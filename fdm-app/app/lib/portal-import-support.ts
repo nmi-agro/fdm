@@ -1,5 +1,41 @@
 import type { AppLookupResult } from "~/lib/portal-import.server"
 
+/**
+ * Why an advisor asks for help with a farmer on the advice page:
+ * - `no_address`: no email address is known that finds the farmer's farm.
+ * - `wrong_address`: the farmer didn't get the invitation, or it could not be delivered.
+ */
+export type PortalAdviceSupportReason = "no_address" | "wrong_address"
+
+/**
+ * Builds the pre-filled support message for an advisor who can't reach an advised farmer. It
+ * names the farmer and the farm as the advisor saw them, and asks for the correct address, which
+ * the advisor types in the ticket. It contains no email address and no legacy identifier.
+ *
+ * @param reason - Why the advisor asks for help.
+ * @param farmerName - Name of the farmer, `null` when unknown.
+ * @param farmName - Name of the farm, `null` when unknown.
+ */
+export function buildPortalAdviceSupportMessage(
+  reason: PortalAdviceSupportReason,
+  farmerName: string | null,
+  farmName: string | null,
+): string {
+  const who = [farmerName, farmName ? `bedrijf ${farmName}` : null].filter(Boolean).join(", ")
+  const subject = who ? `de boer ${who}` : "een boer"
+  const problem =
+    reason === "no_address"
+      ? "maar er is geen e-mailadres bekend waarmee de boer het bedrijf kan vinden."
+      : "maar de uitnodiging komt niet aan. Het e-mailadres uit NMI Portal klopt waarschijnlijk niet meer."
+
+  return [
+    `Ik was in NMI Portal adviseur van ${subject}. Ik wil deze boer uitnodigen om over te stappen, ${problem}`,
+    "",
+    "Het juiste e-mailadres van de boer is:",
+    "",
+  ].join("\n")
+}
+
 /** The reasons a user can ask for help from the NMI Portal import lookup screen. */
 export const PORTAL_IMPORT_SUPPORT_INTENTS = [
   "support_error",

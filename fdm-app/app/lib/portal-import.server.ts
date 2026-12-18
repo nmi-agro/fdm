@@ -18,7 +18,8 @@ import { captureEvent } from "./analytics.server"
 import { serverConfig } from "./config.server"
 import { handleActionError, handleLoaderError } from "./error"
 
-const TIMEOUT_MS = 30000
+/** How long a request to the NMI Portal export service may take. */
+export const TIMEOUT_MS = 30000
 
 /**
  * Whether the farm import from the NMI Portal is available in this environment.
@@ -40,7 +41,8 @@ export function assertPortalImportConfigured() {
 }
 
 /** Message for a user who may not use the farm import from the NMI Portal. */
-const NOT_ENABLED_MESSAGE = "Het importeren uit NMI Portal is voor uw account nog niet beschikbaar."
+export const NOT_ENABLED_MESSAGE =
+  "Het importeren uit NMI Portal is voor uw account nog niet beschikbaar."
 
 /** Message for a user whose farm is being imported right now. */
 export const IN_PROGRESS_MESSAGE =
@@ -99,6 +101,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   not_found: "NMI Portal kon het bedrijf niet vinden.",
   method_not_allowed: "NMI Portal kon het verzoek niet verwerken.",
   too_many_requests: "NMI Portal is op dit moment te druk. Probeer het later opnieuw.",
+  lookup_reference_expired: "De lijst is verlopen. Laad de pagina opnieuw en probeer het nog eens.",
+  farmer_already_imported: "Deze boer heeft het bedrijf inmiddels zelf geïmporteerd.",
 }
 
 /** Whether the error, or an error in its cause chain, is a timeout or abort of the request. */
@@ -110,7 +114,8 @@ function isTimeout(err: unknown) {
   return false
 }
 
-function getErrorMessage(err: unknown) {
+/** A Dutch message for an error of the NMI Portal export service, without personal data. */
+export function getErrorMessage(err: unknown) {
   const code = getErrorCode(err)
   if (code === "timeout") {
     return "NMI Portal gaf niet op tijd antwoord."
