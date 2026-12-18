@@ -25,10 +25,10 @@ related:
   - veestapel
   - background/beweiding
   - gebruiksruimte
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
-Op de **Beweidingskalender**, onder **Melkvee** in het menu of via **Bekijk weidegang** op het bedrijfsdashboard, leg je vast welke koppel wanneer op welk perceel heeft geweid, en hoeveel uur per dag. {{appName}} rekent daaruit je weidedagen, de voortgang naar Weidemelk (120 dagen × 6 uur) en de veebezetting op het beweidingsplatform. De beweiding van deze dagen zie je ook op het [Melkvee-overzicht](/manual/veestapel#overzicht). Je hebt hiervoor minstens één koppel nodig (zie [Melkvee](/manual/veestapel)) en percelen met grasland in je [bouwplan](/manual/bouwplan).
+Op de **Beweidingskalender**, onder **Melkvee** in het menu, leg je vast welke koppel wanneer op welk perceel heeft geweid, en hoeveel uur per dag. {{appName}} rekent daaruit je weidedagen, de voortgang naar Weidemelk (120 dagen × 6 uur) en de veebezetting op het beweidingsplatform. De beweiding van deze dagen zie je ook op het [Melkvee-overzicht](/manual/veestapel#overzicht). Je hebt hiervoor minstens één koppel nodig (zie [Melkvee](/manual/veestapel)) en percelen met grasland in je [bouwplan](/manual/bouwplan).
 
 ## De beweidingskalender {#kalender}
 

@@ -70,6 +70,14 @@ describe("loader", () => {
     expect(location).toMatch(/^\/signin/)
   })
 
+  it("answers a calendar that is not one year the app offers with 400", async () => {
+    signInAs(owner.user)
+    for (const calendar of ["all", "1900"]) {
+      const { status } = await loadBlock(owner.ids.farm, calendar, "balances")
+      expect(status).toBe(400)
+    }
+  })
+
   it("answers an unknown block with 404", async () => {
     signInAs(owner.user)
     const { status } = await loadBlock(owner.ids.farm, String(owner.ids.year), "weather")

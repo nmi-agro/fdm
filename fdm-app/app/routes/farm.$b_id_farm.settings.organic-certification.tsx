@@ -9,7 +9,7 @@ import {
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
 import { ScrollText, Trash2 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Controller } from "react-hook-form"
 import {
   type ActionFunctionArgs,
@@ -23,7 +23,7 @@ import { RemixFormProvider, useRemixForm } from "remix-hook-form"
 import { dataWithSuccess } from "remix-toast"
 import type { FarmSettingsHandle } from "~/components/blocks/farm-settings/page"
 import { formSchema } from "~/components/blocks/organic-certification/schema"
-import { DatePicker } from "~/components/custom/date-picker"
+import { DatePicker } from "~/components/custom/date-picker-v2"
 import { Button } from "~/components/ui/button"
 import {
   Card,
@@ -315,9 +315,11 @@ function OrganicCertificationForm({ onCancel }: { onCancel: () => void }) {
     },
   })
 
-  // The form replaces the button that opened it, so focus moves to its first field
+  // The form replaces the button that opened it, so focus moves to its first field (the date
+  // picker makes its own input id, so it is found through the fieldset)
+  const fieldsetRef = useRef<HTMLFieldSetElement>(null)
   useEffect(() => {
-    document.getElementById("b_organic_issued")?.focus()
+    fieldsetRef.current?.querySelector("input")?.focus()
   }, [])
 
   return (
@@ -330,20 +332,36 @@ function OrganicCertificationForm({ onCancel }: { onCancel: () => void }) {
           </CardHeader>
           <CardContent>
             <fieldset
+              ref={fieldsetRef}
               disabled={form.formState.isSubmitting}
               className="grid gap-x-6 gap-y-6 sm:grid-cols-2"
             >
-              <DatePicker
-                form={form as any}
+              {/* An emptied date is `null` in the picker; the schema expects `undefined` for
+                  "not filled in" (coercing `null` would give 1 January 1970) */}
+              <Controller
                 name="b_organic_issued"
-                label="Startdatum"
-                description="De datum waarop het certificaat is ingegaan."
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <DatePicker
+                    label="Startdatum"
+                    description="De datum waarop het certificaat is ingegaan."
+                    field={{ ...field, onChange: (value) => field.onChange(value ?? undefined) }}
+                    fieldState={fieldState}
+                    required
+                  />
+                )}
               />
-              <DatePicker
-                form={form as any}
+              <Controller
                 name="b_organic_expires"
-                label="Einddatum"
-                description="De datum waarop het certificaat verloopt."
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <DatePicker
+                    label="Einddatum"
+                    description="De datum waarop het certificaat verloopt."
+                    field={{ ...field, onChange: (value) => field.onChange(value ?? undefined) }}
+                    fieldState={fieldState}
+                  />
+                )}
               />
               <Controller
                 name="b_organic_traces"

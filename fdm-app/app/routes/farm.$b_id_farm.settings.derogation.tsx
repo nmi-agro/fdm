@@ -93,7 +93,9 @@ export default function DerogationSettings() {
       // A year without derogation is a plain "no"
       value={(year) => (year === pendingYear ? !stored(year) : stored(year))}
       label={(year) => `Derogatie in ${year}`}
-      canWrite={farmWritePermission}
+      // The action switches the stored value, so a second change before the first is saved would
+      // be lost or reversed: the choices wait until it is saved
+      canWrite={farmWritePermission && fetcher.state === "idle"}
       onChange={(year, next) => {
         if (next === stored(year)) return
         // The action takes the current value and switches it

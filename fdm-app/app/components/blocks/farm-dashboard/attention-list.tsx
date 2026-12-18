@@ -116,7 +116,7 @@ export function AttentionList({
               className="h-auto px-0"
               onClick={() => setExpanded(!expanded)}
             >
-              <span key={expanded ? "less" : "more"}>
+              <span key={expanded ? "less" : `more:${hidden.length}`}>
                 {expanded
                   ? "Toon minder"
                   : `Toon nog ${hidden.length} ${hidden.length === 1 ? "punt" : "punten"}`}
@@ -130,7 +130,9 @@ export function AttentionList({
               className="text-muted-foreground h-auto px-0"
               onClick={() => showHiddenRules(key)}
             >
-              <span>{`${hiddenCount} verborgen ${hiddenCount === 1 ? "punt" : "punten"} weer tonen`}</span>
+              <span key={hiddenCount}>
+                {`${hiddenCount} verborgen ${hiddenCount === 1 ? "punt" : "punten"} weer tonen`}
+              </span>
             </Button>
           )}
         </div>
@@ -170,7 +172,8 @@ function AttentionRow({
         />
         <p className="text-sm text-pretty">
           <span className="sr-only">{`${LEVEL_LABEL[item.level]}: `}</span>
-          <span>{item.message}</span>
+          {/* Keyed by the text: a row keeps its id while its message changes */}
+          <span key={item.message}>{item.message}</span>
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2 pl-7 @2xl/attention:pl-0">
@@ -190,7 +193,7 @@ function AttentionRow({
             onClick={action.kind === "retry" ? onRetry : onReviewSuggestions}
           >
             {action.kind === "retry" && <RotateCw className="size-3.5" aria-hidden="true" />}
-            <span>{action.label}</span>
+            <span key={action.label}>{action.label}</span>
           </button>
         )}
         {item.dismissible && (

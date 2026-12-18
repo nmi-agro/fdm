@@ -195,6 +195,8 @@ export interface GrazingCalendarMatrix {
   }>
   summary: {
     weidedagen: number
+    /** Planned grazing days, of any length and by any herd. */
+    weidedagenPlanned: number
     averageHours: number
     weidemelkDays: number
     /** Planned days after today with at least 6 hours of grazing by dairy cows. */
@@ -516,6 +518,7 @@ export async function fetchGrazingCalendarMatrix(
     herds: herdList,
     summary: {
       weidedagen: metrics.weidedagen.total,
+      weidedagenPlanned: metrics.weidedagen.planned,
       averageHours: metrics.weideUren.averageHoursPerDay,
       weidemelkDays: metrics.weidemelk.qualifyingDays,
       weidemelkPlannedDays: metrics.weidemelk.plannedQualifyingDays,

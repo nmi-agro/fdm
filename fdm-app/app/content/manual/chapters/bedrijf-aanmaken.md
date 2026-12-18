@@ -3,7 +3,7 @@ title: Een bedrijf aanmaken
 description: Zet stap voor stap een bedrijf op, haal je percelen op via RVO en eHerkenning, een shapefile of de kaart, en upload je bodemanalyses.
 section: Aan de slag
 order: 3
-updated: 2026-12-17
+updated: 2026-12-18
 inApp:
   - Mijn bedrijven
   - Nieuw bedrijf
@@ -155,13 +155,15 @@ Wil je een adviseur of collega laten meekijken? Nodig ze hier alvast uit (zie [S
 
 ## Later percelen toevoegen {#percelen-toevoegen}
 
-Komt er een perceel bij, of heb je je registratie bij RVO aangepast? Klik op het bedrijfsdashboard bij **Gegevens**, of boven de lijst met percelen, op **Percelen toevoegen** en kies:
+Komt er een perceel bij, of heb je je registratie bij RVO aangepast? Klik boven de lijst met percelen op **Percelen toevoegen** en kies:
 
 - **Kiezen op de kaart**: percelen aanklikken op de kaart.
 - **Ophalen bij RVO**: percelen opnieuw ophalen met eHerkenning.
 - **RVO Shapefile uploaden**: een nieuwe shapefile uploaden.
 
-Labrapporten voor meerdere percelen tegelijk upload je bij **Bodemanalyses** in de strook **Gegevens** op het dashboard, met **Uploaden** (zie [Bodem](/manual/bodem)).
+Op het bedrijfsdashboard staan dezelfde keuzes als knoppen onder **Gegevens**: **Percelen kiezen op de kaart**, **Percelen ophalen bij RVO** en **Shapefile uploaden**.
+
+Labrapporten voor meerdere percelen tegelijk upload je op het dashboard met de knop **Bodemanalyses uploaden** onder **Gegevens** (zie [Bodem](/manual/bodem)).
 
 Bij RVO en de shapefile vergelijkt {{appName}} wat er al in de app staat met wat RVO heeft, met dezelfde [statussen](#vergelijking). Klik daarna op **Wijzigingen toepassen** en bevestig met **Bevestigen**. Verwijder je percelen, dan heet die knop **Bevestigen en verwijderen**.
 

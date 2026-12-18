@@ -6,12 +6,11 @@ import type { FeatureCollection, Geometry } from "geojson"
 import type { FillLayerSpecification } from "maplibre-gl"
 import { cn } from "cn"
 import { useMemo } from "react"
-import { Layer, type LayerProps } from "react-map-gl/maplibre"
+import { Layer, type LayerProps, Source } from "react-map-gl/maplibre"
 import { NavLink, useNavigate } from "react-router"
 import { MapTilerAttribution } from "~/components/blocks/atlas/atlas-attribution"
 import { Controls } from "~/components/blocks/atlas/atlas-controls"
 import { Atlas } from "~/components/blocks/atlas/atlas-shell"
-import { FieldSourceClickable } from "~/components/blocks/atlas/atlas-sources"
 import { getDottedFieldOutlineStyle, getFieldsStyle } from "~/components/blocks/atlas/atlas-styles"
 import {
   AtlasTooltip,
@@ -92,25 +91,23 @@ export default function FarmMapCanvas({
         showGeolocate={false}
         showCompass={false}
         showFlyToFields={geojson.features.length > 0}
+        storeViewState={false}
       />
       <MapTilerAttribution />
-      <FieldSourceClickable
-        id="fieldsSaved"
-        fieldsData={geojson}
-        onFieldClick={(feature) => {
-          // A finger cannot hover: its tap opens the popup, whose button opens the field
-          if (isTouch) return
-          const b_id = feature.properties?.b_id
-          if (b_id) void navigate(fieldHref(b_id))
-        }}
-      >
+      <Source id="fieldsSaved" type="geojson" data={geojson}>
         <Layer {...fill} />
         <Layer {...outline} />
         <Layer {...hitArea} />
-      </FieldSourceClickable>
+      </Source>
+      {/* Decided per pointer event, not per device: a mouse click opens the field, a tap opens
+          the popup, whose button opens the field (a finger cannot hover) */}
       <AtlasTooltip
         layers={[hitArea.id]}
-        touchDisplaysPopupInstead={isTouch}
+        touchDisplaysPopupInstead={true}
+        onFeatureClicked={(feature) => {
+          const b_id = feature.properties?.b_id
+          if (typeof b_id === "string") void navigate(fieldHref(b_id))
+        }}
         render={({ features, mode }) => {
           const field = features[0]
           if (!field) return null

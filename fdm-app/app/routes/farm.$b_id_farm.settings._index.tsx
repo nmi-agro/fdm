@@ -63,14 +63,20 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       (intention) => intention.b_grazing_intention_year === currentYear,
     )
 
-    // A farm has at most one certificate in practice; show the one that runs longest. A
-    // certificate without an expiry date is open-ended, as on the dashboard.
+    // Show the certificate that is valid now; without one, the one that runs longest (an upcoming
+    // or the last expired one). A certificate without an expiry date is open-ended, as on the
+    // dashboard.
+    const now = new Date()
     const expiresAt = (expires: Date | string | null | undefined) =>
       expires ? new Date(expires).getTime() : Number.POSITIVE_INFINITY
-    const certification = organicCertifications
-      .slice()
-      .sort((a, b) => expiresAt(b.b_organic_expires) - expiresAt(a.b_organic_expires))[0]
-    const now = new Date()
+    const isValidNow = (certificate: (typeof organicCertifications)[number]) =>
+      (!certificate.b_organic_issued || new Date(certificate.b_organic_issued) <= now) &&
+      expiresAt(certificate.b_organic_expires) >= now.getTime()
+    const certification =
+      organicCertifications.find(isValidNow) ??
+      organicCertifications
+        .slice()
+        .sort((a, b) => expiresAt(b.b_organic_expires) - expiresAt(a.b_organic_expires))[0]
 
     const activePrincipals = principals.filter((principal) => principal.status === "active")
     const pendingInvitations = principals.length - activePrincipals.length
@@ -154,16 +160,34 @@ export default function FarmSettingsOverview() {
     .filter(Boolean)
     .join(" · ")
 
+  const certificateText = certificationLabel(certification)
+  const grazingText = `Beweiding in ${grazing.year}: ${grazing.intention === null ? "niet ingevuld" : grazing.intention ? "ja" : "nee"}`
+  const accessText = formatAccess(access.names)
+  const invitationsText =
+    access.pendingInvitations === 1
+      ? "1 openstaande uitnodiging"
+      : `${access.pendingInvitations} openstaande uitnodigingen`
+  const derogationText =
+    derogationYears.length > 0
+      ? `Derogatie in ${listFormat.format(derogationYears.map(String))}`
+      : "Geen derogatie vastgelegd"
+
+  // Values are keyed by their text, and the whole overview by farm, so a translated text is
+  // replaced instead of patched when the value or the farm changes
   return (
-    <div className="space-y-8">
+    <div key={loaderData.b_id_farm} className="space-y-8">
       <FarmSettingsSection id="bedrijf" title="Bedrijf">
         <FarmSettingsRow
           to={`${base}/properties`}
           title="Gegevens"
           value={
             <>
-              <span className="text-foreground block">{farm.b_name_farm}</span>
-              <span className="block">{farmDetails}</span>
+              <span key={farm.b_name_farm} className="text-foreground block">
+                {farm.b_name_farm}
+              </span>
+              <span key={farmDetails} className="block">
+                {farmDetails}
+              </span>
             </>
           }
           actionLabel={actionLabel}
@@ -178,21 +202,13 @@ export default function FarmSettingsOverview() {
         <FarmSettingsRow
           to={`${base}/organic-certification`}
           title="Bio-certificaat"
-          value={
-            <span key={certification?.status ?? "none"}>{certificationLabel(certification)}</span>
-          }
+          value={<span key={certificateText}>{certificateText}</span>}
           actionLabel={actionLabel}
         />
         <FarmSettingsRow
           to={`${base}/grazing-intention`}
           title="Beweiding"
-          value={
-            <span key={String(grazing.intention)}>
-              {grazing.intention === null
-                ? `Beweiding in ${grazing.year}: niet ingevuld`
-                : `Beweiding in ${grazing.year}: ${grazing.intention ? "ja" : "nee"}`}
-            </span>
-          }
+          value={<span key={grazingText}>{grazingText}</span>}
           actionLabel={actionLabel}
         />
       </FarmSettingsSection>
@@ -203,12 +219,12 @@ export default function FarmSettingsOverview() {
           title="Toegang"
           value={
             <>
-              <span className="block">{formatAccess(access.names)}</span>
+              <span key={accessText} className="block">
+                {accessText}
+              </span>
               {access.pendingInvitations > 0 ? (
-                <span className="block">
-                  {access.pendingInvitations === 1
-                    ? "1 openstaande uitnodiging"
-                    : `${access.pendingInvitations} openstaande uitnodigingen`}
+                <span key={invitationsText} className="block">
+                  {invitationsText}
                 </span>
               ) : null}
             </>
@@ -226,13 +242,7 @@ export default function FarmSettingsOverview() {
           to={`${base}/derogation`}
           title="Derogatie"
           badge="t/m 2025"
-          value={
-            <span key={derogationYears.length > 0 ? "some" : "none"}>
-              {derogationYears.length > 0
-                ? `Derogatie in ${listFormat.format(derogationYears.map(String))}`
-                : "Geen derogatie vastgelegd"}
-            </span>
-          }
+          value={<span key={derogationText}>{derogationText}</span>}
           actionLabel={actionLabel}
         />
       </FarmSettingsSection>

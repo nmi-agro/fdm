@@ -60,6 +60,7 @@ export const meta: MetaFunction = () => {
 /** The key figures of a farm without a herd, which has no grazing calendar yet. */
 const EMPTY_SUMMARY: GrazingCalendarMatrix["summary"] = {
   weidedagen: 0,
+  weidedagenPlanned: 0,
   averageHours: 0,
   weidemelkDays: 0,
   weidemelkPlannedDays: 0,

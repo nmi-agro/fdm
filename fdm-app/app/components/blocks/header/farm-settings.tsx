@@ -27,7 +27,8 @@ export function HeaderFarmSettings({ b_id_farm }: { b_id_farm: string }) {
         <>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
-            <BreadcrumbPage>{title}</BreadcrumbPage>
+            {/* Keyed, so a translated title is replaced when the page changes */}
+            <BreadcrumbPage key={title}>{title}</BreadcrumbPage>
           </BreadcrumbItem>
         </>
       )}

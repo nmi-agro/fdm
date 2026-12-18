@@ -241,6 +241,9 @@ export async function getAdviceBlock(
 
     const withAdvice = rows.filter((row) => !row.error && Object.keys(row.values).length > 0)
     if (withAdvice.length === 0) {
+      // The fields have the data for an advice, but its calculation failed: offer a retry
+      const failedAdvice = rows.find((row) => row.error?.code === "advice_failed")
+      if (failedAdvice?.error) throw new Error(failedAdvice.error.message)
       return { status: "empty", message: "Nog geen advies: leg eerst de hoofdteelten vast." }
     }
     const nutrients = ADVICE_NUTRIENTS.map((nutrient) => {
@@ -300,6 +303,8 @@ export type BalancesBlockData = {
   organicMatter: (NonNullable<BalanceFigure> & { supply: number; degradation: number }) | null
   /** kg P₂O₅/ha, with the supply and removal. */
   phosphate: (NonNullable<BalanceFigure> & { supply: number; removal: number }) | null
+  /** The balances whose calculation failed (reported), as opposed to not being applicable. */
+  failed: Array<"nitrogen" | "organicMatter" | "phosphate">
 }
 
 /** The farm nitrogen, organic matter and phosphate balance, as on the balance pages. */
@@ -326,9 +331,10 @@ async function calculateBalancesBlock(
     getOrganicMatterBalanceForFarm({ fdm, principal_id, b_id_farm, timeframe }),
     getPhosphateBalanceForFarm({ fdm, principal_id, b_id_farm, timeframe }),
   ])
+  const failedBalances: BalancesBlockData["failed"] = []
   const value = <T extends { errorMessage?: string }>(
     result: PromiseSettledResult<T>,
-    name: string,
+    name: BalancesBlockData["failed"][number],
   ): T | null => {
     if (result.status === "rejected") {
       reportError(
@@ -336,13 +342,14 @@ async function calculateBalancesBlock(
         { page: "farm-dashboard", scope: `block:balances:${name}` },
         { b_id_farm },
       )
+      failedBalances.push(name)
       return null
     }
     // A balance that could not be calculated for the farm carries its own message
     return result.value.errorMessage ? null : result.value
   }
   const nitrogenValue = value(nitrogen, "nitrogen")
-  const organicMatterValue = value(organicMatter, "organic-matter")
+  const organicMatterValue = value(organicMatter, "organicMatter")
   const phosphateValue = value(phosphate, "phosphate")
   const data: BalancesBlockData = {
     nitrogen: nitrogenValue
@@ -374,6 +381,7 @@ async function calculateBalancesBlock(
           removal: phosphateValue.removal,
         }
       : null,
+    failed: failedBalances,
   }
   if (!data.nitrogen && !data.organicMatter && !data.phosphate) {
     return { status: "error", message: ERROR_MESSAGE }
@@ -426,11 +434,15 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
       getMeasuresFromCatalogue(fdm),
     ])
     const areaById = new Map(fields.map((field) => [field.b_id, field.b_area ?? 0]))
-    const production = scores.filter(
-      (field) => !field.isExcluded && !field.isBufferstrip && !field.isNature,
-    )
+    // A production field without a main cultivation is excluded from scoring, but still a
+    // production field without a score
+    const production = scores.filter((field) => !field.isBufferstrip && !field.isNature)
     const scored = production.filter((field) => field.score)
     if (scored.length === 0) {
+      // Fields that could be scored but have no score: their requests failed
+      if (production.some((field) => !field.isExcluded)) {
+        return failed(new Error("No BLN3 score for any scorable field"), "soil", args)
+      }
       return { status: "empty", message: "Nog geen bodemscores: leg eerst de hoofdteelten vast." }
     }
 
@@ -580,6 +592,10 @@ export async function getMineralizationBlock(
         if (getMineralizationAttentionItems(outcome).length > 0) data.needingAttention++
       } else if (outcome.status === "missing_harvest") data.waitingForHarvest++
       else if (outcome.status === "error") data.failed++
+    }
+    // Every calculation failed: a retry may help; a missing harvest is resolved by recording it
+    if (data.failed > 0 && data.calculated === 0 && data.waitingForHarvest === 0) {
+      return failed(new Error("Mineralization failed for every field"), "mineralization", args)
     }
     return { status: "ready", data }
   } catch (error) {

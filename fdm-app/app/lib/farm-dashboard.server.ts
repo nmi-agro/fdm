@@ -307,11 +307,16 @@ export async function getFarmDashboardFacts(
       isDairy: farm.b_farm_dairy,
       summary: {
         weidedagen: matrix.summary.weidedagen,
+        weidedagenPlanned: matrix.summary.weidedagenPlanned,
         averageHours: matrix.summary.averageHours,
         weidemelkDays: matrix.summary.weidemelkDays,
         weidemelkPlannedDays: matrix.summary.weidemelkPlannedDays,
       },
-      remainingSeasonDays: year < currentYear ? 0 : remainingSeasonDays(year, todayKey),
+      // Today still counts while its grazing is not recorded: it can still become a grazing day
+      remainingSeasonDays:
+        year < currentYear
+          ? 0
+          : remainingSeasonDays(year, todayKey) + (showWindow && !grazedToday ? 1 : 0),
       showWindow,
       todayKey,
       windowFields: showWindow

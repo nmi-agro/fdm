@@ -101,6 +101,7 @@ export function FarmCalculations({
   b_id_farm,
   calendar,
   canWrite,
+  hasApplications,
   norms,
   advice,
   balances,
@@ -110,6 +111,8 @@ export function FarmCalculations({
   b_id_farm: string
   calendar: string
   canWrite: boolean
+  /** Whether a fertilizer application is recorded in the year. */
+  hasApplications: boolean
   norms: DashboardBlockHandle<NormsBlockData>
   advice: DashboardBlockHandle<AdviceBlockData>
   balances: DashboardBlockHandle<BalancesBlockData>
@@ -138,6 +141,7 @@ export function FarmCalculations({
                 calendar={calendar}
                 canWrite={canWrite}
                 yearPath={yearPath}
+                hasApplications={hasApplications}
               />
             )}
           </BlockState>
@@ -244,14 +248,17 @@ function NormsContent({
   calendar,
   canWrite,
   yearPath,
+  hasApplications,
 }: {
   data: NormsBlockData
   calendar: string
   canWrite: boolean
   yearPath: string
+  hasApplications: boolean
 }) {
-  // Nothing applied yet: the whole room is the figure, not three zeros
-  const nothingApplied = data.items.every((norm) => norm.used === 0)
+  // Nothing applied yet: the whole room is the figure, not three zeros. Whether an application
+  // exists, not the totals, decides: a product without N or P also counts as an application.
+  const nothingApplied = !hasApplications
   return (
     <div className="space-y-4">
       {nothingApplied && (
@@ -361,7 +368,7 @@ function AdviceContent({ data }: { data: AdviceBlockData }) {
         </div>
       ))}
       <p className="text-muted-foreground text-xs">
-        {`Gemiddeld over ${plural(data.fieldsWithAdvice, "perceel", "percelen")} met een advies.`}
+        <span>{`Gemiddeld over ${plural(data.fieldsWithAdvice, "perceel", "percelen")} met een advies.`}</span>
         {data.fieldsWithoutAdvice > 0 && (
           <span>{` ${plural(data.fieldsWithoutAdvice, "perceel heeft", "percelen hebben")} nog geen advies.`}</span>
         )}

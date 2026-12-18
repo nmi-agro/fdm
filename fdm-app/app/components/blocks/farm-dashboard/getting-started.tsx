@@ -30,10 +30,15 @@ export function getChecklistKind(facts: {
   return yearDone ? null : "year"
 }
 
-/** The rules of "Dit vraagt aandacht" whose subject is a step of the checklist. */
-export const CHECKLIST_RULES: Record<ChecklistKind, readonly string[]> = {
-  onboarding: ["missing-main-cultivation", "soil-estimated"],
-  year: ["missing-main-cultivation"],
+/**
+ * The rules of "Dit vraagt aandacht" whose subject is an open step of the checklist. A step that
+ * is done hides its details, so its rule shows in the attention list again: one measured field
+ * ticks off the soil step, while other fields may still lack an analysis.
+ */
+export function getChecklistRules(kind: ChecklistKind, steps: GettingStartedSteps): string[] {
+  return kind === "onboarding" && !steps.soil
+    ? ["missing-main-cultivation", "soil-estimated"]
+    : ["missing-main-cultivation"]
 }
 
 export type GettingStartedSteps = {
@@ -58,7 +63,7 @@ type Step = {
 /**
  * The checklist of the dashboard (see {@link ChecklistKind}): the steps that make the
  * calculations work, in order, ticked off as the data comes in. While it shows, it is the only
- * place for the rules in {@link CHECKLIST_RULES}; the attention list leaves them out. A farm
+ * place for the rules of {@link getChecklistRules}; the attention list leaves them out. A farm
  * without fields gets the three ways to add them as full buttons. Users who may only view the
  * farm see the steps as a status.
  */
@@ -182,8 +187,11 @@ export function GettingStarted({
           </span>
         </h2>
         <div className="flex items-center gap-2">
+          {/* Text that changes is keyed, so a translated node is replaced instead of patched */}
           <p className="text-muted-foreground text-sm tabular-nums">
-            {`${doneCount} van ${items.length} klaar`}
+            <span key={`${doneCount}/${items.length}`}>
+              {`${doneCount} van ${items.length} klaar`}
+            </span>
           </p>
           {collapsible && (
             <Button
@@ -207,9 +215,11 @@ export function GettingStarted({
 
       {collapsed ? (
         <p className="text-muted-foreground text-sm">
-          {kind === "year"
-            ? `Nog ${count(openCount, "stap", "stappen")} voor de normen en het advies van ${calendar}.`
-            : `Nog ${count(openCount, "stap", "stappen")} tot complete berekeningen.`}
+          <span key={`${kind}:${openCount}`}>
+            {kind === "year"
+              ? `Nog ${count(openCount, "stap", "stappen")} voor de normen en het advies van ${calendar}.`
+              : `Nog ${count(openCount, "stap", "stappen")} tot complete berekeningen.`}
+          </span>
         </p>
       ) : !steps.fields && canWrite ? (
         <div className="space-y-3">
@@ -267,7 +277,7 @@ function StepRow({
           {item.title}
         </span>
         {!item.done && (
-          <span className="text-muted-foreground block text-xs text-pretty">
+          <span key={item.description} className="text-muted-foreground block text-xs text-pretty">
             {item.description}
           </span>
         )}

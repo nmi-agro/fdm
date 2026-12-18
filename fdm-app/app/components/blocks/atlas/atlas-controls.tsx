@@ -27,6 +27,11 @@ type ControlsProps = {
   showGeolocate?: boolean
   /** Show the compass under the zoom buttons. Default `true`. */
   showCompass?: boolean
+  /**
+   * Whether the reset to the fields saves the view for the full Atlas. Default `true`; pass
+   * `false` on a map with `useStoredViewState={false}`, so its reset leaves the Atlas view alone.
+   */
+  storeViewState?: boolean
 }
 
 /**
@@ -73,7 +78,7 @@ export function Controls(props: ControlsProps) {
           <FlyToFieldsControl
             onClick={() => {
               if (!props.initialViewState) return
-              setViewState({ ...props.initialViewState })
+              if (props.storeViewState ?? true) setViewState({ ...props.initialViewState })
               if (props.initialViewState.bounds) {
                 map?.fitBounds(
                   props.initialViewState.bounds,

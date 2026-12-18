@@ -24,6 +24,7 @@ export function FarmGrazing({
   grazing: {
     summary: {
       weidedagen: number
+      weidedagenPlanned: number
       averageHours: number
       weidemelkDays: number
       weidemelkPlannedDays: number
@@ -40,9 +41,13 @@ export function FarmGrazing({
   const planned = Math.min(summary.weidemelkPlannedDays, WEIDEMELK_TARGET_DAYS - done)
   const stillNeeded = Math.max(0, WEIDEMELK_TARGET_DAYS - summary.weidemelkDays)
   const percent = (days: number) => `${(days / WEIDEMELK_TARGET_DAYS) * 100}%`
-  // Nothing grazed or planned yet: one line instead of a row of zeros
+  // Nothing grazed or planned yet: one line instead of a row of zeros. A planned day counts even
+  // when it is too short for Weidemelk.
   const isEmpty =
-    summary.weidedagen === 0 && summary.weidemelkDays === 0 && summary.weidemelkPlannedDays === 0
+    summary.weidedagen === 0 &&
+    summary.weidedagenPlanned === 0 &&
+    summary.weidemelkDays === 0 &&
+    summary.weidemelkPlannedDays === 0
 
   return (
     <section aria-labelledby="grazing-title" className="space-y-3">

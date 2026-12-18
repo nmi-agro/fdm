@@ -41,7 +41,8 @@ export function CultivationReviewDialog({
   cultivationYear: string
   fields: FieldCultivationSuggestion[]
 }) {
-  const fetcher = useFetcher()
+  // Keyed, so a dialog mounted again while an earlier acceptance still runs sees it as busy
+  const fetcher = useFetcher({ key: `accept-cultivation-suggestions:${cultivationYear}` })
   const isAccepting = fetcher.state !== "idle"
   const suggestedFields = fields.filter((field) => field.result.status === "suggested")
 
@@ -79,9 +80,10 @@ export function CultivationReviewDialog({
             <div className="text-left">
               <DialogTitle>Voorstellen voor de hoofdteelt controleren</DialogTitle>
               <DialogDescription className="mt-1 text-xs">
-                Controleer de BRP-schattingen voor {suggestedFields.length}{" "}
-                {suggestedFields.length === 1 ? "perceel" : "percelen"}. Vink percelen aan of uit
-                voordat u ze in één stap toevoegt.
+                {/* Keyed by the count, so a translated text is replaced when it changes */}
+                <span key={suggestedFields.length}>
+                  {`Controleer de BRP-schattingen voor ${suggestedFields.length} ${suggestedFields.length === 1 ? "perceel" : "percelen"}. Vink percelen aan of uit voordat u ze in één stap toevoegt.`}
+                </span>
               </DialogDescription>
             </div>
           </div>
@@ -89,8 +91,11 @@ export function CultivationReviewDialog({
 
         <div className="space-y-3 py-2">
           <div className="text-muted-foreground flex items-center justify-between border-b pb-2 text-xs">
-            <span className="font-medium">
-              {selectedFieldIds.length} van {suggestedFields.length} percelen geselecteerd
+            <span
+              key={`${selectedFieldIds.length}/${suggestedFields.length}`}
+              className="font-medium"
+            >
+              {`${selectedFieldIds.length} van ${suggestedFields.length} percelen geselecteerd`}
             </span>
             <button
               type="button"

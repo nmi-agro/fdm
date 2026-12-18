@@ -38,7 +38,7 @@ import { FarmCalculations, FarmReports } from "~/components/blocks/farm-dashboar
 import { FarmDataStrip } from "~/components/blocks/farm-dashboard/data-strip"
 import { FarmMap } from "~/components/blocks/farm-dashboard/farm-map"
 import {
-  CHECKLIST_RULES,
+  getChecklistRules,
   GettingStarted,
   getChecklistKind,
 } from "~/components/blocks/farm-dashboard/getting-started"
@@ -372,11 +372,14 @@ type DashboardData = ReturnType<typeof useLoaderData<typeof loader>>
 
 /** The body of the dashboard for one farm and year. */
 function DashboardBody({ data }: { data: DashboardData }) {
-  // A farm without fields: only the way to start
+  // A farm without fields in the year: only the way to start. A farm with fields in earlier years
+  // gets the checklist of the year, not the one for a new farm.
   if (data.fields.count === 0) {
     return (
       <div className="max-w-4xl pb-10">
         <GettingStarted
+          kind={data.farm.hasHistory ? "year" : "onboarding"}
+          hasGrassland={data.farm.hasGrassland}
           b_id_farm={data.b_id_farm}
           calendar={data.activeYear}
           canWrite={data.canWrite}
@@ -421,16 +424,29 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
     reports: useDashboardBlock<ReportsBlockData>(b_id_farm, calendar, "reports"),
   }
 
-  // A failed calculation is not the same as "not applicable": the attention list says so
-  const failed = RULE_CALCULATIONS.filter(({ block }) => blocks[block].state?.status === "error")
+  // A failed calculation is not the same as "not applicable": the attention list says so. A
+  // block can also be ready while a part of it failed, which its rule needs.
+  const { balances: balancesState, soil: soilState } = blocks
+  const failed: { block: keyof typeof blocks; name: string }[] = [
+    ...RULE_CALCULATIONS.filter(({ block }) => blocks[block].state?.status === "error"),
+    ...(balancesState.state?.status === "ready" &&
+    balancesState.state.data.failed.includes("nitrogen")
+      ? [{ block: "balances" as const, name: "de stikstofbalans" }]
+      : []),
+    ...(soilState.state?.status === "ready" && soilState.state.data.fieldsWithOpenMeasures === null
+      ? [{ block: "soil" as const, name: "de aanbevolen maatregelen" }]
+      : []),
+  ]
   const calculated: CalculatedAttentionInput = {
     failedCalculations: failed.map(({ name }) => name),
     norms: blockValue(blocks.norms.state, (norms) => norms),
     nitrogenBalance: blockValue(blocks.balances.state, (balances) => balances.nitrogen),
-    soilIndicators: blockValue(blocks.soil.state, (soil) => ({
-      lowest: soil.lowest,
-      fieldsWithOpenMeasures: soil.fieldsWithOpenMeasures ?? 0,
-    })),
+    soilIndicators: blockValue(blocks.soil.state, (soil) =>
+      // Without the recommendations the rule is unknown; the failed row above says so
+      soil.fieldsWithOpenMeasures === null
+        ? null
+        : { lowest: soil.lowest, fieldsWithOpenMeasures: soil.fieldsWithOpenMeasures },
+    ),
     fertilizerPlan: blockValue(blocks.reports.state, (reports) =>
       reports.latestPlan ? { outdated: reports.latestPlan.status === "expired" } : null,
     ),
@@ -465,7 +481,7 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
           onReviewSuggestions={suggestions.openReview}
           onRetry={retryFailed}
           // The checklist below is the one place for its steps while it shows
-          checklistRules={checklist ? CHECKLIST_RULES[checklist] : []}
+          checklistRules={checklist ? getChecklistRules(checklist, steps) : []}
         />
         <FarmMap
           b_id_farm={b_id_farm}
@@ -518,6 +534,7 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
         b_id_farm={b_id_farm}
         calendar={calendar}
         canWrite={canWrite}
+        hasApplications={data.fertilizer.applicationCount > 0}
         norms={withLoading(blocks.norms)}
         advice={withLoading(blocks.advice)}
         balances={withLoading(blocks.balances)}
@@ -590,7 +607,10 @@ function useCultivationSuggestions(data: DashboardData) {
   const [reviewKey, setReviewKey] = useState(0)
 
   return {
-    count: suggestions ? Object.keys(suggestions).length : undefined,
+    // Only what the review can show: a suggestion for a buffer strip is not in it
+    count: suggestions
+      ? suggestedFields.filter((field) => field.result.status === "suggested").length
+      : undefined,
     openReview: () => {
       setReviewKey((key) => key + 1)
       setReviewOpen(true)

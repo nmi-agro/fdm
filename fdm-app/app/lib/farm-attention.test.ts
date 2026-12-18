@@ -212,6 +212,36 @@ describe("getAttentionItems", () => {
     expect(hasPendingCalculations(input)).toBe(true)
     expect(hasPendingCalculations(quietFarm())).toBe(false)
   })
+
+  it("waits for the count of data requests, but not when there is none to wait for", () => {
+    expect(hasPendingCalculations(quietFarm({ dataRequestsWaiting: undefined }))).toBe(true)
+    expect(hasPendingCalculations(quietFarm({ dataRequestsWaiting: null }))).toBe(false)
+  })
+
+  it("says when fields are missing from the usage norms, unless a norm is exceeded already", () => {
+    const norms = {
+      items: [{ key: "nitrogen" as const, label: "stikstof", used: 100, limit: 200, unit: "kg N" }],
+      fieldsNotCounted: 2,
+    }
+    const items = getAttentionItems(quietFarm({ norms }))
+    expect(items.map((item) => item.id)).toEqual(["norm-incomplete"])
+    expect(items[0].message).toContain("Voor 2 percelen kon de gebruiksruimte niet worden berekend")
+    const over = { ...norms, items: [{ ...norms.items[0], used: 250 }] }
+    expect(ids(quietFarm({ norms: over }))).toEqual(["norm-exceeded"])
+  })
+
+  it("calls only a missing soil analysis an estimate, not an old one", () => {
+    const old = getAttentionItems(
+      quietFarm({ soil: { fieldsWithoutAnalysis: 0, fieldsWithOldAnalysis: 2 } }),
+    )
+    expect(old[0].message).toBe("2 percelen hebben een bodemanalyse ouder dan 4 jaar.")
+    const missing = getAttentionItems(
+      quietFarm({ soil: { fieldsWithoutAnalysis: 1, fieldsWithOldAnalysis: 0 } }),
+    )
+    expect(missing[0].message).toContain(
+      "Zonder gemeten bodemanalyse rekenen we met een schatting.",
+    )
+  })
 })
 
 describe("splitVisibleAttentionItems", () => {

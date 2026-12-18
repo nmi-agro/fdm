@@ -20,6 +20,7 @@ export const ATTENTION_RULES = [
   "calculation-failed",
   "missing-main-cultivation",
   "norm-almost-full",
+  "norm-incomplete",
   "nitrogen-surplus",
   "data-request",
   "soil-indicators",
@@ -118,7 +119,8 @@ export interface FarmAttentionInput {
   dataRequestsWaiting: Calculated<number>
   /**
    * Weidemelk progress of a dairy farm in the year, or `null` for a farm without dairy cows.
-   * `remainingSeasonDays` counts the grazing season days after today (0 for a past year).
+   * `remainingSeasonDays` counts the grazing season days after today, plus today while its grazing
+   * is not recorded (0 for a past year).
    */
   weidemelk: null | {
     qualifyingDays: number
@@ -157,9 +159,10 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 const formatNumber = (n: number) => Math.round(n).toLocaleString("nl-NL")
 const listFormat = new Intl.ListFormat("nl", { type: "conjunction" })
 
-/** Whether any calculated fact is still loading. */
+/** Whether any calculated fact, or the count of data requests, is still loading. */
 export function hasPendingCalculations(input: FarmAttentionInput): boolean {
   return (
+    input.dataRequestsWaiting === undefined ||
     input.norms === undefined ||
     input.nitrogenBalance === undefined ||
     input.soilIndicators === undefined ||
@@ -243,6 +246,19 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
       id: "norm-almost-full",
       level: "attention",
       message: `De gebruiksruimte voor ${listFormat.format(parts)} is bijna vol.`,
+      action: { label: "Bekijk gebruiksruimte", href: `${yearPath}/norms` },
+      dismissible: false,
+    })
+  }
+
+  // Usage norms incomplete: the limits of these fields count, their usage does not, so the totals
+  // can look within the limit. An exceeded norm already says so in its own row.
+  if (norms && norms.fieldsNotCounted > 0 && exceeded.length === 0) {
+    const n = norms.fieldsNotCounted
+    items.push({
+      id: "norm-incomplete",
+      level: "attention",
+      message: `Voor ${n} ${plural(n, "perceel", "percelen")} kon de gebruiksruimte niet worden berekend. Of de gebruiksruimte is overschreden, is daardoor niet zeker.`,
       action: { label: "Bekijk gebruiksruimte", href: `${yearPath}/norms` },
       dismissible: false,
     })
@@ -337,7 +353,8 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
     items.push({
       id: "soil-estimated",
       level: "info",
-      message: `${listFormat.format(parts)}. Voor ${plural(fieldsWithoutAnalysis + fieldsWithOldAnalysis, "dat perceel", "die percelen")} rekenen we met een schatting.`,
+      // Only a field without a measured analysis gets an estimate; an old one is still used
+      message: `${listFormat.format(parts)}.${fieldsWithoutAnalysis > 0 ? ` Zonder gemeten bodemanalyse rekenen we met een schatting.` : ""}`,
       action: canWrite
         ? { label: "Upload bodemanalyses", href: `${farmPath}/soil-analysis/bulk` }
         : { label: "Bekijk percelen", href: `${yearPath}/field` },
