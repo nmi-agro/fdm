@@ -268,6 +268,11 @@ function classifyKnownError(err: unknown): ClassifiedError | undefined {
     // The rule messages of fdm-core are written for the client: they name the rule that was broken.
     return { status: 422, slug: "unprocessable-entity", detail: drainageRule.message }
   }
+  const measureNotAvailable = findErrorByName(err, "MeasureNotAvailableError")
+  if (measureNotAvailable) {
+    // fdm-core writes the message for the client: it names the measure, the date and the period.
+    return { status: 422, slug: "unprocessable-entity", detail: measureNotAvailable.message }
+  }
   if (isPermissionDenied(err)) {
     return {
       status: 403,

@@ -402,6 +402,8 @@ describe("getFieldMeasureOptions", () => {
     expect(result.is_excluded).toBe(false)
     expect(result.exclusion_reason).toBeNull()
     expect(mockedGetEnabledMeasureCatalogues).toHaveBeenCalledWith(mockFdm, principal_id, "farm-1")
+    // Only the measures available in the year are options
+    expect(mockedGetMeasuresFromCatalogue).toHaveBeenCalledWith(mockFdm, year)
     expect(mockedGetMeasures).toHaveBeenCalledWith(
       mockFdm,
       principal_id,

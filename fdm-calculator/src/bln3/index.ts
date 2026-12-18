@@ -245,7 +245,8 @@ export async function getFieldMeasureOptions(
   const key = requireKey(nmiApiKey)
 
   const [catalogue, enabledSources, measures] = await Promise.all([
-    getMeasuresFromCatalogue(fdm),
+    // Only the measures available in the year are options
+    getMeasuresFromCatalogue(fdm, year),
     getEnabledMeasureCatalogues(fdm, principal_id, field.b_id_farm),
     getMeasures(fdm, principal_id, b_id, timeframe),
   ])

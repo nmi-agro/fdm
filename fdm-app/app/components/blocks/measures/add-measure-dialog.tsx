@@ -35,7 +35,7 @@ import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group"
 import { Spinner } from "~/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "~/components/ui/tooltip"
 import { getIndicatorInfo } from "~/lib/indicators"
-import { getMeasureCode } from "~/lib/measures-catalogue"
+import { getDefaultMeasureStart, getMeasureCode } from "~/lib/measures-catalogue"
 import { type MeasureDateFormValues, MeasureDateSchema } from "./formschema"
 import { MeasureDetailLink } from "./measure-detail-link"
 
@@ -224,9 +224,9 @@ export function AddMeasureDialog({
     initialFieldIdsRef.current = initialFieldIds
   })
 
-  // Destructure reset so the effect can depend on a stable function reference
-  // (react-hook-form guarantees `reset` identity is stable across renders).
-  const { reset: resetForm } = form
+  // Destructure reset, setValue and getValues so effects and callbacks can depend on stable
+  // function references (react-hook-form keeps their identity stable across renders).
+  const { reset: resetForm, setValue: setFormValue, getValues: getFormValues } = form
 
   // Reset form when dialog opens. This resets several independent pieces of local UI state
   // together in response to the dialog opening; a remount-by-key would need a key that's stable
@@ -609,6 +609,15 @@ export function AddMeasureDialog({
     (item: MeasureCatalogue) => {
       setSelected(item)
       setStep("configure")
+      // A measure that becomes available during the year starts on its first available day
+      const start = getDefaultMeasureStart(calendarYearStart, item)
+      setFormValue("m_start", start)
+      // An end date kept from an earlier choice must not lie before the new start
+      const end = getFormValues("m_end")
+      if (end && end < start) {
+        setFormValue("m_end", null)
+        setDatePreset("doorlopend")
+      }
 
       if (applicabilityByField && fields && selectedFieldIds.size > 0) {
         // Filter pre-selected fields to remove any where item.m_id is not applicable
@@ -622,7 +631,14 @@ export function AddMeasureDialog({
         setSelectedFieldIds(validFieldIds)
       }
     },
-    [applicabilityByField, fields, selectedFieldIds],
+    [
+      applicabilityByField,
+      fields,
+      selectedFieldIds,
+      setFormValue,
+      getFormValues,
+      calendarYearStart,
+    ],
   )
 
   const handleBackToSelect = () => {
