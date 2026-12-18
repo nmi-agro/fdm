@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import {
+  animalCoatColorOptions,
   animalSpeciesOptions,
   arrivingMethodOptions,
   getFarm,
@@ -147,6 +148,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           species: Object.fromEntries(animalSpeciesOptions.map((o) => [o.value, o.label])),
           arriving: Object.fromEntries(arrivingMethodOptions.map((o) => [o.value, o.label])),
           leaving: Object.fromEntries(leavingMethodOptions.map((o) => [o.value, o.label])),
+          coatColor: Object.fromEntries(animalCoatColorOptions.map((o) => [o.value, o.label])),
         },
         permissionDeniedMessage: rvoToken
           ? getRvoPermissionDeniedMessage(rvoToken.mode, farm.b_name_farm)

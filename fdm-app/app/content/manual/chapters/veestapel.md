@@ -71,7 +71,7 @@ Daaronder staat de lijst van alle dieren, per koppel en daarbinnen op werknummer
 
 Klik op een dier om de details te openen. Bovenaan staan het levensnummer, de koppel, de diercategorie, sinds wanneer het dier op het bedrijf is en hoe het er kwam, en de weidegang in het gekozen jaar. Daaronder:
 
-- vul je levensnummer, werknummer, geboortedatum en geslacht aan en sla je ze op met **Wijzigingen opslaan**. Is het geslacht nog niet bekend, dan staat er _Onbekend_. Staat het dier ook bij RVO, dan zie je wat je hier wijzigt de volgende keer dat je de dieren ophaalt als verschil met RVO;
+- vul je levensnummer, werknummer, geboortedatum en geslacht aan en sla je ze op met **Wijzigingen opslaan**. Is het geslacht nog niet bekend, dan staat er _Onbekend_. Bij runderen, paarden en pony's kies je ook de haarkleur, uit de haarkleuren die RVO nu voor die diersoort kent; een haarkleur die het dier al had, blijft te kiezen. Haal je de dieren op bij RVO, dan neemt {{appName}} de haarkleur van RVO over. Staat het dier ook bij RVO, dan zie je wat je hier wijzigt de volgende keer dat je de dieren ophaalt als verschil met RVO;
 - verplaats je het dier naar een andere koppel met **Verplaats naar koppel**;
 - leg je vast dat het dier het bedrijf verlaat, met datum en reden, met **Afvoer vastleggen**. De datum vul je zelf in; er staat niets vooraf ingevuld, en de knop werkt pas als je een datum hebt gekozen. Een afvoer in de toekomst houdt het dier tot die datum in zijn koppel, en de pagina toont dan wanneer het vertrek gepland is;
 - zie je de beweidingshistorie van het dier en in welke koppels het heeft gelopen.

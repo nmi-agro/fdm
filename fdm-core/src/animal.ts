@@ -32,6 +32,7 @@ import {
   getAnimalSexForCategory,
   getHerdCategory,
 } from "./animal-category"
+import { assertCoatColorMatchesSpecies } from "./animal-coat-color"
 import { checkPermission } from "./authorization"
 import { getEnabledAnimalCategoryCatalogues } from "./catalogues"
 import * as schema from "./db/schema"
@@ -212,6 +213,9 @@ export async function addAnimal(
       const category = await getHerdCategory(tx, l_id_herd)
       const l_specie = properties?.l_specie ?? category.l_specie
       assertAnimalMatchesCategory(category, l_specie, properties?.l_sex ?? null)
+      if (properties?.l_coatcolor) {
+        assertCoatColorMatchesSpecies(properties.l_coatcolor, l_specie)
+      }
       // An animal of unknown sex in a category for one sex has that sex
       const l_sex = getAnimalSexForCategory(category, properties?.l_sex ?? null)
 
@@ -866,6 +870,21 @@ export async function updateAnimal(
     await fdm.transaction(async (tx) => {
       // Serialize with every other livestock change on this farm before reading anything
       await lockFarmOf(tx, { l_id_animal })
+
+      // A coat colour belongs to the species the animal has after this change
+      if (properties.l_coatcolor) {
+        let l_specie = properties.l_specie
+        if (!l_specie) {
+          const [current] = await tx
+            .select({ l_specie: schema.animals.l_specie })
+            .from(schema.animals)
+            .where(eq(schema.animals.l_id_animal, l_id_animal))
+            .limit(1)
+          if (!current) throw new Error("Animal does not exist")
+          l_specie = current.l_specie
+        }
+        assertCoatColorMatchesSpecies(properties.l_coatcolor, l_specie)
+      }
 
       // A changed arrival moves the start of the first herd assignment along; an animal born on
       // the farm arrives on its birth date, so a corrected birth date moves its arrival too

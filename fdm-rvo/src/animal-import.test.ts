@@ -42,7 +42,7 @@ function record(overrides: Partial<RvoAnimalRecord> = {}): RvoAnimalRecord {
     l_specie: "cattle",
     l_sex: "female",
     l_birth_date: day("2020-03-01"),
-    l_coatcolor: "Zwartbont",
+    l_coatcolor: "rvo_ZB",
     l_id_eartag_mother: null,
     stays: [{ arrival: day("2020-03-01"), departure: null }],
     importDate: null,
@@ -266,6 +266,27 @@ describe("compareAnimals", () => {
       suggestedHerd: "herd-cows",
     })
     expect(byId["local:local-3"].status).toBe(RvoAnimalReviewStatus.NEW_LOCAL)
+  })
+
+  it("counts a coat colour that the farm lacks or has differently, not one that I&R lacks", () => {
+    const items = compareAnimals(
+      [
+        local(),
+        local({ l_id_animal: "local-2", l_id_eartag: "NL100000023", l_coatcolor: "rvo_RB" }),
+        local({ l_id_animal: "local-3", l_id_eartag: "NL100000030", l_coatcolor: "rvo_RB" }),
+      ],
+      [
+        remote({ l_coatcolor: "rvo_ZB" }),
+        remote({ l_id_eartag: "NL100000023", l_coatcolor: "rvo_ZB" }),
+        remote({ l_id_eartag: "NL100000030", l_coatcolor: null }),
+      ],
+      [COWS],
+    )
+    const byId = Object.fromEntries(items.map((item) => [item.item_id, item]))
+
+    expect(byId["rvo:NL100000016@2024-05-01"].diffs).toEqual(["l_coatcolor"])
+    expect(byId["rvo:NL100000023@2024-05-01"].diffs).toEqual(["l_coatcolor"])
+    expect(byId["rvo:NL100000030@2024-05-01"].status).toBe(RvoAnimalReviewStatus.MATCH)
   })
 
   it("does not suggest a herd that starts after the arrival", () => {

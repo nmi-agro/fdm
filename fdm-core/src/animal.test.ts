@@ -565,6 +565,37 @@ describe("Animal Domain", () => {
     ).rejects.toMatchObject({ cause: { message: expect.stringContaining("check digit") } })
   })
 
+  it("should store a coat colour of the animal's species only", async () => {
+    const l_id_animal = await addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
+      l_specie: "cattle",
+      l_sex: "female",
+      l_coatcolor: "rvo_ZB",
+    })
+    let animal = await getAnimal(fdm, principal_id, l_id_animal)
+    expect(animal.l_coatcolor).toBe("rvo_ZB")
+
+    // A colour that RVO no longer accepts is still one of the species
+    await updateAnimal(fdm, principal_id, l_id_animal, { l_coatcolor: "rvo_RB" })
+    animal = await getAnimal(fdm, principal_id, l_id_animal)
+    expect(animal.l_coatcolor).toBe("rvo_RB")
+
+    // A horse colour does not fit a cow, when adding or changing
+    await expect(
+      updateAnimal(fdm, principal_id, l_id_animal, { l_coatcolor: "rvo_VOS" }),
+    ).rejects.toMatchObject({ cause: { message: expect.stringContaining("does not belong") } })
+    await expect(
+      addAnimal(fdm, principal_id, b_id_farm, l_id_herd, {
+        l_specie: "cattle",
+        l_sex: "female",
+        l_coatcolor: "rvo_VOS",
+      }),
+    ).rejects.toMatchObject({ cause: { message: expect.stringContaining("does not belong") } })
+
+    await updateAnimal(fdm, principal_id, l_id_animal, { l_coatcolor: null })
+    animal = await getAnimal(fdm, principal_id, l_id_animal)
+    expect(animal.l_coatcolor).toBeNull()
+  })
+
   it("should list the animals that were on the farm during a period", async () => {
     const youngHerd = await addHerd(fdm, principal_id, b_id_farm, {
       l_herd_name: "Jongvee",

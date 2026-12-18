@@ -1,4 +1,5 @@
 import type { RvoClient } from "@nmi-agro/rvo-connector"
+import { animalCoatColorOptions } from "@nmi-agro/fdm-core"
 import { parseCattleEartag } from "@nmi-agro/fdm-data"
 import { z } from "zod"
 
@@ -83,8 +84,11 @@ export interface RvoAnimalRecord {
   l_sex: "female" | "male" | null
   /** The birth date. */
   l_birth_date: Date | null
-  /** The label of the coat colour, or the code when no label is known. */
-  l_coatcolor: string | null
+  /**
+   * The I&R coat colour code (see `animalCoatColorOptions` in fdm-core), or `null` when I&R has
+   * none or a code that is not in that list.
+   */
+  l_coatcolor: AnimalCoatColor | null
   /** The life number of the mother. */
   l_id_eartag_mother: string | null
   /** The stays on the farm's UBNs that overlap the requested period, oldest first. */
@@ -194,8 +198,6 @@ const VerwerkingsresultaatSchema = z
   })
   .nullish()
 
-const DescriptiveValuesSchema = z.record(z.string(), z.unknown()).optional()
-
 const MeldingeenhedenResponseSchema = z.object({
   verwerkingsresultaat: VerwerkingsresultaatSchema,
   meldingeenheidgegevens: z
@@ -227,7 +229,6 @@ const DierSchema = z.object({
   dierHaarkleur: ienrValue,
   dierGeslacht: ienrValue,
   dierVerblijfplaats: z.object({ datumIngang: ienrValue, datumEinde: ienrValue }).nullish(),
-  descriptiveValues: DescriptiveValuesSchema,
 })
 
 const DierenResponseSchema = z.object({
@@ -350,9 +351,19 @@ function toSex(code: string | null | undefined): "female" | "male" | null {
   return null
 }
 
-function descriptive(dier: Dier, field: string): string | null {
-  const value = dier.descriptiveValues?.[field]
-  return typeof value === "string" && value.trim() ? value.trim() : null
+/** A coat colour code of the RVO reference list, as fdm-core stores it. */
+export type AnimalCoatColor = (typeof animalCoatColorOptions)[number]["value"]
+
+const COAT_COLOR_CODES: ReadonlySet<string> = new Set(animalCoatColorOptions.map((o) => o.value))
+
+/**
+ * The coat colour of an I&R code (`ZB` → `rvo_ZB`), if it is in the reference list of fdm-core.
+ * A code that RVO added later is left out, as the database would not accept it.
+ */
+export function toCoatColor(code: string | null | undefined): AnimalCoatColor | null {
+  const trimmed = code?.trim().toUpperCase()
+  const value = trimmed ? `rvo_${trimmed}` : null
+  return value && COAT_COLOR_CODES.has(value) ? (value as AnimalCoatColor) : null
 }
 
 /** Runs `fn` over the items, at most `concurrency` at a time, and keeps the order. */
@@ -494,7 +505,6 @@ async function listAnimals(
       selPeilDatum: formatIenrDate(from),
       selPeilDatumHoog: formatIenrDate(to),
       outputFormat: "json",
-      enrichResponse: true,
     }),
   )
 
@@ -688,7 +698,7 @@ export async function fetchRvoAnimals(
       l_specie: RVO_ANIMAL_SPECIES[speciesCode],
       l_sex,
       l_birth_date: parseIenrDate(dier.geboorteDatum),
-      l_coatcolor: descriptive(dier, "dierHaarkleur") ?? (dier.dierHaarkleur?.trim() || null),
+      l_coatcolor: toCoatColor(dier.dierHaarkleur),
       l_id_eartag_mother: joinLifeNumber(dier.moederLandcode, dier.moederLevensnummer),
     }
     const fromList: RvoAnimalRecord = {

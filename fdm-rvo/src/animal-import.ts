@@ -2,6 +2,7 @@ import {
   type Animal,
   type AnimalCategoryCatalogue,
   addAnimal,
+  animalCoatColorOptions,
   addHerd,
   type FdmType,
   type Herd,
@@ -15,6 +16,7 @@ import { createHash } from "node:crypto"
 import { z } from "zod"
 import type { ImportReviewAction } from "./types"
 import {
+  type AnimalCoatColor,
   type RvoAnimalRecord,
   type RvoAnimalSpecies,
   type RvoAnimalSpeciesCode,
@@ -101,7 +103,7 @@ export interface RvoImportAnimal {
   l_specie: RvoAnimalSpecies
   l_sex: "female" | "male" | null
   l_birth_date: Date | null
-  l_coatcolor: string | null
+  l_coatcolor: AnimalCoatColor | null
   l_id_eartag_mother: string | null
   /** The day of arrival (midnight UTC). */
   l_arriving_date: Date
@@ -216,6 +218,7 @@ export type AnimalDiff =
   | "l_id_worknumber"
   | "l_birth_date"
   | "l_sex"
+  | "l_coatcolor"
   | "l_id_eartag_mother"
   | "l_arriving_date"
   | "l_arriving_method"
@@ -383,6 +386,7 @@ function getAnimalDiffs(local: LocalAnimal, remote: RvoImportAnimal): AnimalDiff
   check("l_id_worknumber", remote.l_id_worknumber)
   check("l_birth_date", remote.l_birth_date)
   check("l_sex", remote.l_sex)
+  check("l_coatcolor", remote.l_coatcolor)
   check("l_id_eartag_mother", remote.l_id_eartag_mother)
   check("l_arriving_date", remote.l_arriving_date)
   check("l_arriving_method", remote.l_arriving_method)
@@ -646,6 +650,9 @@ export function getAnimalReviewHash(items: RvoAnimalReviewItem[]): string {
 // --- Plan ----------------------------------------------------------------------------------
 
 const SexSchema = z.enum(["female", "male"])
+const CoatColorSchema = z.enum(
+  animalCoatColorOptions.map((o) => o.value) as [AnimalCoatColor, ...AnimalCoatColor[]],
+)
 
 /** Zod schema for an animal that an import adds. */
 export const RvoAnimalInitSchema = z.object({
@@ -657,7 +664,7 @@ export const RvoAnimalInitSchema = z.object({
   l_specie: z.enum(["cattle", "sheep", "goat", "horse", "pony"]),
   l_sex: SexSchema.nullable(),
   l_birth_date: z.coerce.date().nullable(),
-  l_coatcolor: z.string().nullable(),
+  l_coatcolor: CoatColorSchema.nullable(),
   l_id_eartag_mother: z.string().nullable(),
   l_arriving_date: z.coerce.date(),
   l_arriving_method: z.enum(RVO_ARRIVING_METHODS),
@@ -672,7 +679,7 @@ export const RvoAnimalUpdateSchema = z.object({
   l_id_worknumber: z.string().optional(),
   l_sex: SexSchema.optional(),
   l_birth_date: z.coerce.date().optional(),
-  l_coatcolor: z.string().optional(),
+  l_coatcolor: CoatColorSchema.optional(),
   l_id_eartag_mother: z.string().optional(),
   l_arriving_date: z.coerce.date().optional(),
   l_arriving_method: z.enum(RVO_ARRIVING_METHODS).optional(),
@@ -705,7 +712,7 @@ export const RvoImportAnimalSchema = z.object({
   l_specie: z.enum(["cattle", "sheep", "goat", "horse"]),
   l_sex: SexSchema.nullable(),
   l_birth_date: z.coerce.date().nullable(),
-  l_coatcolor: z.string().nullable(),
+  l_coatcolor: CoatColorSchema.nullable(),
   l_id_eartag_mother: z.string().nullable(),
   l_arriving_date: z.coerce.date(),
   l_arriving_method: z.enum(RVO_ARRIVING_METHODS).nullable(),

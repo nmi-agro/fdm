@@ -7,6 +7,7 @@ import {
   parseIenrDate,
   RvoUbnNotFoundError,
   suggestAnimalCategory,
+  toCoatColor,
   type RvoAnimalRecord,
   type RvoAnimalsProgress,
 } from "./animals"
@@ -39,7 +40,6 @@ interface Animal {
   geboorte?: string
   werknummer?: string
   haarkleur?: string
-  haarkleurLabel?: string
   moeder?: string
   /** Stays as [ubn, aanvoer, afvoer]. */
   stays: [string, string, string | null][]
@@ -62,7 +62,6 @@ function listRecord(animal: Animal, ubn: string) {
     dierHaarkleur: animal.haarkleur ?? null,
     dierGeslacht: animal.geslacht ?? "V",
     dierVerblijfplaats: stay ? { datumIngang: stay[1], datumEinde: stay[2] } : null,
-    descriptiveValues: animal.haarkleurLabel ? { dierHaarkleur: animal.haarkleurLabel } : {},
     opmerkingenExportwaardigheid: [],
   }
 }
@@ -199,6 +198,19 @@ describe("parseIenrDate and formatIenrDate", () => {
   })
 })
 
+describe("toCoatColor", () => {
+  it("prefixes a code of the RVO reference list", () => {
+    expect(toCoatColor("ZB")).toBe("rvo_ZB")
+    expect(toCoatColor(" vos ")).toBe("rvo_VOS")
+  })
+
+  it("leaves out an empty or unknown code", () => {
+    expect(toCoatColor(null)).toBeNull()
+    expect(toCoatColor("")).toBeNull()
+    expect(toCoatColor("XYZ")).toBeNull()
+  })
+})
+
 describe("getRvoAnimalPeriod", () => {
   it("runs to 31 December for a past year", () => {
     expect(getRvoAnimalPeriod(2025, TODAY)).toEqual({
@@ -220,7 +232,6 @@ describe("fetchRvoAnimals", () => {
         geboorte: "01-03-2020",
         werknummer: "0001",
         haarkleur: "ZB",
-        haarkleurLabel: "Zwartbont",
         moeder: MOTHER,
         stays: [[UBN_A, "01-03-2020", null]],
         nakomelingen: ["02-04-2024", "10-05-2025"],
@@ -259,7 +270,7 @@ describe("fetchRvoAnimals", () => {
       l_specie: "cattle",
       l_sex: "female",
       l_birth_date: day(2020, 2, 1),
-      l_coatcolor: "Zwartbont",
+      l_coatcolor: "rvo_ZB",
       l_id_eartag_mother: `NL${MOTHER}`,
       stays: [{ arrival: day(2020, 2, 1), departure: null }],
       importDate: null,

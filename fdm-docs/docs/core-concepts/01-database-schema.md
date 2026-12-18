@@ -700,6 +700,7 @@ The status is `ended` once an ending exists, otherwise `approved` once an approv
 - **`herds.l_id_category`**: required reference to `animal_categories_catalogue.l_id_category`. Every herd has a standard category, and the animals in it must fit the category's species and sex options.
 - **`animals.l_specie`**: species enum used on animal rows (default `cattle`). Note the singular column name `l_specie`.
 - **`l_sex` / `l_sex_options`**: `l_sex` is an enum for animal sex; category rows enumerate allowed `l_sex_options` that animals in that category may use.
+- **`animals.l_coatcolor`**: enum of the coat colours of the RVO reference list for I&R, as `rvo_` and the RVO code (e.g. `rvo_ZB`, Zwartbont). RVO keeps coat colours for cattle and for equines only; `addAnimal` and `updateAnimal` reject a colour of another species. `animalCoatColorOptions` gives each code its label, species and the period in which RVO accepts it; `getAnimalCoatColorOptions(l_specie, date)` returns the colours valid for a species on a day.
 - **Livestock units**: not stored. `getAnimalAssignmentsForFarm` returns the periods animals spent in the herds of a farm, with the herd's category and the animal's birth date; `calculateAverageLivestockUnits` in `fdm-calculator` turns them into the average livestock units over a period.
 
 **RVO source:**

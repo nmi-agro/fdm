@@ -101,6 +101,7 @@ export interface AnimalImportLabels {
   species: Record<string, string>
   arriving: Record<string, string>
   leaving: Record<string, string>
+  coatColor: Record<string, string>
 }
 
 type Status = `${RvoAnimalReviewItem["status"]}`
@@ -154,6 +155,7 @@ const DIFF_LABELS: Record<AnimalDiff, string> = {
   l_id_worknumber: "Werknummer",
   l_birth_date: "Geboortedatum",
   l_sex: "Geslacht",
+  l_coatcolor: "Haarkleur",
   l_id_eartag_mother: "Levensnummer moeder",
   l_arriving_date: "Aankomst",
   l_arriving_method: "Manier van aankomst",
@@ -1707,6 +1709,7 @@ function formatDiffValue(
   if (key === "l_sex") return SEX_LABELS[value] ?? value
   if (key === "l_arriving_method") return labels.arriving[value] ?? value
   if (key === "l_leaving_method") return labels.leaving[value] ?? value
+  if (key === "l_coatcolor") return labels.coatColor[value] ?? value
   return value
 }
 

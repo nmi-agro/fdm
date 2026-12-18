@@ -1,9 +1,11 @@
 import {
+  animalCoatColorOptions,
   arrivingMethodOptions,
   assignAnimalToHerd,
   checkPermission,
   getAnimal,
   getAnimalAssignmentHistory,
+  getAnimalCoatColorOptions,
   getAnimalsForFarmInPeriod,
   getFarm,
   getFarms,
@@ -211,11 +213,25 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const totalGrazingDays = realisedHours.size
     const totalGrazingHours = [...realisedHours.values()].reduce((sum, hours) => sum + hours, 0)
 
+    // The coat colours RVO accepts today for the species; the animal's own colour stays
+    // available, also when RVO no longer accepts it for new registrations
+    const validCoatColors = getAnimalCoatColorOptions(animal.l_specie)
+    const ownCoatColor = animalCoatColorOptions.find((o) => o.value === animal.l_coatcolor)
+    const coatColorOptions = [
+      ...validCoatColors,
+      ...(ownCoatColor && !validCoatColors.some((o) => o.value === ownCoatColor.value)
+        ? [ownCoatColor]
+        : []),
+    ]
+      .map((o) => ({ value: o.value, label: o.label }))
+      .sort((a, b) => a.label.localeCompare(b.label, "nl"))
+
     return {
       b_id_farm,
       b_name_farm: farm.b_name_farm,
       calendar,
       farmOptions,
+      coatColorOptions,
       animal: {
         l_id_animal: animal.l_id_animal,
         l_id_eartag: animal.l_id_eartag,
@@ -226,6 +242,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         // A calendar day, the same in any time zone
         l_birth_date: animal.l_birth_date ? dayKey(animal.l_birth_date) : null,
         l_sex: animal.l_sex,
+        l_coatcolor: animal.l_coatcolor,
+        coatColorLabel:
+          animalCoatColorOptions.find((o) => o.value === animal.l_coatcolor)?.label ?? null,
         l_arriving_date: animal.l_arriving_date
           ? new Date(animal.l_arriving_date).toISOString()
           : null,
@@ -325,6 +344,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
         ? formText(formData, "l_birth_date")
         : undefined
       const l_sex = (formData.get("l_sex") as "female" | "male" | null) ?? undefined
+      // An empty coat colour removes it; a new one must be one RVO accepts today for the species
+      const coatColorVal = formData.has("l_coatcolor")
+        ? formText(formData, "l_coatcolor")
+        : undefined
+      let l_coatcolor: string | null | undefined
+      if (coatColorVal === "") {
+        l_coatcolor = null
+      } else if (coatColorVal !== undefined && coatColorVal !== owned.l_coatcolor) {
+        if (!getAnimalCoatColorOptions(owned.l_specie).some((o) => o.value === coatColorVal)) {
+          throw data("Kies een haarkleur die RVO nu voor deze diersoort kent.", { status: 400 })
+        }
+        l_coatcolor = coatColorVal
+      }
 
       await updateAnimal(fdm, session.principal_id, l_id_animal, {
         l_id_eartag,
@@ -332,6 +364,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         l_birth_date:
           birthDateVal === undefined ? undefined : birthDateVal ? new Date(birthDateVal) : null,
         l_sex,
+        l_coatcolor,
       })
 
       return dataWithSuccess({}, { message: "Diergegevens opgeslagen." })
@@ -389,6 +422,7 @@ function AnimalDetail() {
     b_id_farm,
     calendar,
     farmOptions,
+    coatColorOptions,
     animal,
     history,
     grazingHistory,
@@ -411,6 +445,8 @@ function AnimalDetail() {
   const [editSex, setEditSex] = useState<"female" | "male" | "">(
     animal.l_sex === "female" || animal.l_sex === "male" ? animal.l_sex : "",
   )
+  // Empty while no coat colour is known
+  const [editCoatColor, setEditCoatColor] = useState(animal.l_coatcolor ?? "")
   const animalName = animal.l_id_worknumber
     ? `Werknummer ${animal.l_id_worknumber}`
     : "Dier zonder werknummer"
@@ -458,6 +494,8 @@ function AnimalDetail() {
     // Always sent, so clearing the field removes the birth date
     formData.set("l_birth_date", editBirthdate)
     if (editSex) formData.set("l_sex", editSex)
+    // Only for species with coat colours; empty removes it
+    if (coatColorOptions.length > 0) formData.set("l_coatcolor", editCoatColor)
     void fetcher.submit(formData, { method: "post" })
   }
 
@@ -561,6 +599,12 @@ function AnimalDetail() {
                   <dd className="line-clamp-2 font-semibold" title={animal.l_category ?? undefined}>
                     {animal.l_category ?? "—"}
                   </dd>
+                  {animal.coatColorLabel && (
+                    <dd className="text-muted-foreground text-xs">
+                      <span>Haarkleur: </span>
+                      <span>{animal.coatColorLabel}</span>
+                    </dd>
+                  )}
                 </div>
                 <div className="min-w-0">
                   <dt className="text-muted-foreground text-xs">Op het bedrijf sinds</dt>
@@ -595,9 +639,18 @@ function AnimalDetail() {
                   <CardHeader>
                     <CardTitle className="text-base">Kenmerken & Gegevens</CardTitle>
                     <CardDescription className="text-xs text-pretty">
-                      Pas levensnummer, werknummer, geboortedatum of geslacht aan.
-                      {animal.l_id_eartag &&
-                        " Dit dier staat ook bij RVO: wat u hier wijzigt, ziet u bij de volgende keer ophalen als verschil met RVO."}
+                      <span>
+                        {coatColorOptions.length > 0
+                          ? "Pas levensnummer, werknummer, geboortedatum, geslacht of haarkleur aan."
+                          : "Pas levensnummer, werknummer, geboortedatum of geslacht aan."}
+                      </span>
+                      {animal.l_id_eartag && (
+                        <span>
+                          {" "}
+                          Dit dier staat ook bij RVO: wat u hier wijzigt, ziet u bij de volgende
+                          keer ophalen als verschil met RVO.
+                        </span>
+                      )}
                     </CardDescription>
                   </CardHeader>
                   <form
@@ -670,6 +723,37 @@ function AnimalDetail() {
                             )}
                           </Field>
                         </div>
+
+                        {coatColorOptions.length > 0 && (
+                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <Field>
+                              <FieldLabel htmlFor="detail-coatcolor">Haarkleur</FieldLabel>
+                              <Select
+                                value={editCoatColor || "none"}
+                                items={[{ value: "none", label: "Onbekend" }, ...coatColorOptions]}
+                                onValueChange={(v) => {
+                                  if (typeof v === "string") setEditCoatColor(v === "none" ? "" : v)
+                                }}
+                                disabled={!farmWritePermission}
+                              >
+                                <SelectTrigger id="detail-coatcolor">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="none">Onbekend</SelectItem>
+                                  {coatColorOptions.map((option) => (
+                                    <SelectItem key={option.value} value={option.value}>
+                                      {option.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <p className="text-muted-foreground text-xs">
+                                De haarkleuren die RVO nu voor deze diersoort kent.
+                              </p>
+                            </Field>
+                          </div>
+                        )}
                       </FieldGroup>
                     </CardContent>
                     {farmWritePermission && (
