@@ -2,7 +2,6 @@ import type { ReactNode } from "react"
 import { CircleAlert, CircleCheck, Clock, Lock, SearchX } from "lucide-react"
 import { Suspense, use } from "react"
 import { Form, NavLink, useNavigation, useRevalidator } from "react-router"
-import type { PortalImportStartState } from "~/components/blocks/portal-import/run-import"
 import type { AppLookupResult } from "~/lib/portal-import.server"
 import { PortalFarmFacts } from "~/components/blocks/portal-import/farm-facts"
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -252,7 +251,7 @@ function LookupResultInner({ calendar, email, result: resultPromise }: LookupRes
         <CardDescription>Gevonden in NMI Portal</CardDescription>
         <CardTitle>
           <h3 className="text-xl font-semibold tracking-tight wrap-break-word">
-            {farm.b_name_farm ?? "Onbekend bedrijf"}
+            {farm.b_name_farm ?? "Uw bedrijf"}
           </h3>
         </CardTitle>
       </CardHeader>
@@ -269,23 +268,17 @@ function LookupResultInner({ calendar, email, result: resultPromise }: LookupRes
           </p>
           {farm.counts.advisors > 0 && (
             <p>
-              Adviseurs die in NMI Portal aan het bedrijf gekoppeld waren, krijgen geen toegang. Na
-              het importeren kunt u het bedrijf met hen delen.
+              Adviseurs die in NMI Portal aan het bedrijf gekoppeld waren, kunt u na het importeren
+              uitnodigen.
             </p>
           )}
-          <p>Een bedrijf kunt u één keer importeren.</p>
+          {/* The one rule that can't be undone stands out from the explanation above */}
+          <p className="text-foreground font-medium">Een bedrijf kunt u één keer importeren.</p>
         </div>
       </CardContent>
       <CardFooter className="flex-wrap gap-2">
-        {/* The progress page starts the import only when it is opened from this button. */}
         <NavLink
-          to={`/farm/create/${calendar}/import-from-portal/review`}
-          state={
-            {
-              startImport: true,
-              details: { b_name_farm: farm.b_name_farm ?? "Mijn Bedrijf" },
-            } satisfies PortalImportStartState
-          }
+          to={`/farm/create/${calendar}/import-from-portal/details`}
           className={buttonVariants({ variant: "default" })}
         >
           Bedrijf importeren

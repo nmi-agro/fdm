@@ -218,13 +218,15 @@ describe("farm dashboard", () => {
       } as unknown as Parameters<typeof action>[0]),
     )
     expect(status).toBe(200)
-    expect(data).toEqual({ acceptedCount: 1, failedCount: 0, acceptedBIds: [grassField] })
-
     const cultivations = await getCultivationsForFarm(fdm, owner.user.id, owner.ids.farm)
-    expect(
-      getMainCultivation(cultivations.get(grassField) ?? [], String(owner.ids.year))
-        ?.b_lu_catalogue,
-    ).toBe("nl_265")
+    const main = getMainCultivation(cultivations.get(grassField) ?? [], String(owner.ids.year))
+    expect(main?.b_lu_catalogue).toBe("nl_265")
+    expect(data).toEqual({
+      acceptedCount: 1,
+      failedCount: 0,
+      acceptedBIds: [grassField],
+      acceptedCultivations: [{ b_lu: main?.b_lu, b_lu_catalogue: "nl_265" }],
+    })
     expect(cultivations.get(noCropField) ?? []).toEqual([])
   })
 })

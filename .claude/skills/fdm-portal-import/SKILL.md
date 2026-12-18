@@ -22,7 +22,7 @@ The legacy farm belongs to the user's email address. fdm-app only needs what the
 | Any other legacy identifier, internal code, user or account data | No. If an endpoint starts returning one, drop it in this package before fdm-app sees it, and tell the maintainers of the export service. |
 | Email address | Server side only, taken from the signed-in user (`resolveUserEmailAddress`), never typed in by the user. Send it in the JSON POST body, never in a URL: URLs are logged. |
 | ID token (`LEGACY_SERVICE_ID_TOKEN`, or the Cloud Run ID token that `authorized()` gets with `google-auth-library`) | Server side only. Never in client bundles, loader data or logs. |
-| Advisor suggestions (`invitationSuggestions`) | Personal data. fdm-app passes only user suggestions on (email and role, `getPortalImportInvitations`), in the `done` event of the import, to offer them in the wizard's invitation step. Don't persist them beyond the invitation the user confirms, and never send them to logs or analytics (counts only). |
+| Advisor suggestions (`invitationSuggestions`) | Personal data. fdm-app passes only user suggestions on (email and role, `getPortalImportInvitations`), in the `done` event of the import, to offer them in the wizard's advisors step. The wizard keeps them in sessionStorage only until the invitations went out or the user skipped that step (`clearInvitations`); don't persist them anywhere else, and never send them to logs or analytics (counts only). The service doesn't export a claimed farm again, so they can't be fetched a second time: in another tab the advisors step says so and links to the access settings. |
 
 Rules that follow:
 
@@ -44,7 +44,7 @@ Every request goes through `authorized()` (`src/legacy-service-client.ts`): `LEG
 
 | Function | Does |
 |---|---|
-| `lookupLegacyFarmOfUser(fdm, principal_id)` / `lookupLegacyFarmByEmail(email)` | Summary of the legacy farm: name, years, counts. `LegacyFarmNotFoundError` when there is none. |
+| `lookupLegacyFarmOfUser(fdm, principal_id)` / `lookupLegacyFarmByEmail(email)` | Summary of the legacy farm: name (`null` for the portal's default name `Farm 1`, which the user didn't choose), years, counts. `LegacyFarmNotFoundError` when there is none. |
 | `importLegacyFarmOfUser(fdm, principal_id)` / `importLegacyFarmByEmail(email)` | Fetches the export (`ExportFarmResponseSchema`): `stats`, `steps`, `invitationSuggestions`. |
 | `revalidateImportSteps(fdm, principal_id, steps)` | Checks the steps against the FDM catalogues and links; marks steps `invalid` or `corrected` with a warning. Never throws for bad data, except `invalid_backend_response` when one of the four catalogue steps is missing or `invalid`. |
 | `runImportSteps(fdm, principal_id, steps, onProgress?)` | Runs the `valid` and `corrected` steps in fdm-core in one transaction; `onProgress({ completed, total })` is called after each step that runs (imported or skipped), inside the transaction. |

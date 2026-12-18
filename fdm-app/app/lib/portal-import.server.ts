@@ -578,6 +578,8 @@ export function withFarmDetails(
 /**
  * The advisors of the NMI Portal farm that the user can invite after the import: users only, by
  * email address, each address once (the first suggestion counts), and not the user themselves.
+ * Each keeps the role they had in NMI Portal, except owner, which becomes advisor, so an
+ * invitation never shares the farm onwards unless the user chooses it.
  *
  * @param suggestions - The invitation suggestions of the export.
  * @param ownEmail - Email address of the user who imports the farm.
@@ -592,7 +594,7 @@ export function getPortalImportInvitations(
     const email = suggestion.lookup.trim().toLowerCase()
     if (suggestion.type !== "user" || !isEmail(email) || seen.has(email)) continue
     seen.add(email)
-    invitations.push({ email, role: suggestion.role })
+    invitations.push({ email, role: suggestion.role === "owner" ? "advisor" : suggestion.role })
   }
   return invitations
 }

@@ -7,13 +7,13 @@ import {
   updateCultivation,
 } from "@nmi-agro/fdm-core"
 import { data } from "react-router"
+import type { PortalImportBrpCultivation } from "~/components/blocks/portal-import/run-import"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import { captureEvent } from "~/lib/analytics.server"
 import { getTimeframe, getTimeframeForYears } from "~/lib/calendar"
 import {
   findCultivationToContinue,
   getMainCultivationYear,
-  getYearsAfterLastCultivation,
   getYearsToFill,
   yearInNetherlands,
 } from "~/lib/cultivation-years"
@@ -46,6 +46,8 @@ export interface AcceptedCultivationSuggestions {
   failedCount: number
   /** The fields that got their suggestion as main cultivation. */
   acceptedBIds: string[]
+  /** The cultivations that were added, or that run on, as main cultivation of those fields. */
+  acceptedCultivations: PortalImportBrpCultivation[]
 }
 
 /**
@@ -118,6 +120,7 @@ export async function acceptCultivationSuggestions(
 
   let failedCount = 0
   const acceptedBIds: string[] = []
+  const acceptedCultivations: PortalImportBrpCultivation[] = []
   for (const fieldsChunk of chunk(suggestedFields, CULTIVATION_SUGGESTION_CONCURRENCY)) {
     const results = await Promise.allSettled(
       fieldsChunk.map(async (suggestion) => {
@@ -126,11 +129,13 @@ export async function acceptCultivationSuggestions(
           suggestion.b_lu_catalogue,
           year,
         )
+        let b_lu: string
         if (continued) {
           // The crop runs on: without an end date, as the suggestion of such a crop has none
           await updateCultivation(fdm, principal_id, continued.b_lu, undefined, undefined, null)
+          b_lu = continued.b_lu
         } else {
-          await addCultivation(
+          b_lu = await addCultivation(
             fdm,
             principal_id,
             suggestion.b_lu_catalogue,
@@ -148,19 +153,21 @@ export async function acceptCultivationSuggestions(
           source,
           continued: continued !== undefined,
         })
+        return { b_lu, b_lu_catalogue: suggestion.b_lu_catalogue }
       }),
     )
 
     results.forEach((res, index) => {
       if (res.status === "fulfilled") {
         acceptedBIds.push(fieldsChunk[index].b_id)
+        acceptedCultivations.push(res.value)
       } else {
         failedCount++
       }
     })
   }
 
-  return { acceptedCount: acceptedBIds.length, failedCount, acceptedBIds }
+  return { acceptedCount: acceptedBIds.length, failedCount, acceptedBIds, acceptedCultivations }
 }
 
 /** Dutch toast message for the outcome of {@link acceptCultivationSuggestions}. */
@@ -187,37 +194,22 @@ export interface YearWithoutCultivations {
 }
 
 /**
- * The years after the farm's last cultivation (see {@link getYearsAfterLastCultivation}) in which
- * fields of the farm have no main cultivation, with those fields. This is the case for a farm
- * imported from NMI Portal for the years after its data ends.
- *
- * Cultivations added for those years move the last cultivation forward, so a caller that lets the
- * user fill them in passes the first year it found as `firstYear`: then the years stay the same and
- * only the fields that got a main cultivation drop out.
+ * The years from `firstYear` up to the calendar year in which fields of the farm have no main
+ * cultivation, with those fields, as for a farm imported from NMI Portal.
  *
  * @param principal_id - The user; needs read access to the farm.
  * @param b_id_farm - The farm.
  * @param calendar - The calendar year the user works in.
- * @param firstYear - Optional. The first year to look at, instead of the year after the last
- *   cultivation.
- * @param maxYears - Optional. With `firstYear`, the most years to look at, counted back from the
- *   calendar year (see {@link getYearsToFill}).
+ * @param firstYear - The first year to look at (see {@link getYearsToFill}).
  */
 export async function getYearsWithoutCultivations(
   principal_id: string,
   b_id_farm: string,
   calendar: number,
-  firstYear?: number,
-  maxYears?: number,
+  firstYear: number,
 ): Promise<YearWithoutCultivations[]> {
   const cultivationsByField = await getCultivationsForFarm(fdm, principal_id, b_id_farm)
-  const starts = [...cultivationsByField.values()]
-    .flat()
-    .flatMap((cultivation) => (cultivation.b_lu_start ? [new Date(cultivation.b_lu_start)] : []))
-  const years =
-    firstYear === undefined
-      ? getYearsAfterLastCultivation(starts, calendar)
-      : getYearsToFill(firstYear, calendar, maxYears)
+  const years = getYearsToFill(firstYear, calendar)
 
   const fieldsPerYear = await Promise.all(
     years.map((year) =>
@@ -234,10 +226,38 @@ export async function getYearsWithoutCultivations(
   })
 }
 
+/**
+ * The first year of a farm: the earliest year in which one of its fields starts or one of its
+ * cultivations can be the main cultivation, or `undefined` for a farm without any. A crop sown in
+ * the autumn counts for the next year (see {@link getMainCultivationYear}), so a winter wheat
+ * sown before the first year of the fields doesn't add a year without crops.
+ *
+ * @param principal_id - The user; needs read access to the farm.
+ * @param b_id_farm - The farm.
+ */
+export async function getFirstYearOfFarm(
+  principal_id: string,
+  b_id_farm: string,
+): Promise<number | undefined> {
+  const [fields, cultivationsByField] = await Promise.all([
+    getFields(fdm, principal_id, b_id_farm),
+    getCultivationsForFarm(fdm, principal_id, b_id_farm),
+  ])
+  const startYears = [
+    ...fields.flatMap((field) => (field.b_start ? [yearInNetherlands(field.b_start)] : [])),
+    ...[...cultivationsByField.values()]
+      .flat()
+      .flatMap((cultivation) =>
+        cultivation.b_lu_start ? [getMainCultivationYear(cultivation.b_lu_start)] : [],
+      ),
+  ]
+  return startYears.length > 0 ? Math.min(...startYears) : undefined
+}
+
 /** Outcome of {@link assignMissingMainCultivations}. */
 export interface AssignedMainCultivations {
-  /** The fields that got a main cultivation, per calendar year; years without any are left out. */
-  assigned: Record<string, string[]>
+  /** The cultivations that became the main cultivation of a field, over all years. */
+  assigned: PortalImportBrpCultivation[]
   /** The number of years that had fields without a main cultivation. */
   years: number
   /** The fields still without a main cultivation afterwards, summed over the years. */
@@ -268,32 +288,13 @@ export async function assignMissingMainCultivations(
   source: string,
   onProgress?: (completed: number, total: number) => void,
 ): Promise<AssignedMainCultivations> {
-  const [fields, cultivationsByField] = await Promise.all([
-    getFields(fdm, principal_id, b_id_farm),
-    getCultivationsForFarm(fdm, principal_id, b_id_farm),
-  ])
-  // A crop sown in the autumn counts for the next year, in which it can be the main cultivation
-  const startYears = [
-    ...fields.flatMap((field) => (field.b_start ? [yearInNetherlands(field.b_start)] : [])),
-    ...[...cultivationsByField.values()]
-      .flat()
-      .flatMap((cultivation) =>
-        cultivation.b_lu_start ? [getMainCultivationYear(cultivation.b_lu_start)] : [],
-      ),
-  ]
-  if (startYears.length === 0) {
-    return { assigned: {}, years: 0, missing: 0, failed: 0 }
+  const firstYear = await getFirstYearOfFarm(principal_id, b_id_farm)
+  if (firstYear === undefined) {
+    return { assigned: [], years: 0, missing: 0, failed: 0 }
   }
-  const firstYear = Math.min(...startYears)
 
-  const years = await getYearsWithoutCultivations(
-    principal_id,
-    b_id_farm,
-    calendar,
-    firstYear,
-    Number.POSITIVE_INFINITY,
-  )
-  const assigned: Record<string, string[]> = {}
+  const years = await getYearsWithoutCultivations(principal_id, b_id_farm, calendar, firstYear)
+  const assigned: PortalImportBrpCultivation[] = []
   let failed = 0
   for (const [index, { year, fields: fieldsOfYear }] of years.entries()) {
     const result = await acceptCultivationSuggestions(
@@ -303,7 +304,7 @@ export async function assignMissingMainCultivations(
       fieldsOfYear.map((field) => field.b_id),
       source,
     )
-    if (result.acceptedBIds.length > 0) assigned[year] = result.acceptedBIds
+    assigned.push(...result.acceptedCultivations)
     failed += result.failedCount
     onProgress?.(index + 1, years.length)
   }
@@ -311,13 +312,7 @@ export async function assignMissingMainCultivations(
   const remaining =
     years.length === 0
       ? []
-      : await getYearsWithoutCultivations(
-          principal_id,
-          b_id_farm,
-          calendar,
-          firstYear,
-          Number.POSITIVE_INFINITY,
-        )
+      : await getYearsWithoutCultivations(principal_id, b_id_farm, calendar, firstYear)
   return {
     assigned,
     years: years.length,

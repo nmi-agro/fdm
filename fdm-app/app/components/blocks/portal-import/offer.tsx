@@ -82,12 +82,12 @@ export function PortalImportBanner({
         <div className="space-y-1">
           <p className="font-semibold wrap-break-word">
             {farm.b_name_farm
-              ? `Uw bedrijf ${farm.b_name_farm} staat nog in NMI Portal`
-              : "Uw bedrijf staat nog in NMI Portal"}
+              ? `Neem ${farm.b_name_farm} mee uit NMI Portal`
+              : "Neem uw bedrijf mee uit NMI Portal"}
           </p>
           <p className="text-muted-foreground text-sm">
-            Neem het in één keer mee, met percelen, gewassen, bemestingen en bodemanalyses, in
-            plaats van alles opnieuw in te voeren.
+            Percelen, gewassen, bemestingen en bodemanalyses komen in één keer over, zodat u niets
+            opnieuw hoeft in te voeren.
           </p>
         </div>
       </div>

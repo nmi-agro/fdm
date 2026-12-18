@@ -13,6 +13,7 @@ import type { PortalImportFarmDetailsInput } from "~/components/blocks/portal-im
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { PortalImportPage } from "~/components/blocks/portal-import/page"
 import {
+  type PortalImportRetryState,
   type PortalImportStartState,
   runPortalImport,
 } from "~/components/blocks/portal-import/run-import"
@@ -107,8 +108,8 @@ function progressTitle(state: ImportState) {
 
 /**
  * Progress page of the import. The import starts only when the user opened this page with the
- * import button of the lookup page; opened in another way, such as from the history or a bookmark,
- * the page goes back to the lookup page.
+ * farm details step, with the details the user confirmed; opened in another way, such as from the
+ * history or a bookmark, the page goes back to that step.
  */
 export default function PortalImportProgressPage({ loaderData }: Route.ComponentProps) {
   const location = useLocation()
@@ -117,7 +118,7 @@ export default function PortalImportProgressPage({ loaderData }: Route.Component
   const details = startState?.startImport === true ? startState.details : undefined
 
   if (!details && loaderData.refusal === null) {
-    return <Navigate to={`/farm/create/${calendar}/import-from-portal`} replace />
+    return <Navigate to={`/farm/create/${calendar}/import-from-portal/details`} replace />
   }
   return <PortalImportProgress refusal={loaderData.refusal} details={details} />
 }
@@ -132,7 +133,7 @@ function PortalImportProgress({
 }) {
   const { calendar } = useParams()
   const navigate = useNavigate()
-  const setSummary = usePortalImportSummaryStore((state) => state.setSummary)
+  const setResult = usePortalImportSummaryStore((state) => state.setResult)
   const markImportDone = useMarkPortalImportDone()
   // When the farm can't be imported, the import is never started.
   const [state, setState] = useState<ImportState>(
@@ -182,9 +183,13 @@ function PortalImportProgress({
         finished.current = true
         // Both are kept in sessionStorage, which can refuse to write; the import is done anyway, so
         // a failure must not keep the user from the new farm.
-        // Shown on the next pages of the new farm until the user closes it.
+        // For the next steps: the summary, the crops that were added and the advisors to invite.
         try {
-          setSummary(event.b_id_farm, event.summary)
+          setResult(event.b_id_farm, {
+            summary: event.summary,
+            autoAssigned: event.autoAssigned,
+            invitations: event.invitations,
+          })
         } catch (err) {
           console.error(err)
         }
@@ -194,12 +199,12 @@ function PortalImportProgress({
         } catch (err) {
           console.error(err)
         }
-        // The step to fill in the crops of the years after the portal data; it goes on to the
-        // fields when there is nothing to fill in.
-        void navigate(`/farm/create/${event.b_id_farm}/${calendar}/crop-years`, { replace: true })
+        void navigate(`/farm/create/${event.b_id_farm}/${calendar}/import-overview`, {
+          replace: true,
+        })
       }
     })
-  }, [calendar, details, markImportDone, navigate, refusal, setSummary])
+  }, [calendar, details, markImportDone, navigate, refusal, setResult])
 
   const percentage =
     state.status === "running" && state.total > 0
@@ -207,7 +212,7 @@ function PortalImportProgress({
       : null
 
   return (
-    <PortalImportPage>
+    <PortalImportPage step={refusal === null ? "import" : undefined}>
       <p className="sr-only" aria-live="polite">
         {announcement(state, percentage)}
       </p>
@@ -224,13 +229,33 @@ function PortalImportProgress({
             </EmptyTitle>
             <EmptyDescription role="alert">{state.error}</EmptyDescription>
           </EmptyHeader>
-          <EmptyContent>
-            <NavLink
-              to={`/farm/create/${calendar}/import-from-portal`}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              Terug
-            </NavLink>
+          <EmptyContent className="flex-row flex-wrap justify-center">
+            {/* A refused import is explained on the lookup page; a failed one can be retried with
+                the same details, or may have added the farm after all (a lost connection). */}
+            {refusal === null ? (
+              <>
+                <NavLink
+                  to={`/farm/create/${calendar}/import-from-portal/details`}
+                  state={details ? ({ details } satisfies PortalImportRetryState) : undefined}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  Opnieuw proberen
+                </NavLink>
+                <NavLink to="/farm" className={buttonVariants({ variant: "outline" })}>
+                  Naar mijn bedrijven
+                </NavLink>
+                <NavLink to="/support/new" className={buttonVariants({ variant: "ghost" })}>
+                  Naar ondersteuning
+                </NavLink>
+              </>
+            ) : (
+              <NavLink
+                to={`/farm/create/${calendar}/import-from-portal`}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                Terug
+              </NavLink>
+            )}
           </EmptyContent>
         </Empty>
       ) : (
@@ -268,7 +293,8 @@ function PortalImportProgress({
             <AlertDialogTitle>Het importeren is nog bezig</AlertDialogTitle>
             <AlertDialogDescription>
               Als u deze pagina verlaat, gaat het importeren door, maar ziet u niet wanneer het
-              klaar is. U vindt het bedrijf daarna bij uw bedrijven.
+              klaar is. U vindt het bedrijf daarna bij uw bedrijven. Het overzicht van wat is
+              overgenomen en de adviseurs uit NMI Portal om uit te nodigen ziet u dan niet.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

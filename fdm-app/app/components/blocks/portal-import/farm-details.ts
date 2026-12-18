@@ -14,7 +14,7 @@ export const PortalImportFarmDetailsSchema = z.object({
       error: (issue) => (issue.input === undefined ? "Naam van bedrijf is verplicht" : undefined),
     })
     .trim()
-    .min(3, { error: "Naam van bedrijf moet minimaal 3 karakters bevatten" }),
+    .min(3, { error: "Naam van bedrijf moet minimaal 3 tekens bevatten" }),
   b_businessid_farm: z
     .string()
     .trim()
@@ -24,14 +24,16 @@ export const PortalImportFarmDetailsSchema = z.object({
   b_address_farm: z
     .string()
     .trim()
-    .max(300, { error: "Adres mag maximaal 300 karakters bevatten" })
+    .max(300, { error: "Adres mag maximaal 300 tekens bevatten" })
     .optional()
     .transform((value) => value || null),
   b_postalcode_farm: z
     .string()
     .trim()
     .optional()
-    .refine((value) => !value || isPostalCode(value, "NL"), { error: "Ongeldige postcode" })
+    .refine((value) => !value || isPostalCode(value, "NL"), {
+      error: "Vul een geldige postcode in, zoals 1234 AB",
+    })
     .transform((value) => value || null),
 })
 

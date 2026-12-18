@@ -70,7 +70,7 @@ describe("lookupLegacyFarmByEmail", () => {
     })
   })
 
-  it("should override the default farm name on portal, ignoring case", async () => {
+  it("should return no name for the default farm name on portal, ignoring case", async () => {
     vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
       Response.json({
         ...mockLookupFound,
@@ -80,7 +80,7 @@ describe("lookupLegacyFarmByEmail", () => {
 
     await expect(lookupLegacyFarmByEmail("test@example.com")).resolves.toEqual({
       ...mockLookupFound,
-      farm: { ...mockLookupFound.farm, b_name_farm: "Mijn Bedrijf" },
+      farm: { ...mockLookupFound.farm, b_name_farm: null },
     })
 
     expect(legacyExportServiceClient.request).toHaveBeenCalledTimes(1)

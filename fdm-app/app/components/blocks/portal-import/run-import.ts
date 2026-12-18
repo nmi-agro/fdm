@@ -27,6 +27,16 @@ export interface PortalImportInvitation {
   role: "owner" | "advisor" | "researcher"
 }
 
+/**
+ * A cultivation that became the BRP-based main cultivation of a field during the import, or that
+ * runs on because the BRP showed the same crop. With the crop, so a later change of the crop is
+ * not marked as coming from the BRP.
+ */
+export interface PortalImportBrpCultivation {
+  b_lu: string
+  b_lu_catalogue: string
+}
+
 /** Body of a request to `/api/portal-import/run`. */
 export interface PortalImportRequest {
   /** The farm details the user confirmed; they replace those of NMI Portal. */
@@ -45,6 +55,14 @@ export interface PortalImportStartState {
 }
 
 /**
+ * Navigation state of the farm details step after a failed import: the details the user entered,
+ * to fill the form in again.
+ */
+export interface PortalImportRetryState {
+  details: PortalImportFarmDetailsInput
+}
+
+/**
  * One line of the NDJSON stream of `/api/portal-import/run`.
  *
  * - `export`: the farm is being fetched from NMI Portal.
@@ -52,8 +70,8 @@ export interface PortalImportStartState {
  *   (`phase: "estimates"`) done so far, of `total` for both phases together. Then the years in
  *   which fields without a main cultivation get the BRP-based one (`phase: "crops"`), with a total
  *   of their own.
- * - `done`: the farm was imported, with a summary of what was and was not added, the fields that
- *   got a main cultivation per year (`autoAssigned`, by calendar year) and the advisors to invite.
+ * - `done`: the farm was imported, with a summary of what was and was not added, the cultivations
+ *   that became a BRP-based main cultivation (`autoAssigned`) and the advisors to invite.
  * - `error`: the import failed and nothing was imported. `error` is a Dutch message.
  */
 export type PortalImportEvent =
@@ -68,7 +86,7 @@ export type PortalImportEvent =
       type: "done"
       b_id_farm: string
       summary: PortalImportSummary
-      autoAssigned: Record<string, string[]>
+      autoAssigned: PortalImportBrpCultivation[]
       invitations: PortalImportInvitation[]
     }
   | { type: "error"; error: string }
