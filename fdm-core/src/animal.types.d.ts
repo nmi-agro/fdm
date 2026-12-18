@@ -11,8 +11,6 @@ export interface Animal {
   l_coatcolor: schema.animalsTypeSelect["l_coatcolor"]
   l_birth_date: schema.animalsTypeSelect["l_birth_date"]
   l_sex: schema.animalsTypeSelect["l_sex"]
-  /** Life number of the mother, normalized like `l_id_eartag`; the mother need not be on the farm. */
-  l_id_eartag_mother: schema.animalsTypeSelect["l_id_eartag_mother"]
   b_id_farm: schema.animalArrivingTypeSelect["b_id_farm"]
   l_arriving_method: schema.animalArrivingTypeSelect["l_arriving_method"]
   l_arriving_date: schema.animalArrivingTypeSelect["l_arriving_date"]

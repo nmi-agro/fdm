@@ -428,7 +428,6 @@ export {
   getAnimalAssignmentsForFarms,
   getAnimal,
   getAnimalsForFarm,
-  getAnimalsForFarmInPeriod,
   getAnimalsForHerd,
   getCensusForFarm,
   leaveHerd,

@@ -1,18 +1,10 @@
-import { RvoSoapFaultError, RvoVerwerkingsresultaatError } from "@nmi-agro/rvo-connector"
+import { RvoSoapFaultError } from "@nmi-agro/rvo-connector"
 
 /**
  * EDI-Crop error code that RVO returns when the authenticated eHerkenning account is not
  * allowed to request the data (Toegang geweigerd).
  */
 const EDI_ACCESS_DENIED = "EDI009"
-
-/**
- * I&R error codes that mean the account is not allowed to request the animals:
- *
- * - `IRD-00213`: the account has no machtiging from the houder.
- * - `IRM-00144`: the KvK number is not linked to a UBN that the account is authorised for.
- */
-const IENR_ACCESS_DENIED = new Set(["IRD-00213", "IRM-00144"])
 
 /**
  * Returns the error as an `RvoSoapFaultError`, or `undefined` if it is not one.
@@ -29,18 +21,6 @@ function asRvoSoapFaultError(error: unknown): RvoSoapFaultError | undefined {
 }
 
 /**
- * Returns the error as an `RvoVerwerkingsresultaatError` (a blocking I&R error), or
- * `undefined` if it is not one. Falls back to a name check, like {@link asRvoSoapFaultError}.
- */
-function asRvoVerwerkingsresultaatError(error: unknown): RvoVerwerkingsresultaatError | undefined {
-  if (error instanceof RvoVerwerkingsresultaatError) return error
-  if (error instanceof Error && error.name === "RvoVerwerkingsresultaatError") {
-    return error as RvoVerwerkingsresultaatError
-  }
-  return undefined
-}
-
-/**
  * Checks whether an error from the RVO client means that RVO denied access to the requested
  * farm data.
  *
@@ -52,8 +32,6 @@ function asRvoVerwerkingsresultaatError(error: unknown): RvoVerwerkingsresultaat
  *   number of their own farm.
  * - As a plain `Error` with a message like `"Request failed: <status> - <body>"` and HTTP
  *   status 401 or 403.
- * - For the I&R services, as an `RvoVerwerkingsresultaatError` with code `IRD-00213` (no
- *   machtiging from the houder) or `IRM-00144` (KvK number not linked to an authorised UBN).
  *
  * A denied request is a *completed* request that denies the relationship, not a
  * network/config/server fault. When the request was made with a machtiging, it is therefore
@@ -66,9 +44,6 @@ function asRvoVerwerkingsresultaatError(error: unknown): RvoVerwerkingsresultaat
 export function isRvoPermissionDeniedError(error: unknown): boolean {
   const soapFault = asRvoSoapFaultError(error)
   if (soapFault) return soapFault.ediCode === EDI_ACCESS_DENIED
-
-  const ienrError = asRvoVerwerkingsresultaatError(error)
-  if (ienrError) return IENR_ACCESS_DENIED.has(ienrError.foutcode ?? "")
 
   if (!(error instanceof Error)) return false
   const match = error.message.match(/Request failed: (\d{3})/)
@@ -85,8 +60,6 @@ export interface RvoErrorDetails {
   status_code?: string
   /** EDI-Crop error code of the SOAP fault (e.g. `EDI009`), if the error is a SOAP fault. */
   edi_code?: string
-  /** I&R error code (e.g. `IRD-00213`), if the error is a blocking I&R error. */
-  ienr_code?: string
   /**
    * A short description of the error. For a SOAP fault, this is the fault description returned
    * by RVO. The raw response body is never included, as it may contain farm data.
@@ -108,15 +81,6 @@ export function getRvoErrorDetails(error: unknown): RvoErrorDetails {
       status_code: String(soapFault.httpStatus),
       edi_code: soapFault.ediCode,
       message: soapFault.ediDescription ?? soapFault.faultString,
-    }
-  }
-
-  const ienrError = asRvoVerwerkingsresultaatError(error)
-  if (ienrError) {
-    // Only the code: I&R messages can name the houder, UBN or relatienummer
-    return {
-      ienr_code: ienrError.foutcode,
-      message: ienrError.foutcode ? `I&R error ${ienrError.foutcode}` : "I&R error",
     }
   }
 

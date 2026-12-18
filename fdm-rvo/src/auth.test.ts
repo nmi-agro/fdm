@@ -1,12 +1,6 @@
 import { RvoClient } from "@nmi-agro/rvo-connector"
 import { describe, expect, it, vi } from "vitest"
-import {
-  createRvoAbaClient,
-  createRvoClient,
-  exchangeToken,
-  generateAuthUrl,
-  RVO_ANIMAL_SERVICES,
-} from "./auth"
+import { createRvoClient, exchangeToken, generateAuthUrl } from "./auth"
 
 // Mock the external library
 vi.mock("@nmi-agro/rvo-connector", () => {
@@ -38,26 +32,6 @@ describe("auth", () => {
       services: ["opvragenBedrijfspercelen", "opvragenRegelingspercelenMest"],
     })
     expect(url).toBe("https://example.com/auth")
-  })
-
-  it("generateAuthUrl should request the given services", () => {
-    const mockClient = new RvoClient({} as any)
-    generateAuthUrl(mockClient, "state123", RVO_ANIMAL_SERVICES)
-    expect(mockClient.getAuthorizationUrl).toHaveBeenLastCalledWith({
-      state: "state123",
-      services: RVO_ANIMAL_SERVICES,
-    })
-  })
-
-  it("createRvoAbaClient should make an ABA client on acceptance", () => {
-    createRvoAbaClient("user", "secret", "name")
-    expect(RvoClient).toHaveBeenLastCalledWith({
-      authMode: "ABA",
-      clientName: "name",
-      environment: "acceptance",
-      logXml: "none",
-      aba: { username: "user", password: "secret" },
-    })
   })
 
   it("exchangeToken should return access token", async () => {

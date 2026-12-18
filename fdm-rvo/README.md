@@ -13,7 +13,6 @@ This package provides the core logic for synchronizing agricultural field data w
   - Utilizes a two-tier matching strategy: ID-based matching followed by spatial (IoU) matching.
   - Detects and categorizes fields as `MATCH`, `NEW_REMOTE` (in RVO but not local), `NEW_LOCAL` (in local but not RVO), `CONFLICT` (different properties in both), or `EXPIRED_LOCAL` (local field started before the year but missing in RVO).
   - Identifies specific differing properties (`b_name`, `b_geometry`, `b_start`, `b_end`, `b_acquiring_method`, `b_lu_catalogue`, `b_bufferstrip`) for conflicts.
-- **Animal Import from I&R**: Requests the cattle, sheep, goats and horses of a farm from the Dutch identification and registration of animals (`fetchRvoAnimals`), turns each stay on the farm into an animal record with its arrival and departure method (`toRvoImportAnimals`), compares them with the farm's animals (`compareAnimals`) and saves the choices in one transaction (`resolveAnimalImportChoices`, `applyRvoAnimalImport`). See [Importing animals](#4-importing-animals).
 - **Type Safety**: Fully typed for a seamless development experience.
 
 ### Installation
@@ -161,46 +160,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return { rvoImportReviewResults }
 }
 ```
-
-#### 4. Importing animals
-
-The animals import uses the I&R services. Request them in the login with `generateAuthUrl(rvoClient, state, RVO_ANIMAL_SERVICES)`; fields and animals are separate logins.
-
-```typescript
-import {
-  applyRvoAnimalImport,
-  compareAnimals,
-  fetchRvoAnimals,
-  getAnimalReviewHash,
-  getDefaultAnimalImportChoices,
-  resolveAnimalImportChoices,
-  toRvoImportAnimals,
-} from "@nmi-agro/fdm-rvo"
-
-// 1. Request the animals of the year at I&R, by the farm's KvK number. `onProgress` reports the
-//    steps (UBNs, lists, details per animal) and `signal` stops the requests that did not start.
-const fetched = await fetchRvoAnimals(
-  rvoClient,
-  { year: 2026, kvkNumber: "12345678" },
-  { onProgress: ({ step, done, total }) => console.log(step, done, total), signal },
-)
-
-// 2. One record per stay, with the arrival and departure methods
-const { animals, warnings } = toRvoImportAnimals(fetched, referenceDate)
-
-// 3. Compare with the farm's animals of the same period (getAnimalsForFarmInPeriod)
-const items = compareAnimals(localAnimals, animals, herds)
-const reviewHash = getAnimalReviewHash(items)
-
-// 4. After the review: the choices per item become a plan, saved in one transaction
-const plan = resolveAnimalImportChoices(items, choices ?? getDefaultAnimalImportChoices(items), {
-  herds,
-  categories,
-})
-await applyRvoAnimalImport(fdm, principal_id, b_id_farm, plan)
-```
-
-Animals without a life number, as a herd made with a count has them, are linked to animals at I&R of the same species, sex and period, so the herd history stays. Left-over animals without a life number are proposed for deletion. The responses of I&R contain the name and address of the holder: `fetchRvoAnimals` keeps only the UBN, the species and the animals, and never returns the holder's details.
 
 ### TypeDoc Generation
 

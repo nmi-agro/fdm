@@ -108,7 +108,6 @@ if (posthogConfig) {
         featureFlags: {
           gerrit: true,
           mineralization: false,
-          "rvo-animal-import": false,
         },
       },
     })
