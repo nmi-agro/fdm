@@ -12,7 +12,7 @@ import { format } from "date-fns"
 import { nl } from "date-fns/locale"
 import { AlertTriangle, ArrowRight, FlaskConical, Info, Loader2 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
-import { Form, useNavigation } from "react-router"
+import { Form, NavLink, useNavigation } from "react-router"
 import type {
   AnimalImportActionResult,
   AnimalImportCategoryOption,
@@ -362,6 +362,8 @@ interface AnimalImportReviewViewProps {
   farmName: string
   calendar: string
   actionPath: string
+  /** Where "Klaar" leads when there is nothing to save. */
+  doneHref: string
   saveResult: AnimalImportActionResult | undefined
 }
 
@@ -372,6 +374,7 @@ export function AnimalImportReviewView({
   farmName,
   calendar,
   actionPath,
+  doneHref,
   saveResult,
 }: AnimalImportReviewViewProps) {
   const navigation = useNavigation()
@@ -471,8 +474,10 @@ export function AnimalImportReviewView({
     return map
   }, [saveResult])
 
-  // Leaving the page loses the request at RVO, so ask first
-  const guardArmed = !isSubmitted || saveResult?.success === false
+  const hasChanges = summary.add + summary.update + summary.remove > 0
+
+  // Leaving the page loses the chosen changes, so ask first; with nothing to save, don't
+  const guardArmed = hasChanges && (!isSubmitted || saveResult?.success === false)
   useEffect(() => {
     if (!guardArmed) return
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -493,7 +498,6 @@ export function AnimalImportReviewView({
     [counts, review.items.length],
   )
 
-  const hasChanges = summary.add + summary.update + summary.remove > 0
   const canSave = summary.withoutHerd === 0 && !isSaving
   const toReview = review.items.length - (counts.get("MATCH") ?? 0)
 
@@ -528,17 +532,31 @@ export function AnimalImportReviewView({
                   </span>
                   {review.ubnCount > 1 && <span> · {review.ubnCount} UBN's</span>}
                 </p>
-                <SaveDialog
-                  summary={summary}
-                  hasChanges={hasChanges}
-                  canSave={canSave}
-                  isSaving={isSaving}
-                  actionPath={actionPath}
-                  remoteAnimals={review.remoteAnimals}
-                  choices={choices}
-                  reviewHash={review.reviewHash}
-                  onSubmit={() => setIsSubmitted(true)}
-                />
+                {hasChanges ? (
+                  <SaveDialog
+                    summary={summary}
+                    hasChanges={hasChanges}
+                    canSave={canSave}
+                    isSaving={isSaving}
+                    actionPath={actionPath}
+                    remoteAnimals={review.remoteAnimals}
+                    choices={choices}
+                    reviewHash={review.reviewHash}
+                    onSubmit={() => setIsSubmitted(true)}
+                  />
+                ) : (
+                  // Nothing to save: say so, and offer the way back instead of a disabled save
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p key={toReview === 0 ? "same" : "kept"} className="text-sm">
+                      {toReview === 0
+                        ? "Alles is gelijk aan RVO."
+                        : "Je hebt geen wijzigingen gekozen."}
+                    </p>
+                    <Button nativeButton={false} render={<NavLink to={doneHref} />}>
+                      <span>Klaar</span>
+                    </Button>
+                  </div>
+                )}
               </div>
 
               {summary.withoutHerd > 0 && (

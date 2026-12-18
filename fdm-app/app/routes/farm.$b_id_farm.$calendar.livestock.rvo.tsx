@@ -322,6 +322,7 @@ export default function RvoAnimalImportPage() {
                     farmName={farmName}
                     calendar={calendar}
                     actionPath={`/farm/${b_id_farm}/${calendar}/livestock/rvo`}
+                    doneHref={livestockHref}
                     labels={labels}
                     saveResult={actionData && "success" in actionData ? actionData : undefined}
                   />
