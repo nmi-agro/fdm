@@ -28,7 +28,9 @@ In {{appName}} leg je je melkvee vast in koppels: groepen dieren die samen worde
 
 ## Je eerste koppel {#eerste-koppel}
 
-Heeft je bedrijf nog geen dieren, dan zie je in het menu **Melkvee toevoegen**. Daar maak je je eerste koppel aan:
+Heeft je bedrijf nog geen dieren, dan zie je in het menu **Melkvee toevoegen**. Staat [Dieren ophalen bij RVO](#rvo) voor je aan, dan kies je daar eerst hoe je begint. **Ophalen bij RVO** staat dan vooraf gekozen: je dieren komen met hun levensnummer uit de I&R-registratie. Voert RVO onderhoud uit, dan staat **Zelf een koppel invoeren** vooraf gekozen.
+
+Met **Zelf een koppel invoeren** maak je je eerste koppel aan:
 
 1. Kies de diercategorie, bijvoorbeeld melk- en kalfkoeien. Voorlopig kun je alleen diercategorieën van graasdieren kiezen: rundvee, schapen, geiten, paarden en pony's. {{appName}} vult een naam voor de koppel in, die je kunt aanpassen.
 2. Vul het aantal dieren in; het veld begint leeg.

@@ -97,6 +97,8 @@ interface RvoConnectCardProps {
   maintenance?: RvoMaintenance | null
   /** Option to select initially, for example after a retry with the other option. */
   defaultMode?: RvoRequestMode
+  /** Where the card posts to start; the current route when not set. */
+  actionPath?: string
 }
 
 /** Notice about (scheduled) maintenance at RVO, shown at the top of a card that fetches from RVO. */
@@ -140,6 +142,7 @@ export function RvoConnectCard({
   isRvoConfigured,
   maintenance = null,
   defaultMode,
+  actionPath,
 }: RvoConnectCardProps) {
   const [rvoMode, setRvoMode] = useState<RvoRequestMode | "">(defaultMode ?? "")
   const [showModeError, setShowModeError] = useState(false)
@@ -175,7 +178,13 @@ export function RvoConnectCard({
 
   return (
     <Card className="w-full">
-      <Form method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
+      <Form
+        method="post"
+        action={actionPath}
+        noValidate
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-6"
+      >
         <input type="hidden" name="intent" value="start_import" />
         <CardHeader>
           <div className="flex flex-wrap items-center gap-2">

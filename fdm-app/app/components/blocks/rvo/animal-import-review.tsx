@@ -316,16 +316,19 @@ export function RvoAnimalDevCard({
   calendar,
   isStarting,
   maintenance = null,
+  actionPath,
 }: {
   calendar: string
   isStarting: boolean
   /** Maintenance of I&R; while it is active, fetching is not possible, as on the real card. */
   maintenance?: RvoMaintenance | null
+  /** Where the card posts to start; the current route when not set. */
+  actionPath?: string
 }) {
   const inMaintenance = maintenance?.status === "active"
   return (
     <Card className="w-full">
-      <Form method="post" className="flex flex-col gap-6">
+      <Form method="post" action={actionPath} className="flex flex-col gap-6">
         <input type="hidden" name="intent" value="start_dev_import" />
         <CardHeader>
           <div className="flex flex-wrap items-center gap-2">

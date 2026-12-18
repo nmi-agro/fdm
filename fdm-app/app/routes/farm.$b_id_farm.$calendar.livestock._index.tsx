@@ -24,7 +24,10 @@ import { AddAnimalDialog } from "~/components/blocks/livestock/add-animal-dialog
 import { AddHerdDialog } from "~/components/blocks/livestock/add-herd-dialog"
 import { HerdCard } from "~/components/blocks/livestock/herd-card"
 import { LsuMomentToggle } from "~/components/blocks/livestock/lsu-moment-toggle"
-import { RvoAnimalImportButton } from "~/components/blocks/livestock/rvo-import-button"
+import {
+  RvoAnimalImportButton,
+  useRvoAnimalImportEnabled,
+} from "~/components/blocks/livestock/rvo-import-button"
 import { StatTile } from "~/components/blocks/livestock/stat-tile"
 import { PageContainer } from "~/components/custom/page-container"
 import { BreadcrumbItem, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
@@ -195,6 +198,7 @@ export default function MelkveeOverview() {
     todayKey,
     farmWritePermission,
   } = useLoaderData<typeof loader>()
+  const canImportFromRvo = useRvoAnimalImportEnabled(calendar)
 
   const [isAddHerdOpen, setIsAddHerdOpen] = useState(false)
   const [isAddAnimalOpen, setIsAddAnimalOpen] = useState(false)
@@ -286,11 +290,25 @@ export default function MelkveeOverview() {
               <h3 className="mt-4 text-lg font-semibold">Nog geen koppels aanwezig</h3>
               {farmWritePermission ? (
                 <>
-                  <p className="text-muted-foreground mt-2 text-sm">
-                    Voeg een eerste koppel toe om te starten met veestapel- en beweidingsbeheer.
+                  <p
+                    key={canImportFromRvo ? "rvo" : "manual"}
+                    className="text-muted-foreground mt-2 text-sm"
+                  >
+                    {canImportFromRvo
+                      ? "Haal je dieren op bij RVO, of voeg zelf een eerste koppel toe om te starten met veestapel- en beweidingsbeheer."
+                      : "Voeg een eerste koppel toe om te starten met veestapel- en beweidingsbeheer."}
                   </p>
+                  {/* With the I&R import on, fetching from RVO is the first step */}
                   <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+                    <RvoAnimalImportButton
+                      b_id_farm={b_id_farm}
+                      calendar={calendar}
+                      variant="default"
+                      size="default"
+                      className="gap-1.5"
+                    />
                     <Button
+                      variant={canImportFromRvo ? "outline" : "default"}
                       className="gap-1.5"
                       nativeButton={false}
                       render={<NavLink to={`/farm/${b_id_farm}/${calendar}/livestock/new`} />}
@@ -298,11 +316,6 @@ export default function MelkveeOverview() {
                       <Plus className="h-4 w-4" />
                       <span>Melkvee toevoegen</span>
                     </Button>
-                    <RvoAnimalImportButton
-                      b_id_farm={b_id_farm}
-                      calendar={calendar}
-                      className="gap-1.5"
-                    />
                   </div>
                 </>
               ) : (
