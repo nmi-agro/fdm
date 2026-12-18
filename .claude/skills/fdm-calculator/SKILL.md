@@ -43,7 +43,7 @@ A calculation has three layers, so that the arithmetic can be tested and explain
 2. **`calculate<X>`** is pure: input in, result out, no database, no network. This is the function the tests, the explanation and the review focus on.
 3. **`get<X>Field`** (or `get<X>`) wraps the pure function with `withCalculationCache(calculate<X>, "<name>", pkg.calculatorVersion, sensitiveKeys)` from `fdm-core`. The build sets `calculatorVersion` from the package version and a hash of the source (`calculator-version.mjs`), so a released change recalculates on its own; never edit the version by hand. List secrets such as API keys in `sensitiveKeys` so they stay out of the cache.
 
-Results are written only through `fdm-core` (the cache lives in the `fdm-calculator` PG schema); this package never writes to the database itself. Calculation logic lives here, not in `fdm-app` or `fdm-api`: they call these functions.
+Results are written only through `fdm-core` (the cache lives in the `fdm-calculator` PG schema); this package never writes to the database itself. A calculation rule that `fdm-app`, `fdm-api` and `fdm-mcp` share lives here, and they call it. A rule only `fdm-app` uses may stay in `fdm-app`; move it here when `fdm-api` or `fdm-mcp` needs it too, instead of copying it.
 
 ## Explainable code
 
@@ -70,13 +70,14 @@ The structure of the code follows the formula, so a reader can map each line of 
 - **Named constants** hold every number, each with its unit and source in TSDoc.
 - **Results keep their breakdown**: the terms and the values per field, cultivation or application, next to the total, so the app and the manual can explain an outcome.
 - **Each worked example is a test** named after the case ("grass-clover with 100 kg N/ha fixation"). The test pins the number and documents the calculation.
+- **Readable and fast.** These functions run for every field of a farm, often for many farms at once, so keep each function small without giving up speed: look up with a `Map` instead of searching an array inside a loop, compute a value once outside the loop, and read the data for many farms in one go in `collectInputFor*ForFarms`. Where the fast version is harder to read, keep it and explain it in a comment. `balance/nitrogen/performance.test.ts` guards the nitrogen balance.
 
-When you change a function, bring it up to this standard as part of the change.
+Apply this standard to new functions and to functions you refactor. A fix or small improvement keeps the scope of the task: make the code you add or change explainable (its comment, unit, constant or test), and leave the rest of the function as it is.
 
 ## Numbers, units and sources
 
 - **Arithmetic uses `Decimal`** (`decimal.js`) from input to result. Convert to `number` only where the result types (`*Numeric`) are built, with `convertDecimalToNumberRecursive`.
-- **Every coefficient has a public source**: a regulation table, a publication or a public dataset, with its year, named in TSDoc. Describe the formula and its parameters; internal systems, lab software and spreadsheets stay out (see `AGENTS.md`). When no public source exists for a value, ask a maintainer before adding it.
+- **Every coefficient has a public source**: a regulation table, a publication or a public dataset, with its year, named in TSDoc. Describe the formula and its parameters; internal systems, lab software and spreadsheets stay out (see `AGENTS.md`). When no public source exists, the value is an own choice: agree it with a maintainer, and mark it in TSDoc as an assumption with its unit and the reasoning behind it, so it can be replaced when a source becomes available.
 - **Units travel with the name or the TSDoc**: a value without a documented unit is a bug waiting to happen.
 
 ## Parameter names
@@ -129,7 +130,7 @@ The changeset for `@nmi-agro/fdm-calculator` says which results change and why.
 
 | Anti-pattern | Instead |
 |---|---|
-| Calculation logic in `fdm-app`, `fdm-api` or `fdm-mcp` | A function in `fdm-calculator` that they call |
+| A calculation rule copied between `fdm-app`, `fdm-api` or `fdm-mcp` | A function in `fdm-calculator` that they call |
 | Database reads inside a `calculate*` function | Read in `collectInputFor*`; keep `calculate*` pure |
 | A calculation without `withCalculationCache`, or with a hand-edited version | `get*` wrapper with `pkg.calculatorVersion` |
 | `a * b` on plain numbers | `new Decimal(a).times(b)`; convert at the result types |
@@ -137,7 +138,7 @@ The changeset for `@nmi-agro/fdm-calculator` says which results change and why.
 | TSDoc that says "amount of nitrogen" | The formula, the unit (kg N/ha), the source and the assumptions |
 | `0.6` in the code | A named constant with unit and source |
 | Only a total in the result | The total and its breakdown |
-| A value with no public source | Ask a maintainer; describe the formula and its parameters |
+| A value with no public source, presented as fact | A choice agreed with a maintainer, marked as an assumption with its reasoning |
 | A new parameter named in camelCase or invented without checking | An existing pandex-style name, or a new one listed in the PR |
 | `nl-rvo` rules imported into generic code | A method key and `get…Method` |
 | Advice values used as a norm, or a norm as advice | The source the task asks for, named as such |
