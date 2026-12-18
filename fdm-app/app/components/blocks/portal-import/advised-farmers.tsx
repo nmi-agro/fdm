@@ -173,10 +173,18 @@ function FarmerStatus({
   result: AdvisorInvitationResult | undefined
 }) {
   if (result?.outcome === "sent") {
-    return <OutcomeStatus tone="sent">Uitnodiging verstuurd</OutcomeStatus>
+    return (
+      <OutcomeStatus key="sent" tone="sent">
+        Uitnodiging verstuurd
+      </OutcomeStatus>
+    )
   }
   if (result) {
-    return <OutcomeStatus tone="error">{result.error}</OutcomeStatus>
+    return (
+      <OutcomeStatus key={`error-${result.error ?? ""}`} tone="error">
+        {result.error}
+      </OutcomeStatus>
+    )
   }
   switch (farmer.blocked) {
     case "imported":
