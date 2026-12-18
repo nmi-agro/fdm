@@ -4,6 +4,7 @@ import type {
   AnimalImportChoiceValues,
   ImportReviewAction,
   RvoAnimalReviewItem,
+  RvoAnimalsProgress,
   RvoAnimalWarning,
   RvoImportAnimal,
 } from "@nmi-agro/fdm-rvo"
@@ -11,11 +12,12 @@ import { cn } from "cn"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
 import { AlertTriangle, ArrowRight, FlaskConical, Info, Loader2 } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { Form, NavLink, useNavigation } from "react-router"
 import type {
   AnimalImportActionResult,
   AnimalImportCategoryOption,
+  AnimalImportFetchResult,
   AnimalImportHerdOption,
   AnimalImportReview,
 } from "~/lib/rvo-animal-import.server"
@@ -46,6 +48,7 @@ import {
   DialogTrigger,
 } from "~/components/ui/dialog"
 import { Label } from "~/components/ui/label"
+import { Progress } from "~/components/ui/progress"
 import {
   Select,
   SelectContent,
@@ -53,7 +56,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select"
-import { Spinner } from "~/components/ui/spinner"
 import {
   Table,
   TableBody,
@@ -143,10 +145,21 @@ const formatDay = (date: Date | string) => format(new Date(date), "d MMM yyyy", 
 export function AnimalImportFetching({
   farmName,
   calendar,
+  progress,
 }: {
   farmName: string
   calendar: string
+  /** How far the request at I&R is; `null` before the first step is reported. */
+  progress: RvoAnimalsProgress | null
 }) {
+  const step = describeProgress(progress)
+  // Only the details step can tell how much is left; the steps before it are short
+  const value =
+    progress?.step === "details"
+      ? progress.total > 0
+        ? Math.round((progress.done / progress.total) * 100)
+        : 100
+      : null
   return (
     <>
       <FarmTitle
@@ -156,21 +169,136 @@ export function AnimalImportFetching({
       <FarmContent>
         <div className="mx-auto w-full py-6 sm:w-[600px]">
           <Card>
-            <CardContent className="flex items-start gap-4" role="status" aria-live="polite">
-              <Spinner className="text-primary mt-0.5 size-5 shrink-0" />
-              <div className="space-y-1.5">
-                <p className="font-medium">Dieren ophalen bij RVO…</p>
-                <p className="text-muted-foreground text-sm text-pretty">
-                  Per dier vragen we de verblijven op het bedrijf en de reden van afvoer op. Bij een
-                  paar honderd dieren duurt dat ongeveer een halve minuut. Laat deze pagina open.
+            <CardContent className="space-y-4">
+              <Progress value={value} aria-label="Voortgang van het ophalen bij RVO">
+                {/* Keyed text, so React replaces it instead of patching a translated node */}
+                <p key={step} className="text-sm font-medium" aria-live="polite">
+                  {step}
                 </p>
-              </div>
+              </Progress>
+              <p className="text-muted-foreground text-sm text-pretty">
+                Per dier vragen we de verblijven op het bedrijf en de reden van afvoer op. Bij een
+                paar honderd dieren duurt dat ongeveer een halve minuut. Laat deze pagina open.
+              </p>
             </CardContent>
           </Card>
         </div>
       </FarmContent>
     </>
   )
+}
+
+/** The step of the request at I&R in Dutch, with its count where it has one. */
+function describeProgress(progress: RvoAnimalsProgress | null): string {
+  if (!progress || progress.step === "ubns") return "UBN's van het bedrijf opzoeken…"
+  if (progress.step === "lists") {
+    return progress.total > 1
+      ? `Dierlijsten opvragen: ${progress.done} van ${progress.total}`
+      : "Dierlijst opvragen…"
+  }
+  return `Gegevens per dier: ${progress.done.toLocaleString("nl-NL")} van ${progress.total.toLocaleString("nl-NL")}`
+}
+
+/** A `YYYY-MM-DDTHH:mm:ss.sssZ` string, as `JSON.stringify` writes a `Date`. */
+const ISO_MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+
+/** Reads the review that the stream sends, with its dates as `Date` again. */
+function parseFetchResult(json: string): AnimalImportFetchResult {
+  return JSON.parse(json, (_key, value: unknown) =>
+    typeof value === "string" && ISO_MOMENT.test(value) ? new Date(value) : value,
+  ) as AnimalImportFetchResult
+}
+
+/** The state of fetching the animals through the stream. */
+type AnimalImportStreamState =
+  | { phase: "running"; progress: RvoAnimalsProgress | null }
+  | { phase: "done"; result: AnimalImportFetchResult }
+
+const STREAM_START: AnimalImportStreamState = { phase: "running", progress: null }
+
+/** One stream: its state, the components that show it, and the connection while it runs. */
+interface AnimalImportStream {
+  state: AnimalImportStreamState
+  listeners: Set<() => void>
+  source: EventSource | null
+}
+
+/**
+ * The streams by visit. The stream route uses the RVO token once, so a visit must open one
+ * connection, also when React mounts the page twice (as it does in development).
+ */
+const animalImportStreams = new Map<string, AnimalImportStream>()
+
+function openAnimalImportStream(streamUrl: string): AnimalImportStream {
+  const stream: AnimalImportStream = { state: STREAM_START, listeners: new Set(), source: null }
+  const update = (state: AnimalImportStreamState) => {
+    stream.state = state
+    for (const listener of stream.listeners) listener()
+  }
+  const source = new EventSource(streamUrl)
+  stream.source = source
+  source.addEventListener("progress", (event) => {
+    update({ phase: "running", progress: JSON.parse((event as MessageEvent<string>).data) })
+  })
+  source.addEventListener("result", (event) => {
+    // Closed before the server ends the stream, so the browser does not connect again
+    source.close()
+    stream.source = null
+    update({ phase: "done", result: parseFetchResult((event as MessageEvent<string>).data) })
+  })
+  source.addEventListener("error", () => {
+    source.close()
+    stream.source = null
+    if (stream.state.phase === "done") return
+    update({
+      phase: "done",
+      result: {
+        status: "error",
+        accessDenied: false,
+        ubnNotFound: false,
+        message:
+          "De verbinding met de server is verbroken tijdens het ophalen. Probeer het opnieuw.",
+      },
+    })
+  })
+  return stream
+}
+
+/**
+ * Fetches the animals through the stream route, with its progress. One stream per `streamKey`:
+ * the page gives a new key on every visit. The connection closes once the last component that
+ * shows it is gone; a finished stream keeps its result for the visit.
+ */
+export function useAnimalImportStream(
+  streamKey: string,
+  streamUrl: string,
+): AnimalImportStreamState {
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      let stream = animalImportStreams.get(streamKey)
+      if (!stream) {
+        stream = openAnimalImportStream(streamUrl)
+        animalImportStreams.set(streamKey, stream)
+      }
+      const current = stream
+      current.listeners.add(listener)
+      return () => {
+        current.listeners.delete(listener)
+        // A remount follows right away in development: only close when nobody came back
+        queueMicrotask(() => {
+          if (current.listeners.size > 0 || current.state.phase === "done") return
+          current.source?.close()
+          animalImportStreams.delete(streamKey)
+        })
+      }
+    },
+    [streamKey, streamUrl],
+  )
+  const getSnapshot = useCallback(
+    () => animalImportStreams.get(streamKey)?.state ?? STREAM_START,
+    [streamKey],
+  )
+  return useSyncExternalStore(subscribe, getSnapshot, () => STREAM_START)
 }
 
 // --- Development mode ------------------------------------------------------------------------

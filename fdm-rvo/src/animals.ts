@@ -150,6 +150,19 @@ export interface KnownRvoAnimal {
   l_leaving_method: string | null
 }
 
+/**
+ * How far {@link fetchRvoAnimals} is, to show progress:
+ * - `ubns`: looking up the farm's UBNs (`done` and `total` are 0 until they are known, then 1).
+ * - `lists`: requesting the animal list per UBN and species, `done` of `total` lists.
+ * - `details`: requesting the details per animal, `done` of `total` animals; a known animal
+ *   whose stay did not change counts as done without a request.
+ */
+export interface RvoAnimalsProgress {
+  step: "ubns" | "lists" | "details"
+  done: number
+  total: number
+}
+
 /** Options of {@link fetchRvoAnimals}. */
 export interface FetchRvoAnimalsOptions {
   /** Animals already in FDM: their details are not requested again when their stay is the same. */
@@ -158,6 +171,13 @@ export interface FetchRvoAnimalsOptions {
   concurrency?: number
   /** The current date, for the end of the period in the current year. Defaults to now. */
   today?: Date
+  /** Called as the fetch moves on; see {@link RvoAnimalsProgress}. Errors in it are ignored. */
+  onProgress?: (progress: RvoAnimalsProgress) => void
+  /**
+   * Stops the fetch: no new request starts once it is aborted, and the fetch rejects with the
+   * signal's reason. Requests that already started run to their end.
+   */
+  signal?: AbortSignal
 }
 
 // --- Response schemas: only the fields the import uses -------------------------------------
@@ -586,7 +606,17 @@ export async function fetchRvoAnimals(
 ): Promise<RvoAnimalsResult> {
   const { from, to } = getRvoAnimalPeriod(request.year, options.today)
   const warnings: RvoAnimalWarning[] = []
+  const { signal } = options
+  const report = (progress: RvoAnimalsProgress) => {
+    try {
+      options.onProgress?.(progress)
+    } catch {
+      // Progress is only shown; it never stops the fetch
+    }
+  }
 
+  signal?.throwIfAborted()
+  report({ step: "ubns", done: 0, total: 0 })
   const meldingeenheden =
     request.ubns && request.ubns.length > 0
       ? await completeEnteredUbns(rvoClient, request.ubns)
@@ -594,18 +624,24 @@ export async function fetchRvoAnimals(
         ? await findMeldingeenhedenForKvk(rvoClient, request.kvkNumber, from, to)
         : []
   const farmUbns = new Set(meldingeenheden.map((me) => me.ubn))
+  report({ step: "ubns", done: 1, total: 1 })
 
   // The list per UBN and species; an animal on two UBNs of the farm is requested once
   const listed = new Map<
     string,
     { dier: Dier; me: Meldingeenheid; speciesCode: RvoAnimalSpeciesCode }
   >()
+  const listTotal = meldingeenheden.reduce((sum, me) => sum + me.species.length, 0)
+  let listsDone = 0
+  report({ step: "lists", done: 0, total: listTotal })
   for (const me of meldingeenheden) {
     for (const speciesCode of me.species) {
+      signal?.throwIfAborted()
       for (const dier of await listAnimals(rvoClient, me, speciesCode, from, to, warnings)) {
         const lifeNumber = joinLifeNumber(dier.dierLandcode, dier.dierLevensnummer)
         if (lifeNumber && !listed.has(lifeNumber)) listed.set(lifeNumber, { dier, me, speciesCode })
       }
+      report({ step: "lists", done: ++listsDone, total: listTotal })
     }
   }
 
@@ -616,89 +652,17 @@ export async function fetchRvoAnimals(
     ]),
   )
 
+  const detailsTotal = listed.size
+  let detailsDone = 0
+  report({ step: "details", done: 0, total: detailsTotal })
   const animals = await mapWithConcurrency(
     [...listed.entries()],
     options.concurrency ?? DEFAULT_DETAILS_CONCURRENCY,
-    async ([lifeNumber, { dier, me, speciesCode }]): Promise<RvoAnimalRecord | null> => {
-      const { l_id_eartag, invalid } = normaliseLifeNumber(lifeNumber, speciesCode)
-      if (invalid) warnings.push({ code: "invalid_life_number", l_id_eartag, speciesCode })
-
-      const l_sex = toSex(dier.dierGeslacht)
-      const base = {
-        l_id_eartag,
-        l_id_worknumber: dier.dierWerknummer?.trim() || null,
-        speciesCode,
-        l_specie: RVO_ANIMAL_SPECIES[speciesCode],
-        l_sex,
-        l_birth_date: parseIenrDate(dier.geboorteDatum),
-        l_coatcolor: descriptive(dier, "dierHaarkleur") ?? (dier.dierHaarkleur?.trim() || null),
-        l_id_eartag_mother: joinLifeNumber(dier.moederLandcode, dier.moederLevensnummer),
-      }
-      const fromList: RvoAnimalRecord = {
-        ...base,
-        stays: getListStay(dier),
-        importDate: null,
-        endDate: null,
-        endReasonCode: null,
-        offspringBirthDates: [],
-        detailsRequested: false,
-      }
-
-      if (isUnchanged(known.get(l_id_eartag), dier)) return fromList
-
-      const withOffspring = speciesCode === "1" && l_sex === "female"
-      let details: DierDetails
-      try {
-        details = DierDetailsResponseSchema.parse(
-          await rvoClient.raadplegenDierDetails({
-            selRelatienummerHouder: me.relatienummer,
-            selDierLandcode: dier.dierLandcode ?? undefined,
-            selDierLevensnummer: dier.dierLevensnummer ?? undefined,
-            selDierSoort: speciesCode,
-            indVerblijfplaatsen: "J",
-            indNakomelingen: withOffspring ? "J" : "N",
-            indVlaggen: "N",
-            indBuitenlandseVerblijven: "N",
-            indPaspoorten: "N",
-            indMerken: "N",
-            indRegistratiesEnInstanties: "N",
-            outputFormat: "json",
-          }),
-        )
-      } catch (error) {
-        // A blocking I&R error on one animal (not a permission error) keeps the list data
-        const foutcode = (error as { foutcode?: unknown })?.foutcode
-        if (
-          error instanceof Error &&
-          error.name === "RvoVerwerkingsresultaatError" &&
-          typeof foutcode === "string" &&
-          foutcode !== "IRD-00213"
-        ) {
-          warnings.push({ code: "details_failed", ienrCode: foutcode, l_id_eartag, speciesCode })
-          return fromList
-        }
-        throw error
-      }
-
-      const endReasonCode = details.dierDetails?.dierRedenEinde?.trim() || null
-      if (endReasonCode && WITHDRAWN_REASONS.has(endReasonCode)) {
-        warnings.push({ code: "withdrawn", ienrCode: endReasonCode, l_id_eartag, speciesCode })
-        return null
-      }
-
-      const stays = getFarmStays(details, farmUbns, from, to)
-      if (stays.length === 0) return null
-      return {
-        ...base,
-        stays,
-        importDate: parseIenrDate(details.dierDetails?.importDatum),
-        endDate: parseIenrDate(details.dierDetails?.dierEinddatum),
-        endReasonCode,
-        offspringBirthDates: details.dierNakomelingen
-          .map((nakomeling) => parseIenrDate(nakomeling.geboorteDatum))
-          .filter((date): date is Date => date !== null),
-        detailsRequested: true,
-      }
+    async (entry) => {
+      signal?.throwIfAborted()
+      const animal = await toAnimalRecord(entry)
+      report({ step: "details", done: ++detailsDone, total: detailsTotal })
+      return animal
     },
   )
 
@@ -706,6 +670,92 @@ export async function fetchRvoAnimals(
     ubns: meldingeenheden.map((me) => ({ ubn: me.ubn, speciesCodes: me.species })),
     animals: animals.filter((animal): animal is RvoAnimalRecord => animal !== null),
     warnings,
+  }
+
+  /** The animal of a list entry, with its details unless it is known and its stay is the same. */
+  async function toAnimalRecord([lifeNumber, { dier, me, speciesCode }]: [
+    string,
+    { dier: Dier; me: Meldingeenheid; speciesCode: RvoAnimalSpeciesCode },
+  ]): Promise<RvoAnimalRecord | null> {
+    const { l_id_eartag, invalid } = normaliseLifeNumber(lifeNumber, speciesCode)
+    if (invalid) warnings.push({ code: "invalid_life_number", l_id_eartag, speciesCode })
+
+    const l_sex = toSex(dier.dierGeslacht)
+    const base = {
+      l_id_eartag,
+      l_id_worknumber: dier.dierWerknummer?.trim() || null,
+      speciesCode,
+      l_specie: RVO_ANIMAL_SPECIES[speciesCode],
+      l_sex,
+      l_birth_date: parseIenrDate(dier.geboorteDatum),
+      l_coatcolor: descriptive(dier, "dierHaarkleur") ?? (dier.dierHaarkleur?.trim() || null),
+      l_id_eartag_mother: joinLifeNumber(dier.moederLandcode, dier.moederLevensnummer),
+    }
+    const fromList: RvoAnimalRecord = {
+      ...base,
+      stays: getListStay(dier),
+      importDate: null,
+      endDate: null,
+      endReasonCode: null,
+      offspringBirthDates: [],
+      detailsRequested: false,
+    }
+
+    if (isUnchanged(known.get(l_id_eartag), dier)) return fromList
+
+    const withOffspring = speciesCode === "1" && l_sex === "female"
+    let details: DierDetails
+    try {
+      details = DierDetailsResponseSchema.parse(
+        await rvoClient.raadplegenDierDetails({
+          selRelatienummerHouder: me.relatienummer,
+          selDierLandcode: dier.dierLandcode ?? undefined,
+          selDierLevensnummer: dier.dierLevensnummer ?? undefined,
+          selDierSoort: speciesCode,
+          indVerblijfplaatsen: "J",
+          indNakomelingen: withOffspring ? "J" : "N",
+          indVlaggen: "N",
+          indBuitenlandseVerblijven: "N",
+          indPaspoorten: "N",
+          indMerken: "N",
+          indRegistratiesEnInstanties: "N",
+          outputFormat: "json",
+        }),
+      )
+    } catch (error) {
+      // A blocking I&R error on one animal (not a permission error) keeps the list data
+      const foutcode = (error as { foutcode?: unknown })?.foutcode
+      if (
+        error instanceof Error &&
+        error.name === "RvoVerwerkingsresultaatError" &&
+        typeof foutcode === "string" &&
+        foutcode !== "IRD-00213"
+      ) {
+        warnings.push({ code: "details_failed", ienrCode: foutcode, l_id_eartag, speciesCode })
+        return fromList
+      }
+      throw error
+    }
+
+    const endReasonCode = details.dierDetails?.dierRedenEinde?.trim() || null
+    if (endReasonCode && WITHDRAWN_REASONS.has(endReasonCode)) {
+      warnings.push({ code: "withdrawn", ienrCode: endReasonCode, l_id_eartag, speciesCode })
+      return null
+    }
+
+    const stays = getFarmStays(details, farmUbns, from, to)
+    if (stays.length === 0) return null
+    return {
+      ...base,
+      stays,
+      importDate: parseIenrDate(details.dierDetails?.importDatum),
+      endDate: parseIenrDate(details.dierDetails?.dierEinddatum),
+      endReasonCode,
+      offspringBirthDates: details.dierNakomelingen
+        .map((nakomeling) => parseIenrDate(nakomeling.geboorteDatum))
+        .filter((date): date is Date => date !== null),
+      detailsRequested: true,
+    }
   }
 }
 

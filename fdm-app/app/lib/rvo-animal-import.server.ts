@@ -1,4 +1,5 @@
 import {
+  checkPermission,
   getAnimalAssignmentsForFarm,
   getAnimalCategoriesForFarm,
   getAnimalsForFarmInPeriod,
@@ -6,6 +7,12 @@ import {
   startOfDayInFdmTimeZone,
 } from "@nmi-agro/fdm-core"
 import { data } from "react-router"
+import {
+  createConfiguredRvoClient,
+  getRvoCredentials,
+  getRvoIenrDevClient,
+  parseRvoToken,
+} from "~/integrations/rvo.server"
 import { captureEvent } from "~/lib/analytics.server"
 import { compareByAnimalCategory } from "~/lib/animal-category-order"
 import { fdm } from "~/lib/fdm.server"
@@ -15,6 +22,7 @@ import {
   type AnimalImportChoice,
   applyRvoAnimalImport,
   compareAnimals,
+  type FetchRvoAnimalsOptions,
   fetchRvoAnimals,
   getAllowedAnimalImportActions,
   getAnimalReviewHash,
@@ -30,6 +38,7 @@ import {
   RvoUbnNotFoundError,
   toRvoImportAnimals,
 } from "~/lib/rvo.server"
+import { isFeatureFlagEnabled } from "~/posthog.server"
 
 /** The PostHog feature flag of the animals import; off unless PostHog turns it on. */
 export const RVO_ANIMAL_IMPORT_FLAG = "rvo-animal-import"
@@ -152,6 +161,8 @@ export type AnimalImportFetchResult =
  * @param b_id_farm - The farm.
  * @param request - The year, and the KvK number or UBNs to request.
  * @param source - How the user logged in, for analytics.
+ * @param options - `onProgress` to show how far the request is, and `signal` to stop it when the
+ *   user leaves the page.
  */
 export async function fetchAnimalImportReview(
   rvoClient: RvoClient,
@@ -159,6 +170,7 @@ export async function fetchAnimalImportReview(
   b_id_farm: string,
   request: RvoAnimalRequest,
   source: "eherkenning" | "development",
+  options: Pick<FetchRvoAnimalsOptions, "onProgress" | "signal"> = {},
 ): Promise<AnimalImportFetchResult> {
   const year = request.year
   try {
@@ -172,6 +184,8 @@ export async function fetchAnimalImportReview(
       getYearTimeframe(year),
     )
     const result = await fetchRvoAnimals(rvoClient, request, {
+      onProgress: options.onProgress,
+      signal: options.signal,
       knownAnimals: known.flatMap((animal) =>
         animal.l_id_eartag
           ? [
@@ -252,6 +266,10 @@ export async function fetchAnimalImportReview(
       },
     }
   } catch (error) {
+    // The user left the page: nobody waits for the result, and nothing went wrong
+    if (options.signal?.aborted) {
+      return { status: "error", accessDenied: false, ubnNotFound: false, message: "aborted" }
+    }
     const { status_code, edi_code } = getRvoErrorDetails(error)
     const accessDenied = isRvoPermissionDeniedError(error)
     const ubnNotFound = error instanceof RvoUbnNotFoundError
@@ -343,4 +361,83 @@ export function assertAnimalImportEnabled(enabled: boolean): void {
   if (!enabled) {
     throw data("Dieren ophalen bij RVO is niet beschikbaar.", { status: 403 })
   }
+}
+
+/**
+ * Checks what the animals import needs from the user: the feature flag and write permission on
+ * the farm. Throws a 403 otherwise.
+ */
+export async function assertCanImportAnimals(
+  request: Request,
+  principal_id: string,
+  b_id_farm: string,
+): Promise<void> {
+  assertAnimalImportEnabled(await isFeatureFlagEnabled(principal_id, RVO_ANIMAL_IMPORT_FLAG, false))
+  const canWrite = await checkPermission(
+    fdm,
+    "farm",
+    "write",
+    b_id_farm,
+    principal_id,
+    new URL(request.url).pathname,
+    false,
+  )
+  if (!canWrite) {
+    throw data("U heeft geen schrijfrechten op dit bedrijf.", { status: 403 })
+  }
+}
+
+/** The search parameter that fetches in I&R development mode instead of with eHerkenning. */
+export const RVO_IENR_DEV_PARAM = "ienr_dev"
+
+/** The calendar year to import, or a 400 for "all years". */
+export function getAnimalImportYear(calendar: string): number {
+  const year = Number(calendar)
+  if (!Number.isInteger(year)) {
+    throw data("Kies een jaar om dieren bij RVO op te halen.", { status: 400 })
+  }
+  return year
+}
+
+/** How the animals of a request can be fetched, with the client and what to ask. */
+export interface AnimalFetch {
+  source: "eherkenning" | "development"
+  client: RvoClient
+  request: RvoAnimalRequest
+}
+
+/**
+ * Works out how this request can fetch the animals: with the token of an eHerkenning login for
+ * the animals import, or in I&R development mode when the URL asks for it. `null` when neither
+ * applies, so the page shows how to connect.
+ *
+ * @param request - The request, for the token cookie and the URL.
+ * @param kvkNumber - The farm's KvK number, needed with eHerkenning.
+ * @param year - The calendar year to fetch.
+ */
+export async function getAnimalFetch(
+  request: Request,
+  kvkNumber: string | null,
+  year: number,
+): Promise<AnimalFetch | null> {
+  const token = await parseRvoToken(request.headers.get("Cookie"), "animals")
+  const credentials = getRvoCredentials()
+  if (token && credentials && kvkNumber) {
+    const client = createConfiguredRvoClient(credentials)
+    client.setAccessToken(token.accessToken)
+    return { source: "eherkenning", client, request: { year, kvkNumber } }
+  }
+  const dev = getRvoIenrDevClient()
+  if (dev && new URL(request.url).searchParams.has(RVO_IENR_DEV_PARAM)) {
+    return {
+      source: "development",
+      client: dev.client,
+      request: {
+        year,
+        kvkNumber: dev.kvkNumber,
+        ubns: dev.ubn ? [{ ubn: dev.ubn }] : undefined,
+      },
+    }
+  }
+  return null
 }

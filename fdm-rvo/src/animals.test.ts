@@ -8,6 +8,7 @@ import {
   RvoUbnNotFoundError,
   suggestAnimalCategory,
   type RvoAnimalRecord,
+  type RvoAnimalsProgress,
 } from "./animals"
 
 // Synthetic data only: made-up UBNs, KvK number and relatienummer; life numbers with a valid
@@ -314,6 +315,76 @@ describe("fetchRvoAnimals", () => {
     expect(client.raadplegenDieren).toHaveBeenCalledTimes(2)
     const sheep = byEartag(result.animals, "NL123456789012")
     expect(sheep.l_specie).toBe("sheep")
+  })
+
+  it("reports its progress per step, list and animal", async () => {
+    const { rvoClient } = fakeClient(
+      [
+        { levensnummer: COW, stays: [[UBN_A, "01-01-2024", null]] },
+        {
+          levensnummer: "123456789012",
+          landcode: "NL",
+          soort: "3",
+          stays: [[UBN_A, "01-01-2024", null]],
+        },
+      ],
+      { ubns: [{ ubn: UBN_A, species: ["1", "3"] }] },
+    )
+    const progress: RvoAnimalsProgress[] = []
+
+    await fetchRvoAnimals(
+      rvoClient,
+      { year: 2026, kvkNumber: KVK },
+      { today: TODAY, onProgress: (p) => progress.push(p) },
+    )
+
+    expect(progress).toEqual([
+      { step: "ubns", done: 0, total: 0 },
+      { step: "ubns", done: 1, total: 1 },
+      { step: "lists", done: 0, total: 2 },
+      { step: "lists", done: 1, total: 2 },
+      { step: "lists", done: 2, total: 2 },
+      { step: "details", done: 0, total: 2 },
+      { step: "details", done: 1, total: 2 },
+      { step: "details", done: 2, total: 2 },
+    ])
+  })
+
+  it("keeps going when the progress callback throws", async () => {
+    const { rvoClient } = fakeClient([{ levensnummer: COW, stays: [[UBN_A, "01-01-2024", null]] }])
+    const result = await fetchRvoAnimals(
+      rvoClient,
+      { year: 2026, kvkNumber: KVK },
+      {
+        today: TODAY,
+        onProgress: () => {
+          throw new Error("display failed")
+        },
+      },
+    )
+    expect(result.animals).toHaveLength(1)
+  })
+
+  it("starts no new request once it is aborted", async () => {
+    const { client, rvoClient } = fakeClient([
+      { levensnummer: COW, stays: [[UBN_A, "01-01-2024", null]] },
+    ])
+    const controller = new AbortController()
+    const fetching = fetchRvoAnimals(
+      rvoClient,
+      { year: 2026, kvkNumber: KVK },
+      {
+        today: TODAY,
+        onProgress: (p) => {
+          if (p.step === "lists" && p.done === 0) controller.abort(new Error("left the page"))
+        },
+        signal: controller.signal,
+      },
+    )
+
+    await expect(fetching).rejects.toThrow("left the page")
+    expect(client.raadplegenDieren).not.toHaveBeenCalled()
+    expect(client.raadplegenDierDetails).not.toHaveBeenCalled()
   })
 
   it("joins stays that follow each other on two UBNs of the farm, and requests the animal once", async () => {

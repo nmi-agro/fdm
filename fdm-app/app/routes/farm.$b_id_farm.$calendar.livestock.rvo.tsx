@@ -1,14 +1,12 @@
+import type { ReactNode } from "react"
 import {
   animalSpeciesOptions,
   arrivingMethodOptions,
-  checkPermission,
   getFarm,
   getFarms,
   leavingMethodOptions,
 } from "@nmi-agro/fdm-core"
-import { Suspense } from "react"
 import {
-  Await,
   data,
   type LoaderFunctionArgs,
   type ActionFunctionArgs,
@@ -32,6 +30,7 @@ import {
   AnimalImportFetching,
   AnimalImportReviewView,
   RvoAnimalDevCard,
+  useAnimalImportStream,
 } from "~/components/blocks/rvo/animal-import-review"
 import { parseRvoRequestMode, RvoConnectCard } from "~/components/blocks/rvo/connect-card"
 import { RvoErrorAlert } from "~/components/blocks/rvo/error-alert"
@@ -55,9 +54,10 @@ import { fdm } from "~/lib/fdm.server"
 import {
   type AnimalImportActionResult,
   type AnimalImportFetchResult,
-  assertAnimalImportEnabled,
-  fetchAnimalImportReview,
-  RVO_ANIMAL_IMPORT_FLAG,
+  assertCanImportAnimals,
+  getAnimalFetch,
+  getAnimalImportYear,
+  RVO_IENR_DEV_PARAM,
   saveAnimalImport,
 } from "~/lib/rvo-animal-import.server"
 import { describeRvoMaintenance } from "~/lib/rvo-maintenance"
@@ -68,7 +68,6 @@ import {
   RVO_ANIMAL_SERVICES,
   RvoImportAnimalSchema,
 } from "~/lib/rvo.server"
-import { isFeatureFlagEnabled } from "~/posthog.server"
 
 export const handle: HelpHandle = { help: "veestapel-rvo" }
 
@@ -82,9 +81,6 @@ export const meta: MetaFunction = () => {
     },
   ]
 }
-
-/** Query parameter that starts a request in the I&R development mode. */
-const DEV_FETCH_PARAM = "ienr_dev"
 
 export function shouldRevalidate({
   formData,
@@ -101,32 +97,6 @@ export function shouldRevalidate({
   return failedSave ? false : defaultShouldRevalidate
 }
 
-/** The year of the calendar, or a 400 for "all years". */
-function getYear(params: LoaderFunctionArgs["params"]): number {
-  const year = Number(getCalendar(params))
-  if (!Number.isInteger(year)) {
-    throw data("Kies een jaar om dieren bij RVO op te halen.", { status: 400 })
-  }
-  return year
-}
-
-/** Checks the flag and the write permission on the farm; both are needed for the import. */
-async function assertCanImport(request: Request, principal_id: string, b_id_farm: string) {
-  assertAnimalImportEnabled(await isFeatureFlagEnabled(principal_id, RVO_ANIMAL_IMPORT_FLAG, false))
-  const canWrite = await checkPermission(
-    fdm,
-    "farm",
-    "write",
-    b_id_farm,
-    principal_id,
-    new URL(request.url).pathname,
-    false,
-  )
-  if (!canWrite) {
-    throw data("U heeft geen schrijfrechten op dit bedrijf.", { status: 403 })
-  }
-}
-
 export async function loader({ request, params }: LoaderFunctionArgs) {
   try {
     const b_id_farm = params.b_id_farm
@@ -134,9 +104,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       throw data("Farm ID is required", { status: 400 })
     }
     const calendar = getCalendar(params)
-    const year = getYear(params)
+    const year = getAnimalImportYear(calendar)
     const session = await getSession(request)
-    await assertCanImport(request, session.principal_id, b_id_farm)
+    await assertCanImportAnimals(request, session.principal_id, b_id_farm)
 
     const [farm, farms, rvoMaintenance] = await Promise.all([
       getFarm(fdm, session.principal_id, b_id_farm),
@@ -147,32 +117,19 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const credentials = getRvoCredentials()
     const dev = getRvoIenrDevClient()
     const rvoToken = await parseRvoToken(request.headers.get("Cookie"), "animals")
-    const url = new URL(request.url)
 
-    // Not awaited: the page shows its progress while I&R is asked, which takes a while. During
-    // active maintenance nothing is fetched, also for a login that started before it: the token
-    // is cleared and the card shows the maintenance.
+    // The page fetches through the stream route, to show its progress. During active
+    // maintenance nothing is fetched, also for a login that started before it: the token is
+    // cleared and the card shows the maintenance.
     const inMaintenance = rvoMaintenance?.status === "active"
-    let review: Promise<AnimalImportFetchResult> | null = null
-    if (!inMaintenance && rvoToken && credentials && farm.b_businessid_farm) {
-      const rvoClient = createConfiguredRvoClient(credentials)
-      rvoClient.setAccessToken(rvoToken.accessToken)
-      review = fetchAnimalImportReview(
-        rvoClient,
-        session.principal_id,
-        b_id_farm,
-        { year, kvkNumber: farm.b_businessid_farm },
-        "eherkenning",
-      )
-    } else if (!inMaintenance && dev && url.searchParams.has(DEV_FETCH_PARAM)) {
-      review = fetchAnimalImportReview(
-        dev.client,
-        session.principal_id,
-        b_id_farm,
-        { year, kvkNumber: dev.kvkNumber, ubns: dev.ubn ? [{ ubn: dev.ubn }] : undefined },
-        "development",
-      )
-    }
+    const animalFetch = inMaintenance
+      ? null
+      : await getAnimalFetch(request, farm.b_businessid_farm, year)
+    const streamUrl = animalFetch
+      ? `/farm/${b_id_farm}/${calendar}/livestock/rvo/stream${
+          animalFetch.source === "development" ? `?${RVO_IENR_DEV_PARAM}=1` : ""
+        }`
+      : null
 
     const clearedTokenCookie = await rvoTokenCookie.serialize("", { maxAge: 0 })
     return data(
@@ -194,9 +151,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         permissionDeniedMessage: rvoToken
           ? getRvoPermissionDeniedMessage(rvoToken.mode, farm.b_name_farm)
           : null,
-        review,
+        streamUrl,
+        // New on every visit, so the page starts one stream per visit; a failed save does not
+        // run the loader again (see shouldRevalidate), so the review stays
+        streamKey: crypto.randomUUID(),
       },
-      rvoToken ? { headers: { "Set-Cookie": clearedTokenCookie } } : undefined,
+      // The stream uses the token once and clears it; during maintenance nothing uses it
+      rvoToken && inMaintenance ? { headers: { "Set-Cookie": clearedTokenCookie } } : undefined,
     )
   } catch (error) {
     throw handleLoaderError(error)
@@ -216,7 +177,8 @@ export default function RvoAnimalImportPage() {
     rvoMaintenance,
     labels,
     permissionDeniedMessage,
-    review,
+    streamUrl,
+    streamKey,
   } = useLoaderData<typeof loader>()
   const actionData = useActionData<typeof action>()
   const navigation = useNavigation()
@@ -249,7 +211,7 @@ export default function RvoAnimalImportPage() {
       </Header>
 
       <div>
-        {review === null ? (
+        {streamUrl === null ? (
           <>
             <FarmTitle
               title="Dieren ophalen bij RVO"
@@ -280,60 +242,87 @@ export default function RvoAnimalImportPage() {
             </FarmContent>
           </>
         ) : (
-          <Suspense fallback={<AnimalImportFetching farmName={farmName} calendar={calendar} />}>
-            <Await resolve={review}>
-              {(result) =>
-                result.status === "error" ? (
-                  <>
-                    <FarmTitle
-                      title={
-                        result.accessDenied ? "Geen toegang bij RVO" : "Dieren ophalen is mislukt"
-                      }
-                      description={
-                        result.accessDenied
-                          ? "RVO heeft de aanvraag voor dit bedrijf geweigerd."
-                          : "Er is iets misgegaan bij het ophalen van de dieren."
-                      }
-                    />
-                    <FarmContent>
-                      <RvoErrorAlert
-                        error={
-                          result.ubnNotFound
-                            ? "Bij RVO is voor dit UBN geen houder gevonden. Controleer het UBN."
-                            : result.accessDenied && permissionDeniedMessage
-                              ? permissionDeniedMessage
-                              : result.message
-                        }
-                        accessDenied={result.accessDenied || result.ubnNotFound}
-                        retryPath={
-                          result.accessDenied && rvoMode
-                            ? // The other option, as a wrong choice is the most likely cause
-                              `${location.pathname}?rvo_mode=${rvoMode === "own_farm" ? "machtiging" : "own_farm"}`
-                            : location.pathname
-                        }
-                        retryLabel={result.accessDenied ? "Opnieuw verbinden" : undefined}
-                      />
-                    </FarmContent>
-                  </>
-                ) : (
-                  <AnimalImportReviewView
-                    key={result.review.reviewHash}
-                    review={result.review}
-                    farmName={farmName}
-                    calendar={calendar}
-                    actionPath={`/farm/${b_id_farm}/${calendar}/livestock/rvo`}
-                    doneHref={livestockHref}
-                    labels={labels}
-                    saveResult={actionData && "success" in actionData ? actionData : undefined}
+          <FetchedAnimals
+            // One stream per visit: a new login or a retry starts a new one
+            streamKey={streamKey}
+            streamUrl={streamUrl}
+            farmName={farmName}
+            calendar={calendar}
+          >
+            {(result) =>
+              result.status === "error" ? (
+                <>
+                  <FarmTitle
+                    title={
+                      result.accessDenied ? "Geen toegang bij RVO" : "Dieren ophalen is mislukt"
+                    }
+                    description={
+                      result.accessDenied
+                        ? "RVO heeft de aanvraag voor dit bedrijf geweigerd."
+                        : "Er is iets misgegaan bij het ophalen van de dieren."
+                    }
                   />
-                )
-              }
-            </Await>
-          </Suspense>
+                  <FarmContent>
+                    <RvoErrorAlert
+                      error={
+                        result.ubnNotFound
+                          ? "Bij RVO is voor dit UBN geen houder gevonden. Controleer het UBN."
+                          : result.accessDenied && permissionDeniedMessage
+                            ? permissionDeniedMessage
+                            : result.message
+                      }
+                      accessDenied={result.accessDenied || result.ubnNotFound}
+                      retryPath={
+                        result.accessDenied && rvoMode
+                          ? // The other option, as a wrong choice is the most likely cause
+                            `${location.pathname}?rvo_mode=${rvoMode === "own_farm" ? "machtiging" : "own_farm"}`
+                          : location.pathname
+                      }
+                      retryLabel={result.accessDenied ? "Opnieuw verbinden" : undefined}
+                    />
+                  </FarmContent>
+                </>
+              ) : (
+                <AnimalImportReviewView
+                  key={result.review.reviewHash}
+                  review={result.review}
+                  farmName={farmName}
+                  calendar={calendar}
+                  actionPath={`/farm/${b_id_farm}/${calendar}/livestock/rvo`}
+                  doneHref={livestockHref}
+                  labels={labels}
+                  saveResult={actionData && "success" in actionData ? actionData : undefined}
+                />
+              )
+            }
+          </FetchedAnimals>
         )}
       </div>
     </PageContainer>
   )
+}
+
+/** Fetches the animals through the stream, shows its progress, then renders the result. */
+function FetchedAnimals({
+  streamKey,
+  streamUrl,
+  farmName,
+  calendar,
+  children,
+}: {
+  streamKey: string
+  streamUrl: string
+  farmName: string
+  calendar: string
+  children: (result: AnimalImportFetchResult) => ReactNode
+}) {
+  const state = useAnimalImportStream(streamKey, streamUrl)
+  if (state.phase === "running") {
+    return (
+      <AnimalImportFetching farmName={farmName} calendar={calendar} progress={state.progress} />
+    )
+  }
+  return children(state.result)
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -343,9 +332,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
       throw data("Farm ID is required", { status: 400 })
     }
     const calendar = getCalendar(params)
-    const year = getYear(params)
+    const year = getAnimalImportYear(calendar)
     const session = await getSession(request)
-    await assertCanImport(request, session.principal_id, b_id_farm)
+    await assertCanImportAnimals(request, session.principal_id, b_id_farm)
 
     const formData = await request.formData()
     const intent = formData.get("intent")
@@ -392,7 +381,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       if (!getRvoIenrDevClient()) {
         throw data("De I&R-ontwikkelmodus staat niet aan.", { status: 400 })
       }
-      return redirect(`/farm/${b_id_farm}/${calendar}/livestock/rvo?${DEV_FETCH_PARAM}=1`)
+      return redirect(`/farm/${b_id_farm}/${calendar}/livestock/rvo?${RVO_IENR_DEV_PARAM}=1`)
     }
 
     if (intent === "apply_changes") {

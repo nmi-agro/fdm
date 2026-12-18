@@ -177,8 +177,13 @@ import {
   toRvoImportAnimals,
 } from "@nmi-agro/fdm-rvo"
 
-// 1. Request the animals of the year at I&R, by the farm's KvK number
-const fetched = await fetchRvoAnimals(rvoClient, { year: 2026, kvkNumber: "12345678" })
+// 1. Request the animals of the year at I&R, by the farm's KvK number. `onProgress` reports the
+//    steps (UBNs, lists, details per animal) and `signal` stops the requests that did not start.
+const fetched = await fetchRvoAnimals(
+  rvoClient,
+  { year: 2026, kvkNumber: "12345678" },
+  { onProgress: ({ step, done, total }) => console.log(step, done, total), signal },
+)
 
 // 2. One record per stay, with the arrival and departure methods
 const { animals, warnings } = toRvoImportAnimals(fetched, referenceDate)
