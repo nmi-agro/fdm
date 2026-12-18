@@ -224,9 +224,9 @@ export function AddMeasureDialog({
     initialFieldIdsRef.current = initialFieldIds
   })
 
-  // Destructure reset and setValue so effects and callbacks can depend on stable function
-  // references (react-hook-form keeps their identity stable across renders).
-  const { reset: resetForm, setValue: setFormValue } = form
+  // Destructure reset, setValue and getValues so effects and callbacks can depend on stable
+  // function references (react-hook-form keeps their identity stable across renders).
+  const { reset: resetForm, setValue: setFormValue, getValues: getFormValues } = form
 
   // Reset form when dialog opens. This resets several independent pieces of local UI state
   // together in response to the dialog opening; a remount-by-key would need a key that's stable
@@ -610,7 +610,14 @@ export function AddMeasureDialog({
       setSelected(item)
       setStep("configure")
       // A measure that becomes available during the year starts on its first available day
-      setFormValue("m_start", getDefaultMeasureStart(calendarYearStart, item))
+      const start = getDefaultMeasureStart(calendarYearStart, item)
+      setFormValue("m_start", start)
+      // An end date kept from an earlier choice must not lie before the new start
+      const end = getFormValues("m_end")
+      if (end && end < start) {
+        setFormValue("m_end", null)
+        setDatePreset("doorlopend")
+      }
 
       if (applicabilityByField && fields && selectedFieldIds.size > 0) {
         // Filter pre-selected fields to remove any where item.m_id is not applicable
@@ -624,7 +631,14 @@ export function AddMeasureDialog({
         setSelectedFieldIds(validFieldIds)
       }
     },
-    [applicabilityByField, fields, selectedFieldIds, setFormValue, calendarYearStart],
+    [
+      applicabilityByField,
+      fields,
+      selectedFieldIds,
+      setFormValue,
+      getFormValues,
+      calendarYearStart,
+    ],
   )
 
   const handleBackToSelect = () => {

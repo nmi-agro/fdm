@@ -81,6 +81,7 @@ describe("getCatalogueBln", () => {
       { m_id: "BM1", m_name: "Zonder datums" },
       { m_id: "BM2", m_name: "Ongeldig", m_available_start: "2026-02-30", m_available_end: 2026 },
       { m_id: "BM3", m_name: "Met tijd", m_available_end: "1970-01-02T00:00:00Z" },
+      { m_id: "BM4", m_name: "Met rommel", m_available_end: "2026-01-01junk" },
     ])
     const items = await getCatalogueBln("test-key")
 
@@ -88,6 +89,7 @@ describe("getCatalogueBln", () => {
       [null, null],
       [null, null],
       [null, "1970-01-02"],
+      [null, null],
     ])
   })
 

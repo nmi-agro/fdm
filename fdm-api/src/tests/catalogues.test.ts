@@ -266,12 +266,15 @@ describe("Catalogues - list catalogue items", () => {
     expect(services.getMeasuresFromCatalogue).toHaveBeenCalledWith(expect.anything(), undefined)
   })
 
-  it("returns 400 for GET /farms/{b_id_farm}/catalogues/measure/items?year=26", async () => {
-    const res = await app.request(`/farms/farm-1/catalogues/measure/items?year=26`, {
-      headers: { "x-api-key": "valid-key" },
-    })
-    expect(res.status).toBe(400)
-  })
+  it.each(["26", "0000"])(
+    "returns 400 for GET /farms/{b_id_farm}/catalogues/measure/items?year=%s",
+    async (year) => {
+      const res = await app.request(`/farms/farm-1/catalogues/measure/items?year=${year}`, {
+        headers: { "x-api-key": "valid-key" },
+      })
+      expect(res.status).toBe(400)
+    },
+  )
 
   it("returns no measures for GET /farms/{b_id_farm}/catalogues/measure/items?source=anlb", async () => {
     services.getEnabledMeasureCatalogues.mockResolvedValueOnce(["anlb"])

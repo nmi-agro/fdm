@@ -716,6 +716,19 @@ describe("Measure Data Model", () => {
       expect(all).toEqual(expect.arrayContaining([inactive.m_id, ending.m_id, starting.m_id]))
     })
 
+    it("should leave out a measure whose period ends before it starts", async () => {
+      const reversed: CatalogueMeasureItem = {
+        ...starting,
+        m_id: `bln_reversed_${createId()}`,
+        m_name: "Omgekeerde periode",
+        m_available_start: "2023-12-01",
+        m_available_end: "2023-01-01",
+      }
+      await syncMeasuresCatalogueArray(fdm, [reversed])
+      const ids2023 = (await getMeasuresFromCatalogue(fdm, 2023)).map((c) => c.m_id)
+      expect(ids2023).not.toContain(reversed.m_id)
+    })
+
     it("should reject a measure that is not available on its start date", async () => {
       await expect(
         addMeasure(fdm, principal_id, b_id, inactive.m_id, new Date("2023-03-01")),
@@ -798,6 +811,7 @@ describe("isMeasureAvailableInYear", () => {
     ["starts on the last day of the year", "2026-12-31", null, true],
     ["starts in the next year", "2027-01-01", null, false],
     ["no start, ends in the year", null, "2026-06-30", true],
+    ["ends before it starts", "2026-12-01", "2026-01-01", false],
   ])("%s", (_label, m_available_start, m_available_end, expected) => {
     expect(isMeasureAvailableInYear({ m_available_start, m_available_end }, 2026)).toBe(expected)
   })

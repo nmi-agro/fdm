@@ -100,9 +100,13 @@ export function isMeasureAvailableInYear(measure: MeasureAvailability, year: num
   return isInAvailability(measure, first, last)
 }
 
-/** Whether the availability period overlaps the days `first` to `last` (`YYYY-MM-DD`). */
+/**
+ * Whether the availability period overlaps the days `first` to `last` (`YYYY-MM-DD`). A period
+ * that ends before it starts is empty, so it overlaps nothing.
+ */
 function isInAvailability(measure: MeasureAvailability, first: string, last: string): boolean {
   const { m_available_start: start, m_available_end: end } = measure
+  if (start && end && start > end) return false
   return (!start || start <= last) && (!end || end >= first)
 }
 
@@ -452,6 +456,12 @@ export async function getMeasuresFromCatalogue(
         or(
           isNull(schema.measuresCatalogue.m_available_end),
           gte(schema.measuresCatalogue.m_available_end, first),
+        ),
+        // A period that ends before it starts is empty, as in `isMeasureAvailableInYear`
+        or(
+          isNull(schema.measuresCatalogue.m_available_start),
+          isNull(schema.measuresCatalogue.m_available_end),
+          lte(schema.measuresCatalogue.m_available_start, schema.measuresCatalogue.m_available_end),
         ),
       )
     }

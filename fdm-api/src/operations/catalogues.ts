@@ -477,7 +477,8 @@ export const CatalogueItemsFilterSchema = z.object({
 export const MeasureCatalogueItemsFilterSchema = CatalogueItemsFilterSchema.extend({
   year: z
     .string()
-    .regex(/^\d{4}$/, "year must be a four-digit calendar year.")
+    // Year 0000 does not exist as a date
+    .regex(/^(?!0000)\d{4}$/, "year must be a four-digit calendar year from 0001.")
     .optional()
     .describe(
       "Calendar year (four digits). When given, only the measures that are available in this year are listed. Omit it to list all measures, including those set to inactive.",
