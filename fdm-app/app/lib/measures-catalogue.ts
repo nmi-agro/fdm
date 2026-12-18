@@ -137,6 +137,28 @@ export type CatalogueFilters = {
 }
 
 /**
+ * Returns the default start date for adding a measure: the start of the year, or the first day
+ * the measure is available when that is later, so the default is a date on which the measure can
+ * be recorded.
+ *
+ * @param yearStart - The first day of the calendar year, as `YYYY-MM-DD`.
+ * @param measure - The availability of the measure in the catalogue.
+ * @returns The start date as `YYYY-MM-DD`.
+ */
+export function getDefaultMeasureStart(
+  yearStart: string,
+  measure: Pick<MeasureCatalogue, "m_available_start">,
+): string {
+  const availableStart = measure.m_available_start
+  const isDate = /^\d{4}-\d{2}-\d{2}$/
+  if (!availableStart || !isDate.test(yearStart) || !isDate.test(availableStart)) {
+    return yearStart
+  }
+  // Calendar dates as YYYY-MM-DD compare correctly as text
+  return availableStart > yearStart ? availableStart : yearStart
+}
+
+/**
  * Returns the short code of a measure without the source prefix.
  *
  * @param m_id - Catalogue ID of the measure, e.g. `bln_BM7`.

@@ -59,7 +59,7 @@ Neem je al maatregelen om je bodem te verbeteren? Leg ze dan vast onder **Maatre
 3. Kies de periode: **Doorlopend**, tot het einde van het teeltseizoen, of tot een vaste datum.
 4. Sla op.
 
-Niet elke maatregel is elk jaar beschikbaar: een maatregel kan vanaf een bepaalde datum gelden, of zijn vervallen. Je kunt alleen maatregelen kiezen die beschikbaar zijn in het jaar waarin je werkt, en de startdatum moet in de periode vallen waarin de maatregel beschikbaar is. Heb je een maatregel al vastgelegd en is hij in dat jaar niet meer beschikbaar, dan blijft hij staan, met de melding "Telt niet mee in" en het jaar. Hij telt in dat jaar niet mee in de scores en in de verwachte impact.
+Niet elke maatregel is elk jaar beschikbaar: een maatregel kan vanaf een bepaalde datum gelden, of zijn vervallen. Je kunt alleen maatregelen kiezen die beschikbaar zijn in het jaar waarin je werkt, en de startdatum moet in de periode vallen waarin de maatregel beschikbaar is. Wordt een maatregel pas later in het jaar beschikbaar, dan staat de startdatum al op de eerste dag waarop hij beschikbaar is. Maatregelen die niet beschikbaar zijn, worden ook niet aanbevolen. Heb je een maatregel al vastgelegd en is hij in dat jaar niet meer beschikbaar, dan blijft hij staan, met de melding "Telt niet mee in" en het jaar. Hij telt in dat jaar niet mee in de scores en in de verwachte impact.
 
 ![De maatregelen voor bodemkwaliteit, met de verwachte impact](screenshot:maatregelen)
 

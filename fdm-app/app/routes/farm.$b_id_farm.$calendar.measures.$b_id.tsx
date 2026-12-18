@@ -261,6 +261,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             score: bln3Result?.score ?? null,
             applicability: applicabilityMap,
             activeMeasureIds,
+            // A measure that is not available in the year cannot be added, so it is not recommended
+            selectableMeasureIds: new Set(
+              getAvailableCatalogue(catalogue, b_year).map((m) => m.m_id),
+            ),
           })
         : undefined
 
