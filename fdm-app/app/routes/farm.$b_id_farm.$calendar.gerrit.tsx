@@ -46,6 +46,7 @@ import { StrategyForm } from "~/components/blocks/gerrit/strategy-form"
 import { SummaryCards } from "~/components/blocks/gerrit/summary-cards"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
+import { getPlanNextPath } from "~/components/blocks/plan-next/steps"
 import { PageContainer } from "~/components/custom/page-container"
 import {
   AlertDialog,
@@ -74,6 +75,7 @@ import { getCalendar, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { fdm } from "~/lib/fdm.server"
 import { getGerritUsage } from "~/lib/gerrit-limit.server"
+import { getSafeRedirect } from "~/lib/url-utils"
 import PostHogClient from "~/posthog.server"
 
 export const handle: HelpHandle = { hideNavigationProgress: true, help: "gerrit" }
@@ -265,8 +267,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
         }
       })
 
+      // Back to the season planning wizard of this farm and year when Gerrit was opened from it
+      const returnUrl = getSafeRedirect(new URL(request.url).searchParams.get("returnUrl"))
+      const wizardPath = getPlanNextPath(b_id_farm, calendar)
       return redirectWithSuccess(
-        `/farm/${b_id_farm}/${calendar}/rotation`,
+        returnUrl.startsWith(`${wizardPath}/`)
+          ? returnUrl
+          : `/farm/${b_id_farm}/${calendar}/rotation`,
         "Gerrit's bemestingsplan is succesvol toegepast!",
       )
     } catch (e: unknown) {

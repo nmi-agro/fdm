@@ -40,6 +40,42 @@ export const helpTargets = {
   gewassen: { kind: "chapter", slug: "percelen", anchor: "gewas-toevoegen" },
   drainage: { kind: "chapter", slug: "percelen", anchor: "drainage" },
   bouwplan: { kind: "chapter", slug: "bouwplan" },
+  "plan-volgend-seizoen": { kind: "chapter", slug: "plan-volgend-seizoen" },
+  "plan-volgend-seizoen-start": {
+    kind: "chapter",
+    slug: "plan-volgend-seizoen",
+    anchor: "start",
+  },
+  "plan-volgend-seizoen-percelen": {
+    kind: "chapter",
+    slug: "plan-volgend-seizoen",
+    anchor: "percelen",
+  },
+  "plan-volgend-seizoen-gewassen": {
+    kind: "chapter",
+    slug: "plan-volgend-seizoen",
+    anchor: "gewassen",
+  },
+  "plan-volgend-seizoen-vanggewas": {
+    kind: "chapter",
+    slug: "plan-volgend-seizoen",
+    anchor: "vanggewas",
+  },
+  "plan-volgend-seizoen-maatregelen": {
+    kind: "chapter",
+    slug: "plan-volgend-seizoen",
+    anchor: "maatregelen",
+  },
+  "plan-volgend-seizoen-bemesting": {
+    kind: "chapter",
+    slug: "plan-volgend-seizoen",
+    anchor: "bemesting",
+  },
+  "plan-volgend-seizoen-oogst": {
+    kind: "chapter",
+    slug: "plan-volgend-seizoen",
+    anchor: "oogst-en-overzicht",
+  },
   bodem: { kind: "chapter", slug: "bodem" },
   "bodemanalyses-uploaden": { kind: "chapter", slug: "bodem", anchor: "bodemanalyses-uploaden" },
   bodemconditiescore: { kind: "chapter", slug: "bodemconditiescore" },

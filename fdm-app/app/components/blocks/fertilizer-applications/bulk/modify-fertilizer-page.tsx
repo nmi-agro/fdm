@@ -9,6 +9,7 @@ import type { FertilizerOption } from "~/components/blocks/fertilizer-applicatio
 import { FertilizerApplicationForm } from "~/components/blocks/fertilizer-applications/form"
 import { FormSchemaPartialModify } from "~/components/blocks/fertilizer-applications/formschema"
 import { getApplicationAmountUnitLabel } from "~/components/blocks/fertilizer-applications/utils"
+import { useUnsavedChangesGuard } from "~/components/custom/use-unsaved-changes-guard"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,7 +44,6 @@ import {
   parsePreviewValues,
   useDebouncedPreviewValues,
 } from "./use-impact-preview"
-import { useUnsavedChangesGuard } from "./use-unsaved-changes-guard"
 
 /** An existing application of the fertilizer on one of the fields. */
 export interface ModifiableApplication extends FertilizerApplication {

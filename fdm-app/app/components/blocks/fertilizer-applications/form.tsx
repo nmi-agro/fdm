@@ -13,6 +13,7 @@ import { RemixFormProvider, useRemixForm } from "remix-hook-form"
 import { useFieldFertilizerFormStore } from "@/app/store/field-fertilizer-form"
 import { getApplicationAmountUnitLabel } from "~/components/blocks/fertilizer-applications/utils"
 import { DatePicker } from "~/components/custom/date-picker-v2"
+import { DRAFT_SAVED_STATE } from "~/components/custom/use-unsaved-changes-guard"
 import { Button } from "~/components/ui/button"
 import {
   Combobox,
@@ -38,7 +39,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip
 import { getContextualDate } from "~/lib/calendar"
 import { useCalendarStore } from "~/store/calendar"
 import type { FertilizerOption } from "./types.d"
-import { DRAFT_SAVED_STATE } from "./bulk/use-unsaved-changes-guard"
 import {
   type FieldFertilizerFormValues,
   FormSchema,
