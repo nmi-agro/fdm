@@ -167,7 +167,7 @@ export const captures = {
   },
   bedrijfsinstellingen: {
     route: "/farm/{farm}/settings",
-    ready: { text: "Bedrijfsnaam" },
+    ready: { text: "Kenmerken die de normen bepalen" },
   },
   "percelen-lijst": {
     route: "/farm/{farm}/{year}/field",

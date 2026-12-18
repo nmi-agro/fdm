@@ -9,6 +9,7 @@ import { useFieldFilterStore } from "@/app/store/field-filter"
 import { useFieldSelectionStore } from "@/app/store/field-selection"
 import { dataTableRowCN, dataTableStickyCellCN } from "~/components/blocks/data-table/row"
 import { DrainageFormDialog } from "~/components/blocks/drainage/drainage-form"
+import { AddFieldsMenu } from "~/components/blocks/farm-dashboard/add-fields-menu"
 import { FieldFilterToggle } from "~/components/custom/field-filter-toggle"
 import { Button } from "~/components/ui/button"
 import {
@@ -18,7 +19,6 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
 import { Input } from "~/components/ui/input"
@@ -40,6 +40,8 @@ interface DataTableProps<TData extends FieldExtended> {
   columns: ReturnType<typeof buildColumns>
   data: TData[]
   canAddItem: boolean
+  /** Whether this deployment can fetch fields from RVO, for the "Percelen toevoegen" menu. */
+  isRvoConfigured: boolean
   /** To add a drainage to the selected fields; without it, the option is left out. */
   drainage?: { options: DrainageOptions; defaultDate: string }
 }
@@ -48,6 +50,7 @@ export function DataTable<TData extends FieldExtended>({
   columns,
   data,
   canAddItem,
+  isRvoConfigured,
   drainage,
 }: DataTableProps<TData>) {
   const isMobile = useIsMobile()
@@ -306,31 +309,18 @@ export function DataTable<TData extends FieldExtended>({
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuGroup>
-                <DropdownMenuSeparator className="sm:hidden" />
-                <DropdownMenuItem className="sm:hidden" onClick={() => navigate("./new")}>
-                  <span>Nieuw perceel</span>
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
 
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <NavLink to={"./new"} className={cn("hidden", canAddItem && "sm:inline-flex")}>
-                    <Button>
-                      <Plus className="mr-2 h-4 w-4" />
-                      Nieuw perceel
-                    </Button>
-                  </NavLink>
-                }
-              />
-              <TooltipContent>
-                <p>Voeg een nieuw perceel toe</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          {/* New fields come from the map, RVO or a shapefile, at every screen width */}
+          {canAddItem && b_id_farm && calendar && (
+            <AddFieldsMenu
+              b_id_farm={b_id_farm}
+              calendar={calendar}
+              isRvoConfigured={isRvoConfigured}
+            />
+          )}
         </div>
       </div>
       {drainage && drainageFor && drainageFor.length > 0 && (

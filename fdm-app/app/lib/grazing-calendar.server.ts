@@ -195,8 +195,12 @@ export interface GrazingCalendarMatrix {
   }>
   summary: {
     weidedagen: number
+    /** Planned grazing days, of any length and by any herd. */
+    weidedagenPlanned: number
     averageHours: number
     weidemelkDays: number
+    /** Planned days after today with at least 6 hours of grazing by dairy cows. */
+    weidemelkPlannedDays: number
     platformArea: number
     platformGvePerHa: number | null
     /** Livestock units (GVE) of all herds, averaged over the year (up to today this year). */
@@ -514,8 +518,10 @@ export async function fetchGrazingCalendarMatrix(
     herds: herdList,
     summary: {
       weidedagen: metrics.weidedagen.total,
+      weidedagenPlanned: metrics.weidedagen.planned,
       averageHours: metrics.weideUren.averageHoursPerDay,
       weidemelkDays: metrics.weidemelk.qualifyingDays,
+      weidemelkPlannedDays: metrics.weidemelk.plannedQualifyingDays,
       platformArea: metrics.beweidingsplatform.areaHa,
       platformGvePerHa: metrics.veebezetting.platformGvePerHa,
       totalLsu: metrics.veebezetting.totalGve,
