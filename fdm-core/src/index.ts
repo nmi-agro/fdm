@@ -293,6 +293,9 @@ export {
   getMeasureFromCatalogue,
   getMeasuresForFarm,
   getMeasuresFromCatalogue,
+  isMeasureAvailableInYear,
+  isMeasureAvailableOn,
+  MeasureNotAvailableError,
   removeMeasure,
   updateMeasure,
 } from "./measure"

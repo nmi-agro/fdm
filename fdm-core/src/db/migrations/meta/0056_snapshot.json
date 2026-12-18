@@ -1,6 +1,6 @@
 {
-  "id": "e8aaa4a8-d5d6-4956-8f8c-ccc9505f100f",
-  "prevId": "b8a867fe-9d4a-448e-9275-61c32cd82431",
+  "id": "b30ccded-dda1-4cd4-a941-922e783fc8fa",
+  "prevId": "482c7234-8ca4-4136-8cbd-9d0f5b66e62b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6387,6 +6387,18 @@
         "m_external_ids": {
           "name": "m_external_ids",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "m_available_start": {
+          "name": "m_available_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "m_available_end": {
+          "name": "m_available_end",
+          "type": "date",
           "primaryKey": false,
           "notNull": false
         },

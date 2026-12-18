@@ -783,6 +783,16 @@ export async function handleActionError(error: unknown) {
     )
   }
 
+  // Validation: the measure is not available on the chosen start date (checked by fdm-core)
+  if (findErrorByName(error, "MeasureNotAvailableError")) {
+    console.warn("Measure not available on the start date:", error)
+    return dataWithWarning(
+      null,
+      "Deze maatregel is niet beschikbaar op de gekozen startdatum. Kies een startdatum waarop de maatregel beschikbaar is, of een andere maatregel.",
+      { status: 400 },
+    )
+  }
+
   // Validation: applied amount of a fertilizer application out of range (checked by fdm-core)
   const amountError = findErrorByName(error, "AppAmountOutOfRangeError")
   if (amountError) {

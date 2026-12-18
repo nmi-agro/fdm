@@ -438,6 +438,38 @@ describe("collectInputForBln3Score", () => {
     expect(result.measures).toEqual([{ measure_id: "BM3", year: 2024 }])
   })
 
+  it("should skip measures that are not available in b_year", async () => {
+    const inactive: Measure = {
+      ...mockMeasure,
+      b_id_measure: "meas-inactive",
+      m_id: "bln_BM1",
+      m_available_start: "1970-01-01",
+      m_available_end: "1970-01-02",
+    }
+    const endedBefore: Measure = {
+      ...mockMeasure,
+      b_id_measure: "meas-ended",
+      m_id: "bln_BM2",
+      m_available_start: "1970-01-01",
+      m_available_end: "2023-12-31",
+    }
+    const available: Measure = {
+      ...mockMeasure,
+      m_available_start: "1970-01-01",
+      m_available_end: "2024-01-01",
+    }
+    mockedGetField.mockResolvedValue(mockField)
+    mockedGetSoilAnalyses.mockResolvedValue([])
+    mockedGetCultivations.mockResolvedValue([])
+    mockedGetMeasures.mockResolvedValue([inactive, endedBefore, available])
+
+    // The timeframe of 2024 gives b_year 2024
+    const result = await collectInputForBln3Score(mockFdm, principal_id, b_id, timeframe)
+
+    expect(result.b_year).toBe(2024)
+    expect(result.measures).toEqual([{ measure_id: "BM3", year: 2024 }])
+  })
+
   it("should skip measures without the bln_ prefix", async () => {
     const nonBln: Measure = { ...mockMeasure, m_id: "other_BM3" }
     mockedGetField.mockResolvedValue(mockField)

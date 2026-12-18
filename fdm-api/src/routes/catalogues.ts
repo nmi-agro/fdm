@@ -18,6 +18,7 @@ import {
   listFarmMeasureCatalogues,
   listFertilizerCatalogueItems,
   listMeasureCatalogueItems,
+  MeasureCatalogueItemsFilterSchema,
   MeasureCatalogueSchema,
 } from "../operations/catalogues"
 import { FarmParamsSchema } from "../operations/farms"
@@ -33,6 +34,9 @@ export type { CatalogueServices } from "../operations/catalogues"
 export { CATALOGUE_SOURCES, FertilizerCatalogueSchema } from "../operations/catalogues"
 
 const ListCatalogueItemsQuerySchema = PaginationQuerySchema.extend(CatalogueItemsFilterSchema.shape)
+const ListMeasureCatalogueItemsQuerySchema = PaginationQuerySchema.extend(
+  MeasureCatalogueItemsFilterSchema.shape,
+)
 
 // -------------------- LIST CATALOGUE ROUTES --------------------
 const listAvailableCataloguesRoute = createRoute({
@@ -159,8 +163,9 @@ const listMeasureCatalogueRoute = createRoute({
   path: "/farms/{b_id_farm}/catalogues/measure/items",
   tags: ["Catalogues", "Measures"],
   summary: "List a field measures catalogue",
-  description: "Lists the field measures in a farm's field measure catalogue.",
-  request: { params: FarmParamsSchema, query: ListCatalogueItemsQuerySchema },
+  description:
+    "Lists the field measures in a farm's field measure catalogue. With `year`, only the measures available in that year are listed.",
+  request: { params: FarmParamsSchema, query: ListMeasureCatalogueItemsQuerySchema },
   responses: {
     200: {
       description: "Field measures in the catalogue are listed successfully.",
@@ -222,7 +227,7 @@ export function registerCatalogueRoutes(
     async (c: any) => {
       const params = c.req.valid("param") as z.infer<typeof FarmParamsSchema>
       const { limit, offset, ...filter } = c.req.valid("query") as z.infer<
-        typeof ListCatalogueItemsQuerySchema
+        typeof ListMeasureCatalogueItemsQuerySchema
       >
       const items = await op.run(operationContext(c, fdm, services), { ...params, ...filter })
       return c.json(paginatedResponse(items as unknown[], limit, offset), 200)
