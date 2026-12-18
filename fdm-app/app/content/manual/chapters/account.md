@@ -30,6 +30,7 @@ Klik op je naam onderaan de zijbalk en kies **Account**.
 - **Cookies**: pas je cookie-instellingen aan.
 - **API-sleutels**: voor wie {{appName}} wil koppelen aan een eigen systeem of dashboard (zie [Koppelen met de API](/manual/api)).
 - **AI-assistenten**: het adres en de instellingen om een AI-assistent zoals Claude te koppelen (zie [AI-assistenten koppelen](/manual/ai-assistenten)).
+- **Boeren uitnodigen**: was je in NMI Portal adviseur van boeren, dan nodig je ze hier uit om hun bedrijf over te zetten (zie [Als adviseur je boeren uitnodigen](/manual/bedrijf-aanmaken#nmi-portal-adviseurs)). Je ziet deze pagina alleen als importeren uit NMI Portal beschikbaar is.
 
 ![Het profiel in het account van de gebruiker](screenshot:account-profiel)
 

@@ -25,7 +25,7 @@ import { buildPortalAdviceSupportMessage } from "~/lib/portal-import-support"
 import { assertPortalImportConfigured } from "~/lib/portal-import.server"
 import type { Route } from "./+types/user.settings.portal-advice._index"
 
-export const handle: HelpHandle = { help: "nmi-portal" }
+export const handle: HelpHandle = { help: "nmi-portal-adviseurs" }
 
 export const meta: MetaFunction = () => {
   return [

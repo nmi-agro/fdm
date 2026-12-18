@@ -3,7 +3,7 @@ title: Een bedrijf aanmaken
 description: Zet stap voor stap een bedrijf op, haal je percelen op via RVO en eHerkenning, een shapefile of de kaart, en upload je bodemanalyses.
 section: Aan de slag
 order: 3
-updated: 2026-12-17
+updated: 2026-12-18
 inApp:
   - Mijn bedrijven
   - Nieuw bedrijf
@@ -13,6 +13,7 @@ routes:
   - farm.$b_id_farm.$calendar.upload.tsx
   - farm.$b_id_farm.$calendar.field.new.*
   - farm.$b_id_farm.settings*
+  - user.settings.portal-advice*
 watch:
   - fdm-app/app/components/blocks/header/create-farm.tsx
   - fdm-app/app/components/blocks/rvo/**
@@ -63,6 +64,14 @@ Zie je de knop niet, dan vond {{appName}} geen bedrijf bij je e-mailadres, heb j
 Gegevens die {{appName}} niet kan overnemen, worden overgeslagen, bijvoorbeeld een bemesting met een meststof die {{appName}} niet kent. In het overzicht zie je per soort hoeveel er is overgeslagen; vul aan wat ontbreekt. Later meer mensen uitnodigen kan bij [Toegang](/manual/samenwerken#toegang).
 
 Een bedrijf kun je één keer importeren. Heb je het al geïmporteerd, dan brengt {{appName}} je naar dat bedrijf. Vindt {{appName}} geen bedrijf bij je e-mailadres? Log dan in met het e-mailadres dat je in NMI Portal gebruikte, maak je bedrijf zelf aan met **Bedrijf aanmaken**, of klik op **Naar ondersteuning**: het bericht aan de helpdesk staat dan al klaar.
+
+### Als adviseur je boeren uitnodigen {#nmi-portal-adviseurs}
+
+Was je in NMI Portal adviseur van boeren? Hun bedrijven kun je niet zelf importeren: dat doet de boer. Je kunt ze wel uitnodigen om over te stappen. Klik op je naam onderaan de zijbalk, kies **Account** en dan **Boeren uitnodigen**. Je komt er ook via de link op de importpagina als er bij je eigen e-mailadres geen bedrijf is gevonden.
+
+Je ziet de boeren die in NMI Portal aan jou als adviseur gekoppeld waren, met hun bedrijf en de status: nog niet uitgenodigd, uitgenodigd op een datum, of al overgestapt. Klik op **Uitnodigen** bij een boer, of vink meerdere boeren aan en nodig ze met de knop boven de lijst tegelijk uit. De boer krijgt een e-mail met jouw naam en een knop om het bedrijf te importeren. De e-mail gaat naar het adres dat de boer in NMI Portal gebruikte; dat adres zie je niet en kun je niet aanpassen. Na het importeren kan de boer je toegang geven tot het bedrijf.
+
+Per boer zie je of de uitnodiging is verstuurd. Een boer die je uitnodigde, kun je na 7 dagen opnieuw uitnodigen met **Opnieuw uitnodigen**. Een boer die al is overgestapt, kun je niet uitnodigen. Is er voor een boer geen e-mailadres bekend, klik dan op **Adres doorgeven**. Kan het adres geen e-mail ontvangen, dan zie je **Adres klopt niet?**. In beide gevallen staat er een bericht aan de helpdesk voor je klaar; vul het juiste e-mailadres van de boer in. De helpdesk controleert het adres bij de boer en past het aan, zodat je de boer daarna kunt uitnodigen.
 
 ## Stap 1: Bedrijfsgegevens {#stappen}
 
