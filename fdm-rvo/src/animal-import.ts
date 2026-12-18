@@ -10,6 +10,7 @@ import {
   toFdmDateString,
   updateAnimal,
 } from "@nmi-agro/fdm-core"
+import { getDefaultHerdName } from "@nmi-agro/fdm-data"
 import { createHash } from "node:crypto"
 import { z } from "zod"
 import type { ImportReviewAction } from "./types"
@@ -1012,7 +1013,8 @@ function resolveAddition(
       plan.herdsToAdd.push({
         key: l_id_category,
         l_id_category,
-        l_herd_name: category.l_category ?? l_id_category,
+        // A short name such as "Melkkoeien"; the category label is shown next to it
+        l_herd_name: getDefaultHerdName(l_id_category, category.l_category),
       })
     }
     herd = { new_herd: l_id_category }

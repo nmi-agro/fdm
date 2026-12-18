@@ -493,8 +493,9 @@ describe("resolveAnimalImportChoices", () => {
       [COWS],
     )
     const plan = resolveAnimalImportChoices(items, getDefaultAnimalImportChoices(items), context)
+    // A short name, not the category label
     expect(plan.herdsToAdd).toEqual([
-      { key: "rvo_104", l_id_category: "rvo_104", l_herd_name: "104 - Stieren" },
+      { key: "rvo_104", l_id_category: "rvo_104", l_herd_name: "Fokstieren" },
     ])
     expect(plan.animalsToAdd.map((a) => a.l_id_herd ?? a.new_herd)).toEqual([
       "rvo_104",
