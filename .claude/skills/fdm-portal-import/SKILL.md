@@ -1,7 +1,7 @@
 ---
 name: fdm-portal-import
 description: Use when working on the fdm-portal-import package — the legacy portal farm import: looking up a legacy farm by email, fetching the export as a sequence of fdm-core calls, validating the steps against the FDM catalogues, running them with runImportSteps, the step and warning schemas, the error codes, or writing fdm-portal-import tests. Covers the data-minimisation rule (legacy farm ids and other unnecessary data never reach fdm-app, except in the helpdesk), the step status model, the single-transaction runner and the mocking pattern of its tests. Not for the fdm-core functions the steps call (see fdm-schema and the fdm-core conventions in AGENTS.md), the import screens in fdm-app (fdm-app-conventions), REST endpoints (fdm-api), or the fdm-rvo field import.
-version: 1.7.0
+version: 1.9.0
 user-invocable: true
 argument-hint: "[explain|add-step|review|test] [target]"
 license: MIT
@@ -23,6 +23,8 @@ The legacy farm belongs to the user's email address. fdm-app only needs what the
 | Email address | Server side only, taken from the signed-in user (`resolveUserEmailAddress`), never typed in by the user. Send it in the JSON POST body, never in a URL: URLs are logged. |
 | ID token (`LEGACY_SERVICE_ID_TOKEN`, or the Cloud Run ID token that `authorized()` gets with `google-auth-library`) | Server side only. Never in client bundles, loader data or logs. |
 | Advisor suggestions (`invitationSuggestions`) | Personal data. fdm-app passes only user suggestions on (email and role, `getPortalImportInvitations`), in the `done` event of the import, to offer them in the wizard's advisors step. The wizard keeps them in sessionStorage only until the invitations went out or the user skipped that step (`clearInvitations`); don't persist them anywhere else, and never send them to logs or analytics (counts only). The service doesn't export a claimed farm again, so they can't be fetched a second time: in another tab the advisors step says so and links to the access settings. |
+| Advised farmers (`lookupAdvisedFarmersOfUser`) | Only the farmer's name, farm name, status, invitation date, the invitation-limit state (`can_invite`, `invite_limit`, `next_invite_at`) and an opaque `lookup_reference` (valid for one hour, only for that user). No legacy id and no email address. |
+| Recipient address of an advisor request (`requestFarmerInvitationOfUser`) | **Server side only**: fdm-app sends the invitation email to it and never returns it to the client, logs or analytics. The advisor can't change it; a wrong address goes through the helpdesk. The `request_id` of the response stays server side too. |
 
 Rules that follow:
 
@@ -49,6 +51,9 @@ Every request goes through `authorized()` (`src/legacy-service-client.ts`): `LEG
 | `revalidateImportSteps(fdm, principal_id, steps)` | Checks the steps against the FDM catalogues and links; marks steps `invalid` or `corrected` with a warning. Never throws for bad data, except `invalid_backend_response` when one of the four catalogue steps is missing or `invalid`. |
 | `runImportSteps(fdm, principal_id, steps, onProgress?)` | Runs the `valid` and `corrected` steps in fdm-core in one transaction; `onProgress({ completed, total })` is called after each step that runs (imported or skipped), inside the transaction. |
 | `claimLegacyFarmOfUser(fdm, principal_id, b_id_farm)` | Records at the service that the legacy farm was imported into `b_id_farm`, so later lookups return `already_imported`. Needs write access to the farm. Idempotent (`created: false` for an existing claim); `ClaimConflictError` (409, `claim_conflict`) when it is claimed for another farm. Call it after the import committed; fdm-app reports a failure but doesn't fail the import. |
+| `lookupAdvisedFarmersOfUser(fdm, principal_id)` / `lookupAdvisedFarmersByEmail(email, principal_id)` | `POST /advisor-lookups`: the farmers whom the user advised in the legacy portal, with status `not_invited`, `invited` or `imported` (by this user). Advisors don't import; they invite. The service owns the invitation limits (per farm over all advisors: 1 per 7 days, 3 in total; 100 per advisor per 24 hours) and returns `can_invite`, `invite_limit` and `next_invite_at`; don't compute limits from `invited_at`. Farm names as in the lookup (`null` for `Farm 1`). |
+| `requestFarmerInvitationOfUser(fdm, principal_id, lookup_reference)` | `POST /advisor-requests`: records the invitation before it is sent and returns `request_id` and the recipient address. `lookup_reference_expired` (404 from the service), `farmer_already_imported` (409) and `advisor_request_limited` (429 with the limit in its body; `AdvisorRequestLimitedError` with `limit` and `retry_at`), all status 400. A 429 without that body stays `too_many_requests`. |
+| `releaseFarmerInvitationOfUser(fdm, principal_id, request_id)` | `POST /advisor-requests/release`: releases a request whose invitation could not be sent, within an hour, so it doesn't count toward the limits. `advisor_request_not_releasable` (404 from the service), status 400. |
 
 The `…OfUser` variants look up the email address of the principal first (`getPrincipals`); organizations are refused (`OrganizationNotAllowedError`). The `…ByEmail` variants skip that lookup and trust the caller to pass an email address that was verified server side (for example in a helpdesk override); they are also what the tests call.
 

@@ -1,4 +1,4 @@
-import { ArrowLeft, Bot, Cookie, KeyRound, Languages, Sparkles, User } from "lucide-react"
+import { ArrowLeft, Bot, Cookie, KeyRound, Languages, Send, Sparkles, User } from "lucide-react"
 import { NavLink, useLocation } from "react-router"
 import { clientConfig } from "@/app/lib/config"
 import { buttonVariants } from "~/components/ui/button"
@@ -10,11 +10,23 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "~/components/ui/sidebar"
+import { usePortalImportEnabled } from "~/hooks/use-portal-import-enabled"
 import { getMcpEndpoint } from "~/lib/mcp-clients"
 import { useCookieConsentStore } from "~/store/cookie-consent"
 
-export function SidebarPlatform() {
+/**
+ * The sidebar of the account and about pages.
+ *
+ * @param isPortalImportConfigured - Whether the import from NMI Portal is configured; then the
+ *   page to invite farmers from NMI Portal is offered, unless its feature flag is off.
+ */
+export function SidebarPlatform({
+  isPortalImportConfigured = false,
+}: {
+  isPortalImportConfigured?: boolean
+}) {
   const location = useLocation()
+  const showPortalAdvice = usePortalImportEnabled(isPortalImportConfigured)
   return (
     <>
       <SidebarGroup>
@@ -59,6 +71,19 @@ export function SidebarPlatform() {
                     <NavLink to="/user/settings/mcp">
                       <Bot />
                       <span>AI-assistenten</span>
+                    </NavLink>
+                  }
+                />
+              </SidebarMenuItem>
+            )}
+            {showPortalAdvice && (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={location.pathname === "/user/settings/portal-advice"}
+                  render={
+                    <NavLink to="/user/settings/portal-advice">
+                      <Send />
+                      <span>Boeren uitnodigen</span>
                     </NavLink>
                   }
                 />

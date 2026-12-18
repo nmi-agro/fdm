@@ -187,4 +187,71 @@ describe("examples in README.md", () => {
       expect(response.status).toBe(500)
     })
   })
+
+  describe("advisors inviting their farmers", () => {
+    // Keep in sync with the README example
+    const example = () => `try {
+  const farmers = await lookupAdvisedFarmersOfUser(fdm, principal_id)
+
+  for (const farmer of farmers) {
+    if (!farmer.can_invite || farmer.lookup_reference === null) continue
+
+    const request = await requestFarmerInvitationOfUser(fdm, principal_id, farmer.lookup_reference)
+
+    // Send the invitation to request.email, on the server only
+  }
+} catch (err) {
+  return new Response(err.message, { status: err.status })
+}`
+
+    const farmer = (lookup_reference: string | null) => ({
+      name: "Farmer",
+      b_name_farm: "Farm",
+      status: lookup_reference ? "not_invited" : "imported",
+      invited_at: null,
+      can_invite: lookup_reference !== null,
+      invite_limit: null,
+      next_invite_at: null,
+      lookup_reference,
+      looked_up_at: "2026-12-18T10:00:00.000Z",
+    })
+
+    it("only uses functions the package exports", () => {
+      expect(example()).toContain("lookupAdvisedFarmersOfUser")
+      expect(example()).toContain("requestFarmerInvitationOfUser")
+      expect(api.lookupAdvisedFarmersOfUser).toBeTypeOf("function")
+      expect(api.requestFarmerInvitationOfUser).toBeTypeOf("function")
+    })
+
+    it("requests an invitation for each farmer with a lookup reference", async () => {
+      vi.mocked(legacyExportServiceClient.request)
+        .mockResolvedValueOnce(Response.json([farmer("ref-1"), farmer(null)]))
+        .mockResolvedValueOnce(
+          Response.json(
+            {
+              result: "success",
+              request_id: "request-1",
+              looked_up_at: "2026-12-18T10:00:00.000Z",
+              email: "farmer@example.com",
+              b_name_farm: "Farm",
+            },
+            { status: 201 },
+          ),
+        )
+
+      await expect(runExample(example(), fdm, principal_id)).resolves.toBeUndefined()
+      expect(legacyExportServiceClient.request).toHaveBeenCalledTimes(2)
+    })
+
+    it("returns the error response when the lookup reference expired", async () => {
+      vi.mocked(legacyExportServiceClient.request)
+        .mockResolvedValueOnce(Response.json([farmer("ref-1")]))
+        .mockResolvedValueOnce(new Response(null, { status: 404 }))
+
+      const response = (await runExample(example(), fdm, principal_id)) as Response
+      expect(response).toBeInstanceOf(Response)
+      expect(response.status).toBe(400)
+      expect(await response.text()).toBe("The lookup reference is not valid or has expired.")
+    })
+  })
 })

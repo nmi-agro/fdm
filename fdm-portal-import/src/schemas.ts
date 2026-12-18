@@ -676,6 +676,20 @@ export const legacyFarmRefShape = {
   legacy_farm_id: LegacyFarmIdSchema,
 }
 
+/** Name of a legacy farm. */
+export const LegacyFarmNameSchema = z
+  .string()
+  .nullable()
+  .describe("Name of the legacy farm. `null` when not set.")
+
+/** Reference from an advisor lookup to one advised farmer. */
+export const LookupReferenceSchema = z
+  .string()
+  .min(1)
+  .describe(
+    "Reference to one farmer from `POST /advisor-lookups`. Valid for one hour, only for the FDM user who did the lookup.",
+  )
+
 /** Identifier of an FDM farm. */
 export const FdmFarmIdSchema = z
   .string()

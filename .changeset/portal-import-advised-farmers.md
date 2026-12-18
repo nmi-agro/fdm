@@ -1,0 +1,5 @@
+---
+"@nmi-agro/fdm-portal-import": minor
+---
+
+Added `lookupAdvisedFarmersOfUser`, `requestFarmerInvitationOfUser` and `releaseFarmerInvitationOfUser`, so an advisor from the legacy portal can invite the farmers they advised to import their farm. The lookup lists each farmer with their name, farm name, status (`not_invited`, `invited` or `imported`), whether they can be invited now (`can_invite`, with `invite_limit` and `next_invite_at` when an invitation limit applies) and a lookup reference, without legacy identifiers or email addresses. A request records the invitation at the service and returns its `request_id` and the address to send it to; an expired lookup reference throws `lookup_reference_expired`, a farm that was imported in the meantime throws `farmer_already_imported`, and an invitation over a limit throws `advisor_request_limited` (`AdvisorRequestLimitedError`, with `limit` and `retry_at`). An invitation that could not be sent can be released with its `request_id`, so it doesn't count toward the limits.

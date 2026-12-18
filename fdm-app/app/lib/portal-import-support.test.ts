@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 import type { AppLookupResult } from "~/lib/portal-import.server"
-import { buildPortalImportSupportMessage } from "./portal-import-support"
+import {
+  buildPortalAdviceSupportMessage,
+  buildPortalImportSupportMessage,
+} from "./portal-import-support"
 
 const found: AppLookupResult = {
   result: "found",
@@ -57,5 +60,37 @@ describe("buildPortalImportSupportMessage", () => {
     })
     expect(message.message).toContain("Mijn bedrijf uit NMI Portal is al geïmporteerd.")
     expect(message.context_farm_id).toBeUndefined()
+  })
+})
+
+describe("buildPortalAdviceSupportMessage", () => {
+  it("names the farmer and the farm and asks for the address when none is known", () => {
+    const message = buildPortalAdviceSupportMessage(
+      "no_address",
+      "Jan Testboer",
+      "Proefbedrijf Zonneveld",
+    )
+    expect(message).toContain("de boer Jan Testboer, bedrijf Proefbedrijf Zonneveld")
+    expect(message).toContain("geen e-mailadres bekend")
+    expect(message).toContain("Het juiste e-mailadres van de boer is:")
+  })
+
+  it("says that the invitation doesn't arrive for a wrong address", () => {
+    const message = buildPortalAdviceSupportMessage("wrong_address", "Jan Testboer", null)
+    expect(message).toContain("de boer Jan Testboer.")
+    expect(message).toContain("komt niet aan")
+  })
+
+  it("asks to allow another invitation after the invitation limit, without asking for an address", () => {
+    const message = buildPortalAdviceSupportMessage("invite_limit", "Jan Testboer", null)
+    expect(message).toContain("al 3 keer uitgenodigd")
+    expect(message).toContain("Kunt u nog een uitnodiging toestaan?")
+    expect(message).not.toContain("e-mailadres")
+  })
+
+  it("still reads without names", () => {
+    expect(buildPortalAdviceSupportMessage("no_address", null, null)).toContain(
+      "adviseur van een boer.",
+    )
   })
 })

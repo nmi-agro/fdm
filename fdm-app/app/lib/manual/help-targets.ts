@@ -17,6 +17,11 @@ export const helpTargets = {
   "aan-de-slag": { kind: "chapter", slug: "aan-de-slag" },
   "bedrijf-aanmaken": { kind: "chapter", slug: "bedrijf-aanmaken" },
   "nmi-portal": { kind: "chapter", slug: "bedrijf-aanmaken", anchor: "nmi-portal" },
+  "nmi-portal-adviseurs": {
+    kind: "chapter",
+    slug: "bedrijf-aanmaken",
+    anchor: "nmi-portal-adviseurs",
+  },
   "percelen-importeren": {
     kind: "chapter",
     slug: "bedrijf-aanmaken",
