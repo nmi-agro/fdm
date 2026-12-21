@@ -27,6 +27,7 @@ import {
   getSoilAnalyses,
   getSoilAnalysesForFarm,
   isDrained,
+  isMeasureAvailableInYear,
   startOfDayInFdmTimeZone,
 } from "@nmi-agro/fdm-core"
 import type {
@@ -282,10 +283,11 @@ function deriveBln3ScoreInputs({
   const { targetMainCultivation, catalogueCode, exclusionReason } =
     resolveMainCultivationAndExclusion(field, cultivations, b_year)
 
-  // Map measures: "bln_BM3" → { measure_id: "BM3", year: 2025 }
+  // Map measures: "bln_BM3" → { measure_id: "BM3", year: 2025 }. A measure that is not available
+  // in b_year does not count in the score, so it is not sent.
   const fallbackYear = timeframe?.end?.getFullYear()
   const bln3Measures: Bln3Measure[] = measures
-    .filter((m) => m.m_id.startsWith("bln_"))
+    .filter((m) => m.m_id.startsWith("bln_") && isMeasureAvailableInYear(m, b_year))
     .map((m) => {
       const year = m.m_start?.getFullYear() ?? fallbackYear
       if (year === undefined) return null

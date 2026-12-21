@@ -18,6 +18,7 @@ import { FarmContent } from "~/components/blocks/farm/farm-content"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { Bln3HelpDialog } from "~/components/blocks/indicators/bln3-help-dialog"
 import { MeasureCostIndicator } from "~/components/blocks/measures/measure-cost-indicator"
+import { MeasureNotCountedNote } from "~/components/blocks/measures/measure-not-counted"
 import { MeasureStatusLabel } from "~/components/blocks/measures/measure-status"
 import {
   type MeasureStatusAvailability,
@@ -50,9 +51,15 @@ import { handleLoaderError } from "~/lib/error"
 import { getFarmMeasureStatus } from "~/lib/farm-measures.server"
 import { fdm } from "~/lib/fdm.server"
 import { ECOSYSTEEMDIENSTEN, type Ecosysteemdienst } from "~/lib/indicators"
+import {
+  getCatalogueForYear,
+  getMeasureYear,
+  getUnavailableMeasureIds,
+} from "~/lib/measure-availability.server"
 import { getEffectTypeInfo, MEASURE_COST_LEVELS } from "~/lib/measure-labels"
 import {
   buildCatalogueRows,
+  type CatalogueEntry,
   type CatalogueFilters,
   type CatalogueReturnState,
   type CatalogueRow,
@@ -106,10 +113,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const calendar = getCalendar(params)
     const timeframe = getTimeframe(params)
 
-    const [catalogue, measuresMap] = await Promise.all([
+    const [fullCatalogue, measuresMap] = await Promise.all([
       getMeasuresFromCatalogue(fdm),
       getMeasuresForFarm(fdm, session.principal_id, b_id_farm, timeframe),
     ])
+    // The measures available in the year, plus those recorded in it that are not available
+    const year = getMeasureYear(calendar)
+    const recordedIds = [...measuresMap.values()].flat().map((measure) => measure.m_id)
+    const listed = getCatalogueForYear(fullCatalogue, year, recordedIds)
+    const notCountedIds = new Set(getUnavailableMeasureIds(listed, year))
+    const catalogue: CatalogueEntry[] = listed.map((measure) =>
+      notCountedIds.has(measure.m_id) ? { ...measure, notCountedInYear: year } : measure,
+    )
     const status: Promise<CatalogueStatus> = getFarmMeasureStatus({
       principal_id: session.principal_id,
       b_id_farm,
@@ -690,6 +705,9 @@ function CatalogueListRow({
                 <Badge variant="outline" className="text-muted-foreground text-xs font-normal">
                   Bedrijfsniveau
                 </Badge>
+              )}
+              {row.notCountedInYear !== undefined && (
+                <MeasureNotCountedNote year={row.notCountedInYear} />
               )}
             </div>
           </div>

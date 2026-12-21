@@ -6,6 +6,7 @@ import {
   getFields,
   getMeasuresFromCatalogue,
   getSoilParametersDescription,
+  isMeasureAvailableInYear,
 } from "@nmi-agro/fdm-core"
 import { getCultivationCatalogue } from "@nmi-agro/fdm-data"
 import { simplify } from "@turf/simplify"
@@ -425,6 +426,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     // `advice` is null when the NMI fetch failed — signal unavailability with
     // null so cards hide the section instead of showing a false empty state.
     const measureNameById = new Map(measureCatalogue.map((m) => [m.m_id, m.m_name]))
+    // A measure that is not available in the year cannot be added, so it is not recommended
+    const availableMeasureIds = new Set(
+      measureCatalogue.filter((m) => isMeasureAvailableInYear(m, calendarYear)).map((m) => m.m_id),
+    )
     const activeFamilyIds = new Set(fieldMeasures.map((m) => getMeasureFamilyId(m.m_id)))
     const adviceUnavailable = applicabilityMap === null || advice === null
     const indicatorAdvice: Record<
@@ -437,6 +442,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         // that family is already active on the field.
         const candidates = entry.measures.filter(
           (measure) =>
+            availableMeasureIds.has(measure.m_id) &&
             applicabilityMap[measure.m_id]?.applicability === "applicable" &&
             !activeFamilyIds.has(getMeasureFamilyId(measure.m_id)),
         )

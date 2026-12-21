@@ -349,6 +349,28 @@ export function isMeasureOverlapError(error: unknown): boolean {
 }
 
 /**
+ * Builds the response for a cultivation that fdm-core refused because the field already has the
+ * same crop with the same sowing date. `CultivationAddForm` shows the message at the crop field.
+ *
+ * @param error - The caught value.
+ * @returns A 400 response with `errors` per form field, or `undefined` for any other error.
+ */
+export function getDuplicateCultivationResponse(error: unknown) {
+  if (!matchesErrorMessage(error, /Cultivation already exists$/)) return undefined
+  return data(
+    {
+      errors: {
+        b_lu_catalogue: {
+          type: "server",
+          message: "Dit gewas is al toegevoegd met deze zaaidatum.",
+        },
+      },
+    },
+    { status: 400 },
+  )
+}
+
+/**
  * Checks whether a drainage record was refused because the field already has one there: a
  * drainage in the same period, an onderbemaling status on the same date, or an earlier drainage
  * when the start date was left empty.
@@ -757,6 +779,16 @@ export async function handleActionError(error: unknown) {
     return dataWithWarning(
       null,
       "Deze maatregel loopt al op dit perceel in (een deel van) deze periode. Pas de bestaande maatregel aan of kies een andere periode.",
+      { status: 400 },
+    )
+  }
+
+  // Validation: the measure is not available on the chosen start date (checked by fdm-core)
+  if (findErrorByName(error, "MeasureNotAvailableError")) {
+    console.warn("Measure not available on the start date:", error)
+    return dataWithWarning(
+      null,
+      "Deze maatregel is niet beschikbaar op de gekozen startdatum. Kies een startdatum waarop de maatregel beschikbaar is, of een andere maatregel.",
       { status: 400 },
     )
   }

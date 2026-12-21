@@ -379,6 +379,13 @@
       "when": 1797513237137,
       "tag": "0053_zippy_ghost_rider",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797598119967,
+      "tag": "0054_daffy_robin_chapel",
+      "breakpoints": true
     }
   ]
 }

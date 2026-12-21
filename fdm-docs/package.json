@@ -27,7 +27,7 @@
     "@mdx-js/react": "^3.1.1",
     "@nmi-agro/fdm-otel": "workspace:*",
     "clsx": "^2.1.1",
-    "lucide-react": "^1.89.0",
+    "lucide-react": "^1.94.0",
     "prism-react-renderer": "^2.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -45,7 +45,7 @@
     "@nmi-agro/fdm-reports": "workspace:*",
     "@nmi-agro/fdm-rvo": "workspace:*",
     "@nmi-agro/fdm-storage": "workspace:*",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "typedoc": "catalog:",
     "typedoc-plugin-markdown": "^4.14.1",
     "typescript": "npm:@typescript/typescript6@^6.0.2",

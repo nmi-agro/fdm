@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm"
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -1390,6 +1391,9 @@ export const measuresCatalogue = fdmSchema.table(
     m_applicability: jsonb().$type<CatalogueMeasureCondition[]>(),
     m_effect_size: jsonb().$type<CatalogueMeasureEffectSize[]>(),
     m_external_ids: jsonb().$type<Record<string, string>>(), // IDs in related schemes
+    // Calendar dates (YYYY-MM-DD) without a time zone; null = no limit on that side
+    m_available_start: date({ mode: "string" }), // First day the measure is available
+    m_available_end: date({ mode: "string" }), // Last day the measure is available (inclusive)
     hash: text(),
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),
