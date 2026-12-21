@@ -7,7 +7,7 @@ argument-hint: "[explain|add-calculation|add-norm-year|review|test] [target]"
 license: MIT
 ---
 
-`fdm-calculator` turns the farm data recorded in `fdm-core` into the numbers farmers, advisors and policy makers act on: balances, norms, advice. Every one of those numbers must be **explainable**: when a farmer asks why their nitrogen balance is 85 kg N/ha, an advisor, the manual and a reviewer must be able to follow the answer through the code, term by term, with units and sources. Write calculation code so that it reads like the calculation itself.
+`fdm-calculator` turns the farm data recorded in `fdm-core` into the numbers that farmers, advisors and policy makers act on: balances, norms, advice. Every one of those numbers must be **explainable**: when a farmer asks why their nitrogen balance is 85 kg N/ha, an advisor, the manual and a reviewer must be able to follow the answer through the code, term by term, with units and sources. Write calculation code so that it reads like the calculation itself.
 
 **Scope.** This skill owns calculation logic, norms, advice, the caching of results and calls to the NMI API. The records it reads, and their column names, belong to `fdm-schema`; how a result is exposed belongs to `fdm-api` and `fdm-mcp`; how it is shown belongs to `fdm-app-conventions`. The manual's background pages that explain calculations are kept in step through `fdm-user-guide-sync`. See `.claude/skills/README.md`.
 
@@ -19,21 +19,28 @@ license: MIT
 | `add-calculation` | Follow The calculation pattern, Explainable code, then Numbers, units and sources. |
 | `add-norm-year` | Follow Norms and their years. |
 | `review [diff]` | Walk the Anti-patterns table and Changes that alter outcomes against the diff. |
-| `test` | `cd fdm-calculator && pnpm exec dotenvx run -- vitest run src/<path>.test.ts` (needs PostgreSQL with PostGIS, see `AGENTS.md`). |
+| `test` | Write tests as in Tests; run them with `cd fdm-calculator && pnpm exec dotenvx run -- vitest run src/<path>.test.ts`. |
 
 ## Layout
 
 ```
 fdm-calculator/src/
   balance/<nutrient>/  nitrogen, phosphate, organic-matter: input.ts, index.ts, one file per term
-  balance/shared/      shared helpers, such as convertDecimalToNumberRecursive
+  balance/shared/      helpers for the balances only, such as convertDecimalToNumberRecursive
   norms/               years.ts, the dispatch per year (index.ts), nl/<year>/value and nl/<year>/filling
   nutrient-advice/, doses/  agronomic advice (bemestingsadvies) and doses
   livestock-units/     methods.ts (method keys) and nl-rvo/
+  grazing/             grazing metrics, allocation and rest periods
+  bcs/                 soil condition score (BodemConditieScore)
   mineralization/, bln3/, estimates/, soilreader/  NMI API-backed results
+  other/               smaller calculations without an area of their own (NLV, water supply, cultivation suggestions)
+  conversions/         unit and parameter conversions, such as soil organic matter to organic carbon
+  shared/              helpers used by more than one area, such as findHoofdteelt
   nmi/client.ts        the shared NMI API clients
   browser.ts           entry point with pure functions only
 ```
+
+A new helper goes in `balance/shared/` when only the balances use it, and in `shared/` when other areas use it too. A new calculation that fits an existing area goes in that area's folder; `other/` is for the rest.
 
 ## The calculation pattern
 
@@ -105,7 +112,7 @@ They come from different sources and answer different questions. Use the one the
 - **Earlier years stay reproducible.** A rule change for a new year goes in new files under `nl/<year>/`; the files of earlier years keep the rules of their year.
 - **A year without new rules reuses the previous year's functions** through the dispatch, with its own tests in its folder, as 2027 does with the 2026 rules. Mark such a year as provisional in `years.ts` until the official tables are published.
 - Every norm value names its legal source and year (the RVO table and its version) in TSDoc.
-- An expected "no norm applies" case throws `NormNotApplicableError` (`src/error.ts`); other failures are bugs.
+- `NormNotApplicableError` (`src/error.ts`) covers two expected cases: the cultivation has no norm entry, or required input is missing (for example a soil analysis for the phosphate norm). Say which case it is in the error message, so an explanation never tells a user that no norm applies when data is missing. Other failures are bugs.
 - A new or changed year also changes the manual: hand that to `fdm-user-guide-sync` ("Current year first").
 
 ## NMI API
@@ -115,6 +122,15 @@ Call the NMI API only through the shared clients in `nmi/client.ts` (`bln3Client
 ## Browser entry
 
 `src/browser.ts` exports pure functions for use in the browser. A function exported there, and everything it imports, uses no `fdm-core` runtime, database, file system or Node-only module. Everything in `browser.ts` is also exported from `src/index.ts`.
+
+## Tests
+
+Tests are colocated as `<file>.test.ts` and run with Vitest. The suite's global setup migrates the test database, so a run needs PostgreSQL with PostGIS (see `AGENTS.md`), even for tests that don't touch it.
+
+- **`calculate*`**: plain input objects, no database or mocks. Compare `Decimal` results with `.equals(new Decimal(x))`, or `toBeCloseTo` after `.toNumber()` when rounding matters. Cover the worked examples, the zero and empty cases, and each branch of the rule.
+- **`collectInputFor*`**: mock the `fdm-core` functions it calls with `vi.mock("@nmi-agro/fdm-core", …)`, and check that the input object is assembled correctly. Use a real database (`createFdmServer`) only when the query itself is what you test.
+- **NMI API calls**: stub `fetch` (`vi.stubGlobal`); tests never call the real API.
+- **Errors**: test that missing input and "no norm applies" throw the expected error.
 
 ## Changes that alter outcomes
 
@@ -144,4 +160,5 @@ The changeset for `@nmi-agro/fdm-calculator` says which results change and why.
 | Advice values used as a norm, or a norm as advice | The source the task asks for, named as such |
 | Editing an earlier norm year for a new rule | New files under `nl/<year>/` |
 | `fetch` to the NMI API | A client from `nmi/client.ts` |
+| A new calculation rule that mostly repeats an existing one | The existing function, extended or built on where needed |
 | A changed outcome with only the code diff | Test, "Changes outcomes" line and review note |
