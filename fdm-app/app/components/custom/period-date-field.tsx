@@ -25,7 +25,8 @@ function fromPickerValue(value: string | null): string {
 }
 
 /**
- * A date field for the period in which a farm is part of a farm group.
+ * A date field for a calendar date in plain React state, such as the period in which a farm is
+ * part of a farm group.
  *
  * Wraps the shared date picker and works with calendar dates in the format `YYYY-MM-DD`. When
  * `name` is set, the value is also posted with the surrounding form as a hidden field.
