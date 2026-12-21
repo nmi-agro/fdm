@@ -23,7 +23,7 @@ keywords:
 related:
   - api
   - samenwerken
-updated: 2026-11-12
+updated: 2026-12-21
 ---
 
 Met het Model Context Protocol (MCP) koppel je een AI-assistent aan {{appName}}. Je assistent kan dan je bedrijfsgegevens opzoeken, wijzigen en doorrekenen terwijl je met hem praat. Vraag bijvoorbeeld "Welke percelen hebben dit jaar nog geen bemesting?" of "Wat is de stikstofbalans van mijn bedrijf over 2025?".
@@ -40,6 +40,8 @@ Een assistent ziet en wijzigt precies wat jij in {{appName}} mag zien en wijzige
 - Berekenen: de stikstofbalans, de organische-stofbalans, de gebruiksruimte, het bemestingsadvies en de bodemkwaliteit.
 
 Codes van gewassen, meststoffen en maatregelen zoekt de assistent zelf op in de catalogi.
+
+Drainage en onderbemaling kan de assistent (nog) niet opzoeken of wijzigen. Die leg je vast in {{appName}} zelf, of via de [API](/manual/api).
 
 Bestanden kan de assistent (nog) niet doorgeven aan {{appName}}. Een labrapport (PDF) of een shapefile van RVO importeren doe je daarom in {{appName}} zelf. Geef je de assistent wel een labrapport, dan kan hij de waarden overnemen en als bodemanalyse opslaan. Controleer die waarden dan goed voordat je de wijziging goedkeurt.
 
