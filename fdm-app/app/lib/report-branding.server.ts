@@ -49,11 +49,20 @@ async function loadReportBranding(): Promise<ReportBranding> {
   const relativeLogoPath = clientConfig.logomark?.startsWith("/")
     ? clientConfig.logomark.substring(1)
     : clientConfig.logomark
-  const [logo, logoInverted, coverImage] = await Promise.all([
+  const [logo, logoInverted, coverImage, coverImageBbwp] = await Promise.all([
     getBase64Image(relativeLogoPath ? path.join(publicDir, relativeLogoPath) : undefined),
     getBase64Image(path.join(publicDir, "fdm-high-resolution-logo-transparent-no-text.png")),
     getBase64Image(path.join(publicDir, "bemestingsplan_cover.jpg")),
+    getBase64Image(path.join(publicDir, "bbwp_cover.jpg")),
   ])
 
-  return { name: clientConfig.name, logo, logoInverted, coverImage }
+  return {
+    name: clientConfig.name,
+    logo,
+    logoInverted,
+    // The cover of the fertilizer plan, and of every report type without its own cover
+    coverImage,
+    coverImages: coverImageBbwp ? { bbwp: coverImageBbwp } : {},
+    coverImageCredits: { bbwp: "Foto: Naf Naf / Unsplash" },
+  }
 }

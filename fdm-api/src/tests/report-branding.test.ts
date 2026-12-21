@@ -5,7 +5,11 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { DEFAULT_REPORT_IMAGES, loadReportBranding } from "../report-branding"
+import {
+  DEFAULT_BBWP_COVER_CREDIT,
+  DEFAULT_REPORT_IMAGES,
+  loadReportBranding,
+} from "../report-branding"
 
 const dataUri = (mime: string, content: string) =>
   `data:${mime};base64,${Buffer.from(content).toString("base64")}`
@@ -40,6 +44,26 @@ describe("loadReportBranding", () => {
       logoInverted: dataUri("image/png", "logo"),
       coverImage: dataUri("image/jpeg", "cover"),
     })
+  })
+
+  it("gives the BBWP its own cover, with the photo credit only for the default cover", async () => {
+    const publicDir = join(root, "public")
+    await writeImage(publicDir, DEFAULT_REPORT_IMAGES.coverImage, "cover")
+    await writeImage(publicDir, DEFAULT_REPORT_IMAGES.coverImageBbwp, "bbwp")
+    await writeImage(join(root, "custom"), "bbwp.jpg", "custom bbwp")
+
+    const branding = await loadReportBranding("FDM", {}, root)
+    expect(branding.coverImage).toBe(dataUri("image/jpeg", "cover"))
+    expect(branding.coverImages).toEqual({ bbwp: dataUri("image/jpeg", "bbwp") })
+    expect(branding.coverImageCredits).toEqual({ bbwp: DEFAULT_BBWP_COVER_CREDIT })
+
+    const custom = await loadReportBranding(
+      "FDM",
+      { coverImageBbwp: join(root, "custom", "bbwp.jpg") },
+      root,
+    )
+    expect(custom.coverImages).toEqual({ bbwp: dataUri("image/jpeg", "custom bbwp") })
+    expect(custom.coverImageCredits).toEqual({})
   })
 
   it("falls back to fdm-app/public when running from fdm-api in the monorepo", async () => {

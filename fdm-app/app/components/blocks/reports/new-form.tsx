@@ -25,21 +25,26 @@ export function NewReportForm({ className }: { className?: string }) {
   const [reportType, setReportType] = useState(REPORT_TYPE_OPTIONS[0].value)
 
   return (
-    <fetcher.Form method="post">
+    <fetcher.Form method="post" aria-busy={isSubmitting} className="w-full sm:w-auto">
       <input type="hidden" name="intent" value="establish_report" />
-      <div className={cn("flex flex-wrap items-center gap-2", className)}>
+      {/* Stacked and full width on a phone, one row from sm up */}
+      <div
+        className={cn("flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center", className)}
+      >
         <Select
           name="b_report_type"
+          disabled={isSubmitting}
           value={reportType}
           items={REPORT_TYPE_OPTIONS}
           onValueChange={(value) => {
             if (typeof value === "string") setReportType(value)
           }}
         >
-          <SelectTrigger className="w-44" aria-label="Soort rapport">
+          {/* Wide enough for the longest report name ("BedrijfsBodemWaterPlan") */}
+          <SelectTrigger className="w-full sm:w-56" aria-label="Soort rapport">
             <SelectValue placeholder="Kies een rapport" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="min-w-max">
             {REPORT_TYPE_OPTIONS.map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 {option.label}
@@ -49,6 +54,7 @@ export function NewReportForm({ className }: { className?: string }) {
         </Select>
         <Select
           name="year"
+          disabled={isSubmitting}
           value={year}
           items={years.map((y) => ({ value: y, label: `Teeltjaar ${y}` }))}
           onValueChange={(y) => {
@@ -57,8 +63,8 @@ export function NewReportForm({ className }: { className?: string }) {
             }
           }}
         >
-          <SelectTrigger className="w-44" aria-label="Teeltjaar">
-            <SelectValue placeholder="Selecteer teeltjaar" />
+          <SelectTrigger className="w-full sm:w-44" aria-label="Teeltjaar">
+            <SelectValue placeholder="Kies een teeltjaar" />
           </SelectTrigger>
           <SelectContent>
             {years.map((year) => (

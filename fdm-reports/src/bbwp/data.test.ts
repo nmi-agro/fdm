@@ -26,6 +26,9 @@ vi.mock("@nmi-agro/fdm-calculator", async (importOriginal) => ({
 const { collectBbwpInput, computeBbwpData, getBbwpInputHash } = await import("./data")
 const { renderBbwpPdf } = await import("./index")
 const { bbwpReportSchema } = await import("./schema")
+const { BbwpPdf } = await import("./pdf/BbwpPdf")
+const { renderToBuffer } = await import("@react-pdf/renderer")
+const { createElement } = await import("react")
 
 const fdm = {} as FdmType
 
@@ -236,4 +239,37 @@ describe("renderBbwpPdf", () => {
     const pdf = await renderBbwpPdf(report, { name: "FDM", coverImageCredit: "Foto: test" })
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-")
   }, 30_000)
+
+  it("records the real start pages for the table of contents when the overview takes several pages", async () => {
+    const report = await computeBbwpData(fdm, await collectBbwpInput(fdm, "p1", "farm-1", 2026), {
+      nmiApiKey: "key",
+    })
+    const [field] = report.scores.fields
+    if (!field) throw new Error("fixture has no scored field")
+    // Enough fields to run the overview over more than one page
+    const fields = Array.from({ length: 60 }, (_, i) => ({
+      ...field,
+      b_id: `field-${i}`,
+      b_name: `Perceel ${i}`,
+    }))
+    const many = { ...report, scores: { ...report.scores, fields } }
+    const pages: Record<string, number> = {}
+    await renderToBuffer(
+      createElement(BbwpPdf, {
+        data: { ...many, config: { name: "FDM" } },
+        onPage: (target, pageNumber) => {
+          pages[target] ??= pageNumber
+        },
+      }) as unknown as Parameters<typeof renderToBuffer>[0],
+    )
+
+    // With 60 entries the table of contents itself takes more than one page
+    const summary = pages["farm-summary"] ?? 0
+    expect(summary).toBeGreaterThan(3)
+    expect(pages["fields-overview"]).toBe(summary + 1)
+    // The overview takes more than one page, so the first field starts later than right after it
+    const firstField = pages["field-field-0"] ?? 0
+    expect(firstField).toBeGreaterThan(summary + 2)
+    expect(pages["field-field-59"]).toBe(firstField + 59)
+  }, 60_000)
 })

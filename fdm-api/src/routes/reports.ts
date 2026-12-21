@@ -13,6 +13,7 @@ import { FileNotFoundError } from "@nmi-agro/fdm-storage"
 import type { ApiEnv, ApiPrincipalContext } from "../types"
 import { ApiError, getErrorMessages } from "../error"
 import { FarmIdSchema, ReportIdSchema } from "../fields"
+import { guardIndicators } from "../operations/indicators"
 import { rateLimitMiddleware } from "../rate-limit"
 import {
   binaryResponse,
@@ -44,7 +45,9 @@ const YearSchema = z.string().regex(/^\d{4}$/, "year must be a four-digit calend
 // The registered report types of fdm-reports
 const ReportTypeSchema = z
   .enum(Object.keys(reportTypes) as [string, ...string[]])
-  .describe("Type of the report. `fertilizer_plan` is the yearly fertilizer plan (bemestingsplan).")
+  .describe(
+    "Type of the report. `fertilizer_plan` is the yearly fertilizer plan (bemestingsplan); `bbwp` is the BedrijfsBodemWaterPlan with the soil and water scores of the farm.",
+  )
 
 const ReportContentSchema = z
   .record(z.string(), z.unknown())
@@ -124,7 +127,7 @@ const createReportRoute = createRoute({
   tags: ["Reports"],
   summary: "Generate a report",
   description:
-    "Generates a report of the farm for a year and stores it as PDF and JSON. The fertilizer plan (`fertilizer_plan`) contains the usage norms and their filling, the nutrient advice, the planned doses and the organic matter balance, per field and for the farm. It is the same report as in the web app. Generating takes a while for large farms. Counts towards the NMI rate limit.",
+    "Generates a report of the farm for a year and stores it as PDF and JSON. The fertilizer plan (`fertilizer_plan`) contains the usage norms and their filling, the nutrient advice, the planned doses and the organic matter balance, per field and for the farm. The BedrijfsBodemWaterPlan (`bbwp`) contains the nine BBWP soil indicator scores with and without the adopted measures and the BBWP score, per field and for the farm, the measures of the year and the fields that need attention. They are the same reports as in the web app. Generating takes a while for large farms. Counts towards the NMI rate limit.",
   security: [{ ApiKeyHeader: [] }, { BearerAuth: [] }],
   "x-badges": [{ name: "New", color: "#16a34a" }],
   request: {
@@ -140,7 +143,9 @@ const createReportRoute = createRoute({
       content: { "application/json": { schema: ReportSchema } },
     },
     ...writeErrorResponses,
-    503: fileUnavailable,
+    503: problemResponseDefinition(
+      "Service unavailable — file storage is not configured on this server, or the indicator scores a report needs are temporarily unavailable.",
+    ),
   },
 })
 
@@ -312,16 +317,20 @@ export function registerReportRoutes(
       )
     }
     const storage = requireStorage(services.getStorage)
-    const b_id_report = await services.establishReport({
-      fdm,
-      principal_id: principal.effectivePrincipalId,
-      b_id_farm,
-      b_report_type,
-      year: b_report_year,
-      storage,
-      nmiApiKey: services.getNmiApiKey(),
-      branding: await services.getReportBranding(),
-    })
+    const branding = await services.getReportBranding()
+    // A report with soil scores (such as the BBWP) fails with a 503 when the scores are unavailable
+    const b_id_report = await guardIndicators(() =>
+      services.establishReport({
+        fdm,
+        principal_id: principal.effectivePrincipalId,
+        b_id_farm,
+        b_report_type,
+        year: b_report_year,
+        storage,
+        nmiApiKey: services.getNmiApiKey(),
+        branding,
+      }),
+    )
     const report = await requireReport(principal.effectivePrincipalId, b_id_report)
     const [serialised] = await serialiseReports(principal.effectivePrincipalId, b_id_farm, [report])
     c.header("Location", `${new URL(c.req.url).origin}/reports/${b_id_report}`)

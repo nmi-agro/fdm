@@ -55,6 +55,13 @@ export const REPORT_TYPE_CONTENTS: Record<string, { id: string; label: string }[
   ],
 }
 
+/**
+ * Shown when a report cannot be generated because the soil scores of its fields are not
+ * available, for example for a BedrijfsBodemWaterPlan while the scoring service is down.
+ */
+export const REPORT_SCORES_UNAVAILABLE_MESSAGE =
+  "Het rapport kan nu niet worden gegenereerd: de bodemscores van de percelen zijn niet beschikbaar. Probeer het later opnieuw."
+
 /** The report types a user can generate under "Rapporten", in the order they are offered. */
 export const REPORT_TYPE_OPTIONS = Object.entries(REPORT_TYPE_LABELS).map(([value, label]) => ({
   value,

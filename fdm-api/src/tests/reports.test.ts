@@ -1,3 +1,4 @@
+import { IndicatorsUnavailableError } from "@nmi-agro/fdm-calculator"
 import { createMemoryStorage } from "@nmi-agro/fdm-storage"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { FdmApiServices } from "../index"
@@ -136,6 +137,15 @@ describe("reports", () => {
       expect(res.status).toBe(400)
     }
     expect(services.establishReport).not.toHaveBeenCalled()
+  })
+
+  it("returns 503 when the indicator scores of a BBWP are unavailable", async () => {
+    const { app } = setup({
+      establishReport: vi.fn().mockRejectedValue(new IndicatorsUnavailableError("no key")),
+    })
+    const res = await create(app, { b_report_type: "bbwp", b_report_year: 2026 })
+    expect(res.status).toBe(503)
+    expect(await res.text()).not.toContain("no key")
   })
 
   it("returns 403 without write access", async () => {

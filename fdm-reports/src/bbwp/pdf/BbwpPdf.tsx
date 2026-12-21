@@ -6,6 +6,8 @@ import type { BbwpData, BbwpReport } from "../types"
 import {
   CoverPage,
   Footer,
+  PageMarker,
+  type PageRecorder,
   SectionHeader,
   TableOfContentsPage,
   type TocSection,
@@ -193,13 +195,22 @@ const FrontPage = ({ data }: { data: BbwpData }) => (
   />
 )
 
-const TableOfContents = ({ data }: { data: BbwpData }) => {
+/** The page each section starts on, by its link target, from a first render. */
+export type BbwpTocPages = Record<string, number>
+
+const TableOfContents = ({ data, pages }: { data: BbwpData; pages?: BbwpTocPages }) => {
   const fields = data.scores.fields
+  // The recorded page, or an estimate of one page per section in the first render
+  const pageOf = (target: string, estimate: number) => pages?.[target] ?? estimate
   const sections: TocSection[] = [
     {
       entries: [
-        { label: "Samenvatting bedrijf", target: "farm-summary", page: 3 },
-        { label: "Overzicht percelen", target: "fields-overview", page: 4 },
+        { label: "Samenvatting bedrijf", target: "farm-summary", page: pageOf("farm-summary", 3) },
+        {
+          label: "Overzicht percelen",
+          target: "fields-overview",
+          page: pageOf("fields-overview", 4),
+        },
       ],
     },
     {
@@ -207,7 +218,7 @@ const TableOfContents = ({ data }: { data: BbwpData }) => {
       entries: fields.map((field, i) => ({
         label: field.b_name,
         target: `field-${field.b_id}`,
-        page: 5 + i,
+        page: pageOf(`field-${field.b_id}`, 5 + i),
         nested: true,
       })),
     },
@@ -215,7 +226,13 @@ const TableOfContents = ({ data }: { data: BbwpData }) => {
       title: "OVERIG",
       entries:
         data.scores.excluded.length > 0
-          ? [{ label: "Niet meegenomen percelen", target: "excluded", page: 5 + fields.length }]
+          ? [
+              {
+                label: "Niet meegenomen percelen",
+                target: "excluded",
+                page: pageOf("excluded", 5 + fields.length),
+              },
+            ]
           : [],
     },
   ]
@@ -229,12 +246,13 @@ const TableOfContents = ({ data }: { data: BbwpData }) => {
   )
 }
 
-const SummaryPage = ({ data }: { data: BbwpData }) => {
+const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }) => {
   const farmIndicators = byIndicator(data.scores.farm.indicators)
   const measures = data.measures.slice(0, SUMMARY_ROWS)
   const attention = data.fieldsAttention.slice(0, SUMMARY_ROWS)
   return (
     <Page size="A4" style={pdfStyles.page} id="farm-summary">
+      <PageMarker target="farm-summary" onPage={onPage} />
       <PageHeader data={data} title={`Samenvatting ${data.year}`} />
 
       <SectionHeader>Bedrijfsgegevens</SectionHeader>
@@ -447,8 +465,9 @@ function describeInputData(field: ScoredField): string {
   return `${soilStatusLabels[field.soil_status]}${field.has_bcs ? " + BCS" : ""}`
 }
 
-const OverviewPage = ({ data }: { data: BbwpData }) => (
+const OverviewPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }) => (
   <Page size="A4" orientation="landscape" style={pdfStyles.page}>
+    <PageMarker target="fields-overview" onPage={onPage} />
     <View style={pdfStyles.header} id="fields-overview">
       <Text style={pdfStyles.title}>Overzicht percelen {data.year}</Text>
       <Text style={{ fontSize: 8, color: "#64748b" }}>
@@ -505,10 +524,19 @@ const OverviewPage = ({ data }: { data: BbwpData }) => (
   </Page>
 )
 
-const FieldPage = ({ data, field }: { data: BbwpData; field: ScoredField }) => {
+const FieldPage = ({
+  data,
+  field,
+  onPage,
+}: {
+  data: BbwpData
+  field: ScoredField
+  onPage?: PageRecorder
+}) => {
   const scores = byIndicator(field.indicators)
   return (
     <Page size="A4" style={pdfStyles.page}>
+      <PageMarker target={`field-${field.b_id}`} onPage={onPage} />
       <Text style={[pdfStyles.miniHeader, { opacity: 0.6 }]} fixed>
         {field.b_name} ({field.b_area.toFixed(1)} ha)
       </Text>
@@ -619,8 +647,9 @@ const FieldPage = ({ data, field }: { data: BbwpData; field: ScoredField }) => {
   )
 }
 
-const ExcludedPage = ({ data }: { data: BbwpData }) => (
+const ExcludedPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }) => (
   <Page size="A4" style={pdfStyles.page} id="excluded">
+    <PageMarker target="excluded" onPage={onPage} />
     <PageHeader data={data} title="Niet meegenomen percelen" />
     <Text style={{ fontSize: 9, color: "#64748b", marginBottom: 10 }}>
       Deze percelen hebben geen score en tellen niet mee in de scores van het bedrijf.
@@ -656,15 +685,28 @@ const ExcludedPage = ({ data }: { data: BbwpData }) => (
 )
 
 /** The PDF of a BBWP report. */
-export const BbwpPdf = ({ data }: { data: BbwpData }) => (
+/**
+ * The BBWP document. The overview can run over several pages, so the table of contents takes the
+ * real page numbers in `tocPages`, recorded through `onPage` in a first render (see
+ * `renderBbwpPdf`). Without them it shows one page per section.
+ */
+export const BbwpPdf = ({
+  data,
+  tocPages,
+  onPage,
+}: {
+  data: BbwpData
+  tocPages?: BbwpTocPages
+  onPage?: PageRecorder
+}) => (
   <Document title={`BedrijfsBodemWaterPlan ${data.year} - ${data.farm.b_name_farm}`}>
     <FrontPage data={data} />
-    <TableOfContents data={data} />
-    <SummaryPage data={data} />
-    <OverviewPage data={data} />
+    <TableOfContents data={data} pages={tocPages} />
+    <SummaryPage data={data} onPage={onPage} />
+    <OverviewPage data={data} onPage={onPage} />
     {data.scores.fields.map((field) => (
-      <FieldPage key={field.b_id} data={data} field={field} />
+      <FieldPage key={field.b_id} data={data} field={field} onPage={onPage} />
     ))}
-    {data.scores.excluded.length > 0 ? <ExcludedPage data={data} /> : null}
+    {data.scores.excluded.length > 0 ? <ExcludedPage data={data} onPage={onPage} /> : null}
   </Document>
 )

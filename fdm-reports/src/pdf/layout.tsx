@@ -176,6 +176,25 @@ export const CoverPage = ({
   </Page>
 )
 
+/** Called with the page a section starts on, when a document is laid out. */
+export type PageRecorder = (target: string, pageNumber: number) => void
+
+/**
+ * Records on which page a section starts, for a table of contents with real page numbers: render
+ * the document once with `onPage` to collect the pages, then again with the collected pages. The
+ * marker prints nothing.
+ */
+export const PageMarker = ({ target, onPage }: { target: string; onPage?: PageRecorder }) =>
+  onPage ? (
+    <Text
+      style={{ fontSize: 1, height: 0 }}
+      render={({ pageNumber }) => {
+        onPage(target, pageNumber)
+        return ""
+      }}
+    />
+  ) : null
+
 /** One line of the table of contents, linking to a page with an `id`. */
 export interface TocEntry {
   label: string
