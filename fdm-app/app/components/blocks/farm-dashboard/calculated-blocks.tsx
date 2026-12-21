@@ -861,7 +861,7 @@ function MeasuresContent({
     )
   }
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div>
         <p
           className={cn(
