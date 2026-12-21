@@ -479,11 +479,11 @@ function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
               key={`${invitable.length}-${farmers.length}`}
               className="text-muted-foreground text-sm"
             >
-              {invitable.length === 0
-                ? dailyLimitUntil !== undefined
-                  ? `Je hebt in de afgelopen 24 uur het maximum aantal uitnodigingen verstuurd.${dailyLimitUntil ? ` Opnieuw uitnodigen vanaf ${formatDateTime(dailyLimitUntil)}.` : ""}`
-                  : "Je kunt nu geen van deze boeren uitnodigen."
-                : `${invitable.length} van ${farmers.length} ${farmers.length === 1 ? "boer" : "boeren"} kun je nu uitnodigen${invitable.length > MAX_INVITES_PER_SUBMIT ? `, ${MAX_INVITES_PER_SUBMIT} per keer` : ""}`}
+              {dailyLimitUntil !== undefined
+                ? `Je hebt in de afgelopen 24 uur het maximum aantal uitnodigingen verstuurd.${dailyLimitUntil ? ` Opnieuw uitnodigen vanaf ${formatDateTime(dailyLimitUntil)}.` : ""}`
+                : invitable.length === 0
+                  ? "Je kunt nu geen van deze boeren uitnodigen."
+                  : `${invitable.length} van ${farmers.length} ${farmers.length === 1 ? "boer" : "boeren"} kun je nu uitnodigen${invitable.length > MAX_INVITES_PER_SUBMIT ? `, ${MAX_INVITES_PER_SUBMIT} per keer` : ""}`}
             </span>
           </div>
           {invitable.length > 0 || submitting ? (

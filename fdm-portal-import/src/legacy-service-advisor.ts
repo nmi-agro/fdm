@@ -305,7 +305,13 @@ async function requestFarmerInvitation(
     if (response.status === 429) {
       // A 429 without the limit in its body (such as one from a gateway) stays generic.
       const problem = AdvisorRequestRateLimitedSchema.safeParse(
-        await response.json().catch(() => null),
+        await response.json().catch((err: unknown) => {
+          // As in parseResponseBody: an aborted request stays aborted.
+          if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+            throw err
+          }
+          return null
+        }),
       )
       if (problem.success) {
         throw new AdvisorRequestLimitedError(problem.data.limit, problem.data.retry_at)
