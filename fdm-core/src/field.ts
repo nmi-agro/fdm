@@ -382,10 +382,12 @@ export async function updateField(
   b_end?: schema.fieldDiscardingTypeInsert["b_end"],
   b_bufferstrip?: schema.fieldsTypeInsert["b_bufferstrip"],
 ): Promise<Field> {
-  return await fdm.transaction(async (tx) => {
-    try {
-      await checkPermission(fdm, "field", "write", b_id, principal_id, "updateField")
+  try {
+    // Before the transaction, so it holds no connection while the check runs and the audit of
+    // the check stays when the update rolls back
+    await checkPermission(fdm, "field", "write", b_id, principal_id, "updateField")
 
+    return await fdm.transaction(async (tx) => {
       const updated = new Date()
 
       const setFields: Partial<schema.fieldsTypeInsert> = {}
@@ -460,18 +462,18 @@ export async function updateField(
       }
 
       return field
-    } catch (err) {
-      throw handleError(err, "Exception for updateField", {
-        b_id,
-        b_name,
-        b_id_source,
-        // b_geometry,
-        b_start,
-        b_acquiring_method,
-        b_end,
-      })
-    }
-  })
+    })
+  } catch (err) {
+    throw handleError(err, "Exception for updateField", {
+      b_id,
+      b_name,
+      b_id_source,
+      // b_geometry,
+      b_start,
+      b_acquiring_method,
+      b_end,
+    })
+  }
 }
 
 /**

@@ -29,6 +29,8 @@ const database =
     throw new Error("POSTGRES_DB environment variable is required")
   })()
 
+// Each instance has its own pool, and all services share the database: the pool size times the
+// number of instances must stay below its connection limit. Idle connections close after 30 s.
 export const fdm = drizzle({
   connection: {
     user: user,
@@ -36,6 +38,8 @@ export const fdm = drizzle({
     host: host,
     port: port,
     database: database,
+    max: serverConfig.database.poolMax,
+    idle_timeout: 30,
   },
   logger: false,
   schema: schema,
