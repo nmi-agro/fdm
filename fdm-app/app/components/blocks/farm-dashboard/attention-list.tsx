@@ -170,11 +170,19 @@ function AttentionRow({
           className={cn("mt-0.5 size-4 shrink-0", LEVEL_ICON_CLASS[item.level])}
           aria-hidden="true"
         />
-        <p className="text-sm text-pretty">
-          <span className="sr-only">{`${LEVEL_LABEL[item.level]}: `}</span>
-          {/* Keyed by the text: a row keeps its id while its message changes */}
-          <span key={item.message}>{item.message}</span>
-        </p>
+        {/* A headline to scan, the figures below it. Keyed by the text: a row keeps its id while
+            its text changes */}
+        <div className="min-w-0 space-y-0.5 text-sm text-pretty">
+          <p className="font-medium">
+            <span className="sr-only">{`${LEVEL_LABEL[item.level]}: `}</span>
+            <span key={item.title}>{item.title}</span>
+          </p>
+          {item.detail ? (
+            <p key={item.detail} className="text-muted-foreground">
+              {item.detail}
+            </p>
+          ) : null}
+        </div>
       </div>
       <div className="flex shrink-0 items-center gap-2 pl-7 @2xl/attention:pl-0">
         {"href" in action ? (

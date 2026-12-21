@@ -1,9 +1,27 @@
+import { cn } from "cn"
 import { CalendarDays } from "lucide-react"
 import { NavLink } from "react-router"
 import type { GrazingDayCell } from "~/components/blocks/grazing/calendar-grid"
 import { GrazingWindow } from "~/components/blocks/grazing/grazing-window"
 import { buttonVariants } from "~/components/ui/button"
-import { WEIDEMELK_TARGET_DAYS } from "~/lib/farm-attention"
+import {
+  getWeidemelkStatus,
+  WEIDEMELK_TARGET_DAYS,
+  type WeidemelkStatus,
+} from "~/lib/farm-attention"
+
+/** Bar colour (grazed; planned at lower opacity) and label per Weidemelk status. */
+const WEIDEMELK_STATUS: Record<WeidemelkStatus, { done: string; planned: string; label: string }> =
+  {
+    reached: { done: "bg-green-600", planned: "bg-green-600/35", label: "Gehaald" },
+    "on-track": { done: "bg-green-600", planned: "bg-green-600/35", label: "Op schema" },
+    "at-risk": { done: "bg-orange-500", planned: "bg-orange-500/35", label: "Risico" },
+    "out-of-reach": {
+      done: "bg-red-600",
+      planned: "bg-red-600/35",
+      label: "Niet meer haalbaar",
+    },
+  }
 
 type WindowCell = Parameters<typeof GrazingDayCell>[0]["cell"]
 
@@ -86,6 +104,11 @@ export function FarmGrazing({
           planned={planned}
           stillNeeded={stillNeeded}
           percent={percent}
+          status={getWeidemelkStatus({
+            qualifyingDays: summary.weidemelkDays,
+            plannedDays: summary.weidemelkPlannedDays,
+            remainingSeasonDays: grazing.remainingSeasonDays,
+          })}
         />
       )}
 
@@ -107,7 +130,9 @@ function GrazingFigures({
   planned,
   stillNeeded,
   percent,
+  status,
 }: {
+  status: WeidemelkStatus
   summary: {
     weidedagen: number
     averageHours: number
@@ -131,18 +156,25 @@ function GrazingFigures({
         </p>
         <div
           role="img"
-          aria-label={`${summary.weidemelkDays} van ${WEIDEMELK_TARGET_DAYS} dagen gehaald, ${summary.weidemelkPlannedDays} gepland`}
+          aria-label={`${summary.weidemelkDays} van ${WEIDEMELK_TARGET_DAYS} dagen gehaald, ${summary.weidemelkPlannedDays} gepland: ${WEIDEMELK_STATUS[status].label.toLowerCase()}`}
           className="bg-muted flex h-2 overflow-hidden rounded-full"
         >
-          <div className="bg-primary h-full" style={{ width: percent(done) }} />
-          <div className="bg-primary/35 h-full" style={{ width: percent(planned) }} />
+          <div
+            className={cn("h-full", WEIDEMELK_STATUS[status].done)}
+            style={{ width: percent(done) }}
+          />
+          <div
+            className={cn("h-full", WEIDEMELK_STATUS[status].planned)}
+            style={{ width: percent(planned) }}
+          />
         </div>
         <p className="text-muted-foreground text-xs">
-          <span key={stillNeeded === 0 ? "done" : "open"}>
-            {stillNeeded === 0
-              ? "Gehaald"
-              : `${summary.weidemelkPlannedDays} dagen gepland, nog ${stillNeeded} nodig`}
+          <span key={status} className="text-foreground font-medium">
+            {WEIDEMELK_STATUS[status].label}
           </span>
+          {stillNeeded > 0 && (
+            <span>{` · ${summary.weidemelkPlannedDays} dagen gepland, nog ${stillNeeded} nodig`}</span>
+          )}
         </p>
       </div>
       <div className="bg-background space-y-1 p-4">

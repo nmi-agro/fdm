@@ -21,8 +21,8 @@ import {
 import { dataWithSuccess } from "remix-toast"
 import type { CultivationSuggestion } from "~/lib/cultivation-suggestion.server"
 import type {
-  AdviceBlockData,
   BalancesBlockData,
+  FertilizersBlockData,
   MineralizationBlockData,
   NormsBlockData,
   ReportsBlockData,
@@ -70,6 +70,7 @@ import {
 import { type FarmDashboardFacts, getFarmDashboardFacts } from "~/lib/farm-dashboard.server"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
+import { SIGNAL_KIND_LABELS } from "~/lib/mineralization"
 import { useCalendarStore } from "~/store/calendar"
 import type { loader as farmLayoutLoader } from "./farm"
 
@@ -412,7 +413,7 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
 
   const blocks = {
     norms: useDashboardBlock<NormsBlockData>(b_id_farm, calendar, "norms"),
-    advice: useDashboardBlock<AdviceBlockData>(b_id_farm, calendar, "advice"),
+    fertilizers: useDashboardBlock<FertilizersBlockData>(b_id_farm, calendar, "fertilizers"),
     balances: useDashboardBlock<BalancesBlockData>(b_id_farm, calendar, "balances"),
     soil: useDashboardBlock<SoilBlockData>(b_id_farm, calendar, "soil"),
     mineralization: useDashboardBlock<MineralizationBlockData>(
@@ -433,7 +434,7 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
     balancesState.state.data.failed.includes("nitrogen")
       ? [{ block: "balances" as const, name: "de stikstofbalans" }]
       : []),
-    ...(soilState.state?.status === "ready" && soilState.state.data.fieldsWithOpenMeasures === null
+    ...(soilState.state?.status === "ready" && soilState.state.data.improvableIndicators === null
       ? [{ block: "soil" as const, name: "de aanbevolen maatregelen" }]
       : []),
   ]
@@ -443,9 +444,7 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
     nitrogenBalance: blockValue(blocks.balances.state, (balances) => balances.nitrogen),
     soilIndicators: blockValue(blocks.soil.state, (soil) =>
       // Without the recommendations the rule is unknown; the failed row above says so
-      soil.fieldsWithOpenMeasures === null
-        ? null
-        : { lowest: soil.lowest, fieldsWithOpenMeasures: soil.fieldsWithOpenMeasures },
+      soil.improvableIndicators === null ? null : { improvable: soil.improvableIndicators },
     ),
     fertilizerPlan: blockValue(blocks.reports.state, (reports) =>
       reports.latestPlan ? { outdated: reports.latestPlan.status === "expired" } : null,
@@ -454,6 +453,10 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
     mineralization: isHydrated
       ? blockValue(blocks.mineralization.state, (mineralization) => ({
           fieldsNeedingAttention: mineralization.needingAttention,
+          signals: mineralization.signals.map((signal) => ({
+            label: SIGNAL_KIND_LABELS[signal.kind],
+            fields: signal.fields,
+          })),
         }))
       : undefined,
   }
@@ -536,7 +539,7 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
         canWrite={canWrite}
         hasApplications={data.fertilizer.applicationCount > 0}
         norms={withLoading(blocks.norms)}
-        advice={withLoading(blocks.advice)}
+        fertilizers={withLoading(blocks.fertilizers)}
         balances={withLoading(blocks.balances)}
         soil={withLoading(blocks.soil)}
         mineralization={blocks.mineralization.state ? withLoading(blocks.mineralization) : null}

@@ -1,14 +1,18 @@
-import { getFieldExclusionReason } from "@nmi-agro/fdm-calculator"
+import type { PhosphateBalance } from "@nmi-agro/fdm-calculator"
 import {
+  type AppAmountUnit,
   getCultivationsForFarm,
+  getFertilizerApplicationsForFarm,
+  getFertilizers,
   getFields,
   getMeasuresFromCatalogue,
   getReports,
   listDataRequestsForFarm,
   type Timeframe,
+  toFdmDateString,
 } from "@nmi-agro/fdm-core"
 /**
- * The calculated blocks of the farm dashboard: usage norms, nutrient advice, balances, soil,
+ * The calculated blocks of the farm dashboard: usage norms, fertilizers, balances, soil,
  * mineralization and reports. Each block summarises what its own page calculates, with the same
  * functions and inputs, so it reads the same calculation cache and the page opens fast after it.
  *
@@ -41,13 +45,19 @@ import { getFarmMeasureStatus } from "~/lib/farm-measures.server"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
 import { getIndicatorInfo, scoreToDisplay } from "~/lib/indicators"
-import { getAttentionItems as getMineralizationAttentionItems } from "~/lib/mineralization"
-import { startFarmNutrientAdviceCalculation } from "~/lib/nutrient-advice.server"
+import {
+  type FieldMineralizationOk,
+  getAttentionItems as getMineralizationAttentionItems,
+  getSignalKinds,
+  type MineralizationSignalKind,
+  SIGNAL_KIND_ORDER,
+  seriesInYear,
+} from "~/lib/mineralization"
 
 /** The blocks the dashboard loads, by the name in the resource route. */
 export const DASHBOARD_BLOCKS = [
   "norms",
-  "advice",
+  "fertilizers",
   "balances",
   "soil",
   "mineralization",
@@ -91,32 +101,6 @@ function failed<T>(
     { b_id_farm: args.b_id_farm, calendar: args.calendar },
   )
   return { status: "error", message: ERROR_MESSAGE }
-}
-
-/**
- * The production fields: without the buffer strips, nature and landscape elements, which the
- * calculations leave out, as the dashboard counts do.
- */
-async function getProductionFields<T extends { b_id: string; b_bufferstrip?: boolean | null }>(
-  args: BlockArgs,
-  fields: T[],
-): Promise<T[]> {
-  const cultivationsByField = await getCultivationsForFarm(
-    fdm,
-    args.principal_id,
-    args.b_id_farm,
-    args.timeframe,
-  )
-  return fields.filter((field) => {
-    const main = getMainCultivation(cultivationsByField.get(field.b_id) ?? [], args.calendar)
-    return (
-      getFieldExclusionReason({
-        b_bufferstrip: field.b_bufferstrip,
-        b_lu_croprotation: main?.b_lu_croprotation,
-        b_lu_catalogue: main?.b_lu_catalogue,
-      }) === null
-    )
-  })
 }
 
 /** Area-weighted average of values per ha, or `null` without area. */
@@ -200,79 +184,113 @@ export async function getNormsBlock(
   }
 }
 
-// Nutrient advice ("Bemestingsadvies")
+// Fertilizers ("Meststoffen")
 
-export type AdviceBlockData = {
-  /** Applied and advised dose in kg/ha, averaged over the area of the fields with an advice. */
-  nutrients: Array<{
-    symbol: "N" | "P" | "K"
-    label: string
-    unit: string
-    applied: number
-    advised: number
-  }>
-  fieldsWithAdvice: number
-  fieldsWithoutAdvice: number
+/** The unit of a total amount, from the unit per ha in which the fertilizer is entered. */
+export type FertilizerTotalUnit = "kg" | "ton" | "m³" | "l"
+
+const TOTAL_UNIT: Record<AppAmountUnit, FertilizerTotalUnit> = {
+  "kg/ha": "kg",
+  "ton/ha": "ton",
+  "m3/ha": "m³",
+  "l/ha": "l",
 }
 
-const ADVICE_NUTRIENTS = [
-  { symbol: "N", label: "Stikstof", unit: "kg N/ha" },
-  { symbol: "P", label: "Fosfaat", unit: "kg P₂O₅/ha" },
-  { symbol: "K", label: "Kali", unit: "kg K₂O/ha" },
-] as const
+export type FertilizersBlockData = {
+  /** The fertilizers applied in the year, the most nitrogen first. */
+  fertilizers: {
+    p_id: string
+    name: string
+    /**
+     * Total applied on the farm, in the unit the fertilizer is entered in; `null` when an amount
+     * cannot be shown in that unit (a volume without a density).
+     */
+    total: number | null
+    unit: FertilizerTotalUnit
+    /** Total N and P₂O₅ supplied, in kg; `null` without a known content. */
+    nitrogen: number | null
+    phosphate: number | null
+    /** Per field: its main crop and the amount per ha, in the unit of `unit` per ha. */
+    fields: { b_id: string; name: string; crop: string | null; perHa: number | null }[]
+  }[]
+}
 
-/** Applied versus advised N, P and K for the farm, as on the nutrient advice page. */
-export async function getAdviceBlock(
+/**
+ * The fertilizers applied on the farm in the year: per fertilizer the total amount and the N and
+ * P₂O₅ it supplied, and per field its main crop and the amount per ha.
+ */
+export async function getFertilizersBlock(
   args: BlockArgs,
-): Promise<DashboardBlockResult<AdviceBlockData>> {
-  if (!getNmiApiKey()) return { status: "unavailable", message: NO_NMI_MESSAGE }
+): Promise<DashboardBlockResult<FertilizersBlockData>> {
+  const { principal_id, b_id_farm, calendar, timeframe } = args
   try {
-    const allFields = await getFields(fdm, args.principal_id, args.b_id_farm, args.timeframe)
-    if (allFields.length === 0)
+    const [fields, applicationsByField, fertilizers, cultivationsByField] = await Promise.all([
+      getFields(fdm, principal_id, b_id_farm, timeframe),
+      getFertilizerApplicationsForFarm(fdm, principal_id, b_id_farm, timeframe),
+      getFertilizers(fdm, principal_id, b_id_farm),
+      getCultivationsForFarm(fdm, principal_id, b_id_farm, timeframe),
+    ])
+    if (fields.length === 0)
       return { status: "empty", message: "Dit bedrijf heeft nog geen percelen." }
-    // Advice is about production fields; this also spares a request per buffer strip or ditch
-    const fields = await getProductionFields(args, allFields)
-    if (fields.length === 0) {
-      return { status: "empty", message: "Dit bedrijf heeft geen productiepercelen." }
-    }
-    const rows = await Promise.all(startFarmNutrientAdviceCalculation(args, fields))
-    const failedRead = rows.find((row) => row.error?.code === "farm_data_unavailable")
-    if (failedRead?.error) throw new Error(failedRead.error.message)
+    const fertilizerById = new Map(fertilizers.map((fertilizer) => [fertilizer.p_id, fertilizer]))
 
-    const withAdvice = rows.filter((row) => !row.error && Object.keys(row.values).length > 0)
-    if (withAdvice.length === 0) {
-      // The fields have the data for an advice, but its calculation failed: offer a retry
-      const failedAdvice = rows.find((row) => row.error?.code === "advice_failed")
-      if (failedAdvice?.error) throw new Error(failedAdvice.error.message)
-      return { status: "empty", message: "Nog geen advies: leg eerst de hoofdteelten vast." }
-    }
-    const nutrients = ADVICE_NUTRIENTS.map((nutrient) => {
-      const entries = withAdvice.flatMap((row) => {
-        const value = row.values[nutrient.symbol]
-        return value ? [{ row, value }] : []
-      })
-      return {
-        ...nutrient,
-        applied:
-          weightedMean(
-            entries.map(({ row, value }) => ({ value: value.dose, area: row.b_area ?? 0 })),
-          ) ?? 0,
-        advised:
-          weightedMean(
-            entries.map(({ row, value }) => ({ value: value.advice, area: row.b_area ?? 0 })),
-          ) ?? 0,
+    type Entry = FertilizersBlockData["fertilizers"][number]
+    const byFertilizer = new Map<string, Entry>()
+    for (const field of fields) {
+      const area = field.b_area ?? 0
+      const crop =
+        getMainCultivation(cultivationsByField.get(field.b_id) ?? [], calendar)?.b_lu_name ?? null
+      for (const application of applicationsByField.get(field.b_id) ?? []) {
+        const fertilizer = fertilizerById.get(application.p_id)
+        let entry = byFertilizer.get(application.p_id)
+        if (!entry) {
+          entry = {
+            p_id: application.p_id,
+            name: application.p_name_nl ?? "Onbekende meststof",
+            total: 0,
+            unit: TOTAL_UNIT[application.p_app_amount_unit],
+            nitrogen: null,
+            phosphate: null,
+            fields: [],
+          }
+          byFertilizer.set(application.p_id, entry)
+        }
+        const perHa = application.p_app_amount_display
+        entry.total = entry.total === null || perHa === null ? null : entry.total + perHa * area
+        // The contents are in g per kg fertilizer; the stored amount is in kg/ha
+        const kg = (application.p_app_amount ?? 0) * area
+        if (fertilizer?.p_n_rt != null) {
+          entry.nitrogen = (entry.nitrogen ?? 0) + (kg * fertilizer.p_n_rt) / 1000
+        }
+        if (fertilizer?.p_p_rt != null) {
+          entry.phosphate = (entry.phosphate ?? 0) + (kg * fertilizer.p_p_rt) / 1000
+        }
+        const row = entry.fields.find((item) => item.b_id === field.b_id)
+        if (row) {
+          row.perHa = row.perHa === null || perHa === null ? null : row.perHa + perHa
+        } else {
+          entry.fields.push({ b_id: field.b_id, name: field.b_name, crop, perHa })
+        }
       }
-    })
+    }
+    if (byFertilizer.size === 0) {
+      return { status: "empty", message: `Nog geen bemestingen in ${calendar}.` }
+    }
     return {
       status: "ready",
       data: {
-        nutrients,
-        fieldsWithAdvice: withAdvice.length,
-        fieldsWithoutAdvice: rows.length - withAdvice.length,
+        fertilizers: [...byFertilizer.values()]
+          .map((entry) => ({
+            ...entry,
+            fields: entry.fields.sort((a, b) => a.name.localeCompare(b.name, "nl")),
+          }))
+          .sort(
+            (a, b) => (b.nitrogen ?? 0) - (a.nitrogen ?? 0) || a.name.localeCompare(b.name, "nl"),
+          ),
       },
     }
   } catch (error) {
-    return failed(error, "advice", args)
+    return failed(error, "fertilizers", args)
   }
 }
 
@@ -301,8 +319,17 @@ export type BalancesBlockData = {
     | null
   /** kg OS/ha, with the supply and degradation. */
   organicMatter: (NonNullable<BalanceFigure> & { supply: number; degradation: number }) | null
-  /** kg P₂O₅/ha, with the supply and removal. */
-  phosphate: (NonNullable<BalanceFigure> & { supply: number; removal: number }) | null
+  /**
+   * kg P₂O₅/ha, with the supply and removal, and the area and number of fields per verdict of
+   * the phosphate page (good, attention, adjust, unknown).
+   */
+  phosphate:
+    | (NonNullable<BalanceFigure> & {
+        supply: number
+        removal: number
+        statusArea: PhosphateBalance["status_area"]
+      })
+    | null
   /** The balances whose calculation failed (reported), as opposed to not being applicable. */
   failed: Array<"nitrogen" | "organicMatter" | "phosphate">
 }
@@ -379,6 +406,7 @@ async function calculateBalancesBlock(
           hasErrors: phosphateValue.hasErrors,
           supply: phosphateValue.supply,
           removal: phosphateValue.removal,
+          statusArea: phosphateValue.status_area,
         }
       : null,
     failed: failedBalances,
@@ -394,20 +422,27 @@ async function calculateBalancesBlock(
 export type SoilBlockData = {
   /** Area-weighted BLN score of the farm (0–100), or `null` without scored fields. */
   bln: number | null
-  /**
-   * The indicator with the lowest insufficient score on any field, and on how many fields that
-   * indicator is insufficient; `null` when no indicator is insufficient.
-   */
-  lowest: { name: string; score: number; fields: number } | null
   /** The themes of the BLN (water, nutrients, climate, production), averaged over the area. */
   themes: { id: string; label: string; score: number | null }[]
   /** The indicators that are insufficient on any field, lowest score first. */
   insufficientIndicators: { id: string; name: string; fields: number; lowestScore: number }[]
   /**
-   * Fields with an insufficient indicator and a recommended measure that is not applied, or
-   * `null` when the recommendations could not be loaded.
+   * The insufficient indicators that a recommended measure improves, with the fields on which
+   * both hold, most fields first; `null` when the recommendations could not be loaded.
    */
-  fieldsWithOpenMeasures: number | null
+  improvableIndicators: { name: string; fields: number }[] | null
+  /**
+   * The measures of the farm, as on the measures page: the active ones (every measure on every
+   * field, and on how many fields), the most chosen and the most recommended ones by number of
+   * fields; `null` when the recommendations could not be loaded.
+   */
+  measures: {
+    active: number
+    activeFields: number
+    chosen: { m_id: string; name: string; fields: number }[]
+    /** With the fields it is recommended on, to open the measure for them. */
+    recommended: { m_id: string; name: string; fields: number; fieldIds: string[] }[]
+  } | null
   scoredFields: number
   /** Production fields without a score (buffer strips, nature and landscape elements excluded). */
   unscoredFields: number
@@ -421,7 +456,10 @@ const BLN_THEMES = [
   { id: "S_PROD", label: "Productie" },
 ] as const
 
-/** The BLN score of the farm, its weakest indicator and the open measures. */
+/** The number of chosen and of recommended measures the dashboard names. */
+const MEASURES_SHOWN = 3
+
+/** The BLN score of the farm, its insufficient indicators and the measures that improve them. */
 export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResult<SoilBlockData>> {
   if (!getNmiApiKey()) return { status: "unavailable", message: NO_NMI_MESSAGE }
   const { principal_id, b_id_farm, calendar, timeframe } = args
@@ -453,8 +491,6 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
     )
     // Per insufficient indicator, its lowest score on any field
     const lowestScoreByIndicator = new Map<string, number>()
-    let lowest: { id: string; name: string; score: number } | null = null
-    const fieldsWithInsufficientIndicator = new Set<string>()
     // Per indicator, the fields on which it is insufficient
     const insufficientFieldsByIndicator = new Map<string, Set<string>>()
     for (const field of scored) {
@@ -475,7 +511,6 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
         const score = scoreToDisplay(indicator.score)
         const info = getIndicatorInfo(indicator.indicator_id)
         if (!info || score >= SOIL_INDICATOR_INSUFFICIENT_SCORE) continue
-        fieldsWithInsufficientIndicator.add(field.b_id)
         const fieldsOfIndicator =
           insufficientFieldsByIndicator.get(indicator.indicator_id) ?? new Set<string>()
         fieldsOfIndicator.add(field.b_id)
@@ -483,9 +518,6 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
         const lowestOfIndicator = lowestScoreByIndicator.get(indicator.indicator_id)
         if (lowestOfIndicator === undefined || score < lowestOfIndicator) {
           lowestScoreByIndicator.set(indicator.indicator_id, score)
-        }
-        if (!lowest || score < lowest.score) {
-          lowest = { id: indicator.indicator_id, name: info.name, score }
         }
       }
     }
@@ -500,17 +532,54 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
       reportError(error, { page: "farm-dashboard", scope: "block:soil:measures" }, { b_id_farm })
       return null
     })
-    let fieldsWithOpenMeasures: number | null = null
+    // The measures of the farm: active ones counted per field, as "Actieve maatregelen" on the
+    // measures page, the most chosen and the most recommended ones by number of fields. Per field,
+    // the indicators that a recommended measure improves.
+    let measures: SoilBlockData["measures"] = null
+    let improvableIndicators: SoilBlockData["improvableIndicators"] = null
     if (measureStatus?.recommendationsAvailable) {
-      const open = new Set<string>()
-      for (const entries of measureStatus.fieldsByMeasure.values()) {
-        for (const entry of entries) {
-          if (entry.status === "recommended" && fieldsWithInsufficientIndicator.has(entry.b_id)) {
-            open.add(entry.b_id)
-          }
+      const nameById = new Map(catalogue.map((measure) => [measure.m_id, measure.m_name]))
+      const byFields = (a: { name: string; fields: number }, b: { name: string; fields: number }) =>
+        b.fields - a.fields || a.name.localeCompare(b.name, "nl")
+      const activeFields = new Set<string>()
+      let active = 0
+      const chosen: NonNullable<SoilBlockData["measures"]>["chosen"] = []
+      const recommended: NonNullable<SoilBlockData["measures"]>["recommended"] = []
+      const improvedByField = new Map<string, Set<string>>()
+      for (const [m_id, entries] of measureStatus.fieldsByMeasure) {
+        const name = nameById.get(m_id) ?? m_id
+        const applied = entries.filter((entry) => entry.status === "applied")
+        active += applied.length
+        for (const entry of applied) activeFields.add(entry.b_id)
+        const appliedFields = new Set(applied.map((entry) => entry.b_id)).size
+        if (appliedFields > 0) chosen.push({ m_id, name, fields: appliedFields })
+        const open = entries.filter((entry) => entry.status === "recommended")
+        if (open.length > 0) {
+          const fieldIds = [...new Set(open.map((entry) => entry.b_id))]
+          recommended.push({ m_id, name, fields: fieldIds.length, fieldIds })
+        }
+        for (const entry of open) {
+          const improved = improvedByField.get(entry.b_id) ?? new Set<string>()
+          for (const id of entry.indicatorIds ?? []) improved.add(id)
+          improvedByField.set(entry.b_id, improved)
         }
       }
-      fieldsWithOpenMeasures = open.size
+      measures = {
+        active,
+        activeFields: activeFields.size,
+        chosen: chosen.sort(byFields).slice(0, MEASURES_SHOWN),
+        recommended: recommended.sort(byFields).slice(0, MEASURES_SHOWN),
+      }
+      // An insufficient score is worth attention where a recommended measure can improve it
+      improvableIndicators = [...insufficientFieldsByIndicator.entries()]
+        .map(([id, fieldIds]) => ({
+          name: getIndicatorInfo(id)?.name ?? id,
+          fields: [...fieldIds].filter((b_id) => improvedByField.get(b_id)?.has(id)).length,
+          lowestScore: lowestScoreByIndicator.get(id) ?? 0,
+        }))
+        .filter((indicator) => indicator.fields > 0)
+        .sort((a, b) => b.fields - a.fields || a.lowestScore - b.lowestScore)
+        .map(({ name, fields }) => ({ name, fields }))
     }
 
     const bln = weightedMean(blnEntries)
@@ -518,13 +587,6 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
       status: "ready",
       data: {
         bln: bln === null ? null : scoreToDisplay(bln),
-        lowest: lowest
-          ? {
-              name: lowest.name,
-              score: lowest.score,
-              fields: insufficientFieldsByIndicator.get(lowest.id)?.size ?? 0,
-            }
-          : null,
         themes: BLN_THEMES.map((theme) => {
           const mean = weightedMean(themeEntries.get(theme.id) ?? [])
           return {
@@ -541,7 +603,8 @@ export async function getSoilBlock(args: BlockArgs): Promise<DashboardBlockResul
             lowestScore: lowestScoreByIndicator.get(id) ?? 0,
           }))
           .sort((a, b) => a.lowestScore - b.lowestScore),
-        fieldsWithOpenMeasures,
+        improvableIndicators,
+        measures,
         scoredFields: scored.length,
         unscoredFields: production.length - scored.length,
       },
@@ -558,6 +621,111 @@ export type MineralizationBlockData = {
   needingAttention: number
   waitingForHarvest: number
   failed: number
+  /** Per kind of signal, on how many calculated fields it occurs; most urgent first. */
+  signals: { kind: MineralizationSignalKind; fields: number }[]
+  /** The days of the curves, one per week of the calculation, as `YYYY-MM-DD`. */
+  dates: string[]
+  /**
+   * The calculated fields per crop group of their main crop, largest area first: the largest
+   * groups on their own, the rest together as `other`. A farm average would mix crops whose
+   * nitrogen runs very differently, so the figures stay per crop. In kg N/ha, averaged over the
+   * area of the fields of the group.
+   */
+  crops: {
+    /** The crop group (`b_lu_croprotation`), or `other` for the rest together. */
+    key: string
+    fields: number
+    /** Available N on each of `dates`; `null` where no field of the group has a value. */
+    available: (number | null)[]
+    /** Uptake and leaching up to today, or to the end of the year for a past year. */
+    uptake: number | null
+    leaching: number | null
+  }[]
+  /** Today as `YYYY-MM-DD` when it lies in the year, to mark it on the curves; otherwise `null`. */
+  today: string | null
+}
+
+/** Days between two points of the curves: weekly keeps the payload small and the lines calm. */
+const MINERALIZATION_SERIES_STEP = 7
+
+/**
+ * Crop groups that get a line of their own; the rest share one. Three is the most that stays
+ * distinguishable for colour-blind readers in the chart colours.
+ */
+const MINERALIZATION_CROPS_SHOWN = 3
+
+/**
+ * Groups the calculated fields by the crop group of their main crop and averages each group over
+ * its area: the curve of available N per week, and uptake and leaching to date.
+ */
+function summarizeMineralizationPerCrop(
+  outcomes: FieldMineralizationOk[],
+  year: number,
+): Pick<MineralizationBlockData, "dates" | "crops"> {
+  // The largest groups by area keep their own line; the rest go together
+  const areaByGroup = new Map<string, number>()
+  for (const outcome of outcomes) {
+    const group = outcome.mainCultivation.b_lu_croprotation ?? "other"
+    areaByGroup.set(group, (areaByGroup.get(group) ?? 0) + (outcome.b_area ?? 0))
+  }
+  const ranked = [...areaByGroup.entries()]
+    .filter(([group]) => group !== "other")
+    .sort((a, b) => b[1] - a[1])
+    .map(([group]) => group)
+  const shown = new Set(
+    ranked.length > MINERALIZATION_CROPS_SHOWN
+      ? ranked.slice(0, MINERALIZATION_CROPS_SHOWN - 1)
+      : ranked,
+  )
+  const groupOf = (outcome: FieldMineralizationOk) => {
+    const group = outcome.mainCultivation.b_lu_croprotation ?? "other"
+    return shown.has(group) ? group : "other"
+  }
+
+  // One date every week of the calculation, and its last day, the same for every group
+  const allDates = [
+    ...new Set(
+      outcomes.flatMap((outcome) =>
+        seriesInYear(outcome.result.series, year).map((point) => point.b_date_calculation),
+      ),
+    ),
+  ].sort()
+  const dates = allDates.filter(
+    (_, index) => index % MINERALIZATION_SERIES_STEP === 0 || index === allDates.length - 1,
+  )
+
+  const keys = [...shown, ...(outcomes.some((o) => !shown.has(groupOf(o))) ? ["other"] : [])]
+  const crops = keys.map((key) => {
+    const members = outcomes.filter((outcome) => groupOf(outcome) === key)
+    const byDate = members.map((outcome) => ({
+      area: outcome.b_area ?? 0,
+      values: new Map(
+        outcome.result.series.map((point) => [point.b_date_calculation, point.b_n_available]),
+      ),
+    }))
+    const mean = (pick: (outcome: FieldMineralizationOk) => number | null) =>
+      weightedMean(
+        members.flatMap((outcome) => {
+          const value = pick(outcome)
+          return value === null ? [] : [{ value, area: outcome.b_area ?? 0 }]
+        }),
+      )
+    return {
+      key,
+      fields: members.length,
+      available: dates.map((date) =>
+        weightedMean(
+          byDate.flatMap(({ area, values }) => {
+            const value = values.get(date)
+            return value === undefined ? [] : [{ value, area }]
+          }),
+        ),
+      ),
+      uptake: mean((outcome) => outcome.insights.kpis.uptakeToDate),
+      leaching: mean((outcome) => outcome.insights.kpis.leachingToDate),
+    }
+  })
+  return { dates, crops }
 }
 
 /** How many fields the mineralization calculation flags, as the summary on its page. */
@@ -585,13 +753,34 @@ export async function getMineralizationBlock(
       needingAttention: 0,
       waitingForHarvest: 0,
       failed: 0,
+      signals: [],
+      dates: [],
+      crops: [],
+      today: null,
     }
+    // A field counts once per kind of signal, however often that kind occurs on it
+    const fieldsPerKind = new Map<MineralizationSignalKind, number>()
+    const calculated: FieldMineralizationOk[] = []
     for (const outcome of outcomes) {
       if (outcome.status === "ok") {
+        calculated.push(outcome)
         data.calculated++
-        if (getMineralizationAttentionItems(outcome).length > 0) data.needingAttention++
+        const items = getMineralizationAttentionItems(outcome)
+        if (items.length > 0) data.needingAttention++
+        for (const kind of getSignalKinds(items)) {
+          fieldsPerKind.set(kind, (fieldsPerKind.get(kind) ?? 0) + 1)
+        }
       } else if (outcome.status === "missing_harvest") data.waitingForHarvest++
       else if (outcome.status === "error") data.failed++
+    }
+    data.signals = SIGNAL_KIND_ORDER.flatMap((kind) => {
+      const fields = fieldsPerKind.get(kind) ?? 0
+      return fields > 0 ? [{ kind, fields }] : []
+    })
+    if (calculated.length > 0) {
+      Object.assign(data, summarizeMineralizationPerCrop(calculated, year))
+      const today = toFdmDateString(context.today)
+      data.today = today.startsWith(`${year}-`) ? today : null
     }
     // Every calculation failed: a retry may help; a missing harvest is resolved by recording it
     if (data.failed > 0 && data.calculated === 0 && data.waitingForHarvest === 0) {
@@ -679,8 +868,8 @@ export function getDashboardBlock(block: DashboardBlock, args: BlockArgs) {
   switch (block) {
     case "norms":
       return getNormsBlock(args)
-    case "advice":
-      return getAdviceBlock(args)
+    case "fertilizers":
+      return getFertilizersBlock(args)
     case "balances":
       return getBalancesBlock(args)
     case "soil":

@@ -1,7 +1,8 @@
 import type { FeatureCollection, Geometry } from "geojson"
-import { MapIcon } from "lucide-react"
+import { ChevronDown, MapIcon } from "lucide-react"
 import { lazy, Suspense } from "react"
 import { getCultivationColor } from "~/components/custom/cultivation-colors"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible"
 import { useHydrated } from "~/hooks/use-hydrated"
 import { InlineLink } from "./inline-link"
 
@@ -24,7 +25,8 @@ export type FarmMapLegendCrop = {
 
 /**
  * "Bedrijfskaart": the fields of the farm on the aerial photo, coloured by the crop group of their
- * main cultivation, with a legend of the area per crop, largest first. Every field has the white
+ * main cultivation, with a legend of the area per crop, largest first; the smaller crops fold out
+ * under "Overige gewassen", closed at first. Every field has the white
  * dotted outline of the Atlas; a field without a main cultivation has no fill. A click on a field
  * opens it; the link under the legend opens the Atlas.
  */
@@ -73,30 +75,37 @@ export function FarmMap({
           </h2>
           <ul className="space-y-1.5 text-sm" aria-label="Legenda per gewas">
             {shown.map((crop) => (
-              <li key={`${crop.croprotation}:${crop.name}`} className="flex items-start gap-2">
-                <span
-                  aria-hidden="true"
-                  className="mt-1 size-3 shrink-0 rounded-sm"
-                  style={{ backgroundColor: getCultivationColor(crop.croprotation) }}
-                />
-                <span className="min-w-0 flex-1 wrap-break-word">{crop.name}</span>
-                <span className="text-muted-foreground tabular-nums">{formatArea(crop.area)}</span>
-              </li>
+              <LegendCrop key={`${crop.croprotation}:${crop.name}`} crop={crop} />
             ))}
             {rest.length > 0 && (
-              <li className="flex items-start gap-2">
-                <span
-                  aria-hidden="true"
-                  className="bg-muted-foreground/40 mt-1 size-3 shrink-0 rounded-sm"
-                />
-                {/* The names in sight, not in a hover title, so a touch screen shows them too */}
-                <span className="min-w-0 flex-1">
-                  <span className="block">{`Overige gewassen (${rest.length})`}</span>
-                  <span className="text-muted-foreground block text-xs wrap-break-word">
-                    {rest.map((crop) => crop.name).join(", ")}
-                  </span>
-                </span>
-                <span className="text-muted-foreground tabular-nums">{formatArea(restArea)}</span>
+              // The smaller crops fold out on a click (or tap), closed at first
+              <li>
+                <Collapsible>
+                  <CollapsibleTrigger className="hover:bg-muted focus-visible:ring-ring/50 group -mx-1 flex w-[calc(100%+0.5rem)] items-start gap-2 rounded-md px-1 text-left outline-none focus-visible:ring-[3px] pointer-coarse:py-2">
+                    <span
+                      aria-hidden="true"
+                      className="bg-muted-foreground/40 mt-1 size-3 shrink-0 rounded-sm"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span>Overige gewassen</span>{" "}
+                      <span className="text-muted-foreground tabular-nums">{`(${rest.length})`}</span>
+                    </span>
+                    <span className="text-muted-foreground tabular-nums">
+                      {formatArea(restArea)}
+                    </span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="text-muted-foreground mt-0.5 size-4 shrink-0 transition-transform group-data-panel-open:rotate-180 motion-reduce:transition-none"
+                    />
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <ul className="mt-1.5 space-y-1.5 pl-5">
+                      {rest.map((crop) => (
+                        <LegendCrop key={`${crop.croprotation}:${crop.name}`} crop={crop} />
+                      ))}
+                    </ul>
+                  </CollapsibleContent>
+                </Collapsible>
               </li>
             )}
             {areaWithoutMain > 0 && (
@@ -118,6 +127,21 @@ export function FarmMap({
         </div>
       </div>
     </section>
+  )
+}
+
+/** One crop in the legend: its colour on the map, its name and its area. */
+function LegendCrop({ crop }: { crop: FarmMapLegendCrop }) {
+  return (
+    <li className="flex items-start gap-2">
+      <span
+        aria-hidden="true"
+        className="mt-1 size-3 shrink-0 rounded-sm"
+        style={{ backgroundColor: getCultivationColor(crop.croprotation) }}
+      />
+      <span className="min-w-0 flex-1 wrap-break-word">{crop.name}</span>
+      <span className="text-muted-foreground tabular-nums">{formatArea(crop.area)}</span>
+    </li>
   )
 }
 

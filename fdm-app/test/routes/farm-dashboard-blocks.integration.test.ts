@@ -87,7 +87,7 @@ describe("loader", () => {
   it("marks the blocks that need the NMI API as unavailable without a key", async () => {
     signInAs(owner.user)
     nmiRequests.length = 0
-    for (const block of ["advice", "soil", "mineralization"]) {
+    for (const block of ["soil", "mineralization"]) {
       const { status, data } = await loadBlock(owner.ids.farm, String(owner.ids.year), block)
       expect(status, block).toBe(200)
       expect(data, block).toMatchObject({ status: "unavailable" })
@@ -98,7 +98,7 @@ describe("loader", () => {
   it("returns a result for the blocks that read the database", async () => {
     signInAs(owner.user)
     const calendar = String(owner.ids.year)
-    for (const block of ["norms", "balances", "reports"]) {
+    for (const block of ["norms", "fertilizers", "balances", "reports"]) {
       const { status, data } = await loadBlock(owner.ids.farm, calendar, block)
       expect(status, block).toBe(200)
       expect((data as { status: string }).status, block).not.toBe("error")

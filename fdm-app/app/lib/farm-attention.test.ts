@@ -3,6 +3,7 @@ import {
   type FarmAttentionInput,
   getAttentionItems,
   getNormStatus,
+  getWeidemelkStatus,
   hasPendingCalculations,
   splitVisibleAttentionItems,
 } from "./farm-attention"
@@ -33,7 +34,7 @@ function quietFarm(overrides: Partial<FarmAttentionInput> = {}): FarmAttentionIn
       fieldsNotCounted: 0,
     },
     nitrogenBalance: { balance: 50, target: 100, hasHarvests: true },
-    soilIndicators: { lowest: null, fieldsWithOpenMeasures: 0 },
+    soilIndicators: { improvable: [] },
     fertilizerPlan: { outdated: false },
     mineralization: null,
     ...overrides,
@@ -77,8 +78,9 @@ describe("getAttentionItems", () => {
       "harvest-missing",
     ])
     expect(items.filter((item) => item.level === "urgent")).toHaveLength(1)
-    expect(items[0].message).toContain("30 kg N te veel")
-    expect(items[0].message).toContain("1 perceel telt nog niet mee")
+    expect(items[0].title).toBe("Gebruiksruimte overschreden")
+    expect(items[0].detail).toContain("30 kg N te veel")
+    expect(items[0].detail).toContain("1 perceel telt nog niet mee")
   })
 
   it("shows an almost full norm and today's grazing in the current year only", () => {
@@ -93,23 +95,29 @@ describe("getAttentionItems", () => {
     expect(ids({ ...input, calendar: "2025" })).toEqual([])
   })
 
-  it("shows the soil indicator row only with an insufficient score and open measures", () => {
-    const lowest = { name: "Waterretentie", score: 32, fields: 3 }
+  it("names low soil scores that a recommended measure can improve, and nothing else", () => {
     const items = getAttentionItems(
-      quietFarm({ soilIndicators: { lowest, fieldsWithOpenMeasures: 2 } }),
+      quietFarm({
+        soilIndicators: {
+          improvable: [
+            { name: "Waterretentie", fields: 3 },
+            { name: "Stikstoflevering", fields: 2 },
+            { name: "Bodemverdichting", fields: 1 },
+            { name: "Zuurgraad", fields: 1 },
+          ],
+        },
+      }),
     )
     expect(items.map((item) => item.id)).toEqual(["soil-indicators"])
-    // Per field, with the scale, not as a verdict on the farm
-    expect(items[0].message).toContain(
-      "Op 3 percelen scoort Waterretentie onvoldoende (laagste: 32 van 100).",
+    // The low score leads, per field rather than as a verdict on the farm; the measures are
+    // offered as help, not as something left undone
+    expect(items[0].title).toBe("Waterretentie scoort onvoldoende op 3 percelen")
+    expect(items[0].detail).toBe(
+      "Ook stikstoflevering op 2 percelen, bodemverdichting op 1 perceel en 1 andere indicator. Aanbevolen maatregelen kunnen dit verbeteren.",
     )
-    // The measures are offered as help, not as something left undone
     expect(items[0]).toMatchObject({ level: "info", dismissible: true })
-    expect(items[0].message).toContain("met een lage score zijn maatregelen aanbevolen")
-    expect(ids(quietFarm({ soilIndicators: { lowest, fieldsWithOpenMeasures: 0 } }))).toEqual([])
-    expect(ids(quietFarm({ soilIndicators: { lowest: null, fieldsWithOpenMeasures: 3 } }))).toEqual(
-      [],
-    )
+    // A low score without a measure that improves it is no point
+    expect(ids(quietFarm({ soilIndicators: { improvable: [] } }))).toEqual([])
   })
 
   it("uses the same threshold for an insufficient score as the indicator tiers", () => {
@@ -172,8 +180,8 @@ describe("getAttentionItems", () => {
     expect(items[0]).toMatchObject({
       id: "calculation-failed",
       level: "attention",
-      message:
-        "De gebruiksruimte en de balansen konden niet worden berekend. Daardoor kunnen hier punten ontbreken.",
+      title: "De gebruiksruimte en de balansen konden niet worden berekend",
+      detail: "Daardoor kunnen hier punten ontbreken.",
       action: { label: "Opnieuw proberen", kind: "retry" },
       dismissible: false,
     })
@@ -225,7 +233,8 @@ describe("getAttentionItems", () => {
     }
     const items = getAttentionItems(quietFarm({ norms }))
     expect(items.map((item) => item.id)).toEqual(["norm-incomplete"])
-    expect(items[0].message).toContain("Voor 2 percelen kon de gebruiksruimte niet worden berekend")
+    expect(items[0].title).toBe("Gebruiksruimte niet volledig berekend")
+    expect(items[0].detail).toContain("Voor 2 percelen lukte het niet")
     const over = { ...norms, items: [{ ...norms.items[0], used: 250 }] }
     expect(ids(quietFarm({ norms: over }))).toEqual(["norm-exceeded"])
   })
@@ -234,13 +243,30 @@ describe("getAttentionItems", () => {
     const old = getAttentionItems(
       quietFarm({ soil: { fieldsWithoutAnalysis: 0, fieldsWithOldAnalysis: 2 } }),
     )
-    expect(old[0].message).toBe("2 percelen hebben een bodemanalyse ouder dan 4 jaar.")
+    expect(old[0].title).toBe("2 percelen met een bodemanalyse ouder dan 4 jaar")
+    expect(old[0].detail).toBeUndefined()
     const missing = getAttentionItems(
       quietFarm({ soil: { fieldsWithoutAnalysis: 1, fieldsWithOldAnalysis: 0 } }),
     )
-    expect(missing[0].message).toContain(
-      "Zonder gemeten bodemanalyse rekenen we met een schatting.",
+    expect(missing[0].title).toBe("1 perceel zonder gemeten bodemanalyse")
+    expect(missing[0].detail).toBe("Zonder gemeten bodemanalyse rekenen we met een schatting.")
+  })
+
+  it("names the most urgent mineralization signal and lists the others", () => {
+    const items = getAttentionItems(
+      quietFarm({
+        mineralization: {
+          fieldsNeedingAttention: 4,
+          signals: [
+            { label: "N-tekort verwacht", fields: 3 },
+            { label: "Hoge uitspoeling", fields: 1 },
+          ],
+        },
+      }),
     )
+    expect(items.map((item) => item.id)).toEqual(["mineralization"])
+    expect(items[0].title).toBe("N-tekort verwacht op 3 percelen")
+    expect(items[0].detail).toBe("Ook: hoge uitspoeling op 1 perceel.")
   })
 })
 
@@ -249,7 +275,7 @@ describe("splitVisibleAttentionItems", () => {
     ({
       id: "harvest-missing",
       level,
-      message: "",
+      title: "",
       action: { label: "", href: "" },
       dismissible: level === "info",
     }) as const
@@ -268,5 +294,30 @@ describe("splitVisibleAttentionItems", () => {
     )
     expect(visible).toHaveLength(6)
     expect(hidden).toHaveLength(0)
+  })
+})
+
+describe("getWeidemelkStatus", () => {
+  const status = (qualifyingDays: number, plannedDays: number, remainingSeasonDays: number) =>
+    getWeidemelkStatus({ qualifyingDays, plannedDays, remainingSeasonDays })
+
+  it("is reached at 120 days, whatever is left of the season", () => {
+    expect(status(120, 0, 0)).toBe("reached")
+    expect(status(130, 0, 50)).toBe("reached")
+  })
+
+  it("is on track when the planned days cover the missing days", () => {
+    expect(status(80, 40, 100)).toBe("on-track")
+  })
+
+  it("is at risk when the missing days fit in the season but are not planned", () => {
+    expect(status(80, 10, 100)).toBe("at-risk")
+    expect(status(80, 0, 40)).toBe("at-risk")
+  })
+
+  it("is out of reach when the missing days no longer fit in the season", () => {
+    expect(status(80, 40, 39)).toBe("out-of-reach")
+    // A past year has no season left
+    expect(status(100, 0, 0)).toBe("out-of-reach")
   })
 })

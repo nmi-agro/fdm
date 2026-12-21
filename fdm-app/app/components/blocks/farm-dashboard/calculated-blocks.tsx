@@ -1,33 +1,43 @@
 import type { ReactNode } from "react"
+import { PHOSPHATE_VERDICT_ORDER } from "@nmi-agro/fdm-calculator/browser"
 import { cn } from "cn"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
-import { CheckCircle2, CircleAlert, Plus, RotateCw } from "lucide-react"
+import { CheckCircle2, ChevronDown, CircleAlert, Plus, RotateCw } from "lucide-react"
 import { Link, NavLink } from "react-router"
 import type {
-  AdviceBlockData,
   BalancesBlockData,
+  FertilizersBlockData,
+  FertilizerTotalUnit,
   MineralizationBlockData,
   NormsBlockData,
   ReportsBlockData,
   SoilBlockData,
 } from "~/lib/farm-dashboard-blocks.server"
 import {
+  formatAreaHa,
+  PHOSPHATE_VERDICT_STYLE,
+  PHOSPHATE_VERDICT_TEXT,
+} from "~/components/blocks/balance/phosphate-format"
+import { PhosphateStatusIcon } from "~/components/blocks/balance/phosphate-soil"
+import {
   FieldDashboardSectionHeading,
   FieldDashboardTile,
 } from "~/components/blocks/field-dashboard/tile"
 import { ScoreBadge } from "~/components/blocks/indicators/score-badge"
 import { NormProgressBar } from "~/components/blocks/norms/progress-bar"
-import { AdviceProgressBar } from "~/components/blocks/nutrient-advice/progress-bar"
 import { Badge } from "~/components/ui/badge"
 import { buttonVariants } from "~/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible"
 import { Separator } from "~/components/ui/separator"
 import { Skeleton } from "~/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import { type FarmNormUsage, getNormStatus } from "~/lib/farm-attention"
-import { getScoreDotClass, getScoreTextClass, getScoreVerdict } from "~/lib/indicators"
+import { getScoreDotClass, getScoreVerdict } from "~/lib/indicators"
+import { SIGNAL_KIND_LABELS } from "~/lib/mineralization"
 import type { DashboardBlockState } from "./use-dashboard-block"
 import { inlineLinkClass } from "./inline-link"
+import { MineralizationCurve } from "./mineralization-curve"
 
 /**
  * A row of three tiles, sized to the width beside the sidebar (the page is a container): one
@@ -93,7 +103,7 @@ function readyData<T>(block: DashboardBlockHandle<T>): T | null {
 
 /**
  * The calculated blocks of the farm dashboard for one year, as tiles in the groups and shape of
- * the field dashboard: "Bemesting" (usage norms and nutrient advice), "Balansen" (nitrogen,
+ * the field dashboard: "Bemesting" (usage norms and the fertilizers used), "Balansen" (nitrogen,
  * organic matter, phosphate) and "Bodemindicatoren & maatregelen" (BLN, measures and, behind its
  * flag, mineralization).
  */
@@ -103,7 +113,7 @@ export function FarmCalculations({
   canWrite,
   hasApplications,
   norms,
-  advice,
+  fertilizers,
   balances,
   soil,
   mineralization,
@@ -114,7 +124,7 @@ export function FarmCalculations({
   /** Whether a fertilizer application is recorded in the year. */
   hasApplications: boolean
   norms: DashboardBlockHandle<NormsBlockData>
-  advice: DashboardBlockHandle<AdviceBlockData>
+  fertilizers: DashboardBlockHandle<FertilizersBlockData>
   balances: DashboardBlockHandle<BalancesBlockData>
   soil: DashboardBlockHandle<SoilBlockData>
   /** `null` when the mineralization feature is off. */
@@ -147,12 +157,12 @@ export function FarmCalculations({
           </BlockState>
         </FieldDashboardTile>
         <FieldDashboardTile
-          title="Bemestingsadvies"
-          detailHref={`${yearPath}/nutrient_advice`}
-          detailLabel="Bekijk bemestingsadvies"
+          title="Gebruikte meststoffen"
+          detailHref={`/farm/${b_id_farm}/fertilizers`}
+          detailLabel="Bekijk meststoffen"
         >
-          <BlockState block={advice} skeleton={<RowsSkeleton rows={3} bars />}>
-            {(data) => <AdviceContent data={data} />}
+          <BlockState block={fertilizers} skeleton={<RowsSkeleton rows={3} />}>
+            {(data) => <FertilizersContent data={data} />}
           </BlockState>
         </FieldDashboardTile>
       </div>
@@ -169,7 +179,7 @@ export function FarmCalculations({
           detailLabel="Bekijk maatregelen"
         >
           <BlockState block={soil} skeleton={<FigureSkeleton />}>
-            {(data) => <MeasuresContent data={data} />}
+            {(data) => <MeasuresContent data={data} yearPath={yearPath} canWrite={canWrite} />}
           </BlockState>
         </FieldDashboardTile>
         {mineralization && (
@@ -350,30 +360,111 @@ function NormUsage({ norm }: { norm: FarmNormUsage }) {
   )
 }
 
-// Nutrient advice
+// Fertilizers
 
-/** Applied against advised per nutrient, in the rows of the field dashboard's advice tile. */
-function AdviceContent({ data }: { data: AdviceBlockData }) {
+type FertilizerEntry = FertilizersBlockData["fertilizers"][number]
+
+/** The fertilizers shown before the rest fold away under "Overige meststoffen". */
+const FERTILIZERS_SHOWN = 5
+
+const formatAmount = (value: number) =>
+  value.toLocaleString("nl-NL", { maximumFractionDigits: value < 10 ? 1 : 0 })
+
+/** A total amount in its unit, in tonnes from 1000 kg. */
+function formatTotal(total: number, unit: FertilizerTotalUnit) {
+  if (unit === "kg" && total >= 1000) return `${formatAmount(total / 1000)} ton`
+  return `${formatAmount(total)} ${unit}`
+}
+
+/**
+ * The fertilizers applied in the year, each with its total and the N and P₂O₅ it supplied; a
+ * fertilizer folds out to its fields, their main crop and the amount per ha.
+ */
+function FertilizersContent({ data }: { data: FertilizersBlockData }) {
+  const shown = data.fertilizers.slice(0, FERTILIZERS_SHOWN)
+  const rest = data.fertilizers.slice(FERTILIZERS_SHOWN)
   return (
-    <div className="space-y-4">
-      {data.nutrients.map((nutrient) => (
-        <div key={nutrient.symbol} className="space-y-1.5">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-muted-foreground text-xs hyphens-auto uppercase">{nutrient.label}</p>
-            <p className="text-sm font-semibold tabular-nums">
-              {`${formatKg(nutrient.applied)} / ${formatKg(nutrient.advised)} ${nutrient.unit}`}
-            </p>
-          </div>
-          <AdviceProgressBar current={nutrient.applied} target={nutrient.advised} />
-        </div>
-      ))}
-      <p className="text-muted-foreground text-xs">
-        <span>{`Gemiddeld over ${plural(data.fieldsWithAdvice, "perceel", "percelen")} met een advies.`}</span>
-        {data.fieldsWithoutAdvice > 0 && (
-          <span>{` ${plural(data.fieldsWithoutAdvice, "perceel heeft", "percelen hebben")} nog geen advies.`}</span>
-        )}
-      </p>
+    <div className="space-y-2">
+      <ul className="divide-y">
+        {shown.map((fertilizer) => (
+          <FertilizerRow key={fertilizer.p_id} fertilizer={fertilizer} />
+        ))}
+      </ul>
+      {rest.length > 0 && (
+        <Collapsible>
+          <CollapsibleTrigger className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 group flex min-h-8 w-full cursor-pointer items-center gap-1.5 rounded-md text-sm outline-none focus-visible:ring-[3px]">
+            <span>Overige meststoffen</span>{" "}
+            <span className="tabular-nums">{`(${rest.length})`}</span>
+            <ChevronDown
+              className="ml-auto size-4 transition-transform group-data-panel-open:rotate-180"
+              aria-hidden="true"
+            />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <ul className="divide-y">
+              {rest.map((fertilizer) => (
+                <FertilizerRow key={fertilizer.p_id} fertilizer={fertilizer} />
+              ))}
+            </ul>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
     </div>
+  )
+}
+
+/** One fertilizer: its total and nutrients, folding out to the fields it was applied on. */
+function FertilizerRow({ fertilizer }: { fertilizer: FertilizerEntry }) {
+  // A nutrient the fertilizer does not contain is left out, not shown as 0 kg
+  const nutrients = [
+    Math.round(fertilizer.nitrogen ?? 0) > 0 ? `${formatKg(fertilizer.nitrogen ?? 0)} kg N` : null,
+    Math.round(fertilizer.phosphate ?? 0) > 0
+      ? `${formatKg(fertilizer.phosphate ?? 0)} kg P₂O₅`
+      : null,
+  ].filter((part): part is string => part !== null)
+  return (
+    <li>
+      <Collapsible>
+        <CollapsibleTrigger className="hover:bg-muted/50 focus-visible:ring-ring/50 group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start gap-2 rounded-md px-2 py-2 text-left outline-none focus-visible:ring-[3px]">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium wrap-break-word">{fertilizer.name}</span>
+            {nutrients.length > 0 && (
+              <span className="text-muted-foreground block text-xs tabular-nums">
+                {nutrients.join(" · ")}
+              </span>
+            )}
+          </span>
+          {fertilizer.total !== null && (
+            <span className="shrink-0 text-sm font-semibold tabular-nums">
+              {formatTotal(fertilizer.total, fertilizer.unit)}
+            </span>
+          )}
+          <ChevronDown
+            className="text-muted-foreground mt-0.5 size-4 shrink-0 transition-transform group-data-panel-open:rotate-180"
+            aria-hidden="true"
+          />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <ul className="space-y-1 pb-2 pl-2 text-sm">
+            {fertilizer.fields.map((field) => (
+              <li key={field.b_id} className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 wrap-break-word">
+                  <span>{field.name}</span>
+                  {field.crop && (
+                    <span className="text-muted-foreground">{` · ${field.crop}`}</span>
+                  )}
+                </span>
+                {field.perHa !== null && (
+                  <span className="text-muted-foreground shrink-0 tabular-nums">
+                    {`${formatAmount(field.perHa)} ${fertilizer.unit}/ha`}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </CollapsibleContent>
+      </Collapsible>
+    </li>
   )
 }
 
@@ -491,6 +582,11 @@ function BalanceTiles({
         title="Fosfaatbalans"
         detailHref={`${yearPath}/balance/phosphate`}
         detailLabel="Bekijk fosfaatbalans"
+        statusBadge={
+          data?.phosphate ? (
+            <PhosphateVerdictPill statusArea={data.phosphate.statusArea} />
+          ) : undefined
+        }
       >
         <BlockState block={balances} skeleton={<BalanceSkeleton boxes={2} />}>
           {({ phosphate }) =>
@@ -502,6 +598,7 @@ function BalanceTiles({
                   </p>
                   <p className="text-muted-foreground text-sm">Balans · kg P₂O₅/ha</p>
                 </div>
+                <PhosphateVerdictBar statusArea={phosphate.statusArea} />
                 <div className="grid grid-cols-2 gap-3">
                   <FigureBox label="Aanvoer">{`${formatKg(phosphate.supply)} kg P₂O₅/ha`}</FigureBox>
                   <FigureBox label="Afvoer">{`${formatKg(phosphate.removal)} kg P₂O₅/ha`}</FigureBox>
@@ -514,6 +611,68 @@ function BalanceTiles({
           }
         </BlockState>
       </FieldDashboardTile>
+    </div>
+  )
+}
+
+type PhosphateStatusArea = NonNullable<BalancesBlockData["phosphate"]>["statusArea"]
+
+/**
+ * The verdict of the phosphate balance in one pill, as the phosphate page judges the fields:
+ * "Bijsturen" when any field goes the wrong way, then "Aandacht", otherwise "Goede richting".
+ * Nothing when no field could be judged.
+ */
+function PhosphateVerdictPill({ statusArea }: { statusArea: PhosphateStatusArea }) {
+  const verdict = (["adjust", "attention", "good"] as const).find(
+    (candidate) => statusArea[candidate].count > 0,
+  )
+  if (!verdict) return null
+  const { Icon, pill } = PHOSPHATE_VERDICT_STYLE[verdict]
+  const count = statusArea[verdict].count
+  const text =
+    verdict === "good"
+      ? "Goede richting"
+      : `${PHOSPHATE_VERDICT_TEXT[verdict].label} op ${plural(count, "perceel", "percelen")}`
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium",
+        pill,
+      )}
+    >
+      <Icon className="size-3.5" aria-hidden="true" />
+      <span key={text}>{text}</span>
+    </span>
+  )
+}
+
+/** The area of the farm per verdict of the phosphate page, as a bar with a short legend. */
+function PhosphateVerdictBar({ statusArea }: { statusArea: PhosphateStatusArea }) {
+  const verdicts = PHOSPHATE_VERDICT_ORDER.filter((verdict) => statusArea[verdict].count > 0)
+  const total = verdicts.reduce((sum, verdict) => sum + statusArea[verdict].area, 0)
+  if (verdicts.length === 0 || total <= 0) return null
+  return (
+    <div className="space-y-2">
+      <div className="flex h-2 w-full gap-px overflow-hidden rounded-full" aria-hidden="true">
+        {verdicts.map((verdict) => (
+          <div
+            key={verdict}
+            className={PHOSPHATE_VERDICT_STYLE[verdict].bar}
+            style={{ width: `${(statusArea[verdict].area / total) * 100}%` }}
+          />
+        ))}
+      </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Fosfaattoestand">
+        {verdicts.map((verdict) => (
+          <li key={verdict} className="flex items-center gap-1.5">
+            <PhosphateStatusIcon verdict={verdict} className="size-3.5" decorative />
+            <span className="font-medium">{PHOSPHATE_VERDICT_TEXT[verdict].label}</span>
+            <span className="text-muted-foreground tabular-nums">
+              {formatAreaHa(statusArea[verdict].area)}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -629,82 +788,159 @@ function BlnContent({ data }: { data: SoilBlockData }) {
   )
 }
 
-function MeasuresContent({ data }: { data: SoilBlockData }) {
-  const open = data.fieldsWithOpenMeasures
+/**
+ * A short list of named counts, such as the recommended measures or the kinds of signal: the name
+ * left, the number of fields right.
+ */
+function CountList({
+  label,
+  rows,
+}: {
+  label: string
+  /** With `href`, the name links to it. */
+  rows: { name: string; fields: number; href?: string }[]
+}) {
   return (
-    <div className="space-y-4">
-      {open === null ? (
-        <p key="unavailable" className="text-muted-foreground text-sm">
-          De aanbevolen maatregelen konden niet worden geladen.
-        </p>
-      ) : (
-        <div key="count">
-          <p
-            className={cn(
-              "text-3xl font-semibold tabular-nums",
-              open === 0 && "text-muted-foreground",
+    <div className="space-y-1.5">
+      <p className="text-muted-foreground text-xs font-medium uppercase">{label}</p>
+      <ul className="space-y-1 text-sm">
+        {rows.map((row) => (
+          <li key={row.name} className="flex items-baseline justify-between gap-3">
+            {row.href ? (
+              // Underlined in a light line, so it reads as a link without shouting
+              <Link
+                to={row.href}
+                className="decoration-muted-foreground/40 hover:decoration-foreground focus-visible:ring-ring/50 min-w-0 rounded-sm font-medium wrap-break-word underline underline-offset-4 outline-none focus-visible:ring-[3px]"
+              >
+                {row.name}
+              </Link>
+            ) : (
+              <span className="min-w-0 wrap-break-word">{row.name}</span>
             )}
-          >
-            {open}
-          </p>
-          <p className="text-muted-foreground text-sm">
-            {`${open === 1 ? "perceel" : "percelen"} met een lage score en aanbevolen maatregelen`}
-          </p>
-        </div>
-      )}
-      <FigureBox label="Laagste score">
-        {data.lowest ? (
-          <span key="lowest" className="flex flex-wrap items-baseline gap-x-2">
-            <span>{data.lowest.name}</span>
-            <span className={getScoreTextClass(data.lowest.score)}>
-              {`${data.lowest.score}/100`}
+            <span className="text-muted-foreground shrink-0 tabular-nums">
+              {plural(row.fields, "perceel", "percelen")}
             </span>
-          </span>
-        ) : (
-          <span key="none">Geen indicator scoort onvoldoende</span>
-        )}
-      </FigureBox>
-      <p className="text-muted-foreground text-xs">
-        Maatregelen zijn een keuze: ze kunnen helpen om een lage score te verbeteren.
-      </p>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
 
-function MineralizationContent({ data }: { data: MineralizationBlockData }) {
+/**
+ * The measures of the farm: the active ones, the most chosen ones, and the most recommended ones.
+ * A recommended measure opens on the measures page for the fields it is recommended on, to add it
+ * there; users who may only read the farm go to the page itself.
+ */
+function MeasuresContent({
+  data,
+  yearPath,
+  canWrite,
+}: {
+  data: SoilBlockData
+  yearPath: string
+  canWrite: boolean
+}) {
+  const { measures } = data
+  if (!measures) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        De aanbevolen maatregelen konden niet worden geladen.
+      </p>
+    )
+  }
   return (
     <div className="space-y-4">
-      {data.calculated === 0 ? (
-        <p key="none" className="text-muted-foreground text-sm">
-          Nog geen perceel berekend.
+      <div>
+        <p
+          className={cn(
+            "text-3xl font-semibold tabular-nums",
+            measures.active === 0 && "text-muted-foreground",
+          )}
+        >
+          {measures.active}
         </p>
+        <p className="text-muted-foreground text-sm">
+          <span key={measures.active === 0 ? "none" : "some"}>
+            {measures.active === 0
+              ? "actieve maatregelen"
+              : `${measures.active === 1 ? "actieve maatregel" : "actieve maatregelen"} op ${plural(measures.activeFields, "perceel", "percelen")}`}
+          </span>
+        </p>
+      </div>
+      {measures.chosen.length > 0 && <CountList label="Meest gekozen" rows={measures.chosen} />}
+      {measures.recommended.length > 0 ? (
+        <CountList
+          key="recommended"
+          label="Meest aanbevolen"
+          rows={measures.recommended.map((measure) => ({
+            name: measure.name,
+            fields: measure.fields,
+            href: canWrite
+              ? `${yearPath}/measures?${new URLSearchParams({ openMeasure: measure.m_id, fields: measure.fieldIds.join(",") }).toString()}`
+              : `${yearPath}/measures`,
+          }))}
+        />
       ) : (
-        <div key="some">
-          <p
-            className={cn(
-              "text-3xl font-semibold tabular-nums",
-              data.needingAttention === 0 && "text-muted-foreground",
-            )}
-          >
-            {data.needingAttention}
-          </p>
-          <p className="text-muted-foreground text-sm">
-            {`van ${plural(data.calculated, "perceel", "percelen")} ${data.needingAttention === 1 ? "vraagt" : "vragen"} aandacht`}
-          </p>
-        </div>
+        <p key="none" className="text-muted-foreground text-sm">
+          Er zijn geen maatregelen aanbevolen.
+        </p>
       )}
-      {(data.waitingForHarvest > 0 || data.failed > 0) && (
-        <div className="grid grid-cols-2 gap-3">
-          {data.waitingForHarvest > 0 && (
-            <FigureBox label="Wacht op oogst">
-              {plural(data.waitingForHarvest, "perceel", "percelen")}
-            </FigureBox>
-          )}
-          {data.failed > 0 && (
-            <FigureBox label="Niet gelukt">{plural(data.failed, "perceel", "percelen")}</FigureBox>
-          )}
-        </div>
+    </div>
+  )
+}
+
+/**
+ * The mineralization of the farm per crop group: the available nitrogen over the year and a table
+ * with available N, uptake and leaching, then the signals and the fields that are not calculated
+ * yet. Per crop, because crops whose nitrogen runs differently would cancel out in one average.
+ */
+function MineralizationContent({ data }: { data: MineralizationBlockData }) {
+  // Fields that are not in the figures, so they are not read as the whole farm
+  const notCalculated = [
+    data.waitingForHarvest > 0
+      ? `${plural(data.waitingForHarvest, "perceel wacht", "percelen wachten")} op een oogst`
+      : null,
+    data.failed > 0 ? `${plural(data.failed, "perceel", "percelen")} niet gelukt` : null,
+  ].filter((part): part is string => part !== null)
+
+  if (data.calculated === 0) {
+    return (
+      <div className="space-y-1 text-sm">
+        <p className="text-muted-foreground">Nog geen perceel berekend.</p>
+        {notCalculated.length > 0 && (
+          <p className="text-muted-foreground">{`${notCalculated.join(" · ")}.`}</p>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-muted-foreground text-sm">Beschikbare stikstof · kg N/ha</p>
+        <StatusPill good={data.needingAttention === 0}>
+          <span key={data.needingAttention === 0 ? "none" : "some"}>
+            {data.needingAttention === 0
+              ? "Geen aandachtspunten"
+              : `Aandacht op ${plural(data.needingAttention, "perceel", "percelen")}`}
+          </span>
+        </StatusPill>
+      </div>
+      <MineralizationCurve dates={data.dates} crops={data.crops} today={data.today} />
+      {data.signals.length > 0 && (
+        <CountList
+          label="Aandachtspunten"
+          rows={data.signals.map((signal) => ({
+            name: SIGNAL_KIND_LABELS[signal.kind],
+            fields: signal.fields,
+          }))}
+        />
       )}
+      <p className="text-muted-foreground text-xs">
+        <span>{`Per gewas gemiddeld over ${plural(data.calculated, "berekend perceel", "berekende percelen")}.`}</span>
+        {notCalculated.length > 0 && <span>{` ${notCalculated.join(" · ")}.`}</span>}
+      </p>
     </div>
   )
 }

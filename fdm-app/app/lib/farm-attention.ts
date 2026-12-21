@@ -2,7 +2,7 @@
  * The rules behind "Dit vraagt aandacht" on the farm dashboard.
  *
  * Each rule looks at facts of the farm in the selected year and, when its cause is present,
- * returns one row: a level, one sentence of explanation and one action. Some facts come from the
+ * returns one row: a level, a short headline with an optional detail, and one action. Some facts come from the
  * database and are known when the page renders; others come from calculations that load after
  * render. A calculated fact is `undefined` while it loads and `null` when it is not available
  * (no NMI connection, an error, or not applicable), so the rules can be evaluated again as the
@@ -38,8 +38,10 @@ export type AttentionRuleId = (typeof ATTENTION_RULES)[number]
 export interface AttentionItem {
   id: AttentionRuleId
   level: AttentionLevel
-  /** One sentence that says what is the matter. */
-  message: string
+  /** A short headline that says what is the matter, with its key figure. */
+  title: string
+  /** At most one sentence with the figures or the consequence, shown below the title. */
+  detail?: string
   /**
    * The single action of the row: a link; `review-suggestions` to open the review of the
    * cultivation suggestions on the dashboard itself; `retry` to run the failed calculations
@@ -64,8 +66,36 @@ export const SOIL_ANALYSIS_MAX_AGE_YEARS = 4
  * row only appears for these.
  */
 export const SOIL_INDICATOR_INSUFFICIENT_SCORE = 40
+
+/** How many other low indicators the soil row names before it only counts the rest. */
+const SOIL_INDICATORS_NAMED = 2
 /** The days with at least 6 hours of grazing needed for Weidemelk. */
 export const WEIDEMELK_TARGET_DAYS = 120
+
+/**
+ * Where a farm stands with Weidemelk: `reached`; `on-track` when the grazed and planned days
+ * together reach the target; `at-risk` when the missing days still fit in the rest of the season
+ * but are not planned; `out-of-reach` when they no longer fit.
+ */
+export type WeidemelkStatus = "reached" | "on-track" | "at-risk" | "out-of-reach"
+
+/**
+ * The Weidemelk status of a year, from the days with at least 6 hours of grazing.
+ *
+ * @param progress - Grazed and planned qualifying days, and the grazing season days left (0 for a
+ *   past year).
+ * @returns The status; see {@link WeidemelkStatus}.
+ */
+export function getWeidemelkStatus(progress: {
+  qualifyingDays: number
+  plannedDays: number
+  remainingSeasonDays: number
+}): WeidemelkStatus {
+  const needed = WEIDEMELK_TARGET_DAYS - progress.qualifyingDays
+  if (needed <= 0) return "reached"
+  if (needed > progress.remainingSeasonDays) return "out-of-reach"
+  return progress.plannedDays >= needed ? "on-track" : "at-risk"
+}
 
 /** At most this many rows show before "Toon nog n punten"; urgent rows always show. */
 export const ATTENTION_VISIBLE_ROWS = 5
@@ -141,21 +171,30 @@ export interface FarmAttentionInput {
   nitrogenBalance: Calculated<{ balance: number; target: number; hasHarvests: boolean }>
   soilIndicators: Calculated<{
     /**
-     * The indicator with the lowest score below the threshold, and on how many fields it is
-     * below the threshold.
+     * The indicators that score below the threshold on fields where a recommended measure can
+     * improve them, with the number of such fields, most fields first.
      */
-    lowest: { name: string; score: number; fields: number } | null
-    /** Fields with an insufficient indicator and a recommended measure they don't apply yet. */
-    fieldsWithOpenMeasures: number
+    improvable: { name: string; fields: number }[]
   }>
   fertilizerPlan: Calculated<{ outdated: boolean }>
-  /** `null` also for users without the mineralization feature. */
-  mineralization: Calculated<{ fieldsNeedingAttention: number }>
+  /**
+   * The kinds of signal of the mineralization calculation with their number of fields, most
+   * urgent first. `null` also for users without the mineralization feature.
+   */
+  mineralization: Calculated<{
+    fieldsNeedingAttention: number
+    signals: { label: string; fields: number }[]
+  }>
 }
 
 const LEVEL_ORDER: Record<AttentionLevel, number> = { urgent: 0, attention: 1, info: 2 }
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
+const fieldCount = (n: number) => `${n} ${plural(n, "perceel", "percelen")}`
+/** A label inside a sentence: lower case, except an abbreviation such as "N-tekort". */
+const inSentence = (label: string) =>
+  /^[A-Z]-/.test(label) ? label : `${label.charAt(0).toLowerCase()}${label.slice(1)}`
+const capitalize = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 const formatNumber = (n: number) => Math.round(n).toLocaleString("nl-NL")
 const listFormat = new Intl.ListFormat("nl", { type: "conjunction" })
 
@@ -188,7 +227,7 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
   const exceeded = norms?.items.filter((norm) => getNormStatus(norm) === "exceeded") ?? []
   if (norms && exceeded.length > 0) {
     const parts = exceeded.map(
-      (norm) => `${norm.label} (${formatNumber(norm.used - norm.limit)} ${norm.unit} te veel)`,
+      (norm) => `${norm.label} ${formatNumber(norm.used - norm.limit)} ${norm.unit} te veel`,
     )
     const notCounted =
       norms.fieldsNotCounted > 0
@@ -197,7 +236,8 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
     items.push({
       id: "norm-exceeded",
       level: "urgent",
-      message: `De gebruiksruimte voor ${listFormat.format(parts)} is overschreden.${notCounted}`,
+      title: "Gebruiksruimte overschreden",
+      detail: `${capitalize(listFormat.format(parts))}.${notCounted}`,
       action: { label: "Bekijk gebruiksruimte", href: `${yearPath}/norms` },
       dismissible: false,
     })
@@ -210,7 +250,8 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
     items.push({
       id: "calculation-failed",
       level: "attention",
-      message: `${names.charAt(0).toUpperCase()}${names.slice(1)} ${failed.length === 1 ? "kon" : "konden"} niet worden berekend. Daardoor kunnen hier punten ontbreken.`,
+      title: `${capitalize(names)} ${failed.length === 1 ? "kon" : "konden"} niet worden berekend`,
+      detail: "Daardoor kunnen hier punten ontbreken.",
       action: { label: "Opnieuw proberen", kind: "retry" },
       dismissible: false,
     })
@@ -223,7 +264,8 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
     items.push({
       id: "missing-main-cultivation",
       level: "attention",
-      message: `${missing} ${plural(missing, "perceel heeft", "percelen hebben")} nog geen hoofdteelt in ${calendar}. Zonder hoofdteelt tellen ze niet mee voor de gebruiksruimte en het advies.`,
+      title: `${fieldCount(missing)} zonder hoofdteelt in ${calendar}`,
+      detail: `Zonder hoofdteelt ${plural(missing, "telt het", "tellen ze")} niet mee voor de gebruiksruimte en het advies.`,
       action: !canWrite
         ? { label: "Bekijk bouwplan", href: `${yearPath}/rotation` }
         : suggestions === undefined
@@ -240,12 +282,13 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
   const almostFull = norms?.items.filter((norm) => getNormStatus(norm) === "almost-full") ?? []
   if (isCurrentYear && almostFull.length > 0) {
     const parts = almostFull.map(
-      (norm) => `${norm.label} (${Math.floor((norm.used / norm.limit) * 100)}%)`,
+      (norm) => `${norm.label} ${Math.floor((norm.used / norm.limit) * 100)}% gebruikt`,
     )
     items.push({
       id: "norm-almost-full",
       level: "attention",
-      message: `De gebruiksruimte voor ${listFormat.format(parts)} is bijna vol.`,
+      title: "Gebruiksruimte bijna vol",
+      detail: `${capitalize(listFormat.format(parts))}.`,
       action: { label: "Bekijk gebruiksruimte", href: `${yearPath}/norms` },
       dismissible: false,
     })
@@ -258,7 +301,8 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
     items.push({
       id: "norm-incomplete",
       level: "attention",
-      message: `Voor ${n} ${plural(n, "perceel", "percelen")} kon de gebruiksruimte niet worden berekend. Of de gebruiksruimte is overschreden, is daardoor niet zeker.`,
+      title: "Gebruiksruimte niet volledig berekend",
+      detail: `Voor ${fieldCount(n)} lukte het niet, dus of de gebruiksruimte is overschreden, is niet zeker.`,
       action: { label: "Bekijk gebruiksruimte", href: `${yearPath}/norms` },
       dismissible: false,
     })
@@ -270,7 +314,8 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
     items.push({
       id: "nitrogen-surplus",
       level: "attention",
-      message: `Het stikstofoverschot is ${formatNumber(balance.balance)} kg N/ha, ${formatNumber(balance.balance - balance.target)} kg N/ha boven de streefwaarde van ${formatNumber(balance.target)} kg N/ha.`,
+      title: `Stikstofoverschot ${formatNumber(balance.balance - balance.target)} kg N/ha boven de streefwaarde`,
+      detail: `Overschot ${formatNumber(balance.balance)} kg N/ha, streefwaarde ${formatNumber(balance.target)} kg N/ha.`,
       action: { label: "Bekijk stikstofbalans", href: `${yearPath}/balance/nitrogen` },
       dismissible: false,
     })
@@ -282,44 +327,56 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
     items.push({
       id: "data-request",
       level: "attention",
-      message:
+      title:
         requests === 1
-          ? "Een organisatie vraagt een rapport van dit bedrijf op."
-          : `${requests} uitvragen van organisaties wachten op een rapport van dit bedrijf.`,
+          ? "Een organisatie vraagt een rapport op"
+          : `${requests} uitvragen wachten op een rapport`,
       action: { label: "Bekijk uitvraag", href: `${farmPath}/reports` },
       dismissible: false,
     })
   }
 
-  // 6. Soil indicators insufficient, with measures that can help; one row for all indicators.
-  // Measures are a choice, not an obligation, so this is a pointer (info), not a shortfall.
-  const indicators = input.soilIndicators
-  if (indicators?.lowest && indicators.fieldsWithOpenMeasures > 0) {
-    const { lowest } = indicators
+  // 6. Low soil scores that a recommended measure can improve; one row for all indicators. A low
+  // score without such a measure, or a recommendation on its own, is no point here. Measures are
+  // a choice, not an obligation, so this is a pointer (info), not a shortfall.
+  const [worst, ...otherIndicators] = input.soilIndicators?.improvable ?? []
+  if (worst) {
+    const named = otherIndicators.slice(0, SOIL_INDICATORS_NAMED)
+    const unnamed = otherIndicators.length - named.length
+    const also = [
+      ...named.map(
+        (indicator) => `${inSentence(indicator.name)} op ${fieldCount(indicator.fields)}`,
+      ),
+      ...(unnamed > 0
+        ? [`${unnamed} ${plural(unnamed, "andere indicator", "andere indicatoren")}`]
+        : []),
+    ]
     items.push({
       id: "soil-indicators",
       level: "info",
-      message: `Op ${lowest.fields} ${plural(lowest.fields, "perceel", "percelen")} scoort ${lowest.name} onvoldoende (laagste: ${Math.round(lowest.score)} van 100). Voor ${indicators.fieldsWithOpenMeasures} ${plural(indicators.fieldsWithOpenMeasures, "perceel", "percelen")} met een lage score zijn maatregelen aanbevolen die de bodem kunnen verbeteren.`,
-      action: { label: "Bekijk aanbevolen maatregelen", href: `${yearPath}/measures` },
+      title: `${worst.name} scoort onvoldoende op ${fieldCount(worst.fields)}`,
+      detail: `${also.length > 0 ? `Ook ${listFormat.format(also)}. ` : ""}Aanbevolen maatregelen kunnen dit verbeteren.`,
+      action: { label: "Bekijk maatregelen", href: `${yearPath}/measures` },
       dismissible: true,
     })
   }
 
   // 7. Weidemelk target out of reach: the missing days no longer fit in the rest of the season
   const weidemelk = input.weidemelk
-  if (weidemelk && weidemelk.qualifyingDays < WEIDEMELK_TARGET_DAYS) {
+  if (weidemelk && getWeidemelkStatus(weidemelk) === "out-of-reach") {
     const needed = WEIDEMELK_TARGET_DAYS - weidemelk.qualifyingDays
-    if (needed > weidemelk.remainingSeasonDays) {
-      items.push({
-        id: "weidemelk",
-        level: "attention",
-        message: isCurrentYear
-          ? `Weidemelk is dit jaar niet meer haalbaar: er zijn nog ${needed} weidedagen nodig en het seizoen heeft nog ${weidemelk.remainingSeasonDays} dagen.`
-          : `Weidemelk is in ${calendar} niet gehaald: ${weidemelk.qualifyingDays} van de ${WEIDEMELK_TARGET_DAYS} weidedagen.`,
-        action: { label: "Bekijk weidegang", href: `${yearPath}/livestock/grazing/insights` },
-        dismissible: false,
-      })
-    }
+    items.push({
+      id: "weidemelk",
+      level: "attention",
+      title: isCurrentYear
+        ? "Weidemelk niet meer haalbaar"
+        : `Weidemelk niet gehaald in ${calendar}`,
+      detail: isCurrentYear
+        ? `Nog ${needed} weidedagen nodig, het seizoen heeft nog ${weidemelk.remainingSeasonDays} dagen.`
+        : `${weidemelk.qualifyingDays} van de ${WEIDEMELK_TARGET_DAYS} weidedagen.`,
+      action: { label: "Bekijk weidegang", href: `${yearPath}/livestock/grazing/insights` },
+      dismissible: false,
+    })
   }
 
   // 8. Harvest missing
@@ -328,10 +385,11 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
     items.push({
       id: "harvest-missing",
       level: "info",
-      message:
+      title:
         harvests.count === 1 && harvests.cropName
-          ? `${harvests.cropName} heeft nog geen oogst, terwijl de gebruikelijke oogstperiode voorbij is.`
-          : `${harvests.count} gewassen hebben nog geen oogst, terwijl de gebruikelijke oogstperiode voorbij is.`,
+          ? `${harvests.cropName} zonder oogst`
+          : `${harvests.count} ${plural(harvests.count, "gewas", "gewassen")} zonder oogst`,
+      detail: "De gebruikelijke oogstperiode is voorbij.",
       action: canWrite
         ? { label: "Oogst toevoegen", href: `${yearPath}/rotation` }
         : { label: "Bekijk bouwplan", href: `${yearPath}/rotation` },
@@ -344,17 +402,21 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
   if (fieldsWithoutAnalysis + fieldsWithOldAnalysis > 0) {
     const parts = [
       fieldsWithoutAnalysis > 0
-        ? `${fieldsWithoutAnalysis} ${plural(fieldsWithoutAnalysis, "perceel heeft", "percelen hebben")} geen gemeten bodemanalyse`
+        ? `${fieldCount(fieldsWithoutAnalysis)} zonder gemeten bodemanalyse`
         : null,
       fieldsWithOldAnalysis > 0
-        ? `${fieldsWithOldAnalysis} ${plural(fieldsWithOldAnalysis, "perceel heeft", "percelen hebben")} een bodemanalyse ouder dan ${SOIL_ANALYSIS_MAX_AGE_YEARS} jaar`
+        ? `${fieldCount(fieldsWithOldAnalysis)} met een bodemanalyse ouder dan ${SOIL_ANALYSIS_MAX_AGE_YEARS} jaar`
         : null,
     ].filter((part): part is string => part !== null)
     items.push({
       id: "soil-estimated",
       level: "info",
+      title: listFormat.format(parts),
       // Only a field without a measured analysis gets an estimate; an old one is still used
-      message: `${listFormat.format(parts)}.${fieldsWithoutAnalysis > 0 ? ` Zonder gemeten bodemanalyse rekenen we met een schatting.` : ""}`,
+      detail:
+        fieldsWithoutAnalysis > 0
+          ? "Zonder gemeten bodemanalyse rekenen we met een schatting."
+          : undefined,
       action: canWrite
         ? { label: "Upload bodemanalyses", href: `${farmPath}/soil-analysis/bulk` }
         : { label: "Bekijk percelen", href: `${yearPath}/field` },
@@ -367,7 +429,8 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
     items.push({
       id: "fertilizer-plan-outdated",
       level: "info",
-      message: "Bemestingen of gewassen zijn gewijzigd na het laatste bemestingsplan van dit jaar.",
+      title: "Bemestingsplan verouderd",
+      detail: "Bemestingen of gewassen zijn gewijzigd na het laatste plan van dit jaar.",
       action: canWrite
         ? { label: "Maak nieuw bemestingsplan", href: `${farmPath}/reports` }
         : { label: "Bekijk rapporten", href: `${farmPath}/reports` },
@@ -380,7 +443,7 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
     items.push({
       id: "grazing-today",
       level: "info",
-      message: "De beweiding van vandaag is nog niet vastgelegd.",
+      title: "Beweiding van vandaag nog niet vastgelegd",
       action: canWrite
         ? { label: "Beweiding vandaag", href: `${yearPath}/atlas/grazing` }
         : { label: "Bekijk beweidingskalender", href: `${yearPath}/livestock/grazing` },
@@ -391,11 +454,19 @@ export function getAttentionItems(input: FarmAttentionInput): AttentionItem[] {
   // 12. Mineralization flags fields
   const mineralization = input.mineralization
   if (mineralization && mineralization.fieldsNeedingAttention > 0) {
+    // The most urgent kind of signal is the headline; the other kinds follow in the detail
+    const [first, ...others] = mineralization.signals
     const n = mineralization.fieldsNeedingAttention
     items.push({
       id: "mineralization",
       level: "info",
-      message: `De mineralisatieberekening vraagt aandacht voor ${n} ${plural(n, "perceel", "percelen")}.`,
+      title: first
+        ? `${first.label} op ${fieldCount(first.fields)}`
+        : `Mineralisatie vraagt aandacht op ${fieldCount(n)}`,
+      detail:
+        others.length > 0
+          ? `Ook: ${listFormat.format(others.map((signal) => `${inSentence(signal.label)} op ${fieldCount(signal.fields)}`))}.`
+          : undefined,
       action: { label: "Bekijk mineralisatie", href: `${yearPath}/mineralization` },
       dismissible: true,
     })
