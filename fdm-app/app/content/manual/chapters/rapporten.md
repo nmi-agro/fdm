@@ -1,11 +1,12 @@
 ---
 title: Rapporten
-description: Maak een rapport van je bedrijf per teeltjaar, zoals het bemestingsplan, als PDF en JSON, en dien het in bij een uitvraag zonder toegang te geven.
+description: Maak het bemestingsplan of BedrijfsBodemWaterPlan per teeltjaar als PDF en JSON, en dien het in bij een uitvraag zonder toegang te geven.
 section: Resultaten
 order: 5
-updated: 2026-12-08
+updated: 2026-12-21
 aliases:
   - bemestingsplan
+  - bbwp
 inApp:
   - Rapporten
 routes:
@@ -26,6 +27,9 @@ keywords:
   - PDF
   - JSON
   - mestplan
+  - BedrijfsBodemWaterPlan
+  - BBWP
+  - bodemscore
   - rapport indienen
   - intrekken
   - uitvraag
@@ -33,9 +37,10 @@ keywords:
 related:
   - gebruiksruimte
   - bemestingsadvies
+  - bodemkwaliteit
 ---
 
-Een rapport legt je bedrijf vast voor één teeltjaar: zo was het op de dag dat je het maakte. Je bewaart het als PDF, bijvoorbeeld om mee te geven aan een teler of controleur, en als JSON voor andere software. Vraagt een organisatie om een rapport, dan dien je het in bij haar uitvraag, zonder dat ze je bedrijf kan zien. Voor nu is er één soort rapport: het bemestingsplan. Heb je nog geen bemestingen ingevoerd? Laat dan [Gerrit](/manual/gerrit) een plan voorstellen.
+Een rapport legt je bedrijf vast voor één teeltjaar: zo was het op de dag dat je het maakte. Je bewaart het als PDF, bijvoorbeeld om mee te geven aan een teler of controleur, en als JSON voor andere software. Vraagt een organisatie om een rapport, dan dien je het in bij haar uitvraag, zonder dat ze je bedrijf kan zien. Er zijn twee soorten rapporten: het bemestingsplan en het BedrijfsBodemWaterPlan (BBWP). Heb je nog geen bemestingen ingevoerd? Laat dan [Gerrit](/manual/gerrit) een plan voorstellen.
 
 |                     | Toegang                                  | Rapporten                                 |
 | ------------------- | ---------------------------------------- | ----------------------------------------- |
@@ -61,6 +66,19 @@ Rollen beheer je bij [Toegang](/manual/samenwerken#toegang); rapporten dien je i
 - een lijst met bufferstroken.
 
 De JSON bevat dezelfde cijfers, per perceel herkenbaar aan zijn ID, zonder de vorm van de percelen. Bemestingsplannen die je maakte voordat er rapporten waren, hebben alleen een PDF.
+
+## Wat staat in het BedrijfsBodemWaterPlan? {#bbwp}
+
+Het BedrijfsBodemWaterPlan laat zien hoe je bodem bijdraagt aan schoon en voldoende water, met de negen BBWP-indicatoren van de [bodemkwaliteit](/manual/bodemkwaliteit). Elke indicator heeft een score van 0 tot 100, zonder en met de maatregelen die je dat jaar neemt; onder 40 vraagt hij aandacht, vanaf 70 is hij op orde. Het rapport bevat:
+
+- een samenvatting met de bedrijfsgegevens, de BBWP-score en de negen indicatoren van het bedrijf, de maatregelen van het jaar en de percelen die aandacht vragen;
+- een overzicht van alle percelen met hun scores;
+- per perceel een pagina met de scores, de bodemgegevens (gemeten of geschat) en de maatregelen;
+- de percelen zonder score, met de reden.
+
+De scores van het bedrijf zijn het gemiddelde van de percelen, gewogen naar oppervlakte. Waar een bodemanalyse ontbreekt, gebruikt de score geschatte bodemwaarden. De JSON bevat dezelfde scores, zonder de vorm van de percelen.
+
+Zijn de bodemscores tijdelijk niet beschikbaar, dan zie je een melding en wordt er geen rapport gemaakt. Probeer het dan later opnieuw.
 
 ## Actueel houden {#actueel-houden}
 
@@ -127,6 +145,6 @@ Met **Beëindigen** sluit je een open uitvraag, na een bevestiging. Bedrijven ku
 
 Met **Verwijderen** haal je een uitvraag weg, met de deelnames van de bedrijven. Je organisatie kan de ingediende rapporten daarna niet meer openen; bij **Rapporten** blijven ze staan als "Uitvraag verwijderd", zonder inhoud. De bedrijven houden hun rapporten en hun eigenaren krijgen een e-mail. Dit kun je niet ongedaan maken.
 
-Het bemestingsplan is gebaseerd op de gegevens die je zelf hebt ingevoerd en de regels op het moment van maken. De eindverantwoordelijkheid ligt bij de teler.
+Het bemestingsplan is gebaseerd op de gegevens die je zelf hebt ingevoerd en de regels op het moment van maken. De eindverantwoordelijkheid ligt bij de teler. De scores in het BedrijfsBodemWaterPlan zijn een indicatie; een recente bodemanalyse en een [BodemConditieScore](/manual/bodemconditiescore) maken ze betrouwbaarder.
 
 > De gebruiksnormen in {{appName}} zijn indicatief en alleen bedoeld ter informatie. Raadpleeg voor de definitieve normen en je verantwoording altijd de officiële publicaties van RVO en je adviseur.

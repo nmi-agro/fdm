@@ -13,3 +13,11 @@ Reports for the Farm Data Model (FDM): snapshots of a farm for one year, stored 
 ## Fertilizer plan (bemestingsplan)
 
 The first report type, `fertilizer_plan`: usage norms and their filling, nutrient advice, planned doses and the organic matter balance, per field and for the farm. `collectFertilizerPlanInput()`, `computeFertilizerPlanData()` and `renderFertilizerPlanPdf()` are its separate steps; `fertilizerPlanReportSchema` is the schema of its content.
+
+## BedrijfsBodemWaterPlan (BBWP)
+
+The report type `bbwp`: the nine BBWP indicator scores of the Open Bodem Index with and without the measures of the year, and the BBWP score, per field and area-weighted for the farm; the measures; the fields with an indicator below 40; and the fields without a score. `collectBbwpInput()`, `computeBbwpData()` and `renderBbwpPdf()` are its separate steps; `bbwpReportSchema` is the schema of its content. The scores come from the NMI API through `@nmi-agro/fdm-calculator`, so generating it needs an NMI API key; when the scores are unavailable it throws `IndicatorsUnavailableError` and stores nothing.
+
+## Branding
+
+`ReportBranding` holds the name, logos and cover image shown in the PDFs. `coverImages` and `coverImageCredits` give a report type its own cover and photo credit; `getBrandingForReportType()` picks them, falling back to `coverImage`.

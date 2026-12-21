@@ -52,6 +52,42 @@ const exclusionLabels: Record<
   no_main_cultivation: "Geen hoofdteelt",
 }
 
+/**
+ * Short names of the indicators, for the narrow overview columns and the attention list: the
+ * full name without "Weerstand tegen".
+ */
+const shortLabels: Record<BbwpIndicatorId, string> = {
+  GW_GWR: "Grondwateraanvulling",
+  GW_NLEA: "Stikstofuitspoeling",
+  GW_WHC: "Waterberging",
+  P_DS: "Droogte",
+  P_WS: "Wateroverlast",
+  NUT_N: "Stikstofbenutting",
+  NUT_P: "Fosfaatbenutting",
+  SW_NLEA: "Stikstofafspoeling",
+  SW_PLEA: "Fosfaatafspoeling",
+}
+
+/** Where the short names may break over two lines, at Dutch compound boundaries. */
+const wordParts: Record<string, string[]> = {
+  Grondwateraanvulling: ["Grond", "water", "aanvulling"],
+  Stikstofuitspoeling: ["Stikstof", "uitspoeling"],
+  Waterberging: ["Water", "berging"],
+  Wateroverlast: ["Water", "overlast"],
+  Stikstofbenutting: ["Stikstof", "benutting"],
+  Fosfaatbenutting: ["Fosfaat", "benutting"],
+  Stikstofafspoeling: ["Stikstof", "afspoeling"],
+  Fosfaatafspoeling: ["Fosfaat", "afspoeling"],
+}
+
+/** Breaks a word only at the boundaries in `wordParts`, never inside a part. */
+const hyphenateDutch = (word: string) => wordParts[word] ?? [word]
+
+/** A number with a decimal comma, for example "18,5". */
+function formatNumber(value: number, digits: number): string {
+  return value.toFixed(digits).replace(".", ",")
+}
+
 /** A score (0–1) on the 0–100 scale, or "-" when there is none. */
 function display(score: number | undefined): string {
   return score === undefined ? "-" : String(scoreToDisplay(score))
@@ -65,6 +101,15 @@ function tierColor(score: number | undefined): string {
 function tierBackground(score: number | undefined): string {
   return score === undefined ? "#f1f5f9" : tierBackgrounds[getScoreTier(scoreToDisplay(score))]
 }
+
+/** Whether a score (0–1) is in the red tier: it is underlined too, so it shows without colour. */
+function isRedTier(score: number | undefined): boolean {
+  return score !== undefined && getScoreTier(scoreToDisplay(score)) === "red"
+}
+
+/** Explains the tiers in words, for readers who don't see the colours. */
+const TIER_LEGEND =
+  "Onder 40 (rood, onderstreept) vraagt aandacht; 40 tot 70 (geel) is matig; vanaf 70 (groen) is op orde."
 
 function byIndicator(indicators: IndicatorScore[]): Map<BbwpIndicatorId, IndicatorScore> {
   return new Map(indicators.map((indicator) => [indicator.indicator_id, indicator]))
@@ -90,6 +135,7 @@ const ScoreBadge = ({ score, size = 9 }: { score: number | undefined; size?: num
       fontWeight: "bold",
       color: tierColor(score),
       backgroundColor: tierBackground(score),
+      textDecoration: isRedTier(score) ? "underline" : "none",
       paddingHorizontal: 4,
       borderRadius: 3,
       textAlign: "center",
@@ -108,7 +154,7 @@ const BigScore = ({ score, size }: { score: number | undefined; size: number }) 
       </Text>
     </View>
     <View style={{ marginTop: 4 }}>
-      <Text style={{ fontSize: 7, color: "#64748b", textAlign: "center" }}>
+      <Text style={{ fontSize: 8, color: "#64748b", textAlign: "center" }}>
         met maatregelen, van 100
       </Text>
     </View>
@@ -120,8 +166,15 @@ const IndexToScore = ({ indicator }: { indicator: IndicatorScore | undefined }) 
   <Text>
     <Text style={{ color: "#64748b" }}>{display(indicator?.index)}</Text>
     <Text style={{ color: "#94a3b8" }}> » </Text>
-    <Text style={{ fontWeight: "bold", color: tierColor(indicator?.score) }}>
-      {display(indicator?.score)}
+    <Text
+      style={{
+        fontWeight: "bold",
+        color: tierColor(indicator?.score),
+        backgroundColor: tierBackground(indicator?.score),
+        textDecoration: isRedTier(indicator?.score) ? "underline" : "none",
+      }}
+    >
+      {` ${display(indicator?.score)} `}
     </Text>
   </Text>
 )
@@ -185,7 +238,7 @@ const FrontPage = ({ data }: { data: BbwpData }) => (
       <>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
           <Text style={pdfStyles.frontInfo}>KvK: {data.farm.b_businessid_farm || "-"}</Text>
-          <Text style={pdfStyles.frontInfo}>Oppervlakte: {data.totalArea.toFixed(1)} ha</Text>
+          <Text style={pdfStyles.frontInfo}>Oppervlakte: {formatNumber(data.totalArea, 1)} ha</Text>
         </View>
         {data.scope ? (
           <Text style={[pdfStyles.frontInfo, { marginTop: 10 }]}>{describeScope(data.scope)}</Text>
@@ -263,16 +316,16 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
             <Text style={pdfStyles.value}>{data.farm.b_name_farm}</Text>
           </View>
           <View style={[pdfStyles.gridCol, { width: "22%" }]}>
-            <Text style={pdfStyles.label}>kvk nummer</Text>
+            <Text style={pdfStyles.label}>KvK-nummer</Text>
             <Text style={pdfStyles.value}>{data.farm.b_businessid_farm || "-"}</Text>
           </View>
           <View style={[pdfStyles.gridCol, { width: "22%" }]}>
-            <Text style={pdfStyles.label}>totaal oppervlakte</Text>
-            <Text style={pdfStyles.value}>{data.totalArea.toFixed(1)} ha</Text>
+            <Text style={pdfStyles.label}>Oppervlakte</Text>
+            <Text style={pdfStyles.value}>{formatNumber(data.totalArea, 1)} ha</Text>
           </View>
           <View style={[pdfStyles.gridCol, { width: "22%" }]}>
             <Text style={pdfStyles.label}>met score</Text>
-            <Text style={pdfStyles.value}>{data.scoredArea.toFixed(1)} ha</Text>
+            <Text style={pdfStyles.value}>{formatNumber(data.scoredArea, 1)} ha</Text>
           </View>
         </View>
       </PdfCard>
@@ -310,6 +363,10 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
             })}
           </View>
         </View>
+        <Text style={{ fontSize: 8, color: "#64748b", marginTop: 8 }}>
+          Zonder » met maatregelen. De balk toont de score met maatregelen, het streepje de score
+          zonder. {TIER_LEGEND}
+        </Text>
       </PdfCard>
 
       <SectionHeader>{`Maatregelen ${data.year}`}</SectionHeader>
@@ -378,13 +435,13 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
                 <Text style={{ fontWeight: "bold" }}>{field.b_name}</Text>
               </PdfTableCell>
               <PdfTableCell weight={0.7} style={{ paddingVertical: 4, textAlign: "right" }}>
-                <Text>{field.b_area.toFixed(2)}</Text>
+                <Text>{formatNumber(field.b_area, 2)}</Text>
               </PdfTableCell>
               <PdfTableCell weight={0.7} style={{ paddingVertical: 4 }}>
                 <ScoreBadge score={field.bbwp} size={8} />
               </PdfTableCell>
               <PdfTableCell weight={4} style={{ paddingVertical: 4 }}>
-                <Text>{field.indicators.map((id) => BBWP_INDICATOR_LABELS[id]).join(", ")}</Text>
+                <Text>{field.indicators.map((id) => shortLabels[id]).join(", ")}</Text>
               </PdfTableCell>
             </PdfTableRow>
           ))}
@@ -400,19 +457,6 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
       <Footer config={data.config} generatedAt={data.generatedAt} />
     </Page>
   )
-}
-
-/** Short column headings of the indicators in the landscape overview. */
-const overviewHeadings: Record<BbwpIndicatorId, string> = {
-  GW_GWR: "Grondwater-aanvulling",
-  GW_NLEA: "N-uitspoeling",
-  GW_WHC: "Water-berging",
-  P_DS: "Droogte",
-  P_WS: "Water-overlast",
-  NUT_N: "N-benutting",
-  NUT_P: "P-benutting",
-  SW_NLEA: "N-afspoeling",
-  SW_PLEA: "P-afspoeling",
 }
 
 const OverviewRow = ({
@@ -436,14 +480,14 @@ const OverviewRow = ({
   return (
     <View
       wrap={false}
-      style={[pdfStyles.tableRow, { fontSize: 7.5 }, bold ? { backgroundColor: "#f8fafc" } : {}]}
+      style={[pdfStyles.tableRow, { fontSize: 8 }, bold ? { backgroundColor: "#f8fafc" } : {}]}
     >
       <PdfTableCell weight={1.6} style={{ padding: 5 }}>
         <Text style={{ fontWeight: "bold" }}>{name}</Text>
-        <Text style={{ fontSize: 6.5, color: "#64748b" }}>{detail}</Text>
+        <Text style={{ fontSize: 7, color: "#64748b" }}>{detail}</Text>
       </PdfTableCell>
       <PdfTableCell weight={0.55} style={{ padding: 5, textAlign: "right" }}>
-        <Text>{area.toFixed(2)}</Text>
+        <Text>{formatNumber(area, 2)}</Text>
       </PdfTableCell>
       {BBWP_INDICATOR_IDS.map((indicator_id) => (
         <PdfTableCell key={indicator_id} style={{ padding: 5, alignItems: "center" }}>
@@ -454,7 +498,7 @@ const OverviewRow = ({
         <ScoreBadge score={bbwp} size={8} />
       </PdfTableCell>
       <PdfTableCell weight={0.85} style={{ padding: 5 }}>
-        <Text style={{ fontSize: 6.5, color: "#64748b" }}>{data}</Text>
+        <Text style={{ fontSize: 7, color: "#64748b" }}>{data}</Text>
       </PdfTableCell>
     </View>
   )
@@ -474,6 +518,7 @@ const OverviewPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder 
         Scores zonder » met maatregelen, van 0 tot 100
       </Text>
     </View>
+    <Text style={{ fontSize: 8, color: "#64748b", marginBottom: 6 }}>{TIER_LEGEND}</Text>
     {data.scope ? (
       <Text style={{ fontSize: 8, color: "#64748b", marginBottom: 6 }}>
         {describeScope(data.scope)}
@@ -489,7 +534,7 @@ const OverviewPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder 
         </PdfTableCell>
         {BBWP_INDICATOR_IDS.map((indicator_id) => (
           <PdfTableCell key={indicator_id} style={{ padding: 5, textAlign: "center" }}>
-            <Text>{overviewHeadings[indicator_id]}</Text>
+            <Text hyphenationCallback={hyphenateDutch}>{shortLabels[indicator_id]}</Text>
           </PdfTableCell>
         ))}
         <PdfTableCell weight={0.65} style={{ padding: 5, textAlign: "center" }}>
@@ -537,15 +582,15 @@ const FieldPage = ({
   return (
     <Page size="A4" style={pdfStyles.page}>
       <PageMarker target={`field-${field.b_id}`} onPage={onPage} />
-      <Text style={[pdfStyles.miniHeader, { opacity: 0.6 }]} fixed>
-        {field.b_name} ({field.b_area.toFixed(1)} ha)
+      <Text style={pdfStyles.miniHeader} fixed>
+        {field.b_name} ({formatNumber(field.b_area, 1)} ha)
       </Text>
 
       <View style={pdfStyles.header} id={`field-${field.b_id}`}>
         <View>
           <Text style={{ fontSize: 16, fontWeight: "bold" }}>{field.b_name}</Text>
           <Text style={{ color: "#64748b", fontSize: 10 }}>
-            {field.b_area.toFixed(1)} ha — {field.mainCrop}
+            {formatNumber(field.b_area, 1)} ha — {field.mainCrop}
           </Text>
         </View>
         {data.config.logo && <Image src={data.config.logo} style={{ width: 40 }} />}
@@ -622,9 +667,9 @@ const FieldPage = ({
           )
         })}
       </PdfTable>
-      <Text style={{ fontSize: 7, color: "#64748b", marginTop: 4 }}>
+      <Text style={{ fontSize: 8, color: "#64748b", marginTop: 4 }}>
         Scores van 0 tot 100, zonder en met de maatregelen van {data.year}. De balk toont de score
-        met maatregelen; het streepje de score zonder maatregelen.
+        met maatregelen; het streepje de score zonder maatregelen. {TIER_LEGEND}
       </Text>
 
       <SectionHeader>{`Maatregelen ${data.year}`}</SectionHeader>
@@ -672,7 +717,7 @@ const ExcludedPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder 
             <Text style={{ fontWeight: "bold" }}>{field.b_name}</Text>
           </PdfTableCell>
           <PdfTableCell weight={1} style={{ textAlign: "right" }}>
-            <Text>{field.b_area.toFixed(2)}</Text>
+            <Text>{formatNumber(field.b_area, 2)}</Text>
           </PdfTableCell>
           <PdfTableCell weight={2}>
             <Text>{exclusionLabels[field.exclusion_reason]}</Text>

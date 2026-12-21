@@ -14,28 +14,17 @@ export function formatReportDate(generatedAt: string): string {
 export const Footer = ({
   config,
   generatedAt,
-  style,
-  showPageNumbers = true,
 }: {
   config: { name: string }
   generatedAt: string
-  style?: any
-  showPageNumbers?: boolean
-}) => {
-  if (showPageNumbers) {
-    return (
-      <View style={[pdfStyles.footer, style]} fixed>
-        <Text>
-          {config.name} - Gegenereerd op {formatReportDate(generatedAt)}
-        </Text>
-        {showPageNumbers && (
-          <Text render={({ pageNumber, totalPages }) => `Pagina ${pageNumber} / ${totalPages}`} />
-        )}
-      </View>
-    )
-  }
-  return null
-}
+}) => (
+  <View style={pdfStyles.footer} fixed>
+    <Text>
+      {config.name} - Gegenereerd op {formatReportDate(generatedAt)}
+    </Text>
+    <Text render={({ pageNumber, totalPages }) => `Pagina ${pageNumber} / ${totalPages}`} />
+  </View>
+)
 
 /** The heading of a section on a report page. */
 export const SectionHeader = ({ children }: { children: string }) => (
@@ -167,12 +156,6 @@ export const CoverPage = ({
         </View>
       </View>
     </View>
-    <Footer
-      config={config}
-      generatedAt={generatedAt}
-      style={{ color: "#FFFFFF", borderTopWidth: 0 }}
-      showPageNumbers={false}
-    />
   </Page>
 )
 

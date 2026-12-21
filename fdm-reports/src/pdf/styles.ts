@@ -159,6 +159,8 @@ export const pdfStyles = StyleSheet.create({
     flex: 1,
   },
   footer: {
+    // From the top: a `bottom` position makes react-pdf move the footer to a page of its own.
+    // Landscape pages use `footerLandscape`.
     position: "absolute",
     top: 780,
     left: 40,
@@ -170,5 +172,9 @@ export const pdfStyles = StyleSheet.create({
     paddingTop: 10,
     fontSize: 8,
     color: "#64748b",
+  },
+  // A4 landscape is 595 pt high: the footer at the same distance from the bottom as in portrait
+  footerLandscape: {
+    top: 533,
   },
 })
