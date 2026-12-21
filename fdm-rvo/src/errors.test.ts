@@ -1,4 +1,4 @@
-import { RvoSoapFaultError } from "@nmi-agro/rvo-connector"
+import { RvoSoapFaultError, RvoVerwerkingsresultaatError } from "@nmi-agro/rvo-connector"
 import { describe, expect, it } from "vitest"
 import { getRvoErrorDetails, isRvoPermissionDeniedError } from "./errors"
 
@@ -15,6 +15,14 @@ function soapFault(ediCode: string | undefined, httpStatus = 500) {
     httpStatus,
     RAW_RESPONSE,
   )
+}
+
+function ienrError(foutcode: string | undefined) {
+  return new RvoVerwerkingsresultaatError({
+    foutcode,
+    foutmelding: "Synthetic I&R message",
+    soortFoutIndicator: "F",
+  })
 }
 
 describe("isRvoPermissionDeniedError", () => {
@@ -45,6 +53,24 @@ describe("isRvoPermissionDeniedError", () => {
 
   it("returns false for a plain 500 request error", () => {
     expect(isRvoPermissionDeniedError(new Error("Request failed: 500 - body"))).toBe(false)
+  })
+
+  it("returns true for the I&R codes IRD-00213 and IRM-00144", () => {
+    expect(isRvoPermissionDeniedError(ienrError("IRD-00213"))).toBe(true)
+    expect(isRvoPermissionDeniedError(ienrError("IRM-00144"))).toBe(true)
+  })
+
+  it("returns false for other I&R errors", () => {
+    expect(isRvoPermissionDeniedError(ienrError("IRD-00030"))).toBe(false)
+    expect(isRvoPermissionDeniedError(ienrError(undefined))).toBe(false)
+  })
+
+  it("recognises an I&R error by name when instanceof fails", () => {
+    const error = Object.assign(new Error("IRD-00213: synthetic"), {
+      name: "RvoVerwerkingsresultaatError",
+      foutcode: "IRD-00213",
+    })
+    expect(isRvoPermissionDeniedError(error)).toBe(true)
   })
 
   it("returns false for other errors and non-error values", () => {
@@ -81,6 +107,12 @@ describe("getRvoErrorDetails", () => {
       status_code: "503",
       message: "Request failed: 503",
     })
+  })
+
+  it("returns only the code of an I&R error, not its message", () => {
+    const details = getRvoErrorDetails(ienrError("IRD-00213"))
+    expect(details).toEqual({ ienr_code: "IRD-00213", message: "I&R error IRD-00213" })
+    expect(JSON.stringify(details)).not.toContain("Synthetic")
   })
 
   it("returns only the message for other errors", () => {

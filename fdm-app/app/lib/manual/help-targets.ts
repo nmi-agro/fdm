@@ -72,6 +72,7 @@ export const helpTargets = {
   hulp: { kind: "chapter", slug: "hulp" },
   veestapel: { kind: "chapter", slug: "veestapel" },
   "veestapel-dieren": { kind: "chapter", slug: "veestapel", anchor: "dieren" },
+  "veestapel-rvo": { kind: "chapter", slug: "veestapel", anchor: "rvo" },
   beweiding: { kind: "chapter", slug: "beweiding" },
   "beweiding-perceel": { kind: "chapter", slug: "beweiding", anchor: "perceel" },
   "beweiding-vandaag": { kind: "chapter", slug: "beweiding", anchor: "vandaag" },
