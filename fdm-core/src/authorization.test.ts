@@ -1816,6 +1816,49 @@ describe("API key scopes", () => {
     })
   })
 
+  describe("adding a farm linked to the organization only by a data request", () => {
+    /** A farm of the user, without a role of the organization, that takes part in its request. */
+    async function participatingFarm(): Promise<string> {
+      const b_id_farm = await newFarm(userId)
+      const b_id_request = createId()
+      await fdm.insert(schema.dataRequests).values({
+        b_id_request,
+        b_id_organization: orgId,
+        b_request_title: "Test request",
+        b_request_purpose: "Testing",
+        b_report_type: "fertilizer_plan",
+        b_request_years: [2030],
+        b_created_by: userId,
+      })
+      await fdm
+        .insert(schema.dataRequestJoining)
+        .values({ b_id_request, b_id_farm, b_joined_by: userId })
+      return b_id_farm
+    }
+
+    it("should be refused to a group-restricted key that does not reach the farm", async () => {
+      const b_id_farm = await participatingFarm()
+      const group = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
+      await asKey({ actions: ["read", "write"], farm_group: [group] }, async () => {
+        await expect(addFarmToGroup(fdm, userId, group, b_id_farm)).rejects.toThrowError(DENIED)
+      })
+      const memberships = await fdm
+        .select()
+        .from(schema.farmGroupJoining)
+        .where(eq(schema.farmGroupJoining.b_id_farm, b_id_farm))
+      expect(memberships).toEqual([])
+    })
+
+    it("should be allowed to a key that reaches the organization", async () => {
+      const b_id_farm = await participatingFarm()
+      const group = await createFarmGroup(fdm, userId, orgId, `Group ${createId(6)}`)
+      await asKey({ actions: ["read", "write"], organization: [orgId] }, async () => {
+        await addFarmToGroup(fdm, userId, group, b_id_farm)
+      })
+      expect((await getFarmGroup(fdm, userId, group)).b_id_farms).toEqual([b_id_farm])
+    })
+  })
+
   describe("organization-restricted keys", () => {
     it("should reach only the farms of the listed organizations", async () => {
       await asKey({ actions: ["read", "write"], organization: [orgId] }, async () => {

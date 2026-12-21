@@ -7,7 +7,7 @@ import {
   computeMinimumScores,
   getYearTimeframe,
 } from "@nmi-agro/fdm-calculator"
-import { getFarmIdsOfFarmGroupInYear } from "@nmi-agro/fdm-core"
+import { getFarmIdsOfFarmGroupInYear, recordScopeDenial } from "@nmi-agro/fdm-core"
 import * as Sentry from "@sentry/node"
 import { nanoid } from "nanoid"
 import type { RateBucket } from "../rate-limit"
@@ -294,6 +294,7 @@ interface FarmSelection {
  */
 async function resolve(
   scope: AggregationScope,
+  name: string,
   { fdm, services, principal }: OperationContext<AggregationServices>,
   input: AggregationInput,
 ): Promise<FarmSelection> {
@@ -326,6 +327,19 @@ async function resolve(
     principal.effectivePrincipalId,
     organization_id,
   )
+  // getFarmIdsOfOrganization also admits a key that only reaches a group of the organization, for
+  // the group calculations; calculating as the organization needs the organization in scope
+  const keyScope = principal.scope
+  if (keyScope.farm_ids !== null && !(keyScope.organization_ids ?? []).includes(organization_id)) {
+    await recordScopeDenial(fdm, {
+      origin: name,
+      principal_id: principal.effectivePrincipalId,
+      target_resource: "organization",
+      target_resource_id: organization_id,
+      action: "read",
+    })
+    throw new ApiError(403, "forbidden", "This API key does not reach the organization.")
+  }
   const farmIds = narrow(available, requestedFarms(input), "the organization")
   return { year, farmIds, principal_id: organization_id }
 }
@@ -354,7 +368,7 @@ function defineAggregationOperation<I extends z.ZodType<AggregationInput>, O ext
     ...rest,
     kind: "read",
     run: async (ctx, input) => {
-      const selection = await resolve(scope, ctx, input)
+      const selection = await resolve(scope, rest.name, ctx, input)
       await assertFarmSizeSupported(
         ctx.fdm,
         ctx.services,

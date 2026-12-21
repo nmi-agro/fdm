@@ -338,6 +338,38 @@ describe("organization aggregations", () => {
     expect(res.status).toBe(422)
   })
 
+  it("returns 403 for a key whose scope does not reach the organization", async () => {
+    // getFarmIdsOfOrganization admits a key that reaches a group of the organization
+    mockAuth.api.verifyApiKey.mockResolvedValue({
+      valid: true,
+      error: null,
+      key: {
+        id: "key-1",
+        referenceId: "user-1",
+        name: "Scoped",
+        permissions: { farm: ["farm-a"] },
+      },
+    })
+    const getNitrogenBalanceForFarms = vi.fn()
+    const app = makeApp({
+      getFarmIdsOfOrganization: vi.fn().mockResolvedValue(["farm-a"]),
+      getNitrogenBalanceForFarms,
+    } as any)
+    const res = await app.request("/organizations/org-1/calculations/nitrogen-balance?year=2026", {
+      headers,
+    })
+    expect(res.status).toBe(403)
+    expect(getNitrogenBalanceForFarms).not.toHaveBeenCalled()
+    expect(mockFdm.values).toHaveBeenCalledWith([
+      expect.objectContaining({
+        audit_origin: "calculateOrganizationNitrogenBalance",
+        target_resource: "organization",
+        target_resource_id: "org-1",
+        denied_by: "scope",
+      }),
+    ])
+  })
+
   it("returns 403 for a user who is not a member", async () => {
     const app = makeApp({
       getFarmIdsOfOrganization: vi.fn().mockRejectedValue(

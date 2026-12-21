@@ -371,7 +371,7 @@ describe("createApiKeyAuth: key scope", () => {
       expect(res.headers.get("content-type")).toContain("application/problem+json")
       expect((await res.json()).type).toBe(`${config.appUrl}/problems/forbidden`)
       // The refusal is recorded as a denial by the scope, not by a role
-      expect(mockFdm.values).toHaveBeenCalledWith(
+      expect(mockFdm.values).toHaveBeenCalledWith([
         expect.objectContaining({
           audit_origin: "createApiKeyAuth",
           audit_channel: "api",
@@ -383,9 +383,19 @@ describe("createApiKeyAuth: key scope", () => {
           allowed: false,
           denied_by: "scope",
         }),
-      )
+      ])
     },
   )
+
+  it("still answers 403 when recording an early refusal fails", async () => {
+    mockFdm.values.mockClear()
+    mockFdm.values.mockImplementationOnce(() => Promise.reject(new Error("audit table down")))
+    const app = makeScopeApp(scopedAuth({ actions: ["read"] }))
+    const res = await app.request("/thing", { method: "POST", headers: { "x-api-key": "k" } })
+    expect(res.status).toBe(403)
+    expect((await res.json()).type).toBe(`${config.appUrl}/problems/forbidden`)
+    expect(mockFdm.values).toHaveBeenCalledTimes(1)
+  })
 
   it("rejects a key whose stored scope cannot be read with 403 forbidden", async () => {
     mockFdm.values.mockClear()
@@ -393,9 +403,9 @@ describe("createApiKeyAuth: key scope", () => {
     const res = await app.request("/thing", { headers: { "x-api-key": "k" } })
     expect(res.status).toBe(403)
     expect((await res.json()).type).toBe(`${config.appUrl}/problems/forbidden`)
-    expect(mockFdm.values).toHaveBeenCalledWith(
+    expect(mockFdm.values).toHaveBeenCalledWith([
       expect.objectContaining({ action: "read", allowed: false, denied_by: "scope" }),
-    )
+    ])
   })
 
   it("writes the denials by the scope of a request after it ends", async () => {

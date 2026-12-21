@@ -34,6 +34,10 @@ export interface ApiKeyAuthOptions {
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
 
+/** Reports a failed write of the audit entries of denials by a key scope, without failing the request. */
+const reportAuditError = (err: unknown) =>
+  Sentry.captureException(err, { tags: { "audit.scope_denials": "write_failed" } })
+
 /**
  * Creates middleware that authenticates requests with a user-owned API key.
  *
@@ -105,16 +109,24 @@ export function createApiKeyAuth(
     }
 
     const key = result.key
-    /** Records a refusal by the scope of the key in the audit log, before answering 403. */
+    /**
+     * Records a refusal by the scope of the key in the audit log, before answering 403. The write
+     * is best effort, as for later refusals, so a failed write does not replace the 403.
+     */
     const recordDenial = (action: string) =>
       withAuditContext({ channel, credential_id: key.id }, () =>
-        recordScopeDenial(fdm, {
-          origin: "createApiKeyAuth",
-          principal_id: key.referenceId,
-          target_resource: "request",
-          target_resource_id: `${c.req.method} ${c.req.path}`,
-          action,
-        }),
+        withScopeDenialAudit(
+          fdm,
+          () =>
+            recordScopeDenial(fdm, {
+              origin: "createApiKeyAuth",
+              principal_id: key.referenceId,
+              target_resource: "request",
+              target_resource_id: `${c.req.method} ${c.req.path}`,
+              action,
+            }),
+          reportAuditError,
+        ),
       )
 
     let keyScope: ReturnType<typeof parseApiKeyScope>
@@ -151,12 +163,8 @@ export function createApiKeyAuth(
     // fdm-core applies the scope to every permission check of the request, and records each
     // refusal by the scope after the request, also when it rolled back a transaction
     return withAuditContext({ channel, credential_id: result.key.id, scope }, () =>
-      withScopeDenialAudit(
-        fdm,
-        () => next(),
-        // The response is final by now, and may follow a committed change, so only report it
-        (err) => Sentry.captureException(err, { tags: { "audit.scope_denials": "write_failed" } }),
-      ),
+      // The response is final by now, and may follow a committed change, so only report a failure
+      withScopeDenialAudit(fdm, () => next(), reportAuditError),
     )
   })
 }

@@ -9,6 +9,7 @@ import {
   listPrincipalsForResource,
   listResources,
   narrowToScope,
+  recordScopeDenial,
   revokePrincipal,
 } from "./authorization"
 import { getJoinings, getRequestStates } from "./data-request-state"
@@ -277,10 +278,11 @@ export async function leaveGroupsWhenUnlinked(
 /**
  * Checks that a farm may be part of a group from now on: it must belong to the organization of
  * the group, and when it belongs through a role of the organization, the principal must be able
- * to read it, which also applies the scope of an API key. A farm that is part of a group is in the
- * scope of a key restricted to that group, so a membership must never reach a farm that the key
- * could not reach before. The caller holds the farm lock, so the link cannot end while it is
- * checked.
+ * to read it, which also applies the scope of an API key. When it belongs through a report or a
+ * data request, a restricted key must already reach the farm or the organization. A farm that is
+ * part of a group is in the scope of a key restricted to that group, so a membership must never
+ * reach a farm that the key could not reach before. The caller holds the farm lock, so the link
+ * cannot end while it is checked.
  *
  * @throws {Error} When the group does not exist, the farm does not belong to its organization, or
  *   the principal may not read the farm.
@@ -306,6 +308,20 @@ async function assertFarmMayJoinGroup(
   }
   if (link === "role") {
     await checkPermission(tx, "farm", "read", b_id_farm, principal_id, procedure)
+  } else if (
+    // A report or a data request links the farm without a role to check, so the key must reach
+    // the farm already, or the organization, whose scope does not take in the farms of its groups
+    narrowToScope("farm", [b_id_farm]).length === 0 &&
+    narrowToScope("organization", [groups[0].b_id_organization]).length === 0
+  ) {
+    await recordScopeDenial(tx, {
+      origin: procedure,
+      principal_id,
+      target_resource: "farm",
+      target_resource_id: b_id_farm,
+      action: "read",
+    })
+    throw new Error("Principal does not have permission to perform this action")
   }
 }
 
