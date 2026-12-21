@@ -362,18 +362,22 @@ async function calculateBalancesBlock(
   const value = <
     T extends {
       errorMessage?: string
-      fields: { balance?: unknown; errorMessage?: string }[]
+      fields: { balance?: unknown; errorMessage?: string; b_bufferstrip: boolean }[]
     },
   >(
     result: PromiseSettledResult<T>,
     name: BalancesBlockData["failed"][number],
   ): T | null => {
-    // Every field failed: the farm figures would be zeros, so it counts as a failed calculation
+    // Every field failed: the farm figures would be zeros, so it counts as a failed calculation.
+    // Buffer strips always get a zero balance and don't count for the farm, so they are left out.
+    const counted =
+      result.status === "fulfilled"
+        ? result.value.fields.filter((field) => !field.b_bufferstrip)
+        : []
     const reason =
       result.status === "rejected"
         ? result.reason
-        : result.value.fields.some((field) => field.errorMessage) &&
-            !result.value.fields.some((field) => field.balance)
+        : counted.some((field) => field.errorMessage) && !counted.some((field) => field.balance)
           ? new Error(`The ${name} balance failed for every field`)
           : null
     if (reason) {

@@ -76,7 +76,13 @@ export function MineralizationCurve({
   const todayIndex = today
     ? dates.reduce((found, date, index) => (date <= today ? index : found), -1)
     : -1
-  const shown = active ?? (todayIndex >= 0 ? todayIndex : dates.length - 1)
+  // A chosen date only while it still exists: a reload can bring fewer dates
+  const shown =
+    active !== null && active < dates.length
+      ? active
+      : todayIndex >= 0
+        ? todayIndex
+        : dates.length - 1
   const shownLabel = dates[shown] === today ? "Vandaag" : formatDay(dates[shown])
 
   // The date nearest to the pointer

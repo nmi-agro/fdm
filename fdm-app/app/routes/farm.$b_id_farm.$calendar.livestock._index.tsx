@@ -69,6 +69,7 @@ const EMPTY_SUMMARY: GrazingCalendarMatrix["summary"] = {
   averageHours: 0,
   weidemelkDays: 0,
   weidemelkPlannedDays: 0,
+  weidemelkTodayQualifies: false,
   platformArea: 0,
   platformGvePerHa: null,
   totalLsu: 0,

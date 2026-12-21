@@ -51,12 +51,13 @@ export function FarmMap({
 
   return (
     // The block's own width decides whether the legend fits beside the map: beside the sidebar
-    // on a tablet the viewport is wide but the block is not
-    <section aria-labelledby="farm-map-title" className="flex flex-col gap-4">
+    // on a tablet the viewport is wide but the block is not. The container is the section, not the
+    // grid: a container query never matches the element it is set on.
+    <section aria-labelledby="farm-map-title" className="@container flex flex-col gap-4">
       <h2 id="farm-map-title" className="text-base font-semibold">
         Bedrijfskaart
       </h2>
-      <div className="@container grid grow overflow-hidden rounded-xl border @lg:grid-cols-[minmax(0,1fr)_16rem]">
+      <div className="grid grow overflow-hidden rounded-xl border @lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="bg-muted/40 min-h-70 @lg:h-full">
           {isHydrated ? (
             <Suspense fallback={loading}>

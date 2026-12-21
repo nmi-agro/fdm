@@ -5,12 +5,7 @@
  * loader stays fast and can be prefetched; calculated figures load after render.
  */
 import type { Geometry } from "geojson"
-import {
-  type FieldExclusionReason,
-  getFieldExclusionReason,
-  WEIDEMELK_CATEGORY_CODE,
-  WEIDEMELK_MIN_HOURS_PER_DAY,
-} from "@nmi-agro/fdm-calculator"
+import { type FieldExclusionReason, getFieldExclusionReason } from "@nmi-agro/fdm-calculator"
 import {
   type Cultivation,
   checkPermission,
@@ -311,29 +306,6 @@ export async function getFarmDashboardFacts(
           cell.dateStart === todayKey && (cell.grazingEntries ?? []).some((g) => !g.isPlanned),
       ),
     )
-    // Today already counts for Weidemelk once one dairy herd grazed at least 6 hours, its hours on
-    // all fields added up, as the calculation counts it
-    const dairyHerds = new Set(
-      matrix.herds
-        .filter((herd) => herd.l_id_category === WEIDEMELK_CATEGORY_CODE)
-        .map((herd) => herd.l_id_herd),
-    )
-    const dairyHoursToday = new Map<string, number>()
-    for (const field of matrix.fields) {
-      for (const cell of field.cells) {
-        if (cell.dateStart !== todayKey) continue
-        for (const entry of cell.grazingEntries ?? []) {
-          if (entry.isPlanned || !dairyHerds.has(entry.l_id_herd)) continue
-          dairyHoursToday.set(
-            entry.l_id_herd,
-            (dairyHoursToday.get(entry.l_id_herd) ?? 0) + (entry.l_grazing_hours ?? 0),
-          )
-        }
-      }
-    }
-    const todayQualifies = [...dairyHoursToday.values()].some(
-      (hours) => hours >= WEIDEMELK_MIN_HOURS_PER_DAY,
-    )
     grazing = {
       // Weidemelk counts dairy cows only, so only a dairy farm can miss it
       isDairy: farm.b_farm_dairy,
@@ -348,7 +320,8 @@ export async function getFarmDashboardFacts(
       remainingSeasonDays:
         year < currentYear
           ? 0
-          : remainingSeasonDays(year, todayKey) + (showWindow && !todayQualifies ? 1 : 0),
+          : remainingSeasonDays(year, todayKey) +
+            (showWindow && !matrix.summary.weidemelkTodayQualifies ? 1 : 0),
       showWindow,
       todayKey,
       windowFields: showWindow
