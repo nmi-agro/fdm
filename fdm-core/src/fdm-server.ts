@@ -4,6 +4,24 @@ import type { FdmServerType } from "./fdm-server.types"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
 
+/** Seconds after which an unused connection in the pool is closed. */
+const IDLE_TIMEOUT_SECONDS = 30
+
+/**
+ * Creates the database client of a service: a connection pool to PostgreSQL with the FDM schema.
+ *
+ * Each instance of a service has its own pool, so the pool size times the number of instances of
+ * every service that shares the database must stay below its `max_connections`. Connections that
+ * are not used for 30 seconds are closed, so a quiet instance holds few.
+ *
+ * @param host - Host of the database server.
+ * @param port - Port of the database server.
+ * @param user - Database user.
+ * @param password - Password of the user, or a function that returns it.
+ * @param database - Name of the database.
+ * @param max - Maximum number of connections in the pool. Defaults to 40.
+ * @returns The database client.
+ */
 export function createFdmServer(
   host: string | undefined,
   port: number | undefined,
@@ -20,6 +38,7 @@ export function createFdmServer(
       port: port,
       database: database,
       max: max,
+      idle_timeout: IDLE_TIMEOUT_SECONDS,
     })
     // Create drizzle instance
     const db = drizzle(client, {

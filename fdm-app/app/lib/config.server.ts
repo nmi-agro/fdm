@@ -82,6 +82,8 @@ export const serverConfig: ServerConfig = {
     database: String(process.env.POSTGRES_DB),
     host: String(process.env.POSTGRES_HOST),
     port: Number(process.env.POSTGRES_PORT),
+    /** Connections per instance; unset or invalid keeps the default of 10. */
+    poolMax: Number(process.env.POSTGRES_POOL_MAX) || 10,
   },
 
   // Integrations
