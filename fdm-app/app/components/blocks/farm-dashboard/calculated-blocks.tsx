@@ -105,9 +105,9 @@ function readyData<T>(block: DashboardBlockHandle<T>): T | null {
 
 /**
  * The calculated blocks of the farm dashboard for one year, as tiles in the groups and shape of
- * the field dashboard: "Bemesting" (usage norms and the fertilizers used), "Balansen" (nitrogen,
- * organic matter, phosphate) and "Bodemindicatoren & maatregelen" (BLN, measures and, behind its
- * flag, mineralization).
+ * the field dashboard: "Bemesting" (usage norms and the fertilizers used), "Bodemindicatoren &
+ * maatregelen" (BLN, measures and, behind its flag, mineralization) and "Balansen" (nitrogen,
+ * organic matter, phosphate).
  */
 export function FarmCalculations({
   b_id_farm,
@@ -169,9 +169,6 @@ export function FarmCalculations({
         </FieldDashboardTile>
       </div>
 
-      <FieldDashboardSectionHeading title="Balansen" />
-      <BalanceTiles balances={balances} yearPath={yearPath} />
-
       <FieldDashboardSectionHeading title="Bodemindicatoren & maatregelen" />
       <div className={mineralization ? THREE_TILES : "grid gap-6 @2xl:grid-cols-2"}>
         <BlnTile soil={soil} yearPath={yearPath} />
@@ -197,6 +194,9 @@ export function FarmCalculations({
           </FieldDashboardTile>
         )}
       </div>
+
+      <FieldDashboardSectionHeading title="Balansen" />
+      <BalanceTiles balances={balances} yearPath={yearPath} />
     </section>
   )
 }
