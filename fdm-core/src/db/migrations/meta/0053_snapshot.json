@@ -1,5 +1,5 @@
 {
-  "id": "a991db35-ea8a-4a32-9a74-5988626b951b",
+  "id": "b026722a-1b6b-403b-a968-876f33c298bf",
   "prevId": "584210bd-d9c6-4f81-8490-746be756406a",
   "version": "7",
   "dialect": "postgresql",
@@ -2364,6 +2364,445 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "fdm.drainage_flushing": {
+      "name": "drainage_flushing",
+      "schema": "fdm",
+      "columns": {
+        "b_id_drain_flushing": {
+          "name": "b_id_drain_flushing",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "b_id_drain": {
+          "name": "b_id_drain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "b_drain_flushing_date": {
+          "name": "b_drain_flushing_date",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated": {
+          "name": "updated",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "b_id_drain_flushing_idx": {
+          "name": "b_id_drain_flushing_idx",
+          "columns": [
+            {
+              "expression": "b_id_drain_flushing",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "drainage_flushing_date_idx": {
+          "name": "drainage_flushing_date_idx",
+          "columns": [
+            {
+              "expression": "b_id_drain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "b_drain_flushing_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "drainage_flushing_b_id_drain_drainages_b_id_drain_fk": {
+          "name": "drainage_flushing_b_id_drain_drainages_b_id_drain_fk",
+          "tableFrom": "drainage_flushing",
+          "tableTo": "drainages",
+          "schemaTo": "fdm",
+          "columnsFrom": [
+            "b_id_drain"
+          ],
+          "columnsTo": [
+            "b_id_drain"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "fdm.drainage_installing": {
+      "name": "drainage_installing",
+      "schema": "fdm",
+      "columns": {
+        "b_id_drain": {
+          "name": "b_id_drain",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "b_id": {
+          "name": "b_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "b_drain_start": {
+          "name": "b_drain_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated": {
+          "name": "updated",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "drainage_installing_b_id_idx": {
+          "name": "drainage_installing_b_id_idx",
+          "columns": [
+            {
+              "expression": "b_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "drainage_installing_b_id_drain_drainages_b_id_drain_fk": {
+          "name": "drainage_installing_b_id_drain_drainages_b_id_drain_fk",
+          "tableFrom": "drainage_installing",
+          "tableTo": "drainages",
+          "schemaTo": "fdm",
+          "columnsFrom": [
+            "b_id_drain"
+          ],
+          "columnsTo": [
+            "b_id_drain"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "drainage_installing_b_id_fields_b_id_fk": {
+          "name": "drainage_installing_b_id_fields_b_id_fk",
+          "tableFrom": "drainage_installing",
+          "tableTo": "fields",
+          "schemaTo": "fdm",
+          "columnsFrom": [
+            "b_id"
+          ],
+          "columnsTo": [
+            "b_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "fdm.drainage_level_setting": {
+      "name": "drainage_level_setting",
+      "schema": "fdm",
+      "columns": {
+        "b_id_drain_level": {
+          "name": "b_id_drain_level",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "b_id_drain": {
+          "name": "b_id_drain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "b_drain_level_date": {
+          "name": "b_drain_level_date",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "b_drain_level": {
+          "name": "b_drain_level",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated": {
+          "name": "updated",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "b_id_drain_level_idx": {
+          "name": "b_id_drain_level_idx",
+          "columns": [
+            {
+              "expression": "b_id_drain_level",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "drainage_level_setting_date_idx": {
+          "name": "drainage_level_setting_date_idx",
+          "columns": [
+            {
+              "expression": "b_id_drain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "b_drain_level_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "drainage_level_setting_b_id_drain_drainages_b_id_drain_fk": {
+          "name": "drainage_level_setting_b_id_drain_drainages_b_id_drain_fk",
+          "tableFrom": "drainage_level_setting",
+          "tableTo": "drainages",
+          "schemaTo": "fdm",
+          "columnsFrom": [
+            "b_id_drain"
+          ],
+          "columnsTo": [
+            "b_id_drain"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "fdm.drainage_removing": {
+      "name": "drainage_removing",
+      "schema": "fdm",
+      "columns": {
+        "b_id_drain": {
+          "name": "b_id_drain",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "b_drain_end": {
+          "name": "b_drain_end",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated": {
+          "name": "updated",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "drainage_removing_b_id_drain_drainages_b_id_drain_fk": {
+          "name": "drainage_removing_b_id_drain_drainages_b_id_drain_fk",
+          "tableFrom": "drainage_removing",
+          "tableTo": "drainages",
+          "schemaTo": "fdm",
+          "columnsFrom": [
+            "b_id_drain"
+          ],
+          "columnsTo": [
+            "b_id_drain"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "fdm.drainages": {
+      "name": "drainages",
+      "schema": "fdm",
+      "columns": {
+        "b_id_drain": {
+          "name": "b_id_drain",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "b_drain_type": {
+          "name": "b_drain_type",
+          "type": "b_drain_type",
+          "typeSchema": "fdm",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "b_drain_depth": {
+          "name": "b_drain_depth",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "b_drain_spacing": {
+          "name": "b_drain_spacing",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "b_drain_envelope": {
+          "name": "b_drain_envelope",
+          "type": "b_drain_envelope",
+          "typeSchema": "fdm",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "b_drain_layout": {
+          "name": "b_drain_layout",
+          "type": "b_drain_layout",
+          "typeSchema": "fdm",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "b_drain_diameter": {
+          "name": "b_drain_diameter",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "b_drain_slope": {
+          "name": "b_drain_slope",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "b_drain_komo": {
+          "name": "b_drain_komo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated": {
+          "name": "updated",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "b_id_drain_idx": {
+          "name": "b_id_drain_idx",
+          "columns": [
+            {
+              "expression": "b_id_drain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "fdm.farm_group_joining": {
       "name": "farm_group_joining",
       "schema": "fdm",
@@ -4001,6 +4440,108 @@
             "b_id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "fdm.field_subpolder_setting": {
+      "name": "field_subpolder_setting",
+      "schema": "fdm",
+      "columns": {
+        "b_id_subpolder": {
+          "name": "b_id_subpolder",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "b_id": {
+          "name": "b_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "b_subpolder": {
+          "name": "b_subpolder",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "b_subpolder_date": {
+          "name": "b_subpolder_date",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated": {
+          "name": "updated",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "b_id_subpolder_idx": {
+          "name": "b_id_subpolder_idx",
+          "columns": [
+            {
+              "expression": "b_id_subpolder",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "field_subpolder_setting_date_idx": {
+          "name": "field_subpolder_setting_date_idx",
+          "columns": [
+            {
+              "expression": "b_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "b_subpolder_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "field_subpolder_setting_b_id_fields_b_id_fk": {
+          "name": "field_subpolder_setting_b_id_fields_b_id_fk",
+          "tableFrom": "field_subpolder_setting",
+          "tableTo": "fields",
+          "schemaTo": "fdm",
+          "columnsFrom": [
+            "b_id"
+          ],
+          "columnsTo": [
+            "b_id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -8589,12 +9130,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "denied_by": {
-          "name": "denied_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "duration": {
           "name": "duration",
           "type": "integer",
@@ -9241,6 +9776,43 @@
         "a_p_bcs",
         "a_c_bcs",
         "a_rt_bcs"
+      ]
+    },
+    "fdm.b_drain_envelope": {
+      "name": "b_drain_envelope",
+      "schema": "fdm",
+      "values": [
+        "coconut",
+        "synthetic",
+        "pp450",
+        "pp700",
+        "pp1000",
+        "polystyrene",
+        "iron_sand",
+        "textile_other",
+        "none"
+      ]
+    },
+    "fdm.b_drain_layout": {
+      "name": "b_drain_layout",
+      "schema": "fdm",
+      "values": [
+        "single",
+        "composite",
+        "herringbone"
+      ]
+    },
+    "fdm.b_drain_type": {
+      "name": "b_drain_type",
+      "schema": "fdm",
+      "values": [
+        "none",
+        "conventional",
+        "controlled",
+        "controlled_subirrigation",
+        "submerged",
+        "mole",
+        "other"
       ]
     },
     "fdm.f_batch_origin": {

@@ -1,5 +1,126 @@
-import { describe, expect, it } from "vitest"
-import { selectGrazingInputForField } from "./input"
+import type { FdmType } from "@nmi-agro/fdm-core"
+import * as fdmCore from "@nmi-agro/fdm-core"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  collectGrazingInputForFarm,
+  collectGrazingInputForFarms,
+  selectGrazingInputForField,
+} from "./input"
+
+vi.mock("@nmi-agro/fdm-core", async () => {
+  const original = await vi.importActual("@nmi-agro/fdm-core")
+  return {
+    ...original,
+    getGrazingForFarm: vi.fn(),
+    getHerdsForFarmInPeriod: vi.fn(),
+    getAnimalAssignmentsForFarm: vi.fn(),
+    getGrazingForFarms: vi.fn(),
+    getHerdsForFarmsInPeriod: vi.fn(),
+    getAnimalAssignmentsForFarms: vi.fn(),
+  }
+})
+
+describe("collectGrazingInputForFarms", () => {
+  const fdm = {} as FdmType
+  const timeframe = { start: new Date("2025-01-01"), end: new Date("2025-12-31") }
+  const grazingsByFarm: Record<string, unknown[]> = {
+    farm1: [
+      {
+        l_id_grazing: "g1",
+        l_id_herd: "herd1",
+        b_id: "f1",
+        l_grazing_start: new Date("2025-05-01"),
+        l_grazing_end: new Date("2025-05-10"),
+        l_grazing_hours: 8,
+        l_grazing_area_grazed: 2,
+      },
+    ],
+    farm2: [],
+  }
+  const herdsByFarm: Record<string, unknown[]> = {
+    farm1: [
+      { l_id_herd: "herd1", l_id_category: "rvo_100" },
+      { l_id_herd: "herd2", l_id_category: "rvo_101" },
+    ],
+    farm2: [{ l_id_herd: "herd3", l_id_category: "rvo_100" }],
+  }
+  const assignmentsByFarm: Record<string, unknown[]> = {
+    farm1: [
+      {
+        l_id_herd: "herd1",
+        l_id_animal: "a1",
+        l_assigning_start: new Date("2024-01-01"),
+        l_assigning_end: null,
+      },
+    ],
+    farm2: [],
+  }
+  const perFarm =
+    (records: Record<string, unknown[]>) =>
+    async (_fdm: unknown, _principal: unknown, b_id_farms: string[]) =>
+      new Map(b_id_farms.map((b_id_farm) => [b_id_farm, records[b_id_farm] ?? []]))
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(fdmCore.getGrazingForFarms).mockImplementation(perFarm(grazingsByFarm) as never)
+    vi.mocked(fdmCore.getHerdsForFarmsInPeriod).mockImplementation(perFarm(herdsByFarm) as never)
+    vi.mocked(fdmCore.getAnimalAssignmentsForFarms).mockImplementation(
+      perFarm(assignmentsByFarm) as never,
+    )
+    vi.mocked(fdmCore.getGrazingForFarm).mockImplementation(
+      (async (_fdm: unknown, _principal: unknown, b_id_farm: string) =>
+        grazingsByFarm[b_id_farm]) as never,
+    )
+    vi.mocked(fdmCore.getHerdsForFarmInPeriod).mockImplementation(
+      (async (_fdm: unknown, _principal: unknown, b_id_farm: string) =>
+        herdsByFarm[b_id_farm]) as never,
+    )
+    vi.mocked(fdmCore.getAnimalAssignmentsForFarm).mockImplementation(
+      (async (_fdm: unknown, _principal: unknown, b_id_farm: string) =>
+        assignmentsByFarm[b_id_farm]) as never,
+    )
+  })
+
+  it("should give each farm the same input as a collection for that farm alone", async () => {
+    const result = await collectGrazingInputForFarms(fdm, "user", ["farm1", "farm2"], timeframe)
+    for (const b_id_farm of ["farm1", "farm2"]) {
+      expect(result.get(b_id_farm)).toEqual(
+        await collectGrazingInputForFarm(fdm, "user", b_id_farm, timeframe),
+      )
+    }
+    expect(result.get("farm1")?.herds.map((h) => h.l_id_herd)).toEqual(["herd1"])
+  })
+
+  it("should read the herds and animals only of the farms with grazings", async () => {
+    await collectGrazingInputForFarms(fdm, "user", ["farm1", "farm2"], timeframe)
+    expect(fdmCore.getGrazingForFarms).toHaveBeenCalledTimes(1)
+    expect(fdmCore.getHerdsForFarmsInPeriod).toHaveBeenCalledWith(
+      fdm,
+      "user",
+      ["farm1"],
+      expect.anything(),
+    )
+    expect(fdmCore.getAnimalAssignmentsForFarms).toHaveBeenCalledWith(
+      fdm,
+      "user",
+      ["farm1"],
+      expect.anything(),
+    )
+  })
+
+  it("should read nothing without grazings or without a closed timeframe", async () => {
+    const empty = await collectGrazingInputForFarms(fdm, "user", ["farm2"], timeframe)
+    expect(empty.get("farm2")).toEqual({ grazings: [], herds: [] })
+    expect(fdmCore.getHerdsForFarmsInPeriod).not.toHaveBeenCalled()
+
+    const open = await collectGrazingInputForFarms(fdm, "user", ["farm1"], {
+      start: undefined,
+      end: timeframe.end,
+    })
+    expect(open.get("farm1")).toEqual({ grazings: [], herds: [] })
+    expect(fdmCore.getGrazingForFarms).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe("selectGrazingInputForField", () => {
   const grazing = (l_id_grazing: string, b_id: string, start: string, end: string | null) => ({

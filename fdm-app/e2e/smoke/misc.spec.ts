@@ -186,6 +186,12 @@ const pages: PageCase[] = [
     label: "Nog geen BodemConditieScore",
   },
   {
+    name: "drainage",
+
+    path: (i) => `${farmPath(i)}/field/${i.field}/drainage`,
+    label: "Drainage onbekend",
+  },
+  {
     name: "rotation",
 
     path: (i) => `${farmPath(i)}/rotation`,

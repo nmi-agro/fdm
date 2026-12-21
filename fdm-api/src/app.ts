@@ -13,6 +13,7 @@ import { registerCalculationRoutes } from "./routes/calculations"
 import { registerCatalogueRoutes } from "./routes/catalogues"
 import { registerCultivationRoutes } from "./routes/cultivations"
 import { registerDerogationRoutes } from "./routes/derogations"
+import { registerDrainageRoutes } from "./routes/drainages"
 import { registerFarmGroupRoutes } from "./routes/farm-groups"
 import { registerFarmRoutes } from "./routes/farms"
 import { registerFertilizerApplicationRoutes } from "./routes/fertilizer-applications"
@@ -130,6 +131,7 @@ export function buildApp(
   registerFertilizerRoutes(app, fdm, services)
   registerFertilizerApplicationRoutes(app, fdm, services)
   registerMeasureRoutes(app, fdm, services)
+  registerDrainageRoutes(app, fdm, services)
   registerIndicatorRoutes(app, fdm, services)
   registerOrganicCertificationRoutes(app, fdm, services)
   registerDerogationRoutes(app, fdm, services)
@@ -175,6 +177,7 @@ export function buildApp(
 | **Fertilizer applications** | Record, update, and delete applications per field |
 | **Soil analyses** | Upload and query lab results |
 | **Measures** | Record agronomic measures and list the measure options of a field with applicability, predicted impacts and recommendations |
+| **Drainage** | Record the drainage of fields, the level settings of controlled drainage, flushings and the onderbemaling status |
 | **Indicators** | Indicator and aggregation scores per field and area-weighted per farm |
 | **Organic certifications** | Register and verify certification periods |
 | **Derogations** | Manage regulatory derogations |
@@ -263,6 +266,11 @@ All errors follow [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9
         name: "Measures",
         description:
           "Manage measures on fields. `GET /fields/{b_id}/measures/catalogue` lists the measure options of a field with applicability, predicted impacts and recommendations.",
+      },
+      {
+        name: "Drainage",
+        description:
+          "Record whether fields are drained and how: the drainage of a field over time, the level settings of controlled drainage, flushings of the drains, and whether the field lies in an area with onderbemaling (subpolder). An empty list means unknown; drainage type `none` records that a field is not drained.",
       },
       {
         name: "Indicators",

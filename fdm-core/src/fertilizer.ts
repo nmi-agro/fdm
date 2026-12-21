@@ -20,6 +20,7 @@ import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
+import { addToFarm, emptyMapPerFarm } from "./farm-map"
 import {
   APP_AMOUNT_UNITS,
   AppAmountOutOfRangeError,
@@ -1033,74 +1034,129 @@ export async function getFertilizerApplicationsForFarm(
       "getFertilizerApplicationsForFarm",
     )
 
-    const rows = (await fdm
-      .select({
-        p_id: schema.fertilizerApplication.p_id,
-        p_id_catalogue: schema.fertilizersCatalogue.p_id_catalogue,
-        p_name_nl: schema.fertilizersCatalogue.p_name_nl,
-        p_app_amount: schema.fertilizerApplication.p_app_amount,
-        p_app_amount_unit: schema.fertilizersCatalogue.p_app_amount_unit,
-        p_density: schema.fertilizersCatalogue.p_density,
-        p_app_method: schema.fertilizerApplication.p_app_method,
-        p_app_date: schema.fertilizerApplication.p_app_date,
-        p_app_id: schema.fertilizerApplication.p_app_id,
-        // extra field for grouping – not part of FertilizerApplication type
-        b_id: schema.fertilizerApplication.b_id,
-      })
-      .from(schema.fertilizerApplication)
-      .leftJoin(
-        schema.fertilizerPicking,
-        eq(schema.fertilizerPicking.p_id, schema.fertilizerApplication.p_id),
-      )
-      .leftJoin(
-        schema.fertilizersCatalogue,
-        eq(schema.fertilizersCatalogue.p_id_catalogue, schema.fertilizerPicking.p_id_catalogue),
-      )
-      .innerJoin(
-        schema.fieldAcquiring,
-        eq(schema.fieldAcquiring.b_id, schema.fertilizerApplication.b_id),
-      )
-      .where(
-        timeframe
-          ? and(
-              eq(schema.fieldAcquiring.b_id_farm, b_id_farm),
-              timeframe.start
-                ? gte(schema.fertilizerApplication.p_app_date, timeframe.start)
-                : undefined,
-              timeframe.end
-                ? lte(schema.fertilizerApplication.p_app_date, timeframe.end)
-                : undefined,
-            )
-          : eq(schema.fieldAcquiring.b_id_farm, b_id_farm),
-      )
-      .orderBy(desc(schema.fertilizerApplication.p_app_date))) as (BaseFertilizerApplication & {
-      b_id: schema.fertilizerApplicationTypeSelect["b_id"]
-      p_app_amount_unit: AppAmountUnit
-      p_density: schema.fertilizersCatalogueTypeSelect["p_density"]
-    })[]
-
-    const result = new Map<string, FertilizerApplication[]>()
-    for (const row of rows) {
-      if (!row.b_id) continue
-      // b_id is used for grouping only and is not part of FertilizerApplication
-      const fertilizerApplication = extendFertilizerApplication(
-        row,
-        row.p_app_amount_unit,
-        row.p_density,
-      )
-      const existing = result.get(row.b_id)
-      if (existing) {
-        existing.push(fertilizerApplication as FertilizerApplication)
-      } else {
-        result.set(row.b_id, [fertilizerApplication as FertilizerApplication])
-      }
-    }
-    return result
+    const result = await selectFertilizerApplicationsOfFarms(fdm, [b_id_farm], timeframe)
+    return result.get(b_id_farm) ?? new Map()
   } catch (err) {
     throw handleError(err, "Exception for getFertilizerApplicationsForFarm", {
       b_id_farm,
     })
   }
+}
+
+/**
+ * Retrieves all fertilizer applications for every field on several farms at once.
+ *
+ * This is the multi-farm form of {@link getFertilizerApplicationsForFarm}: it checks read access
+ * to all farms at once and then reads the fertilizer applications of all farms in a single query.
+ * The applications of each farm are the same as `getFertilizerApplicationsForFarm` returns for
+ * that farm.
+ *
+ * @param fdm The FDM instance providing the connection to the database.
+ * @param principal_id The ID of the principal making the request. Needs read access to every farm.
+ * @param b_id_farms The IDs of the farms.
+ * @param timeframe Optional timeframe to filter fertilizer applications.
+ * @returns A Promise resolving to a Map keyed by farm ID (`b_id_farm`). Each value is a Map keyed by
+ *   field ID (`b_id`), with arrays of {@link FertilizerApplication} as values. Every requested farm
+ *   is in the map.
+ * @throws {Error} If the principal lacks read access to any of the farms, or if the query fails.
+ * @alpha
+ */
+export async function getFertilizerApplicationsForFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Map<string, FertilizerApplication[]>>> {
+  try {
+    const farmIds = [...new Set(b_id_farms)]
+    if (farmIds.length === 0) return new Map()
+
+    await checkPermission(
+      fdm,
+      "farm",
+      "read",
+      farmIds,
+      principal_id,
+      "getFertilizerApplicationsForFarms",
+    )
+
+    return await selectFertilizerApplicationsOfFarms(fdm, farmIds, timeframe)
+  } catch (err) {
+    throw handleError(err, "Exception for getFertilizerApplicationsForFarms", {
+      b_id_farms,
+    })
+  }
+}
+
+/**
+ * Reads the fertilizer applications on the fields of the given farms, without a permission check.
+ * Callers check read access to each farm first.
+ *
+ * @returns The fertilizer applications per farm and field, latest application first.
+ */
+async function selectFertilizerApplicationsOfFarms(
+  fdm: FdmType,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Map<string, FertilizerApplication[]>>> {
+  const rows = (await fdm
+    .select({
+      p_id: schema.fertilizerApplication.p_id,
+      p_id_catalogue: schema.fertilizersCatalogue.p_id_catalogue,
+      p_name_nl: schema.fertilizersCatalogue.p_name_nl,
+      p_app_amount: schema.fertilizerApplication.p_app_amount,
+      p_app_amount_unit: schema.fertilizersCatalogue.p_app_amount_unit,
+      p_density: schema.fertilizersCatalogue.p_density,
+      p_app_method: schema.fertilizerApplication.p_app_method,
+      p_app_date: schema.fertilizerApplication.p_app_date,
+      p_app_id: schema.fertilizerApplication.p_app_id,
+      // extra fields for grouping – not part of FertilizerApplication type
+      b_id: schema.fertilizerApplication.b_id,
+      b_id_farm: schema.fieldAcquiring.b_id_farm,
+    })
+    .from(schema.fertilizerApplication)
+    .leftJoin(
+      schema.fertilizerPicking,
+      eq(schema.fertilizerPicking.p_id, schema.fertilizerApplication.p_id),
+    )
+    .leftJoin(
+      schema.fertilizersCatalogue,
+      eq(schema.fertilizersCatalogue.p_id_catalogue, schema.fertilizerPicking.p_id_catalogue),
+    )
+    .innerJoin(
+      schema.fieldAcquiring,
+      eq(schema.fieldAcquiring.b_id, schema.fertilizerApplication.b_id),
+    )
+    .where(
+      timeframe
+        ? and(
+            inArray(schema.fieldAcquiring.b_id_farm, b_id_farms),
+            timeframe.start
+              ? gte(schema.fertilizerApplication.p_app_date, timeframe.start)
+              : undefined,
+            timeframe.end ? lte(schema.fertilizerApplication.p_app_date, timeframe.end) : undefined,
+          )
+        : inArray(schema.fieldAcquiring.b_id_farm, b_id_farms),
+    )
+    .orderBy(desc(schema.fertilizerApplication.p_app_date))) as (BaseFertilizerApplication & {
+    b_id: schema.fertilizerApplicationTypeSelect["b_id"]
+    b_id_farm: schema.fieldAcquiringTypeSelect["b_id_farm"]
+    p_app_amount_unit: AppAmountUnit
+    p_density: schema.fertilizersCatalogueTypeSelect["p_density"]
+  })[]
+
+  const result = emptyMapPerFarm<FertilizerApplication>(b_id_farms)
+  for (const { b_id_farm, ...row } of rows) {
+    if (!row.b_id) continue
+    // b_id is used for grouping only and is not part of FertilizerApplication
+    const fertilizerApplication = extendFertilizerApplication(
+      row,
+      row.p_app_amount_unit,
+      row.p_density,
+    )
+    addToFarm(result, b_id_farm, row.b_id, fertilizerApplication as FertilizerApplication)
+  }
+  return result
 }
 
 /**

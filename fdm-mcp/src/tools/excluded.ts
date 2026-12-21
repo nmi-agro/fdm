@@ -60,4 +60,33 @@ export const EXCLUDED_OPERATIONS: Readonly<Record<string, string>> = {
   listInvitations: "sharing and invitations are account actions; not in the first release",
   acceptInvitation: "sharing and invitations are account actions; not in the first release",
   declineInvitation: "sharing and invitations are account actions; not in the first release",
+
+  // Drainage and onderbemaling. The tool list is close to its limit, so these become tools once
+  // it is reorganized; until then they are available in the web app and the REST API.
+  ...Object.fromEntries(
+    [
+      "listFieldDrainages",
+      "listFarmDrainages",
+      "createDrainage",
+      "getDrainage",
+      "updateDrainage",
+      "replaceDrainage",
+      "deleteDrainage",
+      "listDrainageLevels",
+      "createDrainageLevel",
+      "updateDrainageLevel",
+      "deleteDrainageLevel",
+      "listDrainageFlushings",
+      "createDrainageFlushing",
+      "updateDrainageFlushing",
+      "deleteDrainageFlushing",
+      "listSubpolderStatuses",
+      "createSubpolderStatus",
+      "updateSubpolderStatus",
+      "deleteSubpolderStatus",
+    ].map((name) => [
+      name,
+      "drainage and onderbemaling are not available as tools yet; use the web app or the REST API",
+    ]),
+  ),
 }

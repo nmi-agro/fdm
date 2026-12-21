@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm"
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -1390,6 +1391,9 @@ export const measuresCatalogue = fdmSchema.table(
     m_applicability: jsonb().$type<CatalogueMeasureCondition[]>(),
     m_effect_size: jsonb().$type<CatalogueMeasureEffectSize[]>(),
     m_external_ids: jsonb().$type<Record<string, string>>(), // IDs in related schemes
+    // Calendar dates (YYYY-MM-DD) without a time zone; null = no limit on that side
+    m_available_start: date({ mode: "string" }), // First day the measure is available
+    m_available_end: date({ mode: "string" }), // Last day the measure is available (inclusive)
     hash: text(),
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),
@@ -1456,6 +1460,172 @@ export const measureCatalogueEnabling = fdmSchema.table(
 
 export type measureCatalogueEnablingTypeSelect = typeof measureCatalogueEnabling.$inferSelect
 export type measureCatalogueEnablingTypeInsert = typeof measureCatalogueEnabling.$inferInsert
+
+// ─── Drainage ─────────────────────────────────────────────────────────────────
+
+export const drainageTypeOptions = [
+  { value: "none", label: "Geen drainage" },
+  { value: "conventional", label: "Conventionele drainage" },
+  { value: "controlled", label: "Peilgestuurde drainage" },
+  { value: "controlled_subirrigation", label: "Peilgestuurde drainage met subirrigatie" },
+  { value: "submerged", label: "Onderwaterdrainage" },
+  { value: "mole", label: "Molgangen" },
+  { value: "other", label: "Overig" },
+] as const
+export type DrainageType = (typeof drainageTypeOptions)[number]["value"]
+export const drainageTypeEnum = fdmSchema.enum(
+  "b_drain_type",
+  drainageTypeOptions.map((x) => x.value) as [string, ...string[]],
+)
+
+export const drainageEnvelopeOptions = [
+  { value: "coconut", label: "Kokosvezel" },
+  { value: "synthetic", label: "Polyester of polypropyleen" },
+  { value: "pp450", label: "Polypropyleen PP450" },
+  { value: "pp700", label: "Polypropyleen PP700" },
+  { value: "pp1000", label: "Polypropyleen PP1000" },
+  { value: "polystyrene", label: "Polystyreenkorrels in netomhulling" },
+  { value: "iron_sand", label: "IJzerzand" },
+  { value: "textile_other", label: "Ander textiel" },
+  { value: "none", label: "Geen omhulling" },
+] as const
+export type DrainageEnvelope = (typeof drainageEnvelopeOptions)[number]["value"]
+export const drainageEnvelopeEnum = fdmSchema.enum(
+  "b_drain_envelope",
+  drainageEnvelopeOptions.map((x) => x.value) as [string, ...string[]],
+)
+
+export const drainageLayoutOptions = [
+  { value: "single", label: "Enkelvoudig" },
+  { value: "composite", label: "Samengesteld" },
+  { value: "herringbone", label: "Visgraat" },
+] as const
+export type DrainageLayout = (typeof drainageLayoutOptions)[number]["value"]
+export const drainageLayoutEnum = fdmSchema.enum(
+  "b_drain_layout",
+  drainageLayoutOptions.map((x) => x.value) as [string, ...string[]],
+)
+
+// Define drainages table: the drainage system of (part of) a field
+export const drainages = fdmSchema.table(
+  "drainages",
+  {
+    b_id_drain: text().primaryKey(),
+    b_drain_type: drainageTypeEnum().notNull(),
+    b_drain_depth: numericCasted(), // cm below surface
+    b_drain_spacing: numericCasted(), // m between drains
+    b_drain_envelope: drainageEnvelopeEnum(), // null = unknown
+    b_drain_layout: drainageLayoutEnum(), // null = unknown
+    b_drain_diameter: numericCasted(), // mm
+    b_drain_slope: numericCasted(), // mm / m
+    b_drain_komo: boolean(), // installed with a KOMO quality mark; null = unknown
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [uniqueIndex("b_id_drain_idx").on(table.b_id_drain)],
+)
+
+export type drainagesTypeSelect = typeof drainages.$inferSelect
+export type drainagesTypeInsert = typeof drainages.$inferInsert
+
+// Define drainage_installing table: the drainage was installed on the field
+export const drainageInstalling = fdmSchema.table(
+  "drainage_installing",
+  {
+    b_id_drain: text()
+      .primaryKey()
+      .references(() => drainages.b_id_drain),
+    b_id: text()
+      .notNull()
+      .references(() => fields.b_id),
+    b_drain_start: timestamp({ withTimezone: true }), // null = present since an unknown date
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [index("drainage_installing_b_id_idx").on(table.b_id)],
+)
+
+export type drainageInstallingTypeSelect = typeof drainageInstalling.$inferSelect
+export type drainageInstallingTypeInsert = typeof drainageInstalling.$inferInsert
+
+// Define drainage_removing table: the drainage was removed or replaced
+export const drainageRemoving = fdmSchema.table("drainage_removing", {
+  b_id_drain: text()
+    .primaryKey()
+    .references(() => drainages.b_id_drain),
+  b_drain_end: timestamp({ withTimezone: true }), // last day, inclusive (Europe/Amsterdam)
+  created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updated: timestamp({ withTimezone: true }),
+})
+
+export type drainageRemovingTypeSelect = typeof drainageRemoving.$inferSelect
+export type drainageRemovingTypeInsert = typeof drainageRemoving.$inferInsert
+
+// Define drainage_level_setting table: the outlet level of controlled drainage was set
+export const drainageLevelSetting = fdmSchema.table(
+  "drainage_level_setting",
+  {
+    b_id_drain_level: text().primaryKey(),
+    b_id_drain: text()
+      .notNull()
+      .references(() => drainages.b_id_drain, { onDelete: "cascade" }),
+    b_drain_level_date: timestamp({ withTimezone: true }).notNull(),
+    b_drain_level: numericCasted().notNull(), // cm below surface
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("b_id_drain_level_idx").on(table.b_id_drain_level),
+    uniqueIndex("drainage_level_setting_date_idx").on(table.b_id_drain, table.b_drain_level_date),
+  ],
+)
+
+export type drainageLevelSettingTypeSelect = typeof drainageLevelSetting.$inferSelect
+export type drainageLevelSettingTypeInsert = typeof drainageLevelSetting.$inferInsert
+
+// Define drainage_flushing table: the drains were flushed
+export const drainageFlushing = fdmSchema.table(
+  "drainage_flushing",
+  {
+    b_id_drain_flushing: text().primaryKey(),
+    b_id_drain: text()
+      .notNull()
+      .references(() => drainages.b_id_drain, { onDelete: "cascade" }),
+    b_drain_flushing_date: timestamp({ withTimezone: true }).notNull(),
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("b_id_drain_flushing_idx").on(table.b_id_drain_flushing),
+    uniqueIndex("drainage_flushing_date_idx").on(table.b_id_drain, table.b_drain_flushing_date),
+  ],
+)
+
+export type drainageFlushingTypeSelect = typeof drainageFlushing.$inferSelect
+export type drainageFlushingTypeInsert = typeof drainageFlushing.$inferInsert
+
+// Define field_subpolder_setting table: from this date on, the field lies (or does not lie) in an
+// area with onderbemaling (a pump keeps the water level below the surrounding target level)
+export const fieldSubpolderSetting = fdmSchema.table(
+  "field_subpolder_setting",
+  {
+    b_id_subpolder: text().primaryKey(),
+    b_id: text()
+      .notNull()
+      .references(() => fields.b_id, { onDelete: "cascade" }),
+    b_subpolder: boolean().notNull(),
+    b_subpolder_date: timestamp({ withTimezone: true }).notNull(),
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("b_id_subpolder_idx").on(table.b_id_subpolder),
+    uniqueIndex("field_subpolder_setting_date_idx").on(table.b_id, table.b_subpolder_date),
+  ],
+)
+
+export type fieldSubpolderSettingTypeSelect = typeof fieldSubpolderSetting.$inferSelect
+export type fieldSubpolderSettingTypeInsert = typeof fieldSubpolderSetting.$inferInsert
 
 // ─── Soil Image ───────────────────────────────────────────────────────────────
 

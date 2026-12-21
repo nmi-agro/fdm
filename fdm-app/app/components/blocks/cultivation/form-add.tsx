@@ -2,7 +2,7 @@ import type { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Controller, useWatch } from "react-hook-form"
-import { Form } from "react-router"
+import { type FetcherWithComponents, Form, useFetcher } from "react-router"
 import { RemixFormProvider, useRemixForm } from "remix-hook-form"
 import { DatePicker } from "~/components/custom/date-picker"
 import { Button } from "~/components/ui/button"
@@ -61,7 +61,7 @@ export function CultivationAddFormDialog({
             {isSuggested ? "Voorgesteld gewas bevestigen" : "Gewas toevoegen"}
           </DialogTitle>
         </DialogHeader>
-        <CultivationAddForm
+        <CultivationAddDialogForm
           options={options}
           lastCultivationAvailabilityYear={lastCultivationAvailabilityYear}
           defaultValues={defaultValues}
@@ -73,29 +73,68 @@ export function CultivationAddFormDialog({
 }
 
 /**
+ * The {@link CultivationAddForm} for use inside a dialog or sheet. It submits with its own fetcher,
+ * which is discarded together with the dialog content, so a reopened dialog does not show an old
+ * error.
+ *
+ * @param props - The form props, plus `onSuccess`, which is called only after the cultivation is
+ *   saved. After a failed submission the form stays, so the user can correct it.
+ * @returns The form element.
+ */
+export function CultivationAddDialogForm({
+  onSuccess,
+  ...props
+}: CultivationsFormProps & { onSuccess: () => void }) {
+  const fetcher = useFetcher<unknown>()
+  const previousState = useRef(fetcher.state)
+
+  useEffect(() => {
+    const isFinished = previousState.current !== "idle" && fetcher.state === "idle"
+    previousState.current = fetcher.state
+    if (!isFinished) return
+
+    // A saved cultivation gives a `result` (field page) or `closeSheet` (timeline), or no data when
+    // the action redirects. Failed submissions always return other data, such as `errors`.
+    const { data } = fetcher
+    const isSaved =
+      data === undefined ||
+      (typeof data === "object" && data !== null && ("result" in data || "closeSheet" in data))
+    if (isSaved) onSuccess()
+  }, [fetcher, onSuccess])
+
+  return <CultivationAddForm {...props} fetcher={fetcher} />
+}
+
+/**
  * Renders the form to add a cultivation, or to confirm a suggested one, with the crop, the sowing
  * date and the end date.
  *
- * @param props - The form props, plus `editable` (default `true`), `onSuccess`, which is called
- *   after a successful submission, and `action`, the route to submit to.
+ * @param props - The form props, plus `editable` (default `true`), `action`, the route to submit
+ *   to, and `fetcher`, to submit without a navigation. Field errors that the action returns as
+ *   `errors` are shown at the fields.
  * @returns The form element.
  */
 export function CultivationAddForm({
   options,
   lastCultivationAvailabilityYear,
   defaultValues,
-  onSuccess,
   editable = true,
   action,
+  fetcher,
   intent,
   b_id,
   b_lu,
-}: CultivationsFormProps & { editable?: boolean; onSuccess?: () => void; action?: string }) {
+}: CultivationsFormProps & {
+  editable?: boolean
+  action?: string
+  fetcher?: FetcherWithComponents<unknown>
+}) {
   const isSuggested = !!defaultValues
   // Computed once, not on every render: used only as the default when there's no start date yet.
   const [today] = useState(() => new Date())
   const form = useRemixForm<z.infer<typeof CultivationAddFormSchema>>({
     mode: "onTouched",
+    fetcher,
     resolver: zodResolver(CultivationAddFormSchema) as never,
     defaultValues: {
       intent: intent,
@@ -120,17 +159,6 @@ export function CultivationAddForm({
   const current_b_lu_start = useWatch({ control: form.control, name: "b_lu_start" })
   const current_b_lu_end = useWatch({ control: form.control, name: "b_lu_end" })
   const current_b_lu_ya = options.find((option) => option.value === current_b_lu_catalogue)?.b_lu_ya
-
-  const { isSubmitting, isSubmitSuccessful } = form.formState
-  const isSubmittingRef = useRef(isSubmitting)
-
-  useEffect(() => {
-    const wasSubmitting = isSubmittingRef.current
-    isSubmittingRef.current = isSubmitting
-    if (wasSubmitting && !isSubmitting && isSubmitSuccessful) {
-      onSuccess?.()
-    }
-  }, [isSubmitting, isSubmitSuccessful, onSuccess])
 
   return (
     <RemixFormProvider {...form}>

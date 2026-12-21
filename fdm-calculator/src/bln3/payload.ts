@@ -38,6 +38,7 @@ export const BLN3_SCORE_FIELDS = [
   "cultivations",
   "b_soiltype_agr",
   "b_gwl_class",
+  "b_drain",
   ...SOIL_ANALYSIS_FIELDS,
   "a_ss_bcs",
   "a_sc_bcs",

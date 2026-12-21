@@ -60,6 +60,8 @@ import { getSession } from "~/lib/auth.server"
 import { extractErrorMessage } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { saveRvoImport } from "~/lib/rvo-import.server"
+import { describeRvoMaintenance } from "~/lib/rvo-maintenance"
+import { getRvoMaintenance } from "~/lib/rvo-maintenance.server"
 import {
   compareFields,
   fetchRvoFields,
@@ -121,6 +123,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
   // Check if RVO is configured
   const rvoCredentials = getRvoCredentials()
   const isRvoConfigured = rvoCredentials !== undefined
+  const rvoMaintenance = await getRvoMaintenance(session.principal_id, "edicrop")
 
   const farm = await getFarm(fdm, session.principal_id, b_id_farm)
   if (farm) {
@@ -128,8 +131,10 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
     b_name_farm = farm.b_name_farm
   }
 
-  // rvo_token cookie is set by /callback/rvo after a successful token exchange
-  if (rvoToken) {
+  // rvo_token cookie is set by /callback/rvo after a successful token exchange. During active
+  // maintenance the fields are not fetched, also for a login that started before it: the token
+  // is cleared and the connect card shows the maintenance.
+  if (rvoToken && rvoMaintenance?.status !== "active") {
     const rvoAccessToken = rvoToken.accessToken
     rvoMode = rvoToken.mode
     try {
@@ -258,6 +263,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
         showImportButton: true,
         noRvoFieldsFound: false,
         isRvoConfigured,
+        rvoMaintenance,
         rvoMode,
         accessDenied,
         b_name_farm,
@@ -279,6 +285,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       showImportButton: noRvoFieldsFound,
       noRvoFieldsFound,
       isRvoConfigured,
+      rvoMaintenance,
       rvoMode,
       accessDenied,
       b_name_farm,
@@ -298,6 +305,7 @@ export default function RvoImportCreatePage() {
     showImportButton,
     noRvoFieldsFound,
     isRvoConfigured,
+    rvoMaintenance,
     rvoMode,
     accessDenied,
     b_name_farm,
@@ -433,6 +441,7 @@ export default function RvoImportCreatePage() {
                   defaultMode={parseRvoRequestMode(searchParams.get("rvo_mode"))}
                   isImporting={isImporting}
                   isRvoConfigured={isRvoConfigured}
+                  maintenance={rvoMaintenance}
                 />
               )}
             </div>
@@ -523,6 +532,11 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
 
     if (!isRvoConfigured) {
       throw new Response("RVO client is not available", { status: 500 })
+    }
+
+    const rvoMaintenance = await getRvoMaintenance(session.principal_id, "edicrop")
+    if (rvoMaintenance?.status === "active") {
+      return { success: false, message: describeRvoMaintenance(rvoMaintenance) }
     }
 
     const farm = await getFarm(fdm, session.principal_id, b_id_farm)

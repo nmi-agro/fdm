@@ -10,6 +10,7 @@ import {
   formatMeasurePeriod,
   getAddMeasurePath,
   getCatalogueReturnSearch,
+  getDefaultMeasureStart,
   getMeasureCataloguePath,
   getMeasureCode,
   getMeasureRelations,
@@ -79,6 +80,28 @@ describe("measures catalogue paths", () => {
     expect(getCatalogueReturnSearch({ catalogueSearch: 1 })).toBe("")
     expect(getCatalogueReturnSearch(null)).toBe("")
     expect(getCatalogueReturnSearch(undefined)).toBe("")
+  })
+})
+
+describe("getDefaultMeasureStart", () => {
+  it("starts at the start of the year for a measure that is available then", () => {
+    expect(getDefaultMeasureStart("2026-01-01", { m_available_start: "1970-01-01" })).toBe(
+      "2026-01-01",
+    )
+    expect(getDefaultMeasureStart("2026-01-01", { m_available_start: null })).toBe("2026-01-01")
+    expect(getDefaultMeasureStart("2026-01-01", {})).toBe("2026-01-01")
+  })
+
+  it("starts on the first available day of a measure that becomes available during the year", () => {
+    expect(getDefaultMeasureStart("2026-01-01", { m_available_start: "2026-07-01" })).toBe(
+      "2026-07-01",
+    )
+  })
+
+  it("keeps the given start when it is not a date", () => {
+    expect(getDefaultMeasureStart("all-01-01", { m_available_start: "2026-07-01" })).toBe(
+      "all-01-01",
+    )
   })
 })
 

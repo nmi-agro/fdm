@@ -11,6 +11,7 @@ import {
 import { dataWithError, dataWithWarning } from "remix-toast"
 import { formatAppAmountMax } from "~/components/blocks/fertilizer-applications/formschema"
 import { getApplicationAmountUnitLabel } from "~/components/blocks/fertilizer-applications/utils"
+import { getDrainageRuleMessage, UNKNOWN_START_NOT_FIRST } from "~/lib/drainage-rules"
 
 const customErrorAlphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ" // No lookalikes (0, 1, I, O, S, Z)
 const errorIdSize = 8 // Number of characters in ID
@@ -345,6 +346,55 @@ export function isMeasureOverlapError(error: unknown): boolean {
     error,
     "already exists for this field with an overlapping time window",
   )
+}
+
+/**
+ * Builds the response for a cultivation that fdm-core refused because the field already has the
+ * same crop with the same sowing date. `CultivationAddForm` shows the message at the crop field.
+ *
+ * @param error - The caught value.
+ * @returns A 400 response with `errors` per form field, or `undefined` for any other error.
+ */
+export function getDuplicateCultivationResponse(error: unknown) {
+  if (!matchesErrorMessage(error, /Cultivation already exists$/)) return undefined
+  return data(
+    {
+      errors: {
+        b_lu_catalogue: {
+          type: "server",
+          message: "Dit gewas is al toegevoegd met deze zaaidatum.",
+        },
+      },
+    },
+    { status: 400 },
+  )
+}
+
+/**
+ * Checks whether a drainage record was refused because the field already has one there: a
+ * drainage in the same period, an onderbemaling status on the same date, or an earlier drainage
+ * when the start date was left empty.
+ *
+ * @param error - The caught value.
+ * @returns `true` if the error (or one of its causes) is one of those two conflicts.
+ */
+export function isDrainageFieldConflict(error: unknown): boolean {
+  return (
+    containsErrorMessage(error, "already has a drainage in this period") ||
+    containsErrorMessage(error, "already has an onderbemaling status on this date") ||
+    needsDrainageStartDate(error)
+  )
+}
+
+/**
+ * Checks whether a drainage was refused because it was added without a start date to a field
+ * that had an earlier drainage.
+ *
+ * @param error - The caught value.
+ * @returns `true` if the error (or one of its causes) says so.
+ */
+export function needsDrainageStartDate(error: unknown): boolean {
+  return containsErrorMessage(error, UNKNOWN_START_NOT_FIRST)
 }
 
 /**
@@ -733,11 +783,29 @@ export async function handleActionError(error: unknown) {
     )
   }
 
+  // Validation: the measure is not available on the chosen start date (checked by fdm-core)
+  if (findErrorByName(error, "MeasureNotAvailableError")) {
+    console.warn("Measure not available on the start date:", error)
+    return dataWithWarning(
+      null,
+      "Deze maatregel is niet beschikbaar op de gekozen startdatum. Kies een startdatum waarop de maatregel beschikbaar is, of een andere maatregel.",
+      { status: 400 },
+    )
+  }
+
   // Validation: applied amount of a fertilizer application out of range (checked by fdm-core)
   const amountError = findErrorByName(error, "AppAmountOutOfRangeError")
   if (amountError) {
     console.warn("Fertilizer application amount out of range:", error)
     const userMessage = getAppAmountOutOfRangeMessage(amountError)
+    return dataWithWarning({ warning: userMessage }, userMessage, { status: 400 })
+  }
+
+  // Validation: a change that breaks a rule of the drainage data model (checked by fdm-core)
+  const drainageRuleError = findErrorByName(error, "DrainageRuleError")
+  if (drainageRuleError) {
+    console.warn("Drainage rule broken:", error)
+    const userMessage = getDrainageRuleMessage(drainageRuleError.message)
     return dataWithWarning({ warning: userMessage }, userMessage, { status: 400 })
   }
 

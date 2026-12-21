@@ -1,6 +1,9 @@
 /**
  * The actions of the farm measures page (`farm.$b_id_farm.$calendar.measures._index`) save all
  * changes of one submit in one transaction: either every change is saved, or none is.
+ *
+ * The measure pages list only the measures available in the calendar year; a measure that was
+ * recorded but is not available in the year is still shown, marked as not counting.
  */
 import {
   addMeasure,
@@ -10,8 +13,11 @@ import {
 } from "@nmi-agro/fdm-core"
 import { beforeAll, describe, expect, it } from "vitest"
 import { fdm } from "~/lib/fdm.server"
+import { loader as fieldLoader } from "~/routes/farm.$b_id_farm.$calendar.measures.$b_id"
 import { action } from "~/routes/farm.$b_id_farm.$calendar.measures._index"
-import { runRoute, type SeededUser, seedUserWithFarm, TEST_ORIGIN } from "../helpers"
+import { loader as catalogueDetailLoader } from "~/routes/farm.$b_id_farm.$calendar.measures.catalogue.$m_id"
+import { loader as catalogueLoader } from "~/routes/farm.$b_id_farm.$calendar.measures.catalogue._index"
+import { loaderArgs, runRoute, type SeededUser, seedUserWithFarm, TEST_ORIGIN } from "../helpers"
 import { signInAs } from "../session"
 
 /** Synthetic measures, so the tests do not depend on the real catalogue. */
@@ -169,5 +175,99 @@ describe("farm measures actions", () => {
     ])
     expect(removed.status).toBe(200)
     expect(await measuresOf(first, MEASURE_C)).toHaveLength(0)
+  })
+})
+
+describe("measure availability", () => {
+  /** Always available, set to inactive, and recorded before it was set to inactive. */
+  const AVAILABLE = "bln_TEST_FARM_MEASURES_AVAILABLE"
+  const INACTIVE = "bln_TEST_FARM_MEASURES_INACTIVE"
+  const RETIRED = "bln_TEST_FARM_MEASURES_RETIRED"
+
+  /** A synthetic catalogue item with an availability period. */
+  function item(m_id: string, m_available_end: string | null) {
+    return {
+      m_id,
+      m_source: "bln",
+      m_name: `Testmaatregel ${m_id}`,
+      m_description: null,
+      m_summary: null,
+      m_source_url: null,
+      m_conflicts: null,
+      m_available_start: "1970-01-01",
+      m_available_end,
+    }
+  }
+
+  beforeAll(async () => {
+    await syncMeasuresCatalogueArray(fdm, [
+      item(AVAILABLE, null),
+      item(INACTIVE, "1970-01-02"),
+      item(RETIRED, null),
+    ])
+    // Recorded while it was available, then set to inactive
+    await addMeasure(fdm, owner.user.id, fieldIds[0], RETIRED, new Date(`${calendar}-02-01`))
+    await syncMeasuresCatalogueArray(fdm, [item(RETIRED, "1970-01-02")])
+  })
+
+  it("refuses to add a measure that is not available on the start date", async () => {
+    signInAs(owner.user)
+    const { status } = await submit([
+      ["intent", "add"],
+      ["m_id", INACTIVE],
+      ["m_start", `${calendar}-03-01`],
+      ...fieldIds.map((b_id): [string, string] => ["b_id", b_id]),
+    ])
+    expect(status).toBe(400)
+    for (const b_id of fieldIds) {
+      expect(await measuresOf(b_id, INACTIVE)).toHaveLength(0)
+    }
+  })
+
+  it("lists only the available measures, plus the recorded ones with a note", async () => {
+    signInAs(owner.user)
+    const path = `/farm/${owner.ids.farm}/${calendar}/measures/catalogue`
+    const { status, data } = await runRoute(() =>
+      catalogueLoader(loaderArgs(path, { b_id_farm: owner.ids.farm, calendar })),
+    )
+    expect(status).toBe(200)
+    const { catalogue } = data as Awaited<ReturnType<typeof catalogueLoader>>
+    const byId = new Map(catalogue.map((entry) => [entry.m_id, entry]))
+    expect(byId.get(AVAILABLE)?.notCountedInYear).toBeUndefined()
+    expect(byId.has(INACTIVE)).toBe(false)
+    expect(byId.get(RETIRED)?.notCountedInYear).toBe(Number(calendar))
+  })
+
+  it("offers only available measures to add and marks a recorded one that does not count", async () => {
+    signInAs(owner.user)
+    const path = `/farm/${owner.ids.farm}/${calendar}/measures/${fieldIds[0]}`
+    const { status, data } = await runRoute(() =>
+      fieldLoader(loaderArgs(path, { b_id_farm: owner.ids.farm, calendar, b_id: fieldIds[0] })),
+    )
+    expect(status).toBe(200)
+    const result = data as Awaited<ReturnType<typeof fieldLoader>>
+    if (!result.catalogue || !result.measures) {
+      throw new Error("The field is not managed in this year")
+    }
+    const offered = result.catalogue.map((entry) => entry.m_id)
+    expect(offered).toContain(AVAILABLE)
+    expect(offered).not.toContain(INACTIVE)
+    expect(offered).not.toContain(RETIRED)
+    expect(result.measures.map((m) => m.m_id)).toContain(RETIRED)
+    expect(result.notCountedIds).toEqual([RETIRED])
+  })
+
+  it("shows the page of a measure that is not available, without adding it", async () => {
+    signInAs(owner.user)
+    const path = `/farm/${owner.ids.farm}/${calendar}/measures/catalogue/${INACTIVE}`
+    const { status, data } = await runRoute(() =>
+      catalogueDetailLoader(
+        loaderArgs(path, { b_id_farm: owner.ids.farm, calendar, m_id: INACTIVE }),
+      ),
+    )
+    expect(status).toBe(200)
+    const result = data as Awaited<ReturnType<typeof catalogueDetailLoader>>
+    expect(result.availableInYear).toBe(false)
+    expect(result.recordedInYear).toBe(false)
   })
 })

@@ -1,20 +1,31 @@
-import type { FdmType, fdmSchema, PrincipalId, Timeframe } from "@nmi-agro/fdm-core"
+import type {
+  Cultivation,
+  FdmType,
+  FertilizerApplication,
+  Field,
+  fdmSchema,
+  Harvest,
+  PrincipalId,
+  SoilAnalysis,
+  Timeframe,
+} from "@nmi-agro/fdm-core"
 import {
   getCultivations,
   getCultivationsForFarm,
+  getCultivationsForFarms,
   getCultivationsFromCatalogue,
-  getCultivationsFromCatalogues,
-  getEnabledCultivationCataloguesForFarms,
-  getEnabledFertilizerCataloguesForFarms,
   getFertilizerApplications,
   getFertilizerApplicationsForFarm,
+  getFertilizerApplicationsForFarms,
   getFertilizersFromCatalogue,
-  getFertilizersFromCatalogues,
   getField,
   getFields,
+  getFieldsForFarms,
   getHarvestsForFarm,
+  getHarvestsForFarms,
   getSoilAnalyses,
   getSoilAnalysesForFarm,
+  getSoilAnalysesForFarms,
 } from "@nmi-agro/fdm-core"
 import { subYears } from "date-fns"
 import type {
@@ -24,11 +35,14 @@ import type {
 } from "./types"
 import { getSoilParameterEstimates } from "../../estimates"
 import { collectGrazingInputForBalances } from "../grazing-input"
+import { collectCataloguesForFarms, selectCatalogueDetailsForFarm } from "../shared/catalogues"
 import {
+  collectGrazingInputForFarms,
   type FarmGrazingInput,
   type GrazingInputOptions,
   selectGrazingInputForField,
 } from "../shared/grazing/input"
+import { tryCollectPerFarm } from "../shared/per-farm"
 import { PHOSPHATE_HISTORY_YEARS } from "./long-term"
 
 /** Maximum number of simultaneous requests to the NMI API for the soil estimates. */
@@ -197,14 +211,65 @@ async function collectFieldInputs(
       getSoilAnalysesForFarm(tx, principal_id, b_id_farm),
       getFertilizerApplicationsForFarm(tx, principal_id, b_id_farm, timeframe),
     ])
+  return assembleFieldInputs(fields, {
+    cultivationsByField,
+    harvestsByCultivation,
+    soilByField,
+    applicationsByField,
+  })
+}
+
+/**
+ * Collects the field inputs of several farms at once, as {@link collectFieldInputs} does for all
+ * fields of one farm: each kind of record is read for all farms in one query.
+ *
+ * @returns The field inputs per farm. Every farm is in the map.
+ */
+async function collectFieldInputsForFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  farmIds: fdmSchema.farmsTypeSelect["b_id_farm"][],
+  timeframe: Timeframe,
+): Promise<Map<string, PhosphateFieldInput[]>> {
+  // The fields come first, so the records read after them include those of every field that was read
+  const fieldsByFarm = await getFieldsForFarms(fdm, principal_id, farmIds, timeframe)
+  const [cultivationsByFarm, harvestsByFarm, soilByFarm, applicationsByFarm] = await Promise.all([
+    getCultivationsForFarms(fdm, principal_id, farmIds, timeframe),
+    getHarvestsForFarms(fdm, principal_id, farmIds, timeframe),
+    getSoilAnalysesForFarms(fdm, principal_id, farmIds),
+    getFertilizerApplicationsForFarms(fdm, principal_id, farmIds, timeframe),
+  ])
+  return new Map(
+    farmIds.map((b_id_farm) => [
+      b_id_farm,
+      assembleFieldInputs(fieldsByFarm.get(b_id_farm) ?? [], {
+        cultivationsByField: cultivationsByFarm.get(b_id_farm) ?? new Map(),
+        harvestsByCultivation: harvestsByFarm.get(b_id_farm) ?? new Map(),
+        soilByField: soilByFarm.get(b_id_farm) ?? new Map(),
+        applicationsByField: applicationsByFarm.get(b_id_farm) ?? new Map(),
+      }),
+    ]),
+  )
+}
+
+/** The records of the fields of one farm, as the farm-level fdm-core getters return them. */
+interface FarmRecords {
+  cultivationsByField: Map<string, Cultivation[]>
+  harvestsByCultivation: Map<string, Harvest[]>
+  soilByField: Map<string, SoilAnalysis[]>
+  applicationsByField: Map<string, FertilizerApplication[]>
+}
+
+/** Builds the input of each field of a farm from the records of the farm (pure, no queries). */
+function assembleFieldInputs(fields: Field[], records: FarmRecords): PhosphateFieldInput[] {
   return fields.map((field) => {
-    const cultivations = cultivationsByField.get(field.b_id) ?? []
+    const cultivations = records.cultivationsByField.get(field.b_id) ?? []
     return {
       field,
       cultivations,
-      harvests: cultivations.flatMap((c) => harvestsByCultivation.get(c.b_lu) ?? []),
-      soilAnalyses: soilByField.get(field.b_id) ?? [],
-      fertilizerApplications: applicationsByField.get(field.b_id) ?? [],
+      harvests: cultivations.flatMap((c) => records.harvestsByCultivation.get(c.b_lu) ?? []),
+      soilAnalyses: records.soilByField.get(field.b_id) ?? [],
+      fertilizerApplications: records.applicationsByField.get(field.b_id) ?? [],
     }
   })
 }
@@ -230,11 +295,36 @@ async function collectHistory(
   single?: SingleField,
 ): Promise<PhosphateBalanceHistoryYear[]> {
   if (historyYears <= 0) return []
-  const period = {
+  const fields = await collectFieldInputs(
+    tx,
+    principal_id,
+    b_id_farm,
+    historyPeriod(timeFrame, historyYears),
+    single,
+  )
+  return splitHistory(fields, timeFrame, historyYears)
+}
+
+/** The period of the earlier years: the years before the timeframe, up to its start. */
+function historyPeriod(
+  timeFrame: { start: Date; end: Date },
+  historyYears: number,
+): { start: Date; end: Date } {
+  return {
     start: subYears(timeFrame.start, historyYears),
     end: new Date(timeFrame.start.getTime() - 1),
   }
-  const fields = await collectFieldInputs(tx, principal_id, b_id_farm, period, single)
+}
+
+/**
+ * Splits the field inputs of the history period per earlier year: fertilizer applications and
+ * harvests by their date, cultivations that overlap the year (pure, no queries).
+ */
+function splitHistory(
+  fields: PhosphateFieldInput[],
+  timeFrame: { start: Date; end: Date },
+  historyYears: number,
+): PhosphateBalanceHistoryYear[] {
   return Array.from({ length: historyYears }, (_, i) => {
     const frame = { start: subYears(timeFrame.start, i + 1), end: subYears(timeFrame.end, i + 1) }
     return {
@@ -352,17 +442,19 @@ export async function collectInputForPhosphateBalance(
 }
 
 /**
- * Collects the input for the phosphate balance of several farms (e.g. of an organisation), with the
- * catalogues fetched once for all farms. A farm whose input cannot be collected is left out and
- * logged, as in the organic matter balance.
+ * Collects the input for the phosphate balance of several farms (e.g. of an organisation). Each
+ * kind of record, and each catalogue, is read once for all farms together, so the number of
+ * queries does not grow with the number of farms.
  *
  * @param fdm - The FDM instance.
- * @param principal_id - The principal requesting the data.
+ * @param principal_id - The principal requesting the data. Needs read access to every farm.
  * @param farmIds - The farms.
  * @param timeframe - The period of the balance.
  * @param options - `historyYears`: earlier years for the long-term average (default 4);
  *   `nmiApiKey`: adds the NMI soil estimates and crop history.
- * @returns The input per farm, with its `b_id_farm`.
+ * @returns The input per farm, with its `b_id_farm`. A farm whose input cannot be collected is
+ *   logged and left out.
+ * @throws When the principal may not read one of the farms.
  * @alpha
  */
 export async function collectInputForPhosphateBalanceForFarms(
@@ -372,54 +464,67 @@ export async function collectInputForPhosphateBalanceForFarms(
   timeframe: Timeframe,
   options: PhosphateInputOptions = {},
 ): Promise<(PhosphateBalanceInput & { b_id_farm: string })[]> {
+  // A farm that cannot be collected is logged and left out, and does not stop the others
+  return tryCollectPerFarm(
+    [...new Set(farmIds)],
+    (ids) => collectPhosphateInputOfFarms(fdm, principal_id, ids, timeframe, options),
+    (error, b_id_farm) =>
+      console.error(`Failed to collect phosphate balance input for farm ${b_id_farm}:`, error),
+  )
+}
+
+/** Collects the phosphate balance input of several farms in one batch. */
+async function collectPhosphateInputOfFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  uniqueFarmIds: string[],
+  timeframe: Timeframe,
+  options: PhosphateInputOptions,
+): Promise<(PhosphateBalanceInput & { b_id_farm: string })[]> {
   const timeFrame = toTimeFrame(timeframe)
   const historyYears = options.historyYears ?? PHOSPHATE_HISTORY_YEARS
-  const uniqueFarmIds = [...new Set(farmIds)]
-  const { farms, allCultivations, allFertilizers, cultivationCatalogues, fertilizerCatalogues } =
-    await fdm.transaction(async (tx: FdmType) => {
-      const [cultivationCatalogues, fertilizerCatalogues] = await Promise.all([
-        getEnabledCultivationCataloguesForFarms(tx, principal_id, uniqueFarmIds),
-        getEnabledFertilizerCataloguesForFarms(tx, principal_id, uniqueFarmIds),
-      ])
-      const [allCultivations, allFertilizers] = await Promise.all([
-        getCultivationsFromCatalogues(tx, [
-          ...new Set(Object.values(cultivationCatalogues).flat()),
-        ]),
-        getFertilizersFromCatalogues(tx, principal_id, [
-          ...new Set(Object.values(fertilizerCatalogues).flat()),
-        ]),
-      ])
 
-      const settled = await Promise.allSettled(
-        uniqueFarmIds.map(async (b_id_farm) => {
-          const [fieldsWithoutGrazing, historyWithoutGrazing] = await Promise.all([
-            collectFieldInputs(tx, principal_id, b_id_farm, timeFrame),
-            collectHistory(tx, principal_id, b_id_farm, timeFrame, historyYears),
-          ])
-          const { fields, history } = await addGrazing(
-            tx,
-            principal_id,
-            b_id_farm,
-            timeFrame,
-            historyYears,
-            fieldsWithoutGrazing,
-            historyWithoutGrazing,
-          )
-          return { b_id_farm, fields, timeFrame, history }
-        }),
-      )
-      const farms = settled.flatMap((result, i) => {
-        if (result.status === "fulfilled") return [result.value]
-        console.error(
-          `Failed to collect phosphate balance input for farm ${uniqueFarmIds[i]}:`,
-          result.reason,
+  // Read the catalogues and the records of all farms together, a few queries per kind of record
+  // in total. No transaction: the reads run in parallel on separate pooled connections.
+  const [catalogues, fieldsByFarm, historyFieldsByFarm] = await Promise.all([
+    collectCataloguesForFarms(fdm, principal_id, uniqueFarmIds),
+    collectFieldInputsForFarms(fdm, principal_id, uniqueFarmIds, timeFrame),
+    historyYears > 0
+      ? collectFieldInputsForFarms(
+          fdm,
+          principal_id,
+          uniqueFarmIds,
+          historyPeriod(timeFrame, historyYears),
         )
-        return []
-      })
-      return { farms, allCultivations, allFertilizers, cultivationCatalogues, fertilizerCatalogues }
-    })
+      : new Map<string, PhosphateFieldInput[]>(),
+  ])
+  // The grazings of the timeframe and its earlier years, as collectGrazingInputForBalances. Read
+  // after the fields, so they include the grazings of every field that was read.
+  const grazingByFarm = await collectGrazingInputForFarms(fdm, principal_id, uniqueFarmIds, {
+    start: subYears(timeFrame.start, Math.max(historyYears, 0)),
+    end: timeFrame.end,
+  })
 
-  // Outside the transaction: the NMI requests should not hold a database connection
+  const farms = await Promise.all(
+    uniqueFarmIds.map(async (b_id_farm) => {
+      const { fields, history } = await addGrazing(
+        fdm,
+        principal_id,
+        b_id_farm,
+        timeFrame,
+        historyYears,
+        fieldsByFarm.get(b_id_farm) ?? [],
+        historyYears > 0
+          ? splitHistory(historyFieldsByFarm.get(b_id_farm) ?? [], timeFrame, historyYears)
+          : [],
+        undefined,
+        grazingByFarm.get(b_id_farm),
+      )
+      return { b_id_farm, fields, timeFrame, history }
+    }),
+  )
+
+  // No database connection is held during the NMI requests
   if (options.nmiApiKey) {
     await addSoilEstimates(fdm, farms, options.nmiApiKey, historyYears)
   }
@@ -428,22 +533,16 @@ export async function collectInputForPhosphateBalanceForFarms(
   // its crop history
   return farms.map((farm) => {
     const allFields = [...farm.fields, ...farm.history.flatMap((year) => year.fields)]
-    const cultivationSources = new Set(cultivationCatalogues[farm.b_id_farm] ?? [])
-    const cultivationIds = new Set([
-      ...allFields.flatMap((f) => f.cultivations.map((c) => c.b_lu_catalogue)),
-      ...farm.fields.flatMap((f) => (f.cultivation_history ?? []).map((c) => c.b_lu_catalogue)),
-    ])
-    const fertilizerSources = new Set(fertilizerCatalogues[farm.b_id_farm] ?? [])
-    const fertilizerIds = new Set(
-      allFields.flatMap((f) => f.fertilizerApplications.map((a) => a.p_id_catalogue)),
-    )
     return {
       ...farm,
-      cultivationDetails: allCultivations.filter(
-        (c) => cultivationSources.has(c.b_lu_source) && cultivationIds.has(c.b_lu_catalogue),
-      ),
-      fertilizerDetails: allFertilizers.filter(
-        (f) => fertilizerSources.has(f.p_source) && fertilizerIds.has(f.p_id_catalogue),
+      ...selectCatalogueDetailsForFarm(
+        catalogues,
+        farm.b_id_farm,
+        new Set([
+          ...allFields.flatMap((f) => f.cultivations.map((c) => c.b_lu_catalogue)),
+          ...farm.fields.flatMap((f) => (f.cultivation_history ?? []).map((c) => c.b_lu_catalogue)),
+        ]),
+        new Set(allFields.flatMap((f) => f.fertilizerApplications.map((a) => a.p_id_catalogue))),
       ),
     }
   })

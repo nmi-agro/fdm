@@ -4,7 +4,7 @@ import type { FdmType } from "./fdm.types"
 import type { Measure, MeasureCatalogue, MeasureCatalogueDetails } from "./measure.types"
 import type { Timeframe } from "./timeframe"
 import { checkPermission } from "./authorization"
-import { adjustEndDateAtYearStart } from "./date"
+import { adjustEndDateAtYearStart, toFdmDateString } from "./date"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
 import { createId } from "./id"
@@ -25,6 +25,115 @@ const measureCatalogueColumns = {
   m_applicability: schema.measuresCatalogue.m_applicability,
   m_effect_size: schema.measuresCatalogue.m_effect_size,
   m_external_ids: schema.measuresCatalogue.m_external_ids,
+  m_available_start: schema.measuresCatalogue.m_available_start,
+  m_available_end: schema.measuresCatalogue.m_available_end,
+}
+
+/** Columns of a recorded measure returned as a {@link Measure}. */
+const measureColumns = {
+  b_id_measure: schema.measures.b_id_measure,
+  m_id: schema.measuresCatalogue.m_id,
+  b_id: schema.measureAdopting.b_id,
+  m_start: schema.measureAdopting.m_start,
+  m_end: schema.measureAdopting.m_end,
+  m_name: schema.measuresCatalogue.m_name,
+  m_summary: schema.measuresCatalogue.m_summary,
+  m_conflicts: schema.measuresCatalogue.m_conflicts,
+  m_stage_applicability: schema.measuresCatalogue.m_stage_applicability,
+  m_available_start: schema.measuresCatalogue.m_available_start,
+  m_available_end: schema.measuresCatalogue.m_available_end,
+}
+
+/**
+ * Thrown when a measure is recorded with a start date on which the measure is not available in
+ * the catalogue. Its message is written for the user of the API: it names the measure, the date
+ * and the availability period.
+ */
+export class MeasureNotAvailableError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "MeasureNotAvailableError"
+  }
+}
+
+/** The availability period of a measure in the catalogue. */
+type MeasureAvailability = Pick<MeasureCatalogue, "m_available_start" | "m_available_end">
+
+/**
+ * Checks whether a measure is available on a date.
+ *
+ * A measure is available from `m_available_start` up to and including `m_available_end`, both
+ * calendar dates. A missing date means there is no limit on that side. The date is compared as
+ * its calendar date in Europe/Amsterdam.
+ *
+ * @param measure The availability period of the measure, e.g. a {@link MeasureCatalogue}.
+ * @param date The date to check.
+ * @returns `true` when the measure is available on the date.
+ *
+ * @example
+ * ```ts
+ * isMeasureAvailableOn({ m_available_start: "1970-01-01", m_available_end: null }, new Date()) // true
+ * ```
+ */
+export function isMeasureAvailableOn(measure: MeasureAvailability, date: Date): boolean {
+  const day = toFdmDateString(date)
+  return isInAvailability(measure, day, day)
+}
+
+/**
+ * Checks whether a measure is available in a calendar year, that is on at least one day of it.
+ *
+ * A measure that was set to inactive has an end date in the past, so it is not available in any
+ * later year.
+ *
+ * @param measure The availability period of the measure, e.g. a {@link MeasureCatalogue}.
+ * @param year The calendar year, e.g. 2026.
+ * @returns `true` when the availability period overlaps the year.
+ *
+ * @example
+ * ```ts
+ * isMeasureAvailableInYear({ m_available_start: "1970-01-01", m_available_end: "1970-01-02" }, 2026) // false
+ * ```
+ */
+export function isMeasureAvailableInYear(measure: MeasureAvailability, year: number): boolean {
+  const { first, last } = yearBounds(year)
+  return isInAvailability(measure, first, last)
+}
+
+/**
+ * Whether the availability period overlaps the days `first` to `last` (`YYYY-MM-DD`). A period
+ * that ends before it starts is empty, so it overlaps nothing.
+ */
+function isInAvailability(measure: MeasureAvailability, first: string, last: string): boolean {
+  const { m_available_start: start, m_available_end: end } = measure
+  if (start && end && start > end) return false
+  return (!start || start <= last) && (!end || end >= first)
+}
+
+/** The first and last day of a calendar year as `YYYY-MM-DD`. */
+function yearBounds(year: number): { first: string; last: string } {
+  const y = String(year).padStart(4, "0")
+  return { first: `${y}-01-01`, last: `${y}-12-31` }
+}
+
+/**
+ * Throws a {@link MeasureNotAvailableError} when the measure is not available on `m_start`.
+ *
+ * @param m_id The catalogue ID of the measure.
+ * @param availability The availability period of the measure in the catalogue.
+ * @param m_start The start date of the recorded measure.
+ */
+function assertMeasureAvailableOn(
+  m_id: string,
+  availability: MeasureAvailability,
+  m_start: Date,
+): void {
+  if (isMeasureAvailableOn(availability, m_start)) return
+  const from = availability.m_available_start ?? "the start"
+  const until = availability.m_available_end ?? "no end date"
+  throw new MeasureNotAvailableError(
+    `Measure ${m_id} is not available on ${toFdmDateString(m_start)}: it is available from ${from} until ${until}.`,
+  )
 }
 
 /**
@@ -124,13 +233,18 @@ export async function addMeasure(
       .where(eq(schema.fieldAcquiring.b_id, b_id))
       .limit(1)
     const catalogueSource = await fdm
-      .select({ m_source: schema.measuresCatalogue.m_source })
+      .select({
+        m_source: schema.measuresCatalogue.m_source,
+        m_available_start: schema.measuresCatalogue.m_available_start,
+        m_available_end: schema.measuresCatalogue.m_available_end,
+      })
       .from(schema.measuresCatalogue)
       .where(eq(schema.measuresCatalogue.m_id, m_id))
       .limit(1)
     if (catalogueSource.length === 0) {
       throw new Error(`Measure catalogue item not found: ${m_id}`)
     }
+    assertMeasureAvailableOn(m_id, catalogueSource[0], m_start)
     if (fieldFarm.length > 0) {
       const enabled = await fdm
         .select()
@@ -199,17 +313,7 @@ export async function getMeasure(
     await checkPermission(fdm, "field", "read", applying[0].b_id, principal_id, "getMeasure")
 
     const rows = await fdm
-      .select({
-        b_id_measure: schema.measures.b_id_measure,
-        m_id: schema.measuresCatalogue.m_id,
-        b_id: schema.measureAdopting.b_id,
-        m_start: schema.measureAdopting.m_start,
-        m_end: schema.measureAdopting.m_end,
-        m_name: schema.measuresCatalogue.m_name,
-        m_summary: schema.measuresCatalogue.m_summary,
-        m_conflicts: schema.measuresCatalogue.m_conflicts,
-        m_stage_applicability: schema.measuresCatalogue.m_stage_applicability,
-      })
+      .select(measureColumns)
       .from(schema.measures)
       .innerJoin(
         schema.measureAdopting,
@@ -250,17 +354,7 @@ export async function getMeasures(
     const timeframeCondition = buildMeasureTimeframeCondition(timeframe)
 
     const rows = await fdm
-      .select({
-        b_id_measure: schema.measures.b_id_measure,
-        m_id: schema.measuresCatalogue.m_id,
-        b_id: schema.measureAdopting.b_id,
-        m_start: schema.measureAdopting.m_start,
-        m_end: schema.measureAdopting.m_end,
-        m_name: schema.measuresCatalogue.m_name,
-        m_summary: schema.measuresCatalogue.m_summary,
-        m_conflicts: schema.measuresCatalogue.m_conflicts,
-        m_stage_applicability: schema.measuresCatalogue.m_stage_applicability,
-      })
+      .select(measureColumns)
       .from(schema.measures)
       .innerJoin(
         schema.measureAdopting,
@@ -301,17 +395,7 @@ export async function getMeasuresForFarm(
     const timeframeCondition = buildMeasureTimeframeCondition(timeframe)
 
     const rows = await fdm
-      .select({
-        b_id_measure: schema.measures.b_id_measure,
-        m_id: schema.measuresCatalogue.m_id,
-        b_id: schema.measureAdopting.b_id,
-        m_start: schema.measureAdopting.m_start,
-        m_end: schema.measureAdopting.m_end,
-        m_name: schema.measuresCatalogue.m_name,
-        m_summary: schema.measuresCatalogue.m_summary,
-        m_conflicts: schema.measuresCatalogue.m_conflicts,
-        m_stage_applicability: schema.measuresCatalogue.m_stage_applicability,
-      })
+      .select(measureColumns)
       .from(schema.measures)
       .innerJoin(
         schema.measureAdopting,
@@ -345,23 +429,51 @@ export async function getMeasuresForFarm(
 }
 
 /**
- * Returns all available entries from the `measures_catalogue` table.
+ * Returns the entries from the `measures_catalogue` table, optionally only those available in a
+ * calendar year.
  *
  * No permission check is performed — the catalogue is not per-user data.
  *
  * @param fdm The FDM instance providing the connection to the database.
+ * @param year Optional calendar year. When given, only the measures available on at least one day
+ *   of that year are returned (see `isMeasureAvailableInYear`); measures that were set to
+ *   inactive are left out. Omit it to get the whole catalogue.
  * @returns A Promise resolving to an array of {@link MeasureCatalogue}.
  */
-export async function getMeasuresFromCatalogue(fdm: FdmType): Promise<MeasureCatalogue[]> {
+export async function getMeasuresFromCatalogue(
+  fdm: FdmType,
+  year?: number,
+): Promise<MeasureCatalogue[]> {
   try {
+    let where: SQL | undefined
+    if (typeof year === "number") {
+      const { first, last } = yearBounds(year)
+      where = and(
+        or(
+          isNull(schema.measuresCatalogue.m_available_start),
+          lte(schema.measuresCatalogue.m_available_start, last),
+        ),
+        or(
+          isNull(schema.measuresCatalogue.m_available_end),
+          gte(schema.measuresCatalogue.m_available_end, first),
+        ),
+        // A period that ends before it starts is empty, as in `isMeasureAvailableInYear`
+        or(
+          isNull(schema.measuresCatalogue.m_available_start),
+          isNull(schema.measuresCatalogue.m_available_end),
+          lte(schema.measuresCatalogue.m_available_start, schema.measuresCatalogue.m_available_end),
+        ),
+      )
+    }
     const rows = await fdm
       .select(measureCatalogueColumns)
       .from(schema.measuresCatalogue)
+      .where(where)
       .orderBy(asc(schema.measuresCatalogue.m_source), asc(schema.measuresCatalogue.m_name))
 
     return rows as MeasureCatalogue[]
   } catch (err) {
-    throw handleError(err, "Exception for getMeasuresFromCatalogue", {})
+    throw handleError(err, "Exception for getMeasuresFromCatalogue", { year })
   }
 }
 
@@ -444,13 +556,23 @@ export async function updateMeasure(
       throw new Error("m_end cannot be earlier than m_start")
     }
 
-    // Fetch m_id for the overlap check
+    // Fetch m_id and its availability for the checks
     const measureRow = await fdm
-      .select({ m_id: schema.measures.m_id })
+      .select({
+        m_id: schema.measures.m_id,
+        m_available_start: schema.measuresCatalogue.m_available_start,
+        m_available_end: schema.measuresCatalogue.m_available_end,
+      })
       .from(schema.measures)
+      .innerJoin(schema.measuresCatalogue, eq(schema.measures.m_id, schema.measuresCatalogue.m_id))
       .where(eq(schema.measures.b_id_measure, b_id_measure))
       .limit(1)
     if (measureRow.length > 0) {
+      // Only a new start date is checked, so a measure that is no longer available can still be ended
+      const storedStart = applying[0].m_start ? toFdmDateString(applying[0].m_start) : null
+      if (m_start !== undefined && toFdmDateString(m_start) !== storedStart) {
+        assertMeasureAvailableOn(measureRow[0].m_id, measureRow[0], m_start)
+      }
       await assertNoMeasureOverlap(
         fdm,
         applying[0].b_id,

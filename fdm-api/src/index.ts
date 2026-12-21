@@ -23,6 +23,9 @@ import {
   acceptInvitation,
   addCultivation,
   addDerogation,
+  addDrainage,
+  addDrainageFlushing,
+  addDrainageLevel,
   addFarm,
   addFarmToGroup,
   addFertilizer,
@@ -35,6 +38,7 @@ import {
   addSoilAnalysis,
   addSoilImage,
   addSoilImageAnnotation,
+  addSubpolderStatus,
   createFarmGroup,
   declineInvitation,
   enableAnimalCategoryCatalogue,
@@ -51,6 +55,11 @@ import {
   getCurrentSoilData,
   getCurrentSoilDataForFarm,
   getCurrentSoilDataPerZone,
+  getDrainage,
+  getDrainageFlushing,
+  getDrainageLevel,
+  getDrainages,
+  getDrainagesForFarm,
   getEnabledCultivationCatalogues,
   getEnabledFertilizerCatalogues,
   getEnabledMeasureCatalogues,
@@ -86,12 +95,17 @@ import {
   getReport,
   getReports,
   getSoilImages,
+  getSubpolderStatus,
+  getSubpolderStatuses,
   listDerogations,
   listFarmGroups,
   listOrganicCertifications,
   listPendingInvitationsForUser,
   removeCultivation,
   removeDerogation,
+  removeDrainage,
+  removeDrainageFlushing,
+  removeDrainageLevel,
   removeFarm,
   removeFarmFromGroup,
   removeFarmGroup,
@@ -106,9 +120,14 @@ import {
   removeSoilAnalysis,
   removeSoilImage,
   removeSoilImageAnnotation,
+  removeSubpolderStatus,
   renameFarmGroup,
+  replaceDrainage,
   setGrazingIntention,
   updateCultivation,
+  updateDrainage,
+  updateDrainageFlushing,
+  updateDrainageLevel,
   updateFarm,
   updateFarmGroupMembership,
   updateFertilizerApplication,
@@ -118,6 +137,7 @@ import {
   updateMeasure,
   updateSoilAnalysis,
   updateSoilImageAnnotation,
+  updateSubpolderStatus,
 } from "@nmi-agro/fdm-core"
 import {
   createReportStatusChecker,
@@ -233,6 +253,27 @@ export interface FdmApiServices {
   addMeasure: typeof addMeasure
   updateMeasure: typeof updateMeasure
   removeMeasure: typeof removeMeasure
+  // Drainage and onderbemaling
+  getDrainages: typeof getDrainages
+  getDrainagesForFarm: typeof getDrainagesForFarm
+  getDrainage: typeof getDrainage
+  addDrainage: typeof addDrainage
+  updateDrainage: typeof updateDrainage
+  replaceDrainage: typeof replaceDrainage
+  removeDrainage: typeof removeDrainage
+  getDrainageLevel: typeof getDrainageLevel
+  addDrainageLevel: typeof addDrainageLevel
+  updateDrainageLevel: typeof updateDrainageLevel
+  removeDrainageLevel: typeof removeDrainageLevel
+  getDrainageFlushing: typeof getDrainageFlushing
+  addDrainageFlushing: typeof addDrainageFlushing
+  updateDrainageFlushing: typeof updateDrainageFlushing
+  removeDrainageFlushing: typeof removeDrainageFlushing
+  getSubpolderStatuses: typeof getSubpolderStatuses
+  getSubpolderStatus: typeof getSubpolderStatus
+  addSubpolderStatus: typeof addSubpolderStatus
+  updateSubpolderStatus: typeof updateSubpolderStatus
+  removeSubpolderStatus: typeof removeSubpolderStatus
   // indicators and measure options
   getFieldIndicators: typeof getFieldIndicators
   getFarmIndicators: typeof getFarmIndicators
@@ -389,6 +430,26 @@ export const defaultServices: Omit<FdmApiServices, "getReportBranding"> = {
   addMeasure,
   updateMeasure,
   removeMeasure,
+  getDrainages,
+  getDrainagesForFarm,
+  getDrainage,
+  addDrainage,
+  updateDrainage,
+  replaceDrainage,
+  removeDrainage,
+  getDrainageLevel,
+  addDrainageLevel,
+  updateDrainageLevel,
+  removeDrainageLevel,
+  getDrainageFlushing,
+  addDrainageFlushing,
+  updateDrainageFlushing,
+  removeDrainageFlushing,
+  getSubpolderStatuses,
+  getSubpolderStatus,
+  addSubpolderStatus,
+  updateSubpolderStatus,
+  removeSubpolderStatus,
   getFieldIndicators,
   getFarmIndicators,
   getFieldMeasureOptions,

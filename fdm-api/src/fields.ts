@@ -37,6 +37,20 @@ export const FertilizerApplicationIdSchema = z
 export const MeasureIdSchema = z
   .string()
   .describe("Unique identifier of the measure as applied on a field.")
+/** Identifier of a drainage on a field. */
+export const DrainageIdSchema = z.string().describe("Unique identifier of the drainage of a field.")
+/** Identifier of a level setting of controlled drainage. */
+export const DrainageLevelIdSchema = z
+  .string()
+  .describe("Unique identifier of the level setting of controlled drainage.")
+/** Identifier of a flushing of the drains. */
+export const DrainageFlushingIdSchema = z
+  .string()
+  .describe("Unique identifier of the flushing of the drains.")
+/** Identifier of an onderbemaling status of a field. */
+export const SubpolderStatusIdSchema = z
+  .string()
+  .describe("Unique identifier of the onderbemaling (subpolder) status of a field.")
 /** Identifier of an organic certification. */
 export const OrganicCertificationIdSchema = z
   .string()
