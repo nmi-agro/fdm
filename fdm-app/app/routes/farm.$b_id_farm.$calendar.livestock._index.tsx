@@ -28,7 +28,7 @@ import { Button } from "~/components/ui/button"
 import { Card } from "~/components/ui/card"
 import { Progress } from "~/components/ui/progress"
 import { getSession } from "~/lib/auth.server"
-import { getCalendar, getTimeframe } from "~/lib/calendar"
+import { getCalendar, getFarmDashboardPath, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
@@ -221,7 +221,13 @@ export default function MelkveeOverview() {
 
   return (
     <PageContainer className="bg-background">
-      <Header action={{ to: `/farm/${b_id_farm}`, label: "Terug naar bedrijf", disabled: false }}>
+      <Header
+        action={{
+          to: getFarmDashboardPath(b_id_farm, calendar),
+          label: "Terug naar bedrijf",
+          disabled: false,
+        }}
+      >
         <HeaderFarm b_id_farm={b_id_farm} farmOptions={farmOptions} />
         <BreadcrumbSeparator />
         <BreadcrumbItem>Melkvee</BreadcrumbItem>

@@ -5,6 +5,7 @@ import {
   getCalendarSelection,
   getContextualDate,
   getDefaultPickerMonth,
+  getFarmDashboardPath,
   getTimeframe,
   getTimeframeForYears,
   isSupportedYear,
@@ -97,5 +98,19 @@ describe("getCalendarSelection", () => {
     const years = getCalendarSelection()
     expect(years[0]).toBe(String(nextYear))
     expect(years.at(-1)).toBe("2020")
+  })
+})
+
+describe("getFarmDashboardPath", () => {
+  it("puts a year other than the current one in the search parameter", () => {
+    expect(getFarmDashboardPath("abc", "2024")).toBe("/farm/abc?calendar=2024")
+  })
+
+  it("leaves the current year, all years and an unknown year out", () => {
+    const currentYear = String(new Date().getFullYear())
+    expect(getFarmDashboardPath("abc", currentYear)).toBe("/farm/abc")
+    expect(getFarmDashboardPath("abc", "all")).toBe("/farm/abc")
+    expect(getFarmDashboardPath("abc", "1900")).toBe("/farm/abc")
+    expect(getFarmDashboardPath("abc")).toBe("/farm/abc")
   })
 })

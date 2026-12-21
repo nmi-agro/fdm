@@ -7,6 +7,8 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
+import { getFarmDashboardPath } from "~/lib/calendar"
+import { useCalendarStore } from "~/store/calendar"
 
 export function getSafeFarmPath(currentPath: string, newFarmId: string) {
   const segments = currentPath.split("/").filter(Boolean)
@@ -53,12 +55,13 @@ export function HeaderFarm({
 }) {
   const location = useLocation()
   const currentPath = String(location.pathname)
+  const calendar = useCalendarStore((state) => state.calendar)
 
   return (
     <>
       <BreadcrumbItem className="hidden xl:block">
         {b_id_farm ? (
-          <BreadcrumbLink href={`/farm/${b_id_farm}`}>Bedrijf</BreadcrumbLink>
+          <BreadcrumbLink href={getFarmDashboardPath(b_id_farm, calendar)}>Bedrijf</BreadcrumbLink>
         ) : (
           <span>Bedrijf</span>
         )}
