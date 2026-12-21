@@ -9,6 +9,7 @@ import {
   getCultivationsForFarm,
   getFields,
   getMeasuresForFarm,
+  isMeasureAvailableInYear,
   type MeasureCatalogue,
   type PrincipalId,
   type Timeframe,
@@ -63,7 +64,11 @@ type FarmNextStepsArgs = {
   b_year: number
   timeframe?: Timeframe
   measuresMap: Map<string, { m_id: string }[]>
-  catalogue: { m_id: string; m_name: string }[]
+  /**
+   * The catalogue entries, for their names. Only the entries available in `b_year` are
+   * recommended.
+   */
+  catalogue: Pick<MeasureCatalogue, "m_id" | "m_name" | "m_available_start" | "m_available_end">[]
   farmFields?: Field[]
   /** The inputs from `collectFarmMeasureInputs`, covering at least the fields. */
   measureInputs?: Promise<FarmMeasureInputs>
@@ -138,6 +143,10 @@ async function buildFarmNextSteps({
     scoreByBid,
     activeMeasureIdsByField,
     measureNameById: new Map(catalogue.map((m) => [m.m_id, m.m_name])),
+    // A measure that is not available in the year cannot be added, so it is not recommended
+    selectableMeasureIds: new Set(
+      catalogue.filter((m) => isMeasureAvailableInYear(m, b_year)).map((m) => m.m_id),
+    ),
     measureInputs,
     applicabilityByField: knownApplicabilityByField,
   })

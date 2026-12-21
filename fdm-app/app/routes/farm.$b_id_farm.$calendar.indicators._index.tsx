@@ -2,6 +2,7 @@ import {
   getFields,
   getMeasuresForFarm,
   getMeasuresFromCatalogue,
+  isMeasureAvailableInYear,
   type PrincipalId,
   type Timeframe,
 } from "@nmi-agro/fdm-core"
@@ -90,6 +91,10 @@ async function getFarmMeasureRecommendations({
     scoreByBid,
     activeMeasureIdsByField,
     measureNameById: new Map(catalogue.map((m) => [m.m_id, m.m_name])),
+    // A measure that is not available in the year cannot be added, so it is not recommended
+    selectableMeasureIds: new Set(
+      catalogue.filter((m) => isMeasureAvailableInYear(m, b_year)).map((m) => m.m_id),
+    ),
   })
 
   const toRecommendations = (items: typeof opportunities) =>
