@@ -3,13 +3,15 @@ import { addReport, removeReport } from "@nmi-agro/fdm-core"
 import { buildObjectKey, type FileStorage } from "@nmi-agro/fdm-storage"
 import { randomUUID } from "node:crypto"
 import { z } from "zod"
-import type { ReportBranding } from "./fertilizer-plan/types"
 import type { AnyReportType, ReportParameters } from "./registry"
+import { bbwpReportType } from "./bbwp/index"
 import { fertilizerPlanReportType } from "./fertilizer-plan/index"
+import { getBrandingForReportType, type ReportBranding } from "./pdf/branding"
 
 /** The registered report types, by ID. */
 export const reportTypes: Readonly<Record<string, AnyReportType>> = {
   [fertilizerPlanReportType.id]: fertilizerPlanReportType,
+  [bbwpReportType.id]: bbwpReportType,
 }
 
 /**
@@ -133,7 +135,7 @@ export async function establishReport(input: EstablishReportInput): Promise<stri
     )
   }
   const output = checked.data
-  const pdf = await type.renderPdf(output, input.branding)
+  const pdf = await type.renderPdf(output, getBrandingForReportType(input.branding, type.id))
 
   const objectKey = buildObjectKey(type.storagePrefix, randomUUID(), "pdf")
   await storage.upload(objectKey, pdf, "application/pdf")

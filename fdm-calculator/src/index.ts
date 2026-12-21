@@ -167,7 +167,11 @@ export {
   getOrganicMatterBalanceForFarms,
   getPhosphateBalanceForFarms,
 } from "./balance/farms"
-export { combineFarmMeasureSummaries, getFarmMeasureSummary } from "./bln3/farm-measures"
+export {
+  combineFarmMeasureSummaries,
+  getFarmMeasureSummary,
+  summarizeFarmMeasures,
+} from "./bln3/farm-measures"
 export type {
   CombinedMeasureSummary,
   CombinedMeasureSummaryItem,

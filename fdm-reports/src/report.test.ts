@@ -87,6 +87,16 @@ describe("getReportType and getReportJsonSchema", () => {
     })
   })
 
+  it("returns the BBWP type and its JSON Schema with version", () => {
+    expect(getReportType("bbwp").label).toBe("BedrijfsBodemWaterPlan")
+    const { schemaVersion, jsonSchema } = getReportJsonSchema("bbwp")
+    expect(schemaVersion).toBe("1.0.0")
+    expect(jsonSchema).toMatchObject({
+      type: "object",
+      properties: expect.objectContaining({ scores: expect.any(Object) }),
+    })
+  })
+
   it("rejects an unknown report type, also one named after an object property", () => {
     expect(() => getReportType("unknown")).toThrow("Unknown report type: unknown")
     expect(() => getReportType("constructor")).toThrow("Unknown report type: constructor")

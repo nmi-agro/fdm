@@ -1,0 +1,239 @@
+import type { FdmType } from "@nmi-agro/fdm-core"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+const core = vi.hoisted(() => ({
+  getFarm: vi.fn(),
+  getMeasuresForFarm: vi.fn(),
+  getCultivationsForFarm: vi.fn(),
+  getDataRequestForFarm: vi.fn(),
+  getMatchingFieldIds: vi.fn(),
+}))
+// The BLN3 collector and scoring are tested in fdm-calculator
+const calculator = vi.hoisted(() => ({
+  collectInputForBln3ScoreForFarm: vi.fn(),
+  getFarmIndicatorsFromInput: vi.fn(),
+}))
+
+vi.mock("@nmi-agro/fdm-core", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...core,
+}))
+vi.mock("@nmi-agro/fdm-calculator", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...calculator,
+}))
+
+const { collectBbwpInput, computeBbwpData, getBbwpInputHash } = await import("./data")
+const { renderBbwpPdf } = await import("./index")
+const { bbwpReportSchema } = await import("./schema")
+
+const fdm = {} as FdmType
+
+/** Synthetic fields: two scored, one buffer strip. */
+const fields = [
+  { b_id: "f1", b_name: "Akker", b_area: 1, b_bufferstrip: false },
+  { b_id: "f2", b_name: "Weide", b_area: 3, b_bufferstrip: false },
+  { b_id: "f3", b_name: "Strook", b_area: 0.5, b_bufferstrip: true },
+]
+
+const grass = {
+  b_lu: "c1",
+  b_lu_catalogue: "nl_265",
+  b_lu_name: "Grasland, blijvend",
+  b_lu_croprotation: "grass",
+  b_lu_start: new Date("2025-01-01"),
+  b_lu_end: null,
+}
+
+const measure = {
+  b_id_measure: "bm1",
+  m_id: "bln_BM1",
+  m_name: "Vanggewas",
+  m_summary: null,
+  m_conflicts: null,
+  m_start: new Date(2026, 2, 1),
+  m_end: null,
+}
+
+/** A BLN3 score with the nine BBWP indicators at one value, plus one other indicator. */
+const score = (index: number, value: number, bbwp: number) => ({
+  indicators: [
+    ...["GW_GWR", "GW_NLEA", "GW_WHC", "P_DS", "P_WS", "NUT_N", "NUT_P", "SW_NLEA", "SW_PLEA"].map(
+      (indicator_id) => ({ indicator_id, status: 0, target: 0, index, impact: 0, score: value }),
+    ),
+    { indicator_id: "B_DI", status: 0, target: 0, index: 0.1, impact: 0, score: 0.1 },
+  ],
+  aggregations: [{ aggregation_id: "S_BBWP", score: bbwp }],
+})
+
+const indicators = {
+  b_id_farm: "farm-1",
+  year: 2026,
+  fields: [
+    {
+      b_id: "f1",
+      b_area: 1,
+      score: score(0.2, 0.3, 0.3),
+      soil_status: "estimated",
+      has_bcs: false,
+    },
+    { b_id: "f2", b_area: 3, score: score(0.6, 0.8, 0.8), soil_status: "measured", has_bcs: true },
+  ],
+  excluded: [{ b_id: "f3", b_area: 0.5, exclusion_reason: "bufferstrip" }],
+  farm: {
+    indicators: [
+      { indicator_id: "GW_GWR", index: 0.5, score: 0.675 },
+      { indicator_id: "B_DI", index: 0.1, score: 0.1 },
+    ],
+    aggregations: [{ aggregation_id: "S_BBWP", score: 0.675 }],
+  },
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  core.getFarm.mockResolvedValue({
+    b_id_farm: "farm-1",
+    b_name_farm: "Proefbedrijf",
+    b_businessid_farm: "12345678",
+    b_id_principal: "reader",
+    roles: ["owner"],
+  })
+  core.getMeasuresForFarm.mockResolvedValue(new Map([["f1", [{ ...measure, b_id: "f1" }]]]))
+  core.getCultivationsForFarm.mockResolvedValue(
+    new Map([
+      ["f1", [grass]],
+      ["f2", [grass]],
+    ]),
+  )
+  calculator.collectInputForBln3ScoreForFarm.mockResolvedValue({
+    fields,
+    inputs: new Map([
+      ["f1", { b_lu_catalogue: "nl_265" }],
+      ["f2", { b_lu_catalogue: "nl_265" }],
+      ["f3", { isExcluded: true, exclusionReason: "bufferstrip" }],
+    ]),
+  })
+  calculator.getFarmIndicatorsFromInput.mockResolvedValue(indicators)
+})
+
+describe("collectBbwpInput", () => {
+  it("stores the per-field data as plain objects, without the reader", async () => {
+    const input = await collectBbwpInput(fdm, "p1", "farm-1", 2026)
+
+    expect(input.bln3Inputs).toEqual({
+      f1: { b_lu_catalogue: "nl_265" },
+      f2: { b_lu_catalogue: "nl_265" },
+      f3: { isExcluded: true, exclusionReason: "bufferstrip" },
+    })
+    expect(Object.keys(input.measures)).toEqual(["f1"])
+    expect(input.farm).not.toHaveProperty("roles")
+    expect(input.farm).not.toHaveProperty("b_id_principal")
+    expect(input.scope).toBeUndefined()
+  })
+
+  it("has the same hash for every reader and a new one when a field input changes", async () => {
+    const first = getBbwpInputHash(await collectBbwpInput(fdm, "p1", "farm-1", 2026))
+    core.getFarm.mockResolvedValue({
+      b_id_farm: "farm-1",
+      b_name_farm: "Proefbedrijf",
+      b_businessid_farm: "12345678",
+      b_id_principal: "advisor",
+      roles: ["advisor"],
+    })
+    expect(getBbwpInputHash(await collectBbwpInput(fdm, "p2", "farm-1", 2026))).toBe(first)
+
+    calculator.collectInputForBln3ScoreForFarm.mockResolvedValue({
+      fields,
+      inputs: new Map([["f1", { b_lu_catalogue: "nl_2014" }]]),
+    })
+    expect(getBbwpInputHash(await collectBbwpInput(fdm, "p1", "farm-1", 2026))).not.toBe(first)
+  })
+})
+
+describe("computeBbwpData", () => {
+  it("returns the BBWP scores per field and for the farm, valid against the schema", async () => {
+    const input = await collectBbwpInput(fdm, "p1", "farm-1", 2026)
+    const report = await computeBbwpData(fdm, input, { nmiApiKey: "key" })
+
+    expect(bbwpReportSchema.safeParse(report).success).toBe(true)
+    expect(calculator.getFarmIndicatorsFromInput).toHaveBeenCalledWith(
+      fdm,
+      "farm-1",
+      2026,
+      { fields, inputs: expect.any(Map) },
+      "key",
+    )
+    expect(report.totalArea).toBe(4.5)
+    expect(report.scoredArea).toBe(4)
+    expect(report.scores.farm).toEqual({
+      bbwp: 0.675,
+      indicators: [{ indicator_id: "GW_GWR", index: 0.5, score: 0.675 }],
+    })
+    const akker = report.scores.fields.find((field) => field.b_id === "f1")
+    expect(akker).toMatchObject({
+      b_name: "Akker",
+      mainCrop: "Grasland, blijvend",
+      soil_status: "estimated",
+      bbwp: 0.3,
+      measures: [{ m_id: "bln_BM1", m_name: "Vanggewas" }],
+    })
+    // Only the nine BBWP indicators, in report order
+    expect(akker?.indicators).toHaveLength(9)
+    expect(akker?.indicators[0]).toEqual({ indicator_id: "GW_GWR", index: 0.2, score: 0.3 })
+    expect(report.scores.excluded).toEqual([
+      { b_id: "f3", b_name: "Strook", b_area: 0.5, exclusion_reason: "bufferstrip" },
+    ])
+    expect(report.measures).toEqual([
+      {
+        m_id: "bln_BM1",
+        m_name: "Vanggewas",
+        m_summary: null,
+        m_start: "2026-03-01",
+        m_end: null,
+        fieldCount: 1,
+      },
+    ])
+  })
+
+  it("lists the fields with a BBWP indicator below 40 as needing attention", async () => {
+    const report = await computeBbwpData(fdm, await collectBbwpInput(fdm, "p1", "farm-1", 2026), {
+      nmiApiKey: "key",
+    })
+    // Akker scores 30 on every indicator; Weide scores 80
+    expect(report.fieldsAttention).toEqual([
+      expect.objectContaining({ b_id: "f1", bbwp: 0.3, indicators: expect.any(Array) }),
+    ])
+    expect(report.fieldsAttention[0].indicators).toHaveLength(9)
+  })
+
+  it("holds only the matching fields for a data request, with the farm scores of the whole farm", async () => {
+    core.getDataRequestForFarm.mockResolvedValue({
+      request: { b_request_matching_fields_only: true },
+    })
+    core.getMatchingFieldIds.mockResolvedValue(["f2", "f3"])
+    const input = await collectBbwpInput(fdm, "p1", "farm-1", 2026, { b_id_request: "r1" })
+    const report = await computeBbwpData(fdm, input, { nmiApiKey: "key" })
+
+    expect(report.scope).toEqual({ b_id_request: "r1", matching_fields: 2, total_fields: 3 })
+    expect(report.scores.fields.map((field) => field.b_id)).toEqual(["f2"])
+    expect(report.scores.excluded.map((field) => field.b_id)).toEqual(["f3"])
+    expect(report.fieldsAttention).toEqual([])
+    expect(report.scores.farm.bbwp).toBe(0.675)
+  })
+
+  it("passes an error of the scores on", async () => {
+    calculator.getFarmIndicatorsFromInput.mockRejectedValue(new Error("no key"))
+    const input = await collectBbwpInput(fdm, "p1", "farm-1", 2026)
+    await expect(computeBbwpData(fdm, input, { nmiApiKey: undefined })).rejects.toThrow("no key")
+  })
+})
+
+describe("renderBbwpPdf", () => {
+  it("renders a PDF from the report and the branding", async () => {
+    const report = await computeBbwpData(fdm, await collectBbwpInput(fdm, "p1", "farm-1", 2026), {
+      nmiApiKey: "key",
+    })
+    const pdf = await renderBbwpPdf(report, { name: "FDM", coverImageCredit: "Foto: test" })
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-")
+  }, 30_000)
+})

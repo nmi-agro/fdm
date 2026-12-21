@@ -8,6 +8,7 @@ import { sanitizeForFilename } from "~/lib/download-utils"
  */
 export const REPORT_TYPE_LABELS: Record<string, string> = {
   fertilizer_plan: "Bemestingsplan",
+  bbwp: "BedrijfsBodemWaterPlan",
 }
 
 /**
@@ -30,6 +31,26 @@ export const REPORT_TYPE_CONTENTS: Record<string, { id: string; label: string }[
       id: "fields",
       label:
         "Per perceel: gewas, bodem, gebruiksnormen, advies, geplande giften en bemestingen, en de organischestofbalans. Zonder de ligging van de percelen.",
+    },
+  ],
+  bbwp: [
+    {
+      id: "farm",
+      label:
+        "Naam en KvK-nummer van het bedrijf, het jaar en de oppervlakte, ook die van de percelen met een score",
+    },
+    {
+      id: "measures",
+      label: "De maatregelen van het jaar, met het aantal percelen per maatregel",
+    },
+    {
+      id: "fieldsAttention",
+      label: "De percelen met een indicator onder 40, met die indicatoren",
+    },
+    {
+      id: "scores",
+      label:
+        "De scores van de negen BBWP-indicatoren zonder en met maatregelen en de BBWP-score, per perceel en voor het bedrijf, en de percelen zonder score. Zonder de ligging van de percelen.",
     },
   ],
 }

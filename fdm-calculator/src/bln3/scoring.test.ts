@@ -158,6 +158,21 @@ describe("aggregateFarmScores", () => {
     expect(result.indicators).toEqual([{ indicator_id: "C_N", score: 0.5 }])
   })
 
+  it("should leave out the index when a field with a score has no finite index", () => {
+    // Field a has a score but no index; field b has both. An index of b alone would cover other
+    // fields than the score of a and b together, so the farm has no index.
+    const withIndex = (index: number, value: number): Bln3Score => ({
+      indicators: [
+        { indicator_id: "C_N", status: 1, target: 2, index, impact: value - index, score: value },
+      ],
+    })
+    const result = aggregateFarmScores([
+      { b_id: "a", b_area: 1, score: withIndex(Number.NaN, 0.5) },
+      { b_id: "b", b_area: 3, score: withIndex(0.2, 0.7) },
+    ])
+    expect(result.indicators).toEqual([{ indicator_id: "C_N", score: 0.65 }])
+  })
+
   it("should skip fields with a non-finite area", () => {
     const result = aggregateFarmScores([
       { b_id: "a", b_area: Number.NaN, score: score(0.1) },

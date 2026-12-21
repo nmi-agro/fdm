@@ -119,7 +119,7 @@ export const FarmIndicatorsSchema = z
                 .number()
                 .optional()
                 .describe(
-                  "Area-weighted index (0..1): the score without the adopted measures. Absent when no field has an index for the indicator.",
+                  "Area-weighted index (0..1): the score without the adopted measures, over the same fields as `score`. Absent when any of those fields has no index for the indicator.",
                 ),
             }),
           )

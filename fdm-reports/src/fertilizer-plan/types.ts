@@ -1,20 +1,6 @@
 import type { AppAmountUnit } from "@nmi-agro/fdm-core"
+import type { ReportBranding } from "../pdf/branding"
 import type { FERTILIZER_PLAN_SCHEMA_VERSION } from "./schema"
-
-/**
- * Name and images shown in a report. Images are data URIs (for example
- * `data:image/png;base64,...`), so rendering needs no file or network access.
- */
-export interface ReportBranding {
-  /** Name of the application, shown on the cover and in the footer. */
-  name: string
-  /** Logo shown on light backgrounds. */
-  logo?: string
-  /** Logo shown on dark backgrounds, such as the cover. */
-  logoInverted?: string
-  /** Image on the cover page. */
-  coverImage?: string
-}
 
 /**
  * The content of a fertilizer plan as rendered in its PDF: the report itself plus the branding.

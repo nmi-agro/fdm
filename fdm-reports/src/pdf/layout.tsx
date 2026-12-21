@@ -1,0 +1,345 @@
+import { Image, Link, Page, Text, View } from "@react-pdf/renderer"
+import { format } from "date-fns"
+import { nl } from "date-fns/locale"
+import { Fragment, type ReactNode } from "react"
+import type { ReportBranding } from "./branding"
+import { pdfStyles } from "./styles"
+
+/** Formats the generation date of a report, for example "21 december 2026". */
+export function formatReportDate(generatedAt: string): string {
+  return format(new Date(generatedAt), "d MMMM yyyy", { locale: nl })
+}
+
+/** The footer of a report page: the app name, the generation date and the page number. */
+export const Footer = ({
+  config,
+  generatedAt,
+  style,
+  showPageNumbers = true,
+}: {
+  config: { name: string }
+  generatedAt: string
+  style?: any
+  showPageNumbers?: boolean
+}) => {
+  if (showPageNumbers) {
+    return (
+      <View style={[pdfStyles.footer, style]} fixed>
+        <Text>
+          {config.name} - Gegenereerd op {formatReportDate(generatedAt)}
+        </Text>
+        {showPageNumbers && (
+          <Text render={({ pageNumber, totalPages }) => `Pagina ${pageNumber} / ${totalPages}`} />
+        )}
+      </View>
+    )
+  }
+  return null
+}
+
+/** The heading of a section on a report page. */
+export const SectionHeader = ({ children }: { children: string }) => (
+  <Text style={pdfStyles.sectionTitle}>{children}</Text>
+)
+
+/**
+ * The cover page of a report: the cover image with a dark overlay, the app name, the title and
+ * year, and at the bottom the farm name, details and the generation date.
+ */
+export const CoverPage = ({
+  config,
+  generatedAt,
+  title,
+  subtitle,
+  farmName,
+  details,
+}: {
+  config: ReportBranding
+  generatedAt: string
+  /** Name of the report, for example "Bemestingsplan". */
+  title: string
+  /** Shown under the title, usually the year. */
+  subtitle: string
+  farmName: string
+  /** Details of the farm shown above the date. */
+  details?: ReactNode
+}) => (
+  <Page size="A4" style={pdfStyles.frontPage}>
+    <View
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width: "100%",
+        height: "100%",
+      }}
+    >
+      {config.coverImage ? (
+        <Image
+          src={config.coverImage}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+          }}
+        />
+      ) : (
+        <View
+          style={{
+            width: "100%",
+            height: "100%",
+            backgroundColor: "#0f172a",
+          }}
+        />
+      )}
+      <View
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: "100%",
+          height: "100%",
+          backgroundColor: "rgba(0,0,0,0.4)",
+        }}
+      />
+    </View>
+
+    <View
+      style={{
+        flex: 1,
+        flexDirection: "column",
+        justifyContent: "space-between",
+      }}
+    >
+      <View
+        style={[
+          pdfStyles.frontHeader,
+          {
+            alignItems: "center",
+            flex: 1,
+            justifyContent: "center",
+          },
+        ]}
+      >
+        <View style={{ marginBottom: 40, alignItems: "center" }}>
+          <Text
+            style={{
+              fontSize: 24,
+              fontWeight: "bold",
+              color: "#FFFFFF",
+              marginTop: 10,
+              textAlign: "center",
+            }}
+          >
+            {config.name}
+          </Text>
+        </View>
+
+        <View style={[pdfStyles.frontTitleContainer, { alignItems: "center" }]}>
+          <Text
+            style={[
+              pdfStyles.frontTitle,
+              // A long title such as "BedrijfsBodemWaterPlan" fits on one line at a smaller size
+              { textAlign: "center" },
+              title.length > 16 ? { fontSize: 40 } : {},
+            ]}
+          >
+            {title}
+          </Text>
+          <Text style={[pdfStyles.frontSubtitle, { textAlign: "center", color: "#FFFFFF" }]}>
+            {subtitle}
+          </Text>
+        </View>
+      </View>
+
+      <View style={pdfStyles.frontFooter}>
+        <Text style={pdfStyles.frontFarmName}>{farmName}</Text>
+        <View style={{ marginTop: 10, opacity: 0.8 }}>
+          {details}
+          <Text style={[pdfStyles.frontInfo, { marginTop: 20 }]}>
+            Datum: {formatReportDate(generatedAt)}
+          </Text>
+          {config.coverImage && config.coverImageCredit ? (
+            <Text style={[pdfStyles.frontInfo, { marginTop: 6, fontSize: 8 }]}>
+              {config.coverImageCredit}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    </View>
+    <Footer
+      config={config}
+      generatedAt={generatedAt}
+      style={{ color: "#FFFFFF", borderTopWidth: 0 }}
+      showPageNumbers={false}
+    />
+  </Page>
+)
+
+/** One line of the table of contents, linking to a page with an `id`. */
+export interface TocEntry {
+  label: string
+  /** ID of the page or view to link to, without `#`. */
+  target: string
+  page: number
+  /** A smaller line indented under a group, such as one field. */
+  nested?: boolean
+}
+
+/** A group of lines in the table of contents, with an optional heading. */
+export interface TocSection {
+  title?: string
+  entries: TocEntry[]
+}
+
+const TocLine = ({ entry }: { entry: TocEntry }) =>
+  entry.nested ? (
+    <Link
+      src={`#${entry.target}`}
+      style={{
+        flexDirection: "row",
+        justifyContent: "space-between",
+        paddingVertical: 3,
+        paddingLeft: 10,
+        textDecoration: "none",
+        color: "#020617",
+      }}
+    >
+      <Text style={{ fontSize: 9 }}>{entry.label}</Text>
+      <Text style={{ fontSize: 9 }}>{entry.page}</Text>
+    </Link>
+  ) : (
+    <Link
+      src={`#${entry.target}`}
+      style={{
+        flexDirection: "row",
+        justifyContent: "space-between",
+        paddingVertical: 5,
+        textDecoration: "none",
+        color: "#020617",
+      }}
+    >
+      <Text>{entry.label}</Text>
+      <Text>{entry.page}</Text>
+    </Link>
+  )
+
+/** The table of contents of a report, with a disclaimer at the bottom. */
+export const TableOfContentsPage = ({
+  config,
+  generatedAt,
+  sections,
+  disclaimer,
+}: {
+  config: ReportBranding
+  generatedAt: string
+  sections: TocSection[]
+  disclaimer: string
+}) => (
+  <Page size="A4" style={pdfStyles.page}>
+    <View style={pdfStyles.header}>
+      <View>
+        {config.logo ? (
+          <Image src={config.logo} style={pdfStyles.logo} />
+        ) : (
+          <Text
+            style={{
+              fontSize: 18,
+              fontWeight: "bold",
+              color: "#0f172a",
+            }}
+          >
+            {config.name}
+          </Text>
+        )}
+      </View>
+      <View style={{ alignItems: "flex-end" }}>
+        <Text style={pdfStyles.title}>Inhoudsopgave</Text>
+      </View>
+    </View>
+
+    <View style={{ marginTop: 20, flex: 1 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          borderBottomWidth: 1,
+          borderBottomColor: "#f1f5f9",
+          paddingBottom: 5,
+          marginBottom: 5,
+        }}
+      >
+        <Text
+          style={{
+            fontWeight: "bold",
+            fontSize: 10,
+            color: "#64748b",
+          }}
+        >
+          ONDERDEEL
+        </Text>
+        <Text
+          style={{
+            fontWeight: "bold",
+            fontSize: 10,
+            color: "#64748b",
+          }}
+        >
+          PAGINA
+        </Text>
+      </View>
+      {sections.map((section, i) =>
+        section.entries.length === 0 ? null : (
+          <Fragment key={section.title ?? `section-${i}`}>
+            {section.title ? (
+              <View
+                style={{
+                  marginTop: 15,
+                  marginBottom: 5,
+                  borderBottomWidth: 1,
+                  borderBottomColor: "#f1f5f9",
+                  paddingBottom: 2,
+                }}
+              >
+                <Text
+                  style={{
+                    fontWeight: "bold",
+                    fontSize: 10,
+                    color: "#64748b",
+                  }}
+                >
+                  {section.title}
+                </Text>
+              </View>
+            ) : null}
+            {section.entries.map((entry) => (
+              <TocLine key={entry.target} entry={entry} />
+            ))}
+          </Fragment>
+        ),
+      )}
+    </View>
+
+    <View
+      style={{
+        marginTop: 20,
+        borderTopWidth: 1,
+        borderTopColor: "#e2e8f0",
+        paddingTop: 10,
+      }}
+    >
+      <Text style={{ fontSize: 10, fontWeight: "bold", marginBottom: 5 }}>Disclaimer</Text>
+      <Text
+        style={{
+          fontSize: 8,
+          color: "#64748b",
+          lineHeight: 1.4,
+        }}
+      >
+        {disclaimer}
+      </Text>
+    </View>
+
+    <Footer config={config} generatedAt={generatedAt} />
+  </Page>
+)

@@ -1,4 +1,11 @@
-import type { FdmType, Field, Measure, PrincipalId, Timeframe } from "@nmi-agro/fdm-core"
+import type {
+  Cultivation,
+  FdmType,
+  Field,
+  Measure,
+  PrincipalId,
+  Timeframe,
+} from "@nmi-agro/fdm-core"
 import { getCultivationsForFarm, getFields, getMeasuresForFarm } from "@nmi-agro/fdm-core"
 import { findMainCultivation } from "../nutrient-advice/farm"
 import { isExcludedFromBln3 } from "./postprocessing"
@@ -59,7 +66,27 @@ export async function getFarmMeasureSummary(
     getMeasuresForFarm(fdm, principal_id, b_id_farm, timeframe),
     getCultivationsForFarm(fdm, principal_id, b_id_farm, timeframe),
   ])
+  return summarizeFarmMeasures(b_id_farm, fields, measuresByField, cultivationsByField, year)
+}
 
+/**
+ * Summarizes the measures of a farm from data that was read before, as
+ * {@link getFarmMeasureSummary} does after reading it.
+ *
+ * @param b_id_farm - The farm.
+ * @param fields - The fields of the farm in the period.
+ * @param measuresByField - The measures per field ID in the period.
+ * @param cultivationsByField - The cultivations per field ID in the period.
+ * @param year - Calendar year used to select the main cultivation of each field.
+ * @returns The summary of the farm.
+ */
+export function summarizeFarmMeasures(
+  b_id_farm: string,
+  fields: Field[],
+  measuresByField: ReadonlyMap<string, Measure[]>,
+  cultivationsByField: ReadonlyMap<string, Cultivation[]>,
+  year: number,
+): FarmMeasureSummary {
   const mainCultivationOf = (b_id: string) =>
     findMainCultivation(cultivationsByField.get(b_id) ?? [], year)
 

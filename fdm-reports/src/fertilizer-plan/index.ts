@@ -1,7 +1,8 @@
 import { renderToBuffer } from "@react-pdf/renderer"
 import { createElement } from "react"
+import type { ReportBranding } from "../pdf/branding"
 import type { ReportType } from "../registry"
-import type { FertilizerPlanReport, ReportBranding } from "./types"
+import type { FertilizerPlanReport } from "./types"
 import {
   collectFertilizerPlanInput,
   computeFertilizerPlanData,
