@@ -28,6 +28,11 @@ export {
 export type { AuditContext, PrincipalId } from "./authorization.types"
 export { getAnimalCategoriesForFarm, getAnimalCategoriesFromCatalogues } from "./animal"
 export {
+  type AnimalCoatColor,
+  type AnimalCoatColorOption,
+  getAnimalCoatColorOptions,
+} from "./animal-coat-color"
+export {
   type CachedCalculation,
   type CachedCalculationManyOptions,
   type CachedCalculationRow,
@@ -87,6 +92,7 @@ export type { Cultivation, CultivationCatalogue, CultivationPlan } from "./culti
 export { feedTypeOptions } from "@nmi-agro/fdm-data"
 export {
   acquiringMethodOptions,
+  animalCoatColorOptions,
   animalSexOptions,
   animalSpeciesOptions,
   annotationTypeOptions,
@@ -431,6 +437,7 @@ export {
   getAnimalAssignmentsForFarms,
   getAnimal,
   getAnimalsForFarm,
+  getAnimalsForFarmInPeriod,
   getAnimalsForHerd,
   getCensusForFarm,
   leaveHerd,

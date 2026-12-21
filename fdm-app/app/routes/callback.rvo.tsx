@@ -14,7 +14,8 @@ import { exchangeToken } from "~/lib/rvo.server"
  * RVO redirects here after the user completes eHerkenning login. This route:
  * 1. Verifies the CSRF state parameter against the signed cookie
  * 2. Exchanges the authorization code for an access token
- * 3. Stores the access token and the request mode (own farm or machtiging) in a short-lived signed cookie
+ * 3. Stores the access token, the request mode (own farm or machtiging) and the import kind (fields
+ *    or animals) in a short-lived signed cookie
  * 4. Redirects to the originating RVO page (decoded from the state payload)
  *
  * The originating page reads the token cookie, calls rvoClient.setAccessToken(),
@@ -31,7 +32,7 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
   }
 
   // Verify CSRF state and decode returnUrl + farmId + request mode
-  const { returnUrl, mode } = await parseRvoState(request, state)
+  const { returnUrl, mode, kind } = await parseRvoState(request, state)
 
   const rvoCredentials = getRvoCredentials()
   if (!rvoCredentials) {
@@ -55,7 +56,7 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
   }
 
   // Store access token and request mode in a short-lived signed cookie; clear the state cookie
-  const tokenCookieHeader = await serializeRvoToken(accessToken, mode)
+  const tokenCookieHeader = await serializeRvoToken(accessToken, mode, kind)
   const clearedStateCookieHeader = await rvoStateCookie.serialize("", {
     maxAge: 0,
   })

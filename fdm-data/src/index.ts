@@ -24,6 +24,7 @@ export type {
   CatalogueAnimalCategoryTransitions,
 } from "./animal-categories/d"
 export { hashAnimalCategory } from "./animal-categories/hash"
+export { getDefaultHerdName } from "./animal-categories/herd-names"
 export {
   getAnimalCategoryTransitions,
   getAnimalCategoryTransitionsCatalogue,
