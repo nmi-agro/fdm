@@ -7,7 +7,7 @@ argument-hint: "[explain|add-route|add-component|add-store|review] [target]"
 license: MIT
 ---
 
-`fdm-app` is the reference application and the only end-user surface: 616 files and roughly 104,000 lines. Its tests cover a small part of it: unit tests for a few modules in `app/lib` and `app/store`, loader and action tests for a few routes (`test/`), and a Playwright smoke suite that opens every page the seed can fill in (`e2e/smoke`). They catch a crashing page, not a broken convention, so consistency with the surrounding code is the main safety mechanism. Before writing anything new, read a neighbouring route or component and follow it.
+`fdm-app` is the reference application and the only end-user surface and by far the largest package. Its tests cover a small part of it: unit tests for a few modules in `app/lib` and `app/store`, loader and action tests for a few routes (`test/`), and a Playwright smoke suite that opens every page the seed can fill in (`e2e/smoke`). They catch a crashing page, not a broken convention, so consistency with the surrounding code is the main safety mechanism. Before writing anything new, read a neighbouring route or component and follow it.
 
 **Scope.** This skill owns the mechanics: routing, data loading, module boundaries, error handling, state and file placement, plus the app-wide UI rules that keep screens consistent. It does not own detailed visual design decisions — that is the `impeccable` skill together with `fdm-app/PRODUCT.md` and `fdm-app/DESIGN.md`. It does not own the data model (`fdm-schema`) or the REST API (`fdm-api`). See `.claude/skills/README.md`.
 
@@ -35,13 +35,13 @@ Two React Router v8 details that commonly trip up generated code: the package is
 ```
 app/
   root.tsx, entry.client.tsx, entry.server.tsx, routes.ts, tailwind.css
-  routes/        156 flat route modules
+  routes/        flat route modules
   components/
     ui/          shadcn primitives — generated, not hand-authored
     blocks/      feature components, grouped per domain (farm/, field/, fertilizer/, …)
     custom/      shared cross-feature components that are not shadcn primitives
   lib/           server and shared helpers; *.server.ts is server-only
-  integrations/  external services (nmi, rvo, gcs, bln3, ahn, mineralization)
+  integrations/  external services (NMI API, RVO, KvK, storage, …), one module per service
   store/         Zustand stores
   hooks/         React hooks
   types/
@@ -83,7 +83,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 - **`getSession(request)`** from `~/lib/auth.server` is the only way to identify the user. It throws a 401 `Response` when there is no session, and `handleLoaderError` turns that into a redirect to `/signin`.
 - **The principal from the session** is passed to every `fdm-core` call. Never trust a principal id from params, the body, or a hidden form field.
 - **Permission checks are explicit.** Reads are enforced by the core functions, but anything that renders or gates a write uses `checkPermission(fdm, resource, action, id, session.principal_id, "<caller>")` and either hides the affordance or throws 403.
-- **Missing or invalid params throw `data(message, { status })`**, which is the dominant convention in the route modules (288 uses against 20 raw `Response` throws). The error helpers understand both shapes, but `data()` keeps status and statusText where the rest of the codebase expects them.
+- **Missing or invalid params throw `data(message, { status })`**, which is the dominant convention in the route modules (raw `Response` throws are rare). The error helpers understand both shapes, but `data()` keeps status and statusText where the rest of the codebase expects them.
 - **Wrap the body in `try/catch`**: loaders `throw handleLoaderError(error)`, actions `return handleActionError(error)` (it resolves to a toast response with the error, so the action returns it instead of throwing). These map 400/401/403/404 to Dutch user-facing messages, redirect to sign-in on 401, and for anything unexpected generate a short error id, report it to Sentry, and surface that id to the user. Never render a raw error message.
 - **Only unexpected errors (5xx) go to Sentry**; permission errors, invalid input and failed checks are 4xx and are never reported. A route that handles an unexpected failure itself calls `reportError` from `~/lib/error`. A 5xx response that no one reported, such as one passed on from another library, is reported once by the `reportUnreportedServerErrors` middleware in `root.tsx` (`app/lib/error-reporting.server.ts`), so don't report it a second time. That middleware skips 502, 503 and 504: return one of those when another service is down or slow.
 - **Actions branch on an intent field** and end with `throw data("Ongeldige actie", { status: 400 })` for an unrecognised branch.
@@ -96,7 +96,7 @@ Every route also exports `meta` returning a title of the form `` `Pagina | ${cli
 
 ## Server and client boundaries
 
-Server-only modules end in `.server.ts` (29 of them) and client-only modules in `.client.ts`. This is enforced by convention and by Vite's treatment of the suffix, not by the type system, and it is the easiest thing to get wrong:
+Server-only modules end in `.server.ts` and client-only modules in `.client.ts`. This is enforced by convention and by Vite's treatment of the suffix, not by the type system, and it is the easiest thing to get wrong:
 
 - Database access, secrets, and `serverConfig` are reachable only from `.server.ts` files and from loaders/actions. `app/lib/fdm.server.tsx` holds the single Drizzle connection; never construct another.
 - `~/lib/config.server` is server-only; the browser-safe subset is `~/lib/clientConfig` from `~/lib/config`.
@@ -110,8 +110,8 @@ Decide placement before writing:
 
 | Directory | Contents | Rule |
 |---|---|---|
-| `components/ui/` | shadcn primitives (45 files, built on Base UI) | Generated by the shadcn CLI. Do not hand-write files here; do not restyle a primitive to suit one screen. |
-| `components/blocks/<domain>/` | Feature components (306 files) | The default home for new UI. Group by domain: `farm/`, `field/`, `fertilizer-applications/`, `soil/`, `norms/`, … |
+| `components/ui/` | shadcn primitives (built on Base UI) | Generated by the shadcn CLI. Do not hand-write files here; do not restyle a primitive to suit one screen. |
+| `components/blocks/<domain>/` | Feature components | The default home for new UI. Group by domain: `farm/`, `field/`, `fertilizer-applications/`, `soil/`, `norms/`, … |
 | `components/custom/` | Cross-feature shared components | Only when a component is genuinely used across domains and is not a shadcn primitive. |
 
 Imports use the `~/` alias (`~/components/ui/button`, `~/lib/calendar`), never deep relative paths. Class names compose through `cn()` from the `cn` package (`import { cn } from "cn"`), not from `~/lib/utils`. The shadcn `utils` alias in `components.json` is `"cn"`, so generated primitives import it the same way.
@@ -162,7 +162,7 @@ Instead, pick the right tool for the shape of the problem, roughly in this order
 - **Reset by remounting** — `key={id}` on the child — when the thing that needs to reset is a clean, self-contained subtree. Prefer this over `useKeyedState` whenever it fits; it's the simpler, more idiomatic tool.
 - **Keyed override** — `useKeyedState(key, initial)` from `~/hooks/use-keyed-state` — when remounting isn't practical (the state is interleaved with handlers, refs, or sibling state that must survive the reset) but the value still needs to snap back to a default whenever some key changes (a ticket id, a calendar year, a fetcher result). The returned value is tagged with the key it was set under and falls back to `initial(key)` once that key changes — no effect, no ref comparison. This is the correct tool for that shape of problem, not a fallback to avoid.
 - **Event-driven.** Do the work — including closing a dialog — directly in the handler or the `await`ed submit callback that caused the change, not in an effect watching `fetcher.data` or `navigation.state` afterward.
-- **External or client-only value** — `useSyncExternalStore`, with an explicit server snapshot — for anything that can differ between server and client: `window.matchMedia`, `localStorage`, "today", a third-party SDK instance. Never read these from a lazy `useState(() => …)` initializer: that initializer also runs on the client's first render, before hydration, so it reads the *real* client value while the server rendered a different (or missing) one — a hydration mismatch. This exact bug has recurred in this codebase (`use-mobile.tsx`, `use-is-xl.tsx`, the timeline's landscape check, the cookie-consent banner) — `useSyncExternalStore` is the fix every time, not a lazy initializer with a `typeof window` guard.
+- **External or client-only value** — `useSyncExternalStore`, with an explicit server snapshot — for anything that can differ between server and client: `window.matchMedia`, `localStorage`, "today", a third-party SDK instance. Never read these from a lazy `useState(() => …)` initializer: that initializer also runs on the client's first render, before hydration, so it reads the *real* client value while the server rendered a different (or missing) one — a hydration mismatch. This exact bug has recurred in this codebase (`use-mobile.ts`, `use-is-xl.tsx`, the timeline's landscape check, the cookie-consent banner) — `useSyncExternalStore` is the fix every time, not a lazy initializer with a `typeof window` guard.
 - **Lift it into a Zustand store** when the state must genuinely cross component boundaries or survive a reload (see above). A store's own `set()` calls — including from `persist`'s `onRehydrateStorage` — aren't subject to the "no setState in an effect" rule, since they aren't component state.
 
 Where a component genuinely cannot be compiled (a third-party hook that returns a mutable object, for example), opt out explicitly with `"use no memo"` at the top of the component and say why, rather than suppressing an individual lint rule.
