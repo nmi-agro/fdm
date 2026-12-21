@@ -52,12 +52,12 @@ export function FarmMap({
   return (
     // The block's own width decides whether the legend fits beside the map: beside the sidebar
     // on a tablet the viewport is wide but the block is not
-    <section
-      aria-labelledby="farm-map-title"
-      className="@container overflow-hidden rounded-xl border"
-    >
-      <div className="grid @lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <div className="bg-muted/40 h-72 @lg:h-80">
+    <section aria-labelledby="farm-map-title" className="flex flex-col gap-4">
+      <h2 id="farm-map-title" className="text-base font-semibold">
+        Bedrijfskaart
+      </h2>
+      <div className="@container grid grow overflow-hidden rounded-xl border @lg:grid-cols-[minmax(0,1fr)_16rem]">
+        <div className="bg-muted/40 min-h-70 @lg:h-full">
           {isHydrated ? (
             <Suspense fallback={loading}>
               <FarmMapCanvas
@@ -70,9 +70,6 @@ export function FarmMap({
           )}
         </div>
         <div className="flex flex-col gap-3 border-t p-4 @lg:border-t-0 @lg:border-l">
-          <h2 id="farm-map-title" className="text-base font-semibold">
-            Bedrijfskaart
-          </h2>
           <ul className="space-y-1.5 text-sm" aria-label="Legenda per gewas">
             {shown.map((crop) => (
               <LegendCrop key={`${crop.croprotation}:${crop.name}`} crop={crop} />
