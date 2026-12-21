@@ -405,6 +405,18 @@ export const MeasureCatalogueSchema = z
       description:
         "Whether the measure applies to a single field (`field`) or to the whole farm (`farm`). `null` when not set.",
     }),
+    m_available_start: z.string().nullable().openapi({
+      title: "Available from",
+      description:
+        "First day the measure is available, as `YYYY-MM-DD`. `1970-01-01` means it has always been available; `null` means no start date is known.",
+      example: "1970-01-01",
+    }),
+    m_available_end: z.string().nullable().openapi({
+      title: "Available until",
+      description:
+        "Last day the measure is available (inclusive), as `YYYY-MM-DD`. `null` when it is still available. A measure that was set to inactive has an end date in the past. A measure can only be recorded with a start date in its availability period, and it does not count in the soil quality score in years outside it.",
+      example: null,
+    }),
   })
   .openapi("MeasureCatalogue")
 
@@ -461,6 +473,18 @@ export const CatalogueItemsFilterSchema = z.object({
     ),
 })
 
+/** Filters for listing the items of a field measure catalogue. */
+export const MeasureCatalogueItemsFilterSchema = CatalogueItemsFilterSchema.extend({
+  year: z
+    .string()
+    // Year 0000 does not exist as a date
+    .regex(/^(?!0000)\d{4}$/, "year must be a four-digit calendar year from 0001.")
+    .optional()
+    .describe(
+      "Calendar year (four digits). When given, only the measures that are available in this year are listed. Omit it to list all measures, including those set to inactive.",
+    ),
+})
+
 /**
  * Input for listing the items of a catalogue: the farm, an optional catalogue source and an
  * optional text search.
@@ -475,6 +499,14 @@ export const ListCatalogueItemsInputSchema = FarmParamsSchema.extend(
       "Case-insensitive text to search for in the item name or code. Omit to list all items.",
     ),
 })
+
+/**
+ * Input for listing the items of a field measure catalogue: as {@link ListCatalogueItemsInputSchema},
+ * with an optional year in which the measures must be available.
+ */
+export const ListMeasureCatalogueItemsInputSchema = ListCatalogueItemsInputSchema.extend(
+  MeasureCatalogueItemsFilterSchema.shape,
+)
 
 /** Returns the source codes of the catalogues of one type that are enabled on a farm. */
 type EnabledCataloguesGetter = (
@@ -541,38 +573,54 @@ function defineCatalogueItemsOperation<T extends z.ZodType>(
     bucket: "general",
     input: ListCatalogueItemsInputSchema,
     output: z.array(item),
-    run: async (
-      { fdm, services, principal }: OperationContext<CatalogueServices>,
-      { b_id_farm, source, query },
-    ) => {
-      const catalogueSources = await getEnabled(
-        services,
-        fdm,
-        principal.effectivePrincipalId,
-        b_id_farm,
-      )
-      if (source && !catalogueSources.includes(source)) {
-        throw new ApiError(404, "not-found", "Catalogue not enabled on this farm.")
-      }
-      // fdm-core cannot paginate catalogue queries, so callers slice the page after retrieval.
-      const items = await getItems(
-        services,
-        fdm,
-        principal.effectivePrincipalId,
-        source ? [source] : catalogueSources,
-      )
-      const needle = query?.trim().toLowerCase()
-      const matches = needle
-        ? items.filter((entry) =>
-            searchFields.some((field) => {
-              const value = (entry as Record<string, unknown>)[field]
-              return typeof value === "string" && value.toLowerCase().includes(needle)
-            }),
-          )
-        : items
-      return matches as z.infer<T>[]
-    },
+    run: async (ctx: OperationContext<CatalogueServices>, input) =>
+      (await listCatalogueItems(ctx, input, getEnabled, getItems, searchFields)) as z.infer<T>[],
   })
+}
+
+/**
+ * Lists the items in the catalogues of one type that are enabled on a farm, optionally of one
+ * catalogue only and optionally filtered by a text search.
+ *
+ * @param ctx - Context of the operation.
+ * @param input - The farm, the optional catalogue source and the optional text search.
+ * @param getEnabled - Service call that returns the enabled source codes.
+ * @param getItems - Service call that returns the items of a list of catalogues.
+ * @param searchFields - Item fields that the `query` text is searched in.
+ * @returns The matching items.
+ * @throws {ApiError} 404 when the requested catalogue source is not enabled on the farm.
+ */
+async function listCatalogueItems(
+  { fdm, services, principal }: OperationContext<CatalogueServices>,
+  { b_id_farm, source, query }: z.infer<typeof ListCatalogueItemsInputSchema>,
+  getEnabled: EnabledCataloguesGetter,
+  getItems: CatalogueItemsGetter,
+  searchFields: readonly string[],
+): Promise<unknown[]> {
+  const catalogueSources = await getEnabled(
+    services,
+    fdm,
+    principal.effectivePrincipalId,
+    b_id_farm,
+  )
+  if (source && !catalogueSources.includes(source)) {
+    throw new ApiError(404, "not-found", "Catalogue not enabled on this farm.")
+  }
+  // fdm-core cannot paginate catalogue queries, so callers slice the page after retrieval.
+  const items = await getItems(
+    services,
+    fdm,
+    principal.effectivePrincipalId,
+    source ? [source] : catalogueSources,
+  )
+  const needle = query?.trim().toLowerCase()
+  if (!needle) return items
+  return items.filter((entry) =>
+    searchFields.some((field) => {
+      const value = (entry as Record<string, unknown>)[field]
+      return typeof value === "string" && value.toLowerCase().includes(needle)
+    }),
+  )
 }
 
 /** Lists the cultivation, fertilizer and field measure catalogues that can be enabled on a farm. */
@@ -632,16 +680,27 @@ export const listFertilizerCatalogueItems = defineCatalogueItemsOperation(
 
 /**
  * Lists the field measures in the field measure catalogues enabled on a farm. `query` searches
- * the name and the measure code.
+ * the name and the measure code; `year` keeps only the measures available in that year.
  */
-export const listMeasureCatalogueItems = defineCatalogueItemsOperation(
-  "listMeasureCatalogueItems",
-  MeasureCatalogueSchema,
-  (services, ...args) => services.getEnabledMeasureCatalogues(...args),
-  // Workaround until a getMeasuresFromCatalogues function is implemented in fdm-core.
-  async (services, fdm, _principalId, sources) =>
-    (await services.getMeasuresFromCatalogue(fdm)).filter((measure) =>
-      sources.includes(measure.m_source),
-    ),
-  ["m_name", "m_id"],
-)
+export const listMeasureCatalogueItems = defineOperation({
+  name: "listMeasureCatalogueItems",
+  kind: "read",
+  bucket: "general",
+  input: ListMeasureCatalogueItemsInputSchema,
+  output: z.array(MeasureCatalogueSchema),
+  run: async (ctx: OperationContext<CatalogueServices>, input) => {
+    const year = input.year === undefined ? undefined : Number(input.year)
+    const items = await listCatalogueItems(
+      ctx,
+      input,
+      (services, ...args) => services.getEnabledMeasureCatalogues(...args),
+      // Workaround until a getMeasuresFromCatalogues function is implemented in fdm-core.
+      async (services, fdm, _principalId, sources) =>
+        (await services.getMeasuresFromCatalogue(fdm, year)).filter((measure) =>
+          sources.includes(measure.m_source),
+        ),
+      ["m_name", "m_id"],
+    )
+    return items as z.infer<typeof MeasureCatalogueSchema>[]
+  },
+})

@@ -40,6 +40,8 @@ export interface ServerConfig {
     database: string
     host: string
     port: number
+    /** Maximum number of connections per instance (`POSTGRES_POOL_MAX`). */
+    poolMax: number
   }
   integrations: {
     map: {
@@ -55,6 +57,17 @@ export interface ServerConfig {
       clientName: string
       pkioPrivateKey: string
       logXml: "none" | "request" | "response" | "both"
+    }
+    /**
+     * I&R development mode: the animals import logs in to RVO's acceptance environment with a
+     * username and password, for the test farm of the KvK number or UBN. Absent unless
+     * `RVO_IENR_ABA_USERNAME` is set; never allowed in production.
+     */
+    rvoIenrDev?: {
+      username: string
+      password: string
+      kvkNumber?: string
+      ubn?: string
     }
     gemini?: {
       api_key: string

@@ -8,7 +8,7 @@ import { DatePicker } from "~/components/custom/date-picker-v2"
 export function HerdArrivalField({
   value,
   onChange,
-  description = "Weet je de datum niet? Laat dan 1 januari staan.",
+  description = "Weet u de datum niet? Laat dan 1 januari staan.",
 }: {
   value: string
   onChange: (dayKey: string) => void

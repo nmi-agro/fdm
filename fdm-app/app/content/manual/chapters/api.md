@@ -24,6 +24,7 @@ related:
   - account
   - samenwerken
   - ai-assistenten
+updated: 2026-12-21
 ---
 
 Met de API van {{appName}} koppel je je eigen software aan je bedrijfsgegevens: een eigen dashboard, een adviessysteem of een koppeling met een ander pakket. Dit hoofdstuk is bedoeld voor technische gebruikers en ontwikkelaars. Gebruik je alleen de app, dan heb je de API niet nodig.
@@ -34,6 +35,7 @@ De API geeft je dezelfde gegevens en berekeningen als de app:
 
 - bedrijven en percelen (met perceelsgrenzen), gewassen en oogsten;
 - meststoffen, bemestingen en maatregelen;
+- drainage per perceel, met het peil, het doorspuiten en onderbemaling;
 - bodemanalyses, ook het uploaden en uitlezen van PDF-rapporten;
 - bedrijfsinstellingen zoals biologische certificering, derogatie en beweiding;
 - berekeningen zoals de stikstofbalans, de organische-stofbalans, de gebruiksruimte en het bemestingsadvies;

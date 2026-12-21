@@ -28,7 +28,7 @@ import { captureEvent } from "~/lib/analytics.server"
 import { getSession } from "~/lib/auth.server"
 import { getCalendar, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
-import { handleActionError, handleLoaderError } from "~/lib/error"
+import { getDuplicateCultivationResponse, handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
 
@@ -263,7 +263,8 @@ export default function FarmFieldsOverviewBlock() {
  * Throws an error if the field identifier (b_id) is missing from the URL parameters,
  * or if, in a DELETE request, the cultivation identifier (b_lu) is missing or invalid.
  *
- * @returns A response object containing a success message.
+ * @returns A response object containing a success message, or a 400 with `errors` per form field
+ *   when the field already has this cultivation with the same sowing date.
  *
  * @throws {Error} When the field identifier is absent, or when the cultivation identifier is missing or invalid.
  */
@@ -329,6 +330,6 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
       })
     }
   } catch (error) {
-    return handleActionError(error)
+    return getDuplicateCultivationResponse(error) ?? handleActionError(error)
   }
 }

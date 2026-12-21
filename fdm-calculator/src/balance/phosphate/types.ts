@@ -8,6 +8,8 @@ import type {
   SoilAnalysis,
 } from "@nmi-agro/fdm-core"
 import type { FieldExclusionReason } from "../../shared/field-exclusion"
+import type { FieldGrazingInput } from "../shared/grazing/input"
+import type { GrazingBalanceInfo, GrazingBalanceTermNumeric } from "../shared/grazing/types"
 
 /**
  * Soil parameters used by the phosphate balance prototype.
@@ -33,9 +35,14 @@ export type PhosphateSoilAnalysis = Pick<
 
 /** Input of one field for the phosphate balance. */
 export type PhosphateFieldInput = {
-  /** The field; `b_centroid` is used to add the NMI soil estimates and crop history */
+  /**
+   * The field; `b_centroid` is used to add the NMI soil estimates and crop history, `b_start` and
+   * `b_end` to count grazing only on the days the field exists
+   */
   field: Pick<Field, "b_id" | "b_area" | "b_bufferstrip"> & {
     b_centroid?: Field["b_centroid"]
+    b_start?: Field["b_start"]
+    b_end?: Field["b_end"]
   }
   cultivations: Pick<
     Cultivation,
@@ -55,6 +62,11 @@ export type PhosphateFieldInput = {
    * average in earlier years without registered cultivations.
    */
   cultivation_history?: { year: number; b_lu_catalogue: string }[]
+  /**
+   * Optional grazings on the field that overlap the timeframe, with their herds (see
+   * `collectGrazingInputForFarm`). Without it, the grazing terms are 0.
+   */
+  grazing?: FieldGrazingInput
 }
 
 /** Cultivation catalogue properties used by the phosphate balance. */
@@ -117,9 +129,10 @@ export type PhosphateBalanceFieldInput = {
  * - An earlier year counts only when it has registered fertilizer applications or harvests. Without
  *   any earlier year with data, `years` holds only this year and the balance is the balance of this
  *   year; a warning asks the user to add the data of the earlier years.
- * - Removal, mineralisation and deposition are averaged over all these years. In earlier years, a
- *   cultivation without a registered harvest gets the default yield and phosphate content of the
- *   cultivation catalogue (NMI API).
+ * - Removal, mineralisation, deposition and grazing are averaged over all these years. In earlier
+ *   years, a cultivation without a registered harvest gets the default yield and phosphate content
+ *   of the cultivation catalogue (NMI API); for grassland, that default replaces the removal by
+ *   grazing of that year, which it already includes.
  * - The fertilizer supply is averaged over the years with registered fertilizer applications (this
  *   year always counts), because missing applications in earlier years usually mean "not
  *   registered" rather than "not fertilized".
@@ -353,11 +366,15 @@ export type PhosphateBalanceField = {
     }
     mineralization: PhosphateSupplyMineralization
     deposition: PhosphateSupplyDeposition
+    /** P₂O₅ excreted by grazing animals on the field, with the part per grazing */
+    grazing: GrazingBalanceTermNumeric
   }
   removal: {
     total: number
     harvests: { total: number; harvests: PhosphateBalanceItem[] }
     residues: { total: number; cultivations: PhosphateBalanceItem[] }
+    /** P₂O₅ removed with the grass eaten by grazing animals (negative), with the part per grazing */
+    grazing: GrazingBalanceTermNumeric
   }
   /** Leaching from the surplus; not included in `balance` */
   leaching: PhosphateLeaching
@@ -368,6 +385,8 @@ export type PhosphateBalanceField = {
   projection: PhosphateProjection | null
   /** Missing data that makes the balance incomplete (Dutch, for display) */
   warnings: string[]
+  /** What the grazing terms were calculated without; only for a field with grazing input */
+  grazing?: GrazingBalanceInfo
 }
 
 /**
@@ -403,8 +422,9 @@ export type PhosphateBalance = {
       other: number
       mineralization: number
       deposition: number
+      grazing: number
     }
-    removal: { harvests: number; residues: number }
+    removal: { harvests: number; residues: number; grazing: number }
   }
   fields: PhosphateBalanceFieldResult[]
   /** Whether the balance of one or more (non buffer strip) fields could not be calculated */

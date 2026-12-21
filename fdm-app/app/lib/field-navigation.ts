@@ -26,6 +26,11 @@ export function getFieldNavigationItems(
       segment: "soil",
     },
     {
+      to: `/farm/${b_id_farm}/${calendar}/field/${b_id}/drainage`,
+      title: "Drainage",
+      segment: "drainage",
+    },
+    {
       to: `/farm/${b_id_farm}/${calendar}/field/${b_id}/bcs`,
       title: "BodemConditieScore",
       segment: "bcs",

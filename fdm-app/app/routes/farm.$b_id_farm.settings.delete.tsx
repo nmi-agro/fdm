@@ -15,9 +15,8 @@ import {
   useNavigation,
 } from "react-router"
 import { redirectWithSuccess } from "remix-toast"
+import type { FarmSettingsHandle } from "~/components/blocks/farm-settings/page"
 import { FarmDeleteDialog } from "~/components/blocks/farm/delete"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
-import { Separator } from "~/components/ui/separator"
 import { deleteObject } from "~/integrations/gcs.server"
 import { captureEvent } from "~/lib/analytics.server"
 import { getSession } from "~/lib/auth.server"
@@ -25,6 +24,13 @@ import { isBcsAnalysis } from "~/lib/bcs"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
+
+export const handle: FarmSettingsHandle = {
+  settingsPage: {
+    title: "Bedrijf verwijderen",
+    description: "Verwijder het bedrijf met al zijn gegevens.",
+  },
+}
 
 // Meta
 export const meta: MetaFunction = () => {
@@ -98,30 +104,17 @@ export default function FarmSettingsDeleteBlock() {
   const isSubmitting =
     navigation.state !== "idle" && navigation.formMethod?.toLowerCase() === "delete"
   return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-medium">Verwijderen</h3>
-        <p className="text-muted-foreground text-sm">
-          {canDeleteFarm
-            ? "Verwijder de gegevens van je bedrijf."
-            : "Helaas, je hebt geen rechten om dit bedrijf te kunnen verwijderen."}
-        </p>
-      </div>
-      <Separator />
+    // The warning and the button that acts on it in one block; the button drops below on a phone
+    <div className="border-destructive/30 flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
+      <p key={canDeleteFarm ? "can" : "cannot"} className="max-w-prose text-sm text-pretty">
+        {canDeleteFarm
+          ? `Dit verwijdert het bedrijf "${farm.b_name_farm ?? ""}" met alle percelen, gewassen, bemestingen, bodemanalyses en oogsten. Dit kunt u niet ongedaan maken.`
+          : "Alleen de eigenaar kan dit bedrijf verwijderen."}
+      </p>
       {canDeleteFarm ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Permanent verwijderen</CardTitle>
-            <CardDescription>
-              Deze actie kan niet ongedaan worden gemaakt. Dit verwijdert het bedrijf "
-              {farm.b_name_farm}" en alle bijbehorende gegevens, inclusief percelen, gewassen,
-              bemestingen, bodemanalyses en oogsten.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <FarmDeleteDialog farmName={farm.b_name_farm || ""} isSubmitting={isSubmitting} />
-          </CardContent>
-        </Card>
+        <div className="shrink-0">
+          <FarmDeleteDialog farmName={farm.b_name_farm || ""} isSubmitting={isSubmitting} />
+        </div>
       ) : null}
     </div>
   )

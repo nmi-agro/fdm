@@ -28,7 +28,12 @@ export function Header({
       {help ? <HelpLink target={help} className="shrink-0" /> : null}
       {action ? (
         <div className="shrink-0">
-          <HeaderAction label={action.label} to={action.to} disabled={action.disabled} />
+          <HeaderAction
+            label={action.label}
+            to={action.to}
+            disabled={action.disabled}
+            variant={action.variant}
+          />
         </div>
       ) : null}
     </header>

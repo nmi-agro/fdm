@@ -57,6 +57,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "~/components/ui/tooltip"
 import { useHydrated } from "~/hooks/use-hydrated"
 import { useKeyedState } from "~/hooks/use-keyed-state"
+import { getFarmDashboardPath } from "~/lib/calendar"
 import { getFieldNavigationItems } from "~/lib/field-navigation"
 
 export type { FieldOption }
@@ -319,7 +320,7 @@ export function SidebarFarm({
                   }
                   tooltip={farm?.b_name_farm ?? "Bedrijfsoverzicht"}
                   render={
-                    <NavLink to={`/farm/${farmId}`}>
+                    <NavLink to={getFarmDashboardPath(farmId, selectedCalendar)}>
                       <House />
                       <span className="truncate font-medium">
                         {farm?.b_name_farm ?? "Overzicht"}
@@ -411,7 +412,9 @@ export function SidebarFarm({
                       <SidebarMenuButton
                         className="text-muted-foreground"
                         onClick={() =>
-                          openFarmPicker("de kalender", (b_id_farm) => `/farm/${b_id_farm}`)
+                          openFarmPicker("de kalender", (b_id_farm) =>
+                            getFarmDashboardPath(b_id_farm, selectedCalendar),
+                          )
                         }
                       >
                         <Calendar />

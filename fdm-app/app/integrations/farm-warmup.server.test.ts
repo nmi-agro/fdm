@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   getMeasureAdviceForFields: vi.fn(),
   getNitrogenBalanceForFarm: vi.fn(),
   getOrganicMatterBalanceForFarm: vi.fn(),
+  getPhosphateBalanceForFarm: vi.fn(),
   reportError: vi.fn(),
 }))
 
@@ -40,6 +41,7 @@ vi.mock("./bln3.server", () => ({
 vi.mock("./calculator", () => ({
   getNitrogenBalanceForFarm: mocks.getNitrogenBalanceForFarm,
   getOrganicMatterBalanceForFarm: mocks.getOrganicMatterBalanceForFarm,
+  getPhosphateBalanceForFarm: mocks.getPhosphateBalanceForFarm,
 }))
 
 const { warmFarmCalculations } = await import("./farm-warmup.server")
@@ -62,6 +64,7 @@ beforeEach(() => {
   mocks.getMeasureAdviceForFields.mockResolvedValue({})
   mocks.getNitrogenBalanceForFarm.mockResolvedValue({})
   mocks.getOrganicMatterBalanceForFarm.mockResolvedValue({})
+  mocks.getPhosphateBalanceForFarm.mockResolvedValue({})
 })
 
 describe("warmFarmCalculations", () => {
@@ -86,6 +89,9 @@ describe("warmFarmCalculations", () => {
       expect.not.objectContaining({ useEffectiveNitrogen: true }),
     )
     expect(mocks.getOrganicMatterBalanceForFarm).toHaveBeenCalledWith(
+      expect.objectContaining({ b_id_farm: "farm-1" }),
+    )
+    expect(mocks.getPhosphateBalanceForFarm).toHaveBeenCalledWith(
       expect.objectContaining({ b_id_farm: "farm-1" }),
     )
   })

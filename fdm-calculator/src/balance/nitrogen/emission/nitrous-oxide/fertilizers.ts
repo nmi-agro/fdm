@@ -14,6 +14,7 @@ import {
   EF_N2O_MINERAL,
   EF_N2O_OTHER_ORGANIC,
   EF_N2O_SEWAGE_SLUDGE,
+  PEAT_SOIL_TYPES,
   SEWAGE_SLUDGE_TYPES_RVO,
   SURFACE_APPLICATION_METHODS,
 } from "./constants"
@@ -56,7 +57,7 @@ export function calculateNitrogenEmissionViaNitrousOxideByFertilizers(
   fertilizerDetailsMap: Map<string, FertilizerDetail>,
   soilAnalysis: Pick<SoilAnalysisPicked, "b_soiltype_agr">,
 ): NitrogenEmissionNitrousOxideFertilizers {
-  const isPeat = soilAnalysis.b_soiltype_agr === "veen"
+  const isPeat = PEAT_SOIL_TYPES.has(soilAnalysis.b_soiltype_agr ?? "")
   const fertilizers = createEmptyNitrousOxideEmissionFertilizers()
 
   for (const application of fertilizerApplications) {
@@ -94,9 +95,10 @@ export function calculateNitrogenEmissionViaNitrousOxideByFertilizers(
  *
  * - Sewage sludge (`p_type_rvo` 113 or 114): 0.009.
  * - Manure: depends on the application method (surface spreading or low-emission application), the
- *   crop rotation group at the date of application and whether the soil is peat.
+ *   crop rotation group at the date of application and whether the soil is peat (`veen` or
+ *   `moerige_klei`).
  * - Mineral fertilizer: depends on the crop rotation group at the date of application and whether
- *   the soil is peat.
+ *   the soil is peat (`veen` or `moerige_klei`).
  * - Compost and other fertilizers: 0.004.
  *
  * The crop rotation group is grassland or cropland; bare soil is treated as cropland. Nature
@@ -106,7 +108,7 @@ export function calculateNitrogenEmissionViaNitrousOxideByFertilizers(
  * @param fertilizerDetail - The details of the applied fertilizer.
  * @param cultivations - The cultivations of the field, used to determine the crop rotation group.
  * @param cultivationDetailsMap - A map of cultivation details, with the cultivation catalogue identifier as key.
- * @param isPeat - Whether the soil of the field is peat (`veen`).
+ * @param isPeat - Whether the soil of the field is peat or peaty soil (`veen`, `moerige_klei`).
  * @returns The emission factor as a fraction.
  * @throws {Error} If a manure application has no application method, as in the ammonia emission.
  *

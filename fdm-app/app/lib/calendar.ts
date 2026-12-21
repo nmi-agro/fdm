@@ -22,6 +22,22 @@ export function isSupportedYear(year: number) {
 }
 
 /**
+ * Returns the path of the farm dashboard in the given year. The dashboard has no year in its
+ * path, so a year other than the current one goes in the `calendar` search parameter; without
+ * it, the page would first open in the current year and then switch.
+ *
+ * @param b_id_farm - ID of the farm.
+ * @param calendar - The selected calendar, e.g. `2025`; "all" or nothing means the current year.
+ * @returns The path, e.g. `/farm/abc?calendar=2025`.
+ */
+export function getFarmDashboardPath(b_id_farm: string, calendar?: string): string {
+  const path = `/farm/${b_id_farm}`
+  if (!calendar || !isSupportedYear(Number(calendar))) return path
+  if (calendar === new Date().getFullYear().toString()) return path
+  return `${path}?calendar=${calendar}`
+}
+
+/**
  * Returns the timeframe spanning the calendar years `startYear` up to and including `endYear`,
  * from 1 January 00:00 to 31 December 23:59:59.999 in Europe/Amsterdam.
  */

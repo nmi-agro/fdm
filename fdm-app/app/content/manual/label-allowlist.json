@@ -1,9 +1,5 @@
 [
   {
-    "text": "Oogst toevoegen",
-    "reason": "Composed at runtime from getHarvestTerm() plus \" toevoegen\" (cultivation/card-harvests.tsx, rotation/table.tsx)."
-  },
-  {
     "text": "Snede toevoegen",
     "reason": "Composed at runtime from getHarvestTerm() plus \" toevoegen\" for grassland (cultivation/card-harvests.tsx, rotation/table.tsx)."
   },

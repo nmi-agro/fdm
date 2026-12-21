@@ -1,7 +1,8 @@
 /**
  * The calculation warm-up of a farm (`api.farm.$b_id_farm.warm`): access checks, and that a
- * warmed farm opens its indicators, measures, nutrient advice, usage norms, nitrogen balance and
- * organic matter balance pages without requests to the NMI API and without new cache entries.
+ * warmed farm opens its indicators, measures, nutrient advice, usage norms, nitrogen, organic
+ * matter and phosphate balance pages without requests to the NMI API and without new cache
+ * entries.
  *
  * The NMI API is replaced by a stub that answers every endpoint with a small valid response.
  */
@@ -11,6 +12,7 @@ import { fdm } from "~/lib/fdm.server"
 import { action } from "~/routes/api.farm.$b_id_farm.warm"
 import { loader as nitrogenBalanceLoader } from "~/routes/farm.$b_id_farm.$calendar.balance.nitrogen._index"
 import { loader as organicMatterBalanceLoader } from "~/routes/farm.$b_id_farm.$calendar.balance.organic-matter._index"
+import { loader as phosphateBalanceLoader } from "~/routes/farm.$b_id_farm.$calendar.balance.phosphate._index"
 import { loader as indicatorsLoader } from "~/routes/farm.$b_id_farm.$calendar.indicators._index"
 import { loader as measuresLoader } from "~/routes/farm.$b_id_farm.$calendar.measures._index"
 import { loader as normsLoader } from "~/routes/farm.$b_id_farm.$calendar.norms._index"
@@ -60,6 +62,61 @@ const NMI_RESPONSES: Record<string, unknown> = {
   },
 }
 
+/**
+ * A small valid soil estimates answer, for the phosphate balance. The estimates are cached per
+ * location and other test files ask for them too, so they are not part of the requests that
+ * every warm-up must make.
+ */
+const ESTIMATES_PATH = "/estimates"
+const ESTIMATES_RESPONSE = {
+  data: {
+    ...Object.fromEntries(
+      [
+        "a_al_ox",
+        "a_ca_co",
+        "a_ca_co_po",
+        "a_caco3_if",
+        "a_cec_co",
+        "a_clay_mi",
+        "a_cn_fr",
+        "a_com_fr",
+        "a_cu_cc",
+        "a_fe_ox",
+        "a_k_cc",
+        "a_k_co",
+        "a_k_co_po",
+        "a_mg_cc",
+        "a_mg_co",
+        "a_mg_co_po",
+        "a_n_pmn",
+        "a_n_rt",
+        "a_p_al",
+        "a_p_cc",
+        "a_p_ox",
+        "a_p_rt",
+        "a_p_sg",
+        "a_p_wa",
+        "a_ph_cc",
+        "a_s_rt",
+        "a_sand_mi",
+        "a_silt_mi",
+        "a_som_loi",
+        "a_zn_cc",
+        "b_gwl_ghg",
+        "b_gwl_glg",
+        "b_c_st03",
+        "b_som_potential",
+        "b_c_st03_potential",
+        "b_c_delta",
+      ].map((key) => [key, 1]),
+    ),
+    b_soiltype_agr: "dekzand",
+    b_gwl_class: "IIb",
+    cultivations: [],
+    cultivations_advanced: [],
+  },
+}
+
 const realFetch = globalThis.fetch
 /** The paths of the NMI requests since the last reset. */
 const nmiRequests: string[] = []
@@ -68,7 +125,7 @@ const fetchStub: typeof fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input))
   if (url.origin !== NMI_ORIGIN) return realFetch(input, init)
   nmiRequests.push(url.pathname)
-  const body = NMI_RESPONSES[url.pathname]
+  const body = url.pathname === ESTIMATES_PATH ? ESTIMATES_RESPONSE : NMI_RESPONSES[url.pathname]
   return body
     ? Response.json(body)
     : new Response("Not stubbed", { status: 404, statusText: "Not Found" })
@@ -105,7 +162,10 @@ function pageCacheEntries() {
   return sql`(calculation_function in (
       'requestBln3Score', 'requestBln3MeasureApplicability', 'requestBln3MeasureAdvice',
       'requestNutrientAdvice'
-    ) or ((calculation_function in ('calculateNitrogenBalanceField', 'calculateOrganicMatterBalanceField')
+    ) or ((calculation_function in (
+      'calculateNitrogenBalanceField', 'calculateOrganicMatterBalanceField',
+      'calculatePhosphateBalanceField'
+    )
       or calculation_function like 'calculateNL%') and input::text ~ ${ids.join("|")}))`
 }
 
@@ -180,15 +240,24 @@ describe("action", () => {
     const { status } = await warm(b_id_farm, { calendar })
     expect(status).toBe(204)
     // Every calculation that calls the NMI API ran
-    expect(new Set(nmiRequests)).toEqual(new Set(Object.keys(NMI_RESPONSES)))
+    expect(new Set(nmiRequests.filter((path) => path !== ESTIMATES_PATH))).toEqual(
+      new Set(Object.keys(NMI_RESPONSES)),
+    )
     const entriesAfterWarmup = await waitForCacheWrites()
     // The balances call no external API; check that they were calculated and cached too
     const balanceRows = await fdm.execute<{ calculation_function: string }>(
       sql`select distinct calculation_function from "fdm-calculator".calculation_cache
-        where calculation_function in ('calculateNitrogenBalanceField', 'calculateOrganicMatterBalanceField')`,
+        where calculation_function in (
+          'calculateNitrogenBalanceField', 'calculateOrganicMatterBalanceField',
+          'calculatePhosphateBalanceField'
+        )`,
     )
     expect(new Set(balanceRows.map((row) => row.calculation_function))).toEqual(
-      new Set(["calculateNitrogenBalanceField", "calculateOrganicMatterBalanceField"]),
+      new Set([
+        "calculateNitrogenBalanceField",
+        "calculateOrganicMatterBalanceField",
+        "calculatePhosphateBalanceField",
+      ]),
     )
 
     nmiRequests.length = 0
@@ -200,6 +269,7 @@ describe("action", () => {
       ["norms", normsLoader],
       ["balance/nitrogen", nitrogenBalanceLoader],
       ["balance/organic-matter", organicMatterBalanceLoader],
+      ["balance/phosphate", phosphateBalanceLoader],
     ] as const) {
       const { status: pageStatus, data } = await runRoute(() =>
         loader(loaderArgs(`/farm/${b_id_farm}/${calendar}/${page}`, params)),

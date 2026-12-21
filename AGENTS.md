@@ -106,6 +106,7 @@ For in-depth domain rules, load the dedicated skill:
 
 - **`fdm-schema`**: Asset–Action rules, table/column naming, migration workflow, anti-patterns.
 - **`fdm-app-conventions`**: UI loaders/actions, server/client boundaries, Zustand stores, error boundaries, fdm-app UI rules.
+- **`fdm-calculator`**: Balances, norms and advice in `fdm-calculator`: the calculation pattern, explainable code, units, sources, parameter names, norm years.
 - **`fdm-user-guide-sync`**: Bring the user guide (`fdm-app/app/content/manual`) in line with code changes; also used by the weekly sync routine.
 - **`fdm-api`**: Hono + `@hono/zod-openapi` endpoints, the operations layer, injectable services, RFC 9457 errors.
 - **`fdm-mcp`**: MCP tools on top of the fdm-api operations, the parity rule with its exclusion list, tool descriptions and annotations, analytics.

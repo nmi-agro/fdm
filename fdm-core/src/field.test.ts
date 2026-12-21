@@ -1012,7 +1012,8 @@ describe("Farm Data Model", () => {
         b_lu_harvestable: "once",
         b_lu_hcat3: "test-hcat3",
         b_lu_hcat3_name: "test-hcat3-name",
-        b_lu_croprotation: "cereal",
+        // Grassland, so that the grazing in the test below is allowed
+        b_lu_croprotation: "grass",
         b_lu_harvestcat: "HC010",
         b_lu_dm: 500,
         b_lu_eom: null,
