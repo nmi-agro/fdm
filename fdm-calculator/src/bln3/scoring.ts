@@ -17,7 +17,17 @@ export type FieldScoreWithArea = {
  * Area-weighted farm-level scores on the normalized indicator scale (0..1).
  */
 export type FarmScores = {
-  indicators: { indicator_id: string; score: number }[]
+  indicators: {
+    indicator_id: string
+    /** Area-weighted score with the adopted measures (0..1). */
+    score: number
+    /**
+     * Area-weighted index (0..1): the score without measures. Left out when no field with a
+     * positive area has a finite index for the indicator.
+     */
+    index?: number
+  }[]
+  /** Area-weighted aggregation scores (0..1). The NMI API gives these only with measures. */
   aggregations: { aggregation_id: string; score: number }[]
 }
 
@@ -109,6 +119,11 @@ export function computeAreaWeightedAggregation(
  * score for it and a positive area. A metric without any contributing field is omitted:
  * no score is invented when the denominator is zero.
  *
+ * score_farm = Σ (score_field × b_area) / Σ b_area
+ *
+ * Per indicator, the index (the score without measures) is averaged the same way over the
+ * fields with a finite index, so the farm shows the effect of its measures.
+ *
  * Callers must pass only eligible fields (not buffer strips or nature fields).
  *
  * @param fields - Eligible fields with their indicator scores and areas.
@@ -116,16 +131,25 @@ export function computeAreaWeightedAggregation(
  */
 export function aggregateFarmScores(fields: FieldScoreWithArea[]): FarmScores {
   const indicators = new Map<string, { value: number; area: number }[]>()
+  const indexes = new Map<string, { value: number; area: number }[]>()
   const aggregations = new Map<string, { value: number; area: number }[]>()
 
   for (const field of fields) {
     const area = field.b_area
     if (area === null || !Number.isFinite(area) || area <= 0) continue
     for (const indicator of field.score.indicators) {
-      if (!Number.isFinite(indicator.score)) continue
-      const list = indicators.get(indicator.indicator_id) ?? []
-      list.push({ value: indicator.score, area })
-      indicators.set(indicator.indicator_id, list)
+      if (Number.isFinite(indicator.score)) {
+        const list = indicators.get(indicator.indicator_id) ?? []
+        list.push({ value: indicator.score, area })
+        indicators.set(indicator.indicator_id, list)
+      }
+      // The index is the score without measures; it is averaged on its own, so a field without
+      // a valid index does not pull the farm index towards 0
+      if (Number.isFinite(indicator.index)) {
+        const list = indexes.get(indicator.indicator_id) ?? []
+        list.push({ value: indicator.index, area })
+        indexes.set(indicator.indicator_id, list)
+      }
     }
     for (const aggregation of field.score.aggregations ?? []) {
       if (!Number.isFinite(aggregation.score)) continue
@@ -144,7 +168,10 @@ export function aggregateFarmScores(fields: FieldScoreWithArea[]): FarmScores {
       })
 
   return {
-    indicators: reduce(indicators).map(({ id, score }) => ({ indicator_id: id, score })),
+    indicators: reduce(indicators).map(({ id, score }) => {
+      const index = weightedMean(indexes.get(id) ?? [])
+      return index === null ? { indicator_id: id, score } : { indicator_id: id, score, index }
+    }),
     aggregations: reduce(aggregations).map(({ id, score }) => ({ aggregation_id: id, score })),
   }
 }

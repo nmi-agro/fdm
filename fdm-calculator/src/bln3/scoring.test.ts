@@ -114,9 +114,48 @@ describe("aggregateFarmScores", () => {
       { b_id: "b", b_area: 1, score: score(0.6, Number.POSITIVE_INFINITY) },
     ])
     expect(result).toEqual({
-      indicators: [{ indicator_id: "C_N", score: 0.4 }],
+      indicators: [{ indicator_id: "C_N", score: 0.4, index: 0.4 }],
       aggregations: [{ aggregation_id: "S_BLN", score: 0.6 }],
     })
+  })
+
+  it("should weight the index (without measures) by area, apart from the score", () => {
+    // Measures raise the score of field a (1 ha) from 0.2 to 0.5 and of field b (3 ha) from
+    // 0.6 to 0.7: index = (0.2 × 1 + 0.6 × 3) / 4 = 0.5, score = (0.5 × 1 + 0.7 × 3) / 4 = 0.65
+    const withMeasures = (index: number, value: number): Bln3Score => ({
+      indicators: [
+        { indicator_id: "C_N", status: 1, target: 2, index, impact: value - index, score: value },
+      ],
+    })
+    const result = aggregateFarmScores([
+      { b_id: "a", b_area: 1, score: withMeasures(0.2, 0.5) },
+      { b_id: "b", b_area: 3, score: withMeasures(0.6, 0.7) },
+    ])
+    expect(result.indicators).toHaveLength(1)
+    expect(result.indicators[0].index).toBeCloseTo(0.5)
+    expect(result.indicators[0].score).toBeCloseTo(0.65)
+  })
+
+  it("should leave out the index when no field has a finite index", () => {
+    const result = aggregateFarmScores([
+      {
+        b_id: "a",
+        b_area: 1,
+        score: {
+          indicators: [
+            {
+              indicator_id: "C_N",
+              status: 1,
+              target: 2,
+              index: Number.NaN,
+              impact: 0,
+              score: 0.5,
+            },
+          ],
+        },
+      },
+    ])
+    expect(result.indicators).toEqual([{ indicator_id: "C_N", score: 0.5 }])
   })
 
   it("should skip fields with a non-finite area", () => {
@@ -131,6 +170,9 @@ describe("aggregateFarmScores", () => {
     const result = aggregateFarmScores([
       { b_id: "a", b_area: 1, score: { indicators: score(0.5).indicators } },
     ])
-    expect(result).toEqual({ indicators: [{ indicator_id: "C_N", score: 0.5 }], aggregations: [] })
+    expect(result).toEqual({
+      indicators: [{ indicator_id: "C_N", score: 0.5, index: 0.5 }],
+      aggregations: [],
+    })
   })
 })
