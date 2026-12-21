@@ -162,6 +162,30 @@ export function sanitizePostHogEvent(event: EventMessage | null): EventMessage |
   return null
 }
 
+/**
+ * Whether a feature flag is on for a user. Returns `defaultValue` when PostHog is not configured,
+ * the flag is unknown, or the evaluation fails; pass `false` for a feature that must stay off
+ * unless the flag turns it on.
+ *
+ * @param principalId - The user, as PostHog's distinct id.
+ * @param key - The key of the feature flag.
+ * @param defaultValue - The value when the flag cannot be evaluated.
+ */
+export async function isFeatureFlagEnabled(
+  principalId: string,
+  key: string,
+  defaultValue: boolean,
+): Promise<boolean> {
+  const posthog = PostHogClient()
+  if (!posthog) return defaultValue
+  try {
+    const flags = await posthog.evaluateFlags(principalId, { flagKeys: [key] })
+    return flags.isEnabled(key, { defaultValue })
+  } catch {
+    return defaultValue
+  }
+}
+
 export default function PostHogClient(): PostHog | null {
   if (!posthogClient) {
     const posthogHost = process.env.PUBLIC_POSTHOG_HOST

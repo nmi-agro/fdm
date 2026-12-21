@@ -55,6 +55,31 @@ function buildMicrosoftConfig(): ServerConfig["auth"]["microsoft"] {
   )
 }
 
+// ---------------------------------------------------------------------------
+// I&R development mode: requests the animals of one test farm on RVO's acceptance environment
+// with a username and password instead of eHerkenning. Nothing ties such a request to the user,
+// so the server refuses to start with it in production.
+// ---------------------------------------------------------------------------
+function buildRvoIenrDevConfig(): ServerConfig["integrations"]["rvoIenrDev"] {
+  const username = process.env.RVO_IENR_ABA_USERNAME?.trim()
+  const password = process.env.RVO_IENR_ABA_PASSWORD?.trim()
+  if (!username && !password) return undefined
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "RVO_IENR_ABA_USERNAME and RVO_IENR_ABA_PASSWORD are for local development only. Remove them in production.",
+    )
+  }
+  const kvkNumber = process.env.RVO_IENR_DEV_KVK?.trim() || undefined
+  const ubn = process.env.RVO_IENR_DEV_UBN?.trim() || undefined
+  if (!username || !password || (!kvkNumber && !ubn)) {
+    throw new Error(
+      "The I&R development mode needs RVO_IENR_ABA_USERNAME, RVO_IENR_ABA_PASSWORD and RVO_IENR_DEV_KVK or RVO_IENR_DEV_UBN.",
+    )
+  }
+  return { username, password, kvkNumber, ubn }
+}
+
 // Export the full config for server-side use
 export const serverConfig: ServerConfig = {
   name: String(process.env.PUBLIC_FDM_NAME),
@@ -111,6 +136,7 @@ export const serverConfig: ServerConfig = {
       pkioPrivateKey: String(process.env.RVO_PKIO_PRIVATE_KEY),
       logXml: parseRvoLogXml(process.env.RVO_LOG_XML),
     },
+    rvoIenrDev: buildRvoIenrDevConfig(),
     ...(process.env.GEMINI_API_KEY
       ? {
           gemini: {
