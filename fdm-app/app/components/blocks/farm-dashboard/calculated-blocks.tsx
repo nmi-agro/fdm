@@ -82,18 +82,20 @@ function BlockState<T>({
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{state.message}</span>
         </p>
-        <button
-          type="button"
-          className={cn(inlineLinkClass, "cursor-pointer")}
-          onClick={block.reload}
-        >
-          <RotateCw className="size-3.5" aria-hidden="true" />
-          <span>Opnieuw proberen</span>
-        </button>
+        <RetryButton onClick={block.reload} />
       </div>
     )
   }
   return <p className="text-muted-foreground text-sm leading-relaxed">{state.message}</p>
+}
+
+function RetryButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className={cn(inlineLinkClass, "cursor-pointer")} onClick={onClick}>
+      <RotateCw className="size-3.5" aria-hidden="true" />
+      <span>Opnieuw proberen</span>
+    </button>
+  )
 }
 
 /** The data of a block when it is ready, otherwise `null`. */
@@ -483,6 +485,9 @@ function BalanceTiles({
   const organicMatter = data?.organicMatter
   // The verdict only means something once the harvests count in the removal
   const nitrogenJudged = nitrogen?.hasHarvests ? nitrogen : null
+  // A balance whose calculation failed can be tried again; one without fields cannot
+  const retry = (name: BalancesBlockData["failed"][number]) =>
+    data?.failed.includes(name) ? balances.reload : undefined
   return (
     <div className={THREE_TILES}>
       <FieldDashboardTile
@@ -531,7 +536,7 @@ function BalanceTiles({
                 <PartialNote show={nitrogen.hasErrors} />
               </div>
             ) : (
-              <NotCalculated />
+              <NotCalculated onRetry={retry("nitrogen")} />
             )
           }
         </BlockState>
@@ -572,7 +577,7 @@ function BalanceTiles({
                 <PartialNote show={organicMatter.hasErrors} />
               </div>
             ) : (
-              <NotCalculated />
+              <NotCalculated onRetry={retry("organicMatter")} />
             )
           }
         </BlockState>
@@ -606,7 +611,7 @@ function BalanceTiles({
                 <PartialNote show={phosphate.hasErrors} />
               </div>
             ) : (
-              <NotCalculated />
+              <NotCalculated onRetry={retry("phosphate")} />
             )
           }
         </BlockState>
@@ -677,8 +682,14 @@ function PhosphateVerdictBar({ statusArea }: { statusArea: PhosphateStatusArea }
   )
 }
 
-function NotCalculated() {
-  return <p className="text-muted-foreground text-sm">Deze balans kon niet worden berekend.</p>
+/** A balance that is missing from an otherwise ready block; with `onRetry` when it failed. */
+function NotCalculated({ onRetry }: { onRetry?: () => void }) {
+  return (
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-1 text-sm">
+      <p className="text-muted-foreground">Deze balans kon niet worden berekend.</p>
+      {onRetry && <RetryButton onClick={onRetry} />}
+    </div>
+  )
 }
 
 function PartialNote({ show }: { show: boolean }) {

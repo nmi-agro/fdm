@@ -5,7 +5,12 @@
  * loader stays fast and can be prefetched; calculated figures load after render.
  */
 import type { Geometry } from "geojson"
-import { type FieldExclusionReason, getFieldExclusionReason } from "@nmi-agro/fdm-calculator"
+import {
+  type FieldExclusionReason,
+  getFieldExclusionReason,
+  WEIDEMELK_CATEGORY_CODE,
+  WEIDEMELK_MIN_HOURS_PER_DAY,
+} from "@nmi-agro/fdm-calculator"
 import {
   type Cultivation,
   checkPermission,
@@ -183,11 +188,11 @@ export async function getFarmDashboardFacts(
     .filter((field) => !mainByField.has(field.b_id))
     .reduce((sum, field) => sum + (field.b_area ?? 0), 0)
 
-  // Fertilizer applications of the year
+  // Fertilizer applications of the year, on production fields as the data strip says
   let applicationCount = 0
   let fieldsWithApplication = 0
   let lastApplicationDate: Date | null = null
-  for (const field of fields) {
+  for (const field of productionFields) {
     const applications = applicationsByField.get(field.b_id) ?? []
     if (applications.length > 0) fieldsWithApplication++
     applicationCount += applications.length
@@ -202,7 +207,11 @@ export async function getFarmDashboardFacts(
   // several times (grassland) can be grazed only, so they never count as missing. Only production
   // fields are asked for a harvest; buffer strips, nature and landscape elements are not.
   let harvestCount = 0
-  for (const harvests of harvestsByCultivation.values()) harvestCount += harvests.length
+  for (const field of productionFields) {
+    for (const cultivation of cultivationsByField.get(field.b_id) ?? []) {
+      harvestCount += (harvestsByCultivation.get(cultivation.b_lu) ?? []).length
+    }
+  }
   const unharvested = productionFields
     .map((field) => mainByField.get(field.b_id))
     .filter((main): main is Cultivation => main !== undefined)
@@ -302,6 +311,29 @@ export async function getFarmDashboardFacts(
           cell.dateStart === todayKey && (cell.grazingEntries ?? []).some((g) => !g.isPlanned),
       ),
     )
+    // Today already counts for Weidemelk once one dairy herd grazed at least 6 hours, its hours on
+    // all fields added up, as the calculation counts it
+    const dairyHerds = new Set(
+      matrix.herds
+        .filter((herd) => herd.l_id_category === WEIDEMELK_CATEGORY_CODE)
+        .map((herd) => herd.l_id_herd),
+    )
+    const dairyHoursToday = new Map<string, number>()
+    for (const field of matrix.fields) {
+      for (const cell of field.cells) {
+        if (cell.dateStart !== todayKey) continue
+        for (const entry of cell.grazingEntries ?? []) {
+          if (entry.isPlanned || !dairyHerds.has(entry.l_id_herd)) continue
+          dairyHoursToday.set(
+            entry.l_id_herd,
+            (dairyHoursToday.get(entry.l_id_herd) ?? 0) + (entry.l_grazing_hours ?? 0),
+          )
+        }
+      }
+    }
+    const todayQualifies = [...dairyHoursToday.values()].some(
+      (hours) => hours >= WEIDEMELK_MIN_HOURS_PER_DAY,
+    )
     grazing = {
       // Weidemelk counts dairy cows only, so only a dairy farm can miss it
       isDairy: farm.b_farm_dairy,
@@ -312,11 +344,11 @@ export async function getFarmDashboardFacts(
         weidemelkDays: matrix.summary.weidemelkDays,
         weidemelkPlannedDays: matrix.summary.weidemelkPlannedDays,
       },
-      // Today still counts while its grazing is not recorded: it can still become a grazing day
+      // Today stays open while it does not count yet: more hours can still make it a Weidemelk day
       remainingSeasonDays:
         year < currentYear
           ? 0
-          : remainingSeasonDays(year, todayKey) + (showWindow && !grazedToday ? 1 : 0),
+          : remainingSeasonDays(year, todayKey) + (showWindow && !todayQualifies ? 1 : 0),
       showWindow,
       todayKey,
       windowFields: showWindow

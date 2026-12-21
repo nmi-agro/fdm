@@ -2,6 +2,7 @@ import {
   checkPermission,
   getFarm,
   getGrazingIntentions,
+  isAllowedToDeleteFarm,
   listDerogations,
   listOrganicCertifications,
   listPrincipalsForFarm,
@@ -15,6 +16,7 @@ import { getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
+import { pickCurrentOrganicCertification } from "~/lib/organic-certification"
 
 // Meta
 export const handle: FarmSettingsHandle = {
@@ -47,15 +49,25 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
 
     const session = await getSession(request)
 
-    const [farm, organicCertifications, grazingIntentions, derogations, principals, canWrite] =
-      await Promise.all([
-        getFarm(fdm, session.principal_id, b_id_farm),
-        listOrganicCertifications(fdm, session.principal_id, b_id_farm),
-        getGrazingIntentions(fdm, session.principal_id, b_id_farm),
-        listDerogations(fdm, session.principal_id, b_id_farm),
-        listPrincipalsForFarm(fdm, session.principal_id, b_id_farm),
-        checkPermission(fdm, "farm", "write", b_id_farm, session.principal_id, url.pathname, false),
-      ])
+    const [
+      farm,
+      organicCertifications,
+      grazingIntentions,
+      derogations,
+      principals,
+      canWrite,
+      isAllowedToDelete,
+    ] = await Promise.all([
+      getFarm(fdm, session.principal_id, b_id_farm),
+      listOrganicCertifications(fdm, session.principal_id, b_id_farm),
+      getGrazingIntentions(fdm, session.principal_id, b_id_farm),
+      listDerogations(fdm, session.principal_id, b_id_farm),
+      listPrincipalsForFarm(fdm, session.principal_id, b_id_farm),
+      checkPermission(fdm, "farm", "write", b_id_farm, session.principal_id, url.pathname, false),
+      isAllowedToDeleteFarm(fdm, session.principal_id, b_id_farm),
+    ])
+    // As on the delete page: advisors may not delete a farm, even with write access
+    const canDeleteFarm = isAllowedToDelete && !farm.roles.some((role) => role.role === "advisor")
 
     // The grazing intention of the current year: the setting that counts for the norms now
     const currentYear = new Date().getFullYear()
@@ -63,20 +75,9 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       (intention) => intention.b_grazing_intention_year === currentYear,
     )
 
-    // Show the certificate that is valid now; without one, the one that runs longest (an upcoming
-    // or the last expired one). A certificate without an expiry date is open-ended, as on the
-    // dashboard.
+    // The same certificate as the details page shows
     const now = new Date()
-    const expiresAt = (expires: Date | string | null | undefined) =>
-      expires ? new Date(expires).getTime() : Number.POSITIVE_INFINITY
-    const isValidNow = (certificate: (typeof organicCertifications)[number]) =>
-      (!certificate.b_organic_issued || new Date(certificate.b_organic_issued) <= now) &&
-      expiresAt(certificate.b_organic_expires) >= now.getTime()
-    const certification =
-      organicCertifications.find(isValidNow) ??
-      organicCertifications
-        .slice()
-        .sort((a, b) => expiresAt(b.b_organic_expires) - expiresAt(a.b_organic_expires))[0]
+    const certification = pickCurrentOrganicCertification(organicCertifications, now)
 
     const activePrincipals = principals.filter((principal) => principal.status === "active")
     const pendingInvitations = principals.length - activePrincipals.length
@@ -84,6 +85,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
     return {
       b_id_farm,
       canWrite: !!canWrite,
+      canDeleteFarm,
       farm: {
         b_name_farm: farm.b_name_farm,
         b_businessid_farm: farm.b_businessid_farm,
@@ -247,7 +249,7 @@ export default function FarmSettingsOverview() {
         />
       </FarmSettingsSection>
 
-      {loaderData.canWrite ? (
+      {loaderData.canDeleteFarm ? (
         <FarmSettingsSection id="gevarenzone" title="Gevarenzone">
           <FarmSettingsRow
             to={`${base}/delete`}

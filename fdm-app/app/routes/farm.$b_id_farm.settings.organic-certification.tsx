@@ -65,6 +65,7 @@ import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
+import { pickCurrentOrganicCertification } from "~/lib/organic-certification"
 
 export const handle: FarmSettingsHandle = {
   settingsPage: {
@@ -99,8 +100,8 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       b_id_farm,
     )
 
-    // For now we expect that a farm can have only 1 certification
-    const organicCertification = organicCertifications[0]
+    // The certificate that is valid now, as on the settings overview
+    const organicCertification = pickCurrentOrganicCertification(organicCertifications)
 
     const farmWritePermission = await checkPermission(
       fdm,

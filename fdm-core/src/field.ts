@@ -384,7 +384,7 @@ export async function updateField(
 ): Promise<Field> {
   return await fdm.transaction(async (tx) => {
     try {
-      await checkPermission(fdm, "field", "write", b_id, principal_id, "updateField")
+      await checkPermission(tx, "field", "write", b_id, principal_id, "updateField")
 
       const updated = new Date()
 

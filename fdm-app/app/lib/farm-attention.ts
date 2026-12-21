@@ -149,8 +149,8 @@ export interface FarmAttentionInput {
   dataRequestsWaiting: Calculated<number>
   /**
    * Weidemelk progress of a dairy farm in the year, or `null` for a farm without dairy cows.
-   * `remainingSeasonDays` counts the grazing season days after today, plus today while its grazing
-   * is not recorded (0 for a past year).
+   * `remainingSeasonDays` counts the grazing season days after today, plus today while it does
+   * not count for Weidemelk yet (0 for a past year).
    */
   weidemelk: null | {
     qualifyingDays: number

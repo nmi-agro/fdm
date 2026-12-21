@@ -7,6 +7,9 @@ import { handleError } from "./error"
 /** Seconds after which an unused connection in the pool is closed. */
 const IDLE_TIMEOUT_SECONDS = 30
 
+/** Connections in the pool when no valid size is given. */
+const DEFAULT_POOL_MAX = 40
+
 /**
  * Creates the database client of a service: a connection pool to PostgreSQL with the FDM schema.
  *
@@ -19,7 +22,8 @@ const IDLE_TIMEOUT_SECONDS = 30
  * @param user - Database user.
  * @param password - Password of the user, or a function that returns it.
  * @param database - Name of the database.
- * @param max - Maximum number of connections in the pool. Defaults to 40.
+ * @param max - Maximum number of connections in the pool: a positive whole number. Missing or
+ *   invalid values (zero, negative, fractional, `NaN`) use the default of 40.
  * @returns The database client.
  */
 export function createFdmServer(
@@ -28,7 +32,7 @@ export function createFdmServer(
   user: string | undefined,
   password: string | (() => string | Promise<string>) | undefined,
   database: string | undefined,
-  max = 40,
+  max?: number,
 ): FdmServerType {
   try {
     const client = postgres({
@@ -37,7 +41,7 @@ export function createFdmServer(
       host: host,
       port: port,
       database: database,
-      max: max,
+      max: max !== undefined && Number.isInteger(max) && max > 0 ? max : DEFAULT_POOL_MAX,
       idle_timeout: IDLE_TIMEOUT_SECONDS,
     })
     // Create drizzle instance

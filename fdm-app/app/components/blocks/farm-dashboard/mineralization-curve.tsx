@@ -35,8 +35,9 @@ function cropColor(crops: Crop[], index: number) {
 
 /**
  * The available nitrogen over the year per crop group, with today marked, and a table per crop:
- * available N on the date shown, uptake and leaching. Pointing at the chart moves the date of the
- * first column; otherwise it is today, or the last day of the calculation.
+ * available N on the date shown, uptake and leaching. Pointing at the chart, or the arrow keys on its
+ * hidden date slider, move the date of the first column; otherwise it is today, or the last day of
+ * the calculation.
  */
 export function MineralizationCurve({
   dates,
@@ -52,7 +53,10 @@ export function MineralizationCurve({
   const max = Math.max(...values, 0)
   const min = Math.min(...values, 0)
   const range = max - min || 1
-  const x = (index: number) => (index / (dates.length - 1)) * WIDTH
+  // By date, as today lies between two weekly dates
+  const time = dates.map((date) => Date.parse(`${date}T00:00:00Z`))
+  const span = time[time.length - 1] - time[0] || 1
+  const x = (index: number) => ((time[index] - time[0]) / span) * WIDTH
   const y = (value: number) => PAD + ((max - value) / range) * (HEIGHT - 2 * PAD)
   const pathOf = (crop: Crop) => {
     let path = ""
@@ -68,22 +72,42 @@ export function MineralizationCurve({
     return path
   }
 
-  // The week that today falls in: the last date on or before today
+  // Today is one of the dates while the calculation reaches it; otherwise the last date before it
   const todayIndex = today
     ? dates.reduce((found, date, index) => (date <= today ? index : found), -1)
     : -1
   const shown = active ?? (todayIndex >= 0 ? todayIndex : dates.length - 1)
-  const shownLabel = active === null && todayIndex >= 0 ? "Vandaag" : formatDay(dates[shown])
+  const shownLabel = dates[shown] === today ? "Vandaag" : formatDay(dates[shown])
 
+  // The date nearest to the pointer
   const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
-    const fraction = (event.clientX - box.left) / box.width
-    setActive(Math.min(dates.length - 1, Math.max(0, Math.round(fraction * (dates.length - 1)))))
+    const at = time[0] + ((event.clientX - box.left) / box.width) * span
+    setActive(
+      time.reduce(
+        (nearest, t, index) => (Math.abs(t - at) < Math.abs(time[nearest] - at) ? index : nearest),
+        0,
+      ),
+    )
   }
 
   return (
     <div className="space-y-3">
-      <div className="space-y-1">
+      {/* The ring shows on the chart while the hidden date slider has keyboard focus */}
+      <div className="has-[input:focus-visible]:ring-ring/50 space-y-1 rounded-sm has-[input:focus-visible]:ring-2">
+        <label className="sr-only">
+          <span>Datum</span>
+          <input
+            type="range"
+            min={0}
+            max={dates.length - 1}
+            step={1}
+            value={shown}
+            aria-valuetext={shownLabel}
+            onChange={(event) => setActive(Number(event.target.value))}
+            onBlur={() => setActive(null)}
+          />
+        </label>
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           preserveAspectRatio="none"

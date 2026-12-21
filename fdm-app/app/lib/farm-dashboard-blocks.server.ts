@@ -359,19 +359,33 @@ async function calculateBalancesBlock(
     getPhosphateBalanceForFarm({ fdm, principal_id, b_id_farm, timeframe }),
   ])
   const failedBalances: BalancesBlockData["failed"] = []
-  const value = <T extends { errorMessage?: string }>(
+  const value = <
+    T extends {
+      errorMessage?: string
+      fields: { balance?: unknown; errorMessage?: string }[]
+    },
+  >(
     result: PromiseSettledResult<T>,
     name: BalancesBlockData["failed"][number],
   ): T | null => {
-    if (result.status === "rejected") {
+    // Every field failed: the farm figures would be zeros, so it counts as a failed calculation
+    const reason =
+      result.status === "rejected"
+        ? result.reason
+        : result.value.fields.some((field) => field.errorMessage) &&
+            !result.value.fields.some((field) => field.balance)
+          ? new Error(`The ${name} balance failed for every field`)
+          : null
+    if (reason) {
       reportError(
-        result.reason,
+        reason,
         { page: "farm-dashboard", scope: `block:balances:${name}` },
         { b_id_farm },
       )
       failedBalances.push(name)
       return null
     }
+    if (result.status === "rejected") return null
     // A balance that could not be calculated for the farm carries its own message
     return result.value.errorMessage ? null : result.value
   }
@@ -623,7 +637,7 @@ export type MineralizationBlockData = {
   failed: number
   /** Per kind of signal, on how many calculated fields it occurs; most urgent first. */
   signals: { kind: MineralizationSignalKind; fields: number }[]
-  /** The days of the curves, one per week of the calculation, as `YYYY-MM-DD`. */
+  /** The days of the curves, one per week of the calculation and today, as `YYYY-MM-DD`. */
   dates: string[]
   /**
    * The calculated fields per crop group of their main crop, largest area first: the largest
@@ -661,6 +675,7 @@ const MINERALIZATION_CROPS_SHOWN = 3
 function summarizeMineralizationPerCrop(
   outcomes: FieldMineralizationOk[],
   year: number,
+  today: string | null,
 ): Pick<MineralizationBlockData, "dates" | "crops"> {
   // The largest groups by area keep their own line; the rest go together
   const areaByGroup = new Map<string, number>()
@@ -682,7 +697,8 @@ function summarizeMineralizationPerCrop(
     return shown.has(group) ? group : "other"
   }
 
-  // One date every week of the calculation, and its last day, the same for every group
+  // The days of the calculation; below, one every week, its last day and today, the same for
+  // every group
   const allDates = [
     ...new Set(
       outcomes.flatMap((outcome) =>
@@ -690,8 +706,10 @@ function summarizeMineralizationPerCrop(
       ),
     ),
   ].sort()
+  // Today as well, so the value shown for today is today's and not that of the week before
   const dates = allDates.filter(
-    (_, index) => index % MINERALIZATION_SERIES_STEP === 0 || index === allDates.length - 1,
+    (date, index) =>
+      index % MINERALIZATION_SERIES_STEP === 0 || index === allDates.length - 1 || date === today,
   )
 
   const keys = [...shown, ...(outcomes.some((o) => !shown.has(groupOf(o))) ? ["other"] : [])]
@@ -778,9 +796,9 @@ export async function getMineralizationBlock(
       return fields > 0 ? [{ kind, fields }] : []
     })
     if (calculated.length > 0) {
-      Object.assign(data, summarizeMineralizationPerCrop(calculated, year))
       const today = toFdmDateString(context.today)
       data.today = today.startsWith(`${year}-`) ? today : null
+      Object.assign(data, summarizeMineralizationPerCrop(calculated, year, data.today))
     }
     // Every calculation failed: a retry may help; a missing harvest is resolved by recording it
     if (data.failed > 0 && data.calculated === 0 && data.waitingForHarvest === 0) {
