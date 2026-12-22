@@ -1,10 +1,10 @@
 import { CirclePlus } from "lucide-react"
-import { NavLink } from "react-router"
+import type { FreePeriod } from "~/lib/cultivation-years"
 import { getFertilizerCategoryFromRvoCode } from "~/components/blocks/fertilizer/utils"
 import { getCultivationColor } from "~/components/custom/cultivation-colors"
 import { FertilizerIcon } from "~/components/custom/fertilizer-icon"
 import { Badge } from "~/components/ui/badge"
-import { buttonVariants } from "~/components/ui/button"
+import { Button } from "~/components/ui/button"
 import {
   Table,
   TableBody,
@@ -30,24 +30,26 @@ export interface ImportOverviewField {
   }[]
   fertilizers: { p_id: string; p_name_nl: string | null; p_type_rvo: string | null }[]
   measures: number
+  /** The room for a main cultivation, between the crops around it; `null` when there is one. */
+  freePeriod: FreePeriod | null
 }
 
 /**
  * The fields of an imported farm in one year: the cultivations, with the main cultivation marked, the
- * fertilizers applied and the number of measures. A field without a main cultivation links to its
- * cultivation page, which comes back here.
+ * fertilizers applied and the number of measures. A field without a main cultivation has a button to
+ * add it.
  *
  * @param year - The year shown.
- * @param addCultivationPath - The path to add a cultivation to a field in this year.
+ * @param onAddCultivation - Called with the field to add a main cultivation to.
  */
 export function ImportOverviewTable({
   year,
   fields,
-  addCultivationPath,
+  onAddCultivation,
 }: {
   year: string
   fields: ImportOverviewField[]
-  addCultivationPath: (b_id: string) => string
+  onAddCultivation: (field: ImportOverviewField) => void
 }) {
   return (
     <div className="overflow-x-auto rounded-lg border">
@@ -89,13 +91,10 @@ export function ImportOverviewTable({
                       </div>
                     ))}
                     {!hasMain && (
-                      <NavLink
-                        to={addCultivationPath(field.b_id)}
-                        className={buttonVariants({ variant: "outline", size: "sm" })}
-                      >
+                      <Button variant="outline" size="sm" onClick={() => onAddCultivation(field)}>
                         <CirclePlus aria-hidden="true" />
                         <span>Hoofdteelt toevoegen</span>
-                      </NavLink>
+                      </Button>
                     )}
                   </div>
                 </TableCell>

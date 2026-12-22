@@ -8,6 +8,7 @@ import {
 } from "@nmi-agro/fdm-core"
 import { cn } from "cn"
 import { Check } from "lucide-react"
+import { useState } from "react"
 import {
   data,
   type MetaFunction,
@@ -21,6 +22,7 @@ import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarmCreate } from "~/components/blocks/header/create-farm"
 import { PortalImportActions } from "~/components/blocks/portal-import/actions"
+import { AddMainCultivationDialog } from "~/components/blocks/portal-import/add-cultivation-dialog"
 import { PortalImportSummaryAlert } from "~/components/blocks/portal-import/import-summary"
 import {
   type ImportOverviewField,
@@ -36,9 +38,10 @@ import { getTimeframe, isSupportedYear } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import {
   getFirstYearOfFarm,
+  getMainCultivationOptions,
   getYearsWithoutCultivations,
 } from "~/lib/cultivation-suggestion.server"
-import { getYearsToFill } from "~/lib/cultivation-years"
+import { getFreePeriod, getYearsToFill } from "~/lib/cultivation-years"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
@@ -60,7 +63,8 @@ export const meta: MetaFunction = () => {
  * Loads the years of the imported farm, from its first year up to the calendar year, with the
  * number of fields without a main cultivation per year, and the fields of the year in the `year`
  * search parameter (the calendar year by default) with their cultivations, fertilizers and
- * number of measures.
+ * number of measures. When a field misses a main cultivation in that year, also the crops to choose
+ * from.
  */
 export async function loader({ request, params }: Route.LoaderArgs) {
   try {
@@ -107,6 +111,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const missingPerYear = new Map(
       yearsWithoutCultivations.map((entry) => [entry.year, entry.fields.length]),
     )
+    const fieldsMissing = (missingPerYear.get(year) ?? 0) > 0
+    const [mainCultivationOptions, allCultivationsByField] = fieldsMissing
+      ? await Promise.all([
+          getMainCultivationOptions(principal_id, b_id_farm, Number(year)),
+          // Of all years, for the crops before and after the missing one
+          getCultivationsForFarm(fdm, principal_id, b_id_farm),
+        ])
+      : [null, null]
     const fertilizersById = new Map(fertilizers.map((fertilizer) => [fertilizer.p_id, fertilizer]))
 
     const overviewFields: ImportOverviewField[] = fields
@@ -140,6 +152,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
               : []
           }),
           measures: measures.get(field.b_id)?.length ?? 0,
+          freePeriod: main
+            ? null
+            : getFreePeriod(allCultivationsByField?.get(field.b_id) ?? [], Number(year)),
         }
       })
       // The fields without a main cultivation first, as those are left to do; then by name
@@ -156,6 +171,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       year,
       years: years.map((y) => ({ year: y, missing: missingPerYear.get(y) ?? 0 })),
       fields: overviewFields,
+      mainCultivationOptions,
     }
   } catch (error) {
     throw handleLoaderError(error)
@@ -176,18 +192,34 @@ function fieldsSentence(fields: number, missing: number) {
 
 /**
  * Third step of the NMI Portal import: the imported farm per year. The cultivations are those of the
- * BRP; fields without one in a year link to their cultivation page.
+ * BRP; a main cultivation that is missing in a year is added in a dialog.
  */
 export default function PortalImportOverviewPage({ loaderData }: Route.ComponentProps) {
-  const { b_id_farm, b_name_farm, calendar, year, years, fields } = loaderData
+  const { b_id_farm, b_name_farm, calendar, year, years, fields, mainCultivationOptions } =
+    loaderData
   const navigate = useNavigate()
   const navigation = useNavigation()
   const location = useLocation()
+  // Kept apart from the loader data, which has no crops anymore once the last missing one is added:
+  // the dialog must still be there to close
+  const [adding, setAdding] = useState<
+    | ({ field: ImportOverviewField; year: string } & NonNullable<typeof mainCultivationOptions>)
+    | null
+  >(null)
+  const [isAdding, setIsAdding] = useState(false)
 
   const nextPath = `/farm/create/${b_id_farm}/${calendar}/import-advisors`
   const missing = years.find((entry) => entry.year === year)?.missing ?? 0
-  // The cultivation page comes back to this year of the overview after a cultivation is added
-  const returnUrl = encodeURIComponent(`${location.pathname}?year=${year}`)
+  const showYear = (value: string) =>
+    void navigate(`?year=${value}`, { replace: true, preventScrollReset: true })
+  const startAdding = (field: ImportOverviewField) => {
+    if (!mainCultivationOptions) return
+    setAdding({ field, year, ...mainCultivationOptions })
+    setIsAdding(true)
+    // Without a year in the address, the overview would move on to the next year with missing crops
+    // as soon as the last one of this year is added
+    if (!new URLSearchParams(location.search).has("year")) showYear(year)
+  }
   const isLoadingYear =
     navigation.state === "loading" && navigation.location.pathname === location.pathname
 
@@ -205,12 +237,7 @@ export default function PortalImportOverviewPage({ loaderData }: Route.Component
         </FarmTitle>
         <div className="space-y-6 p-4 pb-8 md:px-8">
           <PortalImportSummaryAlert b_id_farm={b_id_farm} />
-          <Tabs
-            value={year}
-            onValueChange={(value) => {
-              void navigate(`?year=${value}`, { replace: true, preventScrollReset: true })
-            }}
-          >
+          <Tabs value={year} onValueChange={showYear}>
             <TabsList variant="line" activateOnFocus={false} className="flex-wrap">
               {years.map((entry) => (
                 <TabsTrigger key={entry.year} value={entry.year} className="flex-none gap-2 px-3">
@@ -247,13 +274,7 @@ export default function PortalImportOverviewPage({ loaderData }: Route.Component
                   <p key={`${year}-${missing}`} className="text-muted-foreground">
                     {fieldsSentence(fields.length, missing)}
                   </p>
-                  <ImportOverviewTable
-                    year={year}
-                    fields={fields}
-                    addCultivationPath={(b_id) =>
-                      `/farm/${b_id_farm}/${year}/field/${b_id}/cultivation?returnUrl=${returnUrl}`
-                    }
-                  />
+                  <ImportOverviewTable year={year} fields={fields} onAddCultivation={startAdding} />
                 </>
               ) : (
                 <Empty className="border">
@@ -269,6 +290,18 @@ export default function PortalImportOverviewPage({ loaderData }: Route.Component
               )}
             </TabsContent>
           </Tabs>
+          {adding && (
+            <AddMainCultivationDialog
+              key={`${adding.year}-${adding.field.b_id}`}
+              field={adding.field}
+              year={adding.year}
+              options={adding.options}
+              lastCultivationAvailabilityYear={adding.lastCultivationAvailabilityYear}
+              action={`/farm/${b_id_farm}/${adding.year}/field/${adding.field.b_id}/cultivation`}
+              open={isAdding}
+              onOpenChange={setIsAdding}
+            />
+          )}
           <PortalImportActions className="justify-end">
             <NavLink to={nextPath} className={buttonVariants({})}>
               Volgende
