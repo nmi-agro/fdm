@@ -21,6 +21,7 @@ import {
   validateImportedCultivations,
   validateImportedFarms,
   validateImportedFertilizerApplications,
+  validateImportedFields,
   validateImportedHarvests,
   validateImportedHerds,
   validateImportedMeasures,
@@ -359,6 +360,65 @@ describe("validateImportedFarms", () => {
     const step: ImportFarmStep = farm({ b_name_farm: null })
 
     expect(validateImportedFarms([step])).toEqual([step])
+  })
+})
+
+/** A square of `size` degrees as the rings of a polygon (synthetic). */
+const square = (lon: number, size: number) => [
+  [
+    [lon, 52],
+    [lon + size, 52],
+    [lon + size, 52 + size],
+    [lon, 52 + size],
+    [lon, 52],
+  ],
+]
+const fieldWith = (
+  b_geometry: StepOf<"addField">["arguments"]["b_geometry"],
+  extra: Partial<Pick<ImportFarmStep, "status" | "warnings">> = {},
+) => step("addField", { b_id_farm_source: "farm1", b_id_source: "field1", b_geometry }, extra)
+
+describe("validateImportedFields", () => {
+  it("should keep a field of one polygon, and one without geometry", () => {
+    const steps = [fieldWith({ type: "Polygon", coordinates: square(5, 0.01) }), fieldWith(null)]
+
+    expect(validateImportedFields(steps)).toEqual(steps)
+  })
+
+  it("should keep the largest part, wherever it is in the list", () => {
+    const input = fieldWith({
+      type: "MultiPolygon",
+      coordinates: [square(5, 0.001), square(5.1, 0.01), square(5.2, 0.002)],
+    })
+    const [result] = validateImportedFields([input])
+
+    expect(result).toMatchObject({
+      status: "corrected",
+      warnings: ["field_parts_dropped"],
+      arguments: { b_geometry: { type: "Polygon", coordinates: square(5.1, 0.01) } },
+    })
+    // The input is not mutated.
+    expect(input.arguments.b_geometry?.type).toBe("MultiPolygon")
+  })
+
+  it("should turn a MultiPolygon of one part into a polygon without a warning", () => {
+    const [result] = validateImportedFields([
+      fieldWith({ type: "MultiPolygon", coordinates: [square(5, 0.01)] }),
+    ])
+
+    expect(result).toEqual(fieldWith({ type: "Polygon", coordinates: square(5, 0.01) }))
+  })
+
+  it("should not turn an invalid field back into a corrected one", () => {
+    const [result] = validateImportedFields([
+      fieldWith(
+        { type: "MultiPolygon", coordinates: [square(5, 0.01), square(5.1, 0.001)] },
+        { status: "invalid", warnings: ["invalid_geometry"] },
+      ),
+    ])
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["invalid_geometry", "field_parts_dropped"])
   })
 })
 
@@ -809,7 +869,7 @@ describe("validateImportedMeasures", () => {
       catalogue,
     )
 
-    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid"])
+    expect(result.map((s) => s.status)).toEqual(["valid", "invalid"])
   })
 
   it("should read an end date on 1 January as the last day of the year before", () => {
@@ -839,24 +899,68 @@ describe("validateImportedMeasures", () => {
       catalogue,
     )
 
-    expect(result.map((s) => s.warnings)).toEqual([
-      ["conflicting_measure"],
-      ["conflicting_measure"],
-    ])
+    expect(result.map((s) => s.warnings)).toEqual([[], ["conflicting_measure"]])
   })
 
-  it("should mark both measures invalid when one lists the other as conflicting", () => {
+  it("should keep the first of two conflicting measures without a known effect", () => {
     // BM1 lists BM2, BM2 does not list BM1: the conflict is symmetric.
     const result = validateImportedMeasures(
       [measure("a", "bln_BM1"), measure("b", "bln_BM2")],
       catalogue,
     )
 
-    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid"])
-    expect(result.map((s) => s.warnings)).toEqual([
-      ["conflicting_measure"],
-      ["conflicting_measure"],
-    ])
+    expect(result.map((s) => s.status)).toEqual(["valid", "invalid"])
+    expect(result.map((s) => s.warnings)).toEqual([[], ["conflicting_measure"]])
+  })
+
+  /** The catalogue with the given effects per measure, as one block without conditions. */
+  const withEffects = (effects: Record<string, number[]>) =>
+    catalogue.map((entry) => ({
+      ...entry,
+      m_effect_size: [
+        { conditions: [], impacts: (effects[entry.m_id] ?? []).map((value) => ({ value })) },
+      ],
+    }))
+
+  it("should keep the conflicting measure with the most effect over all scores", () => {
+    const result = validateImportedMeasures(
+      [measure("a", "bln_BM1"), measure("b", "bln_BM2")],
+      withEffects({ bln_BM1: [2, -1], bln_BM2: [0.9, 0.9] }),
+    )
+
+    expect(result.map((s) => s.warnings)).toEqual([["conflicting_measure"], []])
+  })
+
+  it("should not count effects that only apply under conditions", () => {
+    const conditional = withEffects({ bln_BM1: [1], bln_BM2: [2] }).map((entry) =>
+      entry.m_id === "bln_BM1"
+        ? {
+            ...entry,
+            m_effect_size: [
+              ...entry.m_effect_size,
+              { conditions: [{ variable: "A_P_AL", max: 18 }], impacts: [{ value: 5 }] },
+            ],
+          }
+        : entry,
+    )
+    const result = validateImportedMeasures(
+      [measure("a", "bln_BM1"), measure("b", "bln_BM2")],
+      conditional,
+    )
+
+    expect(result.map((s) => s.warnings)).toEqual([["conflicting_measure"], []])
+  })
+
+  it("should keep measures that only conflict with a measure that is dropped", () => {
+    // BM2 and BM4 both conflict with BM1, not with each other.
+    const steps = [measure("a", "bln_BM1"), measure("b", "bln_BM2"), measure("c", "bln_BM4")]
+
+    const result = validateImportedMeasures(
+      steps,
+      withEffects({ bln_BM1: [2], bln_BM2: [3], bln_BM4: [1] }),
+    )
+
+    expect(result.map((s) => s.status)).toEqual(["invalid", "valid", "valid"])
   })
 
   it("should find a conflict when only the later measure lists the earlier one", () => {
@@ -865,7 +969,7 @@ describe("validateImportedMeasures", () => {
       catalogue,
     )
 
-    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid"])
+    expect(result.map((s) => s.status)).toEqual(["valid", "invalid"])
   })
 
   it("should only compare measures on the same field", () => {
@@ -874,14 +978,14 @@ describe("validateImportedMeasures", () => {
     expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
   })
 
-  it("should invalidate all measures of a conflict involving three measures", () => {
+  it("should drop every measure that conflicts with the one that is kept", () => {
     const result = validateImportedMeasures(
       // BM1 conflicts with BM2 (listed by BM1) and with BM4 (listed by BM4).
       [measure("a", "bln_BM1"), measure("b", "bln_BM2"), measure("c", "bln_BM4")],
       catalogue,
     )
 
-    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid", "invalid"])
+    expect(result.map((s) => s.status)).toEqual(["valid", "invalid", "invalid"])
   })
 
   it("should not let an already invalid measure conflict", () => {
@@ -899,16 +1003,13 @@ describe("validateImportedMeasures", () => {
     expect(result[1].warnings).toEqual(["unknown_field"])
   })
 
-  it("should invalidate the same measure twice on a field in overlapping periods", () => {
+  it("should keep one of the same measure twice on a field in overlapping periods", () => {
     const result = validateImportedMeasures(
       [measure("a", "bln_BM3"), measure("b", "bln_BM3")],
       catalogue,
     )
 
-    expect(result.map((s) => s.warnings)).toEqual([
-      ["conflicting_measure"],
-      ["conflicting_measure"],
-    ])
+    expect(result.map((s) => s.warnings)).toEqual([[], ["conflicting_measure"]])
   })
 
   it("should keep a measure within its availability period", () => {
@@ -922,15 +1023,10 @@ describe("validateImportedMeasures", () => {
   it.each([
     ["before", { m_start: "2022-01-01", m_end: "2023-06-30" }],
     ["after", { m_start: "2025-07-01", m_end: null }],
-  ])("should invalidate a measure %s its availability period", (_label, period) => {
-    const [result] = validateImportedMeasures(
-      [measure("a", "bln_TEST1", "field1", period)],
-      catalogue,
-    )
+  ])("should keep a measure %s its availability period", (_label, period) => {
+    const steps = [measure("a", "bln_TEST1", "field1", period)]
 
-    expect(result.status).toBe("invalid")
-    expect(result.warnings).toEqual(["measure_not_valid_in_time_period"])
-    expect(result.arguments).toEqual(measure("a", "bln_TEST1", "field1", period).arguments)
+    expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
   })
 
   it.each([
@@ -974,27 +1070,36 @@ describe("validateImportedMeasures", () => {
     expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
   })
 
-  it("should invalidate a measure whose only available day is a 1 January it can't end on", () => {
-    const [result] = validateImportedMeasures(
-      [measure("a", "bln_TEST3", "field1", { m_start: "2024-01-01", m_end: "2024-06-30" })],
-      catalogue,
-    )
+  it("should not clip a measure whose only available day is a 1 January it can't end on", () => {
+    const steps = [
+      measure("a", "bln_TEST3", "field1", { m_start: "2024-01-01", m_end: "2024-06-30" }),
+    ]
 
-    expect(result.status).toBe("invalid")
-    expect(result.warnings).toEqual(["measure_not_valid_in_time_period"])
+    expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
   })
 
-  it("should invalidate a withdrawn measure as unknown, whatever its period", () => {
+  it("should keep a withdrawn measure", () => {
+    const steps = [measure("a", "bln_TEST2", "field1", { m_start: "2024-01-01", m_end: null })]
+
+    expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should not let a withdrawn measure conflict with another measure", () => {
+    const steps = [measure("a", "bln_TEST2"), measure("b", "bln_BM1")]
+    const conflicting = catalogue.map((entry) =>
+      entry.m_id === "bln_TEST2" ? { ...entry, m_conflicts: ["bln_BM1"] } : entry,
+    )
+
+    expect(validateImportedMeasures(steps, conflicting)).toEqual(steps)
+  })
+
+  it("should keep one of the same withdrawn measure twice in overlapping periods", () => {
     const result = validateImportedMeasures(
-      [
-        measure("a", "bln_TEST2", "field1", { m_start: "1970-01-01", m_end: "1970-01-02" }),
-        measure("b", "bln_TEST2", "field2", { m_start: "2024-01-01", m_end: null }),
-      ],
+      [measure("a", "bln_TEST2"), measure("b", "bln_TEST2")],
       catalogue,
     )
 
-    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid"])
-    expect(result.map((s) => s.warnings)).toEqual([["unknown_measure"], ["unknown_measure"]])
+    expect(result.map((s) => s.warnings)).toEqual([[], ["conflicting_measure"]])
   })
 
   it("should not check the availability of a measure that ends before it starts", () => {
@@ -1016,10 +1121,7 @@ describe("validateImportedMeasures", () => {
       catalogue,
     )
 
-    expect(result.map((s) => s.warnings)).toEqual([
-      ["measure_time_period_clipped"],
-      ["measure_not_valid_in_time_period"],
-    ])
+    expect(result.map((s) => s.warnings)).toEqual([["measure_time_period_clipped"], []])
   })
 
   it("should be idempotent for a clipped measure", () => {
@@ -1293,7 +1395,7 @@ describe("revalidateImportSteps", () => {
     expect((result[3] as StepOf<"addHarvest">).arguments.properties).toEqual({ b_lu_yield: null })
   })
 
-  it("should flag measures that conflict according to the catalogue", async () => {
+  it("should keep the most effective of measures that conflict according to the catalogue", async () => {
     const steps = [
       farm(),
       field(),
@@ -1303,10 +1405,8 @@ describe("revalidateImportSteps", () => {
 
     const result = await revalidate(principal_id, steps)
 
-    expect(result.slice(2).map((s) => s.warnings)).toEqual([
-      ["conflicting_measure"],
-      ["conflicting_measure"],
-    ])
+    // TEST_MEASURES[1] has the larger effect in the catalogue of the test database.
+    expect(result.slice(2).map((s) => s.warnings)).toEqual([["conflicting_measure"], []])
   })
 
   it("should combine the checks and keep the order of the steps", async () => {
@@ -1364,6 +1464,12 @@ describe("validators: shared guarantees", () => {
       (steps) => validateImportedFarms(steps),
       farm({ b_name_farm: "farm 1" }),
       "default_name_overridden",
+    ],
+    [
+      "validateImportedFields",
+      (steps) => validateImportedFields(steps),
+      fieldWith({ type: "MultiPolygon", coordinates: [square(5, 0.01), square(5.1, 0.001)] }),
+      "field_parts_dropped",
     ],
     [
       "validateImportedCultivations",
