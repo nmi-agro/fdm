@@ -47,7 +47,8 @@ export const REPORT_TYPE_CONTENTS: Record<string, { id: string; label: string }[
     },
     {
       id: "measures",
-      label: "De maatregelen van het jaar, met het aantal percelen per maatregel",
+      label:
+        "De maatregelen van het jaar, met per maatregel het aantal percelen en de periode (de eerste begindatum en de laatste einddatum). Bij een uitvraag van alleen de passende percelen zonder periode.",
     },
     {
       id: "fieldsAttention",

@@ -25,6 +25,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
+import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover"
 import { Spinner } from "~/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import { type ReportTableMeta, reportTableFeatures } from "./table-features"
@@ -402,13 +403,15 @@ function StatusDisplay({
 
   return (
     <div className="flex items-center gap-2">
-      {/* Focusable, so keyboard users can read why too */}
-      <Tooltip>
-        <TooltipTrigger
+      {/* A popover, not a tooltip: it also opens on a tap and with the keyboard */}
+      <Popover>
+        <PopoverTrigger
+          openOnHover
+          aria-label={statusCode === "expired" ? "Verouderd: waarom?" : "Onbekend: waarom?"}
           render={
-            <span
-              tabIndex={0}
-              className="focus-visible:ring-ring/50 rounded-md outline-none focus-visible:ring-[3px]"
+            <button
+              type="button"
+              className="focus-visible:ring-ring/50 cursor-help rounded-md outline-none focus-visible:ring-[3px]"
             />
           }
         >
@@ -422,13 +425,13 @@ function StatusDisplay({
           >
             {statusCode === "expired" ? "Verouderd" : "Onbekend"}
           </Badge>
-        </TooltipTrigger>
-        <TooltipContent>
+        </PopoverTrigger>
+        <PopoverContent side="top" className="w-64 p-3 text-xs">
           {statusCode === "expired"
             ? "De gegevens van het bedrijf zijn gewijzigd sinds dit rapport is gemaakt"
             : "Het is niet na te gaan of de gegevens sinds dit rapport zijn gewijzigd"}
-        </TooltipContent>
-      </Tooltip>
+        </PopoverContent>
+      </Popover>
       {canModify && isForRequest && requestPath && (
         // Generating here would make a report of the whole farm; the request page makes one of
         // its matching fields
