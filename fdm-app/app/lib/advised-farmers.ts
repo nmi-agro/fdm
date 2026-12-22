@@ -90,7 +90,7 @@ function label(farmer: AdvisedFarmerRow) {
   return farmer.name ?? farmer.b_name_farm ?? ""
 }
 
-/** The farmers whose name or farm name contains the text, ignoring case. */
+/** The farmers whose name, farm name or new farm name contains the text, ignoring case. */
 export function searchAdvisedFarmers(
   views: AdvisedFarmerView[],
   search: string,
@@ -98,7 +98,9 @@ export function searchAdvisedFarmers(
   const text = search.trim().toLocaleLowerCase("nl")
   if (text === "") return views
   return views.filter(({ farmer }) =>
-    [farmer.name, farmer.b_name_farm].some((name) => name?.toLocaleLowerCase("nl").includes(text)),
+    [farmer.name, farmer.b_name_farm, farmer.farm?.b_name_farm].some((name) =>
+      name?.toLocaleLowerCase("nl").includes(text),
+    ),
   )
 }
 

@@ -808,6 +808,7 @@ describe("NMI Portal advised farmers", () => {
       name: "Jan Testboer",
       b_name_farm: "Proefbedrijf Advies",
       status: "not_invited",
+      b_id_farm: null,
       invited_at: null,
       can_invite: true,
       invite_limit: null,
@@ -852,11 +853,22 @@ describe("NMI Portal advised farmers", () => {
   })
 
   it("lists the advised farmers of the user, without email addresses", async () => {
+    // The user has access to the first imported farm, but not to the one of another user
+    const other = await seedUserWithFarm()
+    const [b_id_farm] = await farmIdsOfUser()
+    const { b_name_farm } = await getFarm(fdm, user.user.id, b_id_farm)
     portal.lookupAdvisedFarmersOfUser.mockResolvedValue([
       advisedFarmer(),
       advisedFarmer({
         name: "Piet Testboer",
         status: "imported",
+        b_id_farm,
+        lookup_reference: null,
+      }),
+      advisedFarmer({
+        name: "Truus Testboer",
+        status: "imported",
+        b_id_farm: other.ids.farm,
         lookup_reference: null,
       }),
       advisedFarmer({
@@ -884,18 +896,27 @@ describe("NMI Portal advised farmers", () => {
     expect(lookup.farmers.map((farmer) => [farmer.name, farmer.blocked])).toEqual([
       ["Jan Testboer", null],
       ["Piet Testboer", "imported"],
+      ["Truus Testboer", "imported"],
       ["Kees Testboer", "limited"],
     ])
     // A farmer under an invitation limit keeps no reference, so they can't be invited from the page.
-    expect(lookup.farmers[2].lookup_reference).toBeNull()
+    expect(lookup.farmers[3].lookup_reference).toBeNull()
+    expect(lookup.farmers.map((farmer) => farmer.farm)).toEqual([
+      null,
+      { b_id_farm, b_name_farm },
+      null,
+      null,
+    ])
+    expect(JSON.stringify(lookup)).not.toContain(other.ids.farm)
     expect(JSON.stringify(lookup)).not.toContain("@")
     expect(captured("portal_advisor_lookup")).toEqual([
       {
         result: "found",
-        farmers: 3,
+        farmers: 4,
         not_invited: 1,
         invited: 1,
-        imported: 1,
+        imported: 2,
+        with_access: 1,
         can_invite: 1,
         no_address: 0,
       },

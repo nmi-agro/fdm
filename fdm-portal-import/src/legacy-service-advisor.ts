@@ -6,6 +6,7 @@ import { resolveUserEmailAddress } from "./legacy-service-util"
 import {
   DateTimeSchema,
   EmailSchema,
+  FdmFarmIdSchema,
   LegacyFarmNameSchema,
   LookupReferenceSchema,
   PrincipalIdSchema,
@@ -106,6 +107,9 @@ export const AdvisedFarmerSchema = z
       .describe(
         "`not_invited`: this advisor has not invited the farmer. `invited`: this advisor invited the farmer before. `imported`: the farm is already in FDM, so there is nothing to invite for. Whether the farmer can be invited now is `can_invite`: the limits also count the invitations of other advisors.",
       ),
+    b_id_farm: FdmFarmIdSchema.nullable().describe(
+      "Id of the FDM farm that the legacy farm was imported into. `null` when it is not imported. The advisor may have no access to this farm: check that before you show the farm or its id.",
+    ),
     invited_at: DateTimeSchema.nullable().describe(
       "When this advisor last invited the farmer, in UTC. `null` when they did not.",
     ),

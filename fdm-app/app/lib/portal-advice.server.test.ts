@@ -6,6 +6,7 @@ vi.mock("@nmi-agro/fdm-portal-import", () => ({
   requestFarmerInvitationOfUser: vi.fn(),
   releaseFarmerInvitationOfUser: vi.fn(),
 }))
+vi.mock("@nmi-agro/fdm-core", () => ({ getFarms: vi.fn() }))
 vi.mock("./email.server", () => ({
   isInactiveRecipientError: (e: any) => e?.code === 406,
   renderPortalAdvisorRequestEmail: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock("./portal-import.server", () => ({
   getErrorMessage: (err: any) => `message for ${err?.code ?? "unknown"}`,
 }))
 
+const { getFarms } = await import("@nmi-agro/fdm-core")
 const service = await import("@nmi-agro/fdm-portal-import")
 const email = await import("./email.server")
 const { captureEvent } = await import("./analytics.server")
@@ -44,6 +46,7 @@ function farmer(overrides: Partial<AdvisedFarmer> = {}): AdvisedFarmer {
     name: "Jan Testboer",
     b_name_farm: "Proefbedrijf Zonneveld",
     status: "not_invited",
+    b_id_farm: null,
     invited_at: null,
     can_invite: true,
     invite_limit: null,
@@ -135,6 +138,28 @@ describe("lookupAdvisedFarmersOfUser", () => {
 
     expect(await lookupAdvisedFarmersOfUser(fdm, principal_id)).toEqual({ result: "not_enabled" })
     expect(service.lookupAdvisedFarmersOfUser).not.toHaveBeenCalled()
+  })
+
+  it("returns the new farm only when the user has access to it", async () => {
+    const imported = { status: "imported", can_invite: false, lookup_reference: null } as const
+    vi.mocked(service.lookupAdvisedFarmersOfUser).mockResolvedValue([
+      farmer({ ...imported, b_id_farm: "farm-1" }),
+      farmer({ ...imported, b_id_farm: "farm-hidden" }),
+      farmer(),
+    ])
+    vi.mocked(getFarms).mockResolvedValue([
+      { b_id_farm: "farm-1", b_name_farm: "Nieuwe naam", b_businessid_farm: "12345678" },
+    ] as never)
+
+    const lookup = await lookupAdvisedFarmersOfUser(fdm, principal_id)
+
+    expect(getFarms).toHaveBeenCalledWith(fdm, principal_id)
+    expect(lookup.result === "found" && lookup.farmers.map((row) => row.farm)).toEqual([
+      { b_id_farm: "farm-1", b_name_farm: "Nieuwe naam" },
+      null,
+      null,
+    ])
+    expect(JSON.stringify(lookup)).not.toContain("farm-hidden")
   })
 
   it("returns the farmers as rows", async () => {

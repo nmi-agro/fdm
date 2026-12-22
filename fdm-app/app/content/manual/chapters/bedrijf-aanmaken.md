@@ -71,7 +71,7 @@ Een bedrijf kun je één keer importeren. Heb je het al geïmporteerd, dan breng
 
 Was je in NMI Portal adviseur van telers? Hun bedrijven kun je niet zelf importeren: dat doet de teler. Je kunt ze wel uitnodigen om over te stappen. Dat doe je op **Mijn bedrijven**, bij **Telers uit NMI Portal**. Heb je al bedrijven, dan staat dit blok onder je bedrijven, boven de Atlas, en wijst een melding bovenaan je erop zolang er telers zijn die je nog kunt uitnodigen. Heb je nog geen bedrijven, dan staat het direct onder het welkom. Ook bij **Nieuw bedrijf** zie je een melding die ernaar verwijst. Zie je het blok niet, dan vond {{appName}} geen telers bij je e-mailadres, is NMI Portal tijdelijk niet bereikbaar, of is importeren uit NMI Portal hier niet beschikbaar. Weet je zeker dat je adviseur was, laad de pagina dan later opnieuw.
 
-De telers staan in drie tabbladen: **Nog niet uitgenodigd**, **Uitgenodigd** en **Overgestapt**. Achter elk tabblad staat het aantal, zodat je ziet hoeveel telers al zijn overgestapt. Heb je meer dan 10 telers, dan kun je zoeken op de naam van de teler of het bedrijf.
+De telers staan in drie tabbladen: **Nog niet uitgenodigd**, **Uitgenodigd** en **Overgestapt**. Achter elk tabblad staat het aantal, zodat je ziet hoeveel telers al zijn overgestapt. Bij een overgestapte teler staat de naam van het nieuwe bedrijf; klik erop om het bedrijf te openen. Staat er **Nog geen toegang**, vraag de teler dan om je toegang te geven. Heb je meer dan 10 telers, dan kun je zoeken op de naam van de teler of het bedrijf.
 
 - Met de knop rechtsboven nodig je in één keer alle telers uit die je nog niet hebt uitgenodigd, hooguit 100 per keer. Je bevestigt dat eerst.
 - Vink telers aan om alleen die telers uit te nodigen.

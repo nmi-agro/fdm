@@ -80,7 +80,7 @@ After the user has reviewed the steps, `runImportSteps(fdm, principal_id, steps)
 
 #### 6. Advisors Inviting Their Farmers
 
-An advisor can't import the farms they advised in the legacy portal: importing stays with the farm owner. They can invite each farmer to import their farm instead. `lookupAdvisedFarmersOfUser(fdm, principal_id)` lists the farmers whom the user advised, each with a name, a farm name, a status (`not_invited`, `invited` or `imported`, by this user), `can_invite` and a `lookup_reference`. The list contains no legacy identifier and no email address.
+An advisor can't import the farms they advised in the legacy portal: importing stays with the farm owner. They can invite each farmer to import their farm instead. `lookupAdvisedFarmersOfUser(fdm, principal_id)` lists the farmers whom the user advised, each with a name, a farm name, a status (`not_invited`, `invited` or `imported`, by this user), `can_invite` and a `lookup_reference`. For an imported farm, `b_id_farm` is the new FDM farm; the user may have no access to it, so check that before you show it. The list contains no legacy identifier and no email address.
 
 The service limits the invitations: at most one per farm per 7 days and 3 per farm in total, counted over all advisors, and at most 100 per advisor per 24 hours. `can_invite` says whether an invitation is allowed now; when it isn't, `invite_limit` names the limit (`farm_week`, `farm_total` or `advisor_day`) and `next_invite_at` says from when, except for `farm_total`, which only the helpdesk can lift. `lookup_reference` is `null` when the farm is already imported or no email address is known for it.
 

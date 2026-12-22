@@ -6,6 +6,7 @@ const farmer: AdvisedFarmerRow = {
   name: "Jan Testboer",
   b_name_farm: "Proefbedrijf",
   status: "not_invited",
+  farm: null,
   invited_at: null,
   lookup_reference: "ref-1",
   blocked: null,

@@ -4,7 +4,7 @@ import { format } from "date-fns"
 import { nl } from "date-fns/locale"
 import { Check, CircleAlert, Search, Send } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { useFetcher, useLocation } from "react-router"
+import { NavLink, useFetcher, useLocation } from "react-router"
 import type { AdvisedFarmers } from "~/hooks/use-advised-farmers"
 import type { AdvisedFarmerRow, AdvisorInvitationResult } from "~/lib/portal-advice.server"
 import {
@@ -34,8 +34,10 @@ import {
   MAX_INVITES_PER_SUBMIT,
   searchAdvisedFarmers,
 } from "~/lib/advised-farmers"
+import { getFarmDashboardPath } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { useAdvisedFarmersStore } from "~/store/advised-farmers"
+import { useCalendarStore } from "~/store/calendar"
 
 const ACTION_PATH = "/api/portal-import/advised-farmers"
 
@@ -142,6 +144,7 @@ function FarmerStatus({
   farmer: AdvisedFarmerRow
   result: AdvisorInvitationResult | undefined
 }) {
+  const calendar = useCalendarStore((state) => state.calendar)
   if (result?.outcome === "sent") {
     return (
       <OutcomeStatus key="sent" tone="sent">
@@ -169,8 +172,19 @@ function FarmerStatus({
   }
   switch (farmer.blocked) {
     case "imported":
-      // The tab says it already
-      return null
+      return farmer.farm ? (
+        <NavLink
+          key="farm"
+          to={getFarmDashboardPath(farmer.farm.b_id_farm, calendar)}
+          className="text-primary font-medium [overflow-wrap:anywhere] underline underline-offset-4"
+        >
+          {farmer.farm.b_name_farm ?? "Bedrijf zonder naam"}
+        </NavLink>
+      ) : (
+        <span key="no-access" className="text-muted-foreground">
+          Nog geen toegang
+        </span>
+      )
     case "no_address":
       return <span className="text-muted-foreground">Geen e-mailadres bekend</span>
     case "limited":

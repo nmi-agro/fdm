@@ -1,4 +1,4 @@
-import type { FdmType } from "@nmi-agro/fdm-core"
+import { type FdmType, getFarms } from "@nmi-agro/fdm-core"
 import * as service from "@nmi-agro/fdm-portal-import"
 import type { InviteMethod } from "~/lib/advised-farmers"
 import type { PortalAdviceSupportReason } from "~/lib/portal-import-support"
@@ -29,6 +29,11 @@ export interface AdvisedFarmerRow {
   name: string | null
   b_name_farm: string | null
   status: service.AdvisedFarmer["status"]
+  /**
+   * The imported farm, when the user has access to it. `null` when the farm is not imported or the
+   * farmer gave the user no access: the page then gets no id or name of the new farm.
+   */
+  farm: { b_id_farm: string; b_name_farm: string | null } | null
   /** When this user last invited the farmer, ISO 8601, or `null`. */
   invited_at: string | null
   /** Opaque reference to invite the farmer with, valid for one hour. `null` when they can't be. */
@@ -61,8 +66,15 @@ export type AdvisedFarmersLookup =
 /**
  * Turns a farmer of the service into a row of the list. The service decides whether the
  * farmer can be invited now; the row keeps the reference only when they can.
+ *
+ * @param farmer - The farmer of the service.
+ * @param farms - The farms that the user has access to; an imported farm outside it stays hidden.
  */
-export function toAdvisedFarmerRow(farmer: service.AdvisedFarmer): AdvisedFarmerRow {
+export function toAdvisedFarmerRow(
+  farmer: service.AdvisedFarmer,
+  farms: { b_id_farm: string; b_name_farm: string | null }[] = [],
+): AdvisedFarmerRow {
+  const farm = farms.find(({ b_id_farm }) => b_id_farm === farmer.b_id_farm)
   let blocked: AdvisedFarmerRow["blocked"] = null
   if (farmer.status === "imported") {
     blocked = "imported"
@@ -76,6 +88,7 @@ export function toAdvisedFarmerRow(farmer: service.AdvisedFarmer): AdvisedFarmer
     name: farmer.name,
     b_name_farm: farmer.b_name_farm,
     status: farmer.status,
+    farm: farm ? { b_id_farm: farm.b_id_farm, b_name_farm: farm.b_name_farm } : null,
     invited_at: farmer.invited_at,
     lookup_reference: blocked === null ? farmer.lookup_reference : null,
     blocked,
@@ -102,7 +115,10 @@ export async function lookupAdvisedFarmersOfUser(
     const farmers = await service.lookupAdvisedFarmersOfUser(fdm, principal_id, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-    return { result: "found", farmers: farmers.map(toAdvisedFarmerRow) }
+    const farms = farmers.some((farmer) => farmer.b_id_farm !== null)
+      ? await getFarms(fdm, principal_id)
+      : []
+    return { result: "found", farmers: farmers.map((farmer) => toAdvisedFarmerRow(farmer, farms)) }
   } catch (err) {
     handleLoaderError(err)
     return { result: "error", error: getErrorMessage(err) }
@@ -284,8 +300,8 @@ export function captureAdvisorRequests(
 
 /**
  * Records a lookup of advised farmers in PostHog (`portal_advisor_lookup`): the result and, when it
- * succeeded, the number of farmers per status. This shows how many users advise farmers and how
- * many of those farmers switched.
+ * succeeded, the number of farmers per status. This shows how many users advise farmers, how many
+ * of those farmers switched and how many of them gave the user access to the new farm.
  *
  * @param principal_id - ID of the user, the PostHog distinct ID.
  * @param lookup - Result of {@link lookupAdvisedFarmersOfUser}.
@@ -301,6 +317,7 @@ export function captureAdvisorLookup(principal_id: string, lookup: AdvisedFarmer
       not_invited: count("not_invited"),
       invited: count("invited"),
       imported: count("imported"),
+      with_access: farmers.filter((farmer) => farmer.farm !== null).length,
       can_invite: farmers.filter((farmer) => farmer.blocked === null).length,
       no_address: farmers.filter((farmer) => farmer.blocked === "no_address").length,
     }),

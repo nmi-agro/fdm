@@ -208,6 +208,7 @@ describe("examples in README.md", () => {
       name: "Farmer",
       b_name_farm: "Farm",
       status: lookup_reference ? "not_invited" : "imported",
+      b_id_farm: lookup_reference ? null : "fdm-farm",
       invited_at: null,
       can_invite: lookup_reference !== null,
       invite_limit: null,
