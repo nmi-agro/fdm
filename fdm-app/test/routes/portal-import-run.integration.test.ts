@@ -240,6 +240,7 @@ describe("NMI Portal import route", () => {
       summary: {
         imported: { ...noItems, fields: 2 },
         skipped: noItems,
+        failedFields: 2,
       },
       invitations: [],
     })
@@ -267,7 +268,7 @@ describe("NMI Portal import route", () => {
         imported_fields: 2,
         imported_cultivations: 0,
         skipped_fields: 0,
-        crops_failed: 0,
+        crops_failed: 2,
         invitation_suggestions: 0,
         name_changed: false,
         $groups: { farm: b_id_farm },
@@ -608,6 +609,7 @@ describe("NMI Portal import route, main cultivations", () => {
     expect(last.summary).toEqual({
       imported: { ...noItems, fields: 1, cultivations: 1 },
       skipped: noItems,
+      failedFields: 0,
     })
     const cultivations = await importedCultivations(last.b_id_farm)
     expect(cultivations).toEqual([
@@ -728,7 +730,7 @@ describe("NMI Portal import route, main cultivations", () => {
 
     expect(last).toMatchObject({
       type: "done",
-      summary: { imported: { ...noItems, fields: 1 } },
+      summary: { imported: { ...noItems, fields: 1 }, failedFields: 1 },
     })
     expect(captured("portal_import_completed")).toEqual([
       expect.objectContaining({ crops_failed: 1 }),

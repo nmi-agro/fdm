@@ -59,6 +59,13 @@ export function PortalImportSummaryAlert({ b_id_farm }: { b_id_farm: string }) {
         ) : (
           <p className="text-muted-foreground">Alle gegevens van het bedrijf zijn overgenomen.</p>
         )}
+        {summary.failedFields > 0 && (
+          <p>
+            {summary.failedFields === 1
+              ? "Van 1 perceel kon het gewas niet uit de BRP worden opgehaald. Vul de hoofdteelt daar zelf in."
+              : `Van ${summary.failedFields} percelen kon het gewas niet uit de BRP worden opgehaald. Vul de hoofdteelt daar zelf in.`}
+          </p>
+        )}
       </AlertDescription>
     </Alert>
   )

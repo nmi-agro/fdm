@@ -385,7 +385,8 @@ describe("prepareImportSteps", () => {
 
     const prepared = await prepareImportSteps(fdm, principal_id, "farm1", steps, 2024)
 
-    expect(prepared.failedFields).toBe(0)
+    // Both fields of the farm, so the user is told
+    expect(prepared.failedFields).toBe(2)
     expect(calculator.getSoilParameterEstimates.many).not.toHaveBeenCalled()
     expect(service.applyBrpCultivations).toHaveBeenCalledWith(
       expect.objectContaining({ crops: new Map() }),

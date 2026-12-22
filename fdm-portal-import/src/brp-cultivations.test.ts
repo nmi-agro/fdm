@@ -325,6 +325,35 @@ describe("applyBrpCultivations, grassland conflicts", () => {
     ])
   })
 
+  it("does not keep a grassland into a year in which its code is not available", () => {
+    const { steps, conflicts } = apply(
+      [field(), legacy("lu1", "nl_265", "2021-01-01", null), harvest("lu1", "2023-04-10")],
+      { 2021: "nl_old", 2022: "nl_old", 2023: "nl_259" },
+    )
+    expect(cultivations(steps)[0]).toEqual(["nl_old", "2020-10-15", "2022-12-31"])
+    expect(conflicts).toMatchObject([{ year: 2023, b_lu_catalogue: "nl_259", mowings: 1 }])
+  })
+
+  it("does not ask about a BRP grassland on a field that starts in the summer", () => {
+    const { steps, conflicts } = apply(
+      [field("2020-08-01T00:00:00+02:00"), grazing("2020-09-01", "2020-09-10")],
+      { 2020: "nl_265", 2021: "nl_265" },
+    )
+    expect(conflicts).toEqual([])
+    expect(steps.at(-1)?.status).toBe("valid")
+  })
+
+  it("does not ask about years after the calendar year", () => {
+    const { steps, conflicts } = apply(
+      [field(), grazing("2026-06-01", "2026-06-10")],
+      { 2025: "nl_259", 2026: "nl_265" },
+      undefined,
+      2025,
+    )
+    expect(conflicts).toEqual([])
+    expect(steps.at(-1)?.status).toBe("invalid")
+  })
+
   it("sows a winter crop after the last grazing of the year", () => {
     const { steps, conflicts } = apply([field(), grazing("2021-10-05", "2021-10-20")], {
       2021: "nl_265",
@@ -339,7 +368,7 @@ describe("applyBrpCultivations, grassland conflicts", () => {
 })
 
 describe("applyBrpCultivations, any combination of crops", () => {
-  it("never has two cultivations on a field at the same time", () => {
+  it("never has two cultivations at the same time, or a code in a year without it", () => {
     // A fixed sequence, so a failure can be repeated
     let seed = 42
     const random = (max: number) => {
@@ -365,7 +394,13 @@ describe("applyBrpCultivations, any combination of crops", () => {
       }
       const result = apply(steps, crops, () => random(2) === 0)
       const placed = cultivations(result.steps)
-      placed.forEach(([, start, end], index) => {
+      placed.forEach(([code, start, end], index) => {
+        const available = catalogue.find((c) => c.b_lu_catalogue === code)?.b_lu_ya
+        for (const date of end === null ? [start] : [start, end]) {
+          const year = Number(String(date).slice(0, 4))
+          // The catalogue of the test starts in 2009 and ends in 2026
+          expect(available?.includes(year), JSON.stringify(placed)).toBe(true)
+        }
         const next = placed[index + 1]
         if (end !== null) expect(String(end) > String(start), JSON.stringify(placed)).toBe(true)
         if (next) {

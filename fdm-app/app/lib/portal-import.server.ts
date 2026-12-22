@@ -313,7 +313,7 @@ export function summarizePortalImport(
   b_id_farm_source: string,
   steps: service.ImportFarmStep[],
   imported: PortalImportCounts,
-): PortalImportSummary {
+): Omit<PortalImportSummary, "failedFields"> {
   // Seen as valid, the farm keeps all of its own steps, also those that could not be imported.
   const asValid = steps.map((step) => ({ ...step, status: "valid" })) as service.ImportFarmStep[]
   const ofFarm = countImportItems(autofixImportFarmSteps(b_id_farm_source, asValid))
@@ -395,19 +395,19 @@ async function getBrpCrops(
 ): Promise<{ crops: Map<string, service.BrpCrop[]>; failedFields: number }> {
   const crops = new Map<string, service.BrpCrop[]>()
   const nmiApiKey = getNmiApiKey()
-  if (!nmiApiKey) return { crops, failedFields: 0 }
-
   const fields = steps.flatMap((step) => {
     if (step.functionName !== "addField" || !step.arguments.b_geometry) return []
     const [a_lon, a_lat] = getGeometryCentroid(step.arguments.b_geometry as never)
-    return [{ b_id_source: step.arguments.b_id_source, input: { a_lat, a_lon, nmiApiKey } }]
+    return [{ b_id_source: step.arguments.b_id_source, input: { a_lat, a_lon } }]
   })
+  // Counts as failed, so the user hears that the fields get no crops
+  if (!nmiApiKey) return { crops, failedFields: fields.length }
   let completed = 0
   const results = await Promise.allSettled(
     getSoilParameterEstimates
       .many(
         fdm,
-        fields.map((field) => field.input),
+        fields.map((field) => ({ ...field.input, nmiApiKey })),
         { concurrency: BRP_CROPS_CONCURRENCY },
       )
       .map((result) =>

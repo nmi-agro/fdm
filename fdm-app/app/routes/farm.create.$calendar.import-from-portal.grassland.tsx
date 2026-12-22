@@ -60,7 +60,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 /**
  * Between the farm details and the import: checks whether NMI Portal has mowings or grazings on
  * fields that were not grassland according to the BRP, and asks the user about those. Without any
- * it goes straight on to the import. Opened without the farm details, such as from the history, it
+ * it goes straight on to the import, unless BRP crops could not be looked up: then the user can try
+ * again first. Opened without the farm details, such as from the history, it
  * goes back to that step.
  */
 export default function PortalImportGrasslandPage({ loaderData }: Route.ComponentProps) {
@@ -155,8 +156,42 @@ function GrasslandCheck({
   }
 
   const { conflicts, failedFields } = result
-  if (conflicts.length === 0) {
+  if (conflicts.length === 0 && failedFields === 0) {
     return <Navigate to={reviewPath} state={startState({})} replace />
+  }
+
+  const failedTitle =
+    failedFields === 1
+      ? "Van 1 perceel is het gewas niet opgehaald"
+      : `Van ${failedFields} percelen is het gewas niet opgehaald`
+  const failedText =
+    "De BRP was even niet bereikbaar. Gaat u nu verder, dan krijgen deze percelen geen gewas uit de BRP."
+
+  // Nothing to ask, but a farm can be imported only once, so the user decides whether to go on
+  if (conflicts.length === 0) {
+    return (
+      <PortalImportPage step="details">
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>
+              <h3>{failedTitle}</h3>
+            </EmptyTitle>
+            <EmptyDescription role="alert">{failedText}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent className="flex-row flex-wrap justify-center">
+            <Button onClick={() => void load(checkPath)}>Opnieuw ophalen</Button>
+            <NavLink
+              to={reviewPath}
+              state={startState({})}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Importeren starten
+            </NavLink>
+            {backLink}
+          </EmptyContent>
+        </Empty>
+      </PortalImportPage>
+    )
   }
 
   return (
@@ -186,16 +221,9 @@ function GrasslandCheck({
           {failedFields > 0 && (
             <Alert>
               <TriangleAlert aria-hidden="true" />
-              <AlertTitle>
-                {failedFields === 1
-                  ? "Van 1 perceel is het gewas niet opgehaald"
-                  : `Van ${failedFields} percelen is het gewas niet opgehaald`}
-              </AlertTitle>
+              <AlertTitle>{failedTitle}</AlertTitle>
               <AlertDescription>
-                <p>
-                  De BRP was even niet bereikbaar. Gaat u nu verder, dan krijgen deze percelen geen
-                  gewas uit de BRP.
-                </p>
+                <p>{failedText}</p>
                 <Button variant="outline" size="sm" onClick={() => void load(checkPath)}>
                   Opnieuw ophalen
                 </Button>
