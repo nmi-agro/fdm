@@ -152,7 +152,7 @@ const warm = (b_id_farm: string, form: Record<string, string>) =>
  * requests, the norms and the balances.
  *
  * Only this file stubs the NMI endpoints below, so their entries are its own, except the scores of
- * `bbwp-report.integration.test.ts`, whose fields have their own organic matter content. The norms and
+ * `bbwp-report.integration.test.ts`, which carry the IDs of its test measures. The norms and
  * balances are also calculated by other test files that run at the same time (the organization
  * pages), so those entries count only when their input names this farm or one of its fields.
  */
@@ -163,7 +163,7 @@ function pageCacheEntries() {
   return sql`((calculation_function in (
       'requestBln3Score', 'requestBln3MeasureApplicability', 'requestBln3MeasureAdvice',
       'requestNutrientAdvice'
-    ) and input::text !~ '4\\.3217') or ((calculation_function in (
+    ) and input::text !~ 'TEST_BBWP_REPORT') or ((calculation_function in (
       'calculateNitrogenBalanceField', 'calculateOrganicMatterBalanceField',
       'calculatePhosphateBalanceField'
     )

@@ -84,6 +84,60 @@ export function getFieldAggregationScore(
   return found && typeof found.score === "number" && !Number.isNaN(found.score) ? found.score : null
 }
 
+/** The indicators per theme of the BBWP score; a theme is the mean of its indicators. */
+const BBWP_THEMES = [
+  ["GW_NLEA"],
+  ["SW_NLEA"],
+  ["SW_PLEA"],
+  ["GW_WHC"],
+  ["GW_GWR"],
+  ["NUT_N", "NUT_P"],
+] as const
+
+/** Offset in the weight of a theme in the BBWP score (dimensionless). */
+const BBWP_WEIGHT_OFFSET = 0.2
+
+/**
+ * The BBWP score of a field without the adopted measures (0..1).
+ *
+ * The NMI API gives the score without measures per indicator (`index`, where
+ * `score = index + impact`), but the BBWP score only with measures. This function aggregates the
+ * indexes in the way the API aggregates the scores:
+ *
+ * S_BBWP = Σ (w × theme) / Σ w, with w = 1 / (theme + 0.2)
+ *
+ * The six themes are nitrogen leaching to groundwater, nitrogen and phosphate runoff to surface
+ * water, water storage, groundwater recharge and nutrient use efficiency (the mean of nitrogen
+ * and phosphate). The weight makes a low theme count more than a high one. Drought and
+ * waterlogging are BBWP indicators, but are not part of the BBWP score.
+ *
+ * The themes and the weight are derived from the results of the NMI API: applied to the scores
+ * with measures, the formula gives the `S_BBWP` of the API in all four decimals.
+ *
+ * @param indicators - The indicators of the field, with their index (0..1).
+ * @returns The score in four decimals, as the API gives it, or `null` when an index is missing.
+ */
+export function calculateBbwpIndex(
+  indicators: { indicator_id: string; index?: number }[],
+): number | null {
+  const indexes = new Map(indicators.map(({ indicator_id, index }) => [indicator_id, index]))
+  let weighted = new Decimal(0)
+  let totalWeight = new Decimal(0)
+  for (const theme of BBWP_THEMES) {
+    let sum = new Decimal(0)
+    for (const indicator_id of theme) {
+      const index = indexes.get(indicator_id)
+      if (typeof index !== "number" || !Number.isFinite(index)) return null
+      sum = sum.plus(index)
+    }
+    const value = sum.div(theme.length)
+    const weight = new Decimal(1).div(value.plus(BBWP_WEIGHT_OFFSET))
+    weighted = weighted.plus(value.times(weight))
+    totalWeight = totalWeight.plus(weight)
+  }
+  return weighted.div(totalWeight).toDecimalPlaces(4).toNumber()
+}
+
 /**
  * Area-weighted average of one aggregation across fields.
  *

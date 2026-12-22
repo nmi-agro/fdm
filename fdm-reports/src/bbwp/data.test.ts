@@ -173,7 +173,7 @@ describe("computeBbwpData", () => {
     expect(report.scoredArea).toBe(4)
     expect(report.scores.farm).toEqual({
       bbwp: 0.675,
-      bbwpIndex: expect.closeTo(0.675),
+      bbwpIndex: expect.closeTo(0.5),
       indicators: [{ indicator_id: "GW_GWR", index: 0.5, score: 0.675 }],
     })
     const akker = report.scores.fields.find((field) => field.b_id === "f1")
@@ -197,65 +197,48 @@ describe("computeBbwpData", () => {
     ])
   })
 
-  describe("the BBWP score without measures", () => {
-    /** Akker (1 ha) has a measure in its score input; Weide (3 ha) has none. */
-    const compute = async (withoutMeasures: object) => {
-      const f1 = { b_lu_catalogue: "nl_265", measures: [{ measure_id: "BM1", year: 2026 }] }
-      calculator.collectInputForBln3ScoreForFarm.mockResolvedValue({
-        fields,
-        inputs: new Map<string, object>([
-          ["f1", f1],
-          ["f2", { b_lu_catalogue: "nl_265" }],
-        ]),
-      })
-      calculator.getFarmIndicatorsFromInput.mockImplementation(async (_fdm, _farm, _year, input) =>
-        input.inputs.get("f1").measures
-          ? indicators
-          : { ...indicators, fields: [{ ...indicators.fields[0], score: withoutMeasures }] },
-      )
-      return computeBbwpData(fdm, await collectBbwpInput(fdm, "p1", "farm-1", 2026), {
-        nmiApiKey: "key",
-      })
-    }
-
-    it("comes from scoring only the fields with measures again, without them", async () => {
-      const report = await compute(score(0.2, 0.2, 0.2))
-
-      expect(calculator.getFarmIndicatorsFromInput).toHaveBeenCalledTimes(2)
-      expect(calculator.getFarmIndicatorsFromInput).toHaveBeenLastCalledWith(
-        fdm,
-        "farm-1",
-        2026,
-        { fields: [fields[0]], inputs: new Map([["f1", { b_lu_catalogue: "nl_265" }]]) },
-        "key",
-      )
-      expect(report.scores.fields.map((field) => [field.bbwp, field.bbwpIndex])).toEqual([
-        [0.3, 0.2],
-        [0.8, 0.8],
-      ])
-      // (0.2 × 1 ha + 0.8 × 3 ha) / 4 ha
-      expect(report.scores.farm.bbwpIndex).toBeCloseTo(0.65)
-      expect(bbwpReportSchema.safeParse(report).success).toBe(true)
+  it("gives the BBWP score without measures from the index of the indicators", async () => {
+    const report = await computeBbwpData(fdm, await collectBbwpInput(fdm, "p1", "farm-1", 2026), {
+      nmiApiKey: "key",
     })
-
-    it("is left out for the field and the farm when the NMI API gives none", async () => {
-      const report = await compute({ indicators: [], aggregations: [] })
-      expect(report.scores.fields.map((field) => field.bbwpIndex)).toEqual([undefined, 0.8])
-      expect(report.scores.farm.bbwpIndex).toBeUndefined()
-    })
+    expect(report.scores.fields.map((field) => [field.bbwp, field.bbwpIndex])).toEqual([
+      [0.3, 0.2],
+      [0.8, 0.6],
+    ])
+    // (0.2 × 1 ha + 0.6 × 3 ha) / 4 ha
+    expect(report.scores.farm.bbwpIndex).toBeCloseTo(0.5)
   })
 
-  it("lists the fields with a BBWP indicator below 40 without measures as needing attention", async () => {
-    // The measure on Akker lifts every indicator from 20 to 70: it still needs attention
+  it("leaves the BBWP score without measures out when an index is missing", async () => {
+    const [akker, weide] = indicators.fields
     calculator.getFarmIndicatorsFromInput.mockResolvedValue({
       ...indicators,
-      fields: [{ ...indicators.fields[0], score: score(0.2, 0.7, 0.7) }, indicators.fields[1]],
+      fields: [
+        { ...akker, score: { ...akker.score, indicators: akker.score.indicators.slice(1) } },
+        weide,
+      ],
+    })
+    const report = await computeBbwpData(fdm, await collectBbwpInput(fdm, "p1", "farm-1", 2026), {
+      nmiApiKey: "key",
+    })
+    expect(report.scores.fields.map((field) => field.bbwpIndex)).toEqual([undefined, 0.6])
+    expect(report.scores.farm.bbwpIndex).toBeUndefined()
+  })
+
+  it("lists the fields with a BBWP indicator below 40 with measures as needing attention", async () => {
+    // The measures lift Akker from 20 to 70, and bring Weide from 60 down to 20
+    calculator.getFarmIndicatorsFromInput.mockResolvedValue({
+      ...indicators,
+      fields: [
+        { ...indicators.fields[0], score: score(0.2, 0.7, 0.7) },
+        { ...indicators.fields[1], score: score(0.6, 0.2, 0.2) },
+      ],
     })
     const report = await computeBbwpData(fdm, await collectBbwpInput(fdm, "p1", "farm-1", 2026), {
       nmiApiKey: "key",
     })
     expect(report.fieldsAttention).toEqual([
-      expect.objectContaining({ b_id: "f1", bbwp: 0.7, measureCount: 1 }),
+      expect.objectContaining({ b_id: "f2", bbwp: 0.2, measureCount: 0 }),
     ])
     expect(report.fieldsAttention[0].indicators).toHaveLength(9)
   })

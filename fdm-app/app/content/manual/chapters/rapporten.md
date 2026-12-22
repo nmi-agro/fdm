@@ -76,7 +76,7 @@ Het BedrijfsBodemWaterPlan laat zien hoe je bodem bijdraagt aan schoon en voldoe
 - per perceel een pagina met de BBWP-score en de indicatoren, met en zonder maatregelen, de bodemgegevens (gemeten of geschat) en de maatregelen met hun begin- en einddatum;
 - de percelen zonder score, met de reden.
 
-Een perceel vraagt aandacht als een indicator zonder maatregelen onder 40 scoort. Het blijft dus in de lijst staan als je maatregelen de score verhogen; de lijst laat zien hoeveel maatregelen je er neemt.
+Een perceel vraagt aandacht als een indicator met de maatregelen van dat jaar onder 40 scoort. De lijst laat ook zien hoeveel maatregelen je er al neemt.
 
 De scores van het bedrijf zijn het gemiddelde van de percelen, gewogen naar oppervlakte. Waar een bodemanalyse ontbreekt, gebruikt de score geschatte bodemwaarden. De JSON bevat dezelfde scores, zonder de vorm van de percelen.
 

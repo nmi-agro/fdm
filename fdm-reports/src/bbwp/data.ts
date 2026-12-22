@@ -1,5 +1,6 @@
 import {
   aggregateFarmScores,
+  calculateBbwpIndex,
   collectInputForBln3ScoreForFarm,
   fdmCalculator,
   findMainCultivation,
@@ -134,33 +135,6 @@ function getBbwpScore(score: {
 }
 
 /**
- * The BBWP score (0–1) without measures, per field that has measures in its score input.
- *
- * The NMI API gives the score without measures per indicator, but not for the BBWP score. So
- * these fields are scored once more, with the same input without the measures.
- */
-async function getBbwpWithoutMeasures(
-  fdm: FdmType,
-  input: BbwpInput,
-  nmiApiKey: string | undefined,
-): Promise<Map<string, number | undefined>> {
-  const inputs = new Map(
-    Object.entries(input.bln3Inputs).flatMap(([b_id, { measures, ...withoutMeasures }]) =>
-      measures?.length ? [[b_id, withoutMeasures] as const] : [],
-    ),
-  )
-  if (inputs.size === 0) return new Map()
-  const { fields } = await getFarmIndicatorsFromInput(
-    fdm,
-    input.farm.b_id_farm,
-    input.year,
-    { fields: input.fields.filter((field) => inputs.has(field.b_id)), inputs },
-    nmiApiKey,
-  )
-  return new Map(fields.map((field) => [field.b_id, getBbwpScore(field.score)]))
-}
-
-/**
  * The area-weighted BBWP score (0–1) of the farm without measures, over the same fields as the
  * score with measures. `undefined` when one of those fields has no score without measures, so
  * the two always compare.
@@ -188,10 +162,10 @@ function getFarmBbwpIndex(fields: BbwpReport["scores"]["fields"]): number | unde
  *
  * - The farm scores are the area-weighted mean of the field scores:
  *   `score_farm = Σ (score_field × b_area) / Σ b_area`, over the fields with a score.
- * - The BBWP score without measures comes from scoring the fields with measures once more, with
- *   the same input without the measures; for the other fields it equals the score.
+ * - The BBWP score without measures is calculated from the index of the indicators, see
+ *   `calculateBbwpIndex` in `fdm-calculator`.
  * - A field needs attention when at least one BBWP indicator scores below 40 (0–100 scale)
- *   without the adopted measures, so a field stays listed when its measures lift the score.
+ *   with the adopted measures.
  * - The measures of the farm carry the number and area of their fields; the dates are per field.
  * - For a data request of only the matching fields, the farm scores and measures stay those of
  *   the whole farm, and the field-level content, with the dates of the measures, holds only the
@@ -210,16 +184,13 @@ export async function computeBbwpData(
   options: { nmiApiKey: string | undefined },
 ): Promise<BbwpReport> {
   const { farm, fields, year, scope } = input
-  const [indicators, bbwpWithoutMeasures] = await Promise.all([
-    getFarmIndicatorsFromInput(
-      fdm,
-      farm.b_id_farm,
-      year,
-      { fields, inputs: new Map(Object.entries(input.bln3Inputs)) },
-      options.nmiApiKey,
-    ),
-    getBbwpWithoutMeasures(fdm, input, options.nmiApiKey),
-  ])
+  const indicators = await getFarmIndicatorsFromInput(
+    fdm,
+    farm.b_id_farm,
+    year,
+    { fields, inputs: new Map(Object.entries(input.bln3Inputs)) },
+    options.nmiApiKey,
+  )
   // The measures of the fields with a score only, so the summary matches the farm scores
   const scoredIds = new Set(indicators.fields.map((field) => field.b_id))
   const summary = summarizeFarmMeasures(
@@ -237,7 +208,6 @@ export async function computeBbwpData(
   // fertilizer plan
   const scoredFields: BbwpReport["scores"]["fields"] = indicators.fields.map((field) => {
     const main = findMainCultivation(input.cultivations[field.b_id] ?? [], year)
-    const bbwp = getBbwpScore(field.score)
     return {
       b_id: field.b_id,
       b_name: nameOf(field.b_id),
@@ -245,9 +215,8 @@ export async function computeBbwpData(
       mainCrop: main?.b_lu_name || "Geen gewas",
       soil_status: field.soil_status,
       has_bcs: field.has_bcs,
-      bbwp: bbwp,
-      // Without measures on the field the two scores are the same
-      bbwpIndex: bbwpWithoutMeasures.has(field.b_id) ? bbwpWithoutMeasures.get(field.b_id) : bbwp,
+      bbwp: getBbwpScore(field.score),
+      bbwpIndex: calculateBbwpIndex(field.score.indicators) ?? undefined,
       indicators: pickBbwpIndicators(field.score.indicators),
       measures: (input.measures[field.b_id] ?? [])
         .map((measure) => ({
@@ -325,9 +294,9 @@ export async function computeBbwpData(
 }
 
 /**
- * The fields with at least one BBWP indicator in the red tier without measures, lowest BBWP score
+ * The fields with at least one BBWP indicator in the red tier with measures, lowest BBWP score
  * first (fields without a BBWP score last), each with its red indicators, lowest score first, and
- * its number of measures. An indicator without an index is judged by its score with measures.
+ * its number of measures.
  */
 function getFieldsAttention(fields: BbwpReport["scores"]["fields"]): BbwpReport["fieldsAttention"] {
   return fields
@@ -337,9 +306,8 @@ function getFieldsAttention(fields: BbwpReport["scores"]["fields"]): BbwpReport[
       b_area: field.b_area,
       bbwp: field.bbwp,
       indicators: field.indicators
-        .map(({ indicator_id, index, score }) => ({ indicator_id, value: index ?? score }))
-        .filter((indicator) => isRed(indicator.value))
-        .sort((a, b) => a.value - b.value)
+        .filter((indicator) => isRed(indicator.score))
+        .sort((a, b) => a.score - b.score)
         .map((indicator) => indicator.indicator_id),
       measureCount: new Set(field.measures.map((measure) => measure.m_id)).size,
     }))

@@ -53,7 +53,7 @@ export const REPORT_TYPE_CONTENTS: Record<string, { id: string; label: string }[
     {
       id: "fieldsAttention",
       label:
-        "De percelen met een indicator die zonder maatregelen onder 40 scoort, met die indicatoren en het aantal maatregelen",
+        "De percelen met een indicator die met maatregelen onder 40 scoort, met die indicatoren en het aantal maatregelen",
     },
     {
       id: "scores",

@@ -420,7 +420,7 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
       </View>
       {data.fieldsAttention.length === 0 ? (
         <Text style={{ color: "#64748b", fontSize: 9 }}>
-          Geen perceel heeft zonder maatregelen een indicator met een score onder 40.
+          Geen perceel heeft met maatregelen een indicator met een score onder 40.
         </Text>
       ) : (
         <PdfTable style={{ marginTop: 0 }}>
@@ -435,7 +435,7 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
             <HeaderCell weight={1} align="right">
               Maatregelen
             </HeaderCell>
-            <HeaderCell weight={3.9}>Onder 40 zonder maatregelen</HeaderCell>
+            <HeaderCell weight={3.9}>Onder 40 met maatregelen</HeaderCell>
           </PdfTableHeader>
           {data.fieldsAttention.map((field) => (
             <PdfTableRow key={field.b_id} wrap={false} style={{ fontSize: 8 }}>

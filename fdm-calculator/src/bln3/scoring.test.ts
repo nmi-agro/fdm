@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { Bln3Score } from "./types"
 import {
   aggregateFarmScores,
+  calculateBbwpIndex,
   computeAreaWeightedAggregation,
   getFieldAggregationScore,
   getScoreTier,
@@ -13,6 +14,47 @@ const score = (aggregation: number, indicator = aggregation): Bln3Score => ({
     { indicator_id: "C_N", status: 1, target: 2, index: indicator, impact: 0, score: indicator },
   ],
   aggregations: [{ aggregation_id: "S_BLN", score: aggregation }],
+})
+
+describe("calculateBbwpIndex", () => {
+  const withIndexes = (indexes: Record<string, number>) =>
+    Object.entries(indexes).map(([indicator_id, index]) => ({ indicator_id, index }))
+
+  /** Indicator indexes and the `S_BBWP` the NMI API gives for them, for a field without measures. */
+  const grassland = {
+    GW_GWR: 0.5956,
+    GW_NLEA: 0.6936,
+    GW_WHC: 0.8087,
+    P_DS: 0.9904,
+    P_WS: 0.7132,
+    NUT_N: 0.5111,
+    NUT_P: 0.9996,
+    SW_NLEA: 0.795,
+    SW_PLEA: 0.5683,
+  }
+
+  it("gives the BBWP score of the NMI API for a grassland field", () => {
+    expect(calculateBbwpIndex(withIndexes(grassland))).toBe(0.6928)
+  })
+
+  it("gives the BBWP score of the NMI API for a field with low scores, one of them 0", () => {
+    const indexes = {
+      GW_GWR: 0.8298,
+      GW_NLEA: 0.3363,
+      GW_WHC: 0.9247,
+      NUT_N: 0,
+      NUT_P: 0.9442,
+      SW_NLEA: 0.2203,
+      SW_PLEA: 0.3399,
+    }
+    expect(calculateBbwpIndex(withIndexes(indexes))).toBe(0.4353)
+  })
+
+  it("returns null when an index is missing", () => {
+    const { GW_GWR: _GW_GWR, ...incomplete } = grassland
+    expect(calculateBbwpIndex(withIndexes(incomplete))).toBeNull()
+    expect(calculateBbwpIndex([...withIndexes(incomplete), { indicator_id: "GW_GWR" }])).toBeNull()
+  })
 })
 
 describe("scoreToDisplay", () => {

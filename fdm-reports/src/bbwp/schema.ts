@@ -63,7 +63,7 @@ export const bbwpBlocks = {
   },
   fieldsAttention: {
     description:
-      "Fields with at least one BBWP indicator scoring below 40 without measures, lowest BBWP score first, with those indicators and the number of measures on the field.",
+      "Fields with at least one BBWP indicator scoring below 40 with measures, lowest BBWP score first, with those indicators and the number of measures on the field.",
     schema: z.object({
       fieldsAttention: z.array(
         z.object({
@@ -73,7 +73,7 @@ export const bbwpBlocks = {
           bbwp: bbwpScore,
           indicators: z
             .array(indicatorId)
-            .describe("The indicators scoring below 40 without measures, lowest first"),
+            .describe("The indicators scoring below 40 with measures, lowest first"),
           measureCount: z
             .number()
             .describe("Number of different measures on the field in the year"),
