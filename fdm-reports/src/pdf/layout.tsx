@@ -10,6 +10,11 @@ export function formatReportDate(generatedAt: string): string {
   return format(new Date(generatedAt), "d MMMM yyyy", { locale: nl })
 }
 
+/** Formats a number with a decimal comma, as in Dutch text: `formatNumber(18.5, 1)` is "18,5". */
+export function formatNumber(value: number, digits: number): string {
+  return value.toFixed(digits).replace(".", ",")
+}
+
 /** The footer of a report page: the app name, the generation date and the page number. */
 export const Footer = ({
   config,

@@ -6,6 +6,7 @@ import type { BbwpData, BbwpReport } from "../types"
 import {
   CoverPage,
   Footer,
+  formatNumber,
   PageMarker,
   type PageRecorder,
   SectionHeader,
@@ -93,11 +94,6 @@ function describeRedIndicators(ids: BbwpIndicatorId[]): string {
     .map((id) => shortLabels[id])
     .join(", ")
   return ids.length > 3 ? `${names} en ${ids.length - 3} andere` : names
-}
-
-/** A number with a decimal comma, for example "18,5". */
-function formatNumber(value: number, digits: number): string {
-  return value.toFixed(digits).replace(".", ",")
 }
 
 /** A score (0–1) on the 0–100 scale, or "-" when there is none. */

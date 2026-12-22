@@ -2,6 +2,7 @@ import { Document, Image, Page, Text, View } from "@react-pdf/renderer"
 import type { FertilizerPlanData } from "../types"
 import {
   CoverPage,
+  formatNumber,
   Footer,
   SectionHeader,
   TableOfContentsPage,
@@ -62,7 +63,7 @@ const FrontPage = ({ data }: { data: FertilizerPlanData }) => (
           }}
         >
           <Text style={pdfStyles.frontInfo}>KvK: {data.farm.b_businessid_farm || "-"}</Text>
-          <Text style={pdfStyles.frontInfo}>Oppervlakte: {data.totalArea.toFixed(1)} ha</Text>
+          <Text style={pdfStyles.frontInfo}>Oppervlakte: {formatNumber(data.totalArea, 1)} ha</Text>
         </View>
         {data.scope ? (
           <Text style={[pdfStyles.frontInfo, { marginTop: 10 }]}>{describeScope(data.scope)}</Text>
@@ -202,14 +203,14 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
               <Text style={pdfStyles.value}>{data.farm.b_name_farm}</Text>
             </View>
             <View style={[pdfStyles.gridCol, { width: "30%" }]}>
-              <Text style={pdfStyles.label}>kvk nummer</Text>
+              <Text style={pdfStyles.label}>KvK-nummer</Text>
               <Text style={pdfStyles.value}>{data.farm.b_businessid_farm || "-"}</Text>
             </View>
             <View style={[pdfStyles.gridCol, { width: "30%" }]}>
-              <Text style={pdfStyles.label}>totaal oppervlakte</Text>
-              <Text style={pdfStyles.value}>{data.totalArea.toFixed(1)} ha</Text>
+              <Text style={pdfStyles.label}>Oppervlakte</Text>
+              <Text style={pdfStyles.value}>{formatNumber(data.totalArea, 1)} ha</Text>
               <Text style={[pdfStyles.label, { marginTop: 4 }]}>productieve opp.</Text>
-              <Text style={pdfStyles.value}>{data.productiveArea.toFixed(1)} ha</Text>
+              <Text style={pdfStyles.value}>{formatNumber(data.productiveArea, 1)} ha</Text>
             </View>
           </View>
         </PdfCard>
@@ -387,7 +388,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
                         >
                           <Text style={{ fontSize: 8 }}>{crop}</Text>
                           <Text style={[pdfStyles.value, { fontSize: 9 }]}>
-                            {area.toFixed(1)} ha ({((area / farmTotal) * 100).toFixed(1)}
+                            {formatNumber(area, 1)} ha ({formatNumber((area / farmTotal) * 100, 1)}
                             %)
                           </Text>
                         </View>
@@ -410,7 +411,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
                         Totaal
                       </Text>
                       <Text style={[pdfStyles.value, { fontSize: 9 }]}>
-                        {total.toFixed(2)} ha ({((total / farmTotal) * 100).toFixed(1)}
+                        {formatNumber(total, 2)} ha ({formatNumber((total / farmTotal) * 100, 1)}
                         %)
                       </Text>
                     </View>
@@ -695,7 +696,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
                 <Text style={{ fontSize: 7, color: "#64748b" }}>{field.mainCrop}</Text>
               </PdfTableCell>
               <PdfTableCell weight={0.6} style={{ textAlign: "right" }}>
-                <Text>{field.b_area.toFixed(2)}</Text>
+                <Text>{formatNumber(field.b_area, 2)}</Text>
               </PdfTableCell>
               <PdfTableCell style={{ textAlign: "right" }}>
                 <Text>
@@ -738,15 +739,15 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
       .filter((f) => !f.b_bufferstrip)
       .map((field) => (
         <Page key={field.b_id} size="A4" style={pdfStyles.page}>
-          <Text style={[pdfStyles.miniHeader, { opacity: 0.6 }]} fixed>
-            {field.b_name} ({field.b_area.toFixed(1)} ha)
+          <Text style={pdfStyles.miniHeader} fixed>
+            {field.b_name} ({formatNumber(field.b_area, 1)} ha)
           </Text>
 
           <View style={pdfStyles.header} id={`field-${field.b_id}`}>
             <View>
               <Text style={{ fontSize: 16, fontWeight: "bold" }}>{field.b_name}</Text>
               <Text style={{ color: "#64748b", fontSize: 10 }}>
-                {field.b_area.toFixed(1)} ha — {field.mainCrop}
+                {formatNumber(field.b_area, 1)} ha — {field.mainCrop}
               </Text>
             </View>
             {data.config.logo && <Image src={data.config.logo} style={{ width: 40 }} />}
@@ -765,7 +766,9 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
                   >
                     <Text style={{ fontSize: 8 }}>Organische stof (%)</Text>
                     <Text style={[pdfStyles.value, { fontSize: 9 }]}>
-                      {field.soil.a_som_loi !== undefined ? field.soil.a_som_loi.toFixed(1) : "-"}
+                      {field.soil.a_som_loi !== undefined
+                        ? formatNumber(field.soil.a_som_loi, 1)
+                        : "-"}
                     </Text>
                   </View>
                   <View
@@ -823,7 +826,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
                   >
                     <Text style={{ fontSize: 8 }}>Zuurgraad (pH-CaCl)</Text>
                     <Text style={[pdfStyles.value, { fontSize: 9 }]}>
-                      {field.soil.a_ph_cc !== undefined ? field.soil.a_ph_cc.toFixed(1) : "-"}
+                      {field.soil.a_ph_cc !== undefined ? formatNumber(field.soil.a_ph_cc, 1) : "-"}
                     </Text>
                   </View>
                 </View>
@@ -1355,7 +1358,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
                     <Text style={{ fontWeight: "bold" }}>{field.b_name}</Text>
                   </PdfTableCell>
                   <PdfTableCell weight={1}>
-                    <Text>{field.b_area.toFixed(3)}</Text>
+                    <Text>{formatNumber(field.b_area, 3)}</Text>
                   </PdfTableCell>
                   <PdfTableCell weight={2}>
                     <Text>{field.mainCrop}</Text>
