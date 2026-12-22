@@ -15,6 +15,40 @@ export function formatNumber(value: number, digits: number): string {
   return value.toFixed(digits).replace(".", ",")
 }
 
+/**
+ * One line on which fields a report for a data request of only the matching fields holds.
+ *
+ * @param scope - The number of matching fields and of all fields of the farm.
+ * @param farmTotals - What still covers the whole farm, for example "Bedrijfstotalen".
+ */
+export function describeScope(
+  scope: { matching_fields: number; total_fields: number },
+  farmTotals: string,
+): string {
+  return `Alleen percelen die aan de doelgroep van de uitvraag voldoen: ${scope.matching_fields} van ${scope.total_fields}. ${farmTotals} gelden voor het hele bedrijf.`
+}
+
+/**
+ * The header of a report page: a title, with the logo of the report before it, otherwise the logo
+ * or the name of the app.
+ */
+export const PageHeader = ({ config, title }: { config: ReportBranding; title: string }) => (
+  <View style={pdfStyles.header}>
+    <View>
+      {config.reportLogo ? (
+        <Image src={config.reportLogo} style={pdfStyles.reportLogo} />
+      ) : config.logo ? (
+        <Image src={config.logo} style={pdfStyles.logo} />
+      ) : (
+        <Text style={{ fontSize: 18, fontWeight: "bold", color: "#0f172a" }}>{config.name}</Text>
+      )}
+    </View>
+    <View style={{ alignItems: "flex-end" }}>
+      <Text style={pdfStyles.title}>{title}</Text>
+    </View>
+  </View>
+)
+
 /** The footer of a report page: the app name, the generation date and the page number. */
 export const Footer = ({
   config,
@@ -64,7 +98,7 @@ export const CoverPage = ({
 }: {
   config: ReportBranding
   generatedAt: string
-  /** Name of the report, for example "Bemestingsplan". */
+  /** Name of the report, for example "Bemestingsplan"; not shown when `config` has a `reportLogo`. */
   title: string
   /** Shown under the title, usually the year. */
   subtitle: string
@@ -144,16 +178,23 @@ export const CoverPage = ({
         </View>
 
         <View style={[pdfStyles.frontTitleContainer, { alignItems: "center" }]}>
-          <Text
-            style={[
-              pdfStyles.frontTitle,
-              // A long title such as "BedrijfsBodemWaterPlan" fits on one line at a smaller size
-              { textAlign: "center" },
-              title.length > 16 ? { fontSize: 40 } : {},
-            ]}
-          >
-            {title}
-          </Text>
+          {config.reportLogo ? (
+            // On a white panel: the logo has dark parts that would disappear on the photo
+            <View style={pdfStyles.frontReportLogoPanel}>
+              <Image src={config.reportLogo} style={pdfStyles.frontReportLogo} />
+            </View>
+          ) : (
+            <Text
+              style={[
+                pdfStyles.frontTitle,
+                // A long title such as "BedrijfsBodemWaterPlan" fits on one line at a smaller size
+                { textAlign: "center" },
+                title.length > 16 ? { fontSize: 40 } : {},
+              ]}
+            >
+              {title}
+            </Text>
+          )}
           <Text style={[pdfStyles.frontSubtitle, { textAlign: "center", color: "#FFFFFF" }]}>
             {subtitle}
           </Text>
@@ -283,26 +324,7 @@ export const TableOfContentsPage = ({
   disclaimer: string
 }) => (
   <Page size="A4" style={pdfStyles.page}>
-    <View style={pdfStyles.header}>
-      <View>
-        {config.logo ? (
-          <Image src={config.logo} style={pdfStyles.logo} />
-        ) : (
-          <Text
-            style={{
-              fontSize: 18,
-              fontWeight: "bold",
-              color: "#0f172a",
-            }}
-          >
-            {config.name}
-          </Text>
-        )}
-      </View>
-      <View style={{ alignItems: "flex-end" }}>
-        <Text style={pdfStyles.title}>Inhoudsopgave</Text>
-      </View>
-    </View>
+    <PageHeader config={config} title="Inhoudsopgave" />
 
     <View style={{ marginTop: 20, flex: 1 }}>
       <View

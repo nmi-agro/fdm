@@ -31,46 +31,42 @@ const isoDate = z.string().describe("Date as YYYY-MM-DD")
 export const bbwpBlocks = {
   farm: {
     description:
-      "Name and KvK number of the farm, the year, the total area and the area of the fields with a score.",
+      "Name and KvK number of the farm, the year, and the number and area of all fields and of the fields with a score.",
     schema: z.object({
       farm: z.object({
         b_name_farm: z.string(),
         b_businessid_farm: z.string().optional().describe("KvK number"),
       }),
       year: z.string().describe("Calendar year of the report"),
+      totalFields: z.number().describe("Number of fields of the farm"),
+      scoredFields: z.number().describe("Number of fields with a score"),
       totalArea: z.number().describe("Total area of the fields (ha)"),
       scoredArea: z.number().describe("Area of the fields with a score (ha)"),
     }),
   },
   measures: {
     description:
-      "The measures taken in the year on the fields that count for the scores, with the number of fields per measure.",
+      "All measures taken in the year on the fields that count for the scores, with the number and area of the fields per measure. The dates are with the fields, in `scores.fields`.",
     schema: z.object({
+      totalMeasures: z
+        .number()
+        .describe(
+          "Number of measures taken on the fields together: a measure on three fields counts three times",
+        ),
       measures: z.array(
         z.object({
           m_id: z.string(),
           m_name: z.string(),
           m_summary: z.string().nullable(),
-          m_start: isoDate
-            .nullable()
-            .optional()
-            .describe(
-              "Earliest start on any field; null when unknown. Left out in a report for a data request of only the matching fields, so it shows no dates of the other fields",
-            ),
-          m_end: isoDate
-            .nullable()
-            .optional()
-            .describe(
-              "Latest end on any field; null when ongoing. Left out in a report for a data request of only the matching fields",
-            ),
           fieldCount: z.number().describe("Number of fields with the measure"),
+          b_area: z.number().describe("Total area of the fields with the measure (ha)"),
         }),
       ),
     }),
   },
   fieldsAttention: {
     description:
-      "Fields with at least one BBWP indicator scoring below 40 with measures, lowest BBWP score first, with those indicators.",
+      "Fields with at least one BBWP indicator scoring below 40 without measures, lowest BBWP score first, with those indicators and the number of measures on the field.",
     schema: z.object({
       fieldsAttention: z.array(
         z.object({
@@ -80,7 +76,10 @@ export const bbwpBlocks = {
           bbwp: bbwpScore,
           indicators: z
             .array(indicatorId)
-            .describe("The indicators scoring below 40 with measures, lowest first"),
+            .describe("The indicators scoring below 40 without measures, lowest first"),
+          measureCount: z
+            .number()
+            .describe("Number of different measures on the field in the year"),
         }),
       ),
     }),
@@ -111,8 +110,17 @@ export const bbwpBlocks = {
             bbwp: bbwpScore,
             indicators: z.array(indicatorScore),
             measures: z
-              .array(z.object({ m_id: z.string(), m_name: z.string() }))
-              .describe("Measures on the field in the year"),
+              .array(
+                z.object({
+                  m_id: z.string(),
+                  m_name: z.string(),
+                  m_start: isoDate.nullable().describe("First day; null when unknown"),
+                  m_end: isoDate.nullable().describe("Last day; null when ongoing"),
+                }),
+              )
+              .describe(
+                "Measures on the field in the year; one with more than one period is listed once per period",
+              ),
           }),
         ),
         excluded: z

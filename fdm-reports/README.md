@@ -16,8 +16,8 @@ The first report type, `fertilizer_plan`: usage norms and their filling, nutrien
 
 ## BedrijfsBodemWaterPlan (BBWP)
 
-The report type `bbwp`: the nine BBWP indicator scores of the Open Bodem Index with and without the measures of the year, and the BBWP score, per field and area-weighted for the farm; the measures; the fields with an indicator below 40; and the fields without a score. `collectBbwpInput()`, `computeBbwpData()` and `renderBbwpPdf()` are its separate steps; `bbwpReportSchema` is the schema of its content. The scores come from the NMI API through `@nmi-agro/fdm-calculator`, so generating it needs an NMI API key; when the scores are unavailable it throws `IndicatorsUnavailableError` and stores nothing.
+The report type `bbwp`: the nine BBWP indicator scores of the Open Bodem Index with and without the measures of the year, and the BBWP score, per field and area-weighted for the farm; all measures, for the farm with the number and area of their fields and per field with their start and end date; the fields with an indicator below 40 without measures; and the fields without a score. `collectBbwpInput()`, `computeBbwpData()` and `renderBbwpPdf()` are its separate steps; `bbwpReportSchema` is the schema of its content. The scores come from the NMI API through `@nmi-agro/fdm-calculator`, so generating it needs an NMI API key; when the scores are unavailable it throws `IndicatorsUnavailableError` and stores nothing.
 
 ## Branding
 
-`ReportBranding` holds the name, logos and cover image shown in the PDFs. `coverImages` and `coverImageCredits` give a report type its own cover and photo credit; `getBrandingForReportType()` picks them, falling back to `coverImage`.
+`ReportBranding` holds the name, logos and cover image shown in the PDFs. `coverImages` and `coverImageCredits` give a report type its own cover and photo credit; `getBrandingForReportType()` picks them, falling back to `coverImage`. `reportLogos` gives a report type its own logo, which replaces the title on the cover and the app logo in the page headers.

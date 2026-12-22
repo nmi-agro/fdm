@@ -167,6 +167,8 @@ describe("computeBbwpData", () => {
       { fields, inputs: expect.any(Map) },
       "key",
     )
+    expect(report.totalFields).toBe(3)
+    expect(report.scoredFields).toBe(2)
     expect(report.totalArea).toBe(4.5)
     expect(report.scoredArea).toBe(4)
     expect(report.scores.farm).toEqual({
@@ -179,7 +181,7 @@ describe("computeBbwpData", () => {
       mainCrop: "Grasland, blijvend",
       soil_status: "estimated",
       bbwp: 0.3,
-      measures: [{ m_id: "bln_BM1", m_name: "Vanggewas" }],
+      measures: [{ m_id: "bln_BM1", m_name: "Vanggewas", m_start: "2026-03-01", m_end: null }],
     })
     // Only the nine BBWP indicators, in report order
     expect(akker?.indicators).toHaveLength(9)
@@ -187,27 +189,51 @@ describe("computeBbwpData", () => {
     expect(report.scores.excluded).toEqual([
       { b_id: "f3", b_name: "Strook", b_area: 0.5, exclusion_reason: "bufferstrip" },
     ])
+    // Number and area of the fields per measure for the farm; the dates are with the field
+    expect(report.totalMeasures).toBe(1)
     expect(report.measures).toEqual([
-      {
-        m_id: "bln_BM1",
-        m_name: "Vanggewas",
-        m_summary: null,
-        m_start: "2026-03-01",
-        m_end: null,
-        fieldCount: 1,
-      },
+      { m_id: "bln_BM1", m_name: "Vanggewas", m_summary: null, fieldCount: 1, b_area: 1 },
     ])
   })
 
-  it("lists the fields with a BBWP indicator below 40 as needing attention", async () => {
+  it("lists the fields with a BBWP indicator below 40 without measures as needing attention", async () => {
+    // The measure on Akker lifts every indicator from 20 to 70: it still needs attention
+    calculator.getFarmIndicatorsFromInput.mockResolvedValue({
+      ...indicators,
+      fields: [{ ...indicators.fields[0], score: score(0.2, 0.7, 0.7) }, indicators.fields[1]],
+    })
     const report = await computeBbwpData(fdm, await collectBbwpInput(fdm, "p1", "farm-1", 2026), {
       nmiApiKey: "key",
     })
-    // Akker scores 30 on every indicator; Weide scores 80
     expect(report.fieldsAttention).toEqual([
-      expect.objectContaining({ b_id: "f1", bbwp: 0.3, indicators: expect.any(Array) }),
+      expect.objectContaining({ b_id: "f1", bbwp: 0.7, measureCount: 1 }),
     ])
     expect(report.fieldsAttention[0].indicators).toHaveLength(9)
+  })
+
+  it("lists a measure with two periods on a field twice there, and counts it once", async () => {
+    core.getMeasuresForFarm.mockResolvedValue(
+      new Map([
+        [
+          "f1",
+          [
+            { ...measure, b_id: "f1", m_start: new Date(2026, 8, 1) },
+            { ...measure, b_id: "f1", b_id_measure: "bm2", m_end: new Date(2026, 4, 31) },
+          ],
+        ],
+      ]),
+    )
+    const report = await computeBbwpData(fdm, await collectBbwpInput(fdm, "p1", "farm-1", 2026), {
+      nmiApiKey: "key",
+    })
+    const akker = report.scores.fields.find((field) => field.b_id === "f1")
+    expect(akker?.measures.map((m) => [m.m_start, m.m_end])).toEqual([
+      ["2026-03-01", "2026-05-31"],
+      ["2026-09-01", null],
+    ])
+    expect(report.totalMeasures).toBe(1)
+    expect(report.measures[0]).toMatchObject({ fieldCount: 1, b_area: 1 })
+    expect(report.fieldsAttention[0].measureCount).toBe(1)
   })
 
   it("holds only the matching fields for a data request, with the farm scores of the whole farm", async () => {
@@ -223,17 +249,19 @@ describe("computeBbwpData", () => {
     expect(report.scores.excluded.map((field) => field.b_id)).toEqual(["f3"])
     expect(report.fieldsAttention).toEqual([])
     expect(report.scores.farm.bbwp).toBe(0.675)
-    // The measure is on f1, outside the request: it counts, but its dates are left out
+    // The measure is on f1, outside the request: it counts for the farm, but its dates are not
+    // in the report
     expect(report.measures).toEqual([
-      { m_id: "bln_BM1", m_name: "Vanggewas", m_summary: null, fieldCount: 1 },
+      { m_id: "bln_BM1", m_name: "Vanggewas", m_summary: null, fieldCount: 1, b_area: 1 },
     ])
+    expect(JSON.stringify(report)).not.toContain("2026-03-01")
     expect(bbwpReportSchema.safeParse(JSON.parse(JSON.stringify(report))).success).toBe(true)
-    // The PDF of such a report names the scope and has no period column
+    // The PDF of such a report names the scope
     const pdf = await renderBbwpPdf(report, { name: "FDM" })
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-")
   })
 
-  it("sorts fields, measures and excluded fields by name, and attention by BBWP score", async () => {
+  it("keeps the field order of the farm, and sorts measures by name and attention by BBWP score", async () => {
     calculator.collectInputForBln3ScoreForFarm.mockResolvedValue({
       fields: [...fields, { b_id: "f4", b_name: "Natuur", b_area: 0.2, b_bufferstrip: false }],
       inputs: new Map(),
@@ -261,16 +289,17 @@ describe("computeBbwpData", () => {
     const input = await collectBbwpInput(fdm, "p1", "farm-1", 2026)
     const report = await computeBbwpData(fdm, input, { nmiApiKey: "key" })
 
-    expect(report.scores.fields.map((field) => field.b_name)).toEqual(["Akker", "Weide"])
-    expect(report.scores.fields[0].measures.map((m) => m.m_name)).toEqual([
+    expect(report.scores.fields.map((field) => field.b_name)).toEqual(["Weide", "Akker"])
+    expect(report.scores.fields[1].measures.map((m) => m.m_name)).toEqual([
       "Akkerrand",
       "Vanggewas",
     ])
-    expect(report.measures.map((m) => [m.m_name, m.fieldCount])).toEqual([
-      ["Akkerrand", 1],
-      ["Vanggewas", 2],
+    expect(report.measures.map((m) => [m.m_name, m.fieldCount, m.b_area])).toEqual([
+      ["Akkerrand", 1, 1],
+      ["Vanggewas", 2, 4],
     ])
-    expect(report.scores.excluded.map((field) => field.b_name)).toEqual(["Natuur", "Strook"])
+    expect(report.totalMeasures).toBe(3)
+    expect(report.scores.excluded.map((field) => field.b_name)).toEqual(["Strook", "Natuur"])
     // Weide scores 20, Akker 30: the lowest BBWP score first
     expect(report.fieldsAttention.map((field) => field.b_id)).toEqual(["f2", "f1"])
   })
@@ -301,6 +330,43 @@ describe("renderBbwpPdf", () => {
     const pdf = await renderBbwpPdf(report, { name: "FDM", coverImageCredit: "Foto: test" })
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-")
   }, 30_000)
+
+  it("lists every measure and attention field, also when the summary takes several pages", async () => {
+    const report = await computeBbwpData(fdm, await collectBbwpInput(fdm, "p1", "farm-1", 2026), {
+      nmiApiKey: "key",
+    })
+    const [farmMeasure] = report.measures
+    const [attention] = report.fieldsAttention
+    if (!farmMeasure || !attention) throw new Error("fixture has no measure or attention field")
+    const startOfOverview = async (measures: number, fields: number) => {
+      const pages: Record<string, number> = {}
+      await renderToBuffer(
+        createElement(BbwpPdf, {
+          data: {
+            ...report,
+            measures: Array.from({ length: measures }, (_, i) => ({
+              ...farmMeasure,
+              m_id: `m-${i}`,
+            })),
+            fieldsAttention: Array.from({ length: fields }, (_, i) => ({
+              ...attention,
+              b_id: `a-${i}`,
+              indicators: attention.indicators.slice(0, 3),
+            })),
+            config: { name: "FDM" },
+          },
+          onPage: (target, pageNumber) => {
+            pages[target] = pageNumber
+          },
+        }) as unknown as Parameters<typeof renderToBuffer>[0],
+      )
+      return pages["fields-overview"]
+    }
+
+    // Cover, table of contents and a summary of one page
+    expect(await startOfOverview(3, 3)).toBe(4)
+    expect(await startOfOverview(30, 30)).toBeGreaterThan(5)
+  }, 60_000)
 
   it("records the real start pages for the table of contents when the overview takes several pages", async () => {
     const report = await computeBbwpData(fdm, await collectBbwpInput(fdm, "p1", "farm-1", 2026), {

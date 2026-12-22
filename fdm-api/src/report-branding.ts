@@ -13,6 +13,8 @@ export const DEFAULT_REPORT_IMAGES = {
   coverImage: "bemestingsplan_cover.jpg",
   /** Cover of the BedrijfsBodemWaterPlan (`bbwp`). */
   coverImageBbwp: "bbwp_cover.jpg",
+  /** Logo of the BedrijfsBodemWaterPlan, on its cover and in its page headers. */
+  reportLogoBbwp: "bbwp-logo-transparent.png",
 } as const
 
 /** Credit line of the default BBWP cover, shown on the cover of the PDF. */
@@ -63,7 +65,7 @@ async function findDefaultImage(fileName: string, cwd: string): Promise<string |
  *
  * Each image uses its configured path when set, and otherwise the default image with the same
  * name as in fdm-app ({@link DEFAULT_REPORT_IMAGES}). An image that is found nowhere is left out.
- * The BBWP has its own cover; the photo credit is shown only with the default BBWP cover.
+ * The BBWP has its own cover and logo; the photo credit is shown only with the default BBWP cover.
  *
  * @param name - Name of the application, shown on the cover and in the footer.
  * @param paths - Configured image paths; relative paths are resolved against `cwd`.
@@ -82,19 +84,22 @@ export async function loadReportBranding(
       : await findDefaultImage(DEFAULT_REPORT_IMAGES[key], cwd)
     return readImage(path)
   }
-  const [logo, logoInverted, coverImage, coverImageBbwp] = await Promise.all([
+  const [logo, logoInverted, coverImage, coverImageBbwp, reportLogoBbwp] = await Promise.all([
     load("logo"),
     load("logoInverted"),
     load("coverImage"),
     load("coverImageBbwp"),
+    load("reportLogoBbwp"),
   ])
-  if (!coverImageBbwp) return { name, logo, logoInverted, coverImage }
   return {
     name,
     logo,
     logoInverted,
     coverImage,
-    coverImages: { bbwp: coverImageBbwp },
-    coverImageCredits: paths.coverImageBbwp ? {} : { bbwp: DEFAULT_BBWP_COVER_CREDIT },
+    ...(coverImageBbwp && {
+      coverImages: { bbwp: coverImageBbwp },
+      coverImageCredits: paths.coverImageBbwp ? {} : { bbwp: DEFAULT_BBWP_COVER_CREDIT },
+    }),
+    ...(reportLogoBbwp && { reportLogos: { bbwp: reportLogoBbwp } }),
   }
 }

@@ -3,7 +3,7 @@ title: Rapporten
 description: Maak het bemestingsplan of BedrijfsBodemWaterPlan per teeltjaar als PDF en JSON, en dien het in bij een uitvraag zonder toegang te geven.
 section: Resultaten
 order: 5
-updated: 2026-12-21
+updated: 2026-12-22
 aliases:
   - bemestingsplan
   - bbwp
@@ -71,10 +71,12 @@ De JSON bevat dezelfde cijfers, per perceel herkenbaar aan zijn ID, zonder de vo
 
 Het BedrijfsBodemWaterPlan laat zien hoe je bodem bijdraagt aan schoon en voldoende water, met de negen BBWP-indicatoren van de [bodemkwaliteit](/manual/bodemkwaliteit). Elke indicator heeft een score van 0 tot 100, zonder en met de maatregelen die je dat jaar neemt; onder 40 vraagt hij aandacht, vanaf 70 is hij op orde. Het rapport bevat:
 
-- een samenvatting met de bedrijfsgegevens, de BBWP-score en de negen indicatoren van het bedrijf, de maatregelen van het jaar en de percelen die aandacht vragen;
+- een samenvatting met de bedrijfsgegevens en het aantal percelen, de BBWP-score en de negen indicatoren van het bedrijf, alle maatregelen van het jaar met per maatregel het aantal percelen en de oppervlakte, en de percelen die aandacht vragen;
 - een overzicht van alle percelen met hun scores;
-- per perceel een pagina met de scores, de bodemgegevens (gemeten of geschat) en de maatregelen;
+- per perceel een pagina met de scores, de bodemgegevens (gemeten of geschat) en de maatregelen met hun begin- en einddatum;
 - de percelen zonder score, met de reden.
+
+Een perceel vraagt aandacht als een indicator zonder maatregelen onder 40 scoort. Het blijft dus in de lijst staan als je maatregelen de score verhogen; de lijst laat zien hoeveel maatregelen je er neemt.
 
 De scores van het bedrijf zijn het gemiddelde van de percelen, gewogen naar oppervlakte. Waar een bodemanalyse ontbreekt, gebruikt de score geschatte bodemwaarden. De JSON bevat dezelfde scores, zonder de vorm van de percelen.
 
@@ -110,7 +112,7 @@ Open de uitvraag om te zien wie het vraagt, waarvoor, welk rapport en welke gege
 
 Met **Intrekken** haal je een ingediend rapport terug. Met **Deelname beëindigen** stop je met de uitvraag; ingediende rapporten blijven gedeeld tot je ze intrekt of de toegang van de organisatie eindigt. Ze blijven daarom bij de uitvraag staan, met **Intrekken**. Alleen de eigenaar van het bedrijf kan deelnemen en indienen. Kun je niet deelnemen, dan staat bij de uitvraag waarom, bijvoorbeeld omdat je bedrijf niet meer bij de doelgroep hoort.
 
-Vraagt de organisatie alleen de passende percelen, dan staat bij **Percelen** welke dat zijn, bijvoorbeeld de percelen die in het gebied liggen, en hoeveel van je percelen dat zijn. Het rapport dat je bij de uitvraag maakt, bevat dan alleen die percelen; de totalen van het bedrijf gaan wel over al je percelen. In een BedrijfsBodemWaterPlan staan de maatregelen van het hele bedrijf dan zonder periode, zodat de data van je andere percelen niet meegaan. Zo'n rapport maak je met **Genereren en indienen** bij de uitvraag; een rapport van je hele bedrijf kun je daar niet indienen. Bij Rapporten staat onder de naam van zo'n rapport voor welke uitvraag het is. **Actualiseren** brengt je dan naar de uitvraag, waar je een nieuwe versie maakt en indient.
+Vraagt de organisatie alleen de passende percelen, dan staat bij **Percelen** welke dat zijn, bijvoorbeeld de percelen die in het gebied liggen, en hoeveel van je percelen dat zijn. Het rapport dat je bij de uitvraag maakt, bevat dan alleen die percelen; de totalen van het bedrijf gaan wel over al je percelen. In een BedrijfsBodemWaterPlan staan dan alle maatregelen van het bedrijf met het aantal percelen en de oppervlakte, maar de begin- en einddatum alleen bij de passende percelen. Zo'n rapport maak je met **Genereren en indienen** bij de uitvraag; een rapport van je hele bedrijf kun je daar niet indienen. Bij Rapporten staat onder de naam van zo'n rapport voor welke uitvraag het is. **Actualiseren** brengt je dan naar de uitvraag, waar je een nieuwe versie maakt en indient.
 
 Wil je niet meedoen, klik dan op **Niet deelnemen**. De organisatie ziet dat niet: je bedrijf blijft voor haar onzichtbaar. De uitvraag telt dan niet meer mee bij **Rapporten** in de zijbalk en staat onderaan de lijst, met "U neemt niet deel". Een uitvraag die alleen via de uitnodigingslink te vinden is, staat niet in de lijst; open dan de link opnieuw. Zolang de uitvraag open is, kun je later alsnog op **Deelnemen** klikken.
 

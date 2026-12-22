@@ -74,6 +74,7 @@ COPY --from=pruner --chown=user:nodejs \
     /app/fdm-app/public/fdm-high-resolution-logo-transparent-no-text.png \
     /app/fdm-app/public/bemestingsplan_cover.jpg \
     /app/fdm-app/public/bbwp_cover.jpg \
+    /app/fdm-app/public/bbwp-logo-transparent.png \
     ./fdm-api/public/
 
 # Set production environment

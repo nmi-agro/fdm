@@ -5,8 +5,10 @@ import { nl } from "date-fns/locale"
 import type { BbwpData, BbwpReport } from "../types"
 import {
   CoverPage,
+  describeScope,
   Footer,
   formatNumber,
+  PageHeader,
   PageMarker,
   type PageRecorder,
   SectionHeader,
@@ -21,9 +23,6 @@ import { BBWP_INDICATOR_IDS, BBWP_INDICATOR_LABELS, type BbwpIndicatorId } from 
 
 type IndicatorScore = BbwpReport["scores"]["farm"]["indicators"][number]
 type ScoredField = BbwpReport["scores"]["fields"][number]
-
-/** Rows shown in the summary tables; the rest is in the fields overview and the field pages. */
-const SUMMARY_ROWS = 3
 
 /** Text colours of the score tiers, dark enough to read on white. */
 const tierColors = {
@@ -124,17 +123,28 @@ function byIndicator(indicators: IndicatorScore[]): Map<BbwpIndicatorId, Indicat
   return new Map(indicators.map((indicator) => [indicator.indicator_id, indicator]))
 }
 
-/** One line on which fields a report for a data request of only the matching fields holds. */
-function describeScope(scope: NonNullable<BbwpReport["scope"]>): string {
-  return `Alleen percelen die aan de doelgroep van de uitvraag voldoen: ${scope.matching_fields} van ${scope.total_fields}. Bedrijfsscores en maatregelen gelden voor het hele bedrijf.`
+/** What still covers the whole farm in a report for a data request of only the matching fields. */
+const FARM_TOTALS = "Bedrijfsscores en maatregelen"
+
+/** Formats the start or end date of a measure, for example "1 mrt 2026". */
+function formatDate(date: string): string {
+  return format(new Date(date), "d MMM yyyy", { locale: nl })
 }
 
-/** The period of a measure, for example "1 mrt 2026 – doorlopend". */
-function describePeriod(m_start: string | null, m_end: string | null): string {
-  const start = m_start ? format(new Date(m_start), "d MMM yyyy", { locale: nl }) : "onbekend"
-  const end = m_end ? format(new Date(m_end), "d MMM yyyy", { locale: nl }) : "doorlopend"
-  return `${start} – ${end}`
-}
+/** A column heading in a compact table, so that most farms and fields fit on one page. */
+const HeaderCell = ({
+  children,
+  weight,
+  align = "left",
+}: {
+  children: string
+  weight: number
+  align?: "left" | "center" | "right"
+}) => (
+  <PdfTableCell weight={weight} style={{ paddingVertical: 4, fontSize: 8, textAlign: align }}>
+    {children}
+  </PdfTableCell>
+)
 
 /** A score on the 0–100 scale in its tier colour. */
 const ScoreBadge = ({ score, size = 9 }: { score: number | undefined; size?: number }) => (
@@ -218,24 +228,6 @@ const ScoreBar = ({ indicator }: { indicator: IndicatorScore }) => {
   )
 }
 
-/** The header of a content page: the app name or logo and a title. */
-const PageHeader = ({ data, title }: { data: BbwpData; title: string }) => (
-  <View style={pdfStyles.header}>
-    <View>
-      {data.config.logo ? (
-        <Image src={data.config.logo} style={pdfStyles.logo} />
-      ) : (
-        <Text style={{ fontSize: 18, fontWeight: "bold", color: "#0f172a" }}>
-          {data.config.name}
-        </Text>
-      )}
-    </View>
-    <View style={{ alignItems: "flex-end" }}>
-      <Text style={pdfStyles.title}>{title}</Text>
-    </View>
-  </View>
-)
-
 const FrontPage = ({ data }: { data: BbwpData }) => (
   <CoverPage
     config={data.config}
@@ -247,10 +239,13 @@ const FrontPage = ({ data }: { data: BbwpData }) => (
       <>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
           <Text style={pdfStyles.frontInfo}>KvK: {data.farm.b_businessid_farm || "-"}</Text>
+          <Text style={pdfStyles.frontInfo}>Percelen: {data.totalFields}</Text>
           <Text style={pdfStyles.frontInfo}>Oppervlakte: {formatNumber(data.totalArea, 1)} ha</Text>
         </View>
         {data.scope ? (
-          <Text style={[pdfStyles.frontInfo, { marginTop: 10 }]}>{describeScope(data.scope)}</Text>
+          <Text style={[pdfStyles.frontInfo, { marginTop: 10 }]}>
+            {describeScope(data.scope, FARM_TOTALS)}
+          </Text>
         ) : null}
       </>
     }
@@ -307,14 +302,10 @@ const TableOfContents = ({ data, pages }: { data: BbwpData; pages?: TocPages }) 
 
 const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }) => {
   const farmIndicators = byIndicator(data.scores.farm.indicators)
-  // A report for a data request has no field pages of the other fields, which hold the rest of
-  // the measures: list them all
-  const measures = data.scope ? data.measures : data.measures.slice(0, SUMMARY_ROWS)
-  const attention = data.fieldsAttention.slice(0, SUMMARY_ROWS)
   return (
     <Page size="A4" style={pdfStyles.page} id="farm-summary">
       <PageMarker target="farm-summary" onPage={onPage} />
-      <PageHeader data={data} title={`Samenvatting ${data.year}`} />
+      <PageHeader config={data.config} title={`Samenvatting ${data.year}`} />
 
       <SectionHeader compact>Bedrijfsgegevens</SectionHeader>
       <PdfCard style={{ paddingVertical: 10 }}>
@@ -323,17 +314,21 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
             <Text style={pdfStyles.label}>Bedrijfsnaam</Text>
             <Text style={pdfStyles.value}>{data.farm.b_name_farm}</Text>
           </View>
-          <View style={[pdfStyles.gridCol, { width: "22%" }]}>
+          <View style={[pdfStyles.gridCol, { width: "18%" }]}>
             <Text style={pdfStyles.label}>KvK-nummer</Text>
             <Text style={pdfStyles.value}>{data.farm.b_businessid_farm || "-"}</Text>
           </View>
-          <View style={[pdfStyles.gridCol, { width: "22%" }]}>
-            <Text style={pdfStyles.label}>Oppervlakte</Text>
-            <Text style={pdfStyles.value}>{formatNumber(data.totalArea, 1)} ha</Text>
+          <View style={[pdfStyles.gridCol, { width: "24%" }]}>
+            <Text style={pdfStyles.label}>Percelen</Text>
+            <Text style={pdfStyles.value}>
+              {data.totalFields} ({formatNumber(data.totalArea, 1)} ha)
+            </Text>
           </View>
-          <View style={[pdfStyles.gridCol, { width: "22%" }]}>
+          <View style={[pdfStyles.gridCol, { width: "24%" }]}>
             <Text style={pdfStyles.label}>met score</Text>
-            <Text style={pdfStyles.value}>{formatNumber(data.scoredArea, 1)} ha</Text>
+            <Text style={pdfStyles.value}>
+              {data.scoredFields} ({formatNumber(data.scoredArea, 1)} ha)
+            </Text>
           </View>
         </View>
       </PdfCard>
@@ -371,7 +366,6 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
             })}
           </View>
         </View>
-        {/* One line, so the summary stays on one page */}
         <Text style={{ fontSize: 8, color: "#64748b", marginTop: 6 }}>
           Balk: met maatregelen; streepje: zonder. Onder 40 rood en onderstreept, 40 tot 70 geel,
           vanaf 70 groen.
@@ -387,91 +381,81 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
           Er zijn in {data.year} geen maatregelen vastgelegd op de percelen met een score.
         </Text>
       ) : (
-        <PdfTable style={{ marginTop: 0 }}>
-          <PdfTableHeader>
-            <PdfTableCell weight={3}>
-              <Text>Maatregel</Text>
-            </PdfTableCell>
-            <PdfTableCell weight={0.8} style={{ textAlign: "right" }}>
-              <Text>Percelen</Text>
-            </PdfTableCell>
-            {data.scope ? null : (
-              <PdfTableCell weight={2}>
-                <Text>Periode</Text>
-              </PdfTableCell>
-            )}
-          </PdfTableHeader>
-          {measures.map((measure) => (
-            <PdfTableRow key={measure.m_id} style={{ fontSize: 8 }}>
-              <PdfTableCell weight={3} style={{ paddingVertical: 3 }}>
-                <Text>{measure.m_name}</Text>
-              </PdfTableCell>
-              <PdfTableCell weight={0.8} style={{ paddingVertical: 3, textAlign: "right" }}>
-                <Text>{measure.fieldCount}</Text>
-              </PdfTableCell>
-              {/* A report for a data request has no periods: they span all fields of the farm */}
-              {data.scope ? null : (
-                <PdfTableCell weight={2} style={{ paddingVertical: 3 }}>
-                  <Text>{describePeriod(measure.m_start ?? null, measure.m_end ?? null)}</Text>
+        <>
+          <PdfTable style={{ marginTop: 0 }}>
+            <PdfTableHeader fixed>
+              <HeaderCell weight={4}>Maatregel</HeaderCell>
+              <HeaderCell weight={0.8} align="right">
+                Percelen
+              </HeaderCell>
+              <HeaderCell weight={0.8} align="right">
+                Opp (ha)
+              </HeaderCell>
+            </PdfTableHeader>
+            {data.measures.map((measure) => (
+              <PdfTableRow key={measure.m_id} wrap={false} style={{ fontSize: 8 }}>
+                <PdfTableCell weight={4} style={{ paddingVertical: 3 }}>
+                  <Text>{measure.m_name}</Text>
                 </PdfTableCell>
-              )}
-            </PdfTableRow>
-          ))}
-        </PdfTable>
+                <PdfTableCell weight={0.8} style={{ paddingVertical: 3, textAlign: "right" }}>
+                  <Text>{measure.fieldCount}</Text>
+                </PdfTableCell>
+                <PdfTableCell weight={0.8} style={{ paddingVertical: 3, textAlign: "right" }}>
+                  <Text>{formatNumber(measure.b_area, 2)}</Text>
+                </PdfTableCell>
+              </PdfTableRow>
+            ))}
+          </PdfTable>
+          <Text style={{ fontSize: 8, color: "#64748b", marginTop: 4 }}>
+            Samen {data.totalMeasures} keer toegepast: een maatregel telt op elk perceel mee. De
+            begin- en einddatum staan in de perceelsverslagen.
+          </Text>
+        </>
       )}
-      {data.measures.length > measures.length ? (
-        <Text style={{ fontSize: 8, color: "#64748b", marginTop: 4 }}>
-          En {data.measures.length - measures.length} andere maatregelen; zie de perceelsverslagen.
-        </Text>
-      ) : null}
 
       <View minPresenceAhead={60}>
         <SectionHeader compact>Percelen die aandacht vragen</SectionHeader>
       </View>
       {data.fieldsAttention.length === 0 ? (
         <Text style={{ color: "#64748b", fontSize: 9 }}>
-          Geen perceel heeft een indicator met een score onder 40.
+          Geen perceel heeft zonder maatregelen een indicator met een score onder 40.
         </Text>
       ) : (
         <PdfTable style={{ marginTop: 0 }}>
-          <PdfTableHeader>
-            <PdfTableCell weight={2}>
-              <Text>Perceel</Text>
-            </PdfTableCell>
-            <PdfTableCell weight={0.7} style={{ textAlign: "right" }}>
-              <Text>Opp (ha)</Text>
-            </PdfTableCell>
-            <PdfTableCell weight={0.7} style={{ textAlign: "center" }}>
-              <Text>BBWP</Text>
-            </PdfTableCell>
-            <PdfTableCell weight={4}>
-              <Text>Indicatoren onder 40</Text>
-            </PdfTableCell>
+          <PdfTableHeader fixed>
+            <HeaderCell weight={1.8}>Perceel</HeaderCell>
+            <HeaderCell weight={0.8} align="right">
+              Opp (ha)
+            </HeaderCell>
+            <HeaderCell weight={0.7} align="center">
+              BBWP
+            </HeaderCell>
+            <HeaderCell weight={1} align="right">
+              Maatregelen
+            </HeaderCell>
+            <HeaderCell weight={3.9}>Onder 40 zonder maatregelen</HeaderCell>
           </PdfTableHeader>
-          {attention.map((field) => (
-            <PdfTableRow key={field.b_id} style={{ fontSize: 8 }}>
-              <PdfTableCell weight={2} style={{ paddingVertical: 3 }}>
+          {data.fieldsAttention.map((field) => (
+            <PdfTableRow key={field.b_id} wrap={false} style={{ fontSize: 8 }}>
+              <PdfTableCell weight={1.8} style={{ paddingVertical: 3 }}>
                 <Text style={{ fontWeight: "bold" }}>{field.b_name}</Text>
               </PdfTableCell>
-              <PdfTableCell weight={0.7} style={{ paddingVertical: 3, textAlign: "right" }}>
+              <PdfTableCell weight={0.8} style={{ paddingVertical: 3, textAlign: "right" }}>
                 <Text>{formatNumber(field.b_area, 2)}</Text>
               </PdfTableCell>
               <PdfTableCell weight={0.7} style={{ paddingVertical: 3 }}>
                 <ScoreBadge score={field.bbwp} size={8} />
               </PdfTableCell>
-              <PdfTableCell weight={4} style={{ paddingVertical: 3 }}>
+              <PdfTableCell weight={1} style={{ paddingVertical: 3, textAlign: "right" }}>
+                <Text>{field.measureCount}</Text>
+              </PdfTableCell>
+              <PdfTableCell weight={3.9} style={{ paddingVertical: 3 }}>
                 <Text>{describeRedIndicators(field.indicators)}</Text>
               </PdfTableCell>
             </PdfTableRow>
           ))}
         </PdfTable>
       )}
-      {data.fieldsAttention.length > SUMMARY_ROWS ? (
-        <Text style={{ fontSize: 8, color: "#64748b", marginTop: 4 }}>
-          En {data.fieldsAttention.length - SUMMARY_ROWS} andere percelen; zie het overzicht
-          percelen.
-        </Text>
-      ) : null}
 
       <Footer config={data.config} generatedAt={data.generatedAt} />
     </Page>
@@ -540,7 +524,7 @@ const OverviewPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder 
     <Text style={{ fontSize: 8, color: "#64748b", marginBottom: 6 }}>{TIER_LEGEND}</Text>
     {data.scope ? (
       <Text style={{ fontSize: 8, color: "#64748b", marginBottom: 6 }}>
-        {describeScope(data.scope)}
+        {describeScope(data.scope, FARM_TOTALS)}
       </Text>
     ) : null}
     <PdfTable>
@@ -612,7 +596,11 @@ const FieldPage = ({
             {formatNumber(field.b_area, 1)} ha — {field.mainCrop}
           </Text>
         </View>
-        {data.config.logo && <Image src={data.config.logo} style={{ width: 40 }} />}
+        {data.config.reportLogo ? (
+          <Image src={data.config.reportLogo} style={{ width: 100 }} />
+        ) : data.config.logo ? (
+          <Image src={data.config.logo} style={{ width: 40 }} />
+        ) : null}
       </View>
 
       <View style={pdfStyles.grid}>
@@ -640,46 +628,44 @@ const FieldPage = ({
               </View>
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                 <Text style={{ color: "#64748b" }}>Maatregelen {data.year}</Text>
-                <Text style={{ fontWeight: "bold" }}>{field.measures.length}</Text>
+                <Text style={{ fontWeight: "bold" }}>
+                  {new Set(field.measures.map((measure) => measure.m_id)).size}
+                </Text>
               </View>
             </View>
           </PdfCard>
         </View>
       </View>
 
-      <SectionHeader>Indicatoren</SectionHeader>
+      <SectionHeader compact>Indicatoren</SectionHeader>
       <PdfTable style={{ marginTop: 0 }}>
         <PdfTableHeader>
-          <PdfTableCell weight={3}>
-            <Text>Indicator</Text>
-          </PdfTableCell>
-          <PdfTableCell weight={1} style={{ textAlign: "center" }}>
-            <Text>Zonder</Text>
-          </PdfTableCell>
-          <PdfTableCell weight={1} style={{ textAlign: "center" }}>
-            <Text>Met</Text>
-          </PdfTableCell>
-          <PdfTableCell weight={2}>
-            <Text> </Text>
-          </PdfTableCell>
+          <HeaderCell weight={3}>Indicator</HeaderCell>
+          <HeaderCell weight={1} align="center">
+            Zonder
+          </HeaderCell>
+          <HeaderCell weight={1} align="center">
+            Met
+          </HeaderCell>
+          <HeaderCell weight={2}> </HeaderCell>
         </PdfTableHeader>
         {BBWP_INDICATOR_IDS.map((indicator_id) => {
           const indicator = scores.get(indicator_id)
           return (
             <PdfTableRow key={indicator_id} style={{ fontSize: 9 }}>
-              <PdfTableCell weight={3} style={{ paddingVertical: 6 }}>
+              <PdfTableCell weight={3} style={{ paddingVertical: 4 }}>
                 <Text>{BBWP_INDICATOR_LABELS[indicator_id]}</Text>
               </PdfTableCell>
               <PdfTableCell
                 weight={1}
-                style={{ paddingVertical: 6, textAlign: "center", color: "#64748b" }}
+                style={{ paddingVertical: 4, textAlign: "center", color: "#64748b" }}
               >
                 <Text>{display(indicator?.index)}</Text>
               </PdfTableCell>
-              <PdfTableCell weight={1} style={{ paddingVertical: 6 }}>
+              <PdfTableCell weight={1} style={{ paddingVertical: 4 }}>
                 <ScoreBadge score={indicator?.score} />
               </PdfTableCell>
-              <PdfTableCell weight={2} style={{ paddingVertical: 8, justifyContent: "center" }}>
+              <PdfTableCell weight={2} style={{ paddingVertical: 6, justifyContent: "center" }}>
                 {indicator ? <ScoreBar indicator={indicator} /> : null}
               </PdfTableCell>
             </PdfTableRow>
@@ -691,19 +677,39 @@ const FieldPage = ({
         met maatregelen; het streepje de score zonder maatregelen. {TIER_LEGEND}
       </Text>
 
-      <SectionHeader>{`Maatregelen ${data.year}`}</SectionHeader>
+      <View minPresenceAhead={60}>
+        <SectionHeader compact>{`Maatregelen ${data.year}`}</SectionHeader>
+      </View>
       {field.measures.length === 0 ? (
         <Text style={{ color: "#64748b", fontSize: 9 }}>
           Geen maatregelen vastgelegd op dit perceel.
         </Text>
       ) : (
-        <View style={{ gap: 2 }}>
+        <PdfTable style={{ marginTop: 0 }}>
+          <PdfTableHeader fixed>
+            <HeaderCell weight={3.6}>Maatregel</HeaderCell>
+            <HeaderCell weight={1}>Begindatum</HeaderCell>
+            <HeaderCell weight={1}>Einddatum</HeaderCell>
+          </PdfTableHeader>
           {field.measures.map((measure) => (
-            <Text key={measure.m_id} style={{ fontSize: 9 }}>
-              • {measure.m_name}
-            </Text>
+            <PdfTableRow
+              // The same measure can be on the field in more than one period
+              key={`${measure.m_id}-${measure.m_start}`}
+              wrap={false}
+              style={{ fontSize: 9 }}
+            >
+              <PdfTableCell weight={3.6} style={{ paddingVertical: 4 }}>
+                <Text>{measure.m_name}</Text>
+              </PdfTableCell>
+              <PdfTableCell weight={1} style={{ paddingVertical: 4 }}>
+                <Text>{measure.m_start ? formatDate(measure.m_start) : "Onbekend"}</Text>
+              </PdfTableCell>
+              <PdfTableCell weight={1} style={{ paddingVertical: 4 }}>
+                <Text>{measure.m_end ? formatDate(measure.m_end) : "Doorlopend"}</Text>
+              </PdfTableCell>
+            </PdfTableRow>
           ))}
-        </View>
+        </PdfTable>
       )}
 
       <Footer config={data.config} generatedAt={data.generatedAt} />
@@ -714,7 +720,7 @@ const FieldPage = ({
 const ExcludedPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }) => (
   <Page size="A4" style={pdfStyles.page} id="excluded">
     <PageMarker target="excluded" onPage={onPage} />
-    <PageHeader data={data} title="Niet meegenomen percelen" />
+    <PageHeader config={data.config} title="Niet meegenomen percelen" />
     <Text style={{ fontSize: 9, color: "#64748b", marginBottom: 10 }}>
       Deze percelen hebben geen score en tellen niet mee in de scores van het bedrijf.
     </Text>

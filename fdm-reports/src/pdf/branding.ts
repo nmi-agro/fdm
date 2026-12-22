@@ -20,26 +20,37 @@ export interface ReportBranding {
   coverImages?: Partial<Record<string, string>>
   /** Credit line per image in `coverImages`, by report type ID. */
   coverImageCredits?: Partial<Record<string, string>>
+  /**
+   * Logo of the report itself, for a report with its own logo such as the BedrijfsBodemWaterPlan.
+   * It replaces the title on the cover and `logo` in the page headers. It must be readable on
+   * white.
+   */
+  reportLogo?: string
+  /** Logo per report type ID, for example `{ bbwp: "data:image/png;..." }`. */
+  reportLogos?: Partial<Record<string, string>>
 }
 
 /**
  * Returns the branding for one report type: its own cover image and credit when `coverImages`
- * has an image for it, otherwise `coverImage` and `coverImageCredit`. The PDF of every type reads
- * only `coverImage` and `coverImageCredit`.
+ * has an image for it, otherwise `coverImage` and `coverImageCredit`, and its own logo when
+ * `reportLogos` has one. The PDF of every type reads only `coverImage`, `coverImageCredit` and
+ * `reportLogo`.
  *
  * @param branding - Name and images of the application.
  * @param b_report_type - The ID of the report type, for example `"bbwp"`.
- * @returns The branding with the cover image and credit of the type.
+ * @returns The branding with the cover image, credit and logo of the type.
  */
 export function getBrandingForReportType(
   branding: ReportBranding,
   b_report_type: string,
 ): ReportBranding {
   const ownImage = branding.coverImages?.[b_report_type]
-  if (!ownImage) return branding
   return {
     ...branding,
-    coverImage: ownImage,
-    coverImageCredit: branding.coverImageCredits?.[b_report_type],
+    ...(ownImage && {
+      coverImage: ownImage,
+      coverImageCredit: branding.coverImageCredits?.[b_report_type],
+    }),
+    reportLogo: branding.reportLogos?.[b_report_type] ?? branding.reportLogo,
   }
 }

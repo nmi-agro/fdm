@@ -24,6 +24,15 @@ describe("getBrandingForReportType", () => {
     })
   })
 
+  it("uses the logo of the type, and none for a type without its own", () => {
+    const withLogo = { name: "FDM", logo: "app-logo", reportLogos: { bbwp: "bbwp-logo" } }
+    expect(getBrandingForReportType(withLogo, "bbwp")).toMatchObject({
+      logo: "app-logo",
+      reportLogo: "bbwp-logo",
+    })
+    expect(getBrandingForReportType(withLogo, "fertilizer_plan").reportLogo).toBeUndefined()
+  })
+
   it("leaves out a default credit when the type has its own image without credit", () => {
     const result = getBrandingForReportType({ ...branding, coverImageCredits: undefined }, "bbwp")
     expect(result.coverImage).toBe("bbwp-image")

@@ -14,6 +14,8 @@ import { isExcludedFromBln3 } from "./postprocessing"
 export type FarmMeasureSummaryItem = Measure & {
   /** Number of eligible fields of the farm with this measure. */
   fieldCount: number
+  /** Total area of those fields, in hectares; a field without a known area counts as 0. */
+  b_area: number
 }
 
 /** A main cultivation of the eligible fields of a farm, with its total area. */
@@ -98,11 +100,12 @@ export function summarizeFarmMeasures(
       b_lu_catalogue: main?.b_lu_catalogue,
     })
   })
-  const eligibleIds = new Set(eligibleFields.map((field) => field.b_id))
+  const areaByField = new Map(eligibleFields.map((field) => [field.b_id, field.b_area ?? 0]))
 
   const measures = new Map<string, FarmMeasureSummaryItem>()
   for (const [b_id, fieldMeasures] of measuresByField) {
-    if (!eligibleIds.has(b_id)) continue
+    const area = areaByField.get(b_id)
+    if (area === undefined) continue
     // A field can hold the same measure in more than one period: it still counts once
     const countedHere = new Set<string>()
     for (const measure of fieldMeasures) {
@@ -110,7 +113,7 @@ export function summarizeFarmMeasures(
       countedHere.add(measure.m_id)
       const existing = measures.get(measure.m_id)
       if (!existing) {
-        measures.set(measure.m_id, { ...measure, fieldCount: 1 })
+        measures.set(measure.m_id, { ...measure, fieldCount: 1, b_area: area })
         continue
       }
       measures.set(measure.m_id, {
@@ -128,6 +131,7 @@ export function summarizeFarmMeasures(
               ? existing.m_end
               : measure.m_end,
         fieldCount: existing.fieldCount + (isNewField ? 1 : 0),
+        b_area: existing.b_area + (isNewField ? area : 0),
       })
     }
   }

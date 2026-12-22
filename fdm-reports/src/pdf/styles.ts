@@ -42,6 +42,16 @@ export const pdfStyles = StyleSheet.create({
     marginBottom: 10,
     letterSpacing: -1,
   },
+  frontReportLogoPanel: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 8,
+    paddingVertical: 20,
+    paddingHorizontal: 26,
+    marginBottom: 24,
+  },
+  frontReportLogo: {
+    width: 340,
+  },
   frontSubtitle: {
     fontSize: 28,
     color: "#94a3b8",
@@ -85,6 +95,10 @@ export const pdfStyles = StyleSheet.create({
   },
   logo: {
     width: 60,
+  },
+  // A wide logo of the report itself, about as high as the title next to it
+  reportLogo: {
+    width: 130,
   },
   title: {
     fontSize: 20,

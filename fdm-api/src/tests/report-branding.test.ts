@@ -66,6 +66,15 @@ describe("loadReportBranding", () => {
     expect(custom.coverImageCredits).toEqual({})
   })
 
+  it("gives the BBWP its own logo", async () => {
+    await writeImage(join(root, "public"), DEFAULT_REPORT_IMAGES.reportLogoBbwp, "bbwp logo")
+
+    const branding = await loadReportBranding("FDM", {}, root)
+
+    expect(branding.reportLogos).toEqual({ bbwp: dataUri("image/png", "bbwp logo") })
+    expect(branding.logo).toBeUndefined()
+  })
+
   it("falls back to fdm-app/public when running from fdm-api in the monorepo", async () => {
     const cwd = join(root, "fdm-api")
     await mkdir(cwd)

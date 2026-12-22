@@ -129,11 +129,12 @@ function pickBbwpIndicators(
  *
  * - The farm scores are the area-weighted mean of the field scores:
  *   `score_farm = Σ (score_field × b_area) / Σ b_area`, over the fields with a score.
- * - A field needs attention when at least one BBWP indicator scores below 40 (0–100 scale) with
- *   the adopted measures.
+ * - A field needs attention when at least one BBWP indicator scores below 40 (0–100 scale)
+ *   without the adopted measures, so a field stays listed when its measures lift the score.
+ * - The measures of the farm carry the number and area of their fields; the dates are per field.
  * - For a data request of only the matching fields, the farm scores and measures stay those of
- *   the whole farm, and the field-level content holds only the matching fields. The measures
- *   then have no period, because it could show the dates of a field outside the request.
+ *   the whole farm, and the field-level content, with the dates of the measures, holds only the
+ *   matching fields.
  *
  * @param fdm - The FDM instance, for the calculation cache.
  * @param input - The input from {@link collectBbwpInput}.
@@ -168,38 +169,42 @@ export async function computeBbwpData(
   const fieldsById = new Map(fields.map((field) => [field.b_id, field]))
   const nameOf = (b_id: string) => fieldsById.get(b_id)?.b_name ?? "Onbekend perceel"
 
-  const scoredFields: BbwpReport["scores"]["fields"] = indicators.fields
-    .map((field) => {
-      const main = findMainCultivation(input.cultivations[field.b_id] ?? [], year)
-      const measures = new Map(
-        (input.measures[field.b_id] ?? []).map((measure) => [measure.m_id, measure.m_name]),
-      )
-      return {
-        b_id: field.b_id,
-        b_name: nameOf(field.b_id),
-        b_area: field.b_area ?? 0,
-        mainCrop: main?.b_lu_name || "Geen gewas",
-        soil_status: field.soil_status,
-        has_bcs: field.has_bcs,
-        bbwp: finiteOrUndefined(
-          field.score.aggregations?.find((a) => a.aggregation_id === BBWP_AGGREGATION_ID)?.score,
-        ),
-        indicators: pickBbwpIndicators(field.score.indicators),
-        measures: [...measures]
-          .map(([m_id, m_name]) => ({ m_id, m_name }))
-          .sort((a, b) => a.m_name.localeCompare(b.m_name, "nl")),
-      }
-    })
-    .sort((a, b) => a.b_name.localeCompare(b.b_name, "nl"))
-
-  const excluded: BbwpReport["scores"]["excluded"] = indicators.excluded
-    .map((field) => ({
+  // The scored and excluded fields keep the order of the farm's fields (largest first), as in the
+  // fertilizer plan
+  const scoredFields: BbwpReport["scores"]["fields"] = indicators.fields.map((field) => {
+    const main = findMainCultivation(input.cultivations[field.b_id] ?? [], year)
+    return {
       b_id: field.b_id,
       b_name: nameOf(field.b_id),
       b_area: field.b_area ?? 0,
-      exclusion_reason: field.exclusion_reason,
-    }))
-    .sort((a, b) => a.b_name.localeCompare(b.b_name, "nl"))
+      mainCrop: main?.b_lu_name || "Geen gewas",
+      soil_status: field.soil_status,
+      has_bcs: field.has_bcs,
+      bbwp: finiteOrUndefined(
+        field.score.aggregations?.find((a) => a.aggregation_id === BBWP_AGGREGATION_ID)?.score,
+      ),
+      indicators: pickBbwpIndicators(field.score.indicators),
+      measures: (input.measures[field.b_id] ?? [])
+        .map((measure) => ({
+          m_id: measure.m_id,
+          m_name: measure.m_name,
+          m_start: toIsoDate(measure.m_start),
+          m_end: toIsoDate(measure.m_end),
+        }))
+        .sort(
+          (a, b) =>
+            a.m_name.localeCompare(b.m_name, "nl") ||
+            (a.m_start ?? "").localeCompare(b.m_start ?? ""),
+        ),
+    }
+  })
+
+  const excluded: BbwpReport["scores"]["excluded"] = indicators.excluded.map((field) => ({
+    b_id: field.b_id,
+    b_name: nameOf(field.b_id),
+    b_area: field.b_area ?? 0,
+    exclusion_reason: field.exclusion_reason,
+  }))
 
   const totalArea = fields.reduce((sum, field) => sum + (field.b_area ?? 0), 0)
   const scoredArea = scoredFields.reduce((sum, field) => sum + field.b_area, 0)
@@ -212,16 +217,18 @@ export async function computeBbwpData(
       b_businessid_farm: farm.b_businessid_farm || undefined,
     },
     year: String(year),
+    totalFields: fields.length,
+    scoredFields: scoredFields.length,
     totalArea: totalArea,
     scoredArea: scoredArea,
+    totalMeasures: summary.measures.reduce((sum, measure) => sum + measure.fieldCount, 0),
     measures: summary.measures
       .map((measure) => ({
         m_id: measure.m_id,
         m_name: measure.m_name,
         m_summary: measure.m_summary,
-        m_start: toIsoDate(measure.m_start),
-        m_end: toIsoDate(measure.m_end),
         fieldCount: measure.fieldCount,
+        b_area: measure.b_area,
       }))
       .sort((a, b) => a.m_name.localeCompare(b.m_name, "nl")),
     fieldsAttention: getFieldsAttention(scoredFields),
@@ -248,16 +255,15 @@ export async function computeBbwpData(
       matching_fields: fieldsInScope.length + excludedInScope.length,
       total_fields: fields.length,
     },
-    // The periods span all fields, so they could show the dates of a field outside the request
-    measures: data.measures.map(({ m_start: _start, m_end: _end, ...measure }) => measure),
     fieldsAttention: getFieldsAttention(fieldsInScope),
     scores: { ...data.scores, fields: fieldsInScope, excluded: excludedInScope },
   }
 }
 
 /**
- * The fields with at least one BBWP indicator in the red tier with measures, lowest BBWP score
- * first (fields without a BBWP score last), each with its red indicators, lowest score first.
+ * The fields with at least one BBWP indicator in the red tier without measures, lowest BBWP score
+ * first (fields without a BBWP score last), each with its red indicators, lowest score first, and
+ * its number of measures. An indicator without an index is judged by its score with measures.
  */
 function getFieldsAttention(fields: BbwpReport["scores"]["fields"]): BbwpReport["fieldsAttention"] {
   return fields
@@ -267,9 +273,11 @@ function getFieldsAttention(fields: BbwpReport["scores"]["fields"]): BbwpReport[
       b_area: field.b_area,
       bbwp: field.bbwp,
       indicators: field.indicators
-        .filter((indicator) => isRed(indicator.score))
-        .sort((a, b) => a.score - b.score)
+        .map(({ indicator_id, index, score }) => ({ indicator_id, value: index ?? score }))
+        .filter((indicator) => isRed(indicator.value))
+        .sort((a, b) => a.value - b.value)
         .map((indicator) => indicator.indicator_id),
+      measureCount: new Set(field.measures.map((measure) => measure.m_id)).size,
     }))
     .filter((field) => field.indicators.length > 0)
     .sort((a, b) => (a.bbwp ?? Infinity) - (b.bbwp ?? Infinity))

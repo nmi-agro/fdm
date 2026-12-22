@@ -122,8 +122,9 @@ export function computeAreaWeightedAggregation(
  *
  * score_farm = Σ (score_field × b_area) / Σ b_area
  *
- * Per indicator, the index (the score without measures) is averaged the same way over the
- * fields with a finite index, so the farm shows the effect of its measures.
+ * Per indicator, the index (the score without measures) is averaged the same way and over the
+ * same fields as the score, so the difference between the two is the effect of the measures.
+ * When one of those fields has no finite index, the farm has no index for that indicator.
  *
  * Callers must pass only eligible fields (not buffer strips or nature fields).
  *

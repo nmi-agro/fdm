@@ -43,21 +43,22 @@ export const REPORT_TYPE_CONTENTS: Record<string, { id: string; label: string }[
     {
       id: "farm",
       label:
-        "Naam en KvK-nummer van het bedrijf, het jaar en de oppervlakte, ook die van de percelen met een score",
+        "Naam en KvK-nummer van het bedrijf, het jaar, en het aantal percelen en de oppervlakte, ook van de percelen met een score",
     },
     {
       id: "measures",
       label:
-        "De maatregelen van het jaar, met per maatregel het aantal percelen en de periode (de eerste begindatum en de laatste einddatum). Bij een uitvraag van alleen de passende percelen zonder periode.",
+        "Alle maatregelen van het jaar op het bedrijf, met per maatregel het aantal percelen en de oppervlakte",
     },
     {
       id: "fieldsAttention",
-      label: "De percelen met een indicator onder 40, met die indicatoren",
+      label:
+        "De percelen met een indicator die zonder maatregelen onder 40 scoort, met die indicatoren en het aantal maatregelen",
     },
     {
       id: "scores",
       label:
-        "De scores van de negen BBWP-indicatoren zonder en met maatregelen en de BBWP-score, per perceel en voor het bedrijf, en de percelen zonder score. Zonder de ligging van de percelen.",
+        "De scores van de negen BBWP-indicatoren zonder en met maatregelen en de BBWP-score, per perceel en voor het bedrijf; per perceel de maatregelen met begin- en einddatum; en de percelen zonder score. Zonder de ligging van de percelen.",
     },
   ],
 }
