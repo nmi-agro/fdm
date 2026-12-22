@@ -888,11 +888,33 @@ describe("validateImportedFertilizerApplications", () => {
 })
 
 describe("validateImportedMeasures", () => {
+  const always = { m_available_start: null, m_available_end: null }
   const catalogue: ImportCatalogues["measures"] = [
-    { m_id: "bln_BM1", m_conflicts: ["bln_BM2"] },
-    { m_id: "bln_BM2", m_conflicts: null },
-    { m_id: "bln_BM3", m_conflicts: [] },
-    { m_id: "bln_BM4", m_conflicts: ["bln_BM1"] },
+    { m_id: "bln_BM1", m_conflicts: ["bln_BM2"], ...always },
+    { m_id: "bln_BM2", m_conflicts: null, ...always },
+    { m_id: "bln_BM3", m_conflicts: [], ...always },
+    { m_id: "bln_BM4", m_conflicts: ["bln_BM1"], ...always },
+    // Available from 1 July 2023 up to and including 30 June 2025.
+    {
+      m_id: "bln_TEST1",
+      m_conflicts: null,
+      m_available_start: "2023-07-01",
+      m_available_end: "2025-06-30",
+    },
+    // Withdrawn: its availability ended before 1980.
+    {
+      m_id: "bln_TEST2",
+      m_conflicts: null,
+      m_available_start: "1970-01-01",
+      m_available_end: "1970-01-02",
+    },
+    // Available up to and including 1 January 2024 only.
+    {
+      m_id: "bln_TEST3",
+      m_conflicts: null,
+      m_available_start: null,
+      m_available_end: "2024-01-01",
+    },
   ]
 
   it("should keep measures that do not conflict", () => {
@@ -1066,6 +1088,144 @@ describe("validateImportedMeasures", () => {
       ["conflicting_measure"],
       ["conflicting_measure"],
     ])
+  })
+
+  it("should keep a measure within its availability period", () => {
+    const steps = [
+      measure("a", "bln_TEST1", "field1", { m_start: "2023-07-01", m_end: "2025-06-30" }),
+    ]
+
+    expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
+  })
+
+  it.each([
+    ["before", { m_start: "2022-01-01", m_end: "2023-06-30" }],
+    ["after", { m_start: "2025-07-01", m_end: null }],
+  ])("should invalidate a measure %s its availability period", (_label, period) => {
+    const [result] = validateImportedMeasures(
+      [measure("a", "bln_TEST1", "field1", period)],
+      catalogue,
+    )
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["measure_not_valid_in_time_period"])
+    expect(result.arguments).toEqual(measure("a", "bln_TEST1", "field1", period).arguments)
+  })
+
+  it.each([
+    [
+      "the start",
+      { m_start: "2023-01-01", m_end: "2023-12-31" },
+      { m_start: "2023-07-01", m_end: "2023-12-31" },
+    ],
+    [
+      "the end",
+      { m_start: "2025-01-01", m_end: "2025-12-31" },
+      { m_start: "2025-01-01", m_end: "2025-06-30" },
+    ],
+    [
+      "both ends",
+      { m_start: "2023-01-01", m_end: "2026-01-01" },
+      { m_start: "2023-07-01", m_end: "2025-06-30" },
+    ],
+    [
+      "an open end",
+      { m_start: "2024-01-01", m_end: null },
+      { m_start: "2024-01-01", m_end: "2025-06-30" },
+    ],
+  ])("should clip %s of a measure to its availability period", (_label, period, clipped) => {
+    const input = measure("a", "bln_TEST1", "field1", period)
+    const [result] = validateImportedMeasures([input], catalogue)
+
+    expect(result.status).toBe("corrected")
+    expect(result.warnings).toEqual(["measure_time_period_clipped"])
+    expect(result.arguments).toMatchObject(clipped)
+    // The input is not mutated.
+    expect(input.arguments).toMatchObject(period)
+  })
+
+  it("should not clip an end date on 1 January just after the availability period", () => {
+    // Ends on 1 January 2025 is read as 31 December 2024, within the availability.
+    const steps = [
+      measure("a", "bln_TEST1", "field1", { m_start: "2024-01-01", m_end: "2025-01-01" }),
+    ]
+
+    expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should invalidate a measure whose only available day is a 1 January it can't end on", () => {
+    const [result] = validateImportedMeasures(
+      [measure("a", "bln_TEST3", "field1", { m_start: "2024-01-01", m_end: "2024-06-30" })],
+      catalogue,
+    )
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["measure_not_valid_in_time_period"])
+  })
+
+  it("should invalidate a withdrawn measure as unknown, whatever its period", () => {
+    const result = validateImportedMeasures(
+      [
+        measure("a", "bln_TEST2", "field1", { m_start: "1970-01-01", m_end: "1970-01-02" }),
+        measure("b", "bln_TEST2", "field2", { m_start: "2024-01-01", m_end: null }),
+      ],
+      catalogue,
+    )
+
+    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid"])
+    expect(result.map((s) => s.warnings)).toEqual([["unknown_measure"], ["unknown_measure"]])
+  })
+
+  it("should not check the availability of a measure that ends before it starts", () => {
+    const [result] = validateImportedMeasures(
+      [measure("a", "bln_TEST1", "field1", { m_start: "2030-06-01", m_end: "2030-05-31" })],
+      catalogue,
+    )
+
+    expect(result.warnings).toEqual(["invalid_end_date"])
+  })
+
+  it("should check conflicts with the clipped period", () => {
+    // Clipped to end on 30 June 2025, so it no longer overlaps the second one.
+    const result = validateImportedMeasures(
+      [
+        measure("a", "bln_TEST1", "field1", { m_start: "2024-01-01", m_end: null }),
+        measure("b", "bln_TEST1", "field1", { m_start: "2025-07-01", m_end: null }),
+      ],
+      catalogue,
+    )
+
+    expect(result.map((s) => s.warnings)).toEqual([
+      ["measure_time_period_clipped"],
+      ["measure_not_valid_in_time_period"],
+    ])
+  })
+
+  it("should be idempotent for a clipped measure", () => {
+    const once = validateImportedMeasures(
+      [measure("a", "bln_TEST1", "field1", { m_start: "2023-01-01", m_end: null })],
+      catalogue,
+    )
+
+    expect(validateImportedMeasures(once, catalogue)).toEqual(once)
+  })
+
+  it("should not turn an invalid measure back into a corrected one", () => {
+    const [result] = validateImportedMeasures(
+      [
+        measure(
+          "a",
+          "bln_TEST1",
+          "field1",
+          { m_start: "2023-01-01", m_end: "2023-12-31" },
+          { status: "invalid", warnings: ["unknown_field"] },
+        ),
+      ],
+      catalogue,
+    )
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["unknown_field", "measure_time_period_clipped"])
   })
 
   it("should keep the same measure on a field in periods that don't overlap", () => {
