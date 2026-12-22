@@ -177,7 +177,10 @@ export async function action({ request }: ActionFunctionArgs) {
         const { b_id_farm } = runResult
 
         // The export as received: revalidation clears the links of rejected children.
-        const summary = summarizePortalImport(b_id_farm_source, steps, runResult.imported)
+        const summary = {
+          ...summarizePortalImport(b_id_farm_source, steps, runResult.imported),
+          failedFields: prepared.failedFields,
+        }
         const invitations = getPortalImportInvitations(invitationSuggestions, session.user.email)
 
         captureEvent(principal_id, "portal_import_completed", {
@@ -190,7 +193,7 @@ export async function action({ request }: ActionFunctionArgs) {
               [`skipped_${kind}`, summary.skipped[kind]],
             ]),
           ),
-          crops_failed: prepared.failedFields,
+          crops_failed: summary.failedFields,
           grassland_conflicts: prepared.conflicts.length,
           invitation_suggestions: invitations.length,
           has_kvk: details.b_businessid_farm !== null,

@@ -175,7 +175,8 @@ function placeCultivations(
             ? yearEnd
             : earlier(addDays(start, -1), `${previous.last + 1}-${MAIN_WINDOW_START}`)
         for (const event of field.events) {
-          if (event.end <= limit && !notGrassland.has(yearOf(event.end))) {
+          const year = yearOf(event.end)
+          if (event.end <= limit && !notGrassland.has(year) && isAvailable(previous.entry, year)) {
             end = later(end, event.end)
           }
         }
@@ -231,7 +232,8 @@ function yearsWithoutGrass(event: GrassEvent, cultivations: Placed[]): number[] 
  * Replaces the cultivations of the legacy portal by the main cultivations of the BRP.
  *
  * Every `addCultivation` step is removed. Each field gets the BRP crop of every year in which it is
- * in use between 15 May and 15 July, up to the calendar year, directly after its `addField` step:
+ * in use between 15 May and 15 July (for grassland: on any day), up to the calendar year, directly
+ * after its `addField` step:
  *
  * - A crop that is not harvested once, such as grassland, is one cultivation over consecutive years.
  *   It ends on 31 December of its last year, or before the next crop starts. The last one has no end
@@ -343,8 +345,10 @@ export function applyBrpCultivations({
     for (const { year, b_lu_catalogue } of crops.get(b_id_source) ?? []) {
       const entry = entryOf(b_lu_catalogue)
       if (!entry || year > calendar || !isAvailable(entry, year)) continue
-      if (field.start > `${year}-${MAIN_WINDOW_END}`) continue
-      if (field.end !== null && field.end < `${year}-${MAIN_WINDOW_START}`) continue
+      // Grassland counts for a part of the year too, so it can be mown and grazed in that part
+      const [from, to] = isGrass(entry) ? ["01-01", "12-31"] : [MAIN_WINDOW_START, MAIN_WINDOW_END]
+      if (field.start > `${year}-${to}`) continue
+      if (field.end !== null && field.end < `${year}-${from}`) continue
       mainCrops.set(year, entry)
     }
 
@@ -353,8 +357,9 @@ export function applyBrpCultivations({
     for (const event of field.events) {
       for (const year of yearsWithoutGrass(event, placed)) {
         const main = mainCrops.get(year)
-        // In a year with grassland, or in which the field is not in use, there is nothing to ask
-        if (isGrass(main) || year < yearOf(field.start)) continue
+        // Nothing to ask in a year with grassland, after the last year that gets a crop, or in which
+        // the field is not in use
+        if (isGrass(main) || year > calendar || year < yearOf(field.start)) continue
         if (field.end !== null && year > yearOf(field.end)) continue
         const conflict = byYear.get(year) ?? {
           b_id_source,

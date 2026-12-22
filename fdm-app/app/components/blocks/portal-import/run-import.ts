@@ -20,6 +20,8 @@ export type PortalImportCounts = Record<PortalImportKind, number>
 export interface PortalImportSummary {
   imported: PortalImportCounts
   skipped: PortalImportCounts
+  /** The number of fields whose BRP crops could not be looked up, so they got no cultivation. */
+  failedFields: number
 }
 
 /** A suggested invitation of an advisor of the farm in NMI Portal, by email address. */
