@@ -120,9 +120,15 @@ export type { BcsAnalysisLike, BcsVisualKey } from "./bcs/visual"
 export { BCS_VISUAL_KEYS, isBcsAnalysis } from "./bcs/visual"
 export type { CalcPhDeltaParams, SoiltypeAgr } from "./bcs/ph-delta"
 export { calcPhDelta } from "./bcs/ph-delta"
-export type { FarmIndicators, FieldIndicators, FieldMeasureOptions } from "./bln3"
+export type {
+  FarmIndicators,
+  FarmIndicatorsInput,
+  FieldIndicators,
+  FieldMeasureOptions,
+} from "./bln3"
 export {
   getFarmIndicators,
+  getFarmIndicatorsFromInput,
   getFieldIndicators,
   getFieldMeasureOptions,
   getYearTimeframe,
@@ -161,7 +167,11 @@ export {
   getOrganicMatterBalanceForFarms,
   getPhosphateBalanceForFarms,
 } from "./balance/farms"
-export { combineFarmMeasureSummaries, getFarmMeasureSummary } from "./bln3/farm-measures"
+export {
+  combineFarmMeasureSummaries,
+  getFarmMeasureSummary,
+  summarizeFarmMeasures,
+} from "./bln3/farm-measures"
 export type {
   CombinedMeasureSummary,
   CombinedMeasureSummaryItem,
@@ -323,6 +333,8 @@ export type { WaterSupplyBySomParams } from "./other/water-supply-by-som"
 export { calculateWaterSupplyBySom } from "./other/water-supply-by-som"
 export type { CompleteHoofdteeltCultivation, CultivationForHoofdteelt } from "./shared/hoofdteelt"
 export { findHoofdteelt, GROENE_BRAAK } from "./shared/hoofdteelt"
+export type { SoilStatus } from "./shared/soil-source"
+export { getSoilStatus, NMI_ESTIMATE_SOURCE } from "./shared/soil-source"
 export {
   GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY,
   GRASS_INTAKE_FIRST_HOURS,

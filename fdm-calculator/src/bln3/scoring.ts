@@ -17,7 +17,18 @@ export type FieldScoreWithArea = {
  * Area-weighted farm-level scores on the normalized indicator scale (0..1).
  */
 export type FarmScores = {
-  indicators: { indicator_id: string; score: number }[]
+  indicators: {
+    indicator_id: string
+    /** Area-weighted score with the adopted measures (0..1). */
+    score: number
+    /**
+     * Area-weighted index (0..1): the score without measures, over the same fields as `score`.
+     * Left out when any of those fields has no finite index, so `score` and `index` always
+     * compare.
+     */
+    index?: number
+  }[]
+  /** Area-weighted aggregation scores (0..1). The NMI API gives these only with measures. */
   aggregations: { aggregation_id: string; score: number }[]
 }
 
@@ -73,6 +84,60 @@ export function getFieldAggregationScore(
   return found && typeof found.score === "number" && !Number.isNaN(found.score) ? found.score : null
 }
 
+/** The indicators per theme of the BBWP score; a theme is the mean of its indicators. */
+const BBWP_THEMES = [
+  ["GW_NLEA"],
+  ["SW_NLEA"],
+  ["SW_PLEA"],
+  ["GW_WHC"],
+  ["GW_GWR"],
+  ["NUT_N", "NUT_P"],
+] as const
+
+/** Offset in the weight of a theme in the BBWP score (dimensionless). */
+const BBWP_WEIGHT_OFFSET = 0.2
+
+/**
+ * The BBWP score of a field without the adopted measures (0..1).
+ *
+ * The NMI API gives the score without measures per indicator (`index`, where
+ * `score = index + impact`), but the BBWP score only with measures. This function aggregates the
+ * indexes in the way the API aggregates the scores:
+ *
+ * S_BBWP = Σ (w × theme) / Σ w, with w = 1 / (theme + 0.2)
+ *
+ * The six themes are nitrogen leaching to groundwater, nitrogen and phosphate runoff to surface
+ * water, water storage, groundwater recharge and nutrient use efficiency (the mean of nitrogen
+ * and phosphate). The weight makes a low theme count more than a high one. Drought and
+ * waterlogging are BBWP indicators, but are not part of the BBWP score.
+ *
+ * The themes and the weight are derived from the results of the NMI API: applied to the scores
+ * with measures, the formula gives the `S_BBWP` of the API in all four decimals.
+ *
+ * @param indicators - The indicators of the field, with their index (0..1).
+ * @returns The score in four decimals, as the API gives it, or `null` when an index is missing.
+ */
+export function calculateBbwpIndex(
+  indicators: { indicator_id: string; index?: number }[],
+): number | null {
+  const indexes = new Map(indicators.map(({ indicator_id, index }) => [indicator_id, index]))
+  let weighted = new Decimal(0)
+  let totalWeight = new Decimal(0)
+  for (const theme of BBWP_THEMES) {
+    let sum = new Decimal(0)
+    for (const indicator_id of theme) {
+      const index = indexes.get(indicator_id)
+      if (typeof index !== "number" || !Number.isFinite(index)) return null
+      sum = sum.plus(index)
+    }
+    const value = sum.div(theme.length)
+    const weight = new Decimal(1).div(value.plus(BBWP_WEIGHT_OFFSET))
+    weighted = weighted.plus(value.times(weight))
+    totalWeight = totalWeight.plus(weight)
+  }
+  return weighted.div(totalWeight).toDecimalPlaces(4).toNumber()
+}
+
 /**
  * Area-weighted average of one aggregation across fields.
  *
@@ -109,6 +174,12 @@ export function computeAreaWeightedAggregation(
  * score for it and a positive area. A metric without any contributing field is omitted:
  * no score is invented when the denominator is zero.
  *
+ * score_farm = Σ (score_field × b_area) / Σ b_area
+ *
+ * Per indicator, the index (the score without measures) is averaged the same way and over the
+ * same fields as the score, so the difference between the two is the effect of the measures.
+ * When one of those fields has no finite index, the farm has no index for that indicator.
+ *
  * Callers must pass only eligible fields (not buffer strips or nature fields).
  *
  * @param fields - Eligible fields with their indicator scores and areas.
@@ -116,6 +187,9 @@ export function computeAreaWeightedAggregation(
  */
 export function aggregateFarmScores(fields: FieldScoreWithArea[]): FarmScores {
   const indicators = new Map<string, { value: number; area: number }[]>()
+  const indexes = new Map<string, { value: number; area: number }[]>()
+  // Indicators with a field that counts for the score but has no valid index
+  const incompleteIndexes = new Set<string>()
   const aggregations = new Map<string, { value: number; area: number }[]>()
 
   for (const field of fields) {
@@ -126,6 +200,16 @@ export function aggregateFarmScores(fields: FieldScoreWithArea[]): FarmScores {
       const list = indicators.get(indicator.indicator_id) ?? []
       list.push({ value: indicator.score, area })
       indicators.set(indicator.indicator_id, list)
+      // The index is the score without measures. It is averaged over the same fields as the
+      // score, so the two farm values compare; without a valid index on every such field, the
+      // farm has no index for the indicator
+      if (Number.isFinite(indicator.index)) {
+        const indexList = indexes.get(indicator.indicator_id) ?? []
+        indexList.push({ value: indicator.index, area })
+        indexes.set(indicator.indicator_id, indexList)
+      } else {
+        incompleteIndexes.add(indicator.indicator_id)
+      }
     }
     for (const aggregation of field.score.aggregations ?? []) {
       if (!Number.isFinite(aggregation.score)) continue
@@ -144,7 +228,10 @@ export function aggregateFarmScores(fields: FieldScoreWithArea[]): FarmScores {
       })
 
   return {
-    indicators: reduce(indicators).map(({ id, score }) => ({ indicator_id: id, score })),
+    indicators: reduce(indicators).map(({ id, score }) => {
+      const index = incompleteIndexes.has(id) ? null : weightedMean(indexes.get(id) ?? [])
+      return index === null ? { indicator_id: id, score } : { indicator_id: id, score, index }
+    }),
     aggregations: reduce(aggregations).map(({ id, score }) => ({ aggregation_id: id, score })),
   }
 }
