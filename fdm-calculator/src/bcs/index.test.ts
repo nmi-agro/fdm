@@ -507,5 +507,28 @@ describe("deriveBcsLabContext", () => {
       expect(result.a_ph_bcs).toBe(2)
       expect(result.d_bcs).toBe(6)
     })
+
+    it("scores pH as arable land three years after long-term grassland was converted", () => {
+      const cultivation = (catalogue: string, rotation: string, start: string, end: string) => ({
+        b_lu_catalogue: catalogue,
+        b_lu_croprotation: rotation,
+        b_lu_start: new Date(start),
+        b_lu_end: new Date(end),
+      })
+      const ctx = deriveBcsLabContext(
+        { b_soiltype_agr: "zeeklei", a_clay_mi: 28, a_som_loi: 3, a_ph_cc: 5.6 },
+        [
+          cultivation("nl_265", "grass", "2010-03-01", "2023-10-01"),
+          cultivation("nl_1909", "potato", "2024-04-01", "2024-09-01"),
+          cultivation("nl_256", "sugarbeet", "2025-04-01", "2025-10-01"),
+          cultivation("nl_236", "cereal", "2026-03-01", "2026-08-01"),
+        ],
+        2026,
+      )
+      const result = calculateBcs({}, ctx)
+      expect(result.a_ph_bcs).toBe(0)
+      expect(result.a_som_bcs).toBe(1)
+      expect(result.d_bcs).toBe(3)
+    })
   })
 })

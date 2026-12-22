@@ -236,6 +236,32 @@ describe("deriveCropPlanFractions", () => {
       expect(result.d_cp_starch).toBeCloseTo(1 / 2)
     })
 
+    it("counts only the last five years, up to and including the bcsYear", () => {
+      const cultivations = [
+        makeCultivationFrom("grass", "2010-03-01", "2023-10-01"),
+        makeCultivationFrom("potato", "2024-04-01", "2024-09-01"),
+        makeCultivationFrom("sugarbeet", "2025-04-01", "2025-10-01"),
+        makeCultivationFrom("cereal", "2026-03-01", "2026-08-01"),
+      ]
+      // Main cultivations: grass in 2022 and 2023, then three arable years
+      const result = deriveCropPlanFractions(cultivations, 2026)
+      expect(result.d_cp_grass).toBeCloseTo(2 / 5)
+      expect(result.d_cp_potato).toBeCloseTo(1 / 5)
+      expect(result.d_cp_sugarbeet).toBeCloseTo(1 / 5)
+      expect(result.om_crop_category).toBe("akkerbouw")
+    })
+
+    it("does not count a catch crop without an end date as main cultivation", () => {
+      const cultivations = [
+        makeCultivationFrom("cereal", "2024-03-01", "2024-08-01"),
+        makeCultivationFrom("maize", "2025-05-01", "2025-09-20"),
+        makeCultivationFrom("catchcrop", "2025-10-01"),
+      ]
+      // 2026 has no main cultivation, so it does not lower the maize fraction
+      const result = deriveCropPlanFractions(cultivations, 2026)
+      expect(result.d_cp_mais).toBeCloseTo(1 / 2)
+    })
+
     it("falls back to 'akkerbouw' and zero fractions when no year has a main cultivation", () => {
       const result = deriveCropPlanFractions([makeCultivationFrom("grass", "2026-10-15")], 2026)
       expect(result.om_crop_category).toBe("akkerbouw")

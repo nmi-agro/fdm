@@ -44,11 +44,22 @@ const ROTATION_TO_BUCKET: Partial<
 const GRASS_ROTATION_TYPES = new Set(["grass", "clover", "alfalfa"])
 
 /**
+ * Number of calendar years in the crop plan, up to and including the BCS year.
+ *
+ * Assumption, without a public source: five years covers a common arable rotation, and lets a
+ * field that was converted from long-term grassland count as arable land after three years.
+ */
+const CROP_PLAN_YEARS = 5
+
+/**
  * Derives crop plan fractions (d_cp_*) and crop category from cultivation history.
  *
- * Uses `findHoofdteelt` to identify the main crop (hoofdteelt) of every calendar year from
- * the first `b_lu_start` up to and including `bcsYear`, so a cultivation that started in an
- * earlier year counts in each year in which it is still the main crop.
+ * Uses `findHoofdteelt` to identify the main crop (hoofdteelt) of each of the last
+ * `CROP_PLAN_YEARS` calendar years, up to and including `bcsYear`, so a cultivation that started
+ * in an earlier year counts in each year in which it is still the main crop.
+ *
+ * Catch crops (croprotation "catchcrop") are never the main crop here: they often have no end
+ * date, and would otherwise count in every later year without a recorded crop.
  *
  * d_cp_* = years with that crop as hoofdteelt / years with any hoofdteelt (0–1)
  *
@@ -79,20 +90,14 @@ export function deriveCropPlanFractions(
 
   if (cultivations.length === 0) return empty
 
-  // First year (up to and including bcsYear) in which a cultivation starts
-  let firstYear = Number.POSITIVE_INFINITY
-  for (const c of cultivations) {
-    if (!c.b_lu_start) continue
-    const y = new Date(c.b_lu_start).getFullYear()
-    if (y <= bcsYear && y < firstYear) firstYear = y
-  }
-
-  const cultivationsForHoofdteelt = cultivations.map((c) => ({
-    ...c,
-    b_lu_catalogue: c.b_lu_catalogue,
-    b_lu_start: c.b_lu_start ? new Date(c.b_lu_start) : null,
-    b_lu_end: c.b_lu_end ? new Date(c.b_lu_end) : null,
-  }))
+  const cultivationsForHoofdteelt = cultivations
+    .filter((c) => c.b_lu_croprotation !== "catchcrop")
+    .map((c) => ({
+      ...c,
+      b_lu_catalogue: c.b_lu_catalogue,
+      b_lu_start: c.b_lu_start ? new Date(c.b_lu_start) : null,
+      b_lu_end: c.b_lu_end ? new Date(c.b_lu_end) : null,
+    }))
 
   const counts = {
     d_cp_starch: 0,
@@ -104,7 +109,7 @@ export function deriveCropPlanFractions(
   let bcsYearRotation: string | null = null
   let totalYears = 0
 
-  for (let year = firstYear; year <= bcsYear; year++) {
+  for (let year = bcsYear - CROP_PLAN_YEARS + 1; year <= bcsYear; year++) {
     const hoofdteelt = findHoofdteelt(cultivationsForHoofdteelt, year, true)
     if (!hoofdteelt) continue
     totalYears++
