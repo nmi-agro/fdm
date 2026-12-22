@@ -132,7 +132,8 @@ function pickBbwpIndicators(
  * - A field needs attention when at least one BBWP indicator scores below 40 (0–100 scale) with
  *   the adopted measures.
  * - For a data request of only the matching fields, the farm scores and measures stay those of
- *   the whole farm, and the field-level content holds only the matching fields.
+ *   the whole farm, and the field-level content holds only the matching fields. The measures
+ *   then have no period, because it could show the dates of a field outside the request.
  *
  * @param fdm - The FDM instance, for the calculation cache.
  * @param input - The input from {@link collectBbwpInput}.
@@ -247,6 +248,8 @@ export async function computeBbwpData(
       matching_fields: fieldsInScope.length + excludedInScope.length,
       total_fields: fields.length,
     },
+    // The periods span all fields, so they could show the dates of a field outside the request
+    measures: data.measures.map(({ m_start: _start, m_end: _end, ...measure }) => measure),
     fieldsAttention: getFieldsAttention(fieldsInScope),
     scores: { ...data.scores, fields: fieldsInScope, excluded: excludedInScope },
   }

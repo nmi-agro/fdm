@@ -51,8 +51,18 @@ export const bbwpBlocks = {
           m_id: z.string(),
           m_name: z.string(),
           m_summary: z.string().nullable(),
-          m_start: isoDate.nullable().describe("Earliest start on any field; null when unknown"),
-          m_end: isoDate.nullable().describe("Latest end on any field; null when ongoing"),
+          m_start: isoDate
+            .nullable()
+            .optional()
+            .describe(
+              "Earliest start on any field; null when unknown. Left out in a report for a data request of only the matching fields, so it shows no dates of the other fields",
+            ),
+          m_end: isoDate
+            .nullable()
+            .optional()
+            .describe(
+              "Latest end on any field; null when ongoing. Left out in a report for a data request of only the matching fields",
+            ),
           fieldCount: z.number().describe("Number of fields with the measure"),
         }),
       ),

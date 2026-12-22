@@ -1,5 +1,5 @@
 import type { FdmType, Report } from "@nmi-agro/fdm-core"
-import { addReport, removeReport } from "@nmi-agro/fdm-core"
+import { addReport, checkPermission, removeReport } from "@nmi-agro/fdm-core"
 import { buildObjectKey, type FileStorage } from "@nmi-agro/fdm-storage"
 import { randomUUID } from "node:crypto"
 import { z } from "zod"
@@ -101,10 +101,12 @@ function toReportParameters(stored: Record<string, unknown> | null | undefined):
  * against the schema of the type, stores the PDF and saves the report with its input and output.
  *
  * The PDF is uploaded before the report is saved, so a saved report always has a file. When
- * saving the report fails, the uploaded file is deleted again.
+ * saving the report fails, the uploaded file is deleted again. Write access to the farm is checked
+ * first, so a principal who may only read the farm does not start the work.
  *
  * @param input - Farm, report type, year, storage, NMI API key and branding.
  * @returns The ID of the new report.
+ * @throws {Error} When the principal has no write access to the farm, before any input is read.
  * @example
  * ```ts
  * const b_id_report = await establishReport({ fdm, principal_id, b_id_farm, b_report_type: "fertilizer_plan", year: 2026, storage, nmiApiKey, branding })
@@ -116,6 +118,9 @@ export async function establishReport(input: EstablishReportInput): Promise<stri
   if (!isReportYear(year)) {
     throw new Error(`No report can be generated for the year ${year}`)
   }
+  // Fail early, before the scores, the PDF and the upload: saving needs this access too, and
+  // `addReport` checks it again when it saves
+  await checkPermission(fdm, "farm", "write", b_id_farm, principal_id, "establishReport")
 
   const generatedAt = new Date()
   const parameters: ReportParameters = input.b_id_request

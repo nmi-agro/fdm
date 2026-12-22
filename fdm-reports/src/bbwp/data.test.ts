@@ -222,6 +222,11 @@ describe("computeBbwpData", () => {
     expect(report.scores.excluded.map((field) => field.b_id)).toEqual(["f3"])
     expect(report.fieldsAttention).toEqual([])
     expect(report.scores.farm.bbwp).toBe(0.675)
+    // The measure is on f1, outside the request: it counts, but its dates are left out
+    expect(report.measures).toEqual([
+      { m_id: "bln_BM1", m_name: "Vanggewas", m_summary: null, fieldCount: 1 },
+    ])
+    expect(bbwpReportSchema.safeParse(JSON.parse(JSON.stringify(report))).success).toBe(true)
   })
 
   it("passes an error of the scores on", async () => {

@@ -6,6 +6,7 @@ import type { FertilizerPlanReport } from "./fertilizer-plan/types"
 const core = vi.hoisted(() => ({
   addReport: vi.fn(),
   removeReport: vi.fn(),
+  checkPermission: vi.fn(),
 }))
 const data = vi.hoisted(() => ({
   collectFertilizerPlanInput: vi.fn(),
@@ -120,6 +121,7 @@ describe("establishReport", () => {
     data.collectFertilizerPlanInput.mockResolvedValue(collectedInput)
     data.getFertilizerPlanInputHash.mockReturnValue("hash-1")
     data.computeFertilizerPlanData.mockResolvedValue(planReport)
+    core.checkPermission.mockResolvedValue(true)
   })
 
   const input = (storage = createMemoryStorage()) => ({
@@ -131,6 +133,25 @@ describe("establishReport", () => {
     storage,
     nmiApiKey: "key",
     branding: { name: "FDM" },
+  })
+
+  it("checks write access before it reads any input", async () => {
+    core.checkPermission.mockRejectedValue(new Error("Permission denied"))
+    const storage = createMemoryStorage()
+
+    await expect(establishReport(input(storage))).rejects.toThrow("Permission denied")
+
+    expect(core.checkPermission).toHaveBeenCalledWith(
+      fdm,
+      "farm",
+      "write",
+      "farm-1",
+      "p1",
+      "establishReport",
+    )
+    expect(data.collectFertilizerPlanInput).not.toHaveBeenCalled()
+    expect(storage.keys()).toEqual([])
+    expect(core.addReport).not.toHaveBeenCalled()
   })
 
   it("uploads the PDF, then saves the report with its pruned input, output and schema version", async () => {

@@ -393,9 +393,11 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
             <PdfTableCell weight={0.8} style={{ textAlign: "right" }}>
               <Text>Percelen</Text>
             </PdfTableCell>
-            <PdfTableCell weight={2}>
-              <Text>Periode</Text>
-            </PdfTableCell>
+            {data.scope ? null : (
+              <PdfTableCell weight={2}>
+                <Text>Periode</Text>
+              </PdfTableCell>
+            )}
           </PdfTableHeader>
           {measures.map((measure) => (
             <PdfTableRow key={measure.m_id} style={{ fontSize: 8 }}>
@@ -405,9 +407,12 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
               <PdfTableCell weight={0.8} style={{ paddingVertical: 4, textAlign: "right" }}>
                 <Text>{measure.fieldCount}</Text>
               </PdfTableCell>
-              <PdfTableCell weight={2} style={{ paddingVertical: 4 }}>
-                <Text>{describePeriod(measure.m_start, measure.m_end)}</Text>
-              </PdfTableCell>
+              {/* A report for a data request has no periods: they span all fields of the farm */}
+              {data.scope ? null : (
+                <PdfTableCell weight={2} style={{ paddingVertical: 4 }}>
+                  <Text>{describePeriod(measure.m_start ?? null, measure.m_end ?? null)}</Text>
+                </PdfTableCell>
+              )}
             </PdfTableRow>
           ))}
         </PdfTable>
