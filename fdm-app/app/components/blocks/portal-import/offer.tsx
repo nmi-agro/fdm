@@ -38,9 +38,9 @@ export function PortalImportWelcome({ farm, calendar }: PortalImportOfferProps) 
           {farm.b_name_farm ?? "Uw bedrijf"}
         </h2>
         <p className="text-muted-foreground max-w-prose">
-          Neem uw bedrijf in één keer mee naar {clientConfig.name}, met de percelen, gewassen,
-          oogsten, bemestingen, maatregelen en bodemanalyses uit NMI Portal. Daarna kunt u direct
-          verder.
+          Neem uw bedrijf in één keer mee naar {clientConfig.name}, met de percelen, oogsten,
+          bemestingen, maatregelen en bodemanalyses uit NMI Portal en de gewassen uit de BRP. Daarna
+          kunt u direct verder.
         </p>
       </div>
       <PortalFarmFacts farm={farm} />
@@ -86,8 +86,8 @@ export function PortalImportBanner({
               : "Neem uw bedrijf mee uit NMI Portal"}
           </p>
           <p className="text-muted-foreground text-sm">
-            Percelen, gewassen, bemestingen en bodemanalyses komen in één keer over, zodat u niets
-            opnieuw hoeft in te voeren.
+            Percelen, bemestingen, maatregelen en bodemanalyses komen in één keer over, zodat u
+            niets opnieuw hoeft in te voeren.
           </p>
         </div>
       </div>

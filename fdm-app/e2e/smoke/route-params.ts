@@ -84,7 +84,15 @@ export const EXPECTED_STATUS: Record<string, { status: number; reason: string }>
     status: 404,
     reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
   },
+  "/farm/create/:calendar/import-from-portal/grassland": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
   "/farm/create/:calendar/import-from-portal/review": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
+  "/api/portal-import/check": {
     status: 404,
     reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
   },

@@ -9,20 +9,19 @@ function formatYears(years: number[]) {
 }
 
 /**
- * The years and the numbers of fields, cultivations, fertilizer applications and measures of a
+ * The years and the numbers of fields, fertilizer applications and measures of a
  * farm in NMI Portal, as a list of facts.
  */
 export function PortalFarmFacts({ farm }: { farm: PortalImportOfferFarm }) {
   const years = formatYears(farm.b_years_farm)
   const counts = [
     { label: "Percelen", value: farm.counts.fields },
-    { label: "Gewassen", value: farm.counts.cultivations },
     { label: "Bemestingen", value: farm.counts.fertilizer_applications },
     { label: "Maatregelen", value: farm.counts.measures },
   ]
 
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm sm:grid-cols-5">
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm sm:grid-cols-4">
       {years && (
         <div>
           <dt className="text-muted-foreground">Jaren</dt>

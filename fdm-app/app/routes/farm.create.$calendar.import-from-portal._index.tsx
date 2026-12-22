@@ -26,7 +26,7 @@ export const meta: MetaFunction = () => {
     { title: `Importeren uit NMI Portal | ${clientConfig.name}` },
     {
       name: "description",
-      content: "Importeer uw bedrijf uit NMI Portal, met percelen, gewassen en bemestingen.",
+      content: "Importeer uw bedrijf uit NMI Portal, met percelen, bemestingen en bodemanalyses.",
     },
   ]
 }

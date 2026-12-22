@@ -1,10 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { type MetaFunction, NavLink, redirect, useLocation, useNavigate } from "react-router"
-import type {
-  PortalImportRetryState,
-  PortalImportStartState,
-} from "~/components/blocks/portal-import/run-import"
+import type { PortalImportRetryState } from "~/components/blocks/portal-import/run-import"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import {
   isValidKvkNumber,
@@ -85,7 +82,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 /**
  * First step of the NMI Portal import: the user confirms the name of the farm, which comes from
  * NMI Portal, and adds the KvK number, looked up in the Handelsregister, or the address by hand.
- * These details replace those of NMI Portal. Importing opens the progress page, which starts the
+ * These details replace those of NMI Portal. The next page checks the crops and then starts the
  * import with them.
  */
 export default function PortalImportDetailsPage({ loaderData }: Route.ComponentProps) {
@@ -93,7 +90,8 @@ export default function PortalImportDetailsPage({ loaderData }: Route.ComponentP
   const navigate = useNavigate()
   const location = useLocation()
   // After a failed import, the progress page sends the details back, so they need no new typing
-  const previous = (location.state as Partial<PortalImportRetryState> | null)?.details
+  const retryState = location.state as Partial<PortalImportRetryState> | null
+  const previous = retryState?.details
 
   const form = useForm<PortalImportFarmDetailsInput, unknown, PortalImportFarmDetails>({
     mode: "onTouched",
@@ -125,9 +123,12 @@ export default function PortalImportDetailsPage({ loaderData }: Route.ComponentP
     kvkLookup.lookup(kvkNumber ?? "")
   }
 
-  const startImport = form.handleSubmit(() => {
-    void navigate(`/farm/create/${calendar}/import-from-portal/review`, {
-      state: { startImport: true, details: form.getValues() } satisfies PortalImportStartState,
+  const goToGrassland = form.handleSubmit(() => {
+    void navigate(`/farm/create/${calendar}/import-from-portal/grassland`, {
+      state: {
+        details: form.getValues(),
+        grassland: retryState?.grassland,
+      } satisfies PortalImportRetryState,
     })
   })
 
@@ -135,9 +136,9 @@ export default function PortalImportDetailsPage({ loaderData }: Route.ComponentP
     <PortalImportPage step="details">
       <Card className="mx-auto w-full max-w-2xl">
         <form
-          onSubmit={startImport}
+          onSubmit={goToGrassland}
           onKeyDown={(event) => {
-            // The import runs once, so it starts only from its button, not with Enter in a field
+            // The import runs once, so the user goes on only with the button, not with Enter
             if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
               event.preventDefault()
             }
@@ -276,7 +277,7 @@ export default function PortalImportDetailsPage({ loaderData }: Route.ComponentP
               Een bedrijf kunt u één keer importeren.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit">Importeren starten</Button>
+              <Button type="submit">Verder</Button>
               <NavLink
                 to={portalImportPath(calendar)}
                 className={buttonVariants({ variant: "ghost" })}

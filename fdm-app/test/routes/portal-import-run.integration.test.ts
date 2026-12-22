@@ -12,6 +12,7 @@ import type { PortalImportEvent } from "~/components/blocks/portal-import/run-im
 import { serverConfig } from "~/lib/config.server"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
+import { loader as checkLoader } from "~/routes/api.portal-import.check"
 import { loader as lookupLoader } from "~/routes/api.portal-import.lookup"
 import { action } from "~/routes/api.portal-import.run"
 import {
@@ -577,6 +578,15 @@ describe("NMI Portal import route, main cultivations", () => {
     ])
   }
 
+  function checkFarm(year = calendar) {
+    const url = new URL(`/api/portal-import/check?calendar=${year}`, TEST_ORIGIN)
+    return checkLoader({
+      request: new Request(url),
+      params: {},
+      context: {},
+    } as unknown as LoaderFunctionArgs)
+  }
+
   async function importedCultivations(b_id_farm: string) {
     return [...(await getCultivationsForFarm(fdm, user.user.id, b_id_farm)).values()].flat()
   }
@@ -648,6 +658,59 @@ describe("NMI Portal import route, main cultivations", () => {
     expect(captured("portal_import_completed")).toEqual([
       expect.objectContaining({ grassland_conflicts: 1 }),
     ])
+  })
+
+  it("asks about grassland before the import and uses the answer", async () => {
+    brpOf2023 = 259
+    const exported = grassExport()
+    portal.importLegacyFarmOfUser.mockResolvedValue(exported)
+
+    const checked = await checkFarm()
+
+    expect(checked).toEqual({
+      result: "checked",
+      conflicts: [
+        {
+          key: expect.any(String),
+          b_name: "Perceel 1",
+          year: 2023,
+          b_lu_name: expect.any(String),
+          mowings: 1,
+          grazings: 1,
+        },
+      ],
+    })
+    // Nothing is imported or claimed yet
+    expect(portal.claimLegacyFarmOfUser).not.toHaveBeenCalled()
+    const key = checked.result === "checked" ? checked.conflicts[0].key : ""
+
+    // The import exports the farm again, with other ids
+    const steps = JSON.parse(
+      JSON.stringify(exported.steps).replaceAll('"f1"', '"f9"'),
+    ) as ImportFarmStep[]
+    portal.importLegacyFarmOfUser.mockResolvedValue(exportOf(steps))
+    const last = (await runImport({ details, calendar, grassland: [key] })).at(-1)
+
+    expect(last).toMatchObject({
+      type: "done",
+      summary: {
+        // Grassland in 2023 and 2024 is one cultivation
+        imported: { ...noItems, fields: 1, cultivations: 1, harvests: 1, grazings: 1 },
+        skipped: noItems,
+      },
+    })
+    expect(captured("portal_import_completed")).toEqual([
+      expect.objectContaining({ grassland_conflicts: 1, grassland_confirmed: 1 }),
+    ])
+  })
+
+  it("has nothing to ask when the BRP has grassland, and says why a farm can't be checked", async () => {
+    portal.importLegacyFarmOfUser.mockResolvedValue(grassExport())
+    expect(await checkFarm()).toEqual({ result: "checked", conflicts: [] })
+    expect(await checkFarm("1800")).toEqual({ result: "error", error: "Ongeldig jaar" })
+
+    portal.importLegacyFarmOfUser.mockRejectedValue(new Error("synthetic failure"))
+    expect(await checkFarm()).toEqual({ result: "error", error: expect.any(String) })
   })
 
   it("imports the farm without crops when the NMI API fails", async () => {

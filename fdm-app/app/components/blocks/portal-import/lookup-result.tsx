@@ -259,8 +259,9 @@ function LookupResultInner({ calendar, email, result: resultPromise }: LookupRes
         <PortalFarmFacts farm={farm} />
         <div className="text-muted-foreground space-y-2">
           <p>
-            Dit wordt een nieuw bedrijf met de percelen, gewassen, oogsten, bemestingen, maatregelen
-            en bodemanalyses uit NMI Portal.
+            Dit wordt een nieuw bedrijf met de percelen, oogsten, bemestingen, maatregelen en
+            bodemanalyses uit NMI Portal. De gewassen komen uit de BRP: per jaar het gewas dat er
+            volgens de registratie op stond.
           </p>
           <p>
             NMI Portal bewaart een perceel per jaar apart. Bij het importeren worden die jaren

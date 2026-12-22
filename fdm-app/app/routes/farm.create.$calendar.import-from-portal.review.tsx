@@ -116,20 +116,29 @@ export default function PortalImportProgressPage({ loaderData }: Route.Component
   const { calendar } = useParams()
   const startState = location.state as Partial<PortalImportStartState> | null
   const details = startState?.startImport === true ? startState.details : undefined
+  const grassland = startState?.grassland ?? NO_ANSWERS
 
   if (!details && loaderData.refusal === null) {
     return <Navigate to={`/farm/create/${calendar}/import-from-portal/details`} replace />
   }
-  return <PortalImportProgress refusal={loaderData.refusal} details={details} />
+  return (
+    <PortalImportProgress refusal={loaderData.refusal} details={details} grassland={grassland} />
+  )
 }
+
+/** The same empty value on every render, so the import effect stays stable. */
+const NO_ANSWERS: Record<string, boolean> = {}
 
 function PortalImportProgress({
   refusal,
   details,
+  grassland,
 }: {
   refusal: string | null
   /** The farm details the user confirmed; there are none when the import is refused. */
   details: PortalImportFarmDetailsInput | undefined
+  /** Whether the fields without grassland in the BRP were grassland, by conflict key. */
+  grassland: Record<string, boolean>
 }) {
   const { calendar } = useParams()
   const navigate = useNavigate()
@@ -166,7 +175,8 @@ function PortalImportProgress({
     if (refusal !== null || !details || !calendar || alreadyRequested.current) return
     alreadyRequested.current = true
 
-    void runPortalImport({ details, calendar }, (event) => {
+    const confirmed = Object.keys(grassland).filter((key) => grassland[key])
+    void runPortalImport({ details, calendar, grassland: confirmed }, (event) => {
       if (!mounted.current) return
       if (event.type === "export") {
         setState({ status: "export" })
@@ -203,7 +213,7 @@ function PortalImportProgress({
         })
       }
     })
-  }, [calendar, details, markImportDone, navigate, refusal, setResult])
+  }, [calendar, details, grassland, markImportDone, navigate, refusal, setResult])
 
   const percentage =
     state.status === "running" && state.total > 0
@@ -235,7 +245,9 @@ function PortalImportProgress({
               <>
                 <NavLink
                   to={`/farm/create/${calendar}/import-from-portal/details`}
-                  state={details ? ({ details } satisfies PortalImportRetryState) : undefined}
+                  state={
+                    details ? ({ details, grassland } satisfies PortalImportRetryState) : undefined
+                  }
                   className={buttonVariants({ variant: "outline" })}
                 >
                   Opnieuw proberen

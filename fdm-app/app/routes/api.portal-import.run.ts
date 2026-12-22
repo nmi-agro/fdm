@@ -14,6 +14,7 @@ import {
   assertPortalImportConfigured,
   finishPortalImport,
   getErrorCode,
+  getFarmSource,
   getLookupRefusal,
   getPortalImportInvitations,
   IN_PROGRESS_MESSAGE,
@@ -33,6 +34,7 @@ const GENERIC_ERROR = "Het importeren is mislukt. Probeer het later opnieuw."
 const RequestSchema = z.object({
   details: PortalImportFarmDetailsSchema,
   calendar: z.coerce.number().refine(isSupportedYear),
+  grassland: z.array(z.string()).default([]),
 })
 
 /**
@@ -58,7 +60,9 @@ type FailedStage = "invalid_request" | "refused" | "export" | "no_farm" | "impor
  * The request body (`PortalImportRequest`) holds the farm details the user confirmed, which replace
  * those of NMI Portal, and the calendar year. The cultivations are the BRP crops of each field up to
  * that year, not those of NMI Portal; a failed lookup is reported and leaves the field without
- * crops, but does not fail the import.
+ * crops, but does not fail the import. The `grassland` keys come from `/api/portal-import/check`:
+ * the fields and years that were grassland after all. In the others, the mowings and grazings
+ * without grassland are left out.
  *
  * When the user leaves the page, the stream closes but the import still runs to its end. While it
  * runs, a second request of the same user is refused, so a reload doesn't import the farm twice.
@@ -113,7 +117,7 @@ export async function action({ request }: ActionFunctionArgs) {
           )
           return
         }
-        const { details, calendar } = body.data
+        const { details, calendar, grassland } = body.data
 
         // Also checked here, not only on the review page: a farm is imported only once.
         const lookup = await lookupLegacyFarmOfUser(fdm, principal_id)
@@ -144,13 +148,7 @@ export async function action({ request }: ActionFunctionArgs) {
         }
 
         const { steps, invitationSuggestions } = importResult.data
-        const addFarmStep = steps.find(
-          (s) => s.functionName === "addFarm" && s.status !== "invalid",
-        )
-        const b_id_farm_source =
-          addFarmStep?.functionName === "addFarm"
-            ? addFarmStep.arguments.b_id_farm_source
-            : undefined
+        const b_id_farm_source = getFarmSource(steps)
         if (!b_id_farm_source) {
           fail("no_farm", "no_farm", "Er is geen bedrijf gevonden om te importeren.")
           return
@@ -162,7 +160,7 @@ export async function action({ request }: ActionFunctionArgs) {
           b_id_farm_source,
           steps,
           calendar,
-          { onProgress: sendProgress },
+          { grassland: new Set(grassland), onProgress: sendProgress },
         )
         const portalFarm = prepared.steps.find((s) => s.functionName === "addFarm")
         const portalName =
@@ -192,6 +190,8 @@ export async function action({ request }: ActionFunctionArgs) {
           ),
           crops_failed: prepared.failedFields,
           grassland_conflicts: prepared.conflicts.length,
+          grassland_confirmed: prepared.conflicts.filter(({ key }) => grassland.includes(key))
+            .length,
           invitation_suggestions: invitations.length,
           has_kvk: details.b_businessid_farm !== null,
           has_address: details.b_address_farm !== null,

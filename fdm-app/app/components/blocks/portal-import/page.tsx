@@ -43,7 +43,7 @@ export function PortalImportPage({
           description={
             step
               ? `Neem uw bedrijf in één keer mee naar ${clientConfig.name}.`
-              : `NMI Portal is vanaf 2027 niet meer beschikbaar. Neem uw bedrijf in één keer mee naar ${clientConfig.name}, met percelen, gewassen, bemestingen en bodemanalyses.`
+              : `NMI Portal is vanaf 2027 niet meer beschikbaar. Neem uw bedrijf in één keer mee naar ${clientConfig.name}, met percelen, bemestingen, maatregelen en bodemanalyses.`
           }
         >
           {step && <PortalImportWizardSteps current={step} />}

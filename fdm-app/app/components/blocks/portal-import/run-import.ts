@@ -28,12 +28,34 @@ export interface PortalImportInvitation {
   role: "owner" | "advisor" | "researcher"
 }
 
+/**
+ * A field and year in which the farm in NMI Portal has mowings or grazings, while the field was not
+ * grassland according to the BRP.
+ */
+export interface PortalImportGrasslandConflict {
+  /** Identifies the field and year in the request that starts the import. */
+  key: string
+  b_name: string | null
+  year: number
+  /** The BRP crop of that year, or `null` when there is none. */
+  b_lu_name: string | null
+  mowings: number
+  grazings: number
+}
+
+/** Answer of `/api/portal-import/check`. `error` is a Dutch message. */
+export type PortalImportCheckResult =
+  | { result: "checked"; conflicts: PortalImportGrasslandConflict[] }
+  | { result: "error"; error: string }
+
 /** Body of a request to `/api/portal-import/run`. */
 export interface PortalImportRequest {
   /** The farm details the user confirmed; they replace those of NMI Portal. */
   details: PortalImportFarmDetailsInput
   /** The calendar year the user works in: the last year that gets a crop from the BRP. */
   calendar: string
+  /** The keys of the conflicts in which the field was grassland, according to the user. */
+  grassland: string[]
 }
 
 /**
@@ -43,14 +65,17 @@ export interface PortalImportRequest {
 export interface PortalImportStartState {
   startImport: true
   details: PortalImportFarmDetailsInput
+  /** Whether the field was grassland, by the key of each {@link PortalImportGrasslandConflict}. */
+  grassland: Record<string, boolean>
 }
 
 /**
- * Navigation state of the farm details step after a failed import: the details the user entered,
- * to fill the form in again.
+ * Navigation state of the farm details step after a failed import, and of the grassland step: the
+ * details the user entered and the answers about grassland so far, to fill the forms in again.
  */
 export interface PortalImportRetryState {
   details: PortalImportFarmDetailsInput
+  grassland?: Record<string, boolean>
 }
 
 /**
