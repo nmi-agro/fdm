@@ -85,7 +85,14 @@ export type ImportCatalogues = {
     b_lu_harvestable: "none" | "once" | "multiple"
   }[]
   fertilizers: { p_id_catalogue: string }[]
-  measures: { m_id: string; m_conflicts: string[] | null }[]
+  measures: {
+    m_id: string
+    m_conflicts: string[] | null
+    /** First day the measure is available (`YYYY-MM-DD`); missing or `null` for no limit. */
+    m_available_start?: string | null
+    /** Last day the measure is available (`YYYY-MM-DD`, inclusive); missing or `null` for no limit. */
+    m_available_end?: string | null
+  }[]
   animalCategories: { l_id_category: string }[]
 }
 
@@ -561,12 +568,71 @@ function measureEnd(m_end: string): string {
 }
 
 /**
+ * Measures whose availability in the catalogue ends before this day were withdrawn: the import
+ * treats them as unknown.
+ */
+const MEASURE_WITHDRAWN_BEFORE = "1980-01-01"
+
+/** Outcome of {@link clipToAvailability}. */
+type MeasureAvailabilityCheck =
+  | { kind: "available" }
+  | { kind: "clipped"; m_start: string; m_end: string | null }
+  | { kind: "not_available" }
+
+/**
+ * Compares the period of a measure with the availability period of its catalogue entry. Both
+ * periods include their first and last day; a missing date means no limit on that side. `m_end`
+ * is read as fdm-core reads it (see {@link measureEnd}).
+ *
+ * @returns `available` when the measure lies within the availability period, `clipped` with the
+ *   part of the period that does when only part of it does, and `not_available` otherwise.
+ */
+function clipToAvailability(
+  m_start: string,
+  m_end: string | null,
+  availability: ImportCatalogues["measures"][number],
+): MeasureAvailabilityCheck {
+  const from = availability.m_available_start ?? null
+  const until = availability.m_available_end ?? null
+  const end = m_end === null ? null : measureEnd(m_end)
+
+  // An availability period that ends before it starts is empty, as in fdm-core.
+  if (from !== null && until !== null && from > until) return { kind: "not_available" }
+  // Dates are YYYY-MM-DD, so they compare as strings.
+  const overlaps =
+    (until === null || m_start <= until) && (from === null || end === null || end >= from)
+  if (!overlaps) return { kind: "not_available" }
+
+  const startsEarly = from !== null && m_start < from
+  const endsLate = until !== null && (end === null || end > until)
+  if (!startsEarly && !endsLate) return { kind: "available" }
+
+  const clippedStart = startsEarly ? from : m_start
+  const clippedEnd = endsLate ? until : m_end
+  // An end date on 1 January ends the year before, so a clipped period can end before it starts
+  // (a measure available up to and including 1 January only). fdm-core can't record that day.
+  if (clippedEnd !== null && measureEnd(clippedEnd) < clippedStart) {
+    return { kind: "not_available" }
+  }
+  return { kind: "clipped", m_start: clippedStart, m_end: clippedEnd }
+}
+
+/**
  * Validates that each measure exists in the catalogue, that it has a start date that is not after
- * its end date, and that it doesn't conflict with measures on the same field.
+ * its end date, that it is available in its period, and that it doesn't conflict with measures on
+ * the same field.
  *
  * Entries that have an unknown measure become invalid and "unknown_measure" is added to their
- * warnings. Entries without a start date become invalid and "missing_start_date" is added. Entries
- * that end before they start become invalid and "invalid_end_date" is added.
+ * warnings. So do entries of a measure whose availability in the catalogue ends before 1 January
+ * 1980, whatever their period. Entries without a start date become invalid and
+ * "missing_start_date" is added. Entries that end before they start become invalid and
+ * "invalid_end_date" is added.
+ *
+ * Entries whose period doesn't overlap the availability period of the measure in the catalogue
+ * become invalid and "measure_not_valid_in_time_period" is added. Entries whose period overlaps it
+ * only in part become corrected: their start and end dates are clipped to the availability period
+ * and "measure_time_period_clipped" is added. An entry without end date is clipped to the last day
+ * of availability when the measure has one.
  *
  * Entries that conflict with each other (one lists the other in `m_conflicts`, or both are the same
  * measure) while both are applied on a common day are both marked invalid and the warning
@@ -577,7 +643,8 @@ function measureEnd(m_end: string): string {
  *
  * @param steps - Steps to validate.
  * @param catalogue - Measure catalogue entries.
- * @returns The steps, with the failing measures replaced by invalid copies.
+ * @returns The steps, with the failing measures replaced by invalid copies and the clipped
+ *   measures by corrected copies.
  */
 export function validateImportedMeasures(
   steps: ImportFarmStep[],
@@ -587,14 +654,39 @@ export function validateImportedMeasures(
 
   const checked = mapSteps(steps, "addMeasure", (step) => {
     const { m_id_catalogue, m_start, m_end } = step.arguments
+    const entry = m_id_catalogue === null ? undefined : byId.get(m_id_catalogue)
+    const known =
+      entry !== undefined &&
+      (entry.m_available_end == null || entry.m_available_end >= MEASURE_WITHDRAWN_BEFORE)
     let next = step
-    if (m_id_catalogue === null || !byId.has(m_id_catalogue)) {
+    if (!known) {
       next = withIssue(next, "invalid", "unknown_measure")
     }
     if (m_start === null) {
       next = withIssue(next, "invalid", "missing_start_date")
     } else if (m_end !== null && measureEnd(m_end) < m_start) {
       next = withIssue(next, "invalid", "invalid_end_date")
+    }
+    // The period can only be compared with the availability when both are sound.
+    if (!known || m_start === null || next.warnings.includes("invalid_end_date")) return next
+
+    const availability = clipToAvailability(m_start, m_end, entry)
+    if (availability.kind === "not_available") {
+      return withIssue(next, "invalid", "measure_not_valid_in_time_period")
+    }
+    if (availability.kind === "clipped") {
+      return withIssue(
+        {
+          ...next,
+          arguments: {
+            ...next.arguments,
+            m_start: availability.m_start,
+            m_end: availability.m_end,
+          },
+        },
+        "corrected",
+        "measure_time_period_clipped",
+      )
     }
     return next
   })
