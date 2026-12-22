@@ -1,12 +1,19 @@
-import { getCultivationSuggestionResultsForFarm } from "@nmi-agro/fdm-calculator"
+import {
+  getCultivationSuggestionResultsForFarm,
+  getMainCultivationStart,
+} from "@nmi-agro/fdm-calculator"
 import {
   addCultivation,
   checkPermission,
   getCultivationsForFarm,
+  getCultivationsFromCatalogue,
+  getDefaultDatesOfCultivations,
   getFields,
   updateCultivation,
 } from "@nmi-agro/fdm-core"
+import { getLastCultivationAvailabilityYear } from "@nmi-agro/fdm-data"
 import { data } from "react-router"
+import type { CultivationOption } from "~/components/blocks/cultivation/types"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import { captureEvent } from "~/lib/analytics.server"
 import { getTimeframe, getTimeframeForYears } from "~/lib/calendar"
@@ -177,6 +184,47 @@ export function acceptedCultivationSuggestionsMessage({
     return `${acceptedCount} ${acceptedCount === 1 ? "hoofdteelt" : "hoofdteelten"} succesvol toegevoegd! 🎉`
   }
   return "Geen BRP-voorstellen beschikbaar om toe te voegen."
+}
+
+/**
+ * The crops that can be the main cultivation of a year, as options for the add form, each with its
+ * default dates for that year. A crop that is sown after 15 July starts in the year before.
+ *
+ * @param principal_id - The user; needs read access to the farm.
+ * @param b_id_farm - The farm, for its enabled catalogues.
+ * @param year - The calendar year of the main cultivation.
+ */
+export async function getMainCultivationOptions(
+  principal_id: string,
+  b_id_farm: string,
+  year: number,
+): Promise<{ options: CultivationOption[]; lastCultivationAvailabilityYear: number }> {
+  const lastCultivationAvailabilityYear = await getLastCultivationAvailabilityYear()
+  const availabilityYear = Math.min(lastCultivationAvailabilityYear, year)
+  const catalogue = (
+    await getCultivationsFromCatalogue(fdm, principal_id, b_id_farm, availabilityYear)
+  ).filter((item) => item.b_lu_ya === null || item.b_lu_ya.includes(availabilityYear))
+  const defaultDates = await getDefaultDatesOfCultivations(
+    fdm,
+    principal_id,
+    b_id_farm,
+    catalogue.map((item) => item.b_lu_catalogue),
+    year,
+  )
+
+  const options = catalogue.map((item) => {
+    const dates = defaultDates.get(item.b_lu_catalogue)
+    return {
+      value: item.b_lu_catalogue,
+      label: item.b_lu_name,
+      b_lu_ya: item.b_lu_ya,
+      defaultDates: dates && {
+        b_lu_start: getMainCultivationStart(dates.b_lu_start, year, item.b_lu_ya),
+        b_lu_end: dates.b_lu_end,
+      },
+    }
+  })
+  return { options, lastCultivationAvailabilityYear }
 }
 
 /** A year in which fields of the farm have no main cultivation. */

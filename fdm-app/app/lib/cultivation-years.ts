@@ -59,6 +59,62 @@ export function findCultivationToContinue<
   return followed ? undefined : previous
 }
 
+/** The period between the crops before and after a missing main cultivation; `null` is open. */
+export interface FreePeriod {
+  previousEnd: Date | null
+  nextStart: Date | null
+}
+
+/**
+ * The period in which a field without a main cultivation in a year has room for one: between the
+ * last cultivation that ended before 15 May and the first one that started after 15 July.
+ *
+ * @param cultivations - All cultivations of the field; none of them grows between 15 May and 15 July
+ *   of the year.
+ * @param year - The calendar year without a main cultivation.
+ */
+export function getFreePeriod(
+  cultivations: Pick<Cultivation, "b_lu_start" | "b_lu_end">[],
+  year: number,
+): FreePeriod {
+  const middle = Date.UTC(year, 5, 15)
+  const ends = cultivations.flatMap(({ b_lu_end }) =>
+    b_lu_end && b_lu_end.getTime() < middle ? [b_lu_end.getTime()] : [],
+  )
+  const starts = cultivations.flatMap(({ b_lu_start }) =>
+    b_lu_start && b_lu_start.getTime() > middle ? [b_lu_start.getTime()] : [],
+  )
+  return {
+    previousEnd: ends.length > 0 ? new Date(Math.max(...ends)) : null,
+    nextStart: starts.length > 0 ? new Date(Math.min(...starts)) : null,
+  }
+}
+
+const DAY = 24 * 60 * 60 * 1000
+
+/**
+ * Moves the dates of a cultivation so it doesn't overlap the crops around it: it starts the day
+ * after the previous one ended at the earliest, and ends the day before the next one starts at the
+ * latest, also when it has no end date of its own.
+ *
+ * @param dates - The default dates of the cultivation.
+ * @param freePeriod - The room on the field (see {@link getFreePeriod}).
+ */
+export function fitInFreePeriod(
+  dates: { b_lu_start: Date; b_lu_end?: Date },
+  { previousEnd, nextStart }: FreePeriod,
+): { b_lu_start: Date; b_lu_end?: Date } {
+  const { b_lu_start, b_lu_end } = dates
+  return {
+    b_lu_start:
+      previousEnd && b_lu_start <= previousEnd ? new Date(previousEnd.getTime() + DAY) : b_lu_start,
+    b_lu_end:
+      nextStart && (!b_lu_end || b_lu_end >= nextStart)
+        ? new Date(nextStart.getTime() - DAY)
+        : b_lu_end,
+  }
+}
+
 /**
  * The supported calendar years from `first` up to and including the calendar year.
  *
