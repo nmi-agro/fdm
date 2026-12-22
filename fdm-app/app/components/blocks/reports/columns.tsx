@@ -272,11 +272,15 @@ export const columns = [
           />
 
           {meta?.canModify && isShared && (
-            // A submitted report is withdrawn first; the wrapper keeps the tooltip on a disabled button
+            // A submitted report is withdrawn first; the wrapper keeps the tooltip on a disabled
+            // button, and takes focus so keyboard users can read the reason
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <div>
+                  <div
+                    tabIndex={0}
+                    className="focus-visible:ring-ring/50 rounded-md outline-none focus-visible:ring-[3px]"
+                  >
                     <Button
                       type="button"
                       disabled
@@ -398,16 +402,33 @@ function StatusDisplay({
 
   return (
     <div className="flex items-center gap-2">
-      <Badge
-        variant="outline"
-        className={
-          statusCode === "expired"
-            ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-400"
-            : ""
-        }
-      >
-        {statusCode === "expired" ? "Verouderd" : "Onbekend"}
-      </Badge>
+      {/* Focusable, so keyboard users can read why too */}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span
+              tabIndex={0}
+              className="focus-visible:ring-ring/50 rounded-md outline-none focus-visible:ring-[3px]"
+            />
+          }
+        >
+          <Badge
+            variant="outline"
+            className={
+              statusCode === "expired"
+                ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-400"
+                : ""
+            }
+          >
+            {statusCode === "expired" ? "Verouderd" : "Onbekend"}
+          </Badge>
+        </TooltipTrigger>
+        <TooltipContent>
+          {statusCode === "expired"
+            ? "De gegevens van het bedrijf zijn gewijzigd sinds dit rapport is gemaakt"
+            : "Het is niet na te gaan of de gegevens sinds dit rapport zijn gewijzigd"}
+        </TooltipContent>
+      </Tooltip>
       {canModify && isForRequest && requestPath && (
         // Generating here would make a report of the whole farm; the request page makes one of
         // its matching fields

@@ -11,6 +11,12 @@ export const REPORT_TYPE_LABELS: Record<string, string> = {
   bbwp: "BedrijfsBodemWaterPlan",
 }
 
+/** One line per report type on what it shows, under its name in the report-type menu. */
+export const REPORT_TYPE_DESCRIPTIONS: Record<string, string> = {
+  fertilizer_plan: "Gebruiksnormen, bemestingsadvies en geplande giften",
+  bbwp: "Bodem- en waterscores per perceel, met maatregelen",
+}
+
 /**
  * What each report type contains, per block of the registry in fdm-reports, in Dutch. Shown when a
  * farm shares or submits a report, so it knows which data the organization gets.

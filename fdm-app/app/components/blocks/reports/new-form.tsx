@@ -13,7 +13,7 @@ import {
 import { Spinner } from "~/components/ui/spinner"
 import { useKeyedState } from "~/hooks/use-keyed-state"
 import { getCalendarSelection } from "~/lib/calendar"
-import { REPORT_TYPE_OPTIONS } from "./util"
+import { REPORT_TYPE_DESCRIPTIONS, REPORT_TYPE_OPTIONS } from "./util"
 
 /** Form to generate a new report: the report type and the year. */
 export function NewReportForm({ className }: { className?: string }) {
@@ -44,10 +44,16 @@ export function NewReportForm({ className }: { className?: string }) {
           <SelectTrigger className="w-full sm:w-56" aria-label="Soort rapport">
             <SelectValue placeholder="Kies een rapport" />
           </SelectTrigger>
-          <SelectContent className="min-w-max">
+          {/* Each type with a line on what it shows, so a farmer can tell them apart */}
+          <SelectContent className="w-80 max-w-[calc(100vw-2rem)]">
             {REPORT_TYPE_OPTIONS.map((option) => (
               <SelectItem key={option.value} value={option.value}>
-                {option.label}
+                <span className="flex min-w-0 flex-col py-0.5 whitespace-normal">
+                  <span>{option.label}</span>
+                  <span className="text-muted-foreground text-xs">
+                    {REPORT_TYPE_DESCRIPTIONS[option.value]}
+                  </span>
+                </span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -75,8 +81,9 @@ export function NewReportForm({ className }: { className?: string }) {
           </SelectContent>
         </Select>
         <Button type="submit" disabled={isSubmitting}>
-          <span>Genereren</span>
-          {isSubmitting && <Spinner className="ml-1.5 h-4 w-4" />}
+          {/* A BBWP takes a few seconds: say so in words, not only with a spinner */}
+          {isSubmitting && <Spinner className="h-4 w-4" />}
+          <span>{isSubmitting ? "Bezig met genereren…" : "Genereren"}</span>
         </Button>
       </div>
     </fetcher.Form>
