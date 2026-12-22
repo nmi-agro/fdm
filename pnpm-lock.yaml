@@ -1305,7 +1305,7 @@ importers:
         version: link:../fdm-core
       '@nmi-agro/rvo-connector':
         specifier: ^2.4.0
-        version: 2.4.2(geotiff@3.0.5)
+        version: 2.5.0(geotiff@3.0.5)
       '@turf/area':
         specifier: ^7.4.0
         version: 7.5.1
@@ -1342,7 +1342,7 @@ importers:
         version: 2.38.2
       '@types/node':
         specifier: 'catalog:'
-        version: 26.6.11
+        version: 26.6.12
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.2(vitest@5.1.2)
@@ -1351,7 +1351,7 @@ importers:
         version: 4.3.0
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.9(tsrs@7.1.0-rc.3)(tsx@4.23.15)(typescript@7.0.2)
+        version: 0.23.10(tsrs@7.1.0-rc.5)(tsx@4.23.16)(typescript@7.0.2)
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(typescript@7.0.2)
@@ -1360,7 +1360,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
 
   fdm-reports:
     dependencies:
@@ -18650,7 +18650,7 @@ snapshots:
 
   '@types/sax@1.2.7':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 17.0.45
 
   '@types/send@0.17.6':
     dependencies:
