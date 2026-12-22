@@ -58,8 +58,8 @@ const CROP_PLAN_YEARS = 5
  * `CROP_PLAN_YEARS` calendar years, up to and including `bcsYear`, so a cultivation that started
  * in an earlier year counts in each year in which it is still the main crop.
  *
- * Catch crops (croprotation "catchcrop") are never the main crop here: they often have no end
- * date, and would otherwise count in every later year without a recorded crop.
+ * Every cultivation can be the main crop, catch crops included: only its presence between
+ * 15 May and 15 July counts. A cultivation without an end date is still on the field.
  *
  * d_cp_* = years with that crop as hoofdteelt / years with any hoofdteelt (0–1)
  *
@@ -90,14 +90,12 @@ export function deriveCropPlanFractions(
 
   if (cultivations.length === 0) return empty
 
-  const cultivationsForHoofdteelt = cultivations
-    .filter((c) => c.b_lu_croprotation !== "catchcrop")
-    .map((c) => ({
-      ...c,
-      b_lu_catalogue: c.b_lu_catalogue,
-      b_lu_start: c.b_lu_start ? new Date(c.b_lu_start) : null,
-      b_lu_end: c.b_lu_end ? new Date(c.b_lu_end) : null,
-    }))
+  const cultivationsForHoofdteelt = cultivations.map((c) => ({
+    ...c,
+    b_lu_catalogue: c.b_lu_catalogue,
+    b_lu_start: c.b_lu_start ? new Date(c.b_lu_start) : null,
+    b_lu_end: c.b_lu_end ? new Date(c.b_lu_end) : null,
+  }))
 
   const counts = {
     d_cp_starch: 0,

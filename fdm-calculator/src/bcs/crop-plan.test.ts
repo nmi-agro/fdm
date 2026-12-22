@@ -251,15 +251,24 @@ describe("deriveCropPlanFractions", () => {
       expect(result.om_crop_category).toBe("akkerbouw")
     })
 
-    it("does not count a catch crop without an end date as main cultivation", () => {
+    it("counts a catch crop as main cultivation when it is on the field longest from 15 May to 15 July", () => {
       const cultivations = [
-        makeCultivationFrom("cereal", "2024-03-01", "2024-08-01"),
         makeCultivationFrom("maize", "2025-05-01", "2025-09-20"),
-        makeCultivationFrom("catchcrop", "2025-10-01"),
+        makeCultivationFrom("catchcrop", "2026-05-20", "2026-08-31"),
+      ]
+      const result = deriveCropPlanFractions(cultivations, 2026)
+      expect(result.d_cp_mais).toBeCloseTo(1 / 2)
+      expect(result.om_crop_category).toBe("akkerbouw")
+    })
+
+    it("does not count a winter catch crop that ended before 15 May", () => {
+      const cultivations = [
+        makeCultivationFrom("maize", "2025-05-01", "2025-09-20"),
+        makeCultivationFrom("catchcrop", "2025-10-01", "2026-04-15"),
       ]
       // 2026 has no main cultivation, so it does not lower the maize fraction
       const result = deriveCropPlanFractions(cultivations, 2026)
-      expect(result.d_cp_mais).toBeCloseTo(1 / 2)
+      expect(result.d_cp_mais).toBe(1)
     })
 
     it("falls back to 'akkerbouw' and zero fractions when no year has a main cultivation", () => {
