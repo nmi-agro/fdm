@@ -8,6 +8,7 @@ export const PORTAL_IMPORT_KINDS = [
   "fertilizer_applications",
   "soil_analyses",
   "measures",
+  "grazings",
 ] as const
 
 export type PortalImportKind = (typeof PORTAL_IMPORT_KINDS)[number]
@@ -27,21 +28,11 @@ export interface PortalImportInvitation {
   role: "owner" | "advisor" | "researcher"
 }
 
-/**
- * A cultivation that became the BRP-based main cultivation of a field during the import, or that
- * runs on because the BRP showed the same crop. With the crop, so a later change of the crop is
- * not marked as coming from the BRP.
- */
-export interface PortalImportBrpCultivation {
-  b_lu: string
-  b_lu_catalogue: string
-}
-
 /** Body of a request to `/api/portal-import/run`. */
 export interface PortalImportRequest {
   /** The farm details the user confirmed; they replace those of NMI Portal. */
   details: PortalImportFarmDetailsInput
-  /** The calendar year the user works in: the last year that gets main cultivations added. */
+  /** The calendar year the user works in: the last year that gets a crop from the BRP. */
   calendar: string
 }
 
@@ -66,19 +57,18 @@ export interface PortalImportRetryState {
  * One line of the NDJSON stream of `/api/portal-import/run`.
  *
  * - `export`: the farm is being fetched from NMI Portal.
- * - `progress`: steps of the import (`phase: "import"`) or soil estimates per field
- *   (`phase: "estimates"`) done so far, of `total` for both phases together. Then the years in
- *   which fields without a main cultivation get the BRP-based one (`phase: "crops"`), with a total
- *   of their own.
- * - `done`: the farm was imported, with a summary of what was and was not added, the cultivations
- *   that became a BRP-based main cultivation (`autoAssigned`) and the advisors to invite.
+ * - `progress`: the fields whose BRP crops were looked up (`phase: "crops"`), with a total of
+ *   their own. Then the steps of the import (`phase: "import"`) or soil estimates per field
+ *   (`phase: "estimates"`) done so far, of `total` for both phases together.
+ * - `done`: the farm was imported, with a summary of what was and was not added and the advisors
+ *   to invite.
  * - `error`: the import failed and nothing was imported. `error` is a Dutch message.
  */
 export type PortalImportEvent =
   | { type: "export" }
   | {
       type: "progress"
-      phase: "import" | "estimates" | "crops"
+      phase: "crops" | "import" | "estimates"
       completed: number
       total: number
     }
@@ -86,7 +76,6 @@ export type PortalImportEvent =
       type: "done"
       b_id_farm: string
       summary: PortalImportSummary
-      autoAssigned: PortalImportBrpCultivation[]
       invitations: PortalImportInvitation[]
     }
   | { type: "error"; error: string }

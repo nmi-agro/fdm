@@ -287,7 +287,6 @@ describe("farm dashboard", () => {
       acceptedCount: 1,
       failedCount: 0,
       acceptedBIds: [grassField],
-      acceptedCultivations: [{ b_lu: main?.b_lu, b_lu_catalogue: "nl_265" }],
     })
     expect(cultivations.get(noCropField) ?? []).toEqual([])
   })

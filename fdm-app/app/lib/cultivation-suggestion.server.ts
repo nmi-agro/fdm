@@ -7,7 +7,6 @@ import {
   updateCultivation,
 } from "@nmi-agro/fdm-core"
 import { data } from "react-router"
-import type { PortalImportBrpCultivation } from "~/components/blocks/portal-import/run-import"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import { captureEvent } from "~/lib/analytics.server"
 import { getTimeframe, getTimeframeForYears } from "~/lib/calendar"
@@ -46,8 +45,6 @@ export interface AcceptedCultivationSuggestions {
   failedCount: number
   /** The fields that got their suggestion as main cultivation. */
   acceptedBIds: string[]
-  /** The cultivations that were added, or that run on, as main cultivation of those fields. */
-  acceptedCultivations: PortalImportBrpCultivation[]
 }
 
 /**
@@ -120,7 +117,6 @@ export async function acceptCultivationSuggestions(
 
   let failedCount = 0
   const acceptedBIds: string[] = []
-  const acceptedCultivations: PortalImportBrpCultivation[] = []
   for (const fieldsChunk of chunk(suggestedFields, CULTIVATION_SUGGESTION_CONCURRENCY)) {
     const results = await Promise.allSettled(
       fieldsChunk.map(async (suggestion) => {
@@ -129,13 +125,11 @@ export async function acceptCultivationSuggestions(
           suggestion.b_lu_catalogue,
           year,
         )
-        let b_lu: string
         if (continued) {
           // The crop runs on: without an end date, as the suggestion of such a crop has none
           await updateCultivation(fdm, principal_id, continued.b_lu, undefined, undefined, null)
-          b_lu = continued.b_lu
         } else {
-          b_lu = await addCultivation(
+          await addCultivation(
             fdm,
             principal_id,
             suggestion.b_lu_catalogue,
@@ -153,21 +147,19 @@ export async function acceptCultivationSuggestions(
           source,
           continued: continued !== undefined,
         })
-        return { b_lu, b_lu_catalogue: suggestion.b_lu_catalogue }
       }),
     )
 
     results.forEach((res, index) => {
       if (res.status === "fulfilled") {
         acceptedBIds.push(fieldsChunk[index].b_id)
-        acceptedCultivations.push(res.value)
       } else {
         failedCount++
       }
     })
   }
 
-  return { acceptedCount: acceptedBIds.length, failedCount, acceptedBIds, acceptedCultivations }
+  return { acceptedCount: acceptedBIds.length, failedCount, acceptedBIds }
 }
 
 /** Dutch toast message for the outcome of {@link acceptCultivationSuggestions}. */
@@ -252,71 +244,4 @@ export async function getFirstYearOfFarm(
       ),
   ]
   return startYears.length > 0 ? Math.min(...startYears) : undefined
-}
-
-/** Outcome of {@link assignMissingMainCultivations}. */
-export interface AssignedMainCultivations {
-  /** The cultivations that became the main cultivation of a field, over all years. */
-  assigned: PortalImportBrpCultivation[]
-  /** The number of years that had fields without a main cultivation. */
-  years: number
-  /** The fields still without a main cultivation afterwards, summed over the years. */
-  missing: number
-  /** The suggestions that could not be added. */
-  failed: number
-}
-
-/**
- * Gives every field of a farm without a main cultivation its BRP-based suggestion as main
- * cultivation, as the Teeltassistent does, in every year from the farm's first year up to the
- * calendar year. The first year is the earliest start of a field or cultivation of the farm. Used
- * after an import from NMI Portal, whose fields can lack crops in some years.
- *
- * The years go in order, so a cultivation that lasts several years fills the years after it. A
- * field without a suggestion keeps no main cultivation.
- *
- * @param principal_id - The user; needs write access to the farm.
- * @param b_id_farm - The farm.
- * @param calendar - The last year to fill in.
- * @param source - Where the cultivations come from, for analytics.
- * @param onProgress - Optional. Called after each year with the years done and their total.
- */
-export async function assignMissingMainCultivations(
-  principal_id: string,
-  b_id_farm: string,
-  calendar: number,
-  source: string,
-  onProgress?: (completed: number, total: number) => void,
-): Promise<AssignedMainCultivations> {
-  const firstYear = await getFirstYearOfFarm(principal_id, b_id_farm)
-  if (firstYear === undefined) {
-    return { assigned: [], years: 0, missing: 0, failed: 0 }
-  }
-
-  const years = await getYearsWithoutCultivations(principal_id, b_id_farm, calendar, firstYear)
-  const assigned: PortalImportBrpCultivation[] = []
-  let failed = 0
-  for (const [index, { year, fields: fieldsOfYear }] of years.entries()) {
-    const result = await acceptCultivationSuggestions(
-      principal_id,
-      b_id_farm,
-      year,
-      fieldsOfYear.map((field) => field.b_id),
-      source,
-    )
-    assigned.push(...result.acceptedCultivations)
-    failed += result.failedCount
-    onProgress?.(index + 1, years.length)
-  }
-
-  const remaining =
-    years.length === 0
-      ? []
-      : await getYearsWithoutCultivations(principal_id, b_id_farm, calendar, firstYear)
-  return {
-    assigned,
-    years: years.length,
-    missing: remaining.reduce((sum, year) => sum + year.fields.length, 0),
-    failed,
-  }
 }

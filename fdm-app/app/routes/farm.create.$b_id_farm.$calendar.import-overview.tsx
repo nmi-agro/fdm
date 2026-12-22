@@ -16,7 +16,6 @@ import {
   useNavigate,
   useNavigation,
 } from "react-router"
-import type { PortalImportBrpCultivation } from "~/components/blocks/portal-import/run-import"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { Header } from "~/components/blocks/header/base"
@@ -42,10 +41,6 @@ import { getYearsToFill } from "~/lib/cultivation-years"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
-import {
-  usePortalImportStoreHydrated,
-  usePortalImportSummaryStore,
-} from "~/store/portal-import-summary"
 import type { Route } from "./+types/farm.create.$b_id_farm.$calendar.import-overview"
 
 export const handle: HelpHandle = { help: "nmi-portal" }
@@ -179,21 +174,14 @@ function fieldsSentence(fields: number, missing: number) {
 }
 
 /**
- * Second step of the NMI Portal import: the imported farm per year. Fields that had no main
- * cultivation got the one the BRP suggests during the import, marked "Uit de BRP"; fields that
- * still have none link to their cultivation page.
+ * Third step of the NMI Portal import: the imported farm per year. The cultivations are those of the
+ * BRP; fields without one in a year link to their cultivation page.
  */
 export default function PortalImportOverviewPage({ loaderData }: Route.ComponentProps) {
   const { b_id_farm, b_name_farm, calendar, year, years, fields } = loaderData
   const navigate = useNavigate()
   const navigation = useNavigation()
   const location = useLocation()
-  // Read after hydration only, as the server has no sessionStorage
-  const hasHydrated = usePortalImportStoreHydrated()
-  const storedAutoAssigned = usePortalImportSummaryStore(
-    (state) => state.autoAssigned[b_id_farm] ?? NO_AUTO_ASSIGNED,
-  )
-  const autoAssigned = hasHydrated ? storedAutoAssigned : NO_AUTO_ASSIGNED
 
   const nextPath = `/farm/create/${b_id_farm}/${calendar}/import-advisors`
   const missing = years.find((entry) => entry.year === year)?.missing ?? 0
@@ -210,7 +198,7 @@ export default function PortalImportOverviewPage({ loaderData }: Route.Component
       <div className="flex-1 overflow-y-auto">
         <FarmTitle
           title="Overzicht van uw bedrijf"
-          description="Controleer per jaar wat uit NMI Portal is overgenomen. Percelen zonder hoofdteelt hebben waar mogelijk het gewas gekregen dat volgens de BRP op het perceel stond."
+          description="Controleer per jaar wat uit NMI Portal is overgenomen. De gewassen komen uit de BRP. Klopt een gewas niet, pas het dan aan bij het perceel."
         >
           <PortalImportWizardSteps current="overview" />
         </FarmTitle>
@@ -261,7 +249,6 @@ export default function PortalImportOverviewPage({ loaderData }: Route.Component
                   <ImportOverviewTable
                     year={year}
                     fields={fields}
-                    autoAssigned={autoAssigned}
                     addCultivationPath={(b_id) =>
                       `/farm/${b_id_farm}/${year}/field/${b_id}/cultivation?returnUrl=${returnUrl}`
                     }
@@ -291,6 +278,3 @@ export default function PortalImportOverviewPage({ loaderData }: Route.Component
     </PageContainer>
   )
 }
-
-/** The same empty value on every render, so the store selector stays stable. */
-const NO_AUTO_ASSIGNED: PortalImportBrpCultivation[] = []
