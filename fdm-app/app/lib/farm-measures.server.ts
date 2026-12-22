@@ -494,15 +494,15 @@ async function loadFarmMeasureStatus({
     eligibleFields.length === 0 || (recommendations?.adviceAvailable ?? false)
 
   // Use the applicability after those retries, so the statuses and the notice agree with the
-  // recommendations. A field that is still missing or `null` could not be loaded.
+  // recommendations. A field that is still missing or `null` could not be loaded, which includes
+  // every field that BLN3 scores when no NMI API key is configured.
   const applicabilityByField = nextSteps?.applicabilityByField ?? loadedApplicability
-  let applicabilityFailedFieldCount = eligibleIds.filter(
+  const applicabilityFailedFieldCount = eligibleIds.filter(
     (b_id) => !applicabilityByField[b_id],
   ).length
-  // Without an NMI API key the lookup returns empty records, which are not a real result
-  const nmiConfigured = Boolean(getNmiApiKey())
-  if (!nmiConfigured) applicabilityFailedFieldCount = eligibleIds.length
   const applicabilityAvailable = applicabilityFailedFieldCount === 0
+  // Only selects the notice: without a key, trying again does not help
+  const nmiConfigured = Boolean(getNmiApiKey())
 
   const fieldsByMeasure = mergeFieldMeasureStatus({
     fieldNames,

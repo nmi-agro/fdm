@@ -286,8 +286,9 @@ export async function getFieldMeasuresForIndicators({
  *
  * Returns a record mapping measure IDs (`bln_BM86`) to their applicability status and message.
  * An excluded field, a missing API key and, by default, a failed NMI request all return an
- * empty record. With `throwOnError`, a failed NMI request throws instead, so callers can tell
- * it apart from a successful empty result.
+ * empty record. With `throwOnError`, a missing API key or a failed NMI request throws instead,
+ * so callers can tell a check that did not run apart from a successful empty result. An
+ * excluded field still returns an empty record, because nothing applies to it.
  */
 export async function getMeasureApplicabilityForField({
   principal_id,
@@ -315,6 +316,7 @@ export async function getMeasureApplicabilityForField({
 
   const nmiApiKey = getNmiApiKey()
   if (!nmiApiKey) {
+    if (throwOnError) throw new Error("No NMI API key is configured")
     return {}
   }
 
@@ -409,26 +411,32 @@ export async function collectFarmMeasureInputs({
   )
 }
 
+/** The result of a BLN3 measure request for one field, see {@link requestForFields}. */
+type FieldRequestResult<T> = { value: T | undefined; notConfigured?: boolean } | { error: unknown }
+
 /**
  * Requests a cached BLN3 measure function (applicability or advice) for the fields that are not
  * excluded, with one cache lookup for all fields.
  *
  * @returns Per field ID: the result, `undefined` when the field is excluded or no NMI API key
- *   is configured, or the error of the collection or the request.
+ *   is configured (then also with `notConfigured`, as the field was not checked), or the error
+ *   of the collection or the request.
  */
 async function requestForFields<T>(
   inputsByField: Map<string, ApplicabilityInputsResult>,
   request: Pick<CachedCalculation<Bln3MeasureApplicabilityInputs, T>, "many">,
-): Promise<Map<string, { value: T | undefined } | { error: unknown }>> {
-  const results = new Map<string, { value: T | undefined } | { error: unknown }>()
+): Promise<Map<string, FieldRequestResult<T>>> {
+  const results = new Map<string, FieldRequestResult<T>>()
   const nmiApiKey = getNmiApiKey()
   const requested: string[] = []
   const inputs: Bln3MeasureApplicabilityInputs[] = []
   for (const [b_id, result] of inputsByField) {
     if ("error" in result) {
       results.set(b_id, result)
-    } else if (result.inputs.isExcluded || !nmiApiKey) {
+    } else if (result.inputs.isExcluded) {
       results.set(b_id, { value: undefined })
+    } else if (!nmiApiKey) {
+      results.set(b_id, { value: undefined, notConfigured: true })
     } else {
       requested.push(b_id)
       inputs.push({ ...result.inputs, nmiApiKey })
@@ -461,9 +469,10 @@ function toApplicabilityRecord(
 
 /**
  * Requests the measure applicability of the fields whose inputs were collected. A field whose
- * inputs cannot be collected maps to `null`. A field whose request fails maps to an empty record,
- * or to `null` with `reportFailures`, so callers can tell a failure apart from "no applicable
- * measures".
+ * inputs cannot be collected maps to `null`. A field whose request fails, or that is not checked
+ * because no NMI API key is configured, maps to an empty record, or to `null` with
+ * `reportFailures`, so callers can tell a failure apart from "no applicable measures". An
+ * excluded field always maps to an empty record.
  */
 async function getApplicabilityFromInputs(
   inputsByField: Map<string, ApplicabilityInputsResult>,
@@ -482,6 +491,9 @@ async function getApplicabilityFromInputs(
       fieldApplicabilityMap[b_id] = null
     } else if ("error" in result) {
       console.error(`Failed to fetch BLN3 measure applicability for field ${b_id}:`, result.error)
+      fieldApplicabilityMap[b_id] = reportFailures ? null : {}
+    } else if (result.notConfigured) {
+      // The check did not run, which is not the same as "no applicable measures"
       fieldApplicabilityMap[b_id] = reportFailures ? null : {}
     } else {
       fieldApplicabilityMap[b_id] = result.value ? toApplicabilityRecord(result.value) : {}
@@ -515,10 +527,13 @@ async function getAdviceFromInputs(
  * most 5 missing results are requested from the NMI API at the same time. A field whose request
  * fails returns an empty record, and a field whose inputs cannot be collected returns `null`,
  * rather than failing the entire request. With `reportFailures`, a field whose request fails
- * also returns `null`, so callers can tell a failure apart from "no applicable measures".
+ * also returns `null`, so callers can tell a failure apart from "no applicable measures". Without
+ * an NMI API key the fields are not checked: they return an empty record, or `null` with
+ * `reportFailures`. An excluded field always returns an empty record.
  *
  * @param inputsByField - The inputs from {@link collectFarmMeasureInputs}.
- * @param options.reportFailures - Map a failed request to `null` instead of an empty record.
+ * @param options.reportFailures - Map a failed request, or a field that is not checked because
+ *   no NMI API key is configured, to `null` instead of an empty record.
  * @returns A record mapping `b_id` to a record mapping `m_id` to `MeasureApplicabilityInfo`.
  */
 export async function getMeasureApplicabilityForFields(
