@@ -13,6 +13,8 @@ const apiMeasure = {
   m_id_bbwp: "B121",
   m_id_ecoregeling24: "3a",
   m_effect_costs: 1,
+  m_available_start: "1970-01-01",
+  m_available_end: "2027-12-31",
   m_impacts_score: ["S_GW_NLEA", "S_NUT_N"],
   m_applicability: [
     { variable: "M_STAGE_APPLICABILITY", values: ["field"] },
@@ -70,6 +72,25 @@ describe("getCatalogueBln", () => {
     expect(item.m_applicability).toEqual(apiMeasure.m_applicability)
     expect(item.m_effect_size).toEqual(apiMeasure.m_effect_size)
     expect(item.m_external_ids).toEqual({ bbwp: "B121", ecoregeling24: "3a" })
+    expect(item.m_available_start).toBe("1970-01-01")
+    expect(item.m_available_end).toBe("2027-12-31")
+  })
+
+  it("should use null for a missing or invalid availability date", async () => {
+    mockApi([
+      { m_id: "BM1", m_name: "Zonder datums" },
+      { m_id: "BM2", m_name: "Ongeldig", m_available_start: "2026-02-30", m_available_end: 2026 },
+      { m_id: "BM3", m_name: "Met tijd", m_available_end: "1970-01-02T00:00:00Z" },
+      { m_id: "BM4", m_name: "Met rommel", m_available_end: "2026-01-01junk" },
+    ])
+    const items = await getCatalogueBln("test-key")
+
+    expect(items.map((item) => [item.m_available_start, item.m_available_end])).toEqual([
+      [null, null],
+      [null, null],
+      [null, "1970-01-02"],
+      [null, null],
+    ])
   })
 
   it("should use null for missing or invalid optional fields", async () => {
@@ -84,6 +105,8 @@ describe("getCatalogueBln", () => {
     expect(item.m_external_ids).toBeNull()
     expect(item.m_conflicts).toBeNull()
     expect(item.m_stage_applicability).toBeNull()
+    expect(item.m_available_start).toBeNull()
+    expect(item.m_available_end).toBeNull()
   })
 
   it("should skip measures without an ID or name", async () => {

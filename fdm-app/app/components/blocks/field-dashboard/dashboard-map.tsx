@@ -82,6 +82,7 @@ export default function FieldDashboardMap({
         initialViewState={initialViewState}
         showGeocoder={false}
         showFlyToFields={dashboard.farmFieldsGeoJson.features.length > 0}
+        storeViewState={false}
         showFields={showFields}
         onToggleFields={() => setShowFields(!showFields)}
       />

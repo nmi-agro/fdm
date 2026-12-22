@@ -169,6 +169,27 @@ export interface FieldDashboardBlnSummary {
   aggregations: FieldDashboardBlnAggregationSummary[]
 }
 
+export interface FieldDashboardDrainageSummary {
+  /** The latest drainage in the timeframe, or `null` when none is recorded. */
+  current: {
+    typeLabel: string
+    drained: boolean
+    start: string | null
+    end: string | null
+    depth: number | null
+    spacing: number | null
+    /** The newest level setting up to the end of the timeframe (cm-mv), or `null`. */
+    level: number | null
+    /** The date of that setting. */
+    levelSince: string | null
+    lastFlushing: string | null
+  } | null
+  /** Onderbemaling at the end of the timeframe (the newest status up to then): `null` when unknown. */
+  subpolder: boolean | null
+  /** When that status began, if it began during the timeframe; `null` otherwise. */
+  subpolderSince: string | null
+}
+
 export interface FieldDashboardFertilizerApplicationSummary {
   p_app_id: string
   p_name: string
@@ -205,6 +226,7 @@ export interface FieldDashboardData {
     unknownCount: number
     bcs: FieldDashboardBcsSummary | null
   }
+  drainage: FieldDashboardDrainageSummary
   measures: {
     items: FieldDashboardMeasureSummary[]
     activeCount: number

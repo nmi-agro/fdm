@@ -198,7 +198,7 @@ If your schema change introduces a resource users can be granted access to, it i
 - Call `checkPermission(fdm, resource, action, resource_id, principal_id, "fnName")` before touching data: on `fdm` before the transaction, or on `tx` inside it. A mutation that writes more than once runs inside `fdm.transaction(async (tx) => …)`; a single insert, update or delete may run on `fdm` directly. Generate IDs with `createId()`. `grantRole` only for a new top-level resource that a principal gets direct access to (such as a farm); other records inherit access through their parent. The exception is the `recipient` role that sharing grants on one report (`docs/adr/0001-roles-on-shared-reports.md`); don't add other roles on child resources without a new decision record. Wrap the body in `try/catch` and re-throw via `handleError(err, "Exception for fnName", { …context })` — never a raw `throw` that escapes the function.
 - Reads check permission too. A query that filters by `b_id_farm` alone is not access control.
 
-The broader conventions for authoring core functions are the future `fdm-core-api` skill; here, do only what the schema change requires.
+The broader conventions for authoring core functions are in `AGENTS.md` ("`fdm-core` function conventions"); here, do only what the schema change requires.
 
 ## Checking your work
 

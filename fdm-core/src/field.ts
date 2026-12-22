@@ -6,6 +6,7 @@ import type { Timeframe } from "./timeframe"
 import { checkPermission } from "./authorization"
 import { adjustEndDateAtYearStart } from "./date"
 import * as schema from "./db/schema"
+import { removeDrainageDataOfField } from "./drainage"
 import { handleError } from "./error"
 import { createId } from "./id"
 
@@ -272,11 +273,7 @@ export async function getFieldsForFarms(
       return result
     }
 
-    await Promise.all(
-      farmIds.map((b_id_farm) =>
-        checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getFieldsForFarms"),
-      ),
-    )
+    await checkPermission(fdm, "farm", "read", farmIds, principal_id, "getFieldsForFarms")
 
     // The fields come in order of descending area, so each farm keeps that order
     const fields = await selectFieldsOfFarms(fdm, farmIds, timeframe)
@@ -385,10 +382,12 @@ export async function updateField(
   b_end?: schema.fieldDiscardingTypeInsert["b_end"],
   b_bufferstrip?: schema.fieldsTypeInsert["b_bufferstrip"],
 ): Promise<Field> {
-  return await fdm.transaction(async (tx) => {
-    try {
-      await checkPermission(fdm, "field", "write", b_id, principal_id, "updateField")
+  try {
+    // Before the transaction, so it holds no connection while the check runs and the audit of
+    // the check stays when the update rolls back
+    await checkPermission(fdm, "field", "write", b_id, principal_id, "updateField")
 
+    return await fdm.transaction(async (tx) => {
       const updated = new Date()
 
       const setFields: Partial<schema.fieldsTypeInsert> = {}
@@ -463,18 +462,18 @@ export async function updateField(
       }
 
       return field
-    } catch (err) {
-      throw handleError(err, "Exception for updateField", {
-        b_id,
-        b_name,
-        b_id_source,
-        // b_geometry,
-        b_start,
-        b_acquiring_method,
-        b_end,
-      })
-    }
-  })
+    })
+  } catch (err) {
+    throw handleError(err, "Exception for updateField", {
+      b_id,
+      b_name,
+      b_id_source,
+      // b_geometry,
+      b_start,
+      b_acquiring_method,
+      b_end,
+    })
+  }
 }
 
 /**
@@ -625,6 +624,9 @@ export async function removeField(
         )
         await tx.delete(schema.measures).where(inArray(schema.measures.b_id_measure, measureIds))
       }
+
+      // Delete the drainages and onderbemaling statuses of this field
+      await removeDrainageDataOfField(tx, b_id)
 
       await tx.delete(schema.fieldDiscarding).where(eq(schema.fieldDiscarding.b_id, b_id))
       await tx.delete(schema.fieldAcquiring).where(eq(schema.fieldAcquiring.b_id, b_id))

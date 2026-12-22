@@ -20,7 +20,7 @@ import {
 } from "react-router"
 import { dataWithError, dataWithSuccess, dataWithWarning } from "remix-toast"
 import isEmail from "validator/lib/isEmail"
-import type { HelpHandle } from "~/lib/manual/help-targets"
+import type { FarmSettingsHandle } from "~/components/blocks/farm-settings/page"
 import {
   AccessInfoCard,
   type AccessVerificationProvider,
@@ -40,7 +40,15 @@ import { AccessFormSchema } from "~/lib/schemas/access.schema"
 
 // Meta
 
-export const handle: HelpHandle = { help: "toegang" }
+export const handle: FarmSettingsHandle = {
+  help: "toegang",
+  settingsPage: {
+    title: "Toegang",
+    description: "Wie dit bedrijf kan bekijken of wijzigen, en met welke rol.",
+    // What each role may do, beside the list of who has access
+    aside: AccessInfoCard,
+  },
+}
 
 export const meta: MetaFunction = () => {
   return [
@@ -113,29 +121,27 @@ export default function FarmSettingsAccessBlock() {
   } = useLoaderData<typeof loader>()
 
   return (
-    <div className="grid gap-4 md:grid-cols-3">
-      <div className="space-y-3 md:col-span-2">
-        <AccessManagementCard
-          principals={principals}
-          hasSharePermission={hasSharePermission}
-          verificationProviders={verificationProviders}
-          farmName={farmName}
-        />
-        {/* Shared reports give no access, so they follow the list of who has access and are
+    // The roles are explained in the side column of the settings (`handle.settingsPage.aside`)
+    <div className="space-y-3">
+      <AccessManagementCard
+        principals={principals}
+        hasSharePermission={hasSharePermission}
+        verificationProviders={verificationProviders}
+        farmName={farmName}
+      />
+      {/* Shared reports give no access, so they follow the list of who has access and are
             managed on "Rapporten" */}
-        {sharingSummary && (
-          <p className="text-muted-foreground px-1 text-sm">
-            <span>{`Daarnaast heeft u ${sharingSummary}. `}</span>
-            <NavLink
-              to={`/farm/${b_id_farm}/reports`}
-              className="text-foreground font-medium underline underline-offset-4"
-            >
-              Bekijk bij Rapporten
-            </NavLink>
-          </p>
-        )}
-      </div>
-      <AccessInfoCard />
+      {sharingSummary && (
+        <p className="text-muted-foreground px-1 text-sm">
+          <span>{`Daarnaast heeft u ${sharingSummary}. `}</span>
+          <NavLink
+            to={`/farm/${b_id_farm}/reports`}
+            className="text-foreground font-medium underline underline-offset-4"
+          >
+            Bekijk bij Rapporten
+          </NavLink>
+        </p>
+      )}
     </div>
   )
 }

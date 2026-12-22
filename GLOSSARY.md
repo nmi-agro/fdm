@@ -57,6 +57,16 @@ The overview of which crops a farm grows on which fields.
 **Catalogue**:
 A standard reference list of crops, fertilizers or measures with their properties, that farms choose from.
 
+**Drainage** (_Drainage_):
+The system of drains of a field, or the recorded fact that it has none. A field has one drainage at any date.
+
+**Controlled drainage** (_Peilgestuurde drainage_):
+Drainage whose outlet level can be set in a control well; each level setting (_Peil_) holds until the next one.
+
+**Subpolder** (_Onderbemaling_):
+An area where a pump keeps the water level below that of its surroundings; recorded per field as statuses over time.
+_Avoid_: polder (for the status of one field)
+
 ### Harvests
 
 **Harvest** (_Oogst_):

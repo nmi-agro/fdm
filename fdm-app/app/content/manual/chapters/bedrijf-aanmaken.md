@@ -3,7 +3,7 @@ title: Een bedrijf aanmaken
 description: Zet stap voor stap een bedrijf op, haal je percelen op via RVO en eHerkenning, een shapefile of de kaart, en upload je bodemanalyses.
 section: Aan de slag
 order: 3
-updated: 2026-12-17
+updated: 2026-12-18
 inApp:
   - Mijn bedrijven
   - Nieuw bedrijf
@@ -19,6 +19,8 @@ watch:
   - fdm-app/app/components/blocks/fields-new/**
   - fdm-app/app/components/blocks/mijnpercelen/**
   - fdm-app/app/components/blocks/portal-import/**
+  - fdm-app/app/components/blocks/farm-settings/**
+  - fdm-app/app/components/blocks/farm-dashboard/add-fields-menu.tsx
   - fdm-core/src/field.ts
 keywords:
   - bedrijf aanmaken
@@ -92,6 +94,8 @@ Met deze manier haal je je percelen op zoals ze bij RVO geregistreerd staan, met
 4. Je komt terug in {{appName}} met een overzicht van je percelen. Controleer het (zie [de vergelijking controleren](#vergelijking)) en klik op **Opslaan en verder**.
 
 Heeft het bedrijf nog geen KvK-nummer, dan zie je eerst **KvK-nummer toevoegen**. Ververs de pagina niet tijdens de import: dan wordt de verbinding verbroken en moet je opnieuw inloggen. Zie je deze manier niet, dan is de koppeling met RVO in deze omgeving niet beschikbaar; gebruik dan de shapefile.
+
+Voert RVO onderhoud uit, dan zie je dat bovenaan de kaart, met de tijden van het onderhoud. Tijdens het onderhoud kun je niet verbinden met RVO; probeer het daarna opnieuw. Gepland onderhoud zie je daar al van tevoren.
 
 ### RVO-shapefile uploaden {#shapefile}
 
@@ -168,12 +172,15 @@ Wil je een adviseur of collega laten meekijken? Nodig ze hier alvast uit (zie [S
 
 ## Later percelen toevoegen {#percelen-toevoegen}
 
-Komt er een perceel bij, of heb je je registratie bij RVO aangepast? Op het bedrijfsdashboard vind je onder **Acties**:
+Komt er een perceel bij, of heb je je registratie bij RVO aangepast? Klik boven de lijst met percelen op **Percelen toevoegen** en kies:
 
+- **Kiezen op de kaart**: percelen aanklikken op de kaart.
 - **Ophalen bij RVO**: percelen opnieuw ophalen met eHerkenning.
 - **RVO Shapefile uploaden**: een nieuwe shapefile uploaden.
-- **Nieuwe percelen**: percelen aanklikken op de kaart.
-- **Upload bodemanalyses**: labrapporten voor meerdere percelen tegelijk uploaden.
+
+Op het bedrijfsdashboard staan dezelfde keuzes als knoppen onder **Gegevens**: **Percelen kiezen op de kaart**, **Percelen ophalen bij RVO** en **Shapefile uploaden**.
+
+Labrapporten voor meerdere percelen tegelijk upload je op het dashboard met de knop **Bodemanalyses uploaden** onder **Gegevens** (zie [Bodem](/manual/bodem)).
 
 Bij RVO en de shapefile vergelijkt {{appName}} wat er al in de app staat met wat RVO heeft, met dezelfde [statussen](#vergelijking). Klik daarna op **Wijzigingen toepassen** en bevestig met **Bevestigen**. Verwijder je percelen, dan heet die knop **Bevestigen en verwijderen**.
 
@@ -181,15 +188,17 @@ Bij RVO en de shapefile vergelijkt {{appName}} wat er al in de app staat met wat
 
 ## Bedrijfsinstellingen {#bedrijfsinstellingen}
 
-Via **Instellingen** op de bedrijfspagina pas je de bedrijfsgegevens aan. Eigenaren en adviseurs kunnen hier wijzigen; onderzoekers kunnen alleen kijken.
+Met **Instellingen** rechtsboven op het bedrijfsdashboard pas je de bedrijfsgegevens aan. Klik je op het dashboard op een kenmerk, zoals de beweiding, dan kom je direct bij die instelling. Eigenaren en adviseurs kunnen hier wijzigen; onderzoekers kunnen alleen kijken.
 
-| Tabblad             | Wat stel je in?                                                                                                                                           |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Gegevens**        | Bedrijfsnaam, KvK-nummer, adres en postcode.                                                                                                              |
-| **Derogatie**       | Vanaf 2026 bestaat derogatie niet meer. Voor 2020 tot en met 2025 zet je hem per jaar aan of uit; dat telt mee in de gebruiksruimte van die jaren.        |
-| **Bio-certificaat** | Start- en einddatum, TRACES- en SKAL-nummer van je biologische certificaat.                                                                               |
-| **Beweiding**       | Per jaar of je weidt of van plan bent te weiden. Dit telt mee in de berekeningen.                                                                         |
-| **Toegang**         | Wie mag er meekijken of meewerken (zie [Samenwerken](/manual/samenwerken)).                                                                               |
-| **Verwijderen**     | Het hele bedrijf verwijderen, inclusief alle percelen, gewassen, bemestingen, bodemanalyses en oogsten. Alleen de eigenaar kan dit, en het is definitief. |
+Je begint op een overzicht. Daar zie je per onderdeel wat er nu is ingesteld, zoals het KvK-nummer, of het bedrijf biologisch is, of je dit jaar weidt en wie er toegang heeft. Klik op een regel om het te wijzigen. Links staat een menu met alle instellingen (op een telefoon boven de pagina); met **Overzicht** ga je terug naar het overzicht.
 
-![De instellingen van een bedrijf, op het tabblad met de bedrijfsgegevens](screenshot:bedrijfsinstellingen)
+| Onderdeel               | Wat stel je in?                                                                                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Gegevens**            | Bedrijfsnaam, KvK-nummer, adres en postcode.                                                                                                                                         |
+| **Bio-certificaat**     | Start- en einddatum, TRACES- en SKAL-nummer van je biologische certificaat.                                                                                                          |
+| **Beweiding**           | Per jaar **Ja** of **Nee**: of je weidt of van plan bent te weiden. Dit telt mee voor de stikstofgebruiksruimte. Een jaar dat je nog niet hebt ingevuld, staat op **Niet ingevuld**. |
+| **Toegang**             | Wie mag er meekijken of meewerken (zie [Samenwerken](/manual/samenwerken)).                                                                                                          |
+| **Derogatie**           | Vanaf 2026 bestaat derogatie niet meer. Voor eerdere jaren kies je per jaar **Ja** of **Nee**; dat telt mee in de gebruiksruimte van die jaren.                                      |
+| **Bedrijf verwijderen** | Het hele bedrijf verwijderen, inclusief alle percelen, gewassen, bemestingen, bodemanalyses en oogsten. Alleen de eigenaar kan dit, en het is definitief.                            |
+
+![Het overzicht van de instellingen van een bedrijf](screenshot:bedrijfsinstellingen)

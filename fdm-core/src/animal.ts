@@ -32,6 +32,7 @@ import {
   getAnimalSexForCategory,
   getHerdCategory,
 } from "./animal-category"
+import { assertCoatColorMatchesSpecies } from "./animal-coat-color"
 import { checkPermission } from "./authorization"
 import { getEnabledAnimalCategoryCatalogues } from "./catalogues"
 import * as schema from "./db/schema"
@@ -131,7 +132,8 @@ function notDepartedBy(date: Date): SQL {
  * as `NL` followed by its digits; a foreign one is stored as entered. Without an explicit
  * `l_id_worknumber`, the work number is taken from a Dutch life number, or otherwise assigned
  * automatically from 10001 upwards. Work number and life number must not be in use by another
- * animal that is still on the farm.
+ * animal that is still on the farm. The life number of the mother (`l_id_eartag_mother`) is
+ * checked and normalized the same way, but may be in use: the mother is often on the farm too.
  *
  * An animal of unknown sex added to a herd whose category allows one sex only gets that sex.
  *
@@ -155,6 +157,7 @@ export async function addAnimal(
     l_coatcolor?: schema.animalsTypeInsert["l_coatcolor"]
     l_birth_date?: schema.animalsTypeInsert["l_birth_date"]
     l_sex?: schema.animalsTypeInsert["l_sex"]
+    l_id_eartag_mother?: schema.animalsTypeInsert["l_id_eartag_mother"]
     l_arriving_method?: schema.animalArrivingTypeInsert["l_arriving_method"]
     l_arriving_date?: schema.animalArrivingTypeInsert["l_arriving_date"]
     l_leaving_date?: schema.animalLeavingTypeInsert["l_leaving_date"]
@@ -210,6 +213,9 @@ export async function addAnimal(
       const category = await getHerdCategory(tx, l_id_herd)
       const l_specie = properties?.l_specie ?? category.l_specie
       assertAnimalMatchesCategory(category, l_specie, properties?.l_sex ?? null)
+      if (properties?.l_coatcolor) {
+        assertCoatColorMatchesSpecies(properties.l_coatcolor, l_specie)
+      }
       // An animal of unknown sex in a category for one sex has that sex
       const l_sex = getAnimalSexForCategory(category, properties?.l_sex ?? null)
 
@@ -243,6 +249,9 @@ export async function addAnimal(
         l_coatcolor: properties?.l_coatcolor ?? null,
         l_birth_date: birthdate,
         l_sex,
+        l_id_eartag_mother: properties?.l_id_eartag_mother
+          ? normalizeEartag(properties.l_id_eartag_mother, l_specie).l_id_eartag
+          : null,
       })
 
       await tx.insert(schema.animalArriving).values({
@@ -303,6 +312,7 @@ export async function getAnimal(
         l_coatcolor: schema.animals.l_coatcolor,
         l_birth_date: schema.animals.l_birth_date,
         l_sex: schema.animals.l_sex,
+        l_id_eartag_mother: schema.animals.l_id_eartag_mother,
         b_id_farm: schema.animalArriving.b_id_farm,
         l_arriving_method: schema.animalArriving.l_arriving_method,
         l_arriving_date: schema.animalArriving.l_arriving_date,
@@ -377,6 +387,7 @@ export async function getAnimalsForHerd(
         l_coatcolor: schema.animals.l_coatcolor,
         l_birth_date: schema.animals.l_birth_date,
         l_sex: schema.animals.l_sex,
+        l_id_eartag_mother: schema.animals.l_id_eartag_mother,
         b_id_farm: schema.animalArriving.b_id_farm,
         l_arriving_method: schema.animalArriving.l_arriving_method,
         l_arriving_date: schema.animalArriving.l_arriving_date,
@@ -448,6 +459,7 @@ export async function getAnimalsForFarm(
         l_coatcolor: schema.animals.l_coatcolor,
         l_birth_date: schema.animals.l_birth_date,
         l_sex: schema.animals.l_sex,
+        l_id_eartag_mother: schema.animals.l_id_eartag_mother,
         b_id_farm: schema.animalArriving.b_id_farm,
         l_arriving_method: schema.animalArriving.l_arriving_method,
         l_arriving_date: schema.animalArriving.l_arriving_date,
@@ -498,6 +510,109 @@ export async function getAnimalsForFarm(
     return rows as Animal[]
   } catch (err) {
     throw handleError(err, "Exception for getAnimalsForFarm", { b_id_farm, atDate })
+  }
+}
+
+/**
+ * Retrieves the animals that were on a farm at some moment during a period, including those that
+ * left during it. Unlike {@link getAnimalsForFarm}, which returns the animals present on one date.
+ *
+ * An animal is on the farm from its arrival up to its departure: it counts when it arrived on or
+ * before the end of the period and did not leave on or before its start. Its herd (`l_id_herd` and
+ * the category fields) is the last herd it was in during the period; `null` when it was in no herd
+ * then.
+ *
+ * @param fdm - The FDM instance.
+ * @param principal_id - Principal requesting the animals.
+ * @param b_id_farm - Farm ID.
+ * @param timeframe - The period, with its start and end.
+ * @returns The animals, newest record first.
+ */
+export async function getAnimalsForFarmInPeriod(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farm: schema.farmsTypeSelect["b_id_farm"],
+  timeframe: { start: Date; end: Date },
+): Promise<Animal[]> {
+  try {
+    await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getAnimalsForFarmInPeriod")
+
+    const rows = await fdm
+      .select({
+        l_id_animal: schema.animals.l_id_animal,
+        l_id_eartag: schema.animals.l_id_eartag,
+        l_id_worknumber: schema.animals.l_id_worknumber,
+        l_specie: schema.animals.l_specie,
+        l_breed: schema.animals.l_breed,
+        l_coatcolor: schema.animals.l_coatcolor,
+        l_birth_date: schema.animals.l_birth_date,
+        l_sex: schema.animals.l_sex,
+        l_id_eartag_mother: schema.animals.l_id_eartag_mother,
+        b_id_farm: schema.animalArriving.b_id_farm,
+        l_arriving_method: schema.animalArriving.l_arriving_method,
+        l_arriving_date: schema.animalArriving.l_arriving_date,
+        l_leaving_date: schema.animalLeaving.l_leaving_date,
+        l_leaving_method: schema.animalLeaving.l_leaving_method,
+        l_id_herd: schema.animalAssigning.l_id_herd,
+        l_id_category: schema.herds.l_id_category,
+        l_category: schema.animalCategoriesCatalogue.l_category,
+        l_sex_options: schema.animalCategoriesCatalogue.l_sex_options,
+        created: schema.animals.created,
+        updated: schema.animals.updated,
+      })
+      .from(schema.animals)
+      .innerJoin(
+        schema.animalArriving,
+        and(
+          eq(schema.animals.l_id_animal, schema.animalArriving.l_id_animal),
+          eq(schema.animalArriving.b_id_farm, b_id_farm),
+        ),
+      )
+      .leftJoin(
+        schema.animalLeaving,
+        eq(schema.animals.l_id_animal, schema.animalLeaving.l_id_animal),
+      )
+      // Every assignment that overlaps the period; the last one is kept below
+      .leftJoin(
+        schema.animalAssigning,
+        and(
+          eq(schema.animals.l_id_animal, schema.animalAssigning.l_id_animal),
+          lte(schema.animalAssigning.l_assigning_start, timeframe.end),
+          or(
+            isNull(schema.animalAssigning.l_assigning_end),
+            gt(schema.animalAssigning.l_assigning_end, timeframe.start),
+          ),
+        ),
+      )
+      .leftJoin(schema.herds, eq(schema.animalAssigning.l_id_herd, schema.herds.l_id_herd))
+      .leftJoin(
+        schema.animalCategoriesCatalogue,
+        eq(schema.herds.l_id_category, schema.animalCategoriesCatalogue.l_id_category),
+      )
+      .where(
+        and(
+          or(
+            isNull(schema.animalArriving.l_arriving_date),
+            lte(schema.animalArriving.l_arriving_date, timeframe.end),
+          ),
+          notDepartedBy(timeframe.start),
+        ),
+      )
+      .orderBy(
+        desc(schema.animals.created),
+        asc(schema.animals.l_id_animal),
+        desc(schema.animalAssigning.l_assigning_start),
+      )
+
+    // One row per animal: the first row of each animal has its last assignment in the period
+    const seen = new Set<string>()
+    return rows.filter((row) => {
+      if (seen.has(row.l_id_animal)) return false
+      seen.add(row.l_id_animal)
+      return true
+    }) as Animal[]
+  } catch (err) {
+    throw handleError(err, "Exception for getAnimalsForFarmInPeriod", { b_id_farm, timeframe })
   }
 }
 
@@ -580,59 +695,116 @@ export async function getAnimalAssignmentsForFarm(
       "getAnimalAssignmentsForFarm",
     )
 
-    const rows = await fdm
-      .select({
-        l_id_animal: schema.animalAssigning.l_id_animal,
-        l_id_herd: schema.animalAssigning.l_id_herd,
-        l_id_category: schema.herds.l_id_category,
-        l_birth_date: schema.animals.l_birth_date,
-        l_assigning_start: schema.animalAssigning.l_assigning_start,
-        l_assigning_end: schema.animalAssigning.l_assigning_end,
-        l_leaving_date: schema.animalLeaving.l_leaving_date,
-      })
-      .from(schema.animalAssigning)
-      .innerJoin(schema.herds, eq(schema.animalAssigning.l_id_herd, schema.herds.l_id_herd))
-      .innerJoin(
-        schema.herdStarting,
-        and(
-          eq(schema.herds.l_id_herd, schema.herdStarting.l_id_herd),
-          eq(schema.herdStarting.b_id_farm, b_id_farm),
-        ),
-      )
-      .innerJoin(schema.animals, eq(schema.animalAssigning.l_id_animal, schema.animals.l_id_animal))
-      .leftJoin(
-        schema.animalLeaving,
-        eq(schema.animalAssigning.l_id_animal, schema.animalLeaving.l_id_animal),
-      )
-      .where(
-        and(
-          lte(schema.animalAssigning.l_assigning_start, timeframe.end),
-          or(
-            isNull(schema.animalAssigning.l_assigning_end),
-            gt(schema.animalAssigning.l_assigning_end, timeframe.start),
-          ),
-          notDepartedBy(timeframe.start),
-        ),
-      )
-      .orderBy(
-        asc(schema.animalAssigning.l_id_animal),
-        asc(schema.animalAssigning.l_assigning_start),
-      )
-
-    return rows.flatMap(({ l_leaving_date, ...row }) => {
-      const l_assigning_end =
-        l_leaving_date && (!row.l_assigning_end || l_leaving_date < row.l_assigning_end)
-          ? l_leaving_date
-          : row.l_assigning_end
-      // An assignment that starts after the animal left has no days on the farm
-      if (l_assigning_end && l_assigning_end <= row.l_assigning_start) {
-        return []
-      }
-      return [{ ...row, l_assigning_end }]
-    })
+    const result = await selectAnimalAssignmentsOfFarms(fdm, [b_id_farm], timeframe)
+    return result.get(b_id_farm) ?? []
   } catch (err) {
     throw handleError(err, "Exception for getAnimalAssignmentsForFarm", { b_id_farm, timeframe })
   }
+}
+
+/**
+ * Retrieves the periods in which animals were in the herds of several farms within a timeframe.
+ *
+ * This is the multi-farm form of {@link getAnimalAssignmentsForFarm}: it checks read access to all
+ * farms at once and then reads the assignments of all farms in a single query. The assignments of
+ * each farm are the same as `getAnimalAssignmentsForFarm` returns for that farm.
+ *
+ * @param fdm - The FDM instance.
+ * @param principal_id - Principal requesting the assignments. Needs read access to every farm.
+ * @param b_id_farms - Farm IDs.
+ * @param timeframe - The period, with its start and end.
+ * @returns A Map keyed by farm ID (`b_id_farm`), with the assignments of the farm ordered by animal
+ *   and start. Every requested farm is in the map.
+ * @throws {Error} If the principal lacks read access to any of the farms, or if the query fails.
+ */
+export async function getAnimalAssignmentsForFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe: { start: Date; end: Date },
+): Promise<Map<string, AnimalAssignmentOfFarm[]>> {
+  try {
+    const farmIds = [...new Set(b_id_farms)]
+    if (farmIds.length === 0) return new Map()
+
+    await checkPermission(
+      fdm,
+      "farm",
+      "read",
+      farmIds,
+      principal_id,
+      "getAnimalAssignmentsForFarms",
+    )
+
+    return await selectAnimalAssignmentsOfFarms(fdm, farmIds, timeframe)
+  } catch (err) {
+    throw handleError(err, "Exception for getAnimalAssignmentsForFarms", { b_id_farms, timeframe })
+  }
+}
+
+/**
+ * Reads the herd assignments of the animals of the given farms that overlap a timeframe, without a
+ * permission check. Callers check read access to each farm first.
+ *
+ * @returns The assignments per farm, ordered by animal and start.
+ */
+async function selectAnimalAssignmentsOfFarms(
+  fdm: FdmType,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe: { start: Date; end: Date },
+): Promise<Map<string, AnimalAssignmentOfFarm[]>> {
+  const rows = await fdm
+    .select({
+      b_id_farm: schema.herdStarting.b_id_farm,
+      l_id_animal: schema.animalAssigning.l_id_animal,
+      l_id_herd: schema.animalAssigning.l_id_herd,
+      l_id_category: schema.herds.l_id_category,
+      l_birth_date: schema.animals.l_birth_date,
+      l_assigning_start: schema.animalAssigning.l_assigning_start,
+      l_assigning_end: schema.animalAssigning.l_assigning_end,
+      l_leaving_date: schema.animalLeaving.l_leaving_date,
+    })
+    .from(schema.animalAssigning)
+    .innerJoin(schema.herds, eq(schema.animalAssigning.l_id_herd, schema.herds.l_id_herd))
+    .innerJoin(
+      schema.herdStarting,
+      and(
+        eq(schema.herds.l_id_herd, schema.herdStarting.l_id_herd),
+        inArray(schema.herdStarting.b_id_farm, b_id_farms),
+      ),
+    )
+    .innerJoin(schema.animals, eq(schema.animalAssigning.l_id_animal, schema.animals.l_id_animal))
+    .leftJoin(
+      schema.animalLeaving,
+      eq(schema.animalAssigning.l_id_animal, schema.animalLeaving.l_id_animal),
+    )
+    .where(
+      and(
+        lte(schema.animalAssigning.l_assigning_start, timeframe.end),
+        or(
+          isNull(schema.animalAssigning.l_assigning_end),
+          gt(schema.animalAssigning.l_assigning_end, timeframe.start),
+        ),
+        notDepartedBy(timeframe.start),
+      ),
+    )
+    .orderBy(asc(schema.animalAssigning.l_id_animal), asc(schema.animalAssigning.l_assigning_start))
+
+  const result = new Map<string, AnimalAssignmentOfFarm[]>(
+    b_id_farms.map((b_id_farm) => [b_id_farm, []]),
+  )
+  for (const { b_id_farm, l_leaving_date, ...row } of rows) {
+    const l_assigning_end =
+      l_leaving_date && (!row.l_assigning_end || l_leaving_date < row.l_assigning_end)
+        ? l_leaving_date
+        : row.l_assigning_end
+    // An assignment that starts after the animal left has no days on the farm
+    if (l_assigning_end && l_assigning_end <= row.l_assigning_start) {
+      continue
+    }
+    result.get(b_id_farm)?.push({ ...row, l_assigning_end })
+  }
+  return result
 }
 
 /**
@@ -641,8 +813,14 @@ export async function getAnimalAssignmentsForFarm(
  * `animal_leaving`) and closes its currently active herd assignment (if any)
  * with `l_assigning_end` set to `l_leaving_date`.
  *
- * A life number (`l_id_eartag`) is checked and normalized as in {@link addAnimal}; an empty string
- * or `null` removes it. The work number is not derived here: pass `l_id_worknumber` to change it.
+ * A changed `l_arriving_date` moves the start of the animal's first herd assignment along, so the
+ * herd must run on the new date. An animal born on the farm (`l_arriving_method` `born`) arrives on
+ * its birth date, as in {@link addAnimal}: a corrected birth date moves its arrival, and an arrival
+ * date that differs from its birth date is refused.
+ *
+ * A life number (`l_id_eartag`, and the mother's `l_id_eartag_mother`) is checked and normalized
+ * as in {@link addAnimal}; an empty string or `null` removes it. The work number is not derived
+ * here: pass `l_id_worknumber` to change it.
  * While the animal is on the farm, its work number and life number must not be in use by another
  * animal that is still on the farm.
  *
@@ -663,6 +841,9 @@ export async function updateAnimal(
     l_coatcolor?: schema.animalsTypeInsert["l_coatcolor"]
     l_birth_date?: schema.animalsTypeInsert["l_birth_date"]
     l_sex?: schema.animalsTypeInsert["l_sex"]
+    l_id_eartag_mother?: schema.animalsTypeInsert["l_id_eartag_mother"]
+    l_arriving_date?: schema.animalArrivingTypeInsert["l_arriving_date"]
+    l_arriving_method?: schema.animalArrivingTypeInsert["l_arriving_method"]
     l_leaving_date?: schema.animalLeavingTypeInsert["l_leaving_date"]
     l_leaving_method?: schema.animalLeavingTypeInsert["l_leaving_method"]
   },
@@ -680,6 +861,7 @@ export async function updateAnimal(
       l_coatcolor: properties.l_coatcolor,
       l_birth_date: properties.l_birth_date,
       l_sex: properties.l_sex,
+      l_id_eartag_mother: properties.l_id_eartag_mother,
     }
     const updated = new Date()
     // The departure before this change, to find the assignment it closed
@@ -689,10 +871,35 @@ export async function updateAnimal(
       // Serialize with every other livestock change on this farm before reading anything
       await lockFarmOf(tx, { l_id_animal })
 
-      // An animal born on the farm arrives on its birth date, so a corrected birth date moves the
-      // arrival and the start of the first herd assignment along
-      if (properties.l_birth_date) {
-        await moveArrivalOfBornAnimal(tx, l_id_animal, new Date(properties.l_birth_date))
+      // The coat colour belongs to the species the animal has after this change, also when only
+      // the species changes
+      if (properties.l_coatcolor || properties.l_specie) {
+        const [current] = await tx
+          .select({
+            l_specie: schema.animals.l_specie,
+            l_coatcolor: schema.animals.l_coatcolor,
+          })
+          .from(schema.animals)
+          .where(eq(schema.animals.l_id_animal, l_id_animal))
+          .limit(1)
+        if (!current) throw new Error("Animal does not exist")
+        const l_coatcolor =
+          properties.l_coatcolor !== undefined ? properties.l_coatcolor : current.l_coatcolor
+        if (l_coatcolor) {
+          assertCoatColorMatchesSpecies(l_coatcolor, properties.l_specie ?? current.l_specie)
+        }
+      }
+
+      // A changed arrival moves the start of the first herd assignment along; an animal born on
+      // the farm arrives on its birth date, so a corrected birth date moves its arrival too
+      if (
+        properties.l_birth_date ||
+        properties.l_arriving_date ||
+        properties.l_arriving_method !== undefined
+      ) {
+        // The departure of this same call counts, so the grouping of the dates does not matter
+        const birthDate = await updateArrival(tx, l_id_animal, properties, l_leaving_date)
+        if (birthDate) animalProperties.l_birth_date = birthDate
       }
 
       if (properties.l_specie !== undefined || properties.l_sex !== undefined) {
@@ -723,6 +930,24 @@ export async function updateAnimal(
           const category = await getHerdCategory(tx, assign.l_id_herd)
           assertAnimalMatchesCategory(category, targetSpecie, targetSex)
         }
+      }
+
+      if (properties.l_id_eartag_mother) {
+        const [animal] = await tx
+          .select({ l_specie: schema.animals.l_specie })
+          .from(schema.animals)
+          .where(eq(schema.animals.l_id_animal, l_id_animal))
+          .limit(1)
+        if (!animal) {
+          throw new Error("Animal does not exist")
+        }
+        animalProperties.l_id_eartag_mother = normalizeEartag(
+          properties.l_id_eartag_mother,
+          properties.l_specie ?? animal.l_specie,
+        ).l_id_eartag
+      } else if (properties.l_id_eartag_mother !== undefined) {
+        // An empty life number clears it
+        animalProperties.l_id_eartag_mother = null
       }
 
       const identifiersChange =
@@ -903,40 +1128,104 @@ function assertNotBefore(date: Date | string, reference: Date, message: string):
 }
 
 /**
- * Moves the arrival of an animal born on the farm to a corrected birth date, together with the
- * start of its first herd assignment, so birth and arrival stay equal. Does nothing for an animal
- * that was not born on the farm, or when the dates are already equal. Runs under the farm lock.
+ * Works out the arrival that an update of an animal leads to, and moves the arrival there.
+ *
+ * An animal born on the farm arrives on its birth date: a corrected birth date moves the arrival,
+ * an arrival date that differs from the birth date is refused, and an animal of unknown birth date
+ * gets its arrival date as birth date. Any other animal arrives on its own arrival date.
+ *
+ * @param newLeavingDate - The departure set by the same update, or `undefined` when it keeps its
+ *   departure.
+ * @returns The birth date to store when it follows from the arrival, otherwise `undefined`.
+ */
+async function updateArrival(
+  tx: FdmType,
+  l_id_animal: schema.animalsTypeSelect["l_id_animal"],
+  properties: {
+    l_birth_date?: schema.animalsTypeInsert["l_birth_date"]
+    l_arriving_date?: schema.animalArrivingTypeInsert["l_arriving_date"]
+    l_arriving_method?: schema.animalArrivingTypeInsert["l_arriving_method"]
+  },
+  newLeavingDate: Date | null | undefined,
+): Promise<Date | undefined> {
+  const [current] = await tx
+    .select({
+      l_birth_date: schema.animals.l_birth_date,
+      l_arriving_date: schema.animalArriving.l_arriving_date,
+      l_arriving_method: schema.animalArriving.l_arriving_method,
+    })
+    .from(schema.animals)
+    .innerJoin(
+      schema.animalArriving,
+      eq(schema.animals.l_id_animal, schema.animalArriving.l_id_animal),
+    )
+    .where(eq(schema.animals.l_id_animal, l_id_animal))
+    .limit(1)
+  if (!current) {
+    throw new Error("Animal does not exist")
+  }
+
+  const method = properties.l_arriving_method ?? current.l_arriving_method
+  const birthDate =
+    properties.l_birth_date !== undefined
+      ? properties.l_birth_date && new Date(properties.l_birth_date)
+      : current.l_birth_date
+  const requestedArrival = properties.l_arriving_date
+    ? new Date(properties.l_arriving_date)
+    : undefined
+
+  let arrivalDate = requestedArrival ?? current.l_arriving_date
+  let birthDateToStore: Date | undefined
+  if (method === "born") {
+    if (birthDate) {
+      if (requestedArrival && requestedArrival.getTime() !== birthDate.getTime()) {
+        throw new Error(
+          "l_birth_date and l_arriving_date must be equal when l_arriving_method is 'born'",
+        )
+      }
+      arrivalDate = birthDate
+    } else if (arrivalDate) {
+      birthDateToStore = arrivalDate
+    }
+  }
+
+  if (arrivalDate && arrivalDate.getTime() !== current.l_arriving_date?.getTime()) {
+    await moveArrival(tx, l_id_animal, arrivalDate, newLeavingDate)
+  }
+  if (method !== current.l_arriving_method) {
+    await tx
+      .update(schema.animalArriving)
+      .set({ l_arriving_method: method, updated: new Date() })
+      .where(eq(schema.animalArriving.l_id_animal, l_id_animal))
+  }
+  return birthDateToStore
+}
+
+/**
+ * Moves the arrival of an animal, together with the start of its first herd assignment, so the
+ * animal joins its first herd on the day it arrives. Runs under the farm lock.
+ *
+ * A departure set by the same update counts instead of the stored one, also for the end of an
+ * assignment that ends at the stored departure, as the departure moves that end along.
  *
  * @throws When the new date is after the departure, after the end of the first assignment or the
  *   start of a later one, or on a day the herd of the first assignment does not run.
  */
-async function moveArrivalOfBornAnimal(
+async function moveArrival(
   tx: FdmType,
   l_id_animal: schema.animalsTypeSelect["l_id_animal"],
-  birthDate: Date,
+  arrivalDate: Date,
+  newLeavingDate: Date | null | undefined,
 ): Promise<void> {
-  const [arrival] = await tx
-    .select({
-      l_arriving_date: schema.animalArriving.l_arriving_date,
-      l_arriving_method: schema.animalArriving.l_arriving_method,
-      l_leaving_date: schema.animalLeaving.l_leaving_date,
-    })
-    .from(schema.animalArriving)
-    .leftJoin(
-      schema.animalLeaving,
-      eq(schema.animalArriving.l_id_animal, schema.animalLeaving.l_id_animal),
-    )
-    .where(eq(schema.animalArriving.l_id_animal, l_id_animal))
+  const [leaving] = await tx
+    .select({ l_leaving_date: schema.animalLeaving.l_leaving_date })
+    .from(schema.animalLeaving)
+    .where(eq(schema.animalLeaving.l_id_animal, l_id_animal))
     .limit(1)
-  if (!arrival || arrival.l_arriving_method !== "born") return
-  if (arrival.l_arriving_date?.getTime() === birthDate.getTime()) return
-
-  if (arrival.l_leaving_date) {
-    assertNotBefore(
-      arrival.l_leaving_date,
-      birthDate,
-      "Birth date of an animal born on the farm cannot be after its departure",
-    )
+  const storedLeavingDate = leaving?.l_leaving_date ?? null
+  const leavingDate = newLeavingDate !== undefined ? newLeavingDate : storedLeavingDate
+  if (leavingDate) {
+    assertNotBefore(leavingDate, arrivalDate, "Arrival cannot be after the departure")
   }
 
   const assignments = await tx
@@ -950,21 +1239,27 @@ async function moveArrivalOfBornAnimal(
     .orderBy(asc(schema.animalAssigning.l_assigning_start), asc(schema.animalAssigning.created))
   const [first, ...later] = assignments
   if (first) {
-    if (first.l_assigning_end) {
+    const endsAtDeparture =
+      newLeavingDate !== undefined &&
+      first.l_assigning_end !== null &&
+      storedLeavingDate !== null &&
+      first.l_assigning_end.getTime() === new Date(storedLeavingDate).getTime()
+    const firstEnd = endsAtDeparture ? newLeavingDate : first.l_assigning_end
+    if (firstEnd) {
       assertNotBefore(
-        first.l_assigning_end,
-        birthDate,
-        "Birth date of an animal born on the farm cannot be after the end of its first herd assignment",
+        firstEnd,
+        arrivalDate,
+        "Arrival cannot be after the end of the animal's first herd assignment",
       )
     }
-    if (later.some((a) => a.l_assigning_start < birthDate)) {
-      throw new Error("l_birth_date cannot come after a later move of the animal")
+    if (later.some((a) => a.l_assigning_start < arrivalDate)) {
+      throw new Error("Arrival cannot come after a later move of the animal")
     }
     // The animal joins its first herd on the new date, so that herd must run then
-    await assertHerdRunsOn(tx, first.l_id_herd, birthDate)
+    await assertHerdRunsOn(tx, first.l_id_herd, arrivalDate)
     await tx
       .update(schema.animalAssigning)
-      .set({ l_assigning_start: birthDate, updated: new Date() })
+      .set({ l_assigning_start: arrivalDate, updated: new Date() })
       .where(
         and(
           eq(schema.animalAssigning.l_id_animal, l_id_animal),
@@ -976,7 +1271,7 @@ async function moveArrivalOfBornAnimal(
 
   await tx
     .update(schema.animalArriving)
-    .set({ l_arriving_date: birthDate, updated: new Date() })
+    .set({ l_arriving_date: arrivalDate, updated: new Date() })
     .where(eq(schema.animalArriving.l_id_animal, l_id_animal))
 }
 

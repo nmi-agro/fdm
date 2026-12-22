@@ -4,6 +4,7 @@ import {
   FieldDashboardBlnTile,
   FieldDashboardCultivationHistoryTile,
   FieldDashboardCurrentCultivationTile,
+  FieldDashboardDrainageTile,
   FieldDashboardFertilizerApplicationsTile,
   FieldDashboardIdentityTile,
   FieldDashboardMapTile,
@@ -35,12 +36,6 @@ export const FIELD_DASHBOARD_SECTIONS: FieldDashboardSectionDefinition[] = [
     gridClassName: "grid gap-6 xl:grid-cols-3",
   },
   {
-    id: "balansen",
-    title: "Balansen",
-    // Three balances side by side, like the three tiles of Bemesting
-    gridClassName: "grid gap-6 xl:grid-cols-3",
-  },
-  {
     id: "bodem",
     title: "Bodem",
     gridClassName: "grid gap-6 md:grid-cols-2 xl:grid-cols-12",
@@ -49,6 +44,13 @@ export const FIELD_DASHBOARD_SECTIONS: FieldDashboardSectionDefinition[] = [
     id: "bodemindicatoren",
     title: "Bodemindicatoren & maatregelen",
     gridClassName: "grid gap-6 xl:grid-cols-2",
+  },
+  {
+    // Below the soil, as on the farm dashboard; three balances side by side, like the three
+    // tiles of Bemesting
+    id: "balansen",
+    title: "Balansen",
+    gridClassName: "grid gap-6 xl:grid-cols-3",
   },
 ]
 
@@ -200,6 +202,16 @@ export function buildFieldDashboardRegistry({
       detailHref: fieldMeasuresHref,
       dataKey: "measures",
       Component: FieldDashboardMeasuresTile,
+    },
+    {
+      // Below the indicators: whether a field is drained decides which measures apply
+      id: "drainage",
+      section: "bodemindicatoren",
+      title: "Drainage",
+      span: "xl:col-span-1",
+      detailHref: "./drainage",
+      dataKey: "drainage",
+      Component: FieldDashboardDrainageTile,
     },
   ]
 }

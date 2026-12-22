@@ -4,7 +4,13 @@ import {
   calculatePlatformArea,
   estimateGrassIntake,
 } from "./allocation"
-import { GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY } from "./constants"
+import {
+  GRASS_GROWTH_REFERENCE_KG_DM_HA_DAY,
+  GRASS_INTAKE_KG_DM_PER_HOUR,
+  GRASS_INTAKE_MAX_KG_DM_PER_DAY,
+  grazingHoursForGrassIntake,
+  grassIntakeForGrazingHours,
+} from "./constants"
 
 describe("calculateGrazingAllocationArea", () => {
   it("calculates the area for one day with the default grass on offer and regrowth", () => {
@@ -66,7 +72,10 @@ describe("estimateGrassIntake", () => {
       expect(result.grassAvailableKgDmPerDay).toBe(available)
       expect(result.grassIntakeKgDmPerAnimal).toBe(intake)
       expect(result.supplementationKgDmPerAnimal).toBe(supplementation)
-      expect(result.minGrazingHoursPerDay).toBe(intake)
+      expect(result.minGrazingHoursPerDay).toBeCloseTo(
+        grazingHoursForGrassIntake(available / 120),
+        1,
+      )
     },
   )
 
@@ -107,5 +116,26 @@ describe("calculatePlatformArea", () => {
         growthKgDmPerHaPerDay: 0,
       }),
     ).toThrow("growthKgDmPerHaPerDay")
+  })
+})
+
+describe("grassIntakeForGrazingHours", () => {
+  it("counts the grass intake as the KringloopWijzer and the balances do", () => {
+    expect(GRASS_INTAKE_KG_DM_PER_HOUR).toBe(0.75)
+    expect(GRASS_INTAKE_MAX_KG_DM_PER_DAY).toBe(15.5)
+    expect(grassIntakeForGrazingHours(1)).toBe(1)
+    expect(grassIntakeForGrazingHours(8)).toBe(6.5)
+    expect(grassIntakeForGrazingHours(16)).toBe(12.5)
+    expect(grassIntakeForGrazingHours(24)).toBe(15.5)
+    expect(grassIntakeForGrazingHours(-1)).toBe(0)
+  })
+})
+
+describe("grazingHoursForGrassIntake", () => {
+  it("gives the grazing hours of a grass intake, the inverse of grassIntakeForGrazingHours", () => {
+    for (const hours of [0, 1, 2, 7, 16, 20]) {
+      expect(grazingHoursForGrassIntake(grassIntakeForGrazingHours(hours))).toBeCloseTo(hours, 9)
+    }
+    expect(grazingHoursForGrassIntake(18)).toBe(20)
   })
 })

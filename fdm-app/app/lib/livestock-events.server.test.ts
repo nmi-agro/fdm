@@ -6,13 +6,20 @@ vi.mock("@nmi-agro/fdm-core", () => ({
   addAnimalsToHerd: vi.fn(),
   createHerdWithAnimals: vi.fn(),
   getAnimalCategoriesForFarm: vi.fn(),
+  getAnimalsForFarm: vi.fn(),
   reassignHerdAnimals: vi.fn(),
   removeAnimalsFromHerd: vi.fn(),
   removeHerd: vi.fn(),
   updateHerd: vi.fn(),
 }))
 
-const { addAnimal, getAnimalCategoriesForFarm, removeHerd } = await import("@nmi-agro/fdm-core")
+const {
+  addAnimal,
+  createHerdWithAnimals,
+  getAnimalCategoriesForFarm,
+  getAnimalsForFarm,
+  removeHerd,
+} = await import("@nmi-agro/fdm-core")
 const { handleLivestockEvent, isLivestockIntent, parseAnimalCount, parseArrivingMethod } =
   await import("./livestock-events.server")
 
@@ -43,6 +50,38 @@ describe("handleLivestockEvent", () => {
       data: "Kies een diercategorie voor weidegang.",
       init: { status: 400 },
     })
+  })
+
+  it("rejects an empty herd on a farm without animals with a life number", async () => {
+    vi.mocked(getAnimalCategoriesForFarm).mockResolvedValue([
+      { l_id_category: "rvo_100", l_specie: "cattle" },
+    ] as never)
+    vi.mocked(getAnimalsForFarm).mockResolvedValue([{ l_id_eartag: null }] as never)
+    await expect(
+      handleLivestockEvent(
+        form({ intent: "add_herd", l_id_category: "rvo_100", l_herd_name: "Melkkoeien" }),
+        context,
+      ),
+    ).rejects.toMatchObject({ init: { status: 400 } })
+  })
+
+  it("creates an empty herd on a farm with animals with a life number", async () => {
+    vi.mocked(getAnimalCategoriesForFarm).mockResolvedValue([
+      { l_id_category: "rvo_100", l_specie: "cattle" },
+    ] as never)
+    vi.mocked(getAnimalsForFarm).mockResolvedValue([{ l_id_eartag: "NL123456789" }] as never)
+    await handleLivestockEvent(
+      form({ intent: "add_herd", l_id_category: "rvo_100", l_herd_name: "Melkkoeien" }),
+      context,
+    )
+    expect(createHerdWithAnimals).toHaveBeenLastCalledWith(
+      expect.anything(),
+      context.principal_id,
+      context.b_id_farm,
+      { l_herd_name: "Melkkoeien", l_id_category: "rvo_100" },
+      0,
+      expect.anything(),
+    )
   })
 
   it("rejects an unknown intent", async () => {
@@ -90,13 +129,13 @@ describe("handleLivestockEvent", () => {
     )
   })
 
-  it("keeps the birth date of a purchased animal unknown when none is given", async () => {
+  it("keeps the birth date of a transferred animal unknown when none is given", async () => {
     vi.mocked(addAnimal).mockResolvedValue("animal-2")
     await handleLivestockEvent(
       form({
         intent: "add_animal",
         l_id_herd: "herd-1",
-        l_arriving_method: "purchased",
+        l_arriving_method: "transferred",
         l_arriving_date: "2025-03-01",
       }),
       context,
@@ -107,21 +146,21 @@ describe("handleLivestockEvent", () => {
       context.b_id_farm,
       "herd-1",
       expect.objectContaining({
-        l_arriving_method: "purchased",
+        l_arriving_method: "transferred",
         l_birth_date: undefined,
         l_arriving_date: new Date("2025-03-01T00:00:00.000Z"),
       }),
     )
   })
 
-  it("rejects a purchased animal that arrived before its birth date", async () => {
+  it("rejects a transferred animal that arrived before its birth date", async () => {
     vi.mocked(addAnimal).mockClear()
     await expect(
       handleLivestockEvent(
         form({
           intent: "add_animal",
           l_id_herd: "herd-1",
-          l_arriving_method: "purchased",
+          l_arriving_method: "transferred",
           l_birth_date: "2025-03-01",
           l_arriving_date: "2025-01-01",
         }),
@@ -140,7 +179,7 @@ describe("handleLivestockEvent", () => {
           form({
             intent: "add_animal",
             l_id_herd: "herd-1",
-            l_arriving_method: "purchased",
+            l_arriving_method: "transferred",
             l_birth_date,
             // After the day a rolled-over 30 February would become, so only the parser can reject it
             l_arriving_date: "2025-03-05",
@@ -159,7 +198,7 @@ describe("handleLivestockEvent", () => {
         form({
           intent: "add_animal",
           l_id_herd: "herd-1",
-          l_arriving_method: "purchased",
+          l_arriving_method: "transferred",
           l_arriving_date: "2025-02-30",
         }),
         context,
@@ -168,13 +207,13 @@ describe("handleLivestockEvent", () => {
     expect(addAnimal).not.toHaveBeenCalled()
   })
 
-  it("adds a purchased animal that arrived on its birth date", async () => {
+  it("adds a transferred animal that arrived on its birth date", async () => {
     vi.mocked(addAnimal).mockResolvedValue("animal-3")
     await handleLivestockEvent(
       form({
         intent: "add_animal",
         l_id_herd: "herd-1",
-        l_arriving_method: "purchased",
+        l_arriving_method: "transferred",
         l_birth_date: "2025-03-01",
         l_arriving_date: "2025-03-01",
       }),
@@ -215,7 +254,7 @@ describe("parseAnimalCount", () => {
 describe("parseArrivingMethod", () => {
   it("accepts the arriving methods of the form", () => {
     expect(parseArrivingMethod("born")).toBe("born")
-    expect(parseArrivingMethod("purchased")).toBe("purchased")
+    expect(parseArrivingMethod("transferred")).toBe("transferred")
     expect(parseArrivingMethod("imported")).toBe("imported")
   })
 

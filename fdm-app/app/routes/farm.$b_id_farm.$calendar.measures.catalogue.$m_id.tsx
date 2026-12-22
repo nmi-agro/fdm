@@ -1,4 +1,4 @@
-import { checkPermission, getMeasuresFromCatalogue } from "@nmi-agro/fdm-core"
+import { checkPermission, getMeasuresForFarm, getMeasuresFromCatalogue } from "@nmi-agro/fdm-core"
 import { ChevronRight, ExternalLink, Plus } from "lucide-react"
 import { type ReactNode, Suspense, useEffect, useState } from "react"
 import {
@@ -17,6 +17,7 @@ import type { HelpHandle } from "~/lib/manual/help-targets"
 import { FarmContent } from "~/components/blocks/farm/farm-content"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { MeasureCostIndicator } from "~/components/blocks/measures/measure-cost-indicator"
+import { MeasureNotAvailableAlert } from "~/components/blocks/measures/measure-not-counted"
 import { MeasureStatusLabel } from "~/components/blocks/measures/measure-status"
 import {
   type MeasureStatusAvailability,
@@ -47,6 +48,11 @@ import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
 import { getFarmMeasureStatus } from "~/lib/farm-measures.server"
 import { fdm } from "~/lib/fdm.server"
+import {
+  getCatalogueForYear,
+  getMeasureYear,
+  getUnavailableMeasureIds,
+} from "~/lib/measure-availability.server"
 import {
   formatConditions,
   formatEffectRange,
@@ -105,8 +111,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const calendar = getCalendar(params)
     const timeframe = getTimeframe(params)
 
-    const [catalogue, farmWritePermission] = await Promise.all([
+    const [fullCatalogue, measuresMap, farmWritePermission] = await Promise.all([
       getMeasuresFromCatalogue(fdm),
+      getMeasuresForFarm(fdm, session.principal_id, b_id_farm, timeframe),
       checkPermission(
         fdm,
         "farm",
@@ -117,10 +124,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         false,
       ),
     ])
-    const measure = catalogue.find((item) => item.m_id === m_id)
+    // A measure that is not available in the year still has its page, with a note about it
+    const measure = fullCatalogue.find((item) => item.m_id === m_id)
     if (!measure) {
       throw data("Maatregel niet gevonden", { status: 404 })
     }
+    const year = getMeasureYear(calendar)
+    const recordedIds = [...measuresMap.values()].flat().map((item) => item.m_id)
+    const availableInYear = getUnavailableMeasureIds([measure], year).length === 0
+    const recordedInYear = recordedIds.includes(measure.m_id)
+    // Variants and conflicts only name measures that are listed in the year
+    const catalogue = getCatalogueForYear(fullCatalogue, year, [...recordedIds, measure.m_id])
 
     const fieldsStatus: Promise<MeasureFieldsStatus> = getFarmMeasureStatus({
       principal_id: session.principal_id,
@@ -128,6 +142,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       calendar,
       timeframe,
       catalogue,
+      measuresMap,
     }).then((status) => ({
       fields: status.fieldsByMeasure.get(measure.m_id) ?? [],
       recommendationsAvailable: status.recommendationsAvailable,
@@ -139,7 +154,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
     const { conflicts, variants } = getMeasureRelations(measure, catalogue)
 
-    return { measure, conflicts, variants, farmWritePermission, fieldsStatus }
+    return {
+      measure,
+      conflicts,
+      variants,
+      farmWritePermission,
+      fieldsStatus,
+      year,
+      availableInYear,
+      recordedInYear,
+    }
   } catch (error) {
     throw handleLoaderError(error)
   }
@@ -149,11 +173,19 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
  * Renders the detail page of a measure in the catalogue of a farm.
  */
 export default function MeasureCatalogueDetail() {
-  const { measure, conflicts, variants, farmWritePermission, fieldsStatus } =
-    useLoaderData<typeof loader>()
+  const {
+    measure,
+    conflicts,
+    variants,
+    farmWritePermission,
+    fieldsStatus,
+    year,
+    availableInYear,
+    recordedInYear,
+  } = useLoaderData<typeof loader>()
   const { b_id_farm = "", calendar = "" } = useParams()
   const isFarmLevel = measure.m_stage_applicability === "farm"
-  const canAdd = farmWritePermission && !isFarmLevel
+  const canAdd = farmWritePermission && !isFarmLevel && availableInYear
   const effectType = getEffectTypeInfo(measure.m_effect_type)
   const indicators = getImpactedIndicators(measure.m_impacts_score, measure.m_effect_size)
   const conditions = formatConditions(measure.m_applicability)
@@ -185,6 +217,9 @@ export default function MeasureCatalogueDetail() {
       />
       <FarmContent>
         <div className="@container/measure space-y-6 pb-10">
+          {!availableInYear && (
+            <MeasureNotAvailableAlert year={year} recorded={recordedInYear} className="max-w-3xl" />
+          )}
           {isFarmLevel && farmWritePermission && (
             <p className="text-muted-foreground max-w-[75ch] text-sm">
               Deze maatregel geldt voor het hele bedrijf. Maatregelen legt u per perceel vast,

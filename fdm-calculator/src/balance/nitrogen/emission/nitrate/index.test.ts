@@ -212,6 +212,11 @@ describe("determineNitrateLeachingFactor", () => {
     expect(factor.toString()).toBe("0.17")
   })
 
+  it("should count peaty soil as peat", () => {
+    expect(determineNitrateLeachingFactor("grassland", "moerige_klei", "V").toString()).toBe("0.06")
+    expect(determineNitrateLeachingFactor("cropland", "moerige_klei", "V").toString()).toBe("0.17")
+  })
+
   it("should return the correct factor for grassland on clay soil", () => {
     const factor = determineNitrateLeachingFactor("grassland", "zeeklei", "III")
     expect(factor.toString()).toBe("0.11")

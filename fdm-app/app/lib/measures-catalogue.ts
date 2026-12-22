@@ -110,9 +110,18 @@ export type SortMode = "name" | "code" | "recommended"
 export type StatusFilter = "all" | FieldMeasureStatus
 
 /** A measure in the catalogue list, with its short code and the ecosystem services it affects. */
-export type CatalogueRow = MeasureCatalogue & {
+export type CatalogueRow = CatalogueEntry & {
   code: string
   ecosysteemdiensten: Ecosysteemdienst[]
+}
+
+/** A measure of the catalogue as listed for a calendar year. */
+export type CatalogueEntry = MeasureCatalogue & {
+  /**
+   * The calendar year in which the measure is not available, when it is listed only because it
+   * was recorded on the farm in that year. It does not count in that year.
+   */
+  notCountedInYear?: number
 }
 
 /** The search and filters of the catalogue list. */
@@ -125,6 +134,28 @@ export type CatalogueFilters = {
   /** Cost level (`m_effect_costs`) as text, or `all` */
   costLevel: string
   theme: Ecosysteemdienst | "all"
+}
+
+/**
+ * Returns the default start date for adding a measure: the start of the year, or the first day
+ * the measure is available when that is later, so the default is a date on which the measure can
+ * be recorded.
+ *
+ * @param yearStart - The first day of the calendar year, as `YYYY-MM-DD`.
+ * @param measure - The availability of the measure in the catalogue.
+ * @returns The start date as `YYYY-MM-DD`.
+ */
+export function getDefaultMeasureStart(
+  yearStart: string,
+  measure: Pick<MeasureCatalogue, "m_available_start">,
+): string {
+  const availableStart = measure.m_available_start
+  const isDate = /^\d{4}-\d{2}-\d{2}$/
+  if (!availableStart || !isDate.test(yearStart) || !isDate.test(availableStart)) {
+    return yearStart
+  }
+  // Calendar dates as YYYY-MM-DD compare correctly as text
+  return availableStart > yearStart ? availableStart : yearStart
 }
 
 /**
@@ -195,7 +226,7 @@ export function countStatusesByMeasure(
  *
  * @param catalogue - The measures catalogue.
  */
-export function buildCatalogueRows(catalogue: MeasureCatalogue[]): CatalogueRow[] {
+export function buildCatalogueRows(catalogue: CatalogueEntry[]): CatalogueRow[] {
   return catalogue.map((item) => ({
     ...item,
     code: getMeasureCode(item.m_id),

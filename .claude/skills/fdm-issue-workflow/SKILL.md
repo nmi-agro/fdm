@@ -1,7 +1,7 @@
 ---
 name: fdm-issue-workflow
 description: Use when drafting a GitHub issue or PR description for nmi-agro/fdm, when starting work on an FDM-NNN issue (from Linear or GitHub), or when deciding the branch, base branch and PR size for a change — including whether to split it into stacked PRs. Covers the English issue template, the gitignored .drafts/ folder, branch naming for feature, release and hotfix work, the ~100-file PR limit, and the plan-before-code flow. Not for the content of a change itself (see fdm-schema, fdm-app-conventions, fdm-api, fdm-user-guide-sync), release mechanics (see fdm-docs/docs/contributing/03-releasing-fdm.md), or reviewing a PR.
-version: 1.0.0
+version: 1.1.0
 user-invocable: true
 argument-hint: "[draft-issue|start|pr-description|plan-stack] [FDM-NNN or topic]"
 license: MIT
@@ -22,7 +22,7 @@ This skill turns a request like "draft an issue for X" or "work on FDM-123" into
 
 - Write every draft (issue, PR description, issue-tracker update, release note) to `.drafts/` in the repository root. The folder is gitignored, so drafts never end up in a commit. Create it if it is missing.
 - Name drafts by type and subject: `issue-<slug>.md`, `pr-<branch>.md`, `update-fdm-<NNN>.md`.
-- Don't create or edit issues, PRs or issue-tracker items yourself unless asked; the user posts the draft.
+- Don't create or edit GitHub issues or PRs yourself unless asked; they are public, so the user posts the draft. Whether you may write to the internal issue tracker (Linear) directly is up to the contributor's own instructions; without such an instruction, draft the update instead.
 
 ## Issue template
 

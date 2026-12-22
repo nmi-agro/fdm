@@ -60,6 +60,16 @@ export interface CatalogueMeasureItem {
   m_effect_size?: CatalogueMeasureEffectSize[] | null
   /** IDs of the measure in related schemes, e.g. `{ bbwp: "B121", ecoregeling24: "3a" }` */
   m_external_ids?: Record<string, string> | null
+  /**
+   * First day the measure is available, as `YYYY-MM-DD`. `null` when it has no start; `1970-01-01`
+   * means it has always been available.
+   */
+  m_available_start?: string | null
+  /**
+   * Last day the measure is available (inclusive), as `YYYY-MM-DD`. `null` when it is still
+   * available. A measure that was set to inactive has an end date in the past.
+   */
+  m_available_end?: string | null
   hash?: string | null
 }
 

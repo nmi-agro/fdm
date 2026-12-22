@@ -129,6 +129,40 @@ describe("calculateGrazingMetrics", () => {
     expect(result.weideUren.averageHoursPerDay).toBe(17)
     expect(result.weidemelk.qualifyingDays).toBe(1)
     expect(result.weidemelk.plannedQualifyingDays).toBe(1)
+    expect(result.weidemelk.todayQualifies).toBe(false)
+  })
+
+  it("should say whether today already counts for Weidemelk", () => {
+    const today = new Date(Date.UTC(2026, 4, 10))
+    const metrics = (grazings: GrazingMetricsInput["grazings"]) =>
+      calculateGrazingMetrics({
+        year: 2026,
+        today,
+        herds: [
+          { l_id_herd: "dairy", l_herd_name: "Melkkoeien", l_id_category: "rvo_100" },
+          { l_id_herd: "young", l_herd_name: "Pinken", l_id_category: "rvo_102" },
+        ],
+        assignments: [...animals("dairy", "rvo_100", 80), ...animals("young", "rvo_102", 20)],
+        fields: [
+          { b_id: "f1", b_name: "De Hoek", b_area: 4.0, isGrassland: true },
+          { b_id: "f2", b_name: "Achter", b_area: 2.0, isGrassland: true },
+        ],
+        grazings,
+      }).weidemelk.todayQualifies
+    const grazing = (id: string, l_id_herd: string, b_id: string, hours: number) => ({
+      l_id_grazing: id,
+      l_id_herd,
+      b_id,
+      l_grazing_start: today,
+      l_grazing_end: today,
+      l_grazing_hours: hours,
+    })
+
+    // The dairy herd's hours on two fields add up to 6
+    expect(metrics([grazing("a", "dairy", "f1", 3), grazing("b", "dairy", "f2", 3)])).toBe(true)
+    // Fewer than 6 hours, or hours of another category, do not count yet
+    expect(metrics([grazing("a", "dairy", "f1", 5)])).toBe(false)
+    expect(metrics([grazing("a", "young", "f1", 10)])).toBe(false)
   })
 
   it("should pool all rvo_100 herds together for Weidemelk 120x6 compliance", () => {

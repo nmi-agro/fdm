@@ -130,6 +130,7 @@ export default function CreateFarmAccessStep() {
           <Separator className="my-6" />
           <div className="grid gap-4 md:grid-cols-3">
             <AccessManagementCard
+              className="md:col-span-2"
               principals={principals}
               hasSharePermission={hasSharePermission}
               verificationProviders={verificationProviders}

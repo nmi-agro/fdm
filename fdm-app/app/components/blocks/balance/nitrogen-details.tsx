@@ -2,6 +2,7 @@ import type {
   FieldInput,
   NitrogenBalanceFieldNumeric,
   NitrogenEmissionNumeric,
+  NitrogenGrazingTermNumeric,
   NitrogenRemovalHarvestsNumeric,
   NitrogenRemovalNumeric,
   NitrogenRemovalResiduesNumeric,
@@ -22,6 +23,7 @@ import {
   AccordionTrigger,
 } from "~/components/ui/accordion"
 import { formatBalanceValue } from "~/lib/format"
+import { GrazingTermDetails } from "./grazing-term-details"
 
 interface NitrogenBalanceDetailsProps {
   balanceData: NitrogenBalanceFieldNumeric
@@ -41,6 +43,23 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
   fieldInput,
 }) => {
   const calendar = useCalendarStore((state) => state.calendar)
+
+  /** A grazing term with one line per grazing, linked to the grazing page of the field. */
+  const renderGrazing = (
+    term: NitrogenGrazingTermNumeric | undefined,
+    sectionKey: string,
+    title: string,
+  ) => (
+    <GrazingTermDetails
+      term={term}
+      sectionKey={sectionKey}
+      title={title}
+      unit="kg N / ha"
+      grazings={fieldInput.grazing?.grazings ?? []}
+      href={`../../${calendar}/field/${fieldInput.field.b_id}/grazing`}
+      formatValue={formatBalanceValue}
+    />
+  )
 
   const renderSupply = (supply: NitrogenSupplyNumeric, fieldInput: FieldInput) => {
     const sectionKey = "supply"
@@ -62,6 +81,8 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
 
             {/* Render Mineralization */}
             {renderMineralizationSupply(supply.mineralisation)}
+
+            {renderGrazing(supply.grazing, "supply.grazing", "Mest bij beweiding (Totaal)")}
           </Accordion>
         </AccordionContent>
       </AccordionItem>
@@ -222,6 +243,8 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
 
             {/* Render Residues */}
             {renderResiduesRemoval(removal.residues, fieldInput)}
+
+            {renderGrazing(removal.grazing, "removal.grazing", "Grasopname bij beweiding (Totaal)")}
           </Accordion>
         </AccordionContent>
       </AccordionItem>
@@ -337,6 +360,8 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
 
             {/* Render Residues */}
             {renderResiduesEmission(ammonia.residues, fieldInput)}
+
+            {renderGrazing(ammonia.grazing, "emission.ammonia.grazing", "Beweiding (Totaal)")}
           </Accordion>
         </AccordionContent>
       </AccordionItem>
@@ -536,6 +561,7 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
             <StaticRow>
               Bodem (veen en moerige klei): {formatBalanceValue(nitrousOxide.soil.total)} kg N / ha
             </StaticRow>
+            {renderGrazing(nitrousOxide.grazing, "nitrous_oxide.grazing", "Beweiding")}
           </Accordion>
         </AccordionContent>
       </AccordionItem>

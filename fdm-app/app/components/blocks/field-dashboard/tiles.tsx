@@ -7,6 +7,7 @@ import {
   CircleAlert,
   ClipboardCheck,
   ClipboardList,
+  Droplets,
   Layers,
   Microscope,
   MoveRight,
@@ -1062,6 +1063,93 @@ export function FieldDashboardBcsTile({ dashboard, tile }: FieldDashboardTilePro
           showTopRightBadge={false}
           collapsibleIndicators
         />
+      </div>
+    </FieldDashboardTile>
+  )
+}
+
+function subpolderLabel(subpolder: boolean | null, since: string | null) {
+  if (subpolder === null) return "Onbekend"
+  const answer = subpolder ? "Ja" : "Nee"
+  return since ? `${answer}, vanaf ${formatDateLabel(since)}` : answer
+}
+
+export function FieldDashboardDrainageTile({ dashboard, tile }: FieldDashboardTileProps) {
+  const { current, subpolder, subpolderSince } = dashboard.drainage
+
+  if (!current) {
+    return (
+      <FieldDashboardTileEmpty
+        title={tile.title}
+        detailHref={tile.detailHref}
+        icon={Droplets}
+        emptyTitle="Drainage onbekend"
+        emptyDescription={
+          // Onderbemaling is recorded on its own, also when the drainage is unknown
+          subpolder === null
+            ? "Het is nog niet bekend of dit perceel gedraineerd is."
+            : `Het is nog niet bekend of dit perceel gedraineerd is. Onderbemaling: ${subpolderLabel(subpolder, subpolderSince).toLowerCase()}.`
+        }
+        action={
+          dashboard.fieldWritePermission
+            ? { href: tile.detailHref, label: "Drainage toevoegen" }
+            : undefined
+        }
+      />
+    )
+  }
+
+  const rows: { label: string; value: string }[] = [
+    ...(current.drained
+      ? [
+          { label: "Diepte", value: formatNumberLabel(current.depth, "cm-mv") },
+          { label: "Drainafstand", value: formatNumberLabel(current.spacing, "m") },
+        ]
+      : []),
+    ...(current.level !== null
+      ? [
+          {
+            label: "Peil",
+            value: current.levelSince
+              ? `${formatNumberLabel(current.level, "cm-mv")}, sinds ${formatDateLabel(current.levelSince)}`
+              : formatNumberLabel(current.level, "cm-mv"),
+          },
+        ]
+      : []),
+    ...(current.drained
+      ? [
+          {
+            label: "Laatst doorgespoten",
+            // No record is not the same as never flushed, so say what the page says
+            value: formatDateLabel(current.lastFlushing, "Nog niet vastgelegd"),
+          },
+        ]
+      : []),
+    { label: "Onderbemaling", value: subpolderLabel(subpolder, subpolderSince) },
+  ]
+
+  return (
+    <FieldDashboardTile title={tile.title} detailHref={tile.detailHref}>
+      <div className="space-y-5">
+        <div>
+          <p className="text-2xl font-semibold">{current.typeLabel}</p>
+          <p className="text-muted-foreground text-sm leading-snug">
+            {current.end
+              ? `Tot en met ${formatDateLabel(current.end)}`
+              : current.start
+                ? `Sinds ${formatDateLabel(current.start)}`
+                : "Datum onbekend"}
+          </p>
+        </div>
+        <Separator />
+        <dl className="space-y-3">
+          {rows.map((row) => (
+            <div key={row.label} className="flex items-center justify-between gap-3 text-sm">
+              <dt>{row.label}</dt>
+              <dd className="font-semibold">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </FieldDashboardTile>
   )

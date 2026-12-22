@@ -18,6 +18,13 @@ export const SURFACE_APPLICATION_METHODS: ReadonlySet<string> = new Set([
 ])
 
 /**
+ * Soil types (`b_soiltype_agr`) that use the peat emission factors for fertilizers and grazing: peat
+ * (`veen`) and peaty soil (`moerige_klei`, NEMA "moerige grond"). All other soil types use the
+ * factors for mineral soils.
+ */
+export const PEAT_SOIL_TYPES: ReadonlySet<string> = new Set(["veen", "moerige_klei"])
+
+/**
  * Emission factors for manure, by application method, crop rotation group and soil (NEMA WOT-283, table 2.7).
  */
 export const EF_N2O_MANURE = {
@@ -59,6 +66,14 @@ export const EF_N2O_OTHER_ORGANIC = 0.004
  * Emission factor for the nitrogen in crop residues (NEMA WOT-283, section 3.3; IPCC 2006 default).
  */
 export const EF_N2O_CROP_RESIDUES = 0.01
+
+/**
+ * Emission factors for the N excreted by grazing animals on pasture, applied to the gross N excreted
+ * (no deduction of NH₃), by soil (NEMA WOT-283, table 2.7, Velthof & Mosquera, 2011): grassland on
+ * peat 6.0 % and on mineral soils 2.5 %. Peat is a soil type in `PEAT_SOIL_TYPES`, as for the emission
+ * of applied fertilizers.
+ */
+export const EF_N2O_GRAZING = { peat: 0.06, mineral: 0.025 } as const
 
 /**
  * Yearly emission from the mineralisation of organic soils, in kg N (as N₂O-N) per ha per year
