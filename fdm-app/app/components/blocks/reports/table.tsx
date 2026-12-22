@@ -14,26 +14,24 @@ import { NewReportForm } from "./new-form"
 import { reportTableFeatures } from "./table-features"
 
 /**
- * Columns left out on narrow screens, so the table fits a phone or a narrow window: the date (then
- * shown under the report name) and the document link (the actions column then links to the viewer).
+ * A narrow table (a phone, or a tablet next to the sidebar) keeps only the report and the actions,
+ * so nothing falls outside the view; the report column then shows the values of the other columns.
  */
 function narrowHidden(columnId: string): string | undefined {
-  if (columnId === "b_report_date") return "hidden md:table-cell"
-  if (columnId === "document") return "hidden lg:table-cell"
-  return undefined
+  return columnId === "b_report_type" || columnId === "actions"
+    ? undefined
+    : "hidden @4xl:table-cell"
 }
 
 export function DataTable<TData extends ReportRowData>({
   data,
   columns,
   b_id_farm,
-  b_name_farm,
   canModify,
 }: {
   data: TData[]
   columns: ColumnDef<typeof reportTableFeatures, TData>[]
   b_id_farm: string
-  b_name_farm: string | null
   canModify: boolean
 }) {
   const deleteFetcher = useFetcher()
@@ -72,7 +70,6 @@ export function DataTable<TData extends ReportRowData>({
     features: reportTableFeatures,
     meta: {
       b_id_farm: b_id_farm,
-      b_name_farm: b_name_farm ?? "onbekend bedrijf",
       onDelete: handleDelete,
       deleting: isDeleting,
       canModify: canModify,
@@ -80,7 +77,7 @@ export function DataTable<TData extends ReportRowData>({
   })
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       {canModify && (
         // One row only from lg up: below that the text and the form compete for the width
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">

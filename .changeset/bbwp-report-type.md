@@ -10,4 +10,4 @@ The cover, table of contents, footer and styles of the PDF are now shared by bot
 
 The tables of contents of both report types show the page each section really starts on, also when the table of contents, the summary, the fields overview or a field takes more than one page. Before, the fertilizer plan assumed one page per section, so its page numbers ran behind. Both PDFs are now rendered twice for this.
 
-The landscape fields overview of both report types now shows the footer with the page number and date. Both PDFs write numbers with a decimal comma ("18,5 ha"), label the summary "KvK-nummer" and "Oppervlakte", and show the field name at the top of each field page in full grey instead of faded.
+The landscape fields overview of both report types now shows the footer with the page number and date. Both PDFs write numbers with a decimal comma ("18,5 ha") and round a total area without rounding noise (19.35 ha is "19,4" everywhere), label the summary "KvK-nummer" and "Oppervlakte", and show the field name at the top of each field page in full grey instead of faded.

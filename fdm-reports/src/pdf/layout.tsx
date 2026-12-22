@@ -10,9 +10,13 @@ export function formatReportDate(generatedAt: string): string {
   return format(new Date(generatedAt), "d MMMM yyyy", { locale: nl })
 }
 
-/** Formats a number with a decimal comma, as in Dutch text: `formatNumber(18.5, 1)` is "18,5". */
+/**
+ * Formats a number with a decimal comma, as in Dutch text: `formatNumber(18.5, 1)` is "18,5".
+ * Rounding noise of a sum goes first, so 19.349999999999998 (a sum of areas) gives "19,4", like the
+ * 19.35 it stands for.
+ */
 export function formatNumber(value: number, digits: number): string {
-  return value.toFixed(digits).replace(".", ",")
+  return Number(value.toPrecision(12)).toFixed(digits).replace(".", ",")
 }
 
 /**

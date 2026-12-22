@@ -145,7 +145,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         b_request_declined: entry.b_request_declined,
       })),
       farmWritePermission: farmWritePermission,
-      b_name_farm: farm.b_name_farm,
       b_id_farm: farm.b_id_farm,
       farmOptions: farmOptions,
       isGcsConfigured: isGcsConfigured(),
@@ -231,15 +230,8 @@ export async function action({ params, request }: Route.ActionArgs) {
 }
 
 export default function ReportsPage() {
-  const {
-    reports,
-    b_name_farm,
-    b_id_farm,
-    farmWritePermission,
-    farmOptions,
-    isGcsConfigured,
-    dataRequests,
-  } = useLoaderData<typeof loader>()
+  const { reports, b_id_farm, farmWritePermission, farmOptions, isGcsConfigured, dataRequests } =
+    useLoaderData<typeof loader>()
 
   return (
     <>
@@ -297,7 +289,6 @@ export default function ReportsPage() {
             <DataTable
               data={reports}
               columns={columns}
-              b_name_farm={b_name_farm}
               b_id_farm={b_id_farm}
               canModify={farmWritePermission && isGcsConfigured}
             />

@@ -69,7 +69,7 @@ export function NewReportForm({ className }: { className?: string }) {
             }
           }}
         >
-          <SelectTrigger className="w-full sm:w-44" aria-label="Teeltjaar">
+          <SelectTrigger className="w-full sm:w-40" aria-label="Teeltjaar">
             <SelectValue placeholder="Kies een teeltjaar" />
           </SelectTrigger>
           <SelectContent>

@@ -2,7 +2,7 @@ import type { Report } from "@nmi-agro/fdm-core"
 import type { ColumnDef } from "@tanstack/react-table"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
-import { Braces, Download, Eye, FileText, Trash2 } from "lucide-react"
+import { Braces, Download, FileText, Trash2 } from "lucide-react"
 import { Suspense, use } from "react"
 import { NavLink, useFetcher } from "react-router"
 import { DataTableColumnHeader } from "~/components/blocks/data-table/column-header"
@@ -18,7 +18,7 @@ import {
   AlertDialogTrigger,
 } from "~/components/ui/alert-dialog"
 import { Badge } from "~/components/ui/badge"
-import { Button, buttonVariants } from "~/components/ui/button"
+import { Button } from "~/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,7 +29,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover
 import { Spinner } from "~/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import { type ReportTableMeta, reportTableFeatures } from "./table-features"
-import { getReportDownloadName, getReportTitle, getReportTypeLabel, type SharedWith } from "./util"
+import { getReportTitle, getReportTypeLabel, type SharedWith } from "./util"
 
 export type ReportStatus = "fresh" | "expired" | "unknown"
 export type ReportRowData = Report & {
@@ -110,17 +110,24 @@ export const columns = [
     header({ column }) {
       return <DataTableColumnHeader column={column} title="Rapport" />
     },
-    cell({ row }) {
-      const { forRequest } = row.original
+    cell({ row, table }) {
+      const report = row.original
+      const { forRequest } = report
+      const meta = table.options.meta as TableMeta
+      const label = getReportTypeLabel(report.b_report_type)
       return (
-        <div className="max-w-64">
-          <span className="block font-medium">
-            {getReportTypeLabel(row.original.b_report_type)}
-          </span>
-          {/* The date column is hidden on narrow screens; versions of a year stay apart this way */}
-          <span className="text-muted-foreground block text-xs md:hidden">
-            Gegenereerd op {format(row.original.b_report_date, "PP", { locale: nl })}
-          </span>
+        <div className="@4xl:max-w-64">
+          {meta?.deleting(report.b_id_report) ? (
+            <span className="block font-medium">{label}</span>
+          ) : (
+            <NavLink
+              to={`./${report.b_id_report}`}
+              aria-label={`${getReportTitle(report)} bekijken`}
+              className="decoration-muted-foreground/50 hover:decoration-foreground focus-visible:ring-ring/50 inline-block rounded-sm py-0.5 font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px]"
+            >
+              {label}
+            </NavLink>
+          )}
           {forRequest && (
             <span className="text-muted-foreground block text-xs wrap-break-word">
               {forRequest.b_request_title
@@ -128,6 +135,20 @@ export const columns = [
                 : "Alleen passende percelen, voor een uitvraag"}
             </span>
           )}
+          {/* A narrow table has only this column and the actions: the other columns are shown here */}
+          <div className="space-y-1.5 @4xl:hidden">
+            <span className="text-muted-foreground block text-xs">
+              Teeltjaar {report.b_report_year}, gegenereerd op{" "}
+              {format(report.b_report_date, "PP", { locale: nl })}
+            </span>
+            {report.sharedWith.length > 0 && (
+              <div className="text-xs">
+                <span className="text-muted-foreground">Ingediend bij</span>
+                <SubmittedToCell b_id_farm={meta?.b_id_farm ?? ""} sharedWith={report.sharedWith} />
+              </div>
+            )}
+            <StatusCell report={report} meta={meta} />
+          </div>
         </div>
       )
     },
@@ -159,31 +180,7 @@ export const columns = [
     accessorFn() {},
     header: "Status",
     cell({ row, table }) {
-      return (
-        <Suspense
-          fallback={
-            <Badge variant="outline" className="text-muted-foreground text-xs">
-              Controleren...
-            </Badge>
-          }
-        >
-          <StatusDisplay
-            reportType={row.original.b_report_type}
-            year={row.original.b_report_year}
-            requestPath={
-              row.original.forRequest?.canSubmit
-                ? `/farm/${(table.options.meta as TableMeta)?.b_id_farm ?? ""}/requests/${row.original.forRequest.b_id_request}`
-                : null
-            }
-            isForRequest={row.original.forRequest !== null}
-            status={row.original.status}
-            canModify={table.options.meta?.canModify ?? true}
-            disabled={
-              (table.options.meta as TableMeta)?.deleting(row.original.b_id_report) ?? false
-            }
-          />
-        </Suspense>
-      )
+      return <StatusCell report={row.original} meta={table.options.meta as TableMeta} />
     },
   },
   {
@@ -194,40 +191,6 @@ export const columns = [
       const meta = table.options.meta as TableMeta
       return (
         <SubmittedToCell b_id_farm={meta?.b_id_farm ?? ""} sharedWith={row.original.sharedWith} />
-      )
-    },
-  },
-  {
-    id: "document",
-    accessorFn() {},
-    header: "Document",
-    cell({ row, table }) {
-      const meta = table.options.meta as TableMeta
-      const downloadName = getReportDownloadName(
-        meta?.b_id_farm ?? "",
-        meta?.b_name_farm ?? null,
-        row.original,
-        "pdf",
-      )
-      const isDeleting = meta?.deleting(row.original.b_id_report)
-      const contents = (
-        <>
-          <FileText className="text-muted-foreground mr-1.5 h-4 w-4 shrink-0" />
-          <span>{downloadName}</span>
-        </>
-      )
-      const className = buttonVariants({
-        variant: "link",
-        className: "h-auto p-0 text-left font-medium",
-      })
-      return isDeleting ? (
-        <span className={className} data-slot="button">
-          {contents}
-        </span>
-      ) : (
-        <NavLink to={`./${row.original.b_id_report}`} className={className} data-slot="button">
-          {contents}
-        </NavLink>
       )
     },
   },
@@ -243,27 +206,6 @@ export const columns = [
 
       return (
         <div className="flex items-center justify-end gap-1">
-          {/* The "Document" column, with the link to the viewer, is hidden on narrow screens */}
-          {!isDeleting && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <NavLink
-                    to={`./${row.original.b_id_report}`}
-                    aria-label={`${title} bekijken`}
-                    className={buttonVariants({
-                      variant: "ghost",
-                      size: "icon",
-                      className: `${iconButtonClass} lg:hidden`,
-                    })}
-                  >
-                    <Eye className="h-4 w-4" aria-hidden="true" />
-                  </NavLink>
-                }
-              />
-              <TooltipContent>Bekijken</TooltipContent>
-            </Tooltip>
-          )}
           <DownloadMenu
             b_id_report={row.original.b_id_report}
             // Reports generated before reports had a JSON rendition only have a PDF
@@ -273,26 +215,22 @@ export const columns = [
           />
 
           {meta?.canModify && isShared && (
-            // A submitted report is withdrawn first; the wrapper keeps the tooltip on a disabled
-            // button, and takes focus so keyboard users can read the reason
+            // A submitted report is withdrawn first; the disabled button keeps its focus and hover,
+            // so everyone can read the reason
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <div
-                    tabIndex={0}
-                    className="focus-visible:ring-ring/50 rounded-md outline-none focus-visible:ring-[3px]"
+                  <Button
+                    type="button"
+                    disabled
+                    focusableWhenDisabled
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:text-muted-foreground h-8 w-8 cursor-not-allowed opacity-50 hover:bg-transparent"
+                    aria-label={`${title} verwijderen`}
                   >
-                    <Button
-                      type="button"
-                      disabled
-                      variant="ghost"
-                      size="icon"
-                      className="text-muted-foreground h-8 w-8"
-                      aria-label={`${title} verwijderen`}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </div>
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </Button>
                 }
               />
               <TooltipContent>
@@ -365,6 +303,33 @@ export const columns = [
     },
   },
 ] as const satisfies ColumnDef<typeof reportTableFeatures, ReportRowData>[]
+
+/** The status of a report, with "Actualiseren" when it is no longer up to date. */
+function StatusCell({ report, meta }: { report: ReportRowData; meta: TableMeta }) {
+  return (
+    <Suspense
+      fallback={
+        <Badge variant="outline" className="text-muted-foreground text-xs">
+          Controleren...
+        </Badge>
+      }
+    >
+      <StatusDisplay
+        reportType={report.b_report_type}
+        year={report.b_report_year}
+        requestPath={
+          report.forRequest?.canSubmit
+            ? `/farm/${meta?.b_id_farm ?? ""}/requests/${report.forRequest.b_id_request}`
+            : null
+        }
+        isForRequest={report.forRequest !== null}
+        status={report.status}
+        canModify={meta?.canModify ?? true}
+        disabled={meta?.deleting(report.b_id_report) ?? false}
+      />
+    </Suspense>
+  )
+}
 
 function StatusDisplay({
   reportType,

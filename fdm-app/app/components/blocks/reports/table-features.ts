@@ -8,7 +8,6 @@ import {
 
 export interface ReportTableMeta {
   b_id_farm: string
-  b_name_farm: string
   canModify: boolean
   deleting(b_id_report: string): boolean
   onDelete(b_id_report: string): void

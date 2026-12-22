@@ -56,7 +56,7 @@ const exclusionLabels: Record<
 const shortLabels: Record<BbwpIndicatorId, string> = {
   GW_GWR: "Grondwateraanvulling",
   GW_NLEA: "Stikstofuitspoeling",
-  GW_WHC: "Waterberging",
+  GW_WHC: "Waterbergend vermogen",
   P_DS: "Droogte",
   P_WS: "Wateroverlast",
   NUT_N: "Stikstofbenutting",
@@ -69,7 +69,6 @@ const shortLabels: Record<BbwpIndicatorId, string> = {
 const wordParts: Record<string, string[]> = {
   Grondwateraanvulling: ["Grond", "water", "aanvulling"],
   Stikstofuitspoeling: ["Stikstof", "uitspoeling"],
-  Waterberging: ["Water", "berging"],
   Wateroverlast: ["Water", "overlast"],
   Stikstofbenutting: ["Stikstof", "benutting"],
   Fosfaatbenutting: ["Fosfaat", "benutting"],
@@ -128,6 +127,27 @@ function formatDate(date: string): string {
   return format(new Date(date), "d MMM yyyy", { locale: nl })
 }
 
+/**
+ * Styles of a table that can take several pages. The header and the rows carry the borders, not the
+ * table: the frame of a table that goes on runs to the end of the page, below its last row, which
+ * looks like an empty row.
+ */
+const pagedTable = {
+  table: { marginTop: 0, borderWidth: 0, borderRadius: 0 },
+  header: {
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 6,
+  },
+  row: {
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderLeftColor: "#e2e8f0",
+    borderRightColor: "#e2e8f0",
+  },
+} as const
+
 /** A column heading in a compact table, so that most farms and fields fit on one page. */
 const HeaderCell = ({
   children,
@@ -170,7 +190,15 @@ const BigScore = ({
 }) => (
   <View style={{ alignItems: "center" }}>
     <View style={{ height: size * 1.1, justifyContent: "center" }}>
-      <Text style={{ fontSize: size, lineHeight: 1, fontWeight: "bold", color: tierFill(score) }}>
+      <Text
+        style={{
+          fontSize: size,
+          lineHeight: 1,
+          fontWeight: "bold",
+          color: tierFill(score),
+          textDecoration: isRedTier(score) ? "underline" : "none",
+        }}
+      >
         {display(score)}
       </Text>
     </View>
@@ -220,6 +248,8 @@ const ScoreBar = ({ indicator }: { indicator: IndicatorScore }) => {
             position: "absolute",
             top: -1,
             left: `${index}%`,
+            // Keeps the mark inside the bar, from 0 to 100
+            marginLeft: (-1.5 * index) / 100,
             width: 1.5,
             height: 8,
             backgroundColor: "#0f172a",
@@ -353,7 +383,17 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
             {BBWP_INDICATOR_IDS.map((indicator_id) => {
               const indicator = farmIndicators.get(indicator_id)
               return (
-                <View key={indicator_id} style={{ flexDirection: "row", alignItems: "center" }}>
+                // A line height of 1 puts the text at the height of the bar
+                <View
+                  key={indicator_id}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    fontSize: 8,
+                    lineHeight: 1,
+                    paddingVertical: 2,
+                  }}
+                >
                   <Text style={{ width: "48%", fontSize: 8 }}>
                     {BBWP_INDICATOR_LABELS[indicator_id]}
                   </Text>
@@ -374,47 +414,8 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
         </Text>
       </PdfCard>
 
-      {/* A heading never ends a page on its own: it moves on with the first rows of its table */}
-      <View minPresenceAhead={60}>
-        <SectionHeader compact>{`Maatregelen ${data.year}`}</SectionHeader>
-      </View>
-      {data.measures.length === 0 ? (
-        <Text style={{ color: "#64748b", fontSize: 9 }}>
-          Er zijn in {data.year} geen maatregelen vastgelegd op de percelen met een score.
-        </Text>
-      ) : (
-        <>
-          <Text style={{ fontSize: 8, color: "#64748b", marginBottom: 6 }}>
-            Samen {data.totalMeasures} keer toegepast: een maatregel telt op elk perceel mee. De
-            begin- en einddatum staan in de perceelsverslagen.
-          </Text>
-          <PdfTable style={{ marginTop: 0 }}>
-            <PdfTableHeader fixed>
-              <HeaderCell weight={4}>Maatregel</HeaderCell>
-              <HeaderCell weight={0.8} align="right">
-                Percelen
-              </HeaderCell>
-              <HeaderCell weight={0.8} align="right">
-                Opp (ha)
-              </HeaderCell>
-            </PdfTableHeader>
-            {data.measures.map((measure) => (
-              <PdfTableRow key={measure.m_id} wrap={false} style={{ fontSize: 8 }}>
-                <PdfTableCell weight={4} style={{ paddingVertical: 3 }}>
-                  <Text>{measure.m_name}</Text>
-                </PdfTableCell>
-                <PdfTableCell weight={0.8} style={{ paddingVertical: 3, textAlign: "right" }}>
-                  <Text>{measure.fieldCount}</Text>
-                </PdfTableCell>
-                <PdfTableCell weight={0.8} style={{ paddingVertical: 3, textAlign: "right" }}>
-                  <Text>{formatNumber(measure.b_area, 2)}</Text>
-                </PdfTableCell>
-              </PdfTableRow>
-            ))}
-          </PdfTable>
-        </>
-      )}
-
+      {/* Before the measures, so the fields to act on stand next to the farm score. A heading never
+          ends a page on its own: it moves on with the first rows of its table */}
       <View minPresenceAhead={60}>
         <SectionHeader compact>Percelen die aandacht vragen</SectionHeader>
       </View>
@@ -423,8 +424,8 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
           Geen perceel heeft met maatregelen een indicator met een score onder 40.
         </Text>
       ) : (
-        <PdfTable style={{ marginTop: 0 }}>
-          <PdfTableHeader fixed>
+        <PdfTable style={pagedTable.table}>
+          <PdfTableHeader fixed style={pagedTable.header}>
             <HeaderCell weight={1.8}>Perceel</HeaderCell>
             <HeaderCell weight={0.8} align="right">
               Opp (ha)
@@ -438,7 +439,7 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
             <HeaderCell weight={3.9}>Onder 40 met maatregelen</HeaderCell>
           </PdfTableHeader>
           {data.fieldsAttention.map((field) => (
-            <PdfTableRow key={field.b_id} wrap={false} style={{ fontSize: 8 }}>
+            <PdfTableRow key={field.b_id} wrap={false} style={{ ...pagedTable.row, fontSize: 8 }}>
               <PdfTableCell weight={1.8} style={{ paddingVertical: 3 }}>
                 <Text style={{ fontWeight: "bold" }}>{field.b_name}</Text>
               </PdfTableCell>
@@ -457,6 +458,50 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
             </PdfTableRow>
           ))}
         </PdfTable>
+      )}
+
+      <View minPresenceAhead={60}>
+        <SectionHeader compact>{`Maatregelen ${data.year}`}</SectionHeader>
+      </View>
+      {data.measures.length === 0 ? (
+        <Text style={{ color: "#64748b", fontSize: 9 }}>
+          Er zijn in {data.year} geen maatregelen vastgelegd op de percelen met een score.
+        </Text>
+      ) : (
+        <>
+          <Text style={{ fontSize: 8, color: "#64748b", marginBottom: 6 }}>
+            Samen {data.totalMeasures} keer toegepast: een maatregel telt op elk perceel mee. De
+            begin- en einddatum staan in de perceelsverslagen.
+          </Text>
+          <PdfTable style={pagedTable.table}>
+            <PdfTableHeader fixed style={pagedTable.header}>
+              <HeaderCell weight={4}>Maatregel</HeaderCell>
+              <HeaderCell weight={0.8} align="right">
+                Percelen
+              </HeaderCell>
+              <HeaderCell weight={0.8} align="right">
+                Opp (ha)
+              </HeaderCell>
+            </PdfTableHeader>
+            {data.measures.map((measure) => (
+              <PdfTableRow
+                key={measure.m_id}
+                wrap={false}
+                style={{ ...pagedTable.row, fontSize: 8 }}
+              >
+                <PdfTableCell weight={4} style={{ paddingVertical: 3 }}>
+                  <Text>{measure.m_name}</Text>
+                </PdfTableCell>
+                <PdfTableCell weight={0.8} style={{ paddingVertical: 3, textAlign: "right" }}>
+                  <Text>{measure.fieldCount}</Text>
+                </PdfTableCell>
+                <PdfTableCell weight={0.8} style={{ paddingVertical: 3, textAlign: "right" }}>
+                  <Text>{formatNumber(measure.b_area, 2)}</Text>
+                </PdfTableCell>
+              </PdfTableRow>
+            ))}
+          </PdfTable>
+        </>
       )}
 
       <Footer config={data.config} generatedAt={data.generatedAt} />
@@ -485,7 +530,12 @@ const OverviewRow = ({
   return (
     <View
       wrap={false}
-      style={[pdfStyles.tableRow, { fontSize: 8 }, bold ? { backgroundColor: "#f8fafc" } : {}]}
+      style={[
+        pdfStyles.tableRow,
+        pagedTable.row,
+        { fontSize: 8 },
+        bold ? { backgroundColor: "#f8fafc" } : {},
+      ]}
     >
       <PdfTableCell weight={1.6} style={{ padding: 5 }}>
         <Text style={{ fontWeight: "bold" }}>{name}</Text>
@@ -529,8 +579,8 @@ const OverviewPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder 
         {describeScope(data.scope, FARM_TOTALS)}
       </Text>
     ) : null}
-    <PdfTable>
-      <View fixed style={[pdfStyles.tableHeader, { fontSize: 7 }]}>
+    <PdfTable style={{ ...pagedTable.table, marginTop: 10 }}>
+      <View fixed style={[pdfStyles.tableHeader, pagedTable.header, { fontSize: 7 }]}>
         <PdfTableCell weight={1.6} style={{ padding: 5 }}>
           <Text>Perceel</Text>
         </PdfTableCell>
@@ -593,8 +643,8 @@ const FieldPage = ({
 
       <View style={pdfStyles.header} id={`field-${field.b_id}`}>
         <View>
-          <Text style={{ fontSize: 16, fontWeight: "bold" }}>{field.b_name}</Text>
-          <Text style={{ color: "#64748b", fontSize: 10 }}>
+          <Text style={{ fontSize: 16, lineHeight: 1.2, fontWeight: "bold" }}>{field.b_name}</Text>
+          <Text style={{ color: "#64748b", fontSize: 10, marginTop: 2 }}>
             {formatNumber(field.b_area, 1)} ha — {field.mainCrop}
           </Text>
         </View>
@@ -654,17 +704,21 @@ const FieldPage = ({
         {BBWP_INDICATOR_IDS.map((indicator_id) => {
           const indicator = scores.get(indicator_id)
           return (
-            <PdfTableRow key={indicator_id} style={{ fontSize: 9 }}>
-              <PdfTableCell weight={3} style={{ paddingVertical: 4 }}>
+            // A line height of 1 puts the text at the height of the bar
+            <PdfTableRow
+              key={indicator_id}
+              style={{ fontSize: 9, lineHeight: 1, alignItems: "center" }}
+            >
+              <PdfTableCell weight={3} style={{ paddingVertical: 6 }}>
                 <Text>{BBWP_INDICATOR_LABELS[indicator_id]}</Text>
               </PdfTableCell>
               <PdfTableCell
                 weight={1}
-                style={{ paddingVertical: 4, textAlign: "center", color: "#64748b" }}
+                style={{ paddingVertical: 6, textAlign: "center", color: "#64748b" }}
               >
                 <Text>{display(indicator?.index)}</Text>
               </PdfTableCell>
-              <PdfTableCell weight={1} style={{ paddingVertical: 4 }}>
+              <PdfTableCell weight={1} style={{ paddingVertical: 6 }}>
                 <ScoreText score={indicator?.score} />
               </PdfTableCell>
               <PdfTableCell weight={2} style={{ paddingVertical: 6, justifyContent: "center" }}>
@@ -687,8 +741,8 @@ const FieldPage = ({
           Geen maatregelen vastgelegd op dit perceel.
         </Text>
       ) : (
-        <PdfTable style={{ marginTop: 0 }}>
-          <PdfTableHeader fixed>
+        <PdfTable style={pagedTable.table}>
+          <PdfTableHeader fixed style={pagedTable.header}>
             <HeaderCell weight={3.6}>Maatregel</HeaderCell>
             <HeaderCell weight={1}>Begindatum</HeaderCell>
             <HeaderCell weight={1}>Einddatum</HeaderCell>
@@ -698,7 +752,7 @@ const FieldPage = ({
               // The same measure can be on the field in more than one period
               key={`${measure.m_id}-${measure.m_start}`}
               wrap={false}
-              style={{ fontSize: 9 }}
+              style={{ ...pagedTable.row, fontSize: 9 }}
             >
               <PdfTableCell weight={3.6} style={{ paddingVertical: 4 }}>
                 <Text>{measure.m_name}</Text>
