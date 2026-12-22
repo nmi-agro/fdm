@@ -45,7 +45,12 @@ export interface PortalImportGrasslandConflict {
 
 /** Answer of `/api/portal-import/check`. `error` is a Dutch message. */
 export type PortalImportCheckResult =
-  | { result: "checked"; conflicts: PortalImportGrasslandConflict[] }
+  | {
+      result: "checked"
+      conflicts: PortalImportGrasslandConflict[]
+      /** The number of fields whose BRP crops could not be looked up. */
+      failedFields: number
+    }
   | { result: "error"; error: string }
 
 /** Body of a request to `/api/portal-import/run`. */

@@ -3,16 +3,10 @@ import { CircleAlert, CircleCheck, Clock, Lock, SearchX } from "lucide-react"
 import { Suspense, use } from "react"
 import { Form, NavLink, useNavigation, useRevalidator } from "react-router"
 import type { AppLookupResult } from "~/lib/portal-import.server"
+import { PortalImportActions } from "~/components/blocks/portal-import/actions"
 import { PortalFarmFacts } from "~/components/blocks/portal-import/farm-facts"
 import { Button, buttonVariants } from "~/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import {
   Empty,
   EmptyContent,
@@ -246,7 +240,7 @@ function LookupResultInner({ calendar, email, result: resultPromise }: LookupRes
   const { farm } = result
 
   return (
-    <Card className="mx-auto w-full max-w-2xl">
+    <Card className="mx-auto w-full max-w-2xl overflow-visible pb-0">
       <CardHeader>
         <CardDescription>Gevonden in NMI Portal</CardDescription>
         <CardTitle>
@@ -277,7 +271,7 @@ function LookupResultInner({ calendar, email, result: resultPromise }: LookupRes
           <p className="text-foreground font-medium">Een bedrijf kunt u één keer importeren.</p>
         </div>
       </CardContent>
-      <CardFooter className="flex-wrap gap-2">
+      <PortalImportActions className="rounded-b-xl px-(--card-spacing)">
         <NavLink
           to={`/farm/create/${calendar}/import-from-portal/details`}
           className={buttonVariants({ variant: "default" })}
@@ -287,7 +281,7 @@ function LookupResultInner({ calendar, email, result: resultPromise }: LookupRes
         <NavLink to="/farm/create" className={buttonVariants({ variant: "ghost" })}>
           Annuleren
         </NavLink>
-      </CardFooter>
+      </PortalImportActions>
     </Card>
   )
 }

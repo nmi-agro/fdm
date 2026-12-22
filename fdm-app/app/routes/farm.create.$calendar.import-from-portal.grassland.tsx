@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react"
+import { TriangleAlert } from "lucide-react"
+import { useEffect, useId, useRef } from "react"
 import {
   type MetaFunction,
   Navigate,
@@ -14,8 +15,10 @@ import type {
   PortalImportStartState,
 } from "~/components/blocks/portal-import/run-import"
 import type { HelpHandle } from "~/lib/manual/help-targets"
+import { PortalImportActions } from "~/components/blocks/portal-import/actions"
 import { PortalImportGrasslandForm } from "~/components/blocks/portal-import/grassland-form"
 import { PortalImportPage } from "~/components/blocks/portal-import/page"
+import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import {
@@ -84,6 +87,7 @@ function GrasslandCheck({
   previousAnswers: Record<string, boolean> | undefined
 }) {
   const navigate = useNavigate()
+  const formId = useId()
   const { data: result, load, state: fetchState } = useFetcher<PortalImportCheckResult>()
 
   const checkPath = `/api/portal-import/check?calendar=${calendar}`
@@ -150,20 +154,25 @@ function GrasslandCheck({
     )
   }
 
-  if (result.conflicts.length === 0) {
+  const { conflicts, failedFields } = result
+  if (conflicts.length === 0) {
     return <Navigate to={reviewPath} state={startState({})} replace />
   }
 
   return (
     <PortalImportPage step="details">
-      <Card className="mx-auto w-full max-w-3xl">
+      <Card className="mx-auto w-full max-w-3xl overflow-visible pb-0">
         <CardHeader>
           <CardTitle>
-            <h3>Waren deze percelen grasland?</h3>
+            <h3>
+              {conflicts.length === 1
+                ? "Was dit perceel grasland?"
+                : "Waren deze percelen grasland?"}
+            </h3>
           </CardTitle>
           <CardDescription className="max-w-prose space-y-2">
             <p>
-              Volgens NMI Portal is hier gemaaid of beweid, maar volgens de BRP was het geen
+              Volgens NMI Portal is hier gemaaid of beweid, maar in de BRP staat voor dat jaar geen
               grasland.
             </p>
             <p>
@@ -173,15 +182,39 @@ function GrasslandCheck({
             </p>
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-5">
+          {failedFields > 0 && (
+            <Alert>
+              <TriangleAlert aria-hidden="true" />
+              <AlertTitle>
+                {failedFields === 1
+                  ? "Van 1 perceel is het gewas niet opgehaald"
+                  : `Van ${failedFields} percelen is het gewas niet opgehaald`}
+              </AlertTitle>
+              <AlertDescription>
+                <p>
+                  De BRP was even niet bereikbaar. Gaat u nu verder, dan krijgen deze percelen geen
+                  gewas uit de BRP.
+                </p>
+                <Button variant="outline" size="sm" onClick={() => void load(checkPath)}>
+                  Opnieuw ophalen
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
           <PortalImportGrasslandForm
-            conflicts={result.conflicts}
+            id={formId}
+            conflicts={conflicts}
             initialAnswers={previousAnswers}
             onSubmit={(answers) => void navigate(reviewPath, { state: startState(answers) })}
-          >
-            {backLink}
-          </PortalImportGrasslandForm>
+          />
         </CardContent>
+        <PortalImportActions className="rounded-b-xl px-(--card-spacing)">
+          <Button type="submit" form={formId}>
+            Importeren starten
+          </Button>
+          {backLink}
+        </PortalImportActions>
       </Card>
     </PortalImportPage>
   )

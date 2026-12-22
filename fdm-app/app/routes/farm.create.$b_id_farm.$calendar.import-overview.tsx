@@ -20,6 +20,7 @@ import type { HelpHandle } from "~/lib/manual/help-targets"
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarmCreate } from "~/components/blocks/header/create-farm"
+import { PortalImportActions } from "~/components/blocks/portal-import/actions"
 import { PortalImportSummaryAlert } from "~/components/blocks/portal-import/import-summary"
 import {
   type ImportOverviewField,
@@ -195,7 +196,7 @@ export default function PortalImportOverviewPage({ loaderData }: Route.Component
       <Header action={undefined} help="nmi-portal">
         <HeaderFarmCreate b_name_farm={b_name_farm} />
       </Header>
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1">
         <FarmTitle
           title="Overzicht van uw bedrijf"
           description="Controleer per jaar wat uit NMI Portal is overgenomen. De gewassen komen uit de BRP. Klopt een gewas niet, pas het dan aan bij het perceel."
@@ -268,11 +269,11 @@ export default function PortalImportOverviewPage({ loaderData }: Route.Component
               )}
             </TabsContent>
           </Tabs>
-          <div className="flex justify-end">
+          <PortalImportActions className="justify-end">
             <NavLink to={nextPath} className={buttonVariants({})}>
               Volgende
             </NavLink>
-          </div>
+          </PortalImportActions>
         </div>
       </div>
     </PageContainer>

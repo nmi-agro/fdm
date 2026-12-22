@@ -49,7 +49,7 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<PortalImp
       return { result: "error", error: "Er is geen bedrijf gevonden om te importeren." }
     }
 
-    const { conflicts } = await prepareImportSteps(
+    const { conflicts, failedFields } = await prepareImportSteps(
       fdm,
       principal_id,
       b_id_farm_source,
@@ -58,6 +58,7 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<PortalImp
     )
     return {
       result: "checked",
+      failedFields,
       // Without `b_id_source`: the ids of an export stay on the server
       conflicts: conflicts
         .map(({ key, b_name, year, b_lu_name, mowings, grazings }) => ({

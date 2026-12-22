@@ -36,7 +36,7 @@ export function PortalImportPage({
           <BreadcrumbPage>Importeren uit NMI Portal</BreadcrumbPage>
         </BreadcrumbItem>
       </Header>
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1">
         {/* Why to import is said once, before the user chooses to; the steps only name the task */}
         <FarmTitle
           title="Importeren uit NMI Portal"

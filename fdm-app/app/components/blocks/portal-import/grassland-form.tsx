@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from "react"
+import { type FormEvent, useState } from "react"
 import type { PortalImportGrasslandConflict } from "~/components/blocks/portal-import/run-import"
 import { Button } from "~/components/ui/button"
 import { Field, FieldError, FieldLabel } from "~/components/ui/field"
@@ -16,25 +16,25 @@ function formatUse({ mowings, grazings }: PortalImportGrasslandConflict) {
 
 /**
  * Asks per field and year whether the field was grassland, for the years in which NMI Portal has
- * mowings or grazings while the BRP has no grassland. Every question needs an answer.
+ * mowings or grazings while the BRP has no grassland. Every question needs an answer. The
+ * submit button is outside the form, in the actions of the page.
  *
+ * @param id - The id of the form, for the submit button.
  * @param conflicts - The fields and years to ask about.
  * @param initialAnswers - Answers given before, by the key of the conflict.
  * @param onSubmit - Called with an answer for every conflict.
- * @param children - Extra actions next to the submit button.
  */
 export function PortalImportGrasslandForm({
+  id: formId,
   conflicts,
   initialAnswers = {},
   onSubmit,
-  children,
 }: {
+  id: string
   conflicts: PortalImportGrasslandConflict[]
   initialAnswers?: Record<string, boolean>
   onSubmit: (answers: Record<string, boolean>) => void
-  children?: React.ReactNode
 }) {
-  const formId = useId()
   const [answers, setAnswers] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(
       conflicts.flatMap(({ key }) => (key in initialAnswers ? [[key, initialAnswers[key]]] : [])),
@@ -57,7 +57,7 @@ export function PortalImportGrasslandForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-5">
+    <form id={formId} onSubmit={submit} noValidate className="space-y-5">
       {conflicts.length > 1 && (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => answerAll(true)}>
@@ -68,7 +68,7 @@ export function PortalImportGrasslandForm({
           </Button>
         </div>
       )}
-      <ul className="divide-y border-y">
+      <ul className="divide-y border-t">
         {conflicts.map((conflict) => {
           const { key, b_name, year, b_lu_name } = conflict
           const id = `${formId}-${key}`
@@ -116,10 +116,6 @@ export function PortalImportGrasslandForm({
           )
         })}
       </ul>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit">Importeren starten</Button>
-        {children}
-      </div>
     </form>
   )
 }

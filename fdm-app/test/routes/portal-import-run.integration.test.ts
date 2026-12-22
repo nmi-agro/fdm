@@ -669,6 +669,7 @@ describe("NMI Portal import route, main cultivations", () => {
 
     expect(checked).toEqual({
       result: "checked",
+      failedFields: 0,
       conflicts: [
         {
           key: expect.any(String),
@@ -706,7 +707,11 @@ describe("NMI Portal import route, main cultivations", () => {
 
   it("has nothing to ask when the BRP has grassland, and says why a farm can't be checked", async () => {
     portal.importLegacyFarmOfUser.mockResolvedValue(grassExport())
-    expect(await checkFarm()).toEqual({ result: "checked", conflicts: [] })
+    expect(await checkFarm()).toEqual({
+      result: "checked",
+      conflicts: [],
+      failedFields: 0,
+    })
     expect(await checkFarm("1800")).toEqual({ result: "error", error: "Ongeldig jaar" })
 
     portal.importLegacyFarmOfUser.mockRejectedValue(new Error("synthetic failure"))

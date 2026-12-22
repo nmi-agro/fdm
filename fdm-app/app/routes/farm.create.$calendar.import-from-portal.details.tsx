@@ -10,6 +10,7 @@ import {
   KvkLookupStatus,
   useKvkLookup,
 } from "~/components/blocks/farm/kvk-lookup"
+import { PortalImportActions } from "~/components/blocks/portal-import/actions"
 import {
   type PortalImportFarmDetails,
   type PortalImportFarmDetailsInput,
@@ -18,14 +19,7 @@ import {
 import { PortalImportPage } from "~/components/blocks/portal-import/page"
 import { portalImportPath } from "~/components/blocks/portal-import/paths"
 import { Button, buttonVariants } from "~/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { Field, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { Textarea } from "~/components/ui/textarea"
@@ -134,7 +128,7 @@ export default function PortalImportDetailsPage({ loaderData }: Route.ComponentP
 
   return (
     <PortalImportPage step="details">
-      <Card className="mx-auto w-full max-w-2xl">
+      <Card className="mx-auto w-full max-w-2xl overflow-visible pb-0">
         <form
           onSubmit={goToGrassland}
           onKeyDown={(event) => {
@@ -270,22 +264,20 @@ export default function PortalImportDetailsPage({ loaderData }: Route.ComponentP
                 </Field>
               )}
             />
-          </CardContent>
-          <CardFooter className="flex-col items-start gap-4">
-            <p className="text-sm">
+            <p className="text-sm sm:col-span-2">
               Er wordt een nieuw bedrijf aangemaakt met deze gegevens en de gegevens uit NMI Portal.
               Een bedrijf kunt u één keer importeren.
             </p>
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit">Verder</Button>
-              <NavLink
-                to={portalImportPath(calendar)}
-                className={buttonVariants({ variant: "ghost" })}
-              >
-                Terug
-              </NavLink>
-            </div>
-          </CardFooter>
+          </CardContent>
+          <PortalImportActions className="rounded-b-xl px-(--card-spacing)">
+            <Button type="submit">Verder</Button>
+            <NavLink
+              to={portalImportPath(calendar)}
+              className={buttonVariants({ variant: "ghost" })}
+            >
+              Terug
+            </NavLink>
+          </PortalImportActions>
         </form>
       </Card>
     </PortalImportPage>
