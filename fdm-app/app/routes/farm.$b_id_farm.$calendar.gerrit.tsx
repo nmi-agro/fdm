@@ -70,7 +70,7 @@ import { useAnalytics } from "~/hooks/use-analytics"
 import { useHydrated } from "~/hooks/use-hydrated"
 import { useKeyedState } from "~/hooks/use-keyed-state"
 import { getSession } from "~/lib/auth.server"
-import { getCalendar, getTimeframe } from "~/lib/calendar"
+import { getCalendar, getFarmDashboardPath, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { fdm } from "~/lib/fdm.server"
 import { getGerritUsage } from "~/lib/gerrit-limit.server"
@@ -299,7 +299,7 @@ function GerritApp() {
   }, [capture, farm.b_id_farm, calendar])
 
   const headerAction = {
-    to: `/farm/${farm.b_id_farm}`,
+    to: getFarmDashboardPath(farm.b_id_farm, calendar),
     label: "Terug naar bedrijf",
     disabled: false,
   }

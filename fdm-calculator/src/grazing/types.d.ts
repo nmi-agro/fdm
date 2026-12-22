@@ -177,6 +177,8 @@ export interface GrazingMetricsResult {
     qualifyingDays: number
     /** Future-planned number of qualifying days. */
     plannedQualifyingDays: number
+    /** True if today is already a qualifying day, so it is counted in `qualifyingDays`. */
+    todayQualifies: boolean
     /** True if the 120-day target has been met. */
     isMet: boolean
     /** Margin in days relative to target (positive indicates surplus, negative indicates days remaining). */

@@ -15,6 +15,12 @@ function parseRvoLogXml(value: string | undefined): (typeof RVO_LOG_XML_VALUES)[
   throw new Error(`Invalid RVO_LOG_XML "${value}". Use one of: ${RVO_LOG_XML_VALUES.join(", ")}.`)
 }
 
+/** Parses `POSTGRES_POOL_MAX`: a positive whole number, otherwise the default of 10. */
+function parsePoolMax(value: string | undefined): number {
+  const max = Number(value)
+  return Number.isInteger(max) && max > 0 ? max : 10
+}
+
 // ---------------------------------------------------------------------------
 // Microsoft cert config — validated at startup so misconfigurations surface
 // immediately rather than during the first sign-in attempt.
@@ -107,6 +113,8 @@ export const serverConfig: ServerConfig = {
     database: String(process.env.POSTGRES_DB),
     host: String(process.env.POSTGRES_HOST),
     port: Number(process.env.POSTGRES_PORT),
+    /** Connections per instance; unset or invalid keeps the default of 10. */
+    poolMax: parsePoolMax(process.env.POSTGRES_POOL_MAX),
   },
 
   // Integrations

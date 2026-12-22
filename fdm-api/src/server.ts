@@ -40,6 +40,8 @@ const fdm = createFdmServer(
   process.env.POSTGRES_USER,
   process.env.POSTGRES_PASSWORD,
   process.env.POSTGRES_DB,
+  // Connections per instance; unset or invalid keeps the default of createFdmServer
+  Number(process.env.POSTGRES_POOL_MAX) || undefined,
 )
 
 const auth = createFdmAuth(fdm)

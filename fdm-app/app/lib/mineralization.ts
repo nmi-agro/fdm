@@ -282,6 +282,37 @@ export function describeAttentionItem(item: AttentionItem): string {
   }
 }
 
+/** A kind of signal of a calculated field: a mineralization signal, or harvests left out. */
+export type MineralizationSignalKind = MineralizationSignal["type"] | "harvest_gap"
+
+/** The kinds of signal, most urgent first (as {@link getAttentionPriority}). */
+export const SIGNAL_KIND_ORDER: readonly MineralizationSignalKind[] = [
+  "harvest_gap",
+  "n_shortage",
+  "rain_near_event",
+  "high_leaching",
+  "residual_n",
+]
+
+/** Short Dutch label per kind of signal, for a count of fields on the farm overview. */
+export const SIGNAL_KIND_LABELS: Record<MineralizationSignalKind, string> = {
+  harvest_gap: "Oogst niet meegerekend",
+  n_shortage: "N-tekort verwacht",
+  rain_near_event: "Regen rond geplande gift of oogst",
+  high_leaching: "Hoge uitspoeling",
+  residual_n: "Stikstof over bij oogst",
+}
+
+/** The kinds of signal among the attention items of one field. */
+export function getSignalKinds(items: AttentionItem[]): Set<MineralizationSignalKind> {
+  const kinds = new Set<MineralizationSignalKind>()
+  for (const item of items) {
+    if (item.kind === "harvest_gap") kinds.add("harvest_gap")
+    else if (item.kind === "signal") kinds.add(item.signal.type)
+  }
+  return kinds
+}
+
 /**
  * Skips reloading the mineralization loaders when only the `phase` search parameter changes; the
  * phase is a view setting and does not change any calculation.

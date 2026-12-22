@@ -177,6 +177,8 @@ function paramValue(name: string, pattern: string, farm: SmokeFarm): string | un
       return farm.organization.group
     case "l_id_animal":
       return farm.animals[0]
+    case "block":
+      return "reports" // A calculated block of the farm dashboard that reads only the database
     default:
       return undefined
   }

@@ -97,8 +97,9 @@ export const PrincipalRow = ({
       : null
 
   return (
-    <div className="flex items-center justify-between space-x-4">
-      <div className="flex items-center space-x-4">
+    // On a phone the role and "Verwijder" wrap below the name instead of squeezing it
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex min-w-0 items-center space-x-4">
         <Avatar>
           <AvatarImage src={image ?? undefined} />
           <AvatarFallback>{initials}</AvatarFallback>
@@ -134,7 +135,7 @@ export const PrincipalRow = ({
         <fieldset
           // Disable fieldset during submission
           disabled={fetcher.state !== "idle"}
-          className="flex items-center space-x-4"
+          className="ml-auto flex items-center space-x-4"
         >
           {/* Show spinner during submission */}
           {fetcher.state !== "idle" ? <Spinner /> : null}

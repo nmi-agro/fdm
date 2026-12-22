@@ -40,6 +40,8 @@ export interface ServerConfig {
     database: string
     host: string
     port: number
+    /** Maximum number of connections per instance (`POSTGRES_POOL_MAX`). */
+    poolMax: number
   }
   integrations: {
     map: {

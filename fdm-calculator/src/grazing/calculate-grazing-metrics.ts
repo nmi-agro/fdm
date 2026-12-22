@@ -487,6 +487,7 @@ export function calculateGrazingMetrics(input: GrazingMetricsInput): GrazingMetr
       minHours: WEIDEMELK_MIN_HOURS_PER_DAY,
       qualifyingDays: weidemelkQualifyingDays,
       plannedQualifyingDays: weidemelkPlannedQualifyingDays,
+      todayQualifies: (weidemelkDailyHours.get(todayKey) ?? 0) >= WEIDEMELK_MIN_HOURS_PER_DAY,
       isMet: weidemelkIsMet,
       marginDays: weidemelkMargin,
       ruleDescription: "120 dagen x 6 uur (categorie 100 Melk- en kalfkoeien)",

@@ -9,6 +9,8 @@ import { FertilizerIcon } from "~/components/custom/fertilizer-icon"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { Checkbox } from "~/components/ui/checkbox"
+import { getFarmDashboardPath } from "~/lib/calendar"
+import { useCalendarStore } from "~/store/calendar"
 import { farmTableFeatures } from "./table-features"
 import { type DisplayUser, UserDisplay } from "./user-display"
 
@@ -217,6 +219,7 @@ export const groupsColumn: ColumnDef<typeof farmTableFeatures, FarmExtended> = {
 
 function FarmNameCell({ row }: CellContext<typeof farmTableFeatures, FarmExtended, unknown>) {
   const params = useParams()
+  const calendar = useCalendarStore((state) => state.calendar)
   const farm = row.original
 
   return (
@@ -224,7 +227,7 @@ function FarmNameCell({ row }: CellContext<typeof farmTableFeatures, FarmExtende
       to={
         row.original.type === "field"
           ? `/farm/${row.getParentRow()?.original.b_id_farm}/${params.calendar}/field/${row.original.b_id_farm}`
-          : `/farm/${farm.b_id_farm}`
+          : getFarmDashboardPath(farm.b_id_farm, calendar)
       }
       className="group flex w-fit items-center hover:underline"
     >
