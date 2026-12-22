@@ -1,7 +1,7 @@
 import type { AppLookupResult } from "~/lib/portal-import.server"
 
 /**
- * Why an advisor asks for help with a farmer on the advice page:
+ * Why an advisor asks for help with a farmer they advised:
  * - `no_address`: no email address is known that finds the farmer's farm.
  * - `wrong_address`: the farmer didn't get the invitation, or it could not be delivered.
  * - `invite_limit`: the farm was invited the maximum number of times; only the helpdesk can allow
@@ -25,10 +25,10 @@ export function buildPortalAdviceSupportMessage(
   farmName: string | null,
 ): string {
   const who = [farmerName, farmName ? `bedrijf ${farmName}` : null].filter(Boolean).join(", ")
-  const subject = who ? `de boer ${who}` : "een boer"
+  const subject = who ? `de teler ${who}` : "een teler"
   if (reason === "invite_limit") {
     return [
-      `Ik was in NMI Portal adviseur van ${subject}. Ik wil deze boer uitnodigen om over te stappen, maar de boer is al 3 keer uitgenodigd en ik kan geen uitnodiging meer sturen.`,
+      `Ik was in NMI Portal adviseur van ${subject}. Ik wil deze teler uitnodigen om over te stappen, maar de teler is al 3 keer uitgenodigd en ik kan geen uitnodiging meer sturen.`,
       "",
       "Kunt u nog een uitnodiging toestaan?",
       "",
@@ -36,13 +36,13 @@ export function buildPortalAdviceSupportMessage(
   }
   const problem =
     reason === "no_address"
-      ? "maar er is geen e-mailadres bekend waarmee de boer het bedrijf kan vinden."
+      ? "maar er is geen e-mailadres bekend waarmee de teler het bedrijf kan vinden."
       : "maar de uitnodiging komt niet aan. Het e-mailadres uit NMI Portal klopt waarschijnlijk niet meer."
 
   return [
-    `Ik was in NMI Portal adviseur van ${subject}. Ik wil deze boer uitnodigen om over te stappen, ${problem}`,
+    `Ik was in NMI Portal adviseur van ${subject}. Ik wil deze teler uitnodigen om over te stappen, ${problem}`,
     "",
-    "Het juiste e-mailadres van de boer is:",
+    "Het juiste e-mailadres van de teler is:",
     "",
   ].join("\n")
 }

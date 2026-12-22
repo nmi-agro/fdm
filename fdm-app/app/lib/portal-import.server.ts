@@ -110,8 +110,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   method_not_allowed: "NMI Portal kon het verzoek niet verwerken.",
   too_many_requests: "NMI Portal is op dit moment te druk. Probeer het later opnieuw.",
   lookup_reference_expired: "De lijst is verlopen. Laad de pagina opnieuw en probeer het nog eens.",
-  farmer_already_imported: "Deze boer heeft het bedrijf inmiddels zelf geïmporteerd.",
-  advisor_request_limited: "Deze boer kan nu niet opnieuw worden uitgenodigd.",
+  farmer_already_imported: "Deze teler heeft het bedrijf inmiddels zelf geïmporteerd.",
+  advisor_request_limited: "Deze teler kan nu niet opnieuw worden uitgenodigd.",
 }
 
 /** Whether the error, or an error in its cause chain, is a timeout or abort of the request. */

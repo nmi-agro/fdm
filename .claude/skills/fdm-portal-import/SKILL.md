@@ -1,7 +1,7 @@
 ---
 name: fdm-portal-import
 description: Use when working on the fdm-portal-import package — the legacy portal farm import: looking up a legacy farm by email, fetching the export as a sequence of fdm-core calls, validating the steps against the FDM catalogues, running them with runImportSteps, the step and warning schemas, the error codes, or writing fdm-portal-import tests. Covers the data-minimisation rule (legacy farm ids and other unnecessary data never reach fdm-app, except in the helpdesk), the step status model, the single-transaction runner and the mocking pattern of its tests. Not for the fdm-core functions the steps call (see fdm-schema and the fdm-core conventions in AGENTS.md), the import screens in fdm-app (fdm-app-conventions), REST endpoints (fdm-api), or the fdm-rvo field import.
-version: 1.10.0
+version: 1.11.0
 user-invocable: true
 argument-hint: "[explain|add-step|review|test] [target]"
 license: MIT
@@ -23,7 +23,7 @@ The legacy farm belongs to the user's email address. fdm-app only needs what the
 | Email address | Server side only, taken from the signed-in user (`resolveUserEmailAddress`), never typed in by the user. Send it in the JSON POST body, never in a URL: URLs are logged. |
 | ID token (`LEGACY_SERVICE_ID_TOKEN`, or the Cloud Run ID token that `authorized()` gets with `google-auth-library`) | Server side only. Never in client bundles, loader data or logs. |
 | Advisor suggestions (`invitationSuggestions`) | Personal data. fdm-app passes only user suggestions on (email and role, `getPortalImportInvitations`), in the `done` event of the import, to offer them in the wizard's advisors step. The wizard keeps them in sessionStorage only until the invitations went out or the user skipped that step (`clearInvitations`); don't persist them anywhere else, and never send them to logs or analytics (counts only). The service doesn't export a claimed farm again, so they can't be fetched a second time: in another tab the advisors step says so and links to the access settings. |
-| Advised farmers (`lookupAdvisedFarmersOfUser`) | Only the farmer's name, farm name, status, invitation date, the invitation-limit state (`can_invite`, `invite_limit`, `next_invite_at`) and an opaque `lookup_reference` (valid for one hour, only for that user). No legacy id and no email address. |
+| Advised farmers (`lookupAdvisedFarmersOfUser`) | Only the farmer's name, farm name, status, invitation date, the invitation-limit state (`can_invite`, `invite_limit`, `next_invite_at`) and an opaque `lookup_reference` (valid for one hour, only for that user). No legacy id and no email address. fdm-app keeps the list in memory only (`app/store/advised-farmers.ts`), never in the browser's storage, and sends only counts to analytics. |
 | Recipient address of an advisor request (`requestFarmerInvitationOfUser`) | **Server side only**: fdm-app sends the invitation email to it and never returns it to the client, logs or analytics. The advisor can't change it; a wrong address goes through the helpdesk. The `request_id` of the response stays server side too. |
 
 Rules that follow:

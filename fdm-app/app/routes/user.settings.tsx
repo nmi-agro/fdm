@@ -29,7 +29,6 @@ const SETTINGS_PAGES = [
   { label: "Profiel", href: "/user/settings/profile" },
   { label: "API-sleutels", href: "/user/settings/api-keys" },
   { label: "AI-assistenten", href: "/user/settings/mcp" },
-  { label: "Boeren uitnodigen", href: "/user/settings/portal-advice" },
 ]
 
 /**

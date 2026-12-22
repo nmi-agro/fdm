@@ -36,6 +36,7 @@ import {
 } from "~/components/blocks/farm/kvk-lookup"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarmCreate } from "~/components/blocks/header/create-farm"
+import { AdvisedFarmersNotice } from "~/components/blocks/portal-import/advised-farmers-notice"
 import { PortalImportBanner } from "~/components/blocks/portal-import/offer"
 import { DatePicker } from "~/components/custom/date-picker-v2"
 import { PageContainer } from "~/components/custom/page-container"
@@ -60,6 +61,7 @@ import {
 } from "~/components/ui/select"
 import { Spinner } from "~/components/ui/spinner"
 import { Textarea } from "~/components/ui/textarea"
+import { useAdvisedFarmers } from "~/hooks/use-advised-farmers"
 import { usePortalImportOffer } from "~/hooks/use-portal-import-offer"
 import { isKvkConfigured } from "~/integrations/kvk.server"
 import { captureEvent } from "~/lib/analytics.server"
@@ -183,6 +185,7 @@ export default function AddFarmPage() {
   const { year, yearSelection, isKvkConfigured, isPortalImportConfigured } =
     useLoaderData<typeof loader>()
   const portalFarm = usePortalImportOffer(isPortalImportConfigured)
+  const advised = useAdvisedFarmers(isPortalImportConfigured)
 
   // Without KvK the whole form is shown at once; with KvK the user starts by looking up the KvK number
   const [step, setStep] = useState<"kvk" | "details">(isKvkConfigured ? "kvk" : "details")
@@ -299,6 +302,11 @@ export default function AddFarmPage() {
           {portalFarm && (
             <div className="lg:col-span-3">
               <PortalImportBanner farm={portalFarm} calendar={String(selectedYear ?? year)} />
+            </div>
+          )}
+          {advised.farmers.length > 0 && (
+            <div className="lg:col-span-3">
+              <AdvisedFarmersNotice source="farm_create" openCount={advised.openCount} />
             </div>
           )}
           {/* Left Column: Form */}

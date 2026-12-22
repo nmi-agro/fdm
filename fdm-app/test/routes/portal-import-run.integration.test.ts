@@ -2,8 +2,8 @@
  * The NMI Portal import route (`api.portal-import.run`) streams the progress of an import as
  * NDJSON; the lookup route (`api.portal-import.lookup`) tells the pages whether to offer it. These tests run the real import steps against the database; only the legacy portal is
  * replaced: the export returns synthetic steps, and the claim of the imported farm is recorded.
- * The advice page (`user.settings.portal-advice._index`), where advisors invite their farmers, is
- * tested here too, because it uses the same mock. Only this file imports the portal import
+ * The route of the advised farmers (`api.portal-import.advised-farmers`), with which advisors invite
+ * their farmers, is tested here too, because it uses the same mock. Only this file imports the portal import
  * modules, so the mock applies to it even when the files share a worker (`isolate: false`).
  */
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router"
@@ -13,14 +13,14 @@ import type { PortalImportEvent } from "~/components/blocks/portal-import/run-im
 import { serverConfig } from "~/lib/config.server"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
-import { loader as checkLoader } from "~/routes/api.portal-import.check"
-import { loader as lookupLoader } from "~/routes/api.portal-import.lookup"
-import { action } from "~/routes/api.portal-import.run"
 import {
   action as adviceAction,
   loader as adviceLoader,
   shouldRevalidate as adviceShouldRevalidate,
-} from "~/routes/user.settings.portal-advice._index"
+} from "~/routes/api.portal-import.advised-farmers"
+import { loader as checkLoader } from "~/routes/api.portal-import.check"
+import { loader as lookupLoader } from "~/routes/api.portal-import.lookup"
+import { action } from "~/routes/api.portal-import.run"
 import {
   nmiEstimatesBody,
   randomSquare,
@@ -799,8 +799,8 @@ describe("NMI Portal lookup route", () => {
   })
 })
 
-describe("NMI Portal advice page", () => {
-  const advicePath = "/user/settings/portal-advice"
+describe("NMI Portal advised farmers", () => {
+  const advicePath = "/api/portal-import/advised-farmers"
 
   /** A farmer whom the user advised, as the service returns it. */
   function advisedFarmer(overrides: Record<string, unknown> = {}) {
@@ -879,9 +879,7 @@ describe("NMI Portal advice page", () => {
     )
 
     expect(status).toBe(200)
-    const loaded = data as { email: string; lookup: Promise<unknown> }
-    expect(loaded.email).toBe(user.user.email)
-    const lookup = (await loaded.lookup) as { result: string; farmers: Record<string, unknown>[] }
+    const lookup = data as { result: string; farmers: Record<string, unknown>[] }
     expect(lookup.result).toBe("found")
     expect(lookup.farmers.map((farmer) => [farmer.name, farmer.blocked])).toEqual([
       ["Jan Testboer", null],
@@ -891,6 +889,17 @@ describe("NMI Portal advice page", () => {
     // A farmer under an invitation limit keeps no reference, so they can't be invited from the page.
     expect(lookup.farmers[2].lookup_reference).toBeNull()
     expect(JSON.stringify(lookup)).not.toContain("@")
+    expect(captured("portal_advisor_lookup")).toEqual([
+      {
+        result: "found",
+        farmers: 3,
+        not_invited: 1,
+        invited: 1,
+        imported: 1,
+        can_invite: 1,
+        no_address: 0,
+      },
+    ])
     expect(portal.lookupAdvisedFarmersOfUser).toHaveBeenCalledWith(
       fdm,
       user.user.id,
@@ -925,6 +934,7 @@ describe("NMI Portal advice page", () => {
     const { status, data } = await runRoute(() =>
       postAdvice([
         ["intent", "invite"],
+        ["method", "selection"],
         ["lookup_reference", "ref-1"],
         ["lookup_reference", "ref-2"],
       ]),
@@ -938,6 +948,7 @@ describe("NMI Portal advice page", () => {
           lookup_reference: "ref-2",
           outcome: "refused",
           error: "De lijst is verlopen. Laad de pagina opnieuw en probeer het nog eens.",
+          expired: true,
         },
       ],
     })
@@ -952,12 +963,17 @@ describe("NMI Portal advice page", () => {
     expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toContain("boer@example.com")
     expect(JSON.stringify(data)).not.toContain("boer@example.com")
     expect(captured("portal_advisor_requests")).toMatchObject([
-      { requested: 2, sent: 1, refused: 1, undeliverable: 0, failed: 0 },
+      { method: "selection", requested: 2, sent: 1, refused: 1, undeliverable: 0, failed: 0 },
     ])
   })
 
   it("refuses an invitation without lookup references", async () => {
-    const { status } = await runRoute(() => postAdvice([["intent", "invite"]]))
+    const { status } = await runRoute(() =>
+      postAdvice([
+        ["intent", "invite"],
+        ["method", "all"],
+      ]),
+    )
 
     expect(status).toBe(400)
     expect(portal.requestFarmerInvitationOfUser).not.toHaveBeenCalled()
@@ -979,17 +995,11 @@ describe("NMI Portal advice page", () => {
     const message = target.searchParams.get("message") ?? ""
     expect(message).toContain("Jan Testboer, bedrijf Proefbedrijf Advies")
     expect(message).toContain("geen e-mailadres bekend")
+    expect(captured("portal_advisor_support_requested")).toEqual([{ reason: "no_address" }])
     expect(portal.requestFarmerInvitationOfUser).not.toHaveBeenCalled()
   })
 
   it("keeps the list after invitations, so the outcomes stay on their rows", () => {
-    const invite = new FormData()
-    invite.set("intent", "invite")
-    expect(
-      adviceShouldRevalidate({ formData: invite, defaultShouldRevalidate: true } as never),
-    ).toBe(false)
-    expect(
-      adviceShouldRevalidate({ formData: undefined, defaultShouldRevalidate: true } as never),
-    ).toBe(true)
+    expect(adviceShouldRevalidate()).toBe(false)
   })
 })

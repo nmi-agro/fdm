@@ -13,7 +13,6 @@ routes:
   - farm.$b_id_farm.$calendar.upload.tsx
   - farm.$b_id_farm.$calendar.field.new.*
   - farm.$b_id_farm.settings*
-  - user.settings.portal-advice*
 watch:
   - fdm-app/app/components/blocks/header/create-farm.tsx
   - fdm-app/app/components/blocks/rvo/**
@@ -68,13 +67,25 @@ Gegevens die {{appName}} niet kan overnemen, worden overgeslagen, bijvoorbeeld e
 
 Een bedrijf kun je één keer importeren. Heb je het al geïmporteerd, dan brengt {{appName}} je naar dat bedrijf. Vindt {{appName}} geen bedrijf bij je e-mailadres? Log dan in met het e-mailadres dat je in NMI Portal gebruikte, maak je bedrijf zelf aan met **Bedrijf aanmaken**, of klik op **Naar ondersteuning**: het bericht aan de helpdesk staat dan al klaar.
 
-### Als adviseur je boeren uitnodigen {#nmi-portal-adviseurs}
+### Als adviseur je telers uitnodigen {#nmi-portal-adviseurs}
 
-Was je in NMI Portal adviseur van boeren? Hun bedrijven kun je niet zelf importeren: dat doet de boer. Je kunt ze wel uitnodigen om over te stappen. Klik op je naam onderaan de zijbalk, kies **Account** en dan **Boeren uitnodigen**. Je komt er ook via de link op de importpagina als er bij je eigen e-mailadres geen bedrijf is gevonden.
+Was je in NMI Portal adviseur van telers? Hun bedrijven kun je niet zelf importeren: dat doet de teler. Je kunt ze wel uitnodigen om over te stappen. Dat doe je op **Mijn bedrijven**, bij **Telers uit NMI Portal**. Heb je al bedrijven, dan staat dit blok onder je bedrijven, boven de Atlas, en wijst een melding bovenaan je erop zolang er telers zijn die je nog kunt uitnodigen. Heb je nog geen bedrijven, dan staat het direct onder het welkom. Ook bij **Nieuw bedrijf** zie je een melding die ernaar verwijst. Zie je het blok niet, dan vond {{appName}} geen telers bij je e-mailadres, is NMI Portal tijdelijk niet bereikbaar, of is importeren uit NMI Portal hier niet beschikbaar. Weet je zeker dat je adviseur was, laad de pagina dan later opnieuw.
 
-Je ziet de boeren die in NMI Portal aan jou als adviseur gekoppeld waren, met hun bedrijf en de status: nog niet uitgenodigd, uitgenodigd op een datum, of al overgestapt. Klik op **Uitnodigen** bij een boer, of vink meerdere boeren aan en nodig ze met de knop boven de lijst tegelijk uit. De boer krijgt een e-mail met jouw naam en een knop om het bedrijf te importeren. De e-mail gaat naar het adres dat de boer in NMI Portal gebruikte; dat adres zie je niet en kun je niet aanpassen. Na het importeren kan de boer je toegang geven tot het bedrijf.
+De telers staan in drie tabbladen: **Nog niet uitgenodigd**, **Uitgenodigd** en **Overgestapt**. Achter elk tabblad staat het aantal, zodat je ziet hoeveel telers al zijn overgestapt. Heb je meer dan 10 telers, dan kun je zoeken op de naam van de teler of het bedrijf.
 
-Per boer zie je of de uitnodiging is verstuurd. Een boer kan één keer per 7 dagen en in totaal 3 keer worden uitgenodigd; daarbij tellen ook de uitnodigingen van andere adviseurs van die boer mee. Bij de boer staat vanaf wanneer je opnieuw kunt uitnodigen met **Opnieuw uitnodigen**. Is een boer al 3 keer uitgenodigd, klik dan op **Extra uitnodiging vragen**: alleen de helpdesk kan dan nog een uitnodiging toestaan. Je kunt ook hooguit 100 uitnodigingen per 24 uur versturen; boven de lijst staat dan vanaf wanneer je weer kunt uitnodigen. Een uitnodiging die niet kon worden verstuurd, telt niet mee. Een boer die al is overgestapt, kun je niet uitnodigen. Is er voor een boer geen e-mailadres bekend, klik dan op **Adres doorgeven**. Kan het adres geen e-mail ontvangen, of kwam je uitnodiging niet aan en kun je de boer nog niet opnieuw uitnodigen, dan zie je **Adres klopt niet?**. In beide gevallen staat er een bericht aan de helpdesk voor je klaar; vul het juiste e-mailadres van de boer in. De helpdesk controleert het adres bij de boer en past het aan, zodat je de boer daarna kunt uitnodigen.
+- Met de knop rechtsboven nodig je in één keer alle telers uit die je nog niet hebt uitgenodigd, hooguit 100 per keer. Je bevestigt dat eerst.
+- Vink telers aan om alleen die telers uit te nodigen.
+- Klik op **Uitnodigen** bij een teler om alleen die teler uit te nodigen.
+
+De teler krijgt een e-mail met jouw naam en een knop om het bedrijf te importeren. De e-mail gaat naar het adres dat de teler in NMI Portal gebruikte; dat adres zie je niet en kun je niet aanpassen. Na het importeren kan de teler je toegang geven tot het bedrijf.
+
+Een teler kan één keer per 7 dagen en in totaal 3 keer worden uitgenodigd; daarbij tellen ook de uitnodigingen van andere adviseurs van die teler mee. Bij de teler staat vanaf wanneer je opnieuw kunt uitnodigen met **Opnieuw uitnodigen**. Je kunt hooguit 100 uitnodigingen per 24 uur versturen. Een uitnodiging die niet kon worden verstuurd, telt niet mee.
+
+Lukt het uitnodigen niet, dan helpt de helpdesk. Met deze knoppen staat er een bericht voor je klaar:
+
+- **Adres doorgeven**: er is voor de teler geen e-mailadres bekend. Vul het juiste adres in.
+- **Adres klopt niet?**: het adres kan geen e-mail ontvangen, of je uitnodiging kwam niet aan en je kunt de teler nog niet opnieuw uitnodigen. Vul het juiste adres in; de helpdesk controleert het bij de teler en past het aan.
+- **Extra uitnodiging vragen**: de teler is al 3 keer uitgenodigd. Alleen de helpdesk kan dan nog een uitnodiging toestaan.
 
 ## Stap 1: Bedrijfsgegevens {#stappen}
 

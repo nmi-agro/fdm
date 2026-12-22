@@ -45,6 +45,7 @@ import { getFreePeriod, getYearsToFill } from "~/lib/cultivation-years"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
+import { assertPortalImportConfigured } from "~/lib/portal-import.server"
 import type { Route } from "./+types/farm.create.$b_id_farm.$calendar.import-overview"
 
 export const handle: HelpHandle = { help: "nmi-portal" }
@@ -68,6 +69,7 @@ export const meta: MetaFunction = () => {
  */
 export async function loader({ request, params }: Route.LoaderArgs) {
   try {
+    assertPortalImportConfigured()
     const { b_id_farm, calendar } = params
     const calendarYear = Number(calendar)
     if (!isSupportedYear(calendarYear)) {

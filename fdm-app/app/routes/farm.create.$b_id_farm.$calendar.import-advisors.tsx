@@ -39,6 +39,7 @@ import {
 } from "~/lib/error"
 import { type FarmRole, inviteToFarm } from "~/lib/farm-invitation.server"
 import { fdm } from "~/lib/fdm.server"
+import { assertPortalImportConfigured } from "~/lib/portal-import.server"
 import {
   usePortalImportStoreHydrated,
   usePortalImportSummaryStore,
@@ -87,6 +88,7 @@ async function getBodemUpRole(): Promise<FarmRole | null> {
  */
 export async function loader({ request, params }: Route.LoaderArgs) {
   try {
+    assertPortalImportConfigured()
     const { b_id_farm, calendar } = params
     const { principal_id } = await getSession(request)
     const [farm, canShare, bodemUpRole] = await Promise.all([
@@ -199,6 +201,7 @@ interface InvitationResult {
  */
 export async function action({ request, params }: Route.ActionArgs) {
   try {
+    assertPortalImportConfigured()
     const { b_id_farm } = params
     const session = await getSession(request)
     const formData = await request.formData()

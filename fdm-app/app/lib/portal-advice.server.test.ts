@@ -209,7 +209,12 @@ describe("inviteAdvisedFarmers", () => {
       vi.mocked(service.requestFarmerInvitationOfUser).mockRejectedValue(serviceError(code))
 
       expect(await inviteAdvisedFarmers(fdm, principal_id, "Anna", ["ref-1"])).toEqual([
-        { lookup_reference: "ref-1", outcome: "refused", error: `message for ${code}` },
+        {
+          lookup_reference: "ref-1",
+          outcome: "refused",
+          error: `message for ${code}`,
+          ...(code === "lookup_reference_expired" && { expired: true }),
+        },
       ])
       expect(email.sendEmail).not.toHaveBeenCalled()
       expect(handleActionError).not.toHaveBeenCalled()
@@ -318,14 +323,19 @@ describe("inviteAdvisedFarmers", () => {
 
 describe("captureAdvisorRequests", () => {
   it("sends counts per outcome only", () => {
-    captureAdvisorRequests(principal_id, [
-      { lookup_reference: "ref-1", outcome: "sent" },
-      { lookup_reference: "ref-2", outcome: "sent" },
-      { lookup_reference: "ref-3", outcome: "refused", error: "x" },
-      { lookup_reference: "ref-4", outcome: "failed", error: "y" },
-    ])
+    captureAdvisorRequests(
+      principal_id,
+      [
+        { lookup_reference: "ref-1", outcome: "sent" },
+        { lookup_reference: "ref-2", outcome: "sent" },
+        { lookup_reference: "ref-3", outcome: "refused", error: "x" },
+        { lookup_reference: "ref-4", outcome: "failed", error: "y" },
+      ],
+      "all",
+    )
 
     expect(captureEvent).toHaveBeenCalledWith(principal_id, "portal_advisor_requests", {
+      method: "all",
       requested: 4,
       sent: 2,
       refused: 1,

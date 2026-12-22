@@ -4,6 +4,7 @@ import { Suspense, use } from "react"
 import { Form, NavLink, useNavigation, useRevalidator } from "react-router"
 import type { AppLookupResult } from "~/lib/portal-import.server"
 import { PortalImportActions } from "~/components/blocks/portal-import/actions"
+import { AdvisedFarmersHint } from "~/components/blocks/portal-import/advised-farmers-notice"
 import { PortalFarmFacts } from "~/components/blocks/portal-import/farm-facts"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
@@ -172,16 +173,7 @@ function LookupResultInner({ calendar, email, result: resultPromise }: LookupRes
           Gebruikte u in NMI Portal een ander e-mailadres van uzelf? Log dan met dat adres in. U
           kunt uw bedrijf ook zelf aanmaken.
         </span>
-        <span className="block">
-          Was u in NMI Portal adviseur van boeren?{" "}
-          <NavLink
-            to="/user/settings/portal-advice"
-            className="hover:text-primary underline underline-offset-4"
-          >
-            Nodig ze uit om over te stappen
-          </NavLink>
-          .
-        </span>
+        <AdvisedFarmersHint />
       </LookupState>
     )
   }

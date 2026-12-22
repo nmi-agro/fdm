@@ -70,14 +70,14 @@ describe("buildPortalAdviceSupportMessage", () => {
       "Jan Testboer",
       "Proefbedrijf Zonneveld",
     )
-    expect(message).toContain("de boer Jan Testboer, bedrijf Proefbedrijf Zonneveld")
+    expect(message).toContain("de teler Jan Testboer, bedrijf Proefbedrijf Zonneveld")
     expect(message).toContain("geen e-mailadres bekend")
-    expect(message).toContain("Het juiste e-mailadres van de boer is:")
+    expect(message).toContain("Het juiste e-mailadres van de teler is:")
   })
 
   it("says that the invitation doesn't arrive for a wrong address", () => {
     const message = buildPortalAdviceSupportMessage("wrong_address", "Jan Testboer", null)
-    expect(message).toContain("de boer Jan Testboer.")
+    expect(message).toContain("de teler Jan Testboer.")
     expect(message).toContain("komt niet aan")
   })
 
@@ -90,7 +90,7 @@ describe("buildPortalAdviceSupportMessage", () => {
 
   it("still reads without names", () => {
     expect(buildPortalAdviceSupportMessage("no_address", null, null)).toContain(
-      "adviseur van een boer.",
+      "adviseur van een teler.",
     )
   })
 })

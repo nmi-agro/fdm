@@ -2,149 +2,52 @@ import type { ReactNode } from "react"
 import { cn } from "cn"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
-import { Check, CircleAlert, Lock, Send, Users } from "lucide-react"
-import { Suspense, use, useState } from "react"
-import { Form, useFetcher, useNavigation, useRevalidator } from "react-router"
-import type {
-  AdvisedFarmerRow,
-  AdvisedFarmersLookup,
-  AdvisorInvitationResult,
-} from "~/lib/portal-advice.server"
+import { Check, CircleAlert, Search, Send } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { useFetcher, useLocation } from "react-router"
+import type { AdvisedFarmers } from "~/hooks/use-advised-farmers"
+import type { AdvisedFarmerRow, AdvisorInvitationResult } from "~/lib/portal-advice.server"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
 import { Checkbox } from "~/components/ui/checkbox"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "~/components/ui/empty"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group"
 import { Spinner } from "~/components/ui/spinner"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
+import {
+  ADVISED_FARMERS_ANCHOR,
+  type AdvisedFarmerGroup,
+  type AdvisedFarmerView,
+  getDailyLimitUntil,
+  getOpenInvitations,
+  INVITATIONS_PER_FARM,
+  type InviteMethod,
+  MAX_INVITES_PER_SUBMIT,
+  searchAdvisedFarmers,
+} from "~/lib/advised-farmers"
+import { clientConfig } from "~/lib/config"
+import { useAdvisedFarmersStore } from "~/store/advised-farmers"
 
-/** How many farmers can be invited in one submission; the action refuses more. */
-export const MAX_INVITES_PER_SUBMIT = 100
+const ACTION_PATH = "/api/portal-import/advised-farmers"
 
-/** Response of the invite intent of the advice page. */
-export interface InviteActionData {
-  results: AdvisorInvitationResult[]
-}
+/** How many farmers a tab shows before "Toon alle". More farmers than this also get a search field. */
+const PAGE_SIZE = 10
 
-interface AdvisedFarmersProps {
-  /** Email address of the user, with which the farmers were looked up. */
-  email: string
-  lookup: Promise<AdvisedFarmersLookup>
-}
-
-/**
- * Lists the farmers whom the user advised in NMI Portal and lets them invite those farmers to
- * import their farm, one at a time or as a selection. While the lookup runs, it shows that it is
- * searching.
- */
-export function AdvisedFarmers(props: AdvisedFarmersProps) {
-  return (
-    <div className="mx-auto max-w-3xl">
-      <Suspense
-        fallback={
-          <Empty role="status">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Spinner
-                  aria-hidden="true"
-                  role="presentation"
-                  className="motion-reduce:animate-none"
-                />
-              </EmptyMedia>
-              <EmptyTitle>Boeren opzoeken in NMI Portal…</EmptyTitle>
-            </EmptyHeader>
-          </Empty>
-        }
-      >
-        <AdvisedFarmersInner {...props} />
-      </Suspense>
-    </div>
-  )
-}
-
-/** A state without a list: an icon, a title, an explanation and optional actions. */
-function AdvisedFarmersState({
-  icon,
-  title,
-  isError = false,
-  children,
-  actions,
-}: {
-  icon: ReactNode
-  title: string
-  isError?: boolean
-  children: ReactNode
-  actions?: ReactNode
-}) {
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">{icon}</EmptyMedia>
-        <EmptyTitle>
-          <h3>{title}</h3>
-        </EmptyTitle>
-        <EmptyDescription role={isError ? "alert" : undefined}>{children}</EmptyDescription>
-      </EmptyHeader>
-      {actions ? (
-        <EmptyContent className="flex-row flex-wrap justify-center gap-2">{actions}</EmptyContent>
-      ) : null}
-    </Empty>
-  )
-}
-
-function AdvisedFarmersInner({ email, lookup: lookupPromise }: AdvisedFarmersProps) {
-  const lookup = use(lookupPromise)
-  const revalidator = useRevalidator()
-
-  if (lookup.result === "not_enabled") {
-    return (
-      <AdvisedFarmersState icon={<Lock aria-hidden="true" />} title="Nog niet beschikbaar">
-        <span>
-          Het uitnodigen van boeren uit NMI Portal is voor je account nog niet beschikbaar.
-        </span>
-      </AdvisedFarmersState>
-    )
-  }
-
-  if (lookup.result === "error") {
-    return (
-      <AdvisedFarmersState
-        icon={<CircleAlert aria-hidden="true" />}
-        title="Het opzoeken in NMI Portal is mislukt"
-        isError
-        actions={
-          <Button
-            type="button"
-            onClick={() => void revalidator.revalidate()}
-            disabled={revalidator.state !== "idle"}
-          >
-            {revalidator.state !== "idle" && <Spinner aria-hidden="true" role="presentation" />}
-            <span>Opnieuw zoeken</span>
-          </Button>
-        }
-      >
-        <span>{lookup.error}</span>
-      </AdvisedFarmersState>
-    )
-  }
-
-  if (lookup.farmers.length === 0) {
-    return (
-      <AdvisedFarmersState icon={<Users aria-hidden="true" />} title="Geen boeren gevonden">
-        <span>
-          Met je e-mailadres <b>{email}</b> was je in NMI Portal geen adviseur van een boer. Was je
-          dat wel met een ander adres? Log dan met dat adres in.
-        </span>
-      </AdvisedFarmersState>
-    )
-  }
-
-  return <AdvisedFarmersList farmers={lookup.farmers} />
-}
+/** The tabs of the list, with the text for a tab without farmers. */
+const GROUPS: { group: AdvisedFarmerGroup; label: string; empty: string }[] = [
+  { group: "open", label: "Nog niet uitgenodigd", empty: "Al uw telers zijn uitgenodigd." },
+  { group: "invited", label: "Uitgenodigd", empty: "U hebt nog geen telers uitgenodigd." },
+  { group: "imported", label: "Overgestapt", empty: "Er is nog geen teler overgestapt." },
+]
 
 /** Formats an ISO date as a Dutch date, such as `18 december 2026`. */
 function formatDate(iso: string) {
@@ -160,12 +63,6 @@ function formatDateTime(iso: string) {
 function reachedTotalLimit(farmer: AdvisedFarmerRow, result: AdvisorInvitationResult | undefined) {
   return (result?.invite_limit ?? farmer.invite_limit) === "farm_total"
 }
-
-/**
- * How many times a farm can be invited in total, by all advisors together. The migration service
- * sets the invitation limits; keep this number, and the 7 days in the intro, in step with it.
- */
-const INVITATIONS_PER_FARM = 3
 
 /**
  * Why an invitation limit of NMI Portal stops inviting the farmer now, and from when it is
@@ -221,21 +118,6 @@ function LimitStatus({
   )
 }
 
-/**
- * When the daily limit of this user applies, from when they can invite again; `undefined` when it
- * doesn't. `null` when the service gave no time.
- */
-function advisorDayLimitUntil(
-  farmers: AdvisedFarmerRow[],
-  results: Record<string, AdvisorInvitationResult>,
-): string | null | undefined {
-  for (const result of Object.values(results)) {
-    if (result.invite_limit === "advisor_day") return result.next_invite_at ?? null
-  }
-  const farmer = farmers.find((row) => row.invite_limit === "advisor_day")
-  return farmer ? farmer.next_invite_at : undefined
-}
-
 /** Status text with an icon, for an outcome of this page that colour alone must not carry. */
 function OutcomeStatus({ tone, children }: { tone: "sent" | "error"; children: ReactNode }) {
   const Icon = tone === "sent" ? Check : CircleAlert
@@ -287,7 +169,8 @@ function FarmerStatus({
   }
   switch (farmer.blocked) {
     case "imported":
-      return <span className="text-muted-foreground">Al overgestapt</span>
+      // The tab says it already
+      return null
     case "no_address":
       return <span className="text-muted-foreground">Geen e-mailadres bekend</span>
     case "limited":
@@ -305,52 +188,23 @@ function FarmerStatus({
         <span key="invited" className="text-muted-foreground">
           {`Uitgenodigd op ${formatDate(farmer.invited_at)}`}
         </span>
-      ) : (
-        <span key="not-invited" className="text-muted-foreground">
-          Nog niet uitgenodigd
-        </span>
-      )
+      ) : null
   }
 }
 
 /** The farmer's name, or the farm's, for the accessible name of a button on their row. */
 function farmerLabel(farmer: AdvisedFarmerRow) {
-  return farmer.name ?? farmer.b_name_farm ?? "boer"
+  return farmer.name ?? farmer.b_name_farm ?? "teler"
 }
 
-/** A button that opens a pre-filled helpdesk ticket about this farmer. */
-function SupportButton({
-  farmer,
-  reason,
-  disabled,
-}: {
-  farmer: AdvisedFarmerRow
-  reason: "no_address" | "wrong_address" | "invite_limit"
-  disabled: boolean
-}) {
-  const label = {
-    no_address: "Adres doorgeven",
-    wrong_address: "Adres klopt niet?",
-    invite_limit: "Extra uitnodiging vragen",
-  }[reason]
-  return (
-    <Form method="POST">
-      <input type="hidden" name="reason" value={reason} />
-      <input type="hidden" name="name" value={farmer.name ?? ""} />
-      <input type="hidden" name="b_name_farm" value={farmer.b_name_farm ?? ""} />
-      <Button
-        type="submit"
-        name="intent"
-        value="support"
-        variant="outline"
-        disabled={disabled}
-        aria-label={`${label} (${farmerLabel(farmer)})`}
-      >
-        <span>{label}</span>
-      </Button>
-    </Form>
-  )
+/** The buttons that open a pre-filled helpdesk ticket about a farmer. */
+const SUPPORT_LABELS = {
+  no_address: "Adres doorgeven",
+  wrong_address: "Adres klopt niet?",
+  invite_limit: "Extra uitnodiging vragen",
 }
+
+type SupportReason = keyof typeof SUPPORT_LABELS
 
 /** The name of a farmer and their farm, as the first column of a row. */
 function FarmerName({ farmer }: { farmer: AdvisedFarmerRow }) {
@@ -369,48 +223,119 @@ function FarmerName({ farmer }: { farmer: AdvisedFarmerRow }) {
 /** Indents the status and action under the name on a phone, past the checkbox. */
 const UNDER_NAME = "pl-7 sm:pl-0"
 
-/**
- * The farmers as a list, in the shape of the advisor step of the import wizard: a checkbox per
- * farmer who can be invited, the status, and the action for that farmer. The bar above the list
- * selects all and invites the selection.
- */
-function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
-  const fetcher = useFetcher<InviteActionData>()
-  const navigation = useNavigation()
-  const [selection, setSelection] = useState<ReadonlySet<string>>(() => new Set())
-  // Outcomes of earlier submissions on this page; the last one comes from the fetcher.
-  const [earlierResults, setEarlierResults] = useState<Record<string, AdvisorInvitationResult>>({})
+/** `1 teler` or `5 telers`. */
+function countFarmers(count: number) {
+  return `${count} ${count === 1 ? "teler" : "telers"}`
+}
 
-  const results = { ...earlierResults }
-  for (const result of fetcher.data?.results ?? []) results[result.lookup_reference] = result
+/** Invites every farmer who was not invited yet, after a confirmation: emails can't be taken back. */
+function InviteAllButton({
+  count,
+  disabled,
+  isPending,
+  onConfirm,
+}: {
+  count: number
+  disabled: boolean
+  isPending: boolean
+  onConfirm: () => void
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger
+        render={
+          <Button type="button" className="w-full sm:w-auto" disabled={disabled}>
+            {isPending ? (
+              <Spinner aria-hidden="true" role="presentation" />
+            ) : (
+              <Send aria-hidden="true" />
+            )}
+            <span key={count}>{`Nodig ${countFarmers(count)} uit`}</span>
+          </Button>
+        }
+      />
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{`${countFarmers(count)} uitnodigen?`}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {count === 1
+              ? "De teler krijgt direct een e-mail met uw naam. Dat kunt u niet terugdraaien."
+              : `Er gaan direct ${count} e-mails met uw naam uit, één per teler. Dat kunt u niet terugdraaien.`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Annuleren</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>Uitnodigen</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+/**
+ * The farmers whom the user advised in NMI Portal, in a tab per status, so an advisor can invite
+ * them and follow who switched. Shows nothing for a user without such farmers.
+ */
+export function AdvisedFarmersBlock({ advised }: { advised: AdvisedFarmers }) {
+  // Mounts with the farmers, so the anchor scrolls into view once they are there
+  return advised.farmers.length > 0 ? <AdvisedFarmersList advised={advised} /> : null
+}
+
+function AdvisedFarmersList({ advised }: { advised: AdvisedFarmers }) {
+  const { farmers, hasError, isLoading, inviteFetcher: fetcher, refresh } = advised
+  const supportFetcher = useFetcher()
+  const startInviting = useAdvisedFarmersStore((state) => state.startInviting)
+  const [chosenGroup, setChosenGroup] = useState<AdvisedFarmerGroup | null>(null)
+  const [search, setSearch] = useState("")
+  const [showAll, setShowAll] = useState(false)
+  const [selection, setSelection] = useState<ReadonlySet<string>>(() => new Set())
+
+  // The list appears after the page loaded, so the browser can't scroll to the anchor itself
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const { hash, key: locationKey } = useLocation()
+  useEffect(() => {
+    if (hash !== `#${ADVISED_FARMERS_ANCHOR}`) return
+    headingRef.current?.scrollIntoView({ block: "start" })
+    headingRef.current?.focus({ preventScroll: true })
+  }, [hash, locationKey])
+
+  const lastResults = fetcher.data?.results
+  const isExpired = lastResults?.some((result) => result.expired) ?? false
 
   const submitting = fetcher.state !== "idle"
+  const busy = submitting || isLoading
   const pendingReferences = new Set(
     submitting ? (fetcher.formData?.getAll("lookup_reference") as string[]) : [],
   )
-  const supportPending = navigation.state !== "idle"
+  const pendingMethod = submitting ? fetcher.formData?.get("method") : null
 
-  const resultOf = (farmer: AdvisedFarmerRow) =>
-    farmer.lookup_reference ? results[farmer.lookup_reference] : undefined
+  const counts = { open: 0, invited: 0, imported: 0 }
+  for (const { group } of farmers) counts[group]++
+  const group =
+    chosenGroup ?? GROUPS.find((candidate) => counts[candidate.group] > 0)?.group ?? "open"
 
-  /**
-   * The reference to invite the farmer with now, or `null`: not when blocked, not when invited on
-   * this page already, and not when a limit refused it. An undeliverable address waits for the
-   * helpdesk, so it is not tried again here.
-   */
-  const inviteReference = (farmer: AdvisedFarmerRow) => {
-    const result = resultOf(farmer)
-    return result?.outcome === "sent" || result?.outcome === "undeliverable" || result?.invite_limit
-      ? null
-      : farmer.lookup_reference
-  }
+  const inGroup = farmers.filter((view) => view.group === group)
+  const found = searchAdvisedFarmers(inGroup, search)
+  const visible = showAll ? found : found.slice(0, PAGE_SIZE)
 
-  const invitable = farmers.flatMap((farmer) => inviteReference(farmer) ?? [])
-  const selected = invitable.filter((reference) => selection.has(reference))
-  // "Alles selecteren" takes at most what one submission may hold.
-  const selectable = invitable.slice(0, MAX_INVITES_PER_SUBMIT)
-  const allSelected = invitable.length > 0 && selected.length === selectable.length
+  const openInvitations = getOpenInvitations(farmers).slice(0, MAX_INVITES_PER_SUBMIT)
+  const selected = inGroup.flatMap(({ reference }) =>
+    reference !== null && selection.has(reference) ? [reference] : [],
+  )
+  // "Alles selecteren" takes at most what one submission may hold
+  const selectable = found
+    .flatMap(({ reference }) => reference ?? [])
+    .slice(0, MAX_INVITES_PER_SUBMIT)
+  const allSelected =
+    selectable.length > 0 && selectable.every((reference) => selection.has(reference))
   const selectionFull = selected.length >= MAX_INVITES_PER_SUBMIT
+  const dailyLimitUntil = getDailyLimitUntil(farmers)
+
+  function chooseGroup(next: AdvisedFarmerGroup) {
+    setChosenGroup(next)
+    setShowAll(false)
+    setSelection(new Set())
+  }
 
   function toggle(reference: string, checked: boolean) {
     const next = new Set(selection)
@@ -419,161 +344,304 @@ function AdvisedFarmersList({ farmers }: { farmers: AdvisedFarmerRow[] }) {
     setSelection(next)
   }
 
-  function invite(references: string[]) {
-    if (references.length === 0 || references.length > MAX_INVITES_PER_SUBMIT) return
-    // Keep the outcomes of the last submission, which the fetcher replaces.
-    setEarlierResults(results)
+  function invite(references: string[], method: InviteMethod) {
+    if (busy || references.length === 0 || references.length > MAX_INVITES_PER_SUBMIT) return
     setSelection(new Set())
+    startInviting()
     const formData = new FormData()
     formData.set("intent", "invite")
+    formData.set("method", method)
     for (const reference of references) formData.append("lookup_reference", reference)
-    void fetcher.submit(formData, { method: "POST" })
+    void fetcher.submit(formData, { method: "POST", action: ACTION_PATH })
   }
 
-  const lastResults = fetcher.data?.results ?? []
-  const sentCount = lastResults.filter((result) => result.outcome === "sent").length
-  const notSentCount = lastResults.length - sentCount
-  const dailyLimitUntil = advisorDayLimitUntil(farmers, results)
+  function askSupport(farmer: AdvisedFarmerRow, reason: SupportReason) {
+    void supportFetcher.submit(
+      {
+        intent: "support",
+        reason,
+        name: farmer.name ?? "",
+        b_name_farm: farmer.b_name_farm ?? "",
+      },
+      { method: "POST", action: ACTION_PATH },
+    )
+  }
+
+  const sentCount = lastResults?.filter((result) => result.outcome === "sent").length ?? 0
+  const notSentCount = (lastResults?.length ?? 0) - sentCount
 
   return (
-    <section aria-labelledby="advised-farmers-heading" className="space-y-3">
-      <div className="space-y-1">
-        <h3 id="advised-farmers-heading" className="text-lg font-semibold">
-          Boeren uit NMI Portal
-        </h3>
-        <p className="text-muted-foreground text-sm">
-          {`De boer krijgt een e-mail met je naam, op het adres dat in NMI Portal bekend is. Een boer kan één keer per 7 dagen en hooguit ${INVITATIONS_PER_FARM} keer worden uitgenodigd; uitnodigingen van andere adviseurs tellen mee.`}
-        </p>
+    <section aria-labelledby={ADVISED_FARMERS_ANCHOR} className="space-y-4 text-left">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-1">
+          <h2
+            ref={headingRef}
+            id={ADVISED_FARMERS_ANCHOR}
+            tabIndex={-1}
+            className="scroll-mt-20 text-2xl font-bold tracking-tight outline-none"
+          >
+            Telers uit NMI Portal
+          </h2>
+          <p className="text-muted-foreground max-w-prose">
+            {`U was in NMI Portal hun adviseur. Nodig ze uit om hun bedrijf over te zetten naar ${clientConfig.name}: zij importeren het zelf en kunnen u daarna toegang geven.`}
+          </p>
+        </div>
+        {openInvitations.length > 0 || pendingMethod === "all" ? (
+          <InviteAllButton
+            count={openInvitations.length}
+            disabled={busy}
+            isPending={pendingMethod === "all"}
+            onConfirm={() => invite(openInvitations, "all")}
+          />
+        ) : null}
       </div>
 
       <p aria-live="polite" className="text-sm empty:hidden">
-        {fetcher.state === "idle" && lastResults.length > 0 ? (
-          <span key={`${sentCount}-${notSentCount}`}>
+        {!submitting && lastResults ? (
+          <span key={`${sentCount}-${notSentCount}-${isExpired}`}>
             {sentCount > 0 && (
-              <span>{`${sentCount} ${sentCount === 1 ? "uitnodiging" : "uitnodigingen"} verstuurd.`}</span>
+              <span>{`${sentCount} ${sentCount === 1 ? "uitnodiging" : "uitnodigingen"} verstuurd. `}</span>
             )}
-            {sentCount > 0 && notSentCount > 0 && <span> </span>}
-            {notSentCount > 0 && (
-              <span>{`${notSentCount} niet verstuurd; zie de status bij de boer.`}</span>
-            )}
+            {isExpired ? (
+              <span>
+                De lijst was verlopen en is opnieuw opgehaald. Nodig de overige telers opnieuw uit.
+              </span>
+            ) : notSentCount > 0 ? (
+              <span>{`${notSentCount} niet verstuurd; zie de status bij de teler.`}</span>
+            ) : null}
           </span>
         ) : null}
       </p>
 
-      <div className="rounded-lg border">
-        <div className="bg-muted/40 flex flex-col gap-3 border-b p-3 sm:flex-row sm:items-center">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            {invitable.length > 0 ? (
-              <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
-                <Checkbox
-                  checked={allSelected}
-                  indeterminate={selected.length > 0 && !allSelected}
-                  onCheckedChange={(checked) =>
-                    setSelection(checked === true ? new Set(selectable) : new Set())
-                  }
-                />
-                <span>Alles selecteren</span>
-              </label>
-            ) : null}
-            <span
-              key={`${invitable.length}-${farmers.length}`}
-              className="text-muted-foreground text-sm"
-            >
-              {dailyLimitUntil !== undefined
-                ? `Je hebt in de afgelopen 24 uur het maximum aantal uitnodigingen verstuurd.${dailyLimitUntil ? ` Opnieuw uitnodigen vanaf ${formatDateTime(dailyLimitUntil)}.` : ""}`
-                : invitable.length === 0
-                  ? "Je kunt nu geen van deze boeren uitnodigen."
-                  : `${invitable.length} van ${farmers.length} ${farmers.length === 1 ? "boer" : "boeren"} kun je nu uitnodigen${invitable.length > MAX_INVITES_PER_SUBMIT ? `, ${MAX_INVITES_PER_SUBMIT} per keer` : ""}`}
-            </span>
-          </div>
-          {invitable.length > 0 || submitting ? (
-            <Button
-              type="button"
-              className="w-full sm:w-auto"
-              onClick={() => invite(selected)}
-              disabled={submitting || selected.length === 0}
-            >
-              {pendingReferences.size > 1 ? (
-                <Spinner aria-hidden="true" role="presentation" />
-              ) : (
-                <Send aria-hidden="true" />
-              )}
-              <span key={`selected-${selected.length}`}>
-                {selected.length === 0
-                  ? "Selectie uitnodigen"
-                  : `${selected.length} ${selected.length === 1 ? "boer" : "boeren"} uitnodigen`}
-              </span>
-            </Button>
-          ) : null}
+      {hasError && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+          <OutcomeStatus tone="error">
+            De status van uw telers kon niet worden bijgewerkt.
+          </OutcomeStatus>
+          <Button type="button" variant="outline" size="sm" onClick={refresh} disabled={isLoading}>
+            <span>Opnieuw zoeken</span>
+          </Button>
+        </div>
+      )}
+
+      {dailyLimitUntil !== undefined && (
+        <p className="text-muted-foreground text-sm">
+          {`U hebt in de afgelopen 24 uur het maximum aantal uitnodigingen verstuurd.${dailyLimitUntil ? ` Opnieuw uitnodigen kan vanaf ${formatDateTime(dailyLimitUntil)}.` : ""}`}
+        </p>
+      )}
+
+      <Tabs
+        value={group}
+        onValueChange={(value) => chooseGroup(value as AdvisedFarmerGroup)}
+        className="gap-3"
+      >
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <TabsList className="grid h-auto! w-full grid-cols-3 sm:inline-flex sm:h-9! sm:w-fit">
+            {GROUPS.map((tab) => (
+              <TabsTrigger
+                key={tab.group}
+                value={tab.group}
+                className="h-full flex-col justify-between gap-0 whitespace-normal sm:h-[calc(100%-1px)] sm:flex-row sm:gap-1.5 sm:whitespace-nowrap"
+              >
+                <span>{tab.label}</span>
+                <span key={counts[tab.group]} className="text-muted-foreground tabular-nums">
+                  {counts[tab.group]}
+                </span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {farmers.length > PAGE_SIZE && (
+            <InputGroup className="md:w-64">
+              <InputGroupAddon>
+                <Search aria-hidden="true" />
+              </InputGroupAddon>
+              <InputGroupInput
+                type="search"
+                aria-label="Zoek een teler of bedrijf"
+                placeholder="Zoek een teler of bedrijf"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </InputGroup>
+          )}
         </div>
 
-        <ul className="divide-y">
-          {farmers.map((farmer, index) => {
-            const reference = inviteReference(farmer)
-            const isSelected = reference !== null && selection.has(reference)
-            const result = resultOf(farmer)
-            return (
-              <li
-                key={farmer.lookup_reference ?? `row-${index}`}
-                className={cn(
-                  "flex flex-col gap-2 p-3 transition-colors sm:flex-row sm:items-center sm:gap-4",
-                  isSelected && "bg-muted/50",
+        <TabsContent value={group}>
+          <div className="bg-card overflow-hidden rounded-lg border">
+            {selectable.length > 1 || selected.length > 0 ? (
+              <div className="bg-muted/40 flex flex-col gap-3 border-b p-3 sm:min-h-15 sm:flex-row sm:items-center sm:justify-between">
+                <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
+                  <Checkbox
+                    checked={allSelected}
+                    indeterminate={selected.length > 0 && !allSelected}
+                    disabled={busy}
+                    onCheckedChange={(checked) =>
+                      setSelection(checked === true ? new Set(selectable) : new Set())
+                    }
+                  />
+                  <span
+                    key={selectable.length}
+                  >{`Selecteer ${countFarmers(selectable.length)}`}</span>
+                </label>
+                {selected.length === 0 && selectable.length < found.length && (
+                  <span
+                    key={found.length - selectable.length}
+                    className="text-muted-foreground text-sm"
+                  >
+                    {`${countFarmers(found.length - selectable.length)} kunt u nu niet uitnodigen`}
+                  </span>
                 )}
-              >
-                {reference !== null ? (
-                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                    <Checkbox
-                      checked={isSelected}
-                      disabled={!isSelected && selectionFull}
-                      onCheckedChange={(checked) => toggle(reference, checked === true)}
-                    />
-                    <FarmerName farmer={farmer} />
-                  </label>
-                ) : (
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <span aria-hidden="true" className="size-4 shrink-0" />
-                    <FarmerName farmer={farmer} />
-                  </div>
+                {selected.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full sm:w-auto"
+                    onClick={() => invite(selected, "selection")}
+                    disabled={busy}
+                  >
+                    <Send aria-hidden="true" />
+                    <span
+                      key={selected.length}
+                    >{`${countFarmers(selected.length)} uitnodigen`}</span>
+                  </Button>
                 )}
-                <div className={cn("text-sm sm:w-56 sm:shrink-0", UNDER_NAME)}>
-                  <FarmerStatus farmer={farmer} result={result} />
-                </div>
-                <div className={cn("sm:flex sm:w-44 sm:shrink-0 sm:justify-end", UNDER_NAME)}>
-                  {farmer.blocked === "no_address" ? (
-                    <SupportButton farmer={farmer} reason="no_address" disabled={supportPending} />
-                  ) : reachedTotalLimit(farmer, result) ? (
-                    <SupportButton
-                      farmer={farmer}
-                      reason="invite_limit"
-                      disabled={supportPending}
-                    />
-                  ) : result?.outcome === "undeliverable" ||
-                    (reference === null && farmer.blocked === "limited" && farmer.invited_at) ? (
-                    <SupportButton
-                      farmer={farmer}
-                      reason="wrong_address"
-                      disabled={supportPending}
-                    />
-                  ) : reference !== null ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => invite([reference])}
-                      disabled={submitting}
-                      aria-label={`${farmer.invited_at ? "Opnieuw uitnodigen" : "Uitnodigen"} (${farmerLabel(farmer)})`}
-                    >
-                      {pendingReferences.has(reference) && (
-                        <Spinner aria-hidden="true" role="presentation" />
-                      )}
-                      <span>{farmer.invited_at ? "Opnieuw uitnodigen" : "Uitnodigen"}</span>
-                    </Button>
-                  ) : null}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
+              </div>
+            ) : null}
+            {visible.length > 0 ? (
+              <ul className="divide-y">
+                {visible.map((view) => (
+                  <FarmerItem
+                    key={view.key}
+                    view={view}
+                    isSelected={view.reference !== null && selection.has(view.reference)}
+                    selectionFull={selectionFull}
+                    isPending={view.reference !== null && pendingReferences.has(view.reference)}
+                    busy={busy}
+                    supportPending={supportFetcher.state !== "idle"}
+                    onToggle={toggle}
+                    onInvite={(reference) => invite([reference], "single")}
+                    onSupport={askSupport}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground p-6 text-center text-sm">
+                <span key={inGroup.length > 0 ? "search" : group}>
+                  {inGroup.length > 0
+                    ? "Geen teler gevonden met deze zoekterm."
+                    : GROUPS.find((tab) => tab.group === group)?.empty}
+                </span>
+              </p>
+            )}
+            {visible.length < found.length && (
+              <div className="border-t p-2 text-center">
+                <Button type="button" variant="ghost" onClick={() => setShowAll(true)}>
+                  <span key={found.length}>{`Toon alle ${found.length}`}</span>
+                </Button>
+              </div>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      <p className="text-muted-foreground text-xs">
+        De e-mail gaat naar het adres dat in NMI Portal bekend is.
+      </p>
     </section>
+  )
+}
+
+/** One farmer: a checkbox when they can be invited, the status, and the action for that farmer. */
+function FarmerItem({
+  view: { farmer, result, reference },
+  isSelected,
+  selectionFull,
+  isPending,
+  busy,
+  supportPending,
+  onToggle,
+  onInvite,
+  onSupport,
+}: {
+  view: AdvisedFarmerView
+  isSelected: boolean
+  selectionFull: boolean
+  isPending: boolean
+  busy: boolean
+  supportPending: boolean
+  onToggle: (reference: string, checked: boolean) => void
+  onInvite: (reference: string) => void
+  onSupport: (farmer: AdvisedFarmerRow, reason: SupportReason) => void
+}) {
+  const supportReason: SupportReason | null =
+    farmer.blocked === "no_address"
+      ? "no_address"
+      : reachedTotalLimit(farmer, result)
+        ? "invite_limit"
+        : result?.outcome === "undeliverable" ||
+            (reference === null && farmer.blocked === "limited" && farmer.invited_at)
+          ? "wrong_address"
+          : null
+  const inviteLabel = farmer.invited_at ? "Opnieuw uitnodigen" : "Uitnodigen"
+  return (
+    <li
+      className={cn(
+        "flex flex-col gap-2 p-3 transition-colors sm:flex-row sm:items-center sm:gap-4",
+        isSelected && "bg-muted/50",
+      )}
+    >
+      {reference !== null ? (
+        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+          <Checkbox
+            checked={isSelected}
+            disabled={busy || (!isSelected && selectionFull)}
+            onCheckedChange={(checked) => onToggle(reference, checked === true)}
+          />
+          <FarmerName farmer={farmer} />
+        </label>
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span aria-hidden="true" className="size-4 shrink-0" />
+          <FarmerName farmer={farmer} />
+        </div>
+      )}
+      <div
+        className={cn(
+          "text-sm empty:hidden sm:block sm:w-64 sm:shrink-0 sm:empty:block",
+          UNDER_NAME,
+        )}
+      >
+        <FarmerStatus farmer={farmer} result={result} />
+      </div>
+      <div
+        className={cn(
+          "empty:hidden sm:flex sm:w-44 sm:shrink-0 sm:justify-end sm:empty:flex",
+          UNDER_NAME,
+        )}
+      >
+        {supportReason ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onSupport(farmer, supportReason)}
+            disabled={supportPending}
+            aria-label={`${SUPPORT_LABELS[supportReason]} (${farmerLabel(farmer)})`}
+          >
+            <span>{SUPPORT_LABELS[supportReason]}</span>
+          </Button>
+        ) : reference !== null ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onInvite(reference)}
+            disabled={busy}
+            aria-label={`${inviteLabel} (${farmerLabel(farmer)})`}
+          >
+            {isPending && <Spinner aria-hidden="true" role="presentation" />}
+            <span>{inviteLabel}</span>
+          </Button>
+        ) : null}
+      </div>
+    </li>
   )
 }

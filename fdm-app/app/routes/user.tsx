@@ -12,7 +12,6 @@ import { Sidebar, SidebarContent, SidebarInset, SidebarProvider } from "~/compon
 import { checkSession, getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
-import { isPortalImportConfigured } from "~/lib/portal-import.server"
 import type { Route } from "./+types/user"
 
 type UserLoaderData = ReturnType<typeof useLoaderData<typeof loader>>
@@ -46,7 +45,6 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
       user: session.user,
       userName: session.userName,
       initials: session.initials,
-      isPortalImportConfigured: isPortalImportConfigured(),
     }
   } catch (error) {
     throw handleLoaderError(error)
@@ -71,7 +69,7 @@ function UserShell({
       <Sidebar>
         <SidebarTitle />
         <SidebarContent>
-          <SidebarPlatform isPortalImportConfigured={loaderData.isPortalImportConfigured} />
+          <SidebarPlatform />
         </SidebarContent>
         <SidebarSupport
           name={loaderData.userName}

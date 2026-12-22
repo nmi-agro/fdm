@@ -56,8 +56,8 @@ export const PortalAdvisorRequestEmail = ({
       <Text className="text-[14px] leading-6 text-black">Hallo,</Text>
       <Text className="text-[14px] leading-6 text-black">
         {advisorName}, je adviseur in NMI Portal, vraagt je om {farm} over te zetten naar {appName}.
-        Je neemt dan je percelen, gewassen, bemestingen en bodemanalyses uit NMI Portal mee, zodat
-        je verder kunt waar je gebleven was.
+        Je neemt dan je percelen, bemestingen en bodemanalyses uit NMI Portal mee, zodat je verder
+        kunt waar je gebleven was. De gewassen komen uit de BRP.
       </Text>
       <Section className="mt-8 mb-2 text-center">
         <Button

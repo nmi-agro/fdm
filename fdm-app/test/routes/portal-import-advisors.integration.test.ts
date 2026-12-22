@@ -5,7 +5,8 @@
  */
 import type { ActionFunctionArgs } from "react-router"
 import { listPrincipalsForFarm } from "@nmi-agro/fdm-core"
-import { beforeAll, describe, expect, it, vi } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { serverConfig } from "~/lib/config.server"
 import { sendEmail } from "~/lib/email.server"
 import { fdm } from "~/lib/fdm.server"
 import { action, loader } from "~/routes/farm.create.$b_id_farm.$calendar.import-advisors"
@@ -23,6 +24,15 @@ let stranger: SeededUser
 beforeAll(async () => {
   owner = await seedUserWithFarm("advisors")
   stranger = await seedUserWithFarm("advisors-stranger")
+})
+
+// The step only exists when the import is configured
+const { portal_import } = serverConfig.integrations
+beforeEach(() => {
+  serverConfig.integrations.portal_import = { base_url: "http://localhost:8080" }
+})
+afterAll(() => {
+  serverConfig.integrations.portal_import = portal_import
 })
 
 /** Arguments of the action for the farm of `owner`, with the form fields. */
@@ -45,6 +55,22 @@ function args(form: Record<string, string>): ActionFunctionArgs {
 const advisorEmail = (label: string) => `${label}-${crypto.randomUUID().slice(0, 8)}@example.com`
 
 describe("NMI Portal import, advisors step", () => {
+  it("is not found when the import is not configured", async () => {
+    signInAs(owner.user)
+    serverConfig.integrations.portal_import = undefined
+    const loaded = await runRoute(() =>
+      loader(
+        loaderArgs(`/farm/create/${owner.ids.farm}/${owner.ids.year}/import-advisors`, {
+          b_id_farm: owner.ids.farm,
+          calendar: String(owner.ids.year),
+        }) as never,
+      ),
+    )
+    expect(loaded.status).toBe(404)
+    const posted = await runRoute(() => action(args({ intent: "skip" }) as never))
+    expect(posted.status).toBe(404)
+  })
+
   it("loads whether the user may share the farm, without BodemUp when it does not exist", async () => {
     signInAs(owner.user)
     const result = await runRoute(() =>

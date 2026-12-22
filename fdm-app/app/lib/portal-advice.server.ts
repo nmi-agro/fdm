@@ -1,5 +1,7 @@
 import type { FdmType } from "@nmi-agro/fdm-core"
 import * as service from "@nmi-agro/fdm-portal-import"
+import type { InviteMethod } from "~/lib/advised-farmers"
+import type { PortalAdviceSupportReason } from "~/lib/portal-import-support"
 import { portalImportPath } from "~/components/blocks/portal-import/paths"
 import { captureEvent } from "./analytics.server"
 import {
@@ -20,7 +22,7 @@ import {
 const BATCH_SIZE = 5
 
 /**
- * A farmer whom the user advised in NMI Portal, as shown on the advice page. It holds no email
+ * A farmer whom the user advised in NMI Portal, as shown in the list on Mijn bedrijven. It holds no email
  * address and no legacy identifier.
  */
 export interface AdvisedFarmerRow {
@@ -57,7 +59,7 @@ export type AdvisedFarmersLookup =
   | { result: "error"; error: string }
 
 /**
- * Turns a farmer of the service into a row of the advice page. The service decides whether the
+ * Turns a farmer of the service into a row of the list. The service decides whether the
  * farmer can be invited now; the row keeps the reference only when they can.
  */
 export function toAdvisedFarmerRow(farmer: service.AdvisedFarmer): AdvisedFarmerRow {
@@ -83,7 +85,7 @@ export function toAdvisedFarmerRow(farmer: service.AdvisedFarmer): AdvisedFarmer
 }
 
 /**
- * Looks up the farmers whom the user advised in NMI Portal, for the advice page, with whether the
+ * Looks up the farmers whom the user advised in NMI Portal, with whether the
  * invitation limits of the service allow inviting each one now.
  *
  * @param fdm - The FDM instance.
@@ -128,6 +130,8 @@ export interface AdvisorInvitationResult {
   invite_limit?: service.AdvisorRequestLimit
   /** From when the farmer can be invited again, ISO 8601, for a refusal by a limit. */
   next_invite_at?: string | null
+  /** Set when the reference has expired, so the farmers must be looked up again. */
+  expired?: true
 }
 
 /** Codes of the service for which an invitation is refused rather than failed. */
@@ -178,6 +182,7 @@ async function inviteAdvisedFarmer(
       outcome: refused ? "refused" : "failed",
       error: getErrorMessage(err),
       ...limit,
+      ...(code === "lookup_reference_expired" && { expired: true as const }),
     }
   }
 
@@ -198,7 +203,7 @@ async function inviteAdvisedFarmer(
         lookup_reference,
         outcome: "undeliverable",
         error:
-          "Het e-mailadres van deze boer kan geen e-mail ontvangen. Vraag de helpdesk om het adres te controleren.",
+          "Het e-mailadres van deze teler kan geen e-mail ontvangen. Vraag de helpdesk om het adres te controleren.",
       }
     }
     void handleActionError(err)
@@ -254,19 +259,58 @@ export async function inviteAdvisedFarmers(
 
 /**
  * Records sent invitations to farmers in PostHog (`portal_advisor_requests`): counts per outcome
- * only, no names, addresses or references.
+ * and how the farmers were picked only, no names, addresses or references.
  *
  * @param principal_id - ID of the user, the PostHog distinct ID.
  * @param results - Result of {@link inviteAdvisedFarmers}.
+ * @param method - Whether the user invited one farmer, a selection or everyone at once.
  */
-export function captureAdvisorRequests(principal_id: string, results: AdvisorInvitationResult[]) {
+export function captureAdvisorRequests(
+  principal_id: string,
+  results: AdvisorInvitationResult[],
+  method: InviteMethod,
+) {
   const count = (outcome: AdvisorInvitationResult["outcome"]) =>
     results.filter((result) => result.outcome === outcome).length
   captureEvent(principal_id, "portal_advisor_requests", {
+    method,
     requested: results.length,
     sent: count("sent"),
     refused: count("refused"),
     undeliverable: count("undeliverable"),
     failed: count("failed"),
   })
+}
+
+/**
+ * Records a lookup of advised farmers in PostHog (`portal_advisor_lookup`): the result and, when it
+ * succeeded, the number of farmers per status. This shows how many users advise farmers and how
+ * many of those farmers switched.
+ *
+ * @param principal_id - ID of the user, the PostHog distinct ID.
+ * @param lookup - Result of {@link lookupAdvisedFarmersOfUser}.
+ */
+export function captureAdvisorLookup(principal_id: string, lookup: AdvisedFarmersLookup) {
+  const farmers = lookup.result === "found" ? lookup.farmers : null
+  const count = (status: AdvisedFarmerRow["status"]) =>
+    farmers?.filter((farmer) => farmer.status === status).length
+  captureEvent(principal_id, "portal_advisor_lookup", {
+    result: lookup.result,
+    ...(farmers && {
+      farmers: farmers.length,
+      not_invited: count("not_invited"),
+      invited: count("invited"),
+      imported: count("imported"),
+      can_invite: farmers.filter((farmer) => farmer.blocked === null).length,
+      no_address: farmers.filter((farmer) => farmer.blocked === "no_address").length,
+    }),
+  })
+}
+
+/**
+ * Records in PostHog (`portal_advisor_support_requested`) that an advisor asked the helpdesk about
+ * a farmer they can't reach. Only the reason is sent.
+ */
+export function captureAdvisorSupport(principal_id: string, reason: PortalAdviceSupportReason) {
+  captureEvent(principal_id, "portal_advisor_support_requested", { reason })
 }
