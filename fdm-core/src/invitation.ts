@@ -18,10 +18,11 @@ export const MAX_INVITATIONS_PER_INVITER_PER_HOUR = 20
 
 /**
  * Maximum number of globally pending invitations a single target (email or principal)
- * may have at once across all resources.
+ * may have at once across all resources. Expired invitations don't count. High enough for an
+ * advisor whose farmers all invite them in the same week.
  * Enforced in {@link createInvitation} to prevent inbox flooding.
  */
-export const MAX_INVITATIONS_PENDING_PER_TARGET = 10
+export const MAX_INVITATIONS_PENDING_PER_TARGET = 200
 
 /**
  * Creates an invitation for a principal or email address to access a resource.
@@ -133,6 +134,7 @@ export async function createInvitation(
               and(
                 eq(authZSchema.invitation.target_email, targetEmail),
                 eq(authZSchema.invitation.status, "pending"),
+                gt(authZSchema.invitation.expires, new Date()),
               ),
             )
           if (pendingRow.value >= MAX_INVITATIONS_PENDING_PER_TARGET) {
@@ -177,6 +179,7 @@ export async function createInvitation(
               and(
                 eq(authZSchema.invitation.target_principal_id, targetPrincipalId!),
                 eq(authZSchema.invitation.status, "pending"),
+                gt(authZSchema.invitation.expires, new Date()),
               ),
             )
           if (pendingRow.value >= MAX_INVITATIONS_PENDING_PER_TARGET) {
