@@ -495,7 +495,7 @@ export const ExportedSoilAnalysisSchema = z
       `Obfuscated id of the field the soil was sampled on. ${NULL_WHEN_INVALID}`,
     ),
     a_date: DateStringSchema.nullable().describe(
-      `Date of the analysis in YYYY-MM-DD format. 31 January of the year for which the user entered the soil values. ${NULL_WHEN_INVALID}`,
+      `Date of the analysis in YYYY-MM-DD format. The sampling date of a mineral nitrogen analysis (only \`a_nmin_cc\`); otherwise 31 January of the year for which the user entered the soil values. ${NULL_WHEN_INVALID}`,
     ),
     a_source: z
       .string()
