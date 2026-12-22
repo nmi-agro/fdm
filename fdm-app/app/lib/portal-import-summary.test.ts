@@ -8,6 +8,7 @@ const none = {
   fertilizer_applications: 0,
   soil_analyses: 0,
   measures: 0,
+  grazings: 0,
 }
 
 describe("formatPortalImportCounts", () => {

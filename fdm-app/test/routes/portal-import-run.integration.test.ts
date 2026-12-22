@@ -153,6 +153,7 @@ const noItems = {
   fertilizer_applications: 0,
   soil_analyses: 0,
   measures: 0,
+  grazings: 0,
 }
 
 function exportOf(steps: ImportFarmStep[], invitationSuggestions: unknown[] = []) {
@@ -230,32 +231,29 @@ describe("NMI Portal import route", () => {
 
     expect(events[0]).toEqual({ type: "export" })
     const last = events.at(-1)
-    // The summary counts the first farm only, not the field and cultivation of the second. Without
-    // an NMI API key there are no suggestions, so no crops are added.
+    // The summary counts the first farm only, not the field of the second. The cultivation of the
+    // export is ignored, and without an NMI API key there are no BRP crops.
     expect(last).toEqual({
       type: "done",
       b_id_farm: expect.any(String),
       summary: {
-        imported: { ...noItems, fields: 2, cultivations: 1 },
+        imported: { ...noItems, fields: 2 },
         skipped: noItems,
       },
-      autoAssigned: {},
       invitations: [],
     })
     const b_id_farm = (last as { b_id_farm: string }).b_id_farm
 
-    // Progress over the 8 steps of the first farm (with the 4 catalogue steps), ending at the total
+    // Progress over the 7 steps of the first farm (with the 4 catalogue steps), ending at the total
     const progress = events.filter((e) => e.type === "progress")
     const importProgress = progress.filter((e) => e.phase === "import")
     expect(importProgress.length).toBeGreaterThan(0)
     expect(importProgress.at(-1)).toEqual({
       type: "progress",
       phase: "import",
-      completed: 8,
-      total: 8,
+      completed: 7,
+      total: 7,
     })
-    // Then the one year in which a field has no main cultivation
-    expect(progress.at(-1)).toEqual({ type: "progress", phase: "crops", completed: 1, total: 1 })
 
     expect(captured("portal_import_started")).toEqual([
       { calendar, has_kvk: false, has_address: false, has_postalcode: false },
@@ -266,11 +264,8 @@ describe("NMI Portal import route", () => {
         calendar,
         duration_ms: expect.any(Number),
         imported_fields: 2,
-        imported_cultivations: 1,
+        imported_cultivations: 0,
         skipped_fields: 0,
-        crops_years: 1,
-        crops_assigned: 0,
-        crops_missing: 1,
         crops_failed: 0,
         invitation_suggestions: 0,
         name_changed: false,
@@ -501,17 +496,25 @@ describe("NMI Portal import route", () => {
 describe("NMI Portal import route, main cultivations", () => {
   const NMI_ORIGIN = "https://api.nmi-agro.nl"
   const realFetch = globalThis.fetch
+  /** The crop at every location in 2023; grassland in 2024. */
+  let brpOf2023 = 265
+  let nmiFails = false
+
+  beforeEach(() => {
+    brpOf2023 = 265
+    nmiFails = false
+  })
 
   beforeAll(() => {
     setNmiApiKey("test-key")
-    // The NMI API knows grassland at every location in both years
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input))
       if (url.origin !== NMI_ORIGIN) return realFetch(input, init)
       if (url.pathname !== "/estimates") return new Response("Not stubbed", { status: 404 })
+      if (nmiFails) return new Response("Bad request", { status: 400 })
       return Response.json(
         nmiEstimatesBody([
-          { year: 2023, b_lu_brp: 265 },
+          { year: 2023, b_lu_brp: brpOf2023 },
           { year: 2024, b_lu_brp: 265 },
         ]),
       )
@@ -523,21 +526,68 @@ describe("NMI Portal import route, main cultivations", () => {
     setNmiApiKey(undefined)
   })
 
-  it("adds the BRP crop to the fields without a main cultivation, up to the calendar year", async () => {
-    const field = fieldStep("farm1", "f1", "Perceel zonder gewas")
+  /** A field at a new location, so no estimate of an earlier run is cached. */
+  function newField() {
+    const field = fieldStep("farm1", "f1", "Perceel 1")
+    return {
+      ...field,
+      arguments: {
+        ...field.arguments,
+        b_geometry: randomSquare(),
+        b_start: "2023-01-01T00:00:00.000+01:00",
+      },
+    } as ImportFarmStep
+  }
+
+  /** An export with a field that was mown and grazed in 2023, on a grassland of NMI Portal. */
+  function grassExport() {
+    return exportOf([
+      farmStep("farm1", "Proefbedrijf Import"),
+      ...catalogueSteps,
+      newField(),
+      step("addCultivation", {
+        b_lu_id_source: "lu1",
+        b_id_source: "f1",
+        b_lu_catalogue: "nl_265",
+        b_lu_start: "2023-01-01",
+        b_lu_end: "2023-12-31",
+        b_lu_variety: null,
+        m_cropresidue: false,
+      }),
+      step("addHarvest", {
+        b_id_harvesting_source: "m1",
+        b_lu_id_source: "lu1",
+        b_lu_harvest_date: "2023-06-01",
+        properties: {},
+      }),
+      step("addHerd", {
+        b_id_farm_source: "farm1",
+        l_id_herd_source: "h1",
+        l_herd_name: "Koeien",
+        l_id_category: "rvo_100",
+        l_start: "2023-01-01",
+      }),
+      step("addGrazing", {
+        l_id_grazing_source: "g1",
+        l_id_herd_source: "h1",
+        b_id_source: "f1",
+        l_grazing_start: "2023-07-01",
+        l_grazing_end: "2023-07-10",
+      }),
+    ])
+  }
+
+  async function importedCultivations(b_id_farm: string) {
+    return [...(await getCultivationsForFarm(fdm, user.user.id, b_id_farm)).values()].flat()
+  }
+
+  it("takes the crops from the BRP, as one cultivation for a grassland of several years", async () => {
     portal.importLegacyFarmOfUser.mockResolvedValue(
       exportOf([
         farmStep("farm1", "Proefbedrijf Import"),
         ...catalogueSteps,
-        {
-          ...field,
-          arguments: {
-            ...field.arguments,
-            // A new location, so no estimate of an earlier run is cached
-            b_geometry: randomSquare(),
-            b_start: "2023-01-01T00:00:00.000+01:00",
-          },
-        } as ImportFarmStep,
+        newField(),
+        cultivationStep("f1", "nl_233"),
       ]),
     )
 
@@ -545,23 +595,75 @@ describe("NMI Portal import route, main cultivations", () => {
 
     const last = events.at(-1) as Extract<PortalImportEvent, { type: "done" }>
     expect(last.type).toBe("done")
-    const [imported] = await getFields(fdm, user.user.id, last.b_id_farm)
-    // The first year gets the crop; a crop that lasts into the next year also fills that one
-    expect(last.autoAssigned["2023"]).toEqual([imported.b_id])
-    const cultivations = await getCultivationsForFarm(fdm, user.user.id, last.b_id_farm)
+    expect(last.summary).toEqual({
+      imported: { ...noItems, fields: 1, cultivations: 1 },
+      skipped: noItems,
+    })
+    const cultivations = await importedCultivations(last.b_id_farm)
+    expect(cultivations).toEqual([
+      expect.objectContaining({
+        b_lu_catalogue: "nl_265",
+        b_lu_start: new Date("2022-10-15"),
+        b_lu_end: null,
+      }),
+    ])
     for (const year of ["2023", "2024"]) {
-      expect(getMainCultivation(cultivations.get(imported.b_id) ?? [], year)?.b_lu_catalogue).toBe(
-        "nl_265",
-      )
+      expect(getMainCultivation(cultivations, year)?.b_lu_catalogue).toBe("nl_265")
     }
-    expect(events.filter((e) => e.type === "progress" && e.phase === "crops").at(-1)).toEqual({
-      type: "progress",
-      phase: "crops",
-      completed: 2,
-      total: 2,
+    // The crops are looked up before the steps run
+    const progress = events.filter((e) => e.type === "progress")
+    expect(progress[0]).toEqual({ type: "progress", phase: "crops", completed: 1, total: 1 })
+    expect(captured("portal_import_completed")).toEqual([
+      expect.objectContaining({ crops_failed: 0, grassland_conflicts: 0 }),
+    ])
+  })
+
+  it("adds mowings and grazings to the BRP grassland", async () => {
+    portal.importLegacyFarmOfUser.mockResolvedValue(grassExport())
+
+    const last = (await runImport()).at(-1)
+
+    expect(last).toMatchObject({
+      type: "done",
+      summary: {
+        imported: { ...noItems, fields: 1, cultivations: 1, harvests: 1, grazings: 1 },
+        skipped: noItems,
+      },
+    })
+  })
+
+  it("leaves out mowings and grazings on a crop that is not grassland, and keeps the import", async () => {
+    brpOf2023 = 259
+    portal.importLegacyFarmOfUser.mockResolvedValue(grassExport())
+
+    const last = (await runImport()).at(-1)
+
+    expect(last).toMatchObject({
+      type: "done",
+      summary: {
+        imported: { ...noItems, fields: 1, cultivations: 2 },
+        skipped: { ...noItems, harvests: 1, grazings: 1 },
+      },
     })
     expect(captured("portal_import_completed")).toEqual([
-      expect.objectContaining({ crops_years: 2, crops_missing: 0, crops_failed: 0 }),
+      expect.objectContaining({ grassland_conflicts: 1 }),
+    ])
+  })
+
+  it("imports the farm without crops when the NMI API fails", async () => {
+    nmiFails = true
+    portal.importLegacyFarmOfUser.mockResolvedValue(
+      exportOf([farmStep("farm1", "Proefbedrijf Import"), ...catalogueSteps, newField()]),
+    )
+
+    const last = (await runImport()).at(-1)
+
+    expect(last).toMatchObject({
+      type: "done",
+      summary: { imported: { ...noItems, fields: 1 } },
+    })
+    expect(captured("portal_import_completed")).toEqual([
+      expect.objectContaining({ crops_failed: 1 }),
     ])
   })
 })

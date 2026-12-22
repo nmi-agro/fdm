@@ -12,10 +12,8 @@ import { captureEvent } from "~/lib/analytics.server"
 import { getTimeframe, getTimeframeForYears } from "~/lib/calendar"
 import {
   findCultivationToContinue,
-  getMainCultivationYear,
   getYearsAfterLastCultivation,
   getYearsToFill,
-  yearInNetherlands,
 } from "~/lib/cultivation-years"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
@@ -232,96 +230,4 @@ export async function getYearsWithoutCultivations(
       .map((field) => ({ b_id: field.b_id, b_name: field.b_name }))
     return fields.length > 0 ? [{ year: String(year), fields }] : []
   })
-}
-
-/** Outcome of {@link assignMissingMainCultivations}. */
-export interface AssignedMainCultivations {
-  /** The fields that got a main cultivation, per calendar year; years without any are left out. */
-  assigned: Record<string, string[]>
-  /** The number of years that had fields without a main cultivation. */
-  years: number
-  /** The fields still without a main cultivation afterwards, summed over the years. */
-  missing: number
-  /** The suggestions that could not be added. */
-  failed: number
-}
-
-/**
- * Gives every field of a farm without a main cultivation its BRP-based suggestion as main
- * cultivation, as the Teeltassistent does, in every year from the farm's first year up to the
- * calendar year. The first year is the earliest start of a field or cultivation of the farm. Used
- * after an import from NMI Portal, whose fields can lack crops in some years.
- *
- * The years go in order, so a cultivation that lasts several years fills the years after it. A
- * field without a suggestion keeps no main cultivation.
- *
- * @param principal_id - The user; needs write access to the farm.
- * @param b_id_farm - The farm.
- * @param calendar - The last year to fill in.
- * @param source - Where the cultivations come from, for analytics.
- * @param onProgress - Optional. Called after each year with the years done and their total.
- */
-export async function assignMissingMainCultivations(
-  principal_id: string,
-  b_id_farm: string,
-  calendar: number,
-  source: string,
-  onProgress?: (completed: number, total: number) => void,
-): Promise<AssignedMainCultivations> {
-  const [fields, cultivationsByField] = await Promise.all([
-    getFields(fdm, principal_id, b_id_farm),
-    getCultivationsForFarm(fdm, principal_id, b_id_farm),
-  ])
-  // A crop sown in the autumn counts for the next year, in which it can be the main cultivation
-  const startYears = [
-    ...fields.flatMap((field) => (field.b_start ? [yearInNetherlands(field.b_start)] : [])),
-    ...[...cultivationsByField.values()]
-      .flat()
-      .flatMap((cultivation) =>
-        cultivation.b_lu_start ? [getMainCultivationYear(cultivation.b_lu_start)] : [],
-      ),
-  ]
-  if (startYears.length === 0) {
-    return { assigned: {}, years: 0, missing: 0, failed: 0 }
-  }
-  const firstYear = Math.min(...startYears)
-
-  const years = await getYearsWithoutCultivations(
-    principal_id,
-    b_id_farm,
-    calendar,
-    firstYear,
-    Number.POSITIVE_INFINITY,
-  )
-  const assigned: Record<string, string[]> = {}
-  let failed = 0
-  for (const [index, { year, fields: fieldsOfYear }] of years.entries()) {
-    const result = await acceptCultivationSuggestions(
-      principal_id,
-      b_id_farm,
-      year,
-      fieldsOfYear.map((field) => field.b_id),
-      source,
-    )
-    if (result.acceptedBIds.length > 0) assigned[year] = result.acceptedBIds
-    failed += result.failedCount
-    onProgress?.(index + 1, years.length)
-  }
-
-  const remaining =
-    years.length === 0
-      ? []
-      : await getYearsWithoutCultivations(
-          principal_id,
-          b_id_farm,
-          calendar,
-          firstYear,
-          Number.POSITIVE_INFINITY,
-        )
-  return {
-    assigned,
-    years: years.length,
-    missing: remaining.reduce((sum, year) => sum + year.fields.length, 0),
-    failed,
-  }
 }

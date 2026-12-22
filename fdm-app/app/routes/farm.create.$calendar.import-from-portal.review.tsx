@@ -77,7 +77,7 @@ type ImportState =
   | { status: "export" }
   | {
       status: "running"
-      phase: "import" | "estimates" | "crops"
+      phase: "crops" | "import" | "estimates"
       completed: number
       total: number
     }
@@ -89,7 +89,7 @@ function announcement(state: ImportState, percentage: number | null) {
   if (state.status === "export" || percentage === null)
     return "Bedrijf wordt opgehaald uit NMI Portal."
   const done = Math.floor(percentage / 25) * 25
-  if (state.phase === "crops") return `Gewassen aanvullen: ${done}% klaar.`
+  if (state.phase === "crops") return `Gewassen ophalen: ${done}% klaar.`
   return `Importeren: ${done}% klaar.`
 }
 
@@ -99,7 +99,7 @@ function progressTitle(state: ImportState) {
     return "Bodemgegevens per perceel schatten…"
   }
   if (state.status === "running" && state.phase === "crops") {
-    return "Gewassen aanvullen uit de BRP…"
+    return "Gewassen ophalen uit de BRP…"
   }
   if (state.status === "running") return "Bedrijf importeren…"
   return "Bedrijf ophalen uit NMI Portal…"

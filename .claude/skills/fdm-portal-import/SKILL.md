@@ -1,7 +1,7 @@
 ---
 name: fdm-portal-import
 description: Use when working on the fdm-portal-import package — the legacy portal farm import: looking up a legacy farm by email, fetching the export as a sequence of fdm-core calls, validating the steps against the FDM catalogues, running them with runImportSteps, the step and warning schemas, the error codes, or writing fdm-portal-import tests. Covers the data-minimisation rule (legacy farm ids and other unnecessary data never reach fdm-app, except in the helpdesk), the step status model, the single-transaction runner and the mocking pattern of its tests. Not for the fdm-core functions the steps call (see fdm-schema and the fdm-core conventions in AGENTS.md), the import screens in fdm-app (fdm-app-conventions), REST endpoints (fdm-api), or the fdm-rvo field import.
-version: 1.7.0
+version: 1.8.0
 user-invocable: true
 argument-hint: "[explain|add-step|review|test] [target]"
 license: MIT
@@ -35,7 +35,7 @@ Rules that follow:
 ## Flow
 
 ```
-lookupLegacyFarmOfUser ─▶ importLegacyFarmOfUser ─▶ revalidateImportSteps ─▶ user review ─▶ runImportSteps ─▶ claimLegacyFarmOfUser
+lookupLegacyFarmOfUser ─▶ importLegacyFarmOfUser ─▶ applyBrpCultivations ─▶ revalidateImportSteps ─▶ user review ─▶ runImportSteps ─▶ claimLegacyFarmOfUser
    POST /lookups              POST /farms/export        catalogue checks        (fdm-app)      one transaction     POST /farm-claims
    summary + counts           steps + warnings          + step linkage                         in fdm-core         after the commit
 ```
@@ -46,6 +46,7 @@ Every request goes through `authorized()` (`src/legacy-service-client.ts`): `LEG
 |---|---|
 | `lookupLegacyFarmOfUser(fdm, principal_id)` / `lookupLegacyFarmByEmail(email)` | Summary of the legacy farm: name, years, counts. `LegacyFarmNotFoundError` when there is none. |
 | `importLegacyFarmOfUser(fdm, principal_id)` / `importLegacyFarmByEmail(email)` | Fetches the export (`ExportFarmResponseSchema`): `stats`, `steps`, `invitationSuggestions`. |
+| `applyBrpCultivations({ steps, crops, catalogue, calendar, isGrassland })` | Pure function (`src/brp-cultivations.ts`): replaces the legacy cultivations by the BRP crops, moves the harvests to them and reports grassland conflicts. See "BRP cultivations". |
 | `revalidateImportSteps(fdm, principal_id, steps)` | Checks the steps against the FDM catalogues and links; marks steps `invalid` or `corrected` with a warning. Never throws for bad data, except `invalid_backend_response` when one of the four catalogue steps is missing or `invalid`. |
 | `runImportSteps(fdm, principal_id, steps, onProgress?)` | Runs the `valid` and `corrected` steps in fdm-core in one transaction; `onProgress({ completed, total })` is called after each step that runs (imported or skipped), inside the transaction. |
 | `claimLegacyFarmOfUser(fdm, principal_id, b_id_farm)` | Records at the service that the legacy farm was imported into `b_id_farm`, so later lookups return `already_imported`. Needs write access to the farm. Idempotent (`created: false` for an existing claim); `ClaimConflictError` (409, `claim_conflict`) when it is claimed for another farm. Call it after the import committed; fdm-app reports a failure but doesn't fail the import. |
@@ -67,7 +68,6 @@ The validators are pure functions of `(steps, catalogue)`; `revalidateImportStep
 
 | Validator | Marks invalid / corrected, with warning |
 |---|---|
-| `mergeImportedCultivations` | runs first; merges, per field, cultivations of the same code with the same start date (fdm-core refuses the second: `Cultivation already exists`, which aborts the import), and continuations of a crop without a default end date (`b_lu_harvestable` `multiple`/`none`, such as the legacy grassland per year): the previous one has no end, the next starts by the day after its end, or in the next year with no other crop starting in the gap. `once` crops (also asparagus) keep one cultivation per year. The merged step keeps the place and id of the first step (so its harvests still follow it), the earliest start and the last end; *corrected*, `cultivations_merged`. The other steps are removed and their harvests point to the merged one |
 | `validateImportedFarms` | a farm with the portal's default name `Farm 1` (ignoring case and whitespace): *corrected* to `Mijn Bedrijf`, `default_name_overridden` |
 | `validateImportedCultivations` | unknown catalogue code `unknown_cultivation`; end not after start (as `addCultivation` requires) `invalid_end_date`; a year outside `b_lu_ya` (checked without iterating over the period, so a very long period can't bypass it) `cultivation_not_valid_in_year` |
 | `validateImportedHarvests` | a once-harvested cultivation with its own harvest step (not invalid, dated, after the cultivation; the last one counts) whose end date differs from the harvest date: *corrected* to the harvest date, `cultivation_ended_by_harvest`. A harvest dated before the start of its cultivation (any kind): invalid, `invalid_harvest_date`, and it doesn't count for the end date. Runs before `validateImportedCultivations`, so that one checks the years against that end date |
@@ -79,6 +79,15 @@ The validators are pure functions of `(steps, catalogue)`; `revalidateImportStep
 | `fillImportedHarvestDefaults` | not a check: a harvest parameter that is `null` gets the cultivation's default from the `brp` catalogue (`getDefaultsForHarvestParameters`, once per code). Status and warnings unchanged. Runs **after** the last linkage, so only harvests that will be imported (not invalid, with a valid cultivation) are filled; `runImportSteps` passes only the non-null parameters |
 
 The new farm doesn't exist yet at validation time, so `revalidateImportSteps` reads the `baat` catalogue with `getFertilizersFromPublicCatalogues` of fdm-core, which needs no farm with the catalogue enabled. The other fdm-core fertilizer getters only return catalogues enabled on a farm of the principal.
+
+## BRP cultivations (`src/brp-cultivations.ts`)
+
+The cultivations of the legacy portal are never imported; they only tell which crop a harvest belongs to and which grassland a field had. The BRP main crop per field and year is the only source. fdm-app looks the crops up (`prepareImportSteps`, the NMI estimates of the field's location) and applies them **before** the validation, because the steps run in order and fdm-core refuses a grazing on a day without grassland, which rolls the whole import back.
+
+- **Years**: those in which the field is in use between 15 May and 15 July, up to the calendar year. No BRP crop, an unknown code or a failed lookup leaves the year empty; never fall back on the legacy crop.
+- **Periods**: consecutive years of a crop that is not harvested `once` are one cultivation, without an end date when it is the last one (unless the field ends or its code is discontinued). Start dates are the catalogue defaults, in the year before when after 15 July, also before the field starts.
+- **No overlap**: a multi-year crop ends before the next crop starts, and a crop after a `once` crop starts after its harvest. Grassland stays until its last mowing or grazing before the next crop. The test with random crops checks this; keep it.
+- **Grassland** is `b_lu_croprotation` `grass` with `b_lu_harvestable` `multiple`. A mowing or grazing without it is a conflict per field and year. Confirmed by the user: the legacy grassland code (not one of a `missing_grass` step), or `nl_266`. Not confirmed: the steps become invalid (`no_matching_cultivation`, `no_grassland`).
 
 ## Running the steps (`src/import.ts`)
 

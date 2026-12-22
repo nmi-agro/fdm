@@ -1,5 +1,4 @@
 import type { ActionFunctionArgs } from "react-router"
-import { revalidateImportSteps } from "@nmi-agro/fdm-portal-import"
 import { z } from "zod"
 import { PortalImportFarmDetailsSchema } from "~/components/blocks/portal-import/farm-details"
 import {
@@ -9,15 +8,10 @@ import {
 import { captureEvent } from "~/lib/analytics.server"
 import { getSession } from "~/lib/auth.server"
 import { isSupportedYear } from "~/lib/calendar"
-import {
-  type AssignedMainCultivations,
-  assignMissingMainCultivations,
-} from "~/lib/cultivation-suggestion.server"
 import { handleActionError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import {
   assertPortalImportConfigured,
-  autofixImportFarmSteps,
   finishPortalImport,
   getErrorCode,
   getLookupRefusal,
@@ -26,6 +20,7 @@ import {
   importLegacyFarmOfUser,
   lookupLegacyFarmOfUser,
   type PortalImportProgress,
+  prepareImportSteps,
   runImportSteps,
   startPortalImport,
   summarizePortalImport,
@@ -61,9 +56,9 @@ type FailedStage = "invalid_request" | "refused" | "export" | "no_farm" | "impor
  * (one {@link PortalImportEvent} per line), so the page can show a progress bar.
  *
  * The request body (`PortalImportRequest`) holds the farm details the user confirmed, which replace
- * those of NMI Portal, and the calendar year. After the import, the fields without a main
- * cultivation get the BRP-based one in every year up to that year; a failure there is reported
- * but does not fail the import.
+ * those of NMI Portal, and the calendar year. The cultivations are the BRP crops of each field up to
+ * that year, not those of NMI Portal; a failed lookup is reported and leaves the field without
+ * crops, but does not fail the import.
  *
  * When the user leaves the page, the stream closes but the import still runs to its end. While it
  * runs, a second request of the same user is refused, so a reload doesn't import the farm twice.
@@ -161,12 +156,18 @@ export async function action({ request }: ActionFunctionArgs) {
           return
         }
 
-        const correctedSteps = await revalidateImportSteps(fdm, principal_id, steps)
-        const farmSteps = autofixImportFarmSteps(b_id_farm_source, correctedSteps)
-        const portalFarm = farmSteps.find((s) => s.functionName === "addFarm")
+        const prepared = await prepareImportSteps(
+          fdm,
+          principal_id,
+          b_id_farm_source,
+          steps,
+          calendar,
+          { onProgress: sendProgress },
+        )
+        const portalFarm = prepared.steps.find((s) => s.functionName === "addFarm")
         const portalName =
           portalFarm?.functionName === "addFarm" ? portalFarm.arguments.b_name_farm : null
-        const finalSteps = withFarmDetails(farmSteps, b_id_farm_source, details)
+        const finalSteps = withFarmDetails(prepared.steps, b_id_farm_source, details)
 
         const runResult = await runImportSteps(fdm, principal_id, finalSteps, sendProgress)
         if (runResult.result === "error") {
@@ -174,20 +175,6 @@ export async function action({ request }: ActionFunctionArgs) {
           return
         }
         const { b_id_farm } = runResult
-
-        // The import is committed: a failure here leaves the fields without the crop to fill in.
-        let crops: AssignedMainCultivations = { assigned: {}, years: 0, missing: 0, failed: 0 }
-        try {
-          crops = await assignMissingMainCultivations(
-            principal_id,
-            b_id_farm,
-            calendar,
-            "portal_import",
-            (completed, total) => sendProgress({ phase: "crops", completed, total }),
-          )
-        } catch (err) {
-          void handleActionError(err)
-        }
 
         // The export as received: revalidation clears the links of rejected children.
         const summary = summarizePortalImport(b_id_farm_source, steps, runResult.imported)
@@ -203,10 +190,8 @@ export async function action({ request }: ActionFunctionArgs) {
               [`skipped_${kind}`, summary.skipped[kind]],
             ]),
           ),
-          crops_years: crops.years,
-          crops_assigned: Object.values(crops.assigned).reduce((sum, ids) => sum + ids.length, 0),
-          crops_missing: crops.missing,
-          crops_failed: crops.failed,
+          crops_failed: prepared.failedFields,
+          grassland_conflicts: prepared.conflicts.length,
           invitation_suggestions: invitations.length,
           has_kvk: details.b_businessid_farm !== null,
           has_address: details.b_address_farm !== null,
@@ -217,7 +202,6 @@ export async function action({ request }: ActionFunctionArgs) {
           type: "done",
           b_id_farm,
           summary,
-          autoAssigned: crops.assigned,
           invitations,
         })
       } catch (err) {
