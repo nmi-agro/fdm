@@ -258,6 +258,23 @@ describe("applyBrpCultivations, grassland conflicts", () => {
     expect(steps.every((s) => s.status === "valid")).toBe(true)
   })
 
+  it("does not let a confirmed grassland run on into a year that was no grassland", () => {
+    const steps = [
+      field(),
+      legacy("lu1", "nl_265", "2022-01-01", "2023-12-31"),
+      harvest("lu1", "2022-06-01"),
+      harvest("lu1", "2023-04-10"),
+    ]
+    const only2022 = (_field: string, year: number) => year === 2022
+    // Without a BRP crop in 2023, and with a crop that is sown after the mowing
+    const empty = apply(steps, {}, only2022)
+    expect(cultivations(empty.steps)).toEqual([["nl_265", "2021-10-15", "2022-12-31"]])
+    expect(empty.steps.slice(-2).map((s) => s.status)).toEqual(["valid", "invalid"])
+    const maize = apply(steps, { 2023: "nl_259" }, only2022)
+    expect(cultivations(maize.steps)[0]).toEqual(["nl_265", "2021-10-15", "2022-12-31"])
+    expect(maize.steps.slice(-2).map((s) => s.status)).toEqual(["valid", "invalid"])
+  })
+
   it("uses temporary grassland when the legacy grassland was made up or missing", () => {
     const generated = [
       field(),

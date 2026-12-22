@@ -131,11 +131,15 @@ interface FieldInput {
 /**
  * Turns the main crop per year into cultivations that don't overlap, in order of their start.
  * Consecutive years of a crop that is not harvested once are one cultivation.
+ *
+ * @param notGrassland - The years without a grassland, according to the user: grassland of an
+ *   earlier year doesn't run on into them.
  */
 function placeCultivations(
   field: FieldInput,
   mainCrops: ReadonlyMap<number, BrpCatalogueEntry>,
   lastCatalogueYear: number,
+  notGrassland: ReadonlySet<number> = new Set(),
 ): Placed[] {
   const runs: { entry: BrpCatalogueEntry; first: number; last: number }[] = []
   for (const year of [...mainCrops.keys()].sort((a, b) => a - b)) {
@@ -171,7 +175,9 @@ function placeCultivations(
             ? yearEnd
             : earlier(addDays(start, -1), `${previous.last + 1}-${MAIN_WINDOW_START}`)
         for (const event of field.events) {
-          if (event.end <= limit) end = later(end, event.end)
+          if (event.end <= limit && !notGrassland.has(yearOf(event.end))) {
+            end = later(end, event.end)
+          }
         }
       }
       previous.end = end
@@ -188,13 +194,15 @@ function placeCultivations(
     placed.push({ id: `brp:${field.b_id_source}:${first}`, entry, first, last, start, end })
   }
 
-  // The last crop runs on until the field ends, as long as its code stays available
+  // The last crop runs on until the field ends, as long as its code stays available and the user
+  // didn't say that it was no grassland in a later year
   const last = placed.at(-1)
   if (last && last.entry.b_lu_harvestable !== "once") {
     const until = field.end === null ? lastCatalogueYear : yearOf(field.end)
     let available = true
     for (let year = last.last + 1; year <= until; year++) {
       available &&= isAvailable(last.entry, year)
+      if (isGrass(last.entry) && notGrassland.has(year)) available = false
     }
     last.end = available ? field.end : `${last.last}-12-31`
   }
@@ -369,7 +377,8 @@ export function applyBrpCultivations({
         const grassland = grasslandIn(b_id_source, year)
         if (grassland) mainCrops.set(year, grassland)
       }
-      placed = placeCultivations(field, mainCrops, lastCatalogueYear)
+      const denied = new Set([...byYear.keys()].filter((year) => !confirmed.includes(year)))
+      placed = placeCultivations(field, mainCrops, lastCatalogueYear, denied)
     }
     placedByField.set(b_id_source, placed)
     for (const event of field.events) {
