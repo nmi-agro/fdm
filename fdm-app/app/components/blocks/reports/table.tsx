@@ -82,13 +82,12 @@ export function DataTable<TData extends ReportRowData>({
   return (
     <div className="space-y-4">
       {canModify && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        // One row only from lg up: below that the text and the form compete for the width
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <p className="text-muted-foreground text-sm">
             Overzicht van gegenereerde rapporten per teeltjaar.
           </p>
-          <div className="flex items-center gap-2">
-            <NewReportForm />
-          </div>
+          <NewReportForm />
         </div>
       )}
       <div className="relative overflow-x-auto rounded-md border">

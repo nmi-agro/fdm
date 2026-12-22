@@ -7,7 +7,7 @@ import { decodeCursor, encodeCursor, PAGE_SIZE } from "../cursor"
 
 /**
  * The services the MCP server runs operations with: all of fdm-api's services except report
- * branding, which only the fertilizer plans need and no tool uses.
+ * branding, which only the report PDFs need and no tool uses.
  */
 export type McpServices = Omit<FdmApiServices, "getReportBranding">
 
