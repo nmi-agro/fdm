@@ -289,6 +289,7 @@ export {
 } from "./invitation"
 export {
   addMeasure,
+  addMeasureWithAvailabilityUnchecked,
   getMeasure,
   getMeasures,
   getMeasureFromCatalogue,

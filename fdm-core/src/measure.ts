@@ -211,6 +211,8 @@ async function assertNoMeasureOverlap(
  * @param m_start The start date of the measure.
  * @param m_end The optional last day the measure is applied (inclusive, Europe/Amsterdam). A date on 1 January is treated as 31 December of the previous year. Omit or pass undefined for doorlopend (ongoing).
  * @returns A Promise resolving to the new `b_id_measure`.
+ * @throws A {@link MeasureNotAvailableError} as `cause` when the measure is not available on
+ *   `m_start` in the catalogue.
  */
 export async function addMeasure(
   fdm: FdmType,
@@ -220,11 +222,66 @@ export async function addMeasure(
   m_start: Date,
   m_end?: Date,
 ): Promise<string> {
+  return insertMeasure(fdm, principal_id, b_id, m_id, m_start, m_end, "addMeasure", true)
+}
+
+/**
+ * Creates a measure instance and applies it to a field, like {@link addMeasure}, but without
+ * checking that the measure is available on `m_start` in the catalogue.
+ *
+ * Use it only to record a measure that was taken before, when it was still available: for
+ * example a measure from an earlier system whose catalogue entry has since been set to inactive.
+ * Everything else is checked as in {@link addMeasure}: the permission on the field, the measure
+ * catalogue being enabled on the farm, the end date, and overlap with the same measure on the
+ * field.
+ *
+ * @param fdm The FDM instance providing the connection to the database.
+ * @param principal_id The ID of the principal making the request.
+ * @param b_id The ID of the field to apply the measure to.
+ * @param m_id The catalogue ID of the measure (e.g. "bln_BM1").
+ * @param m_start The start date of the measure.
+ * @param m_end The optional last day the measure is applied (inclusive, Europe/Amsterdam). A date on 1 January is treated as 31 December of the previous year. Omit or pass undefined for doorlopend (ongoing).
+ * @returns A Promise resolving to the new `b_id_measure`.
+ */
+export async function addMeasureWithAvailabilityUnchecked(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id: schema.fieldsTypeSelect["b_id"],
+  m_id: schema.measuresCatalogueTypeSelect["m_id"],
+  m_start: Date,
+  m_end?: Date,
+): Promise<string> {
+  return insertMeasure(
+    fdm,
+    principal_id,
+    b_id,
+    m_id,
+    m_start,
+    m_end,
+    "addMeasureWithAvailabilityUnchecked",
+    false,
+  )
+}
+
+/**
+ * Shared body of {@link addMeasure} and {@link addMeasureWithAvailabilityUnchecked}. Checks the
+ * permission itself; `checkAvailability` only decides whether the availability is checked.
+ */
+async function insertMeasure(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id: schema.fieldsTypeSelect["b_id"],
+  m_id: schema.measuresCatalogueTypeSelect["m_id"],
+  m_start: Date,
+  m_end: Date | undefined,
+  caller: "addMeasure" | "addMeasureWithAvailabilityUnchecked",
+  checkAvailability: boolean,
+): Promise<string> {
   if (m_end !== undefined && adjustEndDateAtYearStart(m_end).getTime() < m_start.getTime()) {
     throw new Error("m_end cannot be earlier than m_start")
   }
   try {
-    await checkPermission(fdm, "field", "write", b_id, principal_id, "addMeasure")
+    await checkPermission(fdm, "field", "write", b_id, principal_id, caller)
 
     // Verify the catalogue is enabled for the farm this field belongs to
     const fieldFarm = await fdm
@@ -244,7 +301,7 @@ export async function addMeasure(
     if (catalogueSource.length === 0) {
       throw new Error(`Measure catalogue item not found: ${m_id}`)
     }
-    assertMeasureAvailableOn(m_id, catalogueSource[0], m_start)
+    if (checkAvailability) assertMeasureAvailableOn(m_id, catalogueSource[0], m_start)
     if (fieldFarm.length > 0) {
       const enabled = await fdm
         .select()
@@ -276,7 +333,7 @@ export async function addMeasure(
     })
     return b_id_measure
   } catch (err) {
-    throw handleError(err, "Exception for addMeasure", {
+    throw handleError(err, `Exception for ${caller}`, {
       b_id,
       m_id,
       m_start,

@@ -10,6 +10,7 @@ import {
   addHarvest,
   addHerd,
   addMeasure,
+  addMeasureWithAvailabilityUnchecked,
   addSoilAnalysis,
   enableAnimalCategoryCatalogue,
   enableCultivationCatalogue,
@@ -19,12 +20,18 @@ import {
   getCultivation,
   getFertilizersFromCatalogue,
   getHarvests,
+  getMeasureFromCatalogue,
   removeAnimalsFromHerd,
   removeHarvest,
 } from "@nmi-agro/fdm-core"
 import { handleError } from "./error"
 import { type ImportFarmStep, soilParameterDescriptions } from "./schemas"
-import { assertCatalogueSteps, CATALOGUE_STEPS, type CatalogueStepName } from "./validation"
+import {
+  assertCatalogueSteps,
+  CATALOGUE_STEPS,
+  type CatalogueStepName,
+  isInactiveMeasure,
+} from "./validation"
 
 /** Cultivation catalogue that the `enableCultivationCatalogue` step enables. */
 const CULTIVATION_CATALOGUE = "brp"
@@ -122,6 +129,8 @@ function withoutNulls<T extends Record<string, unknown>>(record: T): Partial<T> 
  * - A harvest of a cultivation that is harvested once first removes the harvest that fdm-core
  *   added on the end date of the cultivation, or an earlier harvest step. The cultivation then
  *   ends on the date of this harvest.
+ * - A measure that was set to inactive in the catalogue (its availability ends before 1980) is
+ *   recorded without checking its availability, with `addMeasureWithAvailabilityUnchecked`.
  * - Dates in `YYYY-MM-DD` format are read as midnight UTC.
  *
  * @param fdm - The FDM instance providing the connection to the database. The instance can be
@@ -309,11 +318,17 @@ async function runImportStepsInTransaction(
       case "addMeasure": {
         const a = step.arguments
         const field = created(fields, a.b_id_source, "field")
-        return await addMeasure(
+        const m_id = required(a.m_id_catalogue, "m_id_catalogue")
+        // The legacy portal recorded an inactive measure while it was still available, so its
+        // availability is not checked. Looked up here, because the steps come back from fdm-app.
+        const entry = await getMeasureFromCatalogue(fdm, m_id)
+        const add =
+          entry && isInactiveMeasure(entry) ? addMeasureWithAvailabilityUnchecked : addMeasure
+        return await add(
           fdm,
           principal_id,
           field.b_id,
-          required(a.m_id_catalogue, "m_id_catalogue"),
+          m_id,
           new Date(required(a.m_start, "m_start")),
           a.m_end === null ? undefined : new Date(a.m_end),
         )

@@ -16,6 +16,7 @@ import {
 import {
   CATALOGUE_STEPS,
   type ImportCatalogues,
+  isInactiveMeasure,
   REQUIRED_ESTIMATE_SOIL_PARAMETERS,
   revalidateImportSteps,
   validateImportedCultivations,
@@ -934,17 +935,40 @@ describe("validateImportedMeasures", () => {
     expect(result.warnings).toEqual(["measure_not_valid_in_time_period"])
   })
 
-  it("should invalidate a withdrawn measure as unknown, whatever its period", () => {
+  it("should keep an inactive measure with its own period, whatever its availability", () => {
+    const steps = [
+      measure("a", "bln_TEST2", "field1", { m_start: "1970-01-01", m_end: "1970-01-02" }),
+      measure("b", "bln_TEST2", "field2", { m_start: "2024-01-01", m_end: null }),
+    ]
+
+    expect(validateImportedMeasures(steps, catalogue)).toEqual(steps)
+  })
+
+  it("should still check the dates and conflicts of an inactive measure", () => {
     const result = validateImportedMeasures(
       [
-        measure("a", "bln_TEST2", "field1", { m_start: "1970-01-01", m_end: "1970-01-02" }),
-        measure("b", "bln_TEST2", "field2", { m_start: "2024-01-01", m_end: null }),
+        measure("a", "bln_TEST2", "field1", { m_start: null }),
+        measure("b", "bln_TEST2", "field2", { m_start: "2024-06-01", m_end: "2024-05-31" }),
+        measure("c", "bln_TEST2", "field3", { m_start: "2023-01-01", m_end: null }),
+        measure("d", "bln_TEST2", "field3", { m_start: "2024-01-01", m_end: "2024-12-31" }),
       ],
       catalogue,
     )
 
-    expect(result.map((s) => s.status)).toEqual(["invalid", "invalid"])
-    expect(result.map((s) => s.warnings)).toEqual([["unknown_measure"], ["unknown_measure"]])
+    expect(result.map((s) => s.warnings)).toEqual([
+      ["missing_start_date"],
+      ["invalid_end_date"],
+      ["conflicting_measure"],
+      ["conflicting_measure"],
+    ])
+  })
+
+  it.each([
+    ["ends before 1980", "1979-12-31", true],
+    ["ends on 1 January 1980", "1980-01-01", false],
+    ["has no end", null, false],
+  ])("should treat a measure whose availability %s as inactive: %s", (_label, end, expected) => {
+    expect(isInactiveMeasure({ m_available_end: end })).toBe(expected)
   })
 
   it("should not check the availability of a measure that ends before it starts", () => {

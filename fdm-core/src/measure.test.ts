@@ -12,6 +12,7 @@ import { addField, removeField } from "./field"
 import { createId } from "./id"
 import {
   addMeasure,
+  addMeasureWithAvailabilityUnchecked,
   getMeasure,
   getMeasureFromCatalogue,
   getMeasures,
@@ -743,6 +744,63 @@ describe("Measure Data Model", () => {
       await expect(
         addMeasure(fdm, principal_id, b_id, starting.m_id, new Date("2023-06-30")),
       ).rejects.toMatchObject({ cause: { name: "MeasureNotAvailableError" } })
+    })
+
+    it("should record a measure that is not available when its availability is unchecked", async () => {
+      const b_id_measure = await addMeasureWithAvailabilityUnchecked(
+        fdm,
+        principal_id,
+        b_id,
+        inactive.m_id,
+        new Date("2023-03-01"),
+        new Date("2023-10-31"),
+      )
+
+      const measure = await getMeasure(fdm, principal_id, b_id_measure)
+      expect(measure.m_id).toBe(inactive.m_id)
+      expect(measure.m_start).toEqual(new Date("2023-03-01"))
+      expect(measure.m_end).toEqual(new Date("2023-10-31"))
+    })
+
+    it("should still check the rest when the availability is unchecked", async () => {
+      await addMeasureWithAvailabilityUnchecked(
+        fdm,
+        principal_id,
+        b_id,
+        inactive.m_id,
+        new Date("2023-03-01"),
+      )
+      // The same measure in an overlapping period
+      await expect(
+        addMeasureWithAvailabilityUnchecked(
+          fdm,
+          principal_id,
+          b_id,
+          inactive.m_id,
+          new Date("2024-03-01"),
+        ),
+      ).rejects.toThrow("Exception for addMeasureWithAvailabilityUnchecked")
+      // An end date before the start date
+      await expect(
+        addMeasureWithAvailabilityUnchecked(
+          fdm,
+          principal_id,
+          b_id,
+          inactive.m_id,
+          new Date("2023-03-01"),
+          new Date("2023-02-01"),
+        ),
+      ).rejects.toThrow("m_end cannot be earlier than m_start")
+      // No write permission on the field
+      await expect(
+        addMeasureWithAvailabilityUnchecked(
+          fdm,
+          createId(),
+          b_id,
+          inactive.m_id,
+          new Date("2022-03-01"),
+        ),
+      ).rejects.toThrow("Principal does not have permission to perform this action")
     })
 
     it("should accept a start date on the first or last day of the availability", async () => {

@@ -568,10 +568,24 @@ function measureEnd(m_end: string): string {
 }
 
 /**
- * Measures whose availability in the catalogue ends before this day were withdrawn: the import
- * treats them as unknown.
+ * Measures whose availability in the catalogue ends before this day were set to inactive. The
+ * import doesn't check their availability: the legacy portal recorded them while they were still
+ * available.
  */
-const MEASURE_WITHDRAWN_BEFORE = "1980-01-01"
+const MEASURE_INACTIVE_BEFORE = "1980-01-01"
+
+/**
+ * Whether a measure was set to inactive in the catalogue: its availability ends before 1 January
+ * 1980. Such a measure is imported without checking its availability.
+ *
+ * @param entry - The catalogue entry of the measure.
+ * @returns `true` when the availability of the measure ends before 1 January 1980.
+ */
+export function isInactiveMeasure(
+  entry: Pick<ImportCatalogues["measures"][number], "m_available_end">,
+): boolean {
+  return entry.m_available_end != null && entry.m_available_end < MEASURE_INACTIVE_BEFORE
+}
 
 /** Outcome of {@link clipToAvailability}. */
 type MeasureAvailabilityCheck =
@@ -623,8 +637,7 @@ function clipToAvailability(
  * the same field.
  *
  * Entries that have an unknown measure become invalid and "unknown_measure" is added to their
- * warnings. So do entries of a measure whose availability in the catalogue ends before 1 January
- * 1980, whatever their period. Entries without a start date become invalid and
+ * warnings. Entries without a start date become invalid and
  * "missing_start_date" is added. Entries that end before they start become invalid and
  * "invalid_end_date" is added.
  *
@@ -632,7 +645,9 @@ function clipToAvailability(
  * become invalid and "measure_not_valid_in_time_period" is added. Entries whose period overlaps it
  * only in part become corrected: their start and end dates are clipped to the availability period
  * and "measure_time_period_clipped" is added. An entry without end date is clipped to the last day
- * of availability when the measure has one.
+ * of availability when the measure has one. The availability of an inactive measure (see
+ * {@link isInactiveMeasure}) is not checked: its entries keep their period, and `runImportSteps`
+ * records them without the availability check of fdm-core.
  *
  * Entries that conflict with each other (one lists the other in `m_conflicts`, or both are the same
  * measure) while both are applied on a common day are both marked invalid and the warning
@@ -655,11 +670,8 @@ export function validateImportedMeasures(
   const checked = mapSteps(steps, "addMeasure", (step) => {
     const { m_id_catalogue, m_start, m_end } = step.arguments
     const entry = m_id_catalogue === null ? undefined : byId.get(m_id_catalogue)
-    const known =
-      entry !== undefined &&
-      (entry.m_available_end == null || entry.m_available_end >= MEASURE_WITHDRAWN_BEFORE)
     let next = step
-    if (!known) {
+    if (entry === undefined) {
       next = withIssue(next, "invalid", "unknown_measure")
     }
     if (m_start === null) {
@@ -668,7 +680,11 @@ export function validateImportedMeasures(
       next = withIssue(next, "invalid", "invalid_end_date")
     }
     // The period can only be compared with the availability when both are sound.
-    if (!known || m_start === null || next.warnings.includes("invalid_end_date")) return next
+    if (entry === undefined || m_start === null || next.warnings.includes("invalid_end_date")) {
+      return next
+    }
+    // Recorded while it was still available, so it is imported with its own period.
+    if (isInactiveMeasure(entry)) return next
 
     const availability = clipToAvailability(m_start, m_end, entry)
     if (availability.kind === "not_available") {

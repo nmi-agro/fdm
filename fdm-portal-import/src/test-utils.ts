@@ -38,6 +38,18 @@ export const TEST_MEASURES = [
     m_source_url: null,
     m_conflicts: null,
   },
+  {
+    // Set to inactive: its availability ended before 1980.
+    m_id: "bln_TEST4",
+    m_source: "bln",
+    m_name: "Test measure 4",
+    m_description: null,
+    m_summary: null,
+    m_source_url: null,
+    m_conflicts: null,
+    m_available_start: "1970-01-01",
+    m_available_end: "1970-01-02",
+  },
 ]
 
 /** Creates an fdm-core instance on the test database that `setup-test.ts` migrated. */

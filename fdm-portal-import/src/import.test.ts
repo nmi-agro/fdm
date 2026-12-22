@@ -520,6 +520,31 @@ describe("runImportSteps", () => {
     expect(measures.find((m) => m.m_id === TEST_MEASURES[2].m_id)?.m_end).toBeNull()
   })
 
+  it("should add an inactive measure without checking its availability", async () => {
+    const result = await importSteps(principal_id, [
+      farm(),
+      step("enableMeasureCatalogue", null),
+      field(),
+      step("addMeasure", {
+        m_id_source: "m1",
+        b_id_source: "field1",
+        m_id_catalogue: TEST_MEASURES[3].m_id,
+        m_start: "2023-01-01",
+        m_end: "2023-12-31",
+      }),
+    ])
+
+    expect(result.results.every((r) => r.outcome === "imported")).toBe(true)
+    const [f] = await getFields(fdm, principal_id, result.b_id_farms[0])
+    expect(await getMeasures(fdm, principal_id, f.b_id)).toEqual([
+      expect.objectContaining({
+        m_id: TEST_MEASURES[3].m_id,
+        m_start: new Date("2023-01-01"),
+        m_end: new Date("2023-12-31"),
+      }),
+    ])
+  })
+
   it("should abort on a measure without start date", async () => {
     const user = await createTestUser(fdm)
 
