@@ -16,6 +16,7 @@ import type { Timeframe } from "./timeframe"
 import { checkPermission } from "./authorization"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
+import { addToFarm, emptyMapPerFarm } from "./farm-map"
 import { createId } from "./id"
 import {
   type AggregationAnalysis,
@@ -485,180 +486,211 @@ export async function getSoilAnalysesForFarm(
   try {
     await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getSoilAnalysesForFarm")
 
-    let whereClause: SQL | undefined
-    if (timeframe?.start && timeframe.end) {
-      whereClause = and(
-        eq(schema.fieldAcquiring.b_id_farm, b_id_farm),
-        or(
-          gte(schema.soilSampling.b_sampling_date, timeframe.start),
-          isNull(schema.soilSampling.b_sampling_date),
-        ),
-        or(
-          lte(schema.soilSampling.b_sampling_date, timeframe.end),
-          isNull(schema.soilSampling.b_sampling_date),
-        ),
-      )
-    } else if (timeframe?.start) {
-      whereClause = and(
-        eq(schema.fieldAcquiring.b_id_farm, b_id_farm),
-        or(
-          gte(schema.soilSampling.b_sampling_date, timeframe.start),
-          isNull(schema.soilSampling.b_sampling_date),
-        ),
-      )
-    } else if (timeframe?.end) {
-      whereClause = and(
-        eq(schema.fieldAcquiring.b_id_farm, b_id_farm),
-        or(
-          lte(schema.soilSampling.b_sampling_date, timeframe.end),
-          isNull(schema.soilSampling.b_sampling_date),
-        ),
-      )
-    } else {
-      whereClause = eq(schema.fieldAcquiring.b_id_farm, b_id_farm)
-    }
-
-    const rows = await fdm
-      .select({
-        a_id: schema.soilAnalysis.a_id,
-        a_date: schema.soilAnalysis.a_date,
-        a_source: schema.soilAnalysis.a_source,
-        a_file_path: schema.soilAnalysis.a_file_path,
-        a_al_ox: schema.soilAnalysis.a_al_ox,
-        a_c_of: schema.soilAnalysis.a_c_of,
-        a_ca_co: schema.soilAnalysis.a_ca_co,
-        a_ca_co_po: schema.soilAnalysis.a_ca_co_po,
-        a_caco3_if: schema.soilAnalysis.a_caco3_if,
-        a_cec_co: schema.soilAnalysis.a_cec_co,
-        a_clay_mi: schema.soilAnalysis.a_clay_mi,
-        a_cn_fr: schema.soilAnalysis.a_cn_fr,
-        a_com_fr: schema.soilAnalysis.a_com_fr,
-        a_cu_cc: schema.soilAnalysis.a_cu_cc,
-        a_density_sa: schema.soilAnalysis.a_density_sa,
-        a_fe_ox: schema.soilAnalysis.a_fe_ox,
-        a_k_cc: schema.soilAnalysis.a_k_cc,
-        a_k_co: schema.soilAnalysis.a_k_co,
-        a_k_co_po: schema.soilAnalysis.a_k_co_po,
-        a_mg_cc: schema.soilAnalysis.a_mg_cc,
-        a_mg_co: schema.soilAnalysis.a_mg_co,
-        a_mg_co_po: schema.soilAnalysis.a_mg_co_po,
-        a_n_pmn: schema.soilAnalysis.a_n_pmn,
-        a_n_rt: schema.soilAnalysis.a_n_rt,
-        a_nh4_cc: schema.soilAnalysis.a_nh4_cc,
-        a_nmin_cc: schema.soilAnalysis.a_nmin_cc,
-        a_no3_cc: schema.soilAnalysis.a_no3_cc,
-        a_p_al: schema.soilAnalysis.a_p_al,
-        a_p_cc: schema.soilAnalysis.a_p_cc,
-        a_p_ox: schema.soilAnalysis.a_p_ox,
-        a_p_rt: schema.soilAnalysis.a_p_rt,
-        a_p_sg: schema.soilAnalysis.a_p_sg,
-        a_p_wa: schema.soilAnalysis.a_p_wa,
-        a_ph_cc: schema.soilAnalysis.a_ph_cc,
-        a_s_rt: schema.soilAnalysis.a_s_rt,
-        a_sand_mi: schema.soilAnalysis.a_sand_mi,
-        a_silt_mi: schema.soilAnalysis.a_silt_mi,
-        a_som_loi: schema.soilAnalysis.a_som_loi,
-        a_zn_cc: schema.soilAnalysis.a_zn_cc,
-        b_gwl_class: schema.soilAnalysis.b_gwl_class,
-        b_soiltype_agr: schema.soilAnalysis.b_soiltype_agr,
-        a_ss_bcs: schema.soilAnalysis.a_ss_bcs,
-        a_sc_bcs: schema.soilAnalysis.a_sc_bcs,
-        a_rd_bcs: schema.soilAnalysis.a_rd_bcs,
-        a_ew_bcs: schema.soilAnalysis.a_ew_bcs,
-        a_cc_bcs: schema.soilAnalysis.a_cc_bcs,
-        a_gs_bcs: schema.soilAnalysis.a_gs_bcs,
-        a_p_bcs: schema.soilAnalysis.a_p_bcs,
-        a_c_bcs: schema.soilAnalysis.a_c_bcs,
-        a_rt_bcs: schema.soilAnalysis.a_rt_bcs,
-        b_id_sampling: schema.soilSampling.b_id_sampling,
-        a_depth_upper: schema.soilSampling.a_depth_upper,
-        a_depth_lower: schema.soilSampling.a_depth_lower,
-        b_sampling_date: schema.soilSampling.b_sampling_date,
-        b_sampling_geometry: schema.soilSampling.b_sampling_geometry,
-        b_sampling_geometry_zone: schema.soilSampling.b_sampling_geometry_zone,
-        b_id: schema.soilSampling.b_id,
-      })
-      .from(schema.soilAnalysis)
-      .innerJoin(schema.soilSampling, eq(schema.soilAnalysis.a_id, schema.soilSampling.a_id))
-      .innerJoin(schema.fieldAcquiring, eq(schema.fieldAcquiring.b_id, schema.soilSampling.b_id))
-      .where(whereClause)
-      .orderBy(sql`${schema.soilSampling.b_sampling_date} DESC NULLS LAST`)
-
-    const result = new Map<string, SoilAnalysis[]>()
-    for (const row of rows) {
-      if (!row.b_id) continue
-      const soilAnalysis: SoilAnalysis = {
-        a_id: row.a_id,
-        a_date: row.a_date,
-        a_source: row.a_source,
-        a_file_path: row.a_file_path,
-        a_al_ox: row.a_al_ox,
-        a_c_of: row.a_c_of,
-        a_ca_co: row.a_ca_co,
-        a_ca_co_po: row.a_ca_co_po,
-        a_caco3_if: row.a_caco3_if,
-        a_cec_co: row.a_cec_co,
-        a_clay_mi: row.a_clay_mi,
-        a_cn_fr: row.a_cn_fr,
-        a_com_fr: row.a_com_fr,
-        a_cu_cc: row.a_cu_cc,
-        a_density_sa: row.a_density_sa,
-        a_fe_ox: row.a_fe_ox,
-        a_k_cc: row.a_k_cc,
-        a_k_co: row.a_k_co,
-        a_k_co_po: row.a_k_co_po,
-        a_mg_cc: row.a_mg_cc,
-        a_mg_co: row.a_mg_co,
-        a_mg_co_po: row.a_mg_co_po,
-        a_n_pmn: row.a_n_pmn,
-        a_n_rt: row.a_n_rt,
-        a_nh4_cc: row.a_nh4_cc,
-        a_nmin_cc: row.a_nmin_cc,
-        a_no3_cc: row.a_no3_cc,
-        a_p_al: row.a_p_al,
-        a_p_cc: row.a_p_cc,
-        a_p_ox: row.a_p_ox,
-        a_p_rt: row.a_p_rt,
-        a_p_sg: row.a_p_sg,
-        a_p_wa: row.a_p_wa,
-        a_ph_cc: row.a_ph_cc,
-        a_s_rt: row.a_s_rt,
-        a_sand_mi: row.a_sand_mi,
-        a_silt_mi: row.a_silt_mi,
-        a_som_loi: row.a_som_loi,
-        a_zn_cc: row.a_zn_cc,
-        b_gwl_class: row.b_gwl_class,
-        b_soiltype_agr: row.b_soiltype_agr,
-        a_ss_bcs: row.a_ss_bcs,
-        a_sc_bcs: row.a_sc_bcs,
-        a_rd_bcs: row.a_rd_bcs,
-        a_ew_bcs: row.a_ew_bcs,
-        a_cc_bcs: row.a_cc_bcs,
-        a_gs_bcs: row.a_gs_bcs,
-        a_p_bcs: row.a_p_bcs,
-        a_c_bcs: row.a_c_bcs,
-        a_rt_bcs: row.a_rt_bcs,
-        b_id_sampling: row.b_id_sampling,
-        b_id: row.b_id,
-        a_depth_upper: row.a_depth_upper,
-        a_depth_lower: row.a_depth_lower,
-        b_sampling_date: row.b_sampling_date,
-        b_sampling_geometry: row.b_sampling_geometry,
-        b_sampling_geometry_zone: row.b_sampling_geometry_zone,
-      }
-      const existing = result.get(row.b_id)
-      if (existing) {
-        existing.push(soilAnalysis)
-      } else {
-        result.set(row.b_id, [soilAnalysis])
-      }
-    }
-    return result
+    const result = await selectSoilAnalysesOfFarms(fdm, [b_id_farm], timeframe)
+    return result.get(b_id_farm) ?? new Map()
   } catch (err) {
     throw handleError(err, "Exception for getSoilAnalysesForFarm", {
       b_id_farm,
     })
   }
+}
+
+/**
+ * Retrieves all soil analyses for every field on several farms at once.
+ *
+ * This is the multi-farm form of {@link getSoilAnalysesForFarm}: it checks read access to all
+ * farms at once and then reads the soil analyses of all farms in a single query. The analyses of
+ * each farm are the same as `getSoilAnalysesForFarm` returns for that farm.
+ *
+ * @param fdm The FDM instance providing the connection to the database.
+ * @param principal_id The ID of the principal making the request. Needs read access to every farm.
+ * @param b_id_farms The IDs of the farms.
+ * @param timeframe Optional timeframe to filter soil analyses.
+ * @returns A Promise resolving to a Map keyed by farm ID (`b_id_farm`). Each value is a Map keyed by
+ *   field ID (`b_id`), with arrays of {@link SoilAnalysis} as values. Every requested farm is in the
+ *   map.
+ * @throws {Error} If the principal lacks read access to any of the farms, or if the query fails.
+ * @alpha
+ */
+export async function getSoilAnalysesForFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Map<string, SoilAnalysis[]>>> {
+  try {
+    const farmIds = [...new Set(b_id_farms)]
+    if (farmIds.length === 0) return new Map()
+
+    await checkPermission(fdm, "farm", "read", farmIds, principal_id, "getSoilAnalysesForFarms")
+
+    return await selectSoilAnalysesOfFarms(fdm, farmIds, timeframe)
+  } catch (err) {
+    throw handleError(err, "Exception for getSoilAnalysesForFarms", {
+      b_id_farms,
+    })
+  }
+}
+
+/**
+ * Reads the soil analyses of the fields of the given farms, without a permission check. Callers
+ * check read access to each farm first.
+ *
+ * @returns The soil analyses per farm and field, latest sampling first.
+ */
+async function selectSoilAnalysesOfFarms(
+  fdm: FdmType,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Map<string, SoilAnalysis[]>>> {
+  const whereClause = and(
+    inArray(schema.fieldAcquiring.b_id_farm, b_id_farms),
+    timeframe?.start
+      ? or(
+          gte(schema.soilSampling.b_sampling_date, timeframe.start),
+          isNull(schema.soilSampling.b_sampling_date),
+        )
+      : undefined,
+    timeframe?.end
+      ? or(
+          lte(schema.soilSampling.b_sampling_date, timeframe.end),
+          isNull(schema.soilSampling.b_sampling_date),
+        )
+      : undefined,
+  )
+
+  const rows = await fdm
+    .select({
+      a_id: schema.soilAnalysis.a_id,
+      a_date: schema.soilAnalysis.a_date,
+      a_source: schema.soilAnalysis.a_source,
+      a_file_path: schema.soilAnalysis.a_file_path,
+      a_al_ox: schema.soilAnalysis.a_al_ox,
+      a_c_of: schema.soilAnalysis.a_c_of,
+      a_ca_co: schema.soilAnalysis.a_ca_co,
+      a_ca_co_po: schema.soilAnalysis.a_ca_co_po,
+      a_caco3_if: schema.soilAnalysis.a_caco3_if,
+      a_cec_co: schema.soilAnalysis.a_cec_co,
+      a_clay_mi: schema.soilAnalysis.a_clay_mi,
+      a_cn_fr: schema.soilAnalysis.a_cn_fr,
+      a_com_fr: schema.soilAnalysis.a_com_fr,
+      a_cu_cc: schema.soilAnalysis.a_cu_cc,
+      a_density_sa: schema.soilAnalysis.a_density_sa,
+      a_fe_ox: schema.soilAnalysis.a_fe_ox,
+      a_k_cc: schema.soilAnalysis.a_k_cc,
+      a_k_co: schema.soilAnalysis.a_k_co,
+      a_k_co_po: schema.soilAnalysis.a_k_co_po,
+      a_mg_cc: schema.soilAnalysis.a_mg_cc,
+      a_mg_co: schema.soilAnalysis.a_mg_co,
+      a_mg_co_po: schema.soilAnalysis.a_mg_co_po,
+      a_n_pmn: schema.soilAnalysis.a_n_pmn,
+      a_n_rt: schema.soilAnalysis.a_n_rt,
+      a_nh4_cc: schema.soilAnalysis.a_nh4_cc,
+      a_nmin_cc: schema.soilAnalysis.a_nmin_cc,
+      a_no3_cc: schema.soilAnalysis.a_no3_cc,
+      a_p_al: schema.soilAnalysis.a_p_al,
+      a_p_cc: schema.soilAnalysis.a_p_cc,
+      a_p_ox: schema.soilAnalysis.a_p_ox,
+      a_p_rt: schema.soilAnalysis.a_p_rt,
+      a_p_sg: schema.soilAnalysis.a_p_sg,
+      a_p_wa: schema.soilAnalysis.a_p_wa,
+      a_ph_cc: schema.soilAnalysis.a_ph_cc,
+      a_s_rt: schema.soilAnalysis.a_s_rt,
+      a_sand_mi: schema.soilAnalysis.a_sand_mi,
+      a_silt_mi: schema.soilAnalysis.a_silt_mi,
+      a_som_loi: schema.soilAnalysis.a_som_loi,
+      a_zn_cc: schema.soilAnalysis.a_zn_cc,
+      b_gwl_class: schema.soilAnalysis.b_gwl_class,
+      b_soiltype_agr: schema.soilAnalysis.b_soiltype_agr,
+      a_ss_bcs: schema.soilAnalysis.a_ss_bcs,
+      a_sc_bcs: schema.soilAnalysis.a_sc_bcs,
+      a_rd_bcs: schema.soilAnalysis.a_rd_bcs,
+      a_ew_bcs: schema.soilAnalysis.a_ew_bcs,
+      a_cc_bcs: schema.soilAnalysis.a_cc_bcs,
+      a_gs_bcs: schema.soilAnalysis.a_gs_bcs,
+      a_p_bcs: schema.soilAnalysis.a_p_bcs,
+      a_c_bcs: schema.soilAnalysis.a_c_bcs,
+      a_rt_bcs: schema.soilAnalysis.a_rt_bcs,
+      b_id_sampling: schema.soilSampling.b_id_sampling,
+      a_depth_upper: schema.soilSampling.a_depth_upper,
+      a_depth_lower: schema.soilSampling.a_depth_lower,
+      b_sampling_date: schema.soilSampling.b_sampling_date,
+      b_sampling_geometry: schema.soilSampling.b_sampling_geometry,
+      b_sampling_geometry_zone: schema.soilSampling.b_sampling_geometry_zone,
+      b_id: schema.soilSampling.b_id,
+      b_id_farm: schema.fieldAcquiring.b_id_farm,
+    })
+    .from(schema.soilAnalysis)
+    .innerJoin(schema.soilSampling, eq(schema.soilAnalysis.a_id, schema.soilSampling.a_id))
+    .innerJoin(schema.fieldAcquiring, eq(schema.fieldAcquiring.b_id, schema.soilSampling.b_id))
+    .where(whereClause)
+    .orderBy(sql`${schema.soilSampling.b_sampling_date} DESC NULLS LAST`)
+
+  const result = emptyMapPerFarm<SoilAnalysis>(b_id_farms)
+  for (const row of rows) {
+    if (!row.b_id) continue
+    const soilAnalysis: SoilAnalysis = {
+      a_id: row.a_id,
+      a_date: row.a_date,
+      a_source: row.a_source,
+      a_file_path: row.a_file_path,
+      a_al_ox: row.a_al_ox,
+      a_c_of: row.a_c_of,
+      a_ca_co: row.a_ca_co,
+      a_ca_co_po: row.a_ca_co_po,
+      a_caco3_if: row.a_caco3_if,
+      a_cec_co: row.a_cec_co,
+      a_clay_mi: row.a_clay_mi,
+      a_cn_fr: row.a_cn_fr,
+      a_com_fr: row.a_com_fr,
+      a_cu_cc: row.a_cu_cc,
+      a_density_sa: row.a_density_sa,
+      a_fe_ox: row.a_fe_ox,
+      a_k_cc: row.a_k_cc,
+      a_k_co: row.a_k_co,
+      a_k_co_po: row.a_k_co_po,
+      a_mg_cc: row.a_mg_cc,
+      a_mg_co: row.a_mg_co,
+      a_mg_co_po: row.a_mg_co_po,
+      a_n_pmn: row.a_n_pmn,
+      a_n_rt: row.a_n_rt,
+      a_nh4_cc: row.a_nh4_cc,
+      a_nmin_cc: row.a_nmin_cc,
+      a_no3_cc: row.a_no3_cc,
+      a_p_al: row.a_p_al,
+      a_p_cc: row.a_p_cc,
+      a_p_ox: row.a_p_ox,
+      a_p_rt: row.a_p_rt,
+      a_p_sg: row.a_p_sg,
+      a_p_wa: row.a_p_wa,
+      a_ph_cc: row.a_ph_cc,
+      a_s_rt: row.a_s_rt,
+      a_sand_mi: row.a_sand_mi,
+      a_silt_mi: row.a_silt_mi,
+      a_som_loi: row.a_som_loi,
+      a_zn_cc: row.a_zn_cc,
+      b_gwl_class: row.b_gwl_class,
+      b_soiltype_agr: row.b_soiltype_agr,
+      a_ss_bcs: row.a_ss_bcs,
+      a_sc_bcs: row.a_sc_bcs,
+      a_rd_bcs: row.a_rd_bcs,
+      a_ew_bcs: row.a_ew_bcs,
+      a_cc_bcs: row.a_cc_bcs,
+      a_gs_bcs: row.a_gs_bcs,
+      a_p_bcs: row.a_p_bcs,
+      a_c_bcs: row.a_c_bcs,
+      a_rt_bcs: row.a_rt_bcs,
+      b_id_sampling: row.b_id_sampling,
+      b_id: row.b_id,
+      a_depth_upper: row.a_depth_upper,
+      a_depth_lower: row.a_depth_lower,
+      b_sampling_date: row.b_sampling_date,
+      b_sampling_geometry: row.b_sampling_geometry,
+      b_sampling_geometry_zone: row.b_sampling_geometry_zone,
+    }
+    addToFarm(result, row.b_id_farm, row.b_id, soilAnalysis)
+  }
+  return result
 }
 
 /**
@@ -1053,6 +1085,8 @@ export async function getCurrentSoilData(
       .orderBy(
         // Drizzle does not support NULL LAST argument yet
         sql`${schema.soilSampling.b_sampling_date} DESC NULLS LAST`,
+        // Analyses sampled on the same date come in the same order on every read
+        schema.soilAnalysis.a_id,
       )
 
     if (rows.length === 0) return []
@@ -1087,37 +1121,117 @@ export async function getCurrentSoilDataForFarm(
   try {
     await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getCurrentSoilDataForFarm")
 
-    const rows = await fdm
-      .select({ ...currentSoilDataColumns, b_id: schema.fieldAcquiring.b_id })
-      .from(schema.soilAnalysis)
-      .innerJoin(schema.soilSampling, eq(schema.soilAnalysis.a_id, schema.soilSampling.a_id))
-      .innerJoin(schema.fieldAcquiring, eq(schema.soilSampling.b_id, schema.fieldAcquiring.b_id))
-      .where(currentSoilDataFilter(eq(schema.fieldAcquiring.b_id_farm, b_id_farm), timeframe))
-      .orderBy(
-        schema.fieldAcquiring.b_id,
-        sql`${schema.soilSampling.b_sampling_date} DESC NULLS LAST`,
-      )
-
-    const rowsByField = new Map<string, CurrentSoilDataRow[]>()
-    for (const row of rows) {
-      const existing = rowsByField.get(row.b_id)
-      if (existing) {
-        existing.push(row as CurrentSoilDataRow)
-      } else {
-        rowsByField.set(row.b_id, [row as CurrentSoilDataRow])
-      }
-    }
-
-    const analysesByField = new Map<string, AggregationAnalysis[]>()
-    for (const [b_id, fieldRows] of rowsByField) {
-      analysesByField.set(b_id, toAggregationAnalyses(fieldRows))
-    }
-    return await deriveCurrentSoilData(fdm, analysesByField)
+    const result = await selectCurrentSoilDataOfFarms(fdm, [b_id_farm], timeframe)
+    return result.get(b_id_farm) ?? new Map()
   } catch (err) {
     throw handleError(err, "Exception for getCurrentSoilDataForFarm", {
       b_id_farm,
     })
   }
+}
+
+/**
+ * Retrieves the current soil data for every field on several farms at once.
+ *
+ * This is the multi-farm form of {@link getCurrentSoilDataForFarm}: it checks read access to all
+ * farms at once and then reads the soil analyses of all farms in a single query. The values are
+ * derived in the same way as in `getCurrentSoilData`, and the current soil data of each farm is the
+ * same as `getCurrentSoilDataForFarm` returns for that farm.
+ *
+ * @param fdm The FDM instance providing the connection to the database.
+ * @param principal_id - The identifier of the principal performing the operation. Needs read access to every farm.
+ * @param b_id_farms - The identifiers of the farms.
+ * @param timeframe - Optional timeframe to exclude analyses with a sampling date after `timeframe.end`.
+ * @returns A Map keyed by farm ID (`b_id_farm`). Each value is a Map where each key is a field ID
+ *   (`b_id`) and each value is the current soil data for that field. Every requested farm is in the
+ *   map.
+ * @throws {Error} If the principal lacks read access to any of the farms, or if the query fails.
+ */
+export async function getCurrentSoilDataForFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Map<string, CurrentSoilData>>> {
+  try {
+    const farmIds = [...new Set(b_id_farms)]
+    if (farmIds.length === 0) return new Map()
+
+    await checkPermission(fdm, "farm", "read", farmIds, principal_id, "getCurrentSoilDataForFarms")
+
+    return await selectCurrentSoilDataOfFarms(fdm, farmIds, timeframe)
+  } catch (err) {
+    throw handleError(err, "Exception for getCurrentSoilDataForFarms", {
+      b_id_farms,
+    })
+  }
+}
+
+/** The number of fields whose current soil data is derived together, to bound the zone queries. */
+const DERIVE_FIELDS_CHUNK = 1000
+
+/**
+ * Reads the soil analyses of the fields of the given farms and derives their current soil data,
+ * without a permission check. Callers check read access to each farm first.
+ *
+ * @returns The current soil data per farm and field.
+ */
+async function selectCurrentSoilDataOfFarms(
+  fdm: FdmType,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Map<string, CurrentSoilData>>> {
+  const rows = await fdm
+    .select({
+      ...currentSoilDataColumns,
+      b_id: schema.fieldAcquiring.b_id,
+      b_id_farm: schema.fieldAcquiring.b_id_farm,
+    })
+    .from(schema.soilAnalysis)
+    .innerJoin(schema.soilSampling, eq(schema.soilAnalysis.a_id, schema.soilSampling.a_id))
+    .innerJoin(schema.fieldAcquiring, eq(schema.soilSampling.b_id, schema.fieldAcquiring.b_id))
+    .where(currentSoilDataFilter(inArray(schema.fieldAcquiring.b_id_farm, b_id_farms), timeframe))
+    .orderBy(
+      schema.fieldAcquiring.b_id,
+      sql`${schema.soilSampling.b_sampling_date} DESC NULLS LAST`,
+      // Analyses sampled on the same date come in the same order on every read
+      schema.soilAnalysis.a_id,
+    )
+
+  const rowsByFarm = emptyMapPerFarm<CurrentSoilDataRow>(b_id_farms)
+  for (const { b_id_farm, ...row } of rows) {
+    addToFarm(rowsByFarm, b_id_farm, row.b_id, row as CurrentSoilDataRow)
+  }
+
+  // Derive the soil data of each field once, also when it is on more than one of the farms
+  const analysesByField = new Map<string, AggregationAnalysis[]>()
+  for (const rowsByField of rowsByFarm.values()) {
+    for (const [b_id, fieldRows] of rowsByField) {
+      if (!analysesByField.has(b_id)) {
+        analysesByField.set(b_id, toAggregationAnalyses(fieldRows))
+      }
+    }
+  }
+  // In chunks of fields, so the zone queries bind a bounded number of field IDs
+  const fieldEntries = [...analysesByField]
+  const derived = new Map<string, CurrentSoilData>()
+  for (let i = 0; i < fieldEntries.length; i += DERIVE_FIELDS_CHUNK) {
+    const chunk = new Map(fieldEntries.slice(i, i + DERIVE_FIELDS_CHUNK))
+    for (const [b_id, currentSoilData] of await deriveCurrentSoilData(fdm, chunk)) {
+      derived.set(b_id, currentSoilData)
+    }
+  }
+
+  const result = new Map<string, Map<string, CurrentSoilData>>()
+  for (const [b_id_farm, rowsByField] of rowsByFarm) {
+    const farmResult = new Map<string, CurrentSoilData>()
+    for (const b_id of rowsByField.keys()) {
+      const currentSoilData = derived.get(b_id)
+      if (currentSoilData) farmResult.set(b_id, currentSoilData)
+    }
+    result.set(b_id_farm, farmResult)
+  }
+  return result
 }
 
 /**

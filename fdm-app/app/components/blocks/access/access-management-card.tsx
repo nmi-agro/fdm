@@ -34,6 +34,7 @@ type AccessManagementCardProps = {
   verificationProviders: AccessVerificationProvider[]
   /** Used in the "remove last verification provider" confirmation copy. */
   farmName: string | null
+  className?: string
 }
 
 export const AccessManagementCard = ({
@@ -41,11 +42,12 @@ export const AccessManagementCard = ({
   hasSharePermission,
   verificationProviders,
   farmName,
+  className,
 }: AccessManagementCardProps) => {
   return (
-    <Card className="md:col-span-2">
+    <Card className={className}>
       <CardHeader>
-        <CardTitle>Toegang</CardTitle>
+        <CardTitle>Wie heeft toegang</CardTitle>
         <CardDescription>
           {hasSharePermission
             ? "Beheer welke gebruikers en organisaties toegang hebben tot dit bedrijf"

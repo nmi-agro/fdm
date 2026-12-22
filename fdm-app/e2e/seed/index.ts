@@ -16,6 +16,9 @@
 import type { FeatureCollection, MultiPolygon, Polygon } from "geojson"
 import {
   addCultivation,
+  addDrainage,
+  addDrainageFlushing,
+  addDrainageLevel,
   addFarm,
   addFertilizer,
   addFertilizerApplication,
@@ -24,6 +27,7 @@ import {
   addHarvest,
   addMeasure,
   addSoilAnalysis,
+  addSubpolderStatus,
   createFdmAuth,
   createFdmServer,
   createHerdWithAnimals,
@@ -564,6 +568,25 @@ export async function seedFarm(fdm: Fdm, options: SeedOptions = {}): Promise<Dem
         date(year + measure.startYearOffset, 1, 1),
       )
     }
+    // Controlled drainage on the back field, with a lower level in winter, a higher one from
+    // spring and a flushing; not in an area with onderbemaling. Plain drainage on the wheat field.
+    const backField = fieldId(fields, "grasland-achter")
+    const controlled = await addDrainage(fdm, principal, backField, "controlled", {
+      b_drain_start: date(year - 5, 4, 1),
+      b_drain_depth: 110,
+      b_drain_spacing: 8,
+      b_drain_envelope: "coconut",
+      b_drain_layout: "composite",
+    })
+    await addDrainageLevel(fdm, principal, controlled, date(year - 1, 10, 1), 100)
+    await addDrainageLevel(fdm, principal, controlled, date(year, 3, 15), 60)
+    await addDrainageFlushing(fdm, principal, controlled, date(year - 1, 11, 1))
+    await addSubpolderStatus(fdm, principal, backField, false, date(year - 5, 1, 1))
+    await addDrainage(fdm, principal, fieldId(fields, "tarwe"), "conventional", {
+      b_drain_depth: 90,
+      b_drain_spacing: 10,
+    })
+
     // Stored like the app does: a soil analysis with only the visual scores, 25 cm deep.
     for (const assessment of BCS_ASSESSMENTS) {
       const day = date(year, assessment.date[0], assessment.date[1])

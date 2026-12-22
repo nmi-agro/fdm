@@ -81,6 +81,19 @@ describe("getCultivationCatalogue", () => {
     }
   })
 
+  it("should give grass seed cultivations a single harvest", async () => {
+    const catalogue = await getCultivationCatalogue("brp")
+    const grassSeed = catalogue.filter((item) => item.b_lu_name.includes("graszaad"))
+    expect(grassSeed).toHaveLength(21)
+    for (const item of grassSeed) {
+      expect(item, item.b_lu_catalogue).toMatchObject({
+        b_lu_harvestable: "once",
+        b_lu_croprotation: "grass",
+        b_lu_harvestcat: "HC010",
+      })
+    }
+  })
+
   it("should not have any items with an empty b_lu_ya array", async () => {
     const catalogue = await getCultivationCatalogue("brp")
     for (const item of catalogue) {

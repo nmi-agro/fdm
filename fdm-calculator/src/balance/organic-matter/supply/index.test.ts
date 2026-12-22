@@ -53,6 +53,32 @@ describe("calculateOrganicMatterSupply", () => {
     expect(result.fertilizers.total.toNumber()).toBe(100)
     expect(result.cultivations.total.toNumber()).toBe(200)
     expect(result.residues.total.toNumber()).toBe(50)
+    expect(result.grazing.total.toNumber()).toBe(0)
+
+    // With the supply by grazing: 10 kg N excreted × 17,8 kg organic matter per kg N × 0,70
+    const withGrazing = calculateOrganicMatterSupply(
+      mockCultivations,
+      mockFertilizerApplications,
+      mockCultivationDetailsMap,
+      mockFertilizerDetailsMap,
+      timeFrame,
+      [
+        {
+          l_id_grazing: "grazing1",
+          b_id: "field1",
+          l_id_category: "rvo_100",
+          defaultsYear: 2025,
+          grassIntake: new Decimal(0),
+          nExcreted: new Decimal(10),
+          p2o5Excreted: new Decimal(0),
+          tan: new Decimal(0),
+        },
+      ],
+    )
+    expect(withGrazing.total.toNumber()).toBe(474.6)
+    expect(withGrazing.grazing.grazings.map((g) => [g.id, g.value.toNumber()])).toEqual([
+      ["grazing1", 124.6],
+    ])
   })
 
   it("should handle zero supply from all sources", () => {

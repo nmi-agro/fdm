@@ -25,9 +25,10 @@ related:
   - veestapel
   - background/beweiding
   - gebruiksruimte
+updated: 2026-12-18
 ---
 
-Op de **Beweidingskalender**, onder **Melkvee** in het menu of via de kaart onder **Overzichten** op het bedrijfsdashboard, leg je vast welke koppel wanneer op welk perceel heeft geweid, en hoeveel uur per dag. {{appName}} rekent daaruit je weidedagen, de voortgang naar Weidemelk (120 dagen × 6 uur) en de veebezetting op het beweidingsplatform. De beweiding van deze dagen zie je ook op het [Melkvee-overzicht](/manual/veestapel#overzicht). Je hebt hiervoor minstens één koppel nodig (zie [Melkvee](/manual/veestapel)) en percelen met grasland in je [bouwplan](/manual/bouwplan).
+Op de **Beweidingskalender**, onder **Melkvee** in het menu, leg je vast welke koppel wanneer op welk perceel heeft geweid, en hoeveel uur per dag. {{appName}} rekent daaruit je weidedagen, de voortgang naar Weidemelk (120 dagen × 6 uur) en de veebezetting op het beweidingsplatform. De beweiding van deze dagen zie je ook op het [Melkvee-overzicht](/manual/veestapel#overzicht). Je hebt hiervoor minstens één koppel nodig (zie [Melkvee](/manual/veestapel)) en percelen met grasland in je [bouwplan](/manual/bouwplan).
 
 ## De beweidingskalender {#kalender}
 
@@ -100,7 +101,7 @@ De nieuwe strook sluit aan op de stroken die in de 28 dagen voor deze beweiding 
 
 ## Beweiding op de kaart {#vandaag}
 
-In de [Atlas](/manual/atlas) staat de kaartlaag _Beweiding_. Je opent hem met **Op de kaart** boven de beweidingskalender, met **Beweiding vandaag** onder _Acties_ op de bedrijfspagina, of via de lijst met kaartlagen in de Atlas.
+In de [Atlas](/manual/atlas) staat de kaartlaag _Beweiding_. Je opent hem met **Op de kaart** boven de beweidingskalender, met **Beweiding vandaag** bij _Weidegang_ op het bedrijfsdashboard (in het weideseizoen), of via de lijst met kaartlagen in de Atlas.
 
 De kaart kleurt je percelen naar hun gebruik op één dag, in de kleuren van de kalender: beweid, gemaaid, in rust of nog niet gebruikt in het gekozen jaar. Een beweid perceel heeft ook een donkere rand. Percelen zonder grasland zijn grijs. Zones die die dag worden beweid, staan licht met een witte rand op het perceel, net als bij het tekenen van een zone. De legenda telt hoeveel percelen elke status hebben.
 

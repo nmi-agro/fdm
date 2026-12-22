@@ -18,6 +18,8 @@ interface BLN3ApiMeasure {
   m_effect_type?: string | null
   m_impacts_score?: string[] | null
   m_effect_size?: CatalogueMeasureEffectSize[] | null
+  m_available_start?: string | null
+  m_available_end?: string | null
   // IDs in related schemes, e.g. m_id_bbwp, m_id_ecoregeling24
   [key: `m_id_${string}`]: unknown
 }
@@ -95,8 +97,28 @@ export async function getCatalogueBln(nmiApiKey: string): Promise<CatalogueMeasu
         m_applicability: applicability,
         m_effect_size: Array.isArray(item.m_effect_size) ? item.m_effect_size : null,
         m_external_ids: getExternalIds(item),
+        m_available_start: toCalendarDate(item.m_available_start),
+        m_available_end: toCalendarDate(item.m_available_end),
       }
     })
+}
+
+/**
+ * Reads a calendar date of the API as `YYYY-MM-DD`.
+ *
+ * @param value - The date as returned by the API, e.g. `"2026-01-01"`.
+ * @returns The date, or `null` when the value is missing or not a valid calendar date.
+ */
+function toCalendarDate(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  // A plain date, or a date with a time part; anything else after the date is invalid
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(value.trim())
+  if (!match) return null
+  const [, year, month, day] = match
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
+  // Reject dates that roll over, such as 2026-02-30
+  if (date.getUTCMonth() !== Number(month) - 1 || date.getUTCDate() !== Number(day)) return null
+  return `${year}-${month}-${day}`
 }
 
 /**

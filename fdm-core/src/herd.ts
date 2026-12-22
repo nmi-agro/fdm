@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, gte, isNull, lte, or } from "drizzle-orm"
+import { and, desc, eq, gt, gte, inArray, isNull, lte, or } from "drizzle-orm"
 import type { PrincipalId } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
 import type { Herd } from "./herd.types"
@@ -243,7 +243,7 @@ export async function getHerdsForFarm(
   try {
     await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getHerdsForFarm")
 
-    return await selectHerdsOfFarm(fdm, b_id_farm, atDate, atDate)
+    return await selectHerdsOfFarms(fdm, [b_id_farm], atDate, atDate)
   } catch (err) {
     throw handleError(err, "Exception for getHerdsForFarm", { b_id_farm, atDate })
   }
@@ -269,19 +269,58 @@ export async function getHerdsForFarmInPeriod(
   try {
     await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getHerdsForFarmInPeriod")
 
-    return await selectHerdsOfFarm(fdm, b_id_farm, timeframe.start, timeframe.end)
+    return await selectHerdsOfFarms(fdm, [b_id_farm], timeframe.start, timeframe.end)
   } catch (err) {
     throw handleError(err, "Exception for getHerdsForFarmInPeriod", { b_id_farm, timeframe })
   }
 }
 
 /**
- * Reads the herds of a farm that run between two moments: started on or before `to` and not
- * ended by `from`. With `from` equal to `to` this gives the herds that run on that moment.
+ * Retrieves the herds of several farms that ran at some moment within a period.
+ *
+ * This is the multi-farm form of {@link getHerdsForFarmInPeriod}: it checks read access to all
+ * farms at once and then reads the herds of all farms in a single query. The herds of each farm are
+ * the same as `getHerdsForFarmInPeriod` returns for that farm.
+ *
+ * @param fdm - The FDM database connection instance.
+ * @param principal_id - Identifier of the principal requesting the herds. Needs read access to every farm.
+ * @param b_id_farms - Unique identifiers of the farms.
+ * @param timeframe - The period, with its start and end.
+ * @returns A Map keyed by farm ID (`b_id_farm`), with the herds of the farm as values. Every
+ *   requested farm is in the map.
+ * @throws {Error} If the principal lacks read access to any of the farms, or if the query fails.
  */
-async function selectHerdsOfFarm(
+export async function getHerdsForFarmsInPeriod(
   fdm: FdmType,
-  b_id_farm: schema.farmsTypeSelect["b_id_farm"],
+  principal_id: PrincipalId,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe: { start: Date; end: Date },
+): Promise<Map<string, Herd[]>> {
+  try {
+    const farmIds = [...new Set(b_id_farms)]
+    if (farmIds.length === 0) return new Map()
+
+    await checkPermission(fdm, "farm", "read", farmIds, principal_id, "getHerdsForFarmsInPeriod")
+
+    const herds = await selectHerdsOfFarms(fdm, farmIds, timeframe.start, timeframe.end)
+    const result = new Map<string, Herd[]>(farmIds.map((b_id_farm) => [b_id_farm, []]))
+    for (const herd of herds) {
+      result.get(herd.b_id_farm)?.push(herd)
+    }
+    return result
+  } catch (err) {
+    throw handleError(err, "Exception for getHerdsForFarmsInPeriod", { b_id_farms, timeframe })
+  }
+}
+
+/**
+ * Reads the herds of the given farms that run between two moments: started on or before `to` and
+ * not ended by `from`, newest first. With `from` equal to `to` this gives the herds that run on
+ * that moment.
+ */
+async function selectHerdsOfFarms(
+  fdm: FdmType,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
   from: Date,
   to: Date,
 ): Promise<Herd[]> {
@@ -308,7 +347,7 @@ async function selectHerdsOfFarm(
     )
     .where(
       and(
-        eq(schema.herdStarting.b_id_farm, b_id_farm),
+        inArray(schema.herdStarting.b_id_farm, b_id_farms),
         or(isNull(schema.herdStarting.l_start), lte(schema.herdStarting.l_start, to)),
         or(isNull(schema.herdEnding.l_end), gt(schema.herdEnding.l_end, from)),
       ),

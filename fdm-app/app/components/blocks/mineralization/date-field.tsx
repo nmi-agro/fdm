@@ -17,6 +17,7 @@ function toPickerValue(date: string): string {
 export function DateField({
   name,
   label,
+  description,
   value,
   onChange,
   min,
@@ -26,6 +27,8 @@ export function DateField({
 }: {
   name: string
   label: string
+  /** A hint below the field. */
+  description?: string
   /** Selected date (`YYYY-MM-DD`). */
   value: string
   onChange: (date: string) => void
@@ -71,11 +74,18 @@ export function DateField({
       const date = format(new Date(next), "yyyy-MM-dd")
       if ((min && date < min) || (max && date > max)) {
         const year = min?.slice(0, 4)
-        setError(
+        // Name only the bounds that are set: a missing bound is open, not the typed date
+        const message =
           year && min === `${year}-01-01` && max === `${year}-12-31`
             ? `Kies een datum in ${year}.`
-            : `Kies een datum tussen ${formatLongDate(min ?? date)} en ${formatLongDate(max ?? date)}.`,
-        )
+            : min && max
+              ? `Kies een datum tussen ${formatLongDate(min)} en ${formatLongDate(max)}.`
+              : min
+                ? `Kies een datum op of na ${formatLongDate(min)}.`
+                : `Kies een datum op of vóór ${formatLongDate(max ?? date)}.`
+        // The earlier date stays in the form, so block submitting until the date is corrected
+        input?.setCustomValidity(message)
+        setError(message)
         return
       }
       setError(null)
@@ -94,6 +104,7 @@ export function DateField({
   return (
     <DatePicker
       label={label}
+      description={description}
       field={field}
       fieldState={fieldState}
       required={required}

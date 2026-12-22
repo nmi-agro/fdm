@@ -56,7 +56,7 @@
   "devDependencies": {
     "@dotenvx/dotenvx": "catalog:",
     "@types/node": "catalog:",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@vitest/coverage-v8": "catalog:",
     "tsdown": "catalog:",
     "typedoc": "catalog:",

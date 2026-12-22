@@ -90,9 +90,14 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
   return (
     <RemixFormProvider {...form}>
       <Form ref={formRef} method="post" onSubmit={form.handleSubmit} className="space-y-2">
-        <fieldset disabled={isSubmitting} className="flex items-center justify-between space-x-4">
+        {/* In narrow space the name takes the full width and the role and button wrap below it */}
+        <fieldset
+          disabled={isSubmitting}
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+        >
           <AutoComplete
-            className="flex-1"
+            // Grows from 16rem; below that it gets a line of its own
+            className="min-w-0 flex-[1_1_16rem]"
             lookupUrl="/api/lookup/principal"
             excludeValues={principals.flatMap((p) =>
               p.email ? [p.username, p.email] : [p.username],
@@ -166,7 +171,7 @@ export const InvitationForm = ({ principals }: InvitationFormProps) => {
             form={form} // Pass the form instance
             name="username" // Name for remix-hook-form registration
           />
-          <div className="flex items-center justify-end space-x-2">
+          <div className="ml-auto flex items-center justify-end gap-2">
             <Select
               value={selectedRole}
               name="role"

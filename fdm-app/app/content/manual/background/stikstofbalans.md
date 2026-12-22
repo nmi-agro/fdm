@@ -6,7 +6,7 @@ order: 1
 inApp:
   - Balans
   - Stikstof
-lastReviewed: 2026-11-05
+lastReviewed: 2026-12-01
 routes: []
 watch:
   - fdm-calculator/src/balance/nitrogen/**
@@ -81,12 +81,12 @@ De ammoniakemissie uit dierlijke mest en compost is gebaseerd op het rekenmodel 
 
 Is het overschot positief, dan schat {{appName}} welk deel ervan als nitraat uitspoelt. Dat is een vaste fractie van het overschot:
 
-| Grondsoort | Grasland      | Bouwland      |
-| ---------- | ------------- | ------------- |
-| Veen       | 0,06          | 0,17          |
-| Klei       | 0,11          | 0,33          |
-| Löss       | 0,14          | 0,74          |
-| Zand       | 0,02 tot 0,32 | 0,04 tot 0,89 |
+| Grondsoort           | Grasland      | Bouwland      |
+| -------------------- | ------------- | ------------- |
+| Veen en moerige klei | 0,06          | 0,17          |
+| Klei                 | 0,11          | 0,33          |
+| Löss                 | 0,14          | 0,74          |
+| Zand                 | 0,02 tot 0,32 | 0,04 tot 0,89 |
 
 Op zandgrond hangt de fractie af van de grondwatertrap: hoe droger (hogere Gt), hoe hoger de fractie. De uitspoeling is een gevolg van het overschot en wordt er niet nog eens van afgetrokken.
 
@@ -94,17 +94,17 @@ Op zandgrond hangt de fractie af van de grondwatertrap: hoe droger (hogere Gt), 
 
 Lachgas (N₂O) is een sterk broeikasgas. {{appName}} rekent de lachgasemissie uit met de rekenregels van het rekenmodel NEMA, dat ook voor de landelijke emissiecijfers wordt gebruikt. De emissie staat in kg N per hectare: de stikstof die als lachgas het perceel verlaat, net als bij ammoniak en nitraat. Net als de ammoniakemissie wordt de lachgasemissie van het overschot afgetrokken. De nitraatuitspoeling wordt daarna uit dat lagere overschot berekend. {{appName}} rekent alleen de directe emissie van het perceel zelf, uit drie bronnen:
 
-- Bemesting: de stikstof die je toedient × een emissiefactor. Die factor hangt af van de meststof, of het perceel op de dag van toediening grasland of bouwland is en of de grond veen is. Zie de tabel hieronder.
+- Bemesting: de stikstof die je toedient × een emissiefactor. Die factor hangt af van de meststof, of het perceel op de dag van toediening grasland of bouwland is en of de grond veen of moerige klei is. Zie de tabel hieronder.
 - Gewasresten: 1% van de stikstof in gewasresten die op het land blijven.
 - Veen en moerige klei: door afbraak van het veen komt elk jaar lachgas vrij, 4,67 kg N/ha op veen en 4,09 kg N/ha op moerige klei. Voor een kortere periode wordt dat naar rato meegeteld.
 
-| Meststof                       | Grasland, minerale grond | Bouwland, minerale grond | Veen |
-| ------------------------------ | ------------------------ | ------------------------ | ---- |
-| Kunstmest                      | 0,8%                     | 0,7%                     | 3%   |
-| Dierlijke mest, breedwerpig    | 0,1%                     | 0,6%                     | 0,5% |
-| Dierlijke mest, emissiearm     | 0,3%                     | 1,3%                     | 1%   |
-| Zuiveringsslib                 | 0,9%                     | 0,9%                     | 0,9% |
-| Compost en overige meststoffen | 0,4%                     | 0,4%                     | 0,4% |
+| Meststof                       | Grasland, minerale grond | Bouwland, minerale grond | Veen en moerige klei |
+| ------------------------------ | ------------------------ | ------------------------ | -------------------- |
+| Kunstmest                      | 0,8%                     | 0,7%                     | 3%                   |
+| Dierlijke mest, breedwerpig    | 0,1%                     | 0,6%                     | 0,5%                 |
+| Dierlijke mest, emissiearm     | 0,3%                     | 1,3%                     | 1%                   |
+| Zuiveringsslib                 | 0,9%                     | 0,9%                     | 0,9%                 |
+| Compost en overige meststoffen | 0,4%                     | 0,4%                     | 0,4%                 |
 
 Onbegroeid land telt als bouwland. Emissiearm toedienen geeft minder ammoniak, maar door de hogere factor iets meer lachgas.
 
@@ -128,7 +128,7 @@ Kies je een kortere periode dan een jaar, dan wordt het doel naar rato verlaagd.
 
 ## Totale of werkzame stikstof {#werkzame-stikstof}
 
-Met de schakelaar _Totale stikstof_ / _Werkzame stikstof_ kies je hoe de bemesting meetelt. Bij werkzame stikstof wordt de stikstof uit elke meststof vermenigvuldigd met de werkingscoëfficiënt. De mineralisatie komt dan niet uit de tabel hierboven, maar wordt berekend met het MINIP-model uit je bodemanalyse (zie [Mineralisatie](/manual/background/mineralisatie)). De nitraatuitspoeling blijft gebaseerd op de balans met totale stikstof. Het doel is bedoeld voor de balans met totale stikstof en wordt bij werkzame stikstof daarom niet getoond.
+Met de schakelaar _Totale stikstof_ / _Werkzame stikstof_ kies je hoe de bemesting meetelt. Bij werkzame stikstof wordt de stikstof uit elke meststof vermenigvuldigd met de werkingscoëfficiënt. Voor de mest die tijdens het weiden op het land komt (weidemest) is dat 15 %, voor alle diersoorten: urine en mest vallen op plekken die meer stikstof krijgen dan het gras kan gebruiken, en besparen daardoor weinig kunstmest (Van Dijk e.a., 2004). Bij totale stikstof telt alle stikstof uit de weidemest mee. De mineralisatie komt dan niet uit de tabel hierboven, maar wordt berekend met het MINIP-model uit je bodemanalyse (zie [Mineralisatie](/manual/background/mineralisatie)). De nitraatuitspoeling blijft gebaseerd op de balans met totale stikstof. Het doel is bedoeld voor de balans met totale stikstof en wordt bij werkzame stikstof daarom niet getoond.
 
 ## Hoe lees je de uitkomst? {#uitkomst-lezen}
 
@@ -138,7 +138,8 @@ Met de schakelaar _Totale stikstof_ / _Werkzame stikstof_ kies je hoe de bemesti
 
 ## Beperkingen {#beperkingen}
 
-- Mest die tijdens het weiden op het land komt en de ammoniak en het lachgas daaruit tellen (nog) niet mee. Alleen ingevoerde bemestingen tellen.
+- Beweiding telt mee met kengetallen van de KringloopWijzer per diercategorie (melkvee: landelijke kengetallen van het CBS): de stikstof in de mest die tijdens het weiden op het land komt, de stikstof in het gras dat de dieren eten en de ammoniak en het lachgas uit die mest. Voor het gras rekent {{appName}} met het stikstofgehalte van vers weidegras uit de KringloopWijzer. De werkelijke opname en uitscheiding op je bedrijf kunnen daarvan afwijken. Diercategorieën zonder kengetallen, zoals herten en witvleeskalveren, tellen niet mee. Melkkoeien nemen gras op zoals de KringloopWijzer rekent (Rekenregels van de KringloopWijzer 2026, WPR-1591): 1 kg ds per uur in de eerste 2 uur weiden en 0,75 kg ds per volgend uur, tot ten hoogste 15,5 kg ds per dag, net als in de beweidingsplanner. Voor jongvee van melkkoeien geldt de landelijke grasopname van het CBS; de andere graasdieren eten op een hele weidedag het voer van één dag volgens de KringloopWijzer, helemaal als gras. Voor de mest van melkkoeien tellen ten hoogste 20 weide-uren per dag, ook als je **Dag & nacht (24u)** kiest: de KringloopWijzer rekent onbeperkt weiden als 10 tot 20 uur, en {{appName}} telt dezelfde uren voor de grasopname. Dat geldt ook in de fosfaat- en organische-stofbalans.
+- De ammoniak uit beweiding is een landelijk gemiddelde (4 % van de ammoniumstikstof in de mest), net als bij uitgereden mest; bodem, weer en beheer tellen niet mee. Deze schatting is erg onzeker.
 - De lachgasemissie is een schatting met landelijk gemiddelde factoren en heeft een grote onzekerheid. Verschillen tussen kunstmestsoorten, remmers en het tijdstip van bemesten worden (nog) niet meegenomen.
 - De indirecte lachgasemissie telt (nog) niet mee: het lachgas dat elders ontstaat uit stikstof die als ammoniak is vervlogen of als nitraat is uitgespoeld.
 - Mineralisatie, depositie, fixatie en de uitspoelingsfracties zijn vaste of gemiddelde waarden. Het werkelijke jaar kan door weer en beheer flink afwijken.

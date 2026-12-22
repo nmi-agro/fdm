@@ -10,7 +10,8 @@ const FORBIDDEN = [/^@nmi-agro\/fdm-core$/, /^drizzle-orm/, /^postgres$/, /^geot
 
 /** Packages that are known to be safe in the browser. */
 // Turf modules are plain geometry functions without Node or network dependencies.
-const ALLOWED = [/^decimal\.js$/, /^date-fns/, /^zod$/, /^@turf\//]
+// @date-fns/tz has no dependencies and uses only the Intl API of the browser.
+const ALLOWED = [/^decimal\.js$/, /^date-fns/, /^@date-fns\/tz$/, /^zod$/, /^@turf\//]
 
 // Matches runtime `import ... from "x"`, `export ... from "x"` and side-effect `import "x"`.
 // Type-only imports and exports are skipped, because they are erased at build time.

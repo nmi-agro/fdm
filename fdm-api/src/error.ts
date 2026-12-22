@@ -259,6 +259,20 @@ function classifyKnownError(err: unknown): ClassifiedError | undefined {
       detail: `The application amount must be greater than 0 and at most ${limit}.`,
     }
   }
+  const drainageNotFound = findErrorByName(err, "DrainageNotFoundError")
+  if (drainageNotFound) {
+    return { status: 404, slug: "not-found", detail: `${drainageNotFound.message}.` }
+  }
+  const drainageRule = findErrorByName(err, "DrainageRuleError")
+  if (drainageRule) {
+    // The rule messages of fdm-core are written for the client: they name the rule that was broken.
+    return { status: 422, slug: "unprocessable-entity", detail: drainageRule.message }
+  }
+  const measureNotAvailable = findErrorByName(err, "MeasureNotAvailableError")
+  if (measureNotAvailable) {
+    // fdm-core writes the message for the client: it names the measure, the date and the period.
+    return { status: 422, slug: "unprocessable-entity", detail: measureNotAvailable.message }
+  }
   if (isPermissionDenied(err)) {
     return {
       status: 403,
