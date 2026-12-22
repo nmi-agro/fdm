@@ -486,6 +486,20 @@ export function isToastResponse(error: unknown): error is UNSAFE_DataWithRespons
  * `async` action function is automatically awaited by the caller.
  */
 export async function handleActionError(error: unknown) {
+  // Already handled: a response that carries its toast (such as the one thrown by
+  // `extractFormValuesFromRequest`) is returned unchanged, so it is not reported or replaced again.
+  if (isToastResponse(error)) return error as Awaited<ReturnType<typeof dataWithWarning<null>>>
+
+  // Validation: the submitted form does not match its schema. Expected input error, not reported.
+  if (error instanceof FormValidationError) {
+    console.warn("Form validation failed:", error.issues)
+    const userMessage =
+      "Ongeldige invoergegevens. Controleer de ingevoerde gegevens en probeer het opnieuw."
+    return dataWithWarning({ warning: userMessage, validationErrors: error.issues }, userMessage, {
+      status: 400,
+    })
+  }
+
   // Spam prevention: inviter exceeded hourly limit
   if (containsErrorMessage(error, "Rate limit exceeded")) {
     console.warn("Invitation rate limit hit:", error)
@@ -889,7 +903,6 @@ export async function handleActionError(error: unknown) {
     {
       warning: userMessage,
       errorId,
-      validationErrors: error instanceof FormValidationError ? error.issues : undefined,
     },
     userMessage,
     { status: 500 },
