@@ -8,6 +8,7 @@ export const PORTAL_IMPORT_KINDS = [
   "fertilizer_applications",
   "soil_analyses",
   "measures",
+  "grazings",
 ] as const
 
 export type PortalImportKind = (typeof PORTAL_IMPORT_KINDS)[number]
@@ -19,6 +20,8 @@ export type PortalImportCounts = Record<PortalImportKind, number>
 export interface PortalImportSummary {
   imported: PortalImportCounts
   skipped: PortalImportCounts
+  /** The number of fields whose BRP crops could not be looked up, so they got no cultivation. */
+  failedFields: number
 }
 
 /** A suggested invitation of an advisor of the farm in NMI Portal, by email address. */
@@ -28,21 +31,38 @@ export interface PortalImportInvitation {
 }
 
 /**
- * A cultivation that became the BRP-based main cultivation of a field during the import, or that
- * runs on because the BRP showed the same crop. With the crop, so a later change of the crop is
- * not marked as coming from the BRP.
+ * A field and year in which the farm in NMI Portal has mowings or grazings, while the field was not
+ * grassland according to the BRP.
  */
-export interface PortalImportBrpCultivation {
-  b_lu: string
-  b_lu_catalogue: string
+export interface PortalImportGrasslandConflict {
+  /** Identifies the field and year in the request that starts the import. */
+  key: string
+  b_name: string | null
+  year: number
+  /** The BRP crop of that year, or `null` when there is none. */
+  b_lu_name: string | null
+  mowings: number
+  grazings: number
 }
+
+/** Answer of `/api/portal-import/check`. `error` is a Dutch message. */
+export type PortalImportCheckResult =
+  | {
+      result: "checked"
+      conflicts: PortalImportGrasslandConflict[]
+      /** The number of fields whose BRP crops could not be looked up. */
+      failedFields: number
+    }
+  | { result: "error"; error: string }
 
 /** Body of a request to `/api/portal-import/run`. */
 export interface PortalImportRequest {
   /** The farm details the user confirmed; they replace those of NMI Portal. */
   details: PortalImportFarmDetailsInput
-  /** The calendar year the user works in: the last year that gets main cultivations added. */
+  /** The calendar year the user works in: the last year that gets a crop from the BRP. */
   calendar: string
+  /** The keys of the conflicts in which the field was grassland, according to the user. */
+  grassland: string[]
 }
 
 /**
@@ -52,33 +72,35 @@ export interface PortalImportRequest {
 export interface PortalImportStartState {
   startImport: true
   details: PortalImportFarmDetailsInput
+  /** Whether the field was grassland, by the key of each {@link PortalImportGrasslandConflict}. */
+  grassland: Record<string, boolean>
 }
 
 /**
- * Navigation state of the farm details step after a failed import: the details the user entered,
- * to fill the form in again.
+ * Navigation state of the farm details step after a failed import, and of the grassland step: the
+ * details the user entered and the answers about grassland so far, to fill the forms in again.
  */
 export interface PortalImportRetryState {
   details: PortalImportFarmDetailsInput
+  grassland?: Record<string, boolean>
 }
 
 /**
  * One line of the NDJSON stream of `/api/portal-import/run`.
  *
  * - `export`: the farm is being fetched from NMI Portal.
- * - `progress`: steps of the import (`phase: "import"`) or soil estimates per field
- *   (`phase: "estimates"`) done so far, of `total` for both phases together. Then the years in
- *   which fields without a main cultivation get the BRP-based one (`phase: "crops"`), with a total
- *   of their own.
- * - `done`: the farm was imported, with a summary of what was and was not added, the cultivations
- *   that became a BRP-based main cultivation (`autoAssigned`) and the advisors to invite.
+ * - `progress`: the fields whose BRP crops were looked up (`phase: "crops"`), with a total of
+ *   their own. Then the steps of the import (`phase: "import"`) or soil estimates per field
+ *   (`phase: "estimates"`) done so far, of `total` for both phases together.
+ * - `done`: the farm was imported, with a summary of what was and was not added and the advisors
+ *   to invite.
  * - `error`: the import failed and nothing was imported. `error` is a Dutch message.
  */
 export type PortalImportEvent =
   | { type: "export" }
   | {
       type: "progress"
-      phase: "import" | "estimates" | "crops"
+      phase: "crops" | "import" | "estimates"
       completed: number
       total: number
     }
@@ -86,7 +108,6 @@ export type PortalImportEvent =
       type: "done"
       b_id_farm: string
       summary: PortalImportSummary
-      autoAssigned: PortalImportBrpCultivation[]
       invitations: PortalImportInvitation[]
     }
   | { type: "error"; error: string }

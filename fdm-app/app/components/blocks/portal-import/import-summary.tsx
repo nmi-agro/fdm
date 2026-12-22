@@ -53,11 +53,18 @@ export function PortalImportSummaryAlert({ b_id_farm }: { b_id_farm: string }) {
         {skipped ? (
           <p>
             Niet overgenomen: {skipped}. Deze gegevens konden niet worden toegevoegd, bijvoorbeeld
-            door een meststof of gewas dat niet bekend is. Controleer uw percelen en vul aan wat
-            ontbreekt.
+            door een onbekende meststof, of omdat ze niet passen bij het gewas uit de BRP.
+            Controleer uw percelen en vul aan wat ontbreekt.
           </p>
         ) : (
           <p className="text-muted-foreground">Alle gegevens van het bedrijf zijn overgenomen.</p>
+        )}
+        {summary.failedFields > 0 && (
+          <p>
+            {summary.failedFields === 1
+              ? "Van 1 perceel kon het gewas niet uit de BRP worden opgehaald. Vul de hoofdteelt daar zelf in."
+              : `Van ${summary.failedFields} percelen kon het gewas niet uit de BRP worden opgehaald. Vul de hoofdteelt daar zelf in.`}
+          </p>
         )}
       </AlertDescription>
     </Alert>

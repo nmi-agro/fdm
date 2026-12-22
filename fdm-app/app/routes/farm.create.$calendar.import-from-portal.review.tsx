@@ -78,7 +78,7 @@ type ImportState =
   | { status: "export" }
   | {
       status: "running"
-      phase: "import" | "estimates" | "crops"
+      phase: "crops" | "import" | "estimates"
       completed: number
       total: number
     }
@@ -90,7 +90,7 @@ function announcement(state: ImportState, percentage: number | null) {
   if (state.status === "export" || percentage === null)
     return "Bedrijf wordt opgehaald uit NMI Portal."
   const done = Math.floor(percentage / 25) * 25
-  if (state.phase === "crops") return `Gewassen aanvullen: ${done}% klaar.`
+  if (state.phase === "crops") return `Gewassen ophalen: ${done}% klaar.`
   return `Importeren: ${done}% klaar.`
 }
 
@@ -100,7 +100,7 @@ function progressTitle(state: ImportState) {
     return "Bodemgegevens per perceel schatten…"
   }
   if (state.status === "running" && state.phase === "crops") {
-    return "Gewassen aanvullen uit de BRP…"
+    return "Gewassen ophalen uit de BRP…"
   }
   if (state.status === "running") return "Bedrijf importeren…"
   return "Bedrijf ophalen uit NMI Portal…"
@@ -116,20 +116,29 @@ export default function PortalImportProgressPage({ loaderData }: Route.Component
   const { calendar } = useParams()
   const startState = location.state as Partial<PortalImportStartState> | null
   const details = startState?.startImport === true ? startState.details : undefined
+  const grassland = startState?.grassland ?? NO_ANSWERS
 
   if (!details && loaderData.refusal === null) {
     return <Navigate to={`/farm/create/${calendar}/import-from-portal/details`} replace />
   }
-  return <PortalImportProgress refusal={loaderData.refusal} details={details} />
+  return (
+    <PortalImportProgress refusal={loaderData.refusal} details={details} grassland={grassland} />
+  )
 }
+
+/** The same empty value on every render, so the import effect stays stable. */
+const NO_ANSWERS: Record<string, boolean> = {}
 
 function PortalImportProgress({
   refusal,
   details,
+  grassland,
 }: {
   refusal: string | null
   /** The farm details the user confirmed; there are none when the import is refused. */
   details: PortalImportFarmDetailsInput | undefined
+  /** Whether the fields without grassland in the BRP were grassland, by conflict key. */
+  grassland: Record<string, boolean>
 }) {
   const { calendar } = useParams()
   const navigate = useNavigate()
@@ -166,7 +175,8 @@ function PortalImportProgress({
     if (refusal !== null || !details || !calendar || alreadyRequested.current) return
     alreadyRequested.current = true
 
-    void runPortalImport({ details, calendar }, (event) => {
+    const confirmed = Object.keys(grassland).filter((key) => grassland[key])
+    void runPortalImport({ details, calendar, grassland: confirmed }, (event) => {
       if (!mounted.current) return
       if (event.type === "export") {
         setState({ status: "export" })
@@ -183,11 +193,10 @@ function PortalImportProgress({
         finished.current = true
         // Both are kept in sessionStorage, which can refuse to write; the import is done anyway, so
         // a failure must not keep the user from the new farm.
-        // For the next steps: the summary, the crops that were added and the advisors to invite.
+        // For the next steps: the summary and the advisors to invite.
         try {
           setResult(event.b_id_farm, {
             summary: event.summary,
-            autoAssigned: event.autoAssigned,
             invitations: event.invitations,
           })
         } catch (err) {
@@ -204,7 +213,7 @@ function PortalImportProgress({
         })
       }
     })
-  }, [calendar, details, markImportDone, navigate, refusal, setResult])
+  }, [calendar, details, grassland, markImportDone, navigate, refusal, setResult])
 
   const percentage =
     state.status === "running" && state.total > 0
@@ -236,7 +245,9 @@ function PortalImportProgress({
               <>
                 <NavLink
                   to={`/farm/create/${calendar}/import-from-portal/details`}
-                  state={details ? ({ details } satisfies PortalImportRetryState) : undefined}
+                  state={
+                    details ? ({ details, grassland } satisfies PortalImportRetryState) : undefined
+                  }
                   className={buttonVariants({ variant: "outline" })}
                 >
                   Opnieuw proberen

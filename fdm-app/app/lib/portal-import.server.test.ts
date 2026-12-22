@@ -4,8 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@nmi-agro/fdm-calculator", () => ({
   addSoilParameterEstimatesToField: vi.fn(),
+  getGeometryCentroid: vi.fn(() => [5, 52]),
+  getSoilParameterEstimates: { many: vi.fn() },
 }))
 vi.mock("@nmi-agro/fdm-core", () => ({
+  getCultivationsFromCatalogues: vi.fn(),
   getFarm: vi.fn(),
   getFields: vi.fn(),
   withCalculationCache: vi.fn((fn) => {
@@ -20,10 +23,12 @@ vi.mock("@nmi-agro/fdm-core", () => ({
   }),
 }))
 vi.mock("@nmi-agro/fdm-portal-import", () => ({
+  applyBrpCultivations: vi.fn(),
   ClaimConflictError: class ClaimConflictError extends Error {},
   claimLegacyFarmOfUser: vi.fn(),
   importLegacyFarmOfUser: vi.fn(),
   lookupLegacyFarmOfUser: vi.fn(),
+  revalidateImportSteps: vi.fn(),
   runImportSteps: vi.fn(),
 }))
 vi.mock("~/integrations/nmi.server", () => ({
@@ -56,6 +61,7 @@ const {
   IN_PROGRESS_MESSAGE,
   isPortalImportConfigured,
   lookupLegacyFarmOfUser,
+  prepareImportSteps,
   runImportSteps,
   startPortalImport,
   summarizePortalImport,
@@ -70,6 +76,7 @@ const importedOfFarm = {
   fertilizer_applications: 0,
   soil_analyses: 1,
   measures: 0,
+  grazings: 0,
 }
 
 const fdm = {} as never
@@ -286,6 +293,8 @@ describe("countImportItems and summarizePortalImport", () => {
     step("addSoilAnalysis", { b_id_source: "f1", a_source: "nl-other-nmi" }),
     step("addSoilAnalysis", { b_id_source: "f1", a_source: "nl-rva-l122" }),
     step("addMeasure", { b_id_source: "f1" }),
+    step("addHerd", { b_id_farm_source: "farm1", l_id_herd_source: "h1" }),
+    step("addGrazing", { b_id_source: "f1", l_id_herd_source: "h1" }),
   ]
 
   it("counts the items per kind, without NMI soil estimates", () => {
@@ -296,6 +305,7 @@ describe("countImportItems and summarizePortalImport", () => {
       fertilizer_applications: 1,
       soil_analyses: 1,
       measures: 1,
+      grazings: 1,
     })
   })
 
@@ -307,19 +317,80 @@ describe("countImportItems and summarizePortalImport", () => {
       fertilizer_applications: 0,
       soil_analyses: 1,
       measures: 0,
+      grazings: 0,
     }
     expect(summarizePortalImport("farm1", exportSteps, imported)).toEqual({
       imported,
-      // f2 was invalid, with its cultivation; the application was invalid; the measure skipped.
+      // f2 and the application were invalid; the measure and the grazing were skipped. The
+      // cultivations of NMI Portal are replaced, so they never count as left out.
       skipped: {
         fields: 1,
-        cultivations: 1,
+        cultivations: 0,
         harvests: 0,
         fertilizer_applications: 1,
         soil_analyses: 0,
         measures: 1,
+        grazings: 1,
       },
     })
+  })
+})
+
+describe("prepareImportSteps", () => {
+  const steps = [
+    step("addFarm", { b_id_farm_source: "farm1" }),
+    step("addFarm", { b_id_farm_source: "farm2" }),
+    step("addField", { b_id_farm_source: "farm1", b_id_source: "f1", b_geometry: {} }),
+    step("addField", { b_id_farm_source: "farm1", b_id_source: "f2", b_geometry: {} }),
+    step("addField", { b_id_farm_source: "farm2", b_id_source: "f3", b_geometry: {} }),
+  ]
+  const ofFarm = [steps[0], steps[2], steps[3]]
+
+  beforeEach(() => {
+    vi.mocked(calculator.getGeometryCentroid).mockReturnValue([5, 52])
+    vi.mocked(core.getCultivationsFromCatalogues).mockResolvedValue([])
+    vi.mocked(service.applyBrpCultivations).mockImplementation((input) => ({
+      steps: input.steps,
+      conflicts: [],
+    }))
+    vi.mocked(service.revalidateImportSteps).mockImplementation(async (_fdm, _id, all) => all)
+  })
+
+  it("looks up the BRP crops of the chosen farm and reports a failing API once", async () => {
+    vi.mocked(nmi.getNmiApiKey).mockReturnValue("key")
+    vi.mocked(calculator.getSoilParameterEstimates.many).mockReturnValue([
+      Promise.resolve({ cultivations: [{ year: 2024, b_lu_brp: 265 }] } as never),
+      Promise.reject(new Error("API down")),
+    ])
+    const onProgress = vi.fn()
+
+    const prepared = await prepareImportSteps(fdm, principal_id, "farm1", steps, 2024, {
+      onProgress,
+    })
+
+    expect(prepared).toEqual({ steps: ofFarm, conflicts: [], failedFields: 1 })
+    expect(service.applyBrpCultivations).toHaveBeenCalledWith(
+      expect.objectContaining({
+        steps: ofFarm,
+        crops: new Map([["f1", [{ year: 2024, b_lu_catalogue: "nl_265" }]]]),
+        calendar: 2024,
+      }),
+    )
+    expect(onProgress).toHaveBeenLastCalledWith({ phase: "crops", completed: 2, total: 2 })
+    expect(handleActionError).toHaveBeenCalledTimes(1)
+  })
+
+  it("prepares the farm without crops when there is no NMI API key", async () => {
+    vi.mocked(nmi.getNmiApiKey).mockReturnValue(undefined)
+
+    const prepared = await prepareImportSteps(fdm, principal_id, "farm1", steps, 2024)
+
+    // Both fields of the farm, so the user is told
+    expect(prepared.failedFields).toBe(2)
+    expect(calculator.getSoilParameterEstimates.many).not.toHaveBeenCalled()
+    expect(service.applyBrpCultivations).toHaveBeenCalledWith(
+      expect.objectContaining({ crops: new Map() }),
+    )
   })
 })
 

@@ -21,6 +21,7 @@ import { FARM_ROLES, FarmRoleSelectItems } from "~/components/blocks/access/farm
 import { FarmTitle } from "~/components/blocks/farm/farm-title"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarmCreate } from "~/components/blocks/header/create-farm"
+import { PortalImportActions } from "~/components/blocks/portal-import/actions"
 import { PortalImportWizardSteps } from "~/components/blocks/portal-import/wizard-steps"
 import { PageContainer } from "~/components/custom/page-container"
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -364,7 +365,7 @@ export default function PortalImportAdvisorsPage({ loaderData }: Route.Component
       <Header action={undefined} help="nmi-portal">
         <HeaderFarmCreate b_name_farm={b_name_farm} />
       </Header>
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1">
         <FarmTitle
           title="Adviseurs uitnodigen"
           description={`Geef de adviseurs die in NMI Portal aan uw bedrijf gekoppeld waren toegang tot uw bedrijf in ${clientConfig.name}.`}
@@ -605,43 +606,34 @@ function AdvisorsForm({
           </section>
         )}
 
-        <div className="space-y-4 border-t pt-6">
+        <div className="space-y-4">
           <p key={count > 0 ? "count" : "none"} className="text-muted-foreground text-sm">
             {count > 0
               ? `${count === 1 ? "Er gaat 1 uitnodiging" : `Er gaan ${count} uitnodigingen`} per e-mail de deur uit. Later meer mensen uitnodigen kan bij Toegang in de instellingen van uw bedrijf.`
               : "Later mensen uitnodigen kan bij Toegang in de instellingen van uw bedrijf."}
           </p>
-          {/* Stacked at full width on a phone, in a row from sm up */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <Button type="submit" className="w-full sm:w-auto">
-              {isSubmitting && submittedIntent !== "skip" && (
+        </div>
+        <PortalImportActions>
+          <Button type="submit">
+            {isSubmitting && submittedIntent !== "skip" && (
+              <Spinner aria-hidden="true" role="presentation" />
+            )}
+            <span key={count > 0 ? "invite" : "finish"}>
+              {count > 0 ? "Uitnodigen en voltooien" : "Voltooien"}
+            </span>
+          </Button>
+          {count > 0 && (
+            <Button type="button" variant="ghost" onClick={() => void send("skip")}>
+              {isSubmitting && submittedIntent === "skip" && (
                 <Spinner aria-hidden="true" role="presentation" />
               )}
-              <span key={count > 0 ? "invite" : "finish"}>
-                {count > 0 ? "Uitnodigen en voltooien" : "Voltooien"}
-              </span>
+              <span>Overslaan</span>
             </Button>
-            {count > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                className="w-full sm:w-auto"
-                onClick={() => void send("skip")}
-              >
-                {isSubmitting && submittedIntent === "skip" && (
-                  <Spinner aria-hidden="true" role="presentation" />
-                )}
-                <span>Overslaan</span>
-              </Button>
-            )}
-            <NavLink
-              to={overviewPath}
-              className={buttonVariants({ variant: "ghost", className: "w-full sm:w-auto" })}
-            >
-              Terug naar het overzicht
-            </NavLink>
-          </div>
-        </div>
+          )}
+          <NavLink to={overviewPath} className={buttonVariants({ variant: "ghost" })}>
+            Terug naar het overzicht
+          </NavLink>
+        </PortalImportActions>
       </fieldset>
     </form>
   )
@@ -674,7 +666,6 @@ function FailedInvitations({
   const retryNow = failed.filter(({ retry, role }) => retry === "now" && role).length
   const isKept = failed.some(({ retry, role }) => retry && role)
   const leave = () => keepInvitations(b_id_farm, [])
-  const fullWidth = "w-full sm:w-auto"
 
   return (
     <div className="space-y-6">
@@ -711,42 +702,35 @@ function FailedInvitations({
         </section>
       )}
 
-      <div className="space-y-3">
-        {isKept && (
-          <p className="text-muted-foreground text-sm">
-            Wie u opnieuw kunt uitnodigen, onthoudt deze pagina tot u verdergaat. Wilt u ze later
-            uitnodigen, noteer dan hun e-mailadres.
-          </p>
+      {isKept && (
+        <p className="text-muted-foreground text-sm">
+          Wie u opnieuw kunt uitnodigen, onthoudt deze pagina tot u verdergaat. Wilt u ze later
+          uitnodigen, noteer dan hun e-mailadres.
+        </p>
+      )}
+      <PortalImportActions>
+        <NavLink to={`/farm/${b_id_farm}`} onClick={leave} className={buttonVariants({})}>
+          Naar het bedrijf
+        </NavLink>
+        {retryNow > 0 && (
+          <Link
+            to={retryPath}
+            state={{ retry: true }}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            {`${retryNow} ${retryNow === 1 ? "adviseur" : "adviseurs"} opnieuw uitnodigen`}
+          </Link>
         )}
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <NavLink
-            to={`/farm/${b_id_farm}`}
-            onClick={leave}
-            className={buttonVariants({ className: fullWidth })}
-          >
-            Naar het bedrijf
-          </NavLink>
-          {retryNow > 0 && (
-            <Link
-              to={retryPath}
-              state={{ retry: true }}
-              className={buttonVariants({ variant: "outline", className: fullWidth })}
-            >
-              {`${retryNow} ${retryNow === 1 ? "adviseur" : "adviseurs"} opnieuw uitnodigen`}
-            </Link>
-          )}
-          <NavLink
-            to={`/farm/${b_id_farm}/settings/access`}
-            onClick={leave}
-            className={buttonVariants({
-              variant: retryNow > 0 ? "ghost" : "outline",
-              className: fullWidth,
-            })}
-          >
-            Toegang beheren
-          </NavLink>
-        </div>
-      </div>
+        <NavLink
+          to={`/farm/${b_id_farm}/settings/access`}
+          onClick={leave}
+          className={buttonVariants({
+            variant: retryNow > 0 ? "ghost" : "outline",
+          })}
+        >
+          Toegang beheren
+        </NavLink>
+      </PortalImportActions>
     </div>
   )
 }

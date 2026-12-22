@@ -12,6 +12,7 @@ const KIND_NAMES: Record<PortalImportKind, [string, string]> = {
   fertilizer_applications: ["bemesting", "bemestingen"],
   soil_analyses: ["bodemanalyse", "bodemanalyses"],
   measures: ["maatregel", "maatregelen"],
+  grazings: ["beweiding", "beweidingen"],
 }
 
 /**

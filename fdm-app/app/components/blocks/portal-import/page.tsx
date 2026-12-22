@@ -36,14 +36,14 @@ export function PortalImportPage({
           <BreadcrumbPage>Importeren uit NMI Portal</BreadcrumbPage>
         </BreadcrumbItem>
       </Header>
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1">
         {/* Why to import is said once, before the user chooses to; the steps only name the task */}
         <FarmTitle
           title="Importeren uit NMI Portal"
           description={
             step
               ? `Neem uw bedrijf in één keer mee naar ${clientConfig.name}.`
-              : `NMI Portal is vanaf 2027 niet meer beschikbaar. Neem uw bedrijf in één keer mee naar ${clientConfig.name}, met percelen, gewassen, bemestingen en bodemanalyses.`
+              : `NMI Portal is vanaf 2027 niet meer beschikbaar. Neem uw bedrijf in één keer mee naar ${clientConfig.name}, met percelen, bemestingen, maatregelen en bodemanalyses.`
           }
         >
           {step && <PortalImportWizardSteps current={step} />}

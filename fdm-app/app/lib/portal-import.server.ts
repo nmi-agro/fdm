@@ -1,6 +1,11 @@
-import { addSoilParameterEstimatesToField } from "@nmi-agro/fdm-calculator"
-import { type FdmType, getFarm, getFields } from "@nmi-agro/fdm-core"
+import {
+  addSoilParameterEstimatesToField,
+  getGeometryCentroid,
+  getSoilParameterEstimates,
+} from "@nmi-agro/fdm-calculator"
+import { type FdmType, getCultivationsFromCatalogues, getFarm, getFields } from "@nmi-agro/fdm-core"
 import * as service from "@nmi-agro/fdm-portal-import"
+import { createHash } from "node:crypto"
 import { data } from "react-router"
 import isEmail from "validator/lib/isEmail"
 import type { PortalImportFarmDetails } from "~/components/blocks/portal-import/farm-details"
@@ -20,6 +25,9 @@ import { handleActionError, handleLoaderError } from "./error"
 
 /** How long a request to the NMI Portal export service may take. */
 export const TIMEOUT_MS = 30000
+
+/** Maximum number of simultaneous NMI API requests for the BRP crops of the fields. */
+const BRP_CROPS_CONCURRENCY = 4
 
 /**
  * Whether the farm import from the NMI Portal is available in this environment.
@@ -268,6 +276,7 @@ const KIND_OF_STEP: Partial<Record<service.ImportFarmStep["functionName"], Porta
   addFertilizerApplicationInKgHa: "fertilizer_applications",
   addSoilAnalysis: "soil_analyses",
   addMeasure: "measures",
+  addGrazing: "grazings",
 }
 
 /**
@@ -297,7 +306,8 @@ export function countImportItems(steps: service.ImportFarmStep[]): PortalImportC
  * Summarizes an import for the user: what was added to the new farm and what was left out.
  *
  * Left out is every step of the farm that was not imported: invalid steps, steps whose field or
- * cultivation was left out, and steps that were skipped while running.
+ * cultivation was left out, and steps that were skipped while running. Cultivations never count as
+ * left out: those of NMI Portal are replaced by the BRP crops (see {@link prepareImportSteps}).
  *
  * @param b_id_farm_source Surrogate ID of the imported farm in the export.
  * @param steps All steps of the export as received, before revalidation, including the invalid
@@ -309,12 +319,15 @@ export function summarizePortalImport(
   b_id_farm_source: string,
   steps: service.ImportFarmStep[],
   imported: PortalImportCounts,
-): PortalImportSummary {
+): Omit<PortalImportSummary, "failedFields"> {
   // Seen as valid, the farm keeps all of its own steps, also those that could not be imported.
   const asValid = steps.map((step) => ({ ...step, status: "valid" })) as service.ImportFarmStep[]
   const ofFarm = countImportItems(autofixImportFarmSteps(b_id_farm_source, asValid))
   const skipped = Object.fromEntries(
-    PORTAL_IMPORT_KINDS.map((kind) => [kind, Math.max(0, ofFarm[kind] - imported[kind])]),
+    PORTAL_IMPORT_KINDS.map((kind) => [
+      kind,
+      kind === "cultivations" ? 0 : Math.max(0, ofFarm[kind] - imported[kind]),
+    ]),
   ) as PortalImportCounts
   return { imported, skipped }
 }
@@ -351,13 +364,167 @@ export type AppRunImportStepsResponse =
   | ImportErrorResult
 
 /**
- * Progress of an import: the import steps first, then the soil estimates per field (both from
- * {@link runImportSteps}), then the years in which main cultivations are added (`crops`).
+ * Progress of an import: the fields whose BRP crops are looked up first (`crops`, from
+ * {@link prepareImportSteps}), then the import steps and the soil estimates per field (both from
+ * {@link runImportSteps}).
  */
 export interface PortalImportProgress {
-  phase: "import" | "estimates" | "crops"
+  phase: "crops" | "import" | "estimates"
   completed: number
   total: number
+}
+
+/** Outcome of {@link prepareImportSteps}. */
+export interface PreparedImport {
+  /** The steps to run, of the chosen farm only. */
+  steps: service.ImportFarmStep[]
+  /** The fields and years with mowings or grazings but no grassland in the BRP. */
+  conflicts: (service.GrasslandConflict & {
+    /** Identifies the field and year, also in a later export (see {@link getGrasslandKey}). */
+    key: string
+  })[]
+  /** The number of fields whose BRP crops could not be looked up. */
+  failedFields: number
+}
+
+/**
+ * Looks up the BRP crop per year of every field with a geometry. The same estimates give the
+ * fields their soil data after the import, so the NMI API is asked once per field.
+ *
+ * @returns The crops per field; a field without an answer, or every field without an NMI API key,
+ *   has none.
+ */
+async function getBrpCrops(
+  fdm: FdmType,
+  steps: service.ImportFarmStep[],
+  onProgress?: (progress: PortalImportProgress) => void,
+): Promise<{ crops: Map<string, service.BrpCrop[]>; failedFields: number }> {
+  const crops = new Map<string, service.BrpCrop[]>()
+  const nmiApiKey = getNmiApiKey()
+  const fields = steps.flatMap((step) => {
+    if (step.functionName !== "addField" || !step.arguments.b_geometry) return []
+    const [a_lon, a_lat] = getGeometryCentroid(step.arguments.b_geometry as never)
+    return [{ b_id_source: step.arguments.b_id_source, input: { a_lat, a_lon } }]
+  })
+  // Counts as failed, so the user hears that the fields get no crops
+  if (!nmiApiKey) return { crops, failedFields: fields.length }
+  let completed = 0
+  const results = await Promise.allSettled(
+    getSoilParameterEstimates
+      .many(
+        fdm,
+        fields.map((field) => ({ ...field.input, nmiApiKey })),
+        { concurrency: BRP_CROPS_CONCURRENCY },
+      )
+      .map((result) =>
+        result.finally(() => {
+          completed++
+          onProgress?.({ phase: "crops", completed, total: fields.length })
+        }),
+      ),
+  )
+
+  let failedFields = 0
+  for (const [index, result] of results.entries()) {
+    if (result.status === "fulfilled") {
+      crops.set(
+        fields[index].b_id_source,
+        result.value.cultivations.map(({ year, b_lu_brp }) => ({
+          year,
+          b_lu_catalogue: `nl_${b_lu_brp}`,
+        })),
+      )
+    } else {
+      // Reported once: when the NMI API is down, every field fails for the same reason
+      if (failedFields === 0) void handleActionError(result.reason)
+      failedFields++
+    }
+  }
+  return { crops, failedFields }
+}
+
+/**
+ * The surrogate ID of the farm to import: the first farm of the export that is valid.
+ *
+ * @returns The ID, or `undefined` when the export has no such farm.
+ */
+export function getFarmSource(steps: service.ImportFarmStep[]): string | undefined {
+  for (const step of steps) {
+    if (step.functionName === "addFarm" && step.status !== "invalid") {
+      return step.arguments.b_id_farm_source
+    }
+  }
+  return undefined
+}
+
+/**
+ * Identifies a field in one year. The IDs of an export differ from those of the next one, and the
+ * user answers the questions of one export for the import of another, so the key is a hash of what
+ * stays the same: the geometry and the start of the field.
+ */
+function getGrasslandKey(
+  field: Extract<service.ImportFarmStep, { functionName: "addField" }>["arguments"],
+  year: number,
+): string {
+  return createHash("sha256")
+    .update(JSON.stringify([field.b_geometry, field.b_start, year]))
+    .digest("base64url")
+}
+
+/**
+ * Prepares the export of a legacy farm for {@link runImportSteps}: keeps the steps of the chosen
+ * farm, replaces the cultivations of NMI Portal by the BRP crops of each field up to the calendar
+ * year, and validates the steps. A field and year without a BRP crop gets no cultivation.
+ *
+ * @param fdm FDM instance.
+ * @param principal_id ID of the user who imports the farm.
+ * @param b_id_farm_source Surrogate ID of the farm in the export.
+ * @param steps All steps of the export.
+ * @param calendar The last year that gets a BRP crop.
+ * @param options `grassland`: the keys of the conflicts in which the field was grassland, according
+ *   to the user; `onProgress`: called after each field whose crops were looked up.
+ */
+export async function prepareImportSteps(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_farm_source: string,
+  steps: service.ImportFarmStep[],
+  calendar: number,
+  options: {
+    grassland?: ReadonlySet<string>
+    onProgress?: (progress: PortalImportProgress) => void
+  } = {},
+): Promise<PreparedImport> {
+  const ofFarm = autofixImportFarmSteps(b_id_farm_source, steps)
+  const [catalogue, { crops, failedFields }] = await Promise.all([
+    getCultivationsFromCatalogues(fdm, ["brp"]),
+    getBrpCrops(fdm, ofFarm, options.onProgress),
+  ])
+  const fields = new Map(
+    ofFarm.flatMap((step) =>
+      step.functionName === "addField" ? [[step.arguments.b_id_source, step.arguments]] : [],
+    ),
+  )
+  const keyOf = (b_id_source: string, year: number) => {
+    const field = fields.get(b_id_source)
+    return field ? getGrasslandKey(field, year) : ""
+  }
+  const applied = service.applyBrpCultivations({
+    steps: ofFarm,
+    crops,
+    catalogue,
+    calendar,
+    isGrassland: (b_id_source, year) => options.grassland?.has(keyOf(b_id_source, year)) ?? false,
+  })
+  const validated = await service.revalidateImportSteps(fdm, principal_id, applied.steps)
+  return {
+    steps: autofixImportFarmSteps(b_id_farm_source, validated),
+    conflicts: applied.conflicts.map((conflict) => ({
+      ...conflict,
+      key: keyOf(conflict.b_id_source, conflict.year),
+    })),
+    failedFields,
+  }
 }
 
 /**

@@ -9,6 +9,7 @@ import {
 const request: PortalImportRequest = {
   details: { b_name_farm: "Proefbedrijf", b_businessid_farm: "12345678" },
   calendar: "2026",
+  grassland: [],
 }
 
 /** A response whose body streams the given chunks, then ends or fails. */
