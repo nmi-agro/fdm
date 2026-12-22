@@ -483,5 +483,29 @@ describe("deriveBcsLabContext", () => {
       expect(ctx.d_cp_mais).toBeCloseTo(1 / 3)
       expect(ctx.om_crop_category).toBe("mais") // bcsYear = 2024 → maize
     })
+
+    it("scores organic matter and pH as grassland for grassland sown in October of the previous year", () => {
+      const ctx = deriveBcsLabContext(
+        { b_soiltype_agr: "zeeklei", a_clay_mi: 28, a_som_loi: 5.9, a_ph_cc: 5.6 },
+        [
+          {
+            b_lu_catalogue: "nl_265",
+            b_lu_croprotation: "grass",
+            b_lu_start: new Date("2025-10-15"),
+            b_lu_end: null,
+          },
+        ],
+        2026,
+      )
+      expect(ctx.om_crop_category).toBe("grasland")
+      expect(ctx.d_cp_grass).toBe(1)
+
+      const result = calculateBcs({}, ctx)
+      // Grassland on clay: 5.9% organic matter is below the lowest threshold (6.8%)
+      expect(result.a_som_bcs).toBe(0)
+      // Grassland optimum pH 5.31 is below the measured 5.6
+      expect(result.a_ph_bcs).toBe(2)
+      expect(result.d_bcs).toBe(6)
+    })
   })
 })

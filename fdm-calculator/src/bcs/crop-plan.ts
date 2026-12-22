@@ -46,12 +46,22 @@ const GRASS_ROTATION_TYPES = new Set(["grass", "clover", "alfalfa"])
 /**
  * Derives crop plan fractions (d_cp_*) and crop category from cultivation history.
  *
- * Uses `findHoofdteelt` per calendar year up to and including `bcsYear` to identify
- * the main crop (hoofdteelt) for each year. The fraction for each crop type is the
- * share of years where that crop was the hoofdteelt.
+ * Uses `findHoofdteelt` to identify the main crop (hoofdteelt) of every calendar year from
+ * the first `b_lu_start` up to and including `bcsYear`, so a cultivation that started in an
+ * earlier year counts in each year in which it is still the main crop.
  *
- * `om_crop_category` is based on the hoofdteelt of `bcsYear` itself.
+ * d_cp_* = years with that crop as hoofdteelt / years with any hoofdteelt (0–1)
+ *
+ * Years without a hoofdteelt are left out of the fractions: they are not treated as fallow
+ * (groene braak), which would count as grass.
+ *
+ * `om_crop_category` is based on the hoofdteelt of `bcsYear` itself, and is "akkerbouw" when
+ * that year has none.
  * `b_lu_is_clover` is true when the bcsYear hoofdteelt has croprotation "clover".
+ *
+ * @param cultivations - Cultivation history of the field; cultivations without a start date are skipped.
+ * @param bcsYear - Calendar year of the soil condition assessment.
+ * @returns The crop plan fractions (0–1) and the crop category of `bcsYear`.
  */
 export function deriveCropPlanFractions(
   cultivations: CultivationForCropPlan[],
@@ -69,14 +79,13 @@ export function deriveCropPlanFractions(
 
   if (cultivations.length === 0) return empty
 
-  // Collect all years (up to and including bcsYear) that have at least one cultivation
-  const years = new Set<number>()
+  // First year (up to and including bcsYear) in which a cultivation starts
+  let firstYear = Number.POSITIVE_INFINITY
   for (const c of cultivations) {
     if (!c.b_lu_start) continue
     const y = new Date(c.b_lu_start).getFullYear()
-    if (y <= bcsYear) years.add(y)
+    if (y <= bcsYear && y < firstYear) firstYear = y
   }
-  if (years.size === 0) return empty
 
   const cultivationsForHoofdteelt = cultivations.map((c) => ({
     ...c,
@@ -93,16 +102,19 @@ export function deriveCropPlanFractions(
     d_cp_mais: 0,
   }
   let bcsYearRotation: string | null = null
+  let totalYears = 0
 
-  for (const year of Array.from(years).sort((a, b) => a - b)) {
+  for (let year = firstYear; year <= bcsYear; year++) {
     const hoofdteelt = findHoofdteelt(cultivationsForHoofdteelt, year, true)
-    const rotation = hoofdteelt?.b_lu_croprotation ?? null
+    if (!hoofdteelt) continue
+    totalYears++
+    const rotation = hoofdteelt.b_lu_croprotation ?? null
     const bucket = rotation ? ROTATION_TO_BUCKET[rotation] : undefined
     if (bucket) counts[bucket]++
     if (year === bcsYear) bcsYearRotation = rotation
   }
 
-  const totalYears = years.size
+  if (totalYears === 0) return empty
 
   let om_crop_category: OmCropCategory = "akkerbouw"
   if (bcsYearRotation && GRASS_ROTATION_TYPES.has(bcsYearRotation)) {
