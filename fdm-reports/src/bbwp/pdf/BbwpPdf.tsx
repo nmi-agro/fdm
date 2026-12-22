@@ -11,6 +11,7 @@ import {
   type PageRecorder,
   SectionHeader,
   TableOfContentsPage,
+  type TocPages,
   type TocSection,
 } from "../../pdf/layout"
 import { PdfCard } from "../../pdf/PdfCard"
@@ -22,7 +23,7 @@ type IndicatorScore = BbwpReport["scores"]["farm"]["indicators"][number]
 type ScoredField = BbwpReport["scores"]["fields"][number]
 
 /** Rows shown in the summary tables; the rest is in the fields overview and the field pages. */
-const SUMMARY_ROWS = 6
+const SUMMARY_ROWS = 3
 
 /** Text colours of the score tiers, dark enough to read on white. */
 const tierColors = {
@@ -256,10 +257,7 @@ const FrontPage = ({ data }: { data: BbwpData }) => (
   />
 )
 
-/** The page each section starts on, by its link target, from a first render. */
-export type BbwpTocPages = Record<string, number>
-
-const TableOfContents = ({ data, pages }: { data: BbwpData; pages?: BbwpTocPages }) => {
+const TableOfContents = ({ data, pages }: { data: BbwpData; pages?: TocPages }) => {
   const fields = data.scores.fields
   // The recorded page, or an estimate of one page per section in the first render
   const pageOf = (target: string, estimate: number) => pages?.[target] ?? estimate
@@ -318,8 +316,8 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
       <PageMarker target="farm-summary" onPage={onPage} />
       <PageHeader data={data} title={`Samenvatting ${data.year}`} />
 
-      <SectionHeader>Bedrijfsgegevens</SectionHeader>
-      <PdfCard>
+      <SectionHeader compact>Bedrijfsgegevens</SectionHeader>
+      <PdfCard style={{ paddingVertical: 10 }}>
         <View style={pdfStyles.grid}>
           <View style={[pdfStyles.gridCol, { width: "34%" }]}>
             <Text style={pdfStyles.label}>Bedrijfsnaam</Text>
@@ -340,14 +338,14 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
         </View>
       </PdfCard>
 
-      <SectionHeader>BBWP-score van het bedrijf</SectionHeader>
-      <PdfCard>
+      <SectionHeader compact>BBWP-score van het bedrijf</SectionHeader>
+      <PdfCard style={{ paddingVertical: 10 }}>
         <View style={{ flexDirection: "row" }}>
           <View style={{ width: "26%", alignItems: "center", justifyContent: "center" }}>
             <Text style={pdfStyles.label}>BBWP-score</Text>
             <BigScore score={data.scores.farm.bbwp} size={36} />
           </View>
-          <View style={{ width: "74%", paddingLeft: 10, gap: 4 }}>
+          <View style={{ width: "74%", paddingLeft: 10, gap: 1 }}>
             <View style={{ flexDirection: "row" }}>
               <Text style={[pdfStyles.label, { width: "48%" }]}>Indicator</Text>
               <Text style={[pdfStyles.label, { width: "22%", textAlign: "right" }]}>
@@ -373,13 +371,17 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
             })}
           </View>
         </View>
-        <Text style={{ fontSize: 8, color: "#64748b", marginTop: 8 }}>
-          Zonder » met maatregelen. De balk toont de score met maatregelen, het streepje de score
-          zonder. {TIER_LEGEND}
+        {/* One line, so the summary stays on one page */}
+        <Text style={{ fontSize: 8, color: "#64748b", marginTop: 6 }}>
+          Balk: met maatregelen; streepje: zonder. Onder 40 rood en onderstreept, 40 tot 70 geel,
+          vanaf 70 groen.
         </Text>
       </PdfCard>
 
-      <SectionHeader>{`Maatregelen ${data.year}`}</SectionHeader>
+      {/* A heading never ends a page on its own: it moves on with the first rows of its table */}
+      <View minPresenceAhead={60}>
+        <SectionHeader compact>{`Maatregelen ${data.year}`}</SectionHeader>
+      </View>
       {data.measures.length === 0 ? (
         <Text style={{ color: "#64748b", fontSize: 9 }}>
           Er zijn in {data.year} geen maatregelen vastgelegd op de percelen met een score.
@@ -401,15 +403,15 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
           </PdfTableHeader>
           {measures.map((measure) => (
             <PdfTableRow key={measure.m_id} style={{ fontSize: 8 }}>
-              <PdfTableCell weight={3} style={{ paddingVertical: 4 }}>
+              <PdfTableCell weight={3} style={{ paddingVertical: 3 }}>
                 <Text>{measure.m_name}</Text>
               </PdfTableCell>
-              <PdfTableCell weight={0.8} style={{ paddingVertical: 4, textAlign: "right" }}>
+              <PdfTableCell weight={0.8} style={{ paddingVertical: 3, textAlign: "right" }}>
                 <Text>{measure.fieldCount}</Text>
               </PdfTableCell>
               {/* A report for a data request has no periods: they span all fields of the farm */}
               {data.scope ? null : (
-                <PdfTableCell weight={2} style={{ paddingVertical: 4 }}>
+                <PdfTableCell weight={2} style={{ paddingVertical: 3 }}>
                   <Text>{describePeriod(measure.m_start ?? null, measure.m_end ?? null)}</Text>
                 </PdfTableCell>
               )}
@@ -423,7 +425,9 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
         </Text>
       ) : null}
 
-      <SectionHeader>Percelen die aandacht vragen</SectionHeader>
+      <View minPresenceAhead={60}>
+        <SectionHeader compact>Percelen die aandacht vragen</SectionHeader>
+      </View>
       {data.fieldsAttention.length === 0 ? (
         <Text style={{ color: "#64748b", fontSize: 9 }}>
           Geen perceel heeft een indicator met een score onder 40.
@@ -446,16 +450,16 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
           </PdfTableHeader>
           {attention.map((field) => (
             <PdfTableRow key={field.b_id} style={{ fontSize: 8 }}>
-              <PdfTableCell weight={2} style={{ paddingVertical: 4 }}>
+              <PdfTableCell weight={2} style={{ paddingVertical: 3 }}>
                 <Text style={{ fontWeight: "bold" }}>{field.b_name}</Text>
               </PdfTableCell>
-              <PdfTableCell weight={0.7} style={{ paddingVertical: 4, textAlign: "right" }}>
+              <PdfTableCell weight={0.7} style={{ paddingVertical: 3, textAlign: "right" }}>
                 <Text>{formatNumber(field.b_area, 2)}</Text>
               </PdfTableCell>
-              <PdfTableCell weight={0.7} style={{ paddingVertical: 4 }}>
+              <PdfTableCell weight={0.7} style={{ paddingVertical: 3 }}>
                 <ScoreBadge score={field.bbwp} size={8} />
               </PdfTableCell>
-              <PdfTableCell weight={4} style={{ paddingVertical: 4 }}>
+              <PdfTableCell weight={4} style={{ paddingVertical: 3 }}>
                 <Text>{describeRedIndicators(field.indicators)}</Text>
               </PdfTableCell>
             </PdfTableRow>
@@ -744,7 +748,6 @@ const ExcludedPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder 
   </Page>
 )
 
-/** The PDF of a BBWP report. */
 /**
  * The BBWP document. The overview can run over several pages, so the table of contents takes the
  * real page numbers in `tocPages`, recorded through `onPage` in a first render (see
@@ -756,7 +759,7 @@ export const BbwpPdf = ({
   onPage,
 }: {
   data: BbwpData
-  tocPages?: BbwpTocPages
+  tocPages?: TocPages
   onPage?: PageRecorder
 }) => (
   <Document title={`BedrijfsBodemWaterPlan ${data.year} - ${data.farm.b_name_farm}`}>

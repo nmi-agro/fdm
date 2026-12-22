@@ -1,8 +1,8 @@
-import { renderToBuffer } from "@react-pdf/renderer"
 import { createElement } from "react"
 import type { ReportBranding } from "../pdf/branding"
 import type { ReportType } from "../registry"
 import type { FertilizerPlanReport } from "./types"
+import { renderWithTocPages } from "../pdf/layout"
 import {
   collectFertilizerPlanInput,
   computeFertilizerPlanData,
@@ -27,10 +27,8 @@ export async function renderFertilizerPlanPdf(
   report: FertilizerPlanReport,
   branding: ReportBranding,
 ): Promise<Buffer> {
-  const document = createElement(FertilizerPlanPdf, {
-    data: { ...report, config: branding },
-  }) as unknown as Parameters<typeof renderToBuffer>[0]
-  return renderToBuffer(document)
+  const data = { ...report, config: branding }
+  return renderWithTocPages((pages) => createElement(FertilizerPlanPdf, { data, ...pages }))
 }
 
 /**

@@ -1,7 +1,7 @@
-import { Image, Link, Page, Text, View } from "@react-pdf/renderer"
+import { Image, Link, Page, renderToBuffer, Text, View } from "@react-pdf/renderer"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
-import { Fragment, type ReactNode } from "react"
+import { Fragment, type ReactElement, type ReactNode } from "react"
 import type { ReportBranding } from "./branding"
 import { pdfStyles } from "./styles"
 
@@ -34,9 +34,20 @@ export const Footer = ({
   </View>
 )
 
-/** The heading of a section on a report page. */
-export const SectionHeader = ({ children }: { children: string }) => (
-  <Text style={pdfStyles.sectionTitle}>{children}</Text>
+/**
+ * The heading of a section on a report page. `compact` takes less space above it, for a page that
+ * must fit several sections.
+ */
+export const SectionHeader = ({
+  children,
+  compact = false,
+}: {
+  children: string
+  compact?: boolean
+}) => (
+  <Text style={compact ? [pdfStyles.sectionTitle, { marginTop: 12 }] : pdfStyles.sectionTitle}>
+    {children}
+  </Text>
 )
 
 /**
@@ -185,6 +196,31 @@ export const PageMarker = ({ target, onPage }: { target: string; onPage?: PageRe
       }}
     />
   ) : null
+
+/** The page each section starts on, by its link target, from a first render. */
+export type TocPages = Record<string, number>
+
+/**
+ * Renders a report whose table of contents shows real page numbers. The table of contents, the
+ * summary, the overview and a field can each take more than one page, so a first render records
+ * through `onPage` on which page each section starts. The second render only changes the page
+ * numbers in the table of contents, not its lines, so it keeps the same page breaks.
+ *
+ * @param document - Builds the document, with `onPage` in the first render and `tocPages` in the
+ *   second.
+ * @returns The PDF file.
+ */
+export async function renderWithTocPages(
+  document: (pages: { onPage?: PageRecorder; tocPages?: TocPages }) => ReactElement,
+): Promise<Buffer> {
+  const tocPages: TocPages = {}
+  const onPage: PageRecorder = (target, pageNumber) => {
+    // The last call counts: a section that may not break is laid out again on the next page
+    tocPages[target] = pageNumber
+  }
+  await renderToBuffer(document({ onPage }) as Parameters<typeof renderToBuffer>[0])
+  return renderToBuffer(document({ tocPages }) as Parameters<typeof renderToBuffer>[0])
+}
 
 /** One line of the table of contents, linking to a page with an `id`. */
 export interface TocEntry {

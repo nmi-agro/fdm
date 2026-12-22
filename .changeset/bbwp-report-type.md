@@ -8,6 +8,6 @@ Add the BedrijfsBodemWaterPlan (BBWP) report type (`bbwp`, schema 1.0.0). For on
 
 The cover, table of contents, footer and styles of the PDF are now shared by both report types. `ReportBranding` moved to its own module (still exported from the package root) and takes a cover image and credit per report type (`coverImages`, `coverImageCredits`); `getBrandingForReportType` picks them.
 
-The table of contents of the BBWP shows the page each section really starts on, also when the table of contents or the fields overview takes more than one page.
+The tables of contents of both report types show the page each section really starts on, also when the table of contents, the summary, the fields overview or a field takes more than one page. Before, the fertilizer plan assumed one page per section, so its page numbers ran behind. Both PDFs are now rendered twice for this. The BBWP summary lists the first three measures and the three fields that need the most attention, so it fits on one page.
 
 The landscape fields overview of both report types now shows the footer with the page number and date. Both PDFs write numbers with a decimal comma ("18,5 ha"), label the summary "KvK-nummer" and "Oppervlakte", and show the field name at the top of each field page in full grey instead of faded.

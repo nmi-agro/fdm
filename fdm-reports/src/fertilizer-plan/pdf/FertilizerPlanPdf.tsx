@@ -4,8 +4,11 @@ import {
   CoverPage,
   formatNumber,
   Footer,
+  PageMarker,
+  type PageRecorder,
   SectionHeader,
   TableOfContentsPage,
+  type TocPages,
   type TocSection,
 } from "../../pdf/layout"
 import { PdfCard } from "../../pdf/PdfCard"
@@ -131,14 +134,24 @@ const UsageBar = ({
   )
 }
 
-const TableOfContents = ({ data }: { data: FertilizerPlanData }) => {
+const TableOfContents = ({ data, pages }: { data: FertilizerPlanData; pages?: TocPages }) => {
   const fields = data.fields.filter((f) => !f.b_bufferstrip)
+  // The recorded page, or an estimate of one page per section in the first render
+  const pageOf = (target: string, estimate: number) => pages?.[target] ?? estimate
   const sections: TocSection[] = [
     {
       entries: [
-        { label: "Samenvatting bedrijf", target: "farm-summary", page: 3 },
-        { label: "Overzicht percelen", target: "fields-overview", page: 4 },
-        { label: "Benodigde meststoffen", target: "fertilizer-totals", page: 3 },
+        { label: "Samenvatting bedrijf", target: "farm-summary", page: pageOf("farm-summary", 3) },
+        {
+          label: "Benodigde meststoffen",
+          target: "fertilizer-totals",
+          page: pageOf("fertilizer-totals", 3),
+        },
+        {
+          label: "Overzicht percelen",
+          target: "fields-overview",
+          page: pageOf("fields-overview", 4),
+        },
       ],
     },
     {
@@ -146,14 +159,20 @@ const TableOfContents = ({ data }: { data: FertilizerPlanData }) => {
       entries: fields.map((field, i) => ({
         label: field.b_name,
         target: `field-${field.b_id}`,
-        page: 5 + i,
+        page: pageOf(`field-${field.b_id}`, 5 + i),
         nested: true,
       })),
     },
     {
       title: "OVERIG",
       entries: data.fields.some((f) => f.b_bufferstrip)
-        ? [{ label: "Bufferstroken", target: "bufferstrips", page: 4 + fields.length + 1 }]
+        ? [
+            {
+              label: "Bufferstroken",
+              target: "bufferstrips",
+              page: pageOf("bufferstrips", 5 + fields.length),
+            },
+          ]
         : [],
     },
   ]
@@ -167,16 +186,30 @@ const TableOfContents = ({ data }: { data: FertilizerPlanData }) => {
   )
 }
 
-export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
+/**
+ * The fertilizer plan document. The summary, the overview and a field can run over several pages,
+ * so the table of contents takes the real page numbers in `tocPages`, recorded through `onPage` in
+ * a first render (see `renderFertilizerPlanPdf`). Without them it shows one page per section.
+ */
+export const FertilizerPlanPdf = ({
+  data,
+  tocPages,
+  onPage,
+}: {
+  data: FertilizerPlanData
+  tocPages?: TocPages
+  onPage?: PageRecorder
+}) => (
   <Document title={`Bemestingsplan ${data.year} - ${data.farm.b_name_farm}`}>
     {/* Page 1: Front Page */}
     <FrontPage data={data} />
 
     {/* Page 2: Table of Contents */}
-    <TableOfContents data={data} />
+    <TableOfContents data={data} pages={tocPages} />
 
     {/* Page 3: Farm Summary */}
     <Page size="A4" style={pdfStyles.page} id="farm-summary">
+      <PageMarker target="farm-summary" onPage={onPage} />
       <View style={pdfStyles.header}>
         <View>
           <Text
@@ -446,6 +479,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
 
         {/* New Section: Fertilizer Totals */}
         <View style={{ marginTop: 5 }} wrap={false} id="fertilizer-totals">
+          <PageMarker target="fertilizer-totals" onPage={onPage} />
           <SectionHeader>Benodigde meststoffen (Totaal)</SectionHeader>
           <PdfCard style={{ padding: 0 }}>
             <PdfTable
@@ -599,6 +633,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
 
     {/* Page 4: Fields Overview Table */}
     <Page size="A4" orientation="landscape" style={pdfStyles.page}>
+      <PageMarker target="fields-overview" onPage={onPage} />
       <View style={pdfStyles.header} id="fields-overview">
         <Text style={pdfStyles.title}>Overzicht percelen {data.year}</Text>
         {data.scope ? (
@@ -739,6 +774,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
       .filter((f) => !f.b_bufferstrip)
       .map((field) => (
         <Page key={field.b_id} size="A4" style={pdfStyles.page}>
+          <PageMarker target={`field-${field.b_id}`} onPage={onPage} />
           <Text style={pdfStyles.miniHeader} fixed>
             {field.b_name} ({formatNumber(field.b_area, 1)} ha)
           </Text>
@@ -1315,6 +1351,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
     {/* Bufferstrips Section */}
     {data.fields.some((f) => f.b_bufferstrip) && (
       <Page size="A4" style={pdfStyles.page} id="bufferstrips">
+        <PageMarker target="bufferstrips" onPage={onPage} />
         <View style={pdfStyles.header}>
           <Text style={pdfStyles.title}>Bufferstroken</Text>
           <View style={{ alignItems: "flex-end" }}>
