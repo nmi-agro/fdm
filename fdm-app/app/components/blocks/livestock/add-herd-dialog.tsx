@@ -1,3 +1,4 @@
+import { getDefaultHerdName } from "@nmi-agro/fdm-data"
 import { useState } from "react"
 import { useFetcher } from "react-router"
 import {
@@ -14,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog"
-import { Field, FieldGroup, FieldLabel } from "~/components/ui/field"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { useKeyedState } from "~/hooks/use-keyed-state"
 
@@ -27,25 +28,42 @@ export function AddHerdDialog({
   onOpenChange,
   categories,
   defaultArrivalDay,
+  allowEmpty = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   categories: AnimalCategoryOption[]
   /** The day the animals arrive unless the user picks another, as `YYYY-MM-DD`. */
   defaultArrivalDay: string
+  /**
+   * Whether the herd may start empty: on a farm that keeps its animals one by one, with life
+   * numbers (as from RVO). A farm that counts its animals adds at least one.
+   */
+  allowEmpty?: boolean
 }) {
   const fetcher = useFetcher()
   // Dairy cows when the farm has that category, else its first category; none when it has none
-  const [categoryId, setCategoryId] = useState(
-    (categories.find((c) => c.l_id_category === "rvo_100") ?? categories[0])?.l_id_category ?? "",
-  )
+  const initialCategory = categories.find((c) => c.l_id_category === "rvo_100") ?? categories[0]
+  const [categoryId, setCategoryId] = useState(initialCategory?.l_id_category ?? "")
   const hasCategories = categories.length > 0
-  const [name, setName] = useState("Melkkoeien")
-  // The typed text, so the field can be cleared while typing; it starts empty, as in
-  // "Melkvee toevoegen"
+  // The name follows the category until the user types one
+  const [name, setName] = useState(
+    initialCategory
+      ? getDefaultHerdName(initialCategory.l_id_category, initialCategory.l_category)
+      : "",
+  )
+  const [isNameTyped, setIsNameTyped] = useState(false)
+  const handleCategoryChange = (l_id_category: string) => {
+    setCategoryId(l_id_category)
+    if (isNameTyped) return
+    const category = categories.find((c) => c.l_id_category === l_id_category)
+    setName(getDefaultHerdName(l_id_category, category?.l_category))
+  }
+  // The typed text, so the field can be cleared while typing. Where allowed, empty starts an empty
+  // herd, e.g. for animals that come from RVO
   const [countText, setCountText] = useState("")
-  const count = Number.parseInt(countText, 10)
-  const isCountValid = Number.isInteger(count) && count > 0
+  const count = countText.trim() === "" ? 0 : Number.parseInt(countText, 10)
+  const isCountValid = Number.isInteger(count) && (allowEmpty ? count >= 0 : count > 0)
   // Follows the chosen year until the user picks a day
   const [arrivalDay, setArrivalDay] = useKeyedState(defaultArrivalDay, (day) => day)
 
@@ -67,7 +85,7 @@ export function AddHerdDialog({
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>Nieuwe koppel toevoegen</DialogTitle>
-            <DialogDescription>Voeg een nieuwe groep dieren toe aan je bedrijf.</DialogDescription>
+            <DialogDescription>Voeg een nieuwe groep dieren toe aan uw bedrijf.</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
@@ -84,7 +102,7 @@ export function AddHerdDialog({
                     id="cat-select"
                     categories={categories}
                     value={categoryId}
-                    onValueChange={setCategoryId}
+                    onValueChange={handleCategoryChange}
                   />
                 )}
               </Field>
@@ -94,24 +112,35 @@ export function AddHerdDialog({
                 <Input
                   id="add-herd-name"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value)
+                    setIsNameTyped(true)
+                  }}
                   placeholder="Bijv. Droogstaande koeien"
                   required
                 />
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="add-herd-count">Aantal dieren *</FieldLabel>
+                <FieldLabel htmlFor="add-herd-count">
+                  {allowEmpty ? "Aantal dieren" : "Aantal dieren *"}
+                </FieldLabel>
                 <Input
                   id="add-herd-count"
                   type="number"
-                  min="1"
+                  min={allowEmpty ? "0" : "1"}
                   max="5000"
                   placeholder="bijv. 96"
                   value={countText}
                   onChange={(e) => setCountText(e.target.value)}
-                  required
+                  required={!allowEmpty}
+                  aria-describedby={allowEmpty ? "add-herd-count-description" : undefined}
                 />
+                {allowEmpty && (
+                  <FieldDescription id="add-herd-count-description">
+                    Laat leeg voor een lege koppel, bijvoorbeeld voor dieren die u ophaalt bij RVO.
+                  </FieldDescription>
+                )}
               </Field>
 
               <HerdArrivalField value={arrivalDay} onChange={setArrivalDay} />

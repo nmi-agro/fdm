@@ -28,6 +28,11 @@ export {
 export type { AuditContext, PrincipalId } from "./authorization.types"
 export { getAnimalCategoriesForFarm, getAnimalCategoriesFromCatalogues } from "./animal"
 export {
+  type AnimalCoatColor,
+  type AnimalCoatColorOption,
+  getAnimalCoatColorOptions,
+} from "./animal-coat-color"
+export {
   type CachedCalculation,
   type CachedCalculationManyOptions,
   type CachedCalculationRow,
@@ -74,6 +79,7 @@ export {
   getCultivationPlan,
   getCultivations,
   getCultivationsForFarm,
+  getCultivationsForFarms,
   getCultivationsFromCatalogue,
   getCultivationsFromCatalogues,
   getDefaultDatesOfCultivation,
@@ -86,6 +92,7 @@ export type { Cultivation, CultivationCatalogue, CultivationPlan } from "./culti
 export { feedTypeOptions } from "@nmi-agro/fdm-data"
 export {
   acquiringMethodOptions,
+  animalCoatColorOptions,
   animalSexOptions,
   animalSpeciesOptions,
   annotationTypeOptions,
@@ -186,6 +193,7 @@ export {
   getFertilizerApplication,
   getFertilizerApplications,
   getFertilizerApplicationsForFarm,
+  getFertilizerApplicationsForFarms,
   getFertilizerParametersDescription,
   getFertilizers,
   getFertilizersFromCatalogue,
@@ -259,6 +267,7 @@ export {
   getHarvestableTypeOfCultivation,
   getHarvests,
   getHarvestsForFarm,
+  getHarvestsForFarms,
   getParametersForHarvestCat,
   removeHarvest,
   updateHarvest,
@@ -288,10 +297,47 @@ export {
   getMeasureFromCatalogue,
   getMeasuresForFarm,
   getMeasuresFromCatalogue,
+  isMeasureAvailableInYear,
+  isMeasureAvailableOn,
+  MeasureNotAvailableError,
   removeMeasure,
   updateMeasure,
 } from "./measure"
 export type { Measure, MeasureCatalogue, MeasureCatalogueDetails } from "./measure.types"
+export {
+  addDrainage,
+  addDrainageFlushing,
+  addDrainageLevel,
+  addSubpolderStatus,
+  DrainageNotFoundError,
+  DrainageRuleError,
+  getDrainage,
+  getDrainageFlushing,
+  getDrainageLevel,
+  getDrainages,
+  getDrainagesForFarm,
+  getSubpolderStatus,
+  getSubpolderStatuses,
+  hasLevelControl,
+  isDrained,
+  isSubpolder,
+  removeDrainage,
+  removeDrainageFlushing,
+  removeDrainageLevel,
+  removeSubpolderStatus,
+  replaceDrainage,
+  updateDrainage,
+  updateDrainageFlushing,
+  updateDrainageLevel,
+  updateSubpolderStatus,
+} from "./drainage"
+export type {
+  Drainage,
+  DrainageFlushing,
+  DrainageLevel,
+  DrainageProperties,
+  SubpolderStatus,
+} from "./drainage.types"
 export { runMigration } from "./migrate"
 export {
   addOrganicCertification,
@@ -315,9 +361,11 @@ export {
   addSoilAnalysis,
   getCurrentSoilData,
   getCurrentSoilDataForFarm,
+  getCurrentSoilDataForFarms,
   getCurrentSoilDataPerZone,
   getSoilAnalyses,
   getSoilAnalysesForFarm,
+  getSoilAnalysesForFarms,
   getSoilAnalysis,
   getSoilParametersDescription,
   removeSoilAnalysis,
@@ -378,6 +426,7 @@ export {
   getHerd,
   getHerdsForFarm,
   getHerdsForFarmInPeriod,
+  getHerdsForFarmsInPeriod,
   removeHerd,
   updateHerd,
 } from "./herd"
@@ -389,8 +438,10 @@ export {
   createHerdWithAnimals,
   getAnimalAssignmentHistory,
   getAnimalAssignmentsForFarm,
+  getAnimalAssignmentsForFarms,
   getAnimal,
   getAnimalsForFarm,
+  getAnimalsForFarmInPeriod,
   getAnimalsForHerd,
   getCensusForFarm,
   leaveHerd,
@@ -513,6 +564,7 @@ export {
   getGrazing,
   getGrazingCalendarForFarm,
   getGrazingForFarm,
+  getGrazingForFarms,
   getGrazingForField,
   getGrazingForHerd,
   getGrazingZonesForField,

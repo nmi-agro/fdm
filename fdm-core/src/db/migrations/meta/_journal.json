@@ -372,6 +372,27 @@
       "when": 1796815604528,
       "tag": "0052_sturdy_ben_urich",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797513237137,
+      "tag": "0053_zippy_ghost_rider",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797598119967,
+      "tag": "0054_daffy_robin_chapel",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797841860572,
+      "tag": "0055_abnormal_magik",
+      "breakpoints": true
     }
   ]
 }

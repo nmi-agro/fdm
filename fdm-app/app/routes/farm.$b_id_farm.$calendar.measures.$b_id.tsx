@@ -44,6 +44,7 @@ import {
 import { ImpactSummary } from "~/components/blocks/measures/impact-summary"
 import { IndicatorAttention } from "~/components/blocks/measures/indicator-attention"
 import { MeasureDetailLink } from "~/components/blocks/measures/measure-detail-link"
+import { MeasureNotCountedNote } from "~/components/blocks/measures/measure-not-counted"
 import { DatePicker } from "~/components/custom/date-picker-v2"
 import {
   AlertDialog,
@@ -76,6 +77,11 @@ import { fdm } from "~/lib/fdm.server"
 import { getFieldAvailability } from "~/lib/field-availability"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
 import { getBln3ExclusionMessage, getBln3ExclusionReason } from "~/lib/indicators"
+import {
+  getAvailableCatalogue,
+  getMeasureYear,
+  getUnavailableMeasureIds,
+} from "~/lib/measure-availability.server"
 import { getMeasureCataloguePath, getMeasureCode } from "~/lib/measures-catalogue"
 
 const MeasuresMap = lazy(() => import("~/components/blocks/measures/measures-atlas"))
@@ -116,7 +122,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const timeframe = getTimeframe(params)
     const calendarYear = Number(calendar)
 
-    const b_year = Number.isFinite(calendarYear) ? calendarYear : new Date().getFullYear()
+    const b_year = getMeasureYear(calendar ?? "")
 
     const [field, fields] = await Promise.all([
       getField(fdm, session.principal_id, b_id),
@@ -255,6 +261,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             score: bln3Result?.score ?? null,
             applicability: applicabilityMap,
             activeMeasureIds,
+            // A measure that is not available in the year cannot be added, so it is not recommended
+            selectableMeasureIds: new Set(
+              getAvailableCatalogue(catalogue, b_year).map((m) => m.m_id),
+            ),
           })
         : undefined
 
@@ -291,7 +301,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       activeCultivationName: activeCultivation?.b_lu_name ?? null,
       fieldWritePermission,
       measures,
-      catalogue,
+      // Only measures available in the year can be added
+      catalogue: getAvailableCatalogue(catalogue, b_year),
+      // Recorded measures that are not available in the year and do not count in it
+      notCountedIds: getUnavailableMeasureIds(measures, b_year),
+      measureYear: b_year,
       fieldsGeoJSON,
       selectedFieldGeoJSON,
       mapStyle: getMapStyle("satellite"),
@@ -673,6 +687,8 @@ export default function MeasuresFieldDetail() {
     activeCultivationName,
     measures,
     catalogue,
+    notCountedIds,
+    measureYear,
     fieldsGeoJSON,
     selectedFieldGeoJSON,
     mapStyle,
@@ -747,7 +763,9 @@ export default function MeasuresFieldDetail() {
           {measures.length > 0 && (
             <ImpactSummary
               indicators={fieldScore.indicators}
-              activeMeasures={measures.map((m) => ({ m_id: m.m_id, m_name: m.m_name }))}
+              activeMeasures={measures
+                .filter((m) => !notCountedIds.includes(m.m_id))
+                .map((m) => ({ m_id: m.m_id, m_name: m.m_name }))}
               measureImpacts={measureImpacts}
             />
           )}
@@ -798,6 +816,9 @@ export default function MeasuresFieldDetail() {
                       <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs leading-relaxed">
                         {m.m_summary}
                       </p>
+                    )}
+                    {notCountedIds.includes(m.m_id) && (
+                      <MeasureNotCountedNote year={measureYear} className="mt-1" />
                     )}
                     <div className="mt-1 flex items-center gap-2">
                       <span className="text-muted-foreground text-xs">

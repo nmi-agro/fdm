@@ -671,12 +671,19 @@ export async function getFarmMeasureOpportunities({
   scoreByBid,
   activeMeasureIdsByField,
   measureNameById,
+  selectableMeasureIds,
   measureInputs,
   applicabilityByField: knownApplicabilityByField,
 }: FarmFieldsArgs & {
   scoreByBid: Map<string, Bln3Score | null> | Promise<Map<string, Bln3Score | null>>
   activeMeasureIdsByField: Map<string, Set<string>>
   measureNameById: Map<string, string>
+  /**
+   * Catalogue IDs of the measures that can be recommended, such as those available in
+   * `b_year`. Other candidates are dropped before the variants are compared, so a variant that
+   * cannot be adopted does not hide a sibling that can. When omitted, every candidate counts.
+   */
+  selectableMeasureIds?: Set<string>
   /** The inputs from {@link collectFarmMeasureInputs}, covering at least `b_ids`. */
   measureInputs?: Promise<FarmMeasureInputs>
   /**
@@ -741,7 +748,7 @@ export async function getFarmMeasureOpportunities({
       score,
       applicability,
       activeMeasureIds: activeMeasureIdsByField.get(b_id) ?? new Set(),
-    })
+    }).filter((candidate) => !selectableMeasureIds || selectableMeasureIds.has(candidate.m_id))
     // Same per-field selection as `getTopOpportunitiesForField`.
     const bestVariantIds = getBestVariantIds(
       new Map(fieldCandidates.map((c) => [c.m_id, c.aggregateImpact])),

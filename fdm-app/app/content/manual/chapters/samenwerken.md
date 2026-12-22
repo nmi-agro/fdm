@@ -3,7 +3,7 @@ title: Samenwerken
 description: Geef je adviseur, een collega of een organisatie toegang tot je bedrijf, kies de juiste rol en werk samen in organisaties.
 section: Samenwerken en account
 order: 1
-updated: 2026-12-08
+updated: 2026-12-18
 inApp:
   - Instellingen
   - Toegang
@@ -55,7 +55,7 @@ Een bedrijf heeft altijd minstens één eigenaar.
 
 ![Toegang tot een bedrijf delen met een gebruiker of organisatie](screenshot:toegang-delen)
 
-De ander ziet de uitnodiging op **Mijn bedrijven** en klikt op **Accepteren**. Wil je iemand later een andere rol geven of de toegang intrekken? Dat doe je in dezelfde lijst.
+De ander ziet de uitnodiging op **Mijn bedrijven** en klikt op **Accepteren**. Wil je iemand later een andere rol geven of de toegang intrekken? Dat doe je in de lijst **Wie heeft toegang**. Wat elke rol mag, staat ernaast onder **Hoe werkt toegang tot een bedrijf?**; op een smal scherm staat dat onder de lijst.
 
 Een organisatie kan kiezen welke rollen ze aanneemt en welke rol standaard gekozen staat (zie [Welke rollen je organisatie aanneemt](#rollen-organisatie)). Kies je zo'n organisatie, dan staat haar standaardrol al gekozen. Rollen die ze niet aanneemt, staan grijs; beweeg erover om te zien waarom. Neemt de organisatie geen enkele rol aan, dan kun je haar niet uitnodigen en staat dat onder het zoekveld. Vraagt ze om een rapport, dan kun je dat wel indienen (zie [Rapporten](/manual/rapporten#indienen)).
 

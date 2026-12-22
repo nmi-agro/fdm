@@ -1,11 +1,11 @@
 import { getField, getGrazingForField, getGrazingZonesForField } from "@nmi-agro/fdm-core"
+import { subDays } from "date-fns"
 import { data, type LoaderFunctionArgs } from "react-router"
 import { getSession } from "~/lib/auth.server"
 import { handleLoaderError, reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
+import { UTC_DAYS } from "~/lib/grazing-dates"
 import { occupiedPart, STRIP_ROTATION_DAYS } from "~/lib/grazing-strip"
-
-const MS_PER_DAY = 86_400_000
 
 /**
  * Resource route with what the grazing zone editor needs for a field: the field outline, the
@@ -50,7 +50,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       getGrazingZonesForField(fdm, session.principal_id, b_id).catch(onFailure),
       dateValid
         ? getGrazingForField(fdm, session.principal_id, b_id, {
-            start: new Date(date.getTime() - STRIP_ROTATION_DAYS * MS_PER_DAY),
+            start: subDays(date, STRIP_ROTATION_DAYS, UTC_DAYS),
             end: date,
           }).catch(onFailure)
         : Promise.resolve([]),

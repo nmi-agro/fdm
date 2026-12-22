@@ -16,8 +16,7 @@ FDM knowledge is split into narrowly-scoped skills, each owning exactly one doma
 | `fdm-user-guide-sync` | Keeping the fdm-app user guide (`/manual`) in step with code changes: affected chapters from the drift script, label updates, the weekly sync routine, preparing the background-page review for a release | available |
 | `fdm-issue-workflow` | Drafting issues and PR descriptions in `.drafts/`, starting work on an `FDM-NNN` issue, branch and base choice (feature, `release/*`, `hotfix/*`), PR size and stacked PRs | available |
 | `fdm-core-api` | `fdm-core` function patterns: `fn(fdm, principal_id, …)` signatures, transactions, `handleError`, colocated types and tests (the essentials are in `AGENTS.md` for now) | not available yet |
-| `fdm-norms` | Year-versioned Dutch fertilizer application norms in `fdm-calculator/src/norms/`: copy-forward per year, the `filling`/`value` split, legal sourcing | not available yet |
-| `fdm-calculator` | Agronomic calculation conventions, nutrient balances, `nmi-api` usage | not available yet |
+| `fdm-calculator` | Calculations in `fdm-calculator`: the collect → calculate → cached-get pattern, explainable code, `Decimal` arithmetic, units and public sources, parameter names, method keys, nutrient balances, advice, and the year-versioned application norms (`norms/`) | available |
 
 Skills marked "not available yet" don't exist; don't look for them.
 

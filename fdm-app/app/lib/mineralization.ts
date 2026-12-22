@@ -18,6 +18,8 @@ import type {
  */
 import type { HarvestParameters } from "@nmi-agro/fdm-core"
 import type { ShouldRevalidateFunctionArgs } from "react-router"
+import { addDays as addDaysToDate, differenceInCalendarDays, parseISO } from "date-fns"
+import { toDayKey, UTC_DAYS } from "~/lib/grazing-dates"
 
 /**
  * Parameters of a harvest for the harvest class of the main cultivation, with their usual values
@@ -101,7 +103,7 @@ export function getHarvestsTooClose(dates: string[]): string[] {
     const days =
       lastKept === null
         ? Number.POSITIVE_INFINITY
-        : (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${lastKept}T00:00:00Z`)) / 86_400_000
+        : differenceInCalendarDays(parseISO(date, UTC_DAYS), parseISO(lastKept, UTC_DAYS), UTC_DAYS)
     if (days < DYNA_V2_MIN_DAYS_BETWEEN_HARVESTS) {
       tooClose.push(date)
     } else {
@@ -213,9 +215,7 @@ export function formatLongDate(date: string): string {
 
 /** Adds days to a calendar date (`YYYY-MM-DD`). */
 export function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
+  return toDayKey(addDaysToDate(parseISO(date, UTC_DAYS), days, UTC_DAYS))
 }
 
 /** Returns the simulation days within a calendar year. */
@@ -280,6 +280,37 @@ export function describeAttentionItem(item: AttentionItem): string {
     case "residual_n":
       return `${formatKgN(signal.availableN)} over bij oogst`
   }
+}
+
+/** A kind of signal of a calculated field: a mineralization signal, or harvests left out. */
+export type MineralizationSignalKind = MineralizationSignal["type"] | "harvest_gap"
+
+/** The kinds of signal, most urgent first (as {@link getAttentionPriority}). */
+export const SIGNAL_KIND_ORDER: readonly MineralizationSignalKind[] = [
+  "harvest_gap",
+  "n_shortage",
+  "rain_near_event",
+  "high_leaching",
+  "residual_n",
+]
+
+/** Short Dutch label per kind of signal, for a count of fields on the farm overview. */
+export const SIGNAL_KIND_LABELS: Record<MineralizationSignalKind, string> = {
+  harvest_gap: "Oogst niet meegerekend",
+  n_shortage: "N-tekort verwacht",
+  rain_near_event: "Regen rond geplande gift of oogst",
+  high_leaching: "Hoge uitspoeling",
+  residual_n: "Stikstof over bij oogst",
+}
+
+/** The kinds of signal among the attention items of one field. */
+export function getSignalKinds(items: AttentionItem[]): Set<MineralizationSignalKind> {
+  const kinds = new Set<MineralizationSignalKind>()
+  for (const item of items) {
+    if (item.kind === "harvest_gap") kinds.add("harvest_gap")
+    else if (item.kind === "signal") kinds.add(item.signal.type)
+  }
+  return kinds
 }
 
 /**

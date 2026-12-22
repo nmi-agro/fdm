@@ -46,6 +46,8 @@ export type FieldExtended = {
   b_soiltype_agr: string | null
   b_area: number
   b_bufferstrip: boolean
+  /** The type of the newest drainage in the period; `null` when none is recorded. */
+  drainage: string | null
   has_write_permission: boolean
   bcs: {
     a_id: string
@@ -259,6 +261,26 @@ export function buildColumns(
       },
     },
     {
+      accessorKey: "drainage",
+      enableSorting: true,
+      sortFn: "alphanumeric",
+      header: ({ column }) => {
+        return <DataTableColumnHeader column={column} title="Drainage" />
+      },
+      enableHiding: true, // Hidden until chosen under Bekijk
+      cell: ({ row }) => {
+        const field = row.original
+        return (
+          <NavLink
+            to={`./${field.b_id}/drainage`}
+            className="text-muted-foreground hover:text-foreground transition-colors"
+          >
+            {field.drainage ?? "–"}
+          </NavLink>
+        )
+      },
+    },
+    {
       accessorKey: "b_soiltype_agr",
       enableSorting: true,
       sortFn: "alphanumeric",
@@ -318,6 +340,9 @@ export function buildColumns(
                 </DropdownMenuItem>
                 <DropdownMenuItem>
                   <NavLink to={`./${field.b_id}/soil`}>Bodem</NavLink>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <NavLink to={`./${field.b_id}/drainage`}>Drainage</NavLink>
                 </DropdownMenuItem>
                 <DropdownMenuItem>
                   <NavLink to={`./${field.b_id}/atlas`}>Kaart</NavLink>

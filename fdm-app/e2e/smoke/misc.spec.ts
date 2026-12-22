@@ -110,7 +110,7 @@ const pages: PageCase[] = [
     name: "farm dashboard",
 
     path: (i) => `/farm/${i.farm}`,
-    label: "Een overzicht van de bedrijfsgegevens en applicaties",
+    label: "Dit vraagt aandacht",
   },
   {
     name: "farm properties",
@@ -184,6 +184,12 @@ const pages: PageCase[] = [
 
     path: (i) => `${farmPath(i)}/field/${i.field}/bcs`,
     label: "Nog geen BodemConditieScore",
+  },
+  {
+    name: "drainage",
+
+    path: (i) => `${farmPath(i)}/field/${i.field}/drainage`,
+    label: "Drainage onbekend",
   },
   {
     name: "rotation",

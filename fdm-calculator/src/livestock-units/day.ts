@@ -3,46 +3,31 @@
  * calculations give the same result on a server and in a browser in any time zone.
  */
 
-const MS_PER_DAY = 86_400_000
+import { tz } from "@date-fns/tz"
+import {
+  addDays as addDaysToDate,
+  addMonths as addMonthsToDate,
+  differenceInCalendarDays,
+  format,
+  parseISO,
+} from "date-fns"
 
-const formatters = new Map<string, Intl.DateTimeFormat>()
+/** Day keys are calendar days without a time zone; date-fns reads and writes them in UTC. */
+const UTC = { in: tz("UTC") }
 
 /** The calendar day (`YYYY-MM-DD`) of a moment in a time zone. */
 export function toDayKey(date: Date, timeZone: string): string {
-  let formatter = formatters.get(timeZone)
-  if (!formatter) {
-    // en-CA formats as YYYY-MM-DD
-    formatter = new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-    formatters.set(timeZone, formatter)
-  }
-  return formatter.format(date)
-}
-
-function parseDayKey(day: string): [number, number, number] {
-  const [y, m, d] = day.split("-").map(Number)
-  return [y, m, d]
-}
-
-function fromUtc(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10)
+  return format(date, "yyyy-MM-dd", { in: tz(timeZone) })
 }
 
 /** The number of days from `from` to `to` (negative when `to` comes first). */
 export function daysBetween(from: string, to: string): number {
-  const [fy, fm, fd] = parseDayKey(from)
-  const [ty, tm, td] = parseDayKey(to)
-  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / MS_PER_DAY)
+  return differenceInCalendarDays(parseISO(to, UTC), parseISO(from, UTC), UTC)
 }
 
 /** The day `days` days after `day`. */
 export function addDays(day: string, days: number): string {
-  const [y, m, d] = parseDayKey(day)
-  return fromUtc(Date.UTC(y, m - 1, d) + days * MS_PER_DAY)
+  return format(addDaysToDate(parseISO(day, UTC), days, UTC), "yyyy-MM-dd", UTC)
 }
 
 /**
@@ -50,11 +35,5 @@ export function addDays(day: string, days: number): string {
  * month (31 January plus one month is 28 or 29 February).
  */
 export function addMonths(day: string, months: number): string {
-  const [y, m, d] = parseDayKey(day)
-  const target = Date.UTC(y, m - 1 + months, 1)
-  const targetDate = new Date(target)
-  const lastDay = new Date(
-    Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth() + 1, 0),
-  ).getUTCDate()
-  return fromUtc(target + (Math.min(d, lastDay) - 1) * MS_PER_DAY)
+  return format(addMonthsToDate(parseISO(day, UTC), months, UTC), "yyyy-MM-dd", UTC)
 }

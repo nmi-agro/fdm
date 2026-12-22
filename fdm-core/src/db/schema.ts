@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm"
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -1390,6 +1391,9 @@ export const measuresCatalogue = fdmSchema.table(
     m_applicability: jsonb().$type<CatalogueMeasureCondition[]>(),
     m_effect_size: jsonb().$type<CatalogueMeasureEffectSize[]>(),
     m_external_ids: jsonb().$type<Record<string, string>>(), // IDs in related schemes
+    // Calendar dates (YYYY-MM-DD) without a time zone; null = no limit on that side
+    m_available_start: date({ mode: "string" }), // First day the measure is available
+    m_available_end: date({ mode: "string" }), // Last day the measure is available (inclusive)
     hash: text(),
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),
@@ -1456,6 +1460,172 @@ export const measureCatalogueEnabling = fdmSchema.table(
 
 export type measureCatalogueEnablingTypeSelect = typeof measureCatalogueEnabling.$inferSelect
 export type measureCatalogueEnablingTypeInsert = typeof measureCatalogueEnabling.$inferInsert
+
+// ─── Drainage ─────────────────────────────────────────────────────────────────
+
+export const drainageTypeOptions = [
+  { value: "none", label: "Geen drainage" },
+  { value: "conventional", label: "Conventionele drainage" },
+  { value: "controlled", label: "Peilgestuurde drainage" },
+  { value: "controlled_subirrigation", label: "Peilgestuurde drainage met subirrigatie" },
+  { value: "submerged", label: "Onderwaterdrainage" },
+  { value: "mole", label: "Molgangen" },
+  { value: "other", label: "Overig" },
+] as const
+export type DrainageType = (typeof drainageTypeOptions)[number]["value"]
+export const drainageTypeEnum = fdmSchema.enum(
+  "b_drain_type",
+  drainageTypeOptions.map((x) => x.value) as [string, ...string[]],
+)
+
+export const drainageEnvelopeOptions = [
+  { value: "coconut", label: "Kokosvezel" },
+  { value: "synthetic", label: "Polyester of polypropyleen" },
+  { value: "pp450", label: "Polypropyleen PP450" },
+  { value: "pp700", label: "Polypropyleen PP700" },
+  { value: "pp1000", label: "Polypropyleen PP1000" },
+  { value: "polystyrene", label: "Polystyreenkorrels in netomhulling" },
+  { value: "iron_sand", label: "IJzerzand" },
+  { value: "textile_other", label: "Ander textiel" },
+  { value: "none", label: "Geen omhulling" },
+] as const
+export type DrainageEnvelope = (typeof drainageEnvelopeOptions)[number]["value"]
+export const drainageEnvelopeEnum = fdmSchema.enum(
+  "b_drain_envelope",
+  drainageEnvelopeOptions.map((x) => x.value) as [string, ...string[]],
+)
+
+export const drainageLayoutOptions = [
+  { value: "single", label: "Enkelvoudig" },
+  { value: "composite", label: "Samengesteld" },
+  { value: "herringbone", label: "Visgraat" },
+] as const
+export type DrainageLayout = (typeof drainageLayoutOptions)[number]["value"]
+export const drainageLayoutEnum = fdmSchema.enum(
+  "b_drain_layout",
+  drainageLayoutOptions.map((x) => x.value) as [string, ...string[]],
+)
+
+// Define drainages table: the drainage system of (part of) a field
+export const drainages = fdmSchema.table(
+  "drainages",
+  {
+    b_id_drain: text().primaryKey(),
+    b_drain_type: drainageTypeEnum().notNull(),
+    b_drain_depth: numericCasted(), // cm below surface
+    b_drain_spacing: numericCasted(), // m between drains
+    b_drain_envelope: drainageEnvelopeEnum(), // null = unknown
+    b_drain_layout: drainageLayoutEnum(), // null = unknown
+    b_drain_diameter: numericCasted(), // mm
+    b_drain_slope: numericCasted(), // mm / m
+    b_drain_komo: boolean(), // installed with a KOMO quality mark; null = unknown
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [uniqueIndex("b_id_drain_idx").on(table.b_id_drain)],
+)
+
+export type drainagesTypeSelect = typeof drainages.$inferSelect
+export type drainagesTypeInsert = typeof drainages.$inferInsert
+
+// Define drainage_installing table: the drainage was installed on the field
+export const drainageInstalling = fdmSchema.table(
+  "drainage_installing",
+  {
+    b_id_drain: text()
+      .primaryKey()
+      .references(() => drainages.b_id_drain),
+    b_id: text()
+      .notNull()
+      .references(() => fields.b_id),
+    b_drain_start: timestamp({ withTimezone: true }), // null = present since an unknown date
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [index("drainage_installing_b_id_idx").on(table.b_id)],
+)
+
+export type drainageInstallingTypeSelect = typeof drainageInstalling.$inferSelect
+export type drainageInstallingTypeInsert = typeof drainageInstalling.$inferInsert
+
+// Define drainage_removing table: the drainage was removed or replaced
+export const drainageRemoving = fdmSchema.table("drainage_removing", {
+  b_id_drain: text()
+    .primaryKey()
+    .references(() => drainages.b_id_drain),
+  b_drain_end: timestamp({ withTimezone: true }), // last day, inclusive (Europe/Amsterdam)
+  created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updated: timestamp({ withTimezone: true }),
+})
+
+export type drainageRemovingTypeSelect = typeof drainageRemoving.$inferSelect
+export type drainageRemovingTypeInsert = typeof drainageRemoving.$inferInsert
+
+// Define drainage_level_setting table: the outlet level of controlled drainage was set
+export const drainageLevelSetting = fdmSchema.table(
+  "drainage_level_setting",
+  {
+    b_id_drain_level: text().primaryKey(),
+    b_id_drain: text()
+      .notNull()
+      .references(() => drainages.b_id_drain, { onDelete: "cascade" }),
+    b_drain_level_date: timestamp({ withTimezone: true }).notNull(),
+    b_drain_level: numericCasted().notNull(), // cm below surface
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("b_id_drain_level_idx").on(table.b_id_drain_level),
+    uniqueIndex("drainage_level_setting_date_idx").on(table.b_id_drain, table.b_drain_level_date),
+  ],
+)
+
+export type drainageLevelSettingTypeSelect = typeof drainageLevelSetting.$inferSelect
+export type drainageLevelSettingTypeInsert = typeof drainageLevelSetting.$inferInsert
+
+// Define drainage_flushing table: the drains were flushed
+export const drainageFlushing = fdmSchema.table(
+  "drainage_flushing",
+  {
+    b_id_drain_flushing: text().primaryKey(),
+    b_id_drain: text()
+      .notNull()
+      .references(() => drainages.b_id_drain, { onDelete: "cascade" }),
+    b_drain_flushing_date: timestamp({ withTimezone: true }).notNull(),
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("b_id_drain_flushing_idx").on(table.b_id_drain_flushing),
+    uniqueIndex("drainage_flushing_date_idx").on(table.b_id_drain, table.b_drain_flushing_date),
+  ],
+)
+
+export type drainageFlushingTypeSelect = typeof drainageFlushing.$inferSelect
+export type drainageFlushingTypeInsert = typeof drainageFlushing.$inferInsert
+
+// Define field_subpolder_setting table: from this date on, the field lies (or does not lie) in an
+// area with onderbemaling (a pump keeps the water level below the surrounding target level)
+export const fieldSubpolderSetting = fdmSchema.table(
+  "field_subpolder_setting",
+  {
+    b_id_subpolder: text().primaryKey(),
+    b_id: text()
+      .notNull()
+      .references(() => fields.b_id, { onDelete: "cascade" }),
+    b_subpolder: boolean().notNull(),
+    b_subpolder_date: timestamp({ withTimezone: true }).notNull(),
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("b_id_subpolder_idx").on(table.b_id_subpolder),
+    uniqueIndex("field_subpolder_setting_date_idx").on(table.b_id, table.b_subpolder_date),
+  ],
+)
+
+export type fieldSubpolderSettingTypeSelect = typeof fieldSubpolderSetting.$inferSelect
+export type fieldSubpolderSettingTypeInsert = typeof fieldSubpolderSetting.$inferInsert
 
 // ─── Soil Image ───────────────────────────────────────────────────────────────
 
@@ -1576,6 +1746,126 @@ export const animalSpeciesEnum = fdmSchema.enum(
   animalSpeciesOptions.map((x) => x.value) as [string, ...string[]],
 )
 
+/**
+ * Coat colours of the Dutch identification and registration of animals (I&R), from the RVO
+ * reference list (`raadplegenHaarkleuren`): the value is `rvo_` followed by the RVO code, the label
+ * is RVO's description. `l_specie` is the species the colour is registered for: `cattle`, or
+ * `horse` for all equines (horses, ponies, donkeys). `start` and `end` (`YYYY-MM-DD`, end
+ * exclusive) bound the period in which RVO accepts the code; without them it has always been
+ * valid. Animals registered earlier keep an ended code. See `getAnimalCoatColorOptions`.
+ */
+export const animalCoatColorOptions = [
+  { value: "rvo_ABO", label: "Anders bont", l_specie: "horse", end: "2018-05-25" },
+  { value: "rvo_ACP", label: "Amber champagne", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_APP", label: "Appaloosa", l_specie: "horse" },
+  { value: "rvo_AR", label: "Witrik rood", l_specie: "cattle", start: "2007-01-08" },
+  { value: "rvo_ASP", label: "Appelschimmel", l_specie: "horse" },
+  { value: "rvo_AZ", label: "Witrik zwart", l_specie: "cattle", start: "2007-01-08" },
+  { value: "rvo_BB", label: "Blauwbont", l_specie: "cattle" },
+  { value: "rvo_BBP", label: "Blauwbont", l_specie: "horse", end: "2018-05-25" },
+  { value: "rvo_BLP", label: "Bruinschimmel", l_specie: "horse" },
+  { value: "rvo_BMP", label: "Bruin mealy", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_BNP", label: "Bruin roan", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_BOP", label: "Bont", l_specie: "horse", end: "2018-05-25" },
+  { value: "rvo_BPP", label: "Bruin pearl", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_BR", label: "Blaarkop rood", l_specie: "cattle" },
+  { value: "rvo_BRP", label: "Bruin", l_specie: "horse" },
+  { value: "rvo_BSP", label: "Blauwschimmel", l_specie: "horse" },
+  { value: "rvo_BTP", label: "Blanket (Schabrakbont)", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_BZ", label: "Blaarkop zwart", l_specie: "cattle" },
+  { value: "rvo_CCP", label: "Classic champagne", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_CHP", label: "Champagne", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_CRE", label: "Cremello", l_specie: "horse" },
+  { value: "rvo_DBP", label: "Donkerbruin", l_specie: "horse" },
+  { value: "rvo_DK", label: "Driekleur (zw-br/rd-wit)", l_specie: "cattle" },
+  { value: "rvo_EB", label: "Eenkleurig bruin", l_specie: "cattle" },
+  { value: "rvo_EG", label: "Eenkleurig grijs", l_specie: "cattle" },
+  { value: "rvo_ER", label: "Eenkleurig rood", l_specie: "cattle" },
+  { value: "rvo_EW", label: "Eenkleurig wit", l_specie: "cattle" },
+  { value: "rvo_EZ", label: "Eenkleurig zwart", l_specie: "cattle" },
+  { value: "rvo_FOP", label: "Frame Overo", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_FRP", label: "Frost (Rijp)", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_FSP", label: "Few Spot", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_GBP", label: "Geelbruin", l_specie: "horse", end: "2018-05-25" },
+  { value: "rvo_GCP", label: "Gold champagne", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_GIP", label: "Creme (Isabel)", l_specie: "horse" },
+  { value: "rvo_GNP", label: "Goudbruin", l_specie: "horse" },
+  { value: "rvo_GRS", label: "Grijs", l_specie: "horse", end: "2018-05-25" },
+  { value: "rvo_GVP", label: "Goudvos", l_specie: "horse" },
+  { value: "rvo_GZP", label: "Gitzwart", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_ICP", label: "Ivory champagne", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_ISP", label: "Ijzerschimmel", l_specie: "horse", end: "2018-05-25" },
+  { value: "rvo_KBP", label: "Kastanjebruin", l_specie: "horse" },
+  { value: "rvo_KOP", label: "Koffievos", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_KSP", label: "Kopervos", l_specie: "horse", end: "2018-05-25" },
+  { value: "rvo_KVP", label: "Koolvos", l_specie: "horse" },
+  { value: "rvo_KZP", label: "Koolzwart", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_LBP", label: "Lichtbruin", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_LPP", label: "Leopard (Panterbont)", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_LVP", label: "Wildkleur vos (Leemvos)", l_specie: "horse" },
+  { value: "rvo_MEP", label: "Mealy (meelsnuit)", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_MKP", label: "Zwart roan (Moorkop)", l_specie: "horse" },
+  { value: "rvo_MR", label: "Baggerbont rood", l_specie: "cattle" },
+  { value: "rvo_MSP", label: "Muskaatschimmel", l_specie: "horse", end: "2018-05-25" },
+  { value: "rvo_MVP", label: "Wildkleur zwart(Muisvaal)", l_specie: "horse" },
+  { value: "rvo_MZ", label: "Baggerbont zwart", l_specie: "cattle" },
+  { value: "rvo_OOP", label: "Overo", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_OV", label: "Overige", l_specie: "cattle", end: "2006-12-10" },
+  { value: "rvo_OVP", label: "Overig", l_specie: "horse" },
+  { value: "rvo_PAL", label: "Palomino", l_specie: "horse" },
+  { value: "rvo_PBP", label: "Tobiano (Platenbont)", l_specie: "horse" },
+  { value: "rvo_PLP", label: "Pearl", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_POP", label: "Perlino", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_RB", label: "Roodbont", l_specie: "cattle" },
+  { value: "rvo_RBP", label: "Reebruin", l_specie: "horse", end: "2018-05-25" },
+  { value: "rvo_RNP", label: "Roodbruin", l_specie: "horse" },
+  { value: "rvo_ROP", label: "Rood", l_specie: "horse", end: "2018-05-25" },
+  { value: "rvo_RSP", label: "Roodschimmel", l_specie: "horse" },
+  { value: "rvo_RTP", label: "Roodbont", l_specie: "horse", end: "2018-05-25" },
+  { value: "rvo_RVP", label: "Roodvos", l_specie: "horse" },
+  { value: "rvo_RW", label: "Rood-wit", l_specie: "cattle" },
+  { value: "rvo_SAP", label: "Sable champagne", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_SBP", label: "Smokey black", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_SCP", label: "Schimmel", l_specie: "horse" },
+  { value: "rvo_SFP", label: "Snowflake(Sneeuwvlokbont)", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_SMP", label: "Smokey cream", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_SNP", label: "Snowcap", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_SOP", label: "Sabino", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_SPP", label: "Splashed (Witkopbont)", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_STH", label: "Roan (Stekelharig)", l_specie: "horse" },
+  { value: "rvo_SYP", label: "Sooty", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_TBP", label: "Bruin tobiano (bruinbont)", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_TSP", label: "Tijgerschimmel", l_specie: "horse", end: "2018-05-25" },
+  { value: "rvo_VAP", label: "Valk", l_specie: "horse" },
+  { value: "rvo_VB", label: "Vaalbont (bruin/grijs)", l_specie: "cattle" },
+  { value: "rvo_VHP", label: "Varnisch (Marmerbont)", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_VMP", label: "Vos mealy", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_VOS", label: "Vos", l_specie: "horse" },
+  { value: "rvo_VPP", label: "Vos pearl", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_VRP", label: "Vos roan", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_VSP", label: "Vliegenschimmel", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_VTP", label: "Vos tobiano (vosbont)", l_specie: "horse" },
+  { value: "rvo_VZP", label: "Vaalzwart", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_WBP", label: "Wildkleur bruin", l_specie: "horse" },
+  { value: "rvo_WIP", label: "Wit", l_specie: "horse" },
+  { value: "rvo_WKP", label: "Wildkleur (dun)", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_ZAP", label: "Zilverappel bruin", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_ZB", label: "Zwartbont", l_specie: "cattle" },
+  { value: "rvo_ZBP", label: "Zwart tobiano (Zwartbont)", l_specie: "horse" },
+  { value: "rvo_ZIP", label: "Zilver", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_ZNP", label: "Zwartbruin", l_specie: "horse" },
+  { value: "rvo_ZPP", label: "Zwart pearl", l_specie: "horse", start: "2018-05-25" },
+  { value: "rvo_ZVP", label: "Zweetvos", l_specie: "horse" },
+  { value: "rvo_ZW", label: "Zwart-wit", l_specie: "cattle" },
+  { value: "rvo_ZWP", label: "Zwart", l_specie: "horse" },
+  { value: "rvo_ZWW", label: "Zwart-wit", l_specie: "horse", end: "2018-05-25" },
+  { value: "rvo_ZZP", label: "Zilverappel zwart", l_specie: "horse", start: "2018-05-25" },
+] as const
+export const animalCoatColorEnum = fdmSchema.enum(
+  "l_coatcolor",
+  animalCoatColorOptions.map((x) => x.value) as [string, ...string[]],
+)
+
 export const animalCategoriesCatalogue = fdmSchema.table(
   "animal_categories_catalogue",
   {
@@ -1597,9 +1887,19 @@ export const animalCategoriesCatalogue = fdmSchema.table(
 export type animalCategoriesCatalogueTypeSelect = typeof animalCategoriesCatalogue.$inferSelect
 export type animalCategoriesCatalogueTypeInsert = typeof animalCategoriesCatalogue.$inferInsert
 
+/**
+ * How an animal arrived on a farm. Each value stands for one way of arrival in the Dutch
+ * identification and registration of animals (I&R):
+ *
+ * | Value | I&R |
+ * | --- | --- |
+ * | `born` | Geboorte: born on the farm |
+ * | `transferred` | Aanvoer: came from another holding (bought, rented, moved) |
+ * | `imported` | Import: came from abroad |
+ */
 export const arrivingMethodOptions = [
   { value: "born", label: "Geboren" },
-  { value: "purchased", label: "Aangekocht" },
+  { value: "transferred", label: "Aangevoerd" },
   { value: "imported", label: "Geïmporteerd" },
 ] as const
 export const arrivingMethodEnum = fdmSchema.enum(
@@ -1607,11 +1907,27 @@ export const arrivingMethodEnum = fdmSchema.enum(
   arrivingMethodOptions.map((x) => x.value) as [string, ...string[]],
 )
 
+/**
+ * How an animal left a farm. `transferred` is afvoer in I&R: the animal went to another holding.
+ * The other values are the reasons an animal's life ends on the farm (I&R domain
+ * `IRD_CODE_REDEN_EINDE_DIR`):
+ *
+ * | Value | I&R code |
+ * | --- | --- |
+ * | `transferred` | Afvoer |
+ * | `slaughtered` | `SL` Slacht |
+ * | `died` | `ND` Natuurlijke dood |
+ * | `exported` | `EX` Export |
+ * | `culled` | `RM` Ruiming |
+ * | `missing` | `VM` Vermissing |
+ */
 export const leavingMethodOptions = [
-  { value: "died", label: "Overleden" },
-  { value: "sold", label: "Verkocht" },
+  { value: "transferred", label: "Afgevoerd" },
   { value: "slaughtered", label: "Geslacht" },
+  { value: "died", label: "Overleden" },
   { value: "exported", label: "Geëxporteerd" },
+  { value: "culled", label: "Geruimd" },
+  { value: "missing", label: "Vermist" },
 ] as const
 export const leavingMethodEnum = fdmSchema.enum(
   "l_leaving_method",
@@ -1686,9 +2002,11 @@ export const animals = fdmSchema.table(
     l_id_worknumber: text(),
     l_specie: animalSpeciesEnum().notNull().default("cattle"),
     l_breed: text(),
-    l_coatcolor: text(),
+    l_coatcolor: animalCoatColorEnum(),
     l_birth_date: timestamp({ withTimezone: true }),
     l_sex: animalSexEnum(),
+    // Life number of the mother; not a reference, as the mother is often not on the farm
+    l_id_eartag_mother: text(),
     created: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updated: timestamp({ withTimezone: true }),
   },

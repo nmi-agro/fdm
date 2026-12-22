@@ -16,6 +16,7 @@ import {
   calculateNitrogenBalanceField,
   calculateNitrogenBalancesFieldToFarm,
   calculateOrganicMatterBalanceField,
+  collectGrazingInputForBalances,
   collectInputForNitrogenBalance,
   collectInputForOrganicMatterBalance,
   createFunctionsForFertilizerApplicationFilling,
@@ -34,6 +35,7 @@ import {
 import type { FieldMetrics } from "~/components/blocks/gerrit/types"
 import { getFieldNormValues } from "~/integrations/calculator"
 import { serverConfig } from "~/lib/config.server"
+import { reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 
 function isValidDutchCropCatalogue(b_lu_catalogue: string | undefined) {
@@ -215,9 +217,26 @@ export async function computePlanMetrics(
     end: new Date(`${calendar}-12-31`),
   }
 
+  // Both balances share one read of the grazing data of the farm (no phosphate history years);
+  // when it fails, the error is reported and each reads it itself
+  const grazing = await collectGrazingInputForBalances(
+    fdm,
+    principalId,
+    b_id_farm,
+    timeframe,
+    undefined,
+    0,
+  ).catch((error: unknown) => {
+    reportError(error, { page: "gerrit grazing input" })
+    return undefined
+  })
   const [omInput, nInput] = await Promise.all([
-    collectInputForOrganicMatterBalance(fdm, principalId, b_id_farm, timeframe).catch(() => null),
-    collectInputForNitrogenBalance(fdm, principalId, b_id_farm, timeframe).catch(() => null),
+    collectInputForOrganicMatterBalance(fdm, principalId, b_id_farm, timeframe, undefined, {
+      grazing,
+    }).catch(() => null),
+    collectInputForNitrogenBalance(fdm, principalId, b_id_farm, timeframe, undefined, {
+      grazing,
+    }).catch(() => null),
   ])
 
   const fieldResults = await Promise.allSettled(
