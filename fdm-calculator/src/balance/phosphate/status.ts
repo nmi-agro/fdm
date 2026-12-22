@@ -4,6 +4,7 @@ import type {
   PhosphateVerdict,
   ValueWithRange,
 } from "./types"
+import { NMI_ESTIMATE_SOURCE } from "../../shared/soil-source"
 import {
   classifyYears,
   kgP2O5PerPsdPoint,
@@ -38,9 +39,6 @@ export const PHOSPHATE_STATUS_RULES = {
   /** Effective balance (kg P2O5 / ha / year) below which the status is considered stable */
   stable_balance: 1,
 } as const
-
-/** Source code of NMI soil estimates: not a laboratory measurement. */
-const NMI_ESTIMATE_SOURCE = "nl-other-nmi"
 
 /** One soil P indicator with its projected change per year. */
 type Track = {

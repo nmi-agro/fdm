@@ -151,7 +151,8 @@ const warm = (b_id_farm: string, form: Record<string, string>) =>
  * The cache entries of the calculations on these pages for the farm of `owner`: the NMI
  * requests, the norms and the balances.
  *
- * Only this file stubs the NMI endpoints below, so their entries are its own. The norms and
+ * Only this file stubs the NMI endpoints below, so their entries are its own, except the scores of
+ * `bbwp-report.integration.test.ts`, which carry the IDs of its test measures. The norms and
  * balances are also calculated by other test files that run at the same time (the organization
  * pages), so those entries count only when their input names this farm or one of its fields.
  */
@@ -159,10 +160,10 @@ function pageCacheEntries() {
   const ids = [owner.ids.farm, ...Object.values(owner.ids.fields)].filter(
     (id): id is string => !!id,
   )
-  return sql`(calculation_function in (
+  return sql`((calculation_function in (
       'requestBln3Score', 'requestBln3MeasureApplicability', 'requestBln3MeasureAdvice',
       'requestNutrientAdvice'
-    ) or ((calculation_function in (
+    ) and input::text !~ 'TEST_BBWP_REPORT') or ((calculation_function in (
       'calculateNitrogenBalanceField', 'calculateOrganicMatterBalanceField',
       'calculatePhosphateBalanceField'
     )

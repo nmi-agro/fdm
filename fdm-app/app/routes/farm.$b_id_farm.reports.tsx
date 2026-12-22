@@ -1,3 +1,4 @@
+import { IndicatorsUnavailableError } from "@nmi-agro/fdm-calculator"
 import {
   checkPermission,
   getFarm,
@@ -27,10 +28,20 @@ import { HeaderFarm } from "~/components/blocks/header/farm"
 import { columns } from "~/components/blocks/reports/columns"
 import { NewReportForm } from "~/components/blocks/reports/new-form"
 import { DataTable } from "~/components/blocks/reports/table"
-import { getReportTypeLabel, getSharingsPerReport } from "~/components/blocks/reports/util"
+import {
+  getReportTypeLabel,
+  getSharingsPerReport,
+  REPORT_SCORES_UNAVAILABLE_MESSAGE,
+} from "~/components/blocks/reports/util"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { BreadcrumbItem, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
-import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "~/components/ui/empty"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "~/components/ui/empty"
 import { gcsStorage, isGcsConfigured } from "~/integrations/gcs.server"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import { getSession } from "~/lib/auth.server"
@@ -48,7 +59,8 @@ export const meta: MetaFunction = () => {
     { title: `Rapporten | ${clientConfig.name}` },
     {
       name: "description",
-      content: "Rapporten van uw bedrijf per teeltjaar, zoals het bemestingsplan, als PDF en JSON.",
+      content:
+        "Het bemestingsplan en het BedrijfsBodemWaterPlan van uw bedrijf, per teeltjaar, als PDF en JSON.",
     },
   ]
 }
@@ -210,6 +222,10 @@ export async function action({ params, request }: Route.ActionArgs) {
   } catch (err) {
     // extractFormValuesFromRequest already turned validation errors into a toast response
     if (isToastResponse(err)) return err
+    // The soil scores of a report (such as the BBWP) are unavailable: a known state, not a bug
+    if (err instanceof IndicatorsUnavailableError) {
+      return dataWithError(null, REPORT_SCORES_UNAVAILABLE_MESSAGE)
+    }
     return handleActionError(err)
   }
 }
@@ -242,7 +258,7 @@ export default function ReportsPage() {
         <FarmTitle
           help="rapporten"
           title="Rapporten"
-          description="Uw bedrijf per teeltjaar vastgelegd, zoals in het bemestingsplan, als PDF en JSON."
+          description="Het bemestingsplan en het BedrijfsBodemWaterPlan van uw bedrijf, per teeltjaar, als PDF en JSON."
         />
         {/* Aligned with the title above */}
         <div className="space-y-6 px-4 pb-6 md:px-8 md:pb-8">
@@ -264,15 +280,16 @@ export default function ReportsPage() {
             <Empty>
               <EmptyHeader>
                 <EmptyTitle>Nog geen rapporten</EmptyTitle>
-                <EmptyContent>
+                <EmptyDescription>
                   {farmWritePermission && isGcsConfigured
-                    ? "Genereer een rapport per teeltjaar, bijvoorbeeld het bemestingsplan."
+                    ? "Genereer een bemestingsplan of BedrijfsBodemWaterPlan voor een teeltjaar."
                     : "Voor dit bedrijf is nog geen rapport gegenereerd."}
-                </EmptyContent>
+                </EmptyDescription>
               </EmptyHeader>
               {farmWritePermission && isGcsConfigured && (
-                <EmptyContent className="mt-2 flex justify-center">
-                  <NewReportForm />
+                // Wider than the default max-w-sm, so the form fits on one row
+                <EmptyContent className="mt-2 max-w-none items-center">
+                  <NewReportForm className="sm:justify-center" />
                 </EmptyContent>
               )}
             </Empty>

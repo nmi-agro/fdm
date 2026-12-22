@@ -1,4 +1,11 @@
-import type { FdmType, Field, Measure, PrincipalId, Timeframe } from "@nmi-agro/fdm-core"
+import type {
+  Cultivation,
+  FdmType,
+  Field,
+  Measure,
+  PrincipalId,
+  Timeframe,
+} from "@nmi-agro/fdm-core"
 import { getCultivationsForFarm, getFields, getMeasuresForFarm } from "@nmi-agro/fdm-core"
 import { findMainCultivation } from "../nutrient-advice/farm"
 import { isExcludedFromBln3 } from "./postprocessing"
@@ -7,6 +14,8 @@ import { isExcludedFromBln3 } from "./postprocessing"
 export type FarmMeasureSummaryItem = Measure & {
   /** Number of eligible fields of the farm with this measure. */
   fieldCount: number
+  /** Total area of those fields, in hectares; a field without a known area counts as 0. */
+  b_area: number
 }
 
 /** A main cultivation of the eligible fields of a farm, with its total area. */
@@ -59,7 +68,27 @@ export async function getFarmMeasureSummary(
     getMeasuresForFarm(fdm, principal_id, b_id_farm, timeframe),
     getCultivationsForFarm(fdm, principal_id, b_id_farm, timeframe),
   ])
+  return summarizeFarmMeasures(b_id_farm, fields, measuresByField, cultivationsByField, year)
+}
 
+/**
+ * Summarizes the measures of a farm from data that was read before, as
+ * {@link getFarmMeasureSummary} does after reading it.
+ *
+ * @param b_id_farm - The farm.
+ * @param fields - The fields of the farm in the period.
+ * @param measuresByField - The measures per field ID in the period.
+ * @param cultivationsByField - The cultivations per field ID in the period.
+ * @param year - Calendar year used to select the main cultivation of each field.
+ * @returns The summary of the farm.
+ */
+export function summarizeFarmMeasures(
+  b_id_farm: string,
+  fields: Field[],
+  measuresByField: ReadonlyMap<string, Measure[]>,
+  cultivationsByField: ReadonlyMap<string, Cultivation[]>,
+  year: number,
+): FarmMeasureSummary {
   const mainCultivationOf = (b_id: string) =>
     findMainCultivation(cultivationsByField.get(b_id) ?? [], year)
 
@@ -71,15 +100,20 @@ export async function getFarmMeasureSummary(
       b_lu_catalogue: main?.b_lu_catalogue,
     })
   })
-  const eligibleIds = new Set(eligibleFields.map((field) => field.b_id))
+  const areaByField = new Map(eligibleFields.map((field) => [field.b_id, field.b_area ?? 0]))
 
   const measures = new Map<string, FarmMeasureSummaryItem>()
   for (const [b_id, fieldMeasures] of measuresByField) {
-    if (!eligibleIds.has(b_id)) continue
+    const area = areaByField.get(b_id)
+    if (area === undefined) continue
+    // A field can hold the same measure in more than one period: it still counts once
+    const countedHere = new Set<string>()
     for (const measure of fieldMeasures) {
+      const isNewField = !countedHere.has(measure.m_id)
+      countedHere.add(measure.m_id)
       const existing = measures.get(measure.m_id)
       if (!existing) {
-        measures.set(measure.m_id, { ...measure, fieldCount: 1 })
+        measures.set(measure.m_id, { ...measure, fieldCount: 1, b_area: area })
         continue
       }
       measures.set(measure.m_id, {
@@ -96,7 +130,8 @@ export async function getFarmMeasureSummary(
             : existing.m_end > measure.m_end
               ? existing.m_end
               : measure.m_end,
-        fieldCount: existing.fieldCount + 1,
+        fieldCount: existing.fieldCount + (isNewField ? 1 : 0),
+        b_area: existing.b_area + (isNewField ? area : 0),
       })
     }
   }
