@@ -173,6 +173,7 @@ describe("computeBbwpData", () => {
     expect(report.scoredArea).toBe(4)
     expect(report.scores.farm).toEqual({
       bbwp: 0.675,
+      bbwpIndex: expect.closeTo(0.675),
       indicators: [{ indicator_id: "GW_GWR", index: 0.5, score: 0.675 }],
     })
     const akker = report.scores.fields.find((field) => field.b_id === "f1")
@@ -194,6 +195,54 @@ describe("computeBbwpData", () => {
     expect(report.measures).toEqual([
       { m_id: "bln_BM1", m_name: "Vanggewas", m_summary: null, fieldCount: 1, b_area: 1 },
     ])
+  })
+
+  describe("the BBWP score without measures", () => {
+    /** Akker (1 ha) has a measure in its score input; Weide (3 ha) has none. */
+    const compute = async (withoutMeasures: object) => {
+      const f1 = { b_lu_catalogue: "nl_265", measures: [{ measure_id: "BM1", year: 2026 }] }
+      calculator.collectInputForBln3ScoreForFarm.mockResolvedValue({
+        fields,
+        inputs: new Map<string, object>([
+          ["f1", f1],
+          ["f2", { b_lu_catalogue: "nl_265" }],
+        ]),
+      })
+      calculator.getFarmIndicatorsFromInput.mockImplementation(async (_fdm, _farm, _year, input) =>
+        input.inputs.get("f1").measures
+          ? indicators
+          : { ...indicators, fields: [{ ...indicators.fields[0], score: withoutMeasures }] },
+      )
+      return computeBbwpData(fdm, await collectBbwpInput(fdm, "p1", "farm-1", 2026), {
+        nmiApiKey: "key",
+      })
+    }
+
+    it("comes from scoring only the fields with measures again, without them", async () => {
+      const report = await compute(score(0.2, 0.2, 0.2))
+
+      expect(calculator.getFarmIndicatorsFromInput).toHaveBeenCalledTimes(2)
+      expect(calculator.getFarmIndicatorsFromInput).toHaveBeenLastCalledWith(
+        fdm,
+        "farm-1",
+        2026,
+        { fields: [fields[0]], inputs: new Map([["f1", { b_lu_catalogue: "nl_265" }]]) },
+        "key",
+      )
+      expect(report.scores.fields.map((field) => [field.bbwp, field.bbwpIndex])).toEqual([
+        [0.3, 0.2],
+        [0.8, 0.8],
+      ])
+      // (0.2 × 1 ha + 0.8 × 3 ha) / 4 ha
+      expect(report.scores.farm.bbwpIndex).toBeCloseTo(0.65)
+      expect(bbwpReportSchema.safeParse(report).success).toBe(true)
+    })
+
+    it("is left out for the field and the farm when the NMI API gives none", async () => {
+      const report = await compute({ indicators: [], aggregations: [] })
+      expect(report.scores.fields.map((field) => field.bbwpIndex)).toEqual([undefined, 0.8])
+      expect(report.scores.farm.bbwpIndex).toBeUndefined()
+    })
   })
 
   it("lists the fields with a BBWP indicator below 40 without measures as needing attention", async () => {

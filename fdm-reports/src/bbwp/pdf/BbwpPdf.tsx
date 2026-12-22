@@ -27,16 +27,12 @@ type ScoredField = BbwpReport["scores"]["fields"][number]
 /** Text colours of the score tiers, dark enough to read on white. */
 const tierColors = {
   green: "#15803d",
-  yellow: "#a16207",
+  yellow: "#cc4e00",
   red: "#b91c1c",
 } as const
 
-/** Background colours of the score tiers. */
-const tierBackgrounds = {
-  green: "#dcfce7",
-  yellow: "#fef9c3",
-  red: "#fee2e2",
-} as const
+/** Colours of the score tiers for bars and large numbers, which need less contrast than text. */
+const tierFills = { ...tierColors, yellow: "#ea580c" } as const
 
 const soilStatusLabels: Record<ScoredField["soil_status"], string> = {
   measured: "Gemeten",
@@ -106,8 +102,9 @@ function tierColor(score: number | undefined): string {
   return score === undefined ? "#64748b" : tierColors[getScoreTier(scoreToDisplay(score))]
 }
 
-function tierBackground(score: number | undefined): string {
-  return score === undefined ? "#f1f5f9" : tierBackgrounds[getScoreTier(scoreToDisplay(score))]
+/** The tier colour of a score (0–1) for a bar or a large number, or grey when there is none. */
+function tierFill(score: number | undefined): string {
+  return score === undefined ? "#64748b" : tierFills[getScoreTier(scoreToDisplay(score))]
 }
 
 /** Whether a score (0–1) is in the red tier: it is underlined too, so it shows without colour. */
@@ -117,7 +114,7 @@ function isRedTier(score: number | undefined): boolean {
 
 /** Explains the tiers in words, for readers who don't see the colours. */
 const TIER_LEGEND =
-  "Onder 40 (rood, onderstreept) vraagt aandacht; 40 tot 70 (geel) is matig; vanaf 70 (groen) is op orde."
+  "Onder 40 (rood, onderstreept) vraagt aandacht; 40 tot 70 (oranje) is matig; vanaf 70 (groen) is op orde."
 
 function byIndicator(indicators: IndicatorScore[]): Map<BbwpIndicatorId, IndicatorScore> {
   return new Map(indicators.map((indicator) => [indicator.indicator_id, indicator]))
@@ -147,16 +144,13 @@ const HeaderCell = ({
 )
 
 /** A score on the 0–100 scale in its tier colour. */
-const ScoreBadge = ({ score, size = 9 }: { score: number | undefined; size?: number }) => (
+const ScoreText = ({ score, size = 9 }: { score: number | undefined; size?: number }) => (
   <Text
     style={{
       fontSize: size,
       fontWeight: "bold",
       color: tierColor(score),
-      backgroundColor: tierBackground(score),
       textDecoration: isRedTier(score) ? "underline" : "none",
-      paddingHorizontal: 4,
-      borderRadius: 3,
       textAlign: "center",
     }}
   >
@@ -164,17 +158,26 @@ const ScoreBadge = ({ score, size = 9 }: { score: number | undefined; size?: num
   </Text>
 )
 
-/** A BBWP score in large type with its scale underneath. */
-const BigScore = ({ score, size }: { score: number | undefined; size: number }) => (
+/** A BBWP score with measures in large type, with the score without measures small underneath. */
+const BigScore = ({
+  score,
+  index,
+  size,
+}: {
+  score: number | undefined
+  index: number | undefined
+  size: number
+}) => (
   <View style={{ alignItems: "center" }}>
     <View style={{ height: size * 1.1, justifyContent: "center" }}>
-      <Text style={{ fontSize: size, lineHeight: 1, fontWeight: "bold", color: tierColor(score) }}>
+      <Text style={{ fontSize: size, lineHeight: 1, fontWeight: "bold", color: tierFill(score) }}>
         {display(score)}
       </Text>
     </View>
-    <View style={{ marginTop: 4 }}>
-      <Text style={{ fontSize: 8, color: "#64748b", textAlign: "center" }}>
-        met maatregelen, van 100
+    <View style={{ marginTop: 4, alignItems: "center", gap: 2 }}>
+      <Text style={{ fontSize: 8, color: "#64748b" }}>met maatregelen</Text>
+      <Text style={{ fontSize: 8, color: "#64748b" }}>
+        {`zonder maatregelen: ${display(index)}`}
       </Text>
     </View>
   </View>
@@ -189,11 +192,10 @@ const IndexToScore = ({ indicator }: { indicator: IndicatorScore | undefined }) 
       style={{
         fontWeight: "bold",
         color: tierColor(indicator?.score),
-        backgroundColor: tierBackground(indicator?.score),
         textDecoration: isRedTier(indicator?.score) ? "underline" : "none",
       }}
     >
-      {` ${display(indicator?.score)} `}
+      {display(indicator?.score)}
     </Text>
   </Text>
 )
@@ -208,7 +210,7 @@ const ScoreBar = ({ indicator }: { indicator: IndicatorScore }) => {
         style={{
           height: "100%",
           width: `${score}%`,
-          backgroundColor: tierColor(indicator.score),
+          backgroundColor: tierFill(indicator.score),
           borderRadius: 3,
         }}
       />
@@ -338,7 +340,7 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
         <View style={{ flexDirection: "row" }}>
           <View style={{ width: "26%", alignItems: "center", justifyContent: "center" }}>
             <Text style={pdfStyles.label}>BBWP-score</Text>
-            <BigScore score={data.scores.farm.bbwp} size={36} />
+            <BigScore score={data.scores.farm.bbwp} index={data.scores.farm.bbwpIndex} size={36} />
           </View>
           <View style={{ width: "74%", paddingLeft: 10, gap: 1 }}>
             <View style={{ flexDirection: "row" }}>
@@ -367,7 +369,7 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
           </View>
         </View>
         <Text style={{ fontSize: 8, color: "#64748b", marginTop: 6 }}>
-          Balk: met maatregelen; streepje: zonder. Onder 40 rood en onderstreept, 40 tot 70 geel,
+          Balk: met maatregelen; streepje: zonder. Onder 40 rood en onderstreept, 40 tot 70 oranje,
           vanaf 70 groen.
         </Text>
       </PdfCard>
@@ -382,6 +384,10 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
         </Text>
       ) : (
         <>
+          <Text style={{ fontSize: 8, color: "#64748b", marginBottom: 6 }}>
+            Samen {data.totalMeasures} keer toegepast: een maatregel telt op elk perceel mee. De
+            begin- en einddatum staan in de perceelsverslagen.
+          </Text>
           <PdfTable style={{ marginTop: 0 }}>
             <PdfTableHeader fixed>
               <HeaderCell weight={4}>Maatregel</HeaderCell>
@@ -406,10 +412,6 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
               </PdfTableRow>
             ))}
           </PdfTable>
-          <Text style={{ fontSize: 8, color: "#64748b", marginTop: 4 }}>
-            Samen {data.totalMeasures} keer toegepast: een maatregel telt op elk perceel mee. De
-            begin- en einddatum staan in de perceelsverslagen.
-          </Text>
         </>
       )}
 
@@ -444,7 +446,7 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
                 <Text>{formatNumber(field.b_area, 2)}</Text>
               </PdfTableCell>
               <PdfTableCell weight={0.7} style={{ paddingVertical: 3 }}>
-                <ScoreBadge score={field.bbwp} size={8} />
+                <ScoreText score={field.bbwp} size={8} />
               </PdfTableCell>
               <PdfTableCell weight={1} style={{ paddingVertical: 3, textAlign: "right" }}>
                 <Text>{field.measureCount}</Text>
@@ -498,7 +500,7 @@ const OverviewRow = ({
         </PdfTableCell>
       ))}
       <PdfTableCell weight={0.65} style={{ padding: 5 }}>
-        <ScoreBadge score={bbwp} size={8} />
+        <ScoreText score={bbwp} size={8} />
       </PdfTableCell>
       <PdfTableCell weight={0.85} style={{ padding: 5 }}>
         <Text style={{ fontSize: 7, color: "#64748b" }}>{data}</Text>
@@ -607,7 +609,7 @@ const FieldPage = ({
         <View style={{ width: "30%", paddingHorizontal: 5 }}>
           <SectionHeader>BBWP-score</SectionHeader>
           <PdfCard style={{ alignItems: "center", paddingVertical: 12 }}>
-            <BigScore score={field.bbwp} size={30} />
+            <BigScore score={field.bbwp} index={field.bbwpIndex} size={30} />
           </PdfCard>
         </View>
         <View style={{ width: "70%", paddingHorizontal: 5 }}>
@@ -663,7 +665,7 @@ const FieldPage = ({
                 <Text>{display(indicator?.index)}</Text>
               </PdfTableCell>
               <PdfTableCell weight={1} style={{ paddingVertical: 4 }}>
-                <ScoreBadge score={indicator?.score} />
+                <ScoreText score={indicator?.score} />
               </PdfTableCell>
               <PdfTableCell weight={2} style={{ paddingVertical: 6, justifyContent: "center" }}>
                 {indicator ? <ScoreBar indicator={indicator} /> : null}

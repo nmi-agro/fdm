@@ -6,6 +6,7 @@
  */
 import {
   addMeasure,
+  addSoilAnalysis,
   enableMeasureCatalogue,
   getFields,
   getReports,
@@ -31,15 +32,22 @@ import { signInAs } from "../session"
 withNmiApiKey()
 
 /**
- * Synthetic measures. Their IDs are in the input of every score this file requests, so
- * `farm-warmup.integration.test.ts` can leave these scores out of its count of cache entries.
+ * An organic matter content (%) that only the fields of this file have. It is in the input of
+ * every score this file requests, so they never share a cache entry with the same seeded fields
+ * in `farm-warmup.integration.test.ts`, which leaves these entries out of its count.
  */
+const OWN_A_SOM_LOI = 4.3217
+
+/** Synthetic measures. */
 const MEASURE_A = "bln_TEST_BBWP_REPORT_A"
 const MEASURE_B = "bln_TEST_BBWP_REPORT_B"
 
 const realFetch = globalThis.fetch
 
-/** Scores every indicator 20 without measures, and 70 with both measures or 30 with one. */
+/**
+ * Scores every indicator 20 without measures, and 70 with both measures or 30 with one. As the
+ * NMI API does, it gives the BBWP score only for the measures of the request.
+ */
 const fetchStub: typeof fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input))
   if (url.origin !== "https://api.nmi-agro.nl") return realFetch(input, init)
@@ -47,7 +55,7 @@ const fetchStub: typeof fetch = async (input, init) => {
     return new Response("Not stubbed", { status: 404, statusText: "Not Found" })
   }
   const { measures = [] } = JSON.parse(init?.body as string) as { measures?: unknown[] }
-  const score = measures.length > 1 ? 0.7 : 0.3
+  const score = [0.2, 0.3, 0.7][measures.length]
   return Response.json({
     success: true,
     data: {
@@ -94,6 +102,12 @@ beforeAll(async () => {
     await enableMeasureCatalogue(fdm, owner.user.id, owner.ids.farm, "bln")
   } catch {
     // Already enabled by the seed
+  }
+  for (const { b_id } of fields) {
+    const sampled = new Date(year, 0, 15)
+    await addSoilAnalysis(fdm, owner.user.id, sampled, "other", b_id, 25, sampled, {
+      a_som_loi: OWN_A_SOM_LOI,
+    })
   }
   const add = (b_id: string, m_id: string, start: Date, end?: Date) =>
     addMeasure(fdm, owner.user.id, b_id, m_id, start, end)
@@ -151,6 +165,13 @@ describe("generating a BedrijfsBodemWaterPlan", () => {
     expect(report.totalFields).toBe(fields.length)
     expect(report.scoredFields).toBe(fields.length)
     expect(report.scores.fields.map((field) => field.b_id)).toEqual(fields.map((f) => f.b_id))
+
+    // The BBWP score with and without measures
+    expect(report.scores.fields.map((field) => [field.bbwp, field.bbwpIndex])).toEqual([
+      [0.7, 0.2],
+      [0.3, 0.2],
+    ])
+    expect(report.scores.farm.bbwpIndex).toBeCloseTo(0.2)
 
     // The farm: every measure with the number and area of its fields
     expect(report.totalMeasures).toBe(fields.length + 1)

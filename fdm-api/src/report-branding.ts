@@ -18,7 +18,7 @@ export const DEFAULT_REPORT_IMAGES = {
 } as const
 
 /** Credit line of the default BBWP cover, shown on the cover of the PDF. */
-export const DEFAULT_BBWP_COVER_CREDIT = "Foto: Naf Naf / Unsplash"
+export const DEFAULT_BBWP_COVER_CREDIT = "Foto voorpagina: Naf Naf / Unsplash"
 
 /** Configured paths of the report images. An unset or empty path uses the default image. */
 export type ReportImagePaths = Partial<Record<keyof typeof DEFAULT_REPORT_IMAGES, string>>

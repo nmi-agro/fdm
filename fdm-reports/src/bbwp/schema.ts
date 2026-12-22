@@ -15,12 +15,9 @@ const indicatorScore = z.object({
   score: z.number().describe("Score with the adopted measures (0–1)"),
 })
 
-const bbwpScore = z
-  .number()
-  .optional()
-  .describe(
-    "BBWP score with the adopted measures (0–1); the NMI API gives no BBWP score without measures",
-  )
+const bbwpScore = z.number().optional().describe("BBWP score with the adopted measures (0–1)")
+
+const bbwpIndex = z.number().optional().describe("BBWP score without measures (0–1)")
 
 const isoDate = z.string().describe("Date as YYYY-MM-DD")
 
@@ -86,12 +83,13 @@ export const bbwpBlocks = {
   },
   scores: {
     description:
-      "The nine BBWP indicator scores with and without measures and the BBWP score, per field and area-weighted for the farm, and the fields without a score.",
+      "The nine BBWP indicator scores and the BBWP score, with and without measures, per field and area-weighted for the farm, and the fields without a score.",
     schema: z.object({
       scores: z.object({
         farm: z
           .object({
             bbwp: bbwpScore,
+            bbwpIndex: bbwpIndex,
             indicators: z.array(indicatorScore),
           })
           .describe("Area-weighted scores of all fields of the farm with a score"),
@@ -108,6 +106,7 @@ export const bbwpBlocks = {
               ),
             has_bcs: z.boolean().describe("Whether the score used a BodemConditieScore"),
             bbwp: bbwpScore,
+            bbwpIndex: bbwpIndex,
             indicators: z.array(indicatorScore),
             measures: z
               .array(

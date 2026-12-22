@@ -54,7 +54,7 @@ Real and citable:
 - Open-source repository, actively developed by NMI (`nmi-agro/fdm`).
 - In production with real users who give feedback in sessions.
 - Currently a free pilot.
-- Product screenshots in `fdm-app/public/`: `fdm-screenshot-atlas-cultivations.png`, `fdm-screenshot-atlas-cultivation-history.png`, `fdm-screenshot-atlas-elevation.png`, `fdm-screenshot-nutrient-advice-npk.png`, plus the report covers `bemestingsplan_cover.jpg` and `bbwp_cover.jpg` (photo by Naf Naf on Unsplash, credited on the BBWP cover) and the logo set.
+- Product screenshots in `fdm-app/public/`: `fdm-screenshot-atlas-cultivations.png`, `fdm-screenshot-atlas-cultivation-history.png`, `fdm-screenshot-atlas-elevation.png`, `fdm-screenshot-nutrient-advice-npk.png`, plus the report covers `bemestingsplan_cover.jpg` and `bbwp_cover.jpg` (photo by Naf Naf on Unsplash, credited under the disclaimer of the BBWP) and the logo set.
 - Surfaces that carry factual content: `/about/whats-new` (changelog, behind sign-in) and `/privacy` (public; policy fetched from `FDM_PRIVACY_URL`).
 
 Deliberately absent — never fabricate: named customers or logos, testimonials, quantified outcome claims (yield gained, nitrogen saved), user counts, awards, certifications, pricing or licensing tiers, and SLA or deployment guarantees.

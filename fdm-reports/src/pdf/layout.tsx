@@ -208,11 +208,6 @@ export const CoverPage = ({
           <Text style={[pdfStyles.frontInfo, { marginTop: 20 }]}>
             Datum: {formatReportDate(generatedAt)}
           </Text>
-          {config.coverImage && config.coverImageCredit ? (
-            <Text style={[pdfStyles.frontInfo, { marginTop: 6, fontSize: 8 }]}>
-              {config.coverImageCredit}
-            </Text>
-          ) : null}
         </View>
       </View>
     </View>
@@ -406,6 +401,11 @@ export const TableOfContentsPage = ({
       >
         {disclaimer}
       </Text>
+      {config.coverImage && config.coverImageCredit ? (
+        <Text style={{ fontSize: 8, color: "#64748b", marginTop: 4 }}>
+          {config.coverImageCredit}
+        </Text>
+      ) : null}
     </View>
 
     <Footer config={config} generatedAt={generatedAt} />

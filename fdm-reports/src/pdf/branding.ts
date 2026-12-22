@@ -11,7 +11,10 @@ export interface ReportBranding {
   logoInverted?: string
   /** Image on the cover page, for report types without their own image in `coverImages`. */
   coverImage?: string
-  /** Credit line of `coverImage`, for example the photographer and source. */
+  /**
+   * Credit line of `coverImage`, for example "Foto voorpagina: name / source". Shown under the
+   * disclaimer on the page with the table of contents.
+   */
   coverImageCredit?: string
   /**
    * Image on the cover page per report type ID, for example `{ bbwp: "data:image/jpeg;..." }`.

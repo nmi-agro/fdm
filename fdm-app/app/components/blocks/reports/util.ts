@@ -58,7 +58,7 @@ export const REPORT_TYPE_CONTENTS: Record<string, { id: string; label: string }[
     {
       id: "scores",
       label:
-        "De scores van de negen BBWP-indicatoren zonder en met maatregelen en de BBWP-score, per perceel en voor het bedrijf; per perceel de maatregelen met begin- en einddatum; en de percelen zonder score. Zonder de ligging van de percelen.",
+        "De scores van de negen BBWP-indicatoren en de BBWP-score, zonder en met maatregelen, per perceel en voor het bedrijf; per perceel de maatregelen met begin- en einddatum; en de percelen zonder score. Zonder de ligging van de percelen.",
     },
   ],
 }

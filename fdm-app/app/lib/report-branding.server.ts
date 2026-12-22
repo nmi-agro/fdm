@@ -64,7 +64,7 @@ async function loadReportBranding(): Promise<ReportBranding> {
     // The cover of the fertilizer plan, and of every report type without its own cover
     coverImage,
     coverImages: coverImageBbwp ? { bbwp: coverImageBbwp } : {},
-    coverImageCredits: { bbwp: "Foto: Naf Naf / Unsplash" },
+    coverImageCredits: { bbwp: "Foto voorpagina: Naf Naf / Unsplash" },
     reportLogos: { bbwp: reportLogoBbwp },
   }
 }
