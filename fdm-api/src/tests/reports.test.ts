@@ -45,6 +45,8 @@ function setup(overrides: Partial<FdmApiServices> = {}, withStorage = true) {
     removeReportWithFile: vi.fn().mockResolvedValue(undefined),
     createReportStatusChecker: vi.fn().mockReturnValue(statusChecker),
     getNmiApiKey: () => "key",
+    countFieldsOfFarms: vi.fn().mockResolvedValue({}),
+    getFarm: vi.fn().mockResolvedValue({ b_id_farm: "farm-1" }),
     ...(withStorage ? {} : { getStorage: () => undefined }),
     ...overrides,
   }
@@ -145,7 +147,20 @@ describe("reports", () => {
     })
     const res = await create(app, { b_report_type: "bbwp", b_report_year: 2026 })
     expect(res.status).toBe(503)
-    expect(await res.text()).not.toContain("no key")
+    expect(res.headers.get("content-type")).toContain("application/problem+json")
+    const text = await res.text()
+    expect(JSON.parse(text).type).toMatch(/\/problems\/service-unavailable$/)
+    expect(text).not.toContain("no key")
+  })
+
+  it("returns 422 for a farm with more fields than the API supports", async () => {
+    const { app, services } = setup({
+      countFieldsOfFarms: vi.fn().mockResolvedValue({ "farm-1": 100_000 }),
+    })
+    const res = await create(app, { b_report_type: "bbwp", b_report_year: 2026 })
+    expect(res.status).toBe(422)
+    expect(res.headers.get("content-type")).toContain("application/problem+json")
+    expect(services.establishReport).not.toHaveBeenCalled()
   })
 
   it("returns 403 without write access", async () => {
@@ -287,6 +302,8 @@ describe("report branding and file storage from the configuration", () => {
       establishReport,
       getReport: vi.fn().mockResolvedValue(report),
       getNmiApiKey: () => "key",
+      countFieldsOfFarms: async () => ({}),
+      getFarm: async () => ({ b_id_farm: "farm-1" }),
     } as any
     const storage = createMemoryStorage()
     const withFunction = createFdmApi(
@@ -309,6 +326,8 @@ describe("report branding and file storage from the configuration", () => {
       establishReport,
       getReport: vi.fn().mockResolvedValue(report),
       getNmiApiKey: () => "key",
+      countFieldsOfFarms: async () => ({}),
+      getFarm: async () => ({ b_id_farm: "farm-1" }),
     } as any
     try {
       vi.stubEnv("GCS_BUCKET_NAME", "")

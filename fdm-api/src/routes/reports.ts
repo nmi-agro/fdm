@@ -13,6 +13,7 @@ import { FileNotFoundError } from "@nmi-agro/fdm-storage"
 import type { ApiEnv, ApiPrincipalContext } from "../types"
 import { ApiError, getErrorMessages } from "../error"
 import { FarmIdSchema, ReportIdSchema } from "../fields"
+import { assertFarmSizeSupported, type LimitServices } from "../limits"
 import { guardIndicators } from "../operations/indicators"
 import { rateLimitMiddleware } from "../rate-limit"
 import {
@@ -27,7 +28,7 @@ import { requireStorage } from "../storage"
 const WRITE_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"])
 
 /** Defines the functions required by the report routes. */
-export interface ReportServices {
+export interface ReportServices extends LimitServices {
   getReports: typeof getReports
   getReport: typeof getReport
   establishReport: typeof establishReport
@@ -143,6 +144,9 @@ const createReportRoute = createRoute({
       content: { "application/json": { schema: ReportSchema } },
     },
     ...writeErrorResponses,
+    422: problemResponseDefinition(
+      "Unprocessable entity — the farm has more fields than the API supports.",
+    ),
     503: problemResponseDefinition(
       "Service unavailable — file storage is not configured on this server, or the indicator scores a report needs are temporarily unavailable.",
     ),
@@ -317,6 +321,7 @@ export function registerReportRoutes(
       )
     }
     const storage = requireStorage(services.getStorage)
+    await assertFarmSizeSupported(fdm, services, principal.effectivePrincipalId, b_id_farm)
     const branding = await services.getReportBranding()
     // A report with soil scores (such as the BBWP) fails with a 503 when the scores are unavailable
     const b_id_report = await guardIndicators(() =>

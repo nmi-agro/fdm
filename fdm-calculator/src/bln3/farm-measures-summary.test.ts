@@ -53,7 +53,11 @@ describe("getFarmMeasureSummary", () => {
     core.getMeasuresForFarm.mockResolvedValue(
       new Map([
         ["f1", [measure("m-1", "2026-03-01", "2026-09-01"), measure("m-2", null, null)]],
-        ["f2", [measure("m-1", "2026-02-01", "2026-10-01")]],
+        // f2 holds m-1 in two periods: it counts as one field
+        [
+          "f2",
+          [measure("m-1", "2026-02-01", "2026-03-01"), measure("m-1", "2026-05-01", "2026-10-01")],
+        ],
         [
           "f3",
           [measure("m-1", "2026-04-01", "2026-08-01"), measure("m-2", "2026-01-01", "2026-02-01")],

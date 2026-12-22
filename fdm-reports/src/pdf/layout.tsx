@@ -14,11 +14,14 @@ export function formatReportDate(generatedAt: string): string {
 export const Footer = ({
   config,
   generatedAt,
+  landscape = false,
 }: {
   config: { name: string }
   generatedAt: string
+  /** Whether the page is A4 landscape, which is lower, so the footer moves up. */
+  landscape?: boolean
 }) => (
-  <View style={pdfStyles.footer} fixed>
+  <View style={landscape ? [pdfStyles.footer, pdfStyles.footerLandscape] : pdfStyles.footer} fixed>
     <Text>
       {config.name} - Gegenereerd op {formatReportDate(generatedAt)}
     </Text>

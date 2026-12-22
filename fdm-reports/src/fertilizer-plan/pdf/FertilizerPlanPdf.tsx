@@ -730,7 +730,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
             </View>
           ))}
       </PdfTable>
-      <Footer config={data.config} generatedAt={data.generatedAt} />
+      <Footer config={data.config} generatedAt={data.generatedAt} landscape />
     </Page>
 
     {/* Detailed Field Reports */}

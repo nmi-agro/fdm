@@ -154,9 +154,11 @@ export async function computeBbwpData(
     { fields, inputs: new Map(Object.entries(input.bln3Inputs)) },
     options.nmiApiKey,
   )
+  // The measures of the fields with a score only, so the summary matches the farm scores
+  const scoredIds = new Set(indicators.fields.map((field) => field.b_id))
   const summary = summarizeFarmMeasures(
     farm.b_id_farm,
-    fields,
+    fields.filter((field) => scoredIds.has(field.b_id)),
     new Map(Object.entries(input.measures)),
     new Map(Object.entries(input.cultivations)),
     year,

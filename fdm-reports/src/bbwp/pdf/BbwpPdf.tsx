@@ -83,6 +83,18 @@ const wordParts: Record<string, string[]> = {
 /** Breaks a word only at the boundaries in `wordParts`, never inside a part. */
 const hyphenateDutch = (word: string) => wordParts[word] ?? [word]
 
+/**
+ * The red indicators of a field, lowest first: at most three by name, so a row stays short, for
+ * example "Droogte, Waterberging, Stikstofuitspoeling en 4 andere".
+ */
+function describeRedIndicators(ids: BbwpIndicatorId[]): string {
+  const names = ids
+    .slice(0, 3)
+    .map((id) => shortLabels[id])
+    .join(", ")
+  return ids.length > 3 ? `${names} en ${ids.length - 3} andere` : names
+}
+
 /** A number with a decimal comma, for example "18,5". */
 function formatNumber(value: number, digits: number): string {
   return value.toFixed(digits).replace(".", ",")
@@ -301,7 +313,9 @@ const TableOfContents = ({ data, pages }: { data: BbwpData; pages?: BbwpTocPages
 
 const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }) => {
   const farmIndicators = byIndicator(data.scores.farm.indicators)
-  const measures = data.measures.slice(0, SUMMARY_ROWS)
+  // A report for a data request has no field pages of the other fields, which hold the rest of
+  // the measures: list them all
+  const measures = data.scope ? data.measures : data.measures.slice(0, SUMMARY_ROWS)
   const attention = data.fieldsAttention.slice(0, SUMMARY_ROWS)
   return (
     <Page size="A4" style={pdfStyles.page} id="farm-summary">
@@ -402,9 +416,9 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
           ))}
         </PdfTable>
       )}
-      {data.measures.length > SUMMARY_ROWS ? (
+      {data.measures.length > measures.length ? (
         <Text style={{ fontSize: 8, color: "#64748b", marginTop: 4 }}>
-          En {data.measures.length - SUMMARY_ROWS} andere maatregelen; zie de perceelsverslagen.
+          En {data.measures.length - measures.length} andere maatregelen; zie de perceelsverslagen.
         </Text>
       ) : null}
 
@@ -441,7 +455,7 @@ const SummaryPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder }
                 <ScoreBadge score={field.bbwp} size={8} />
               </PdfTableCell>
               <PdfTableCell weight={4} style={{ paddingVertical: 4 }}>
-                <Text>{field.indicators.map((id) => shortLabels[id]).join(", ")}</Text>
+                <Text>{describeRedIndicators(field.indicators)}</Text>
               </PdfTableCell>
             </PdfTableRow>
           ))}
@@ -565,7 +579,7 @@ const OverviewPage = ({ data, onPage }: { data: BbwpData; onPage?: PageRecorder 
         bold
       />
     </PdfTable>
-    <Footer config={data.config} generatedAt={data.generatedAt} />
+    <Footer config={data.config} generatedAt={data.generatedAt} landscape />
   </Page>
 )
 

@@ -103,7 +103,11 @@ export function summarizeFarmMeasures(
   const measures = new Map<string, FarmMeasureSummaryItem>()
   for (const [b_id, fieldMeasures] of measuresByField) {
     if (!eligibleIds.has(b_id)) continue
+    // A field can hold the same measure in more than one period: it still counts once
+    const countedHere = new Set<string>()
     for (const measure of fieldMeasures) {
+      const isNewField = !countedHere.has(measure.m_id)
+      countedHere.add(measure.m_id)
       const existing = measures.get(measure.m_id)
       if (!existing) {
         measures.set(measure.m_id, { ...measure, fieldCount: 1 })
@@ -123,7 +127,7 @@ export function summarizeFarmMeasures(
             : existing.m_end > measure.m_end
               ? existing.m_end
               : measure.m_end,
-        fieldCount: existing.fieldCount + 1,
+        fieldCount: existing.fieldCount + (isNewField ? 1 : 0),
       })
     }
   }
