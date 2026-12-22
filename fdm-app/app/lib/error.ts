@@ -73,6 +73,34 @@ export class FormValidationError extends Error {
 }
 
 /**
+ * Turns validation issues into the nested `errors` object that react-hook-form (and so
+ * `useRemixForm`, which reads `errors` from the action data) shows next to the fields:
+ * `{ "a.b": msg }` becomes `{ a: { b: { type: "server", message: msg } } }`. The first issue of a
+ * field wins. An issue without a path (a rule over the whole form) is left out; the toast shows it.
+ *
+ * @param issues - The issues of a {@link FormValidationError}.
+ * @returns The field errors, keyed by field name.
+ */
+export function toFieldErrors(issues: FormValidationIssue[]): Record<string, unknown> {
+  const errors: Record<string, unknown> = {}
+  for (const { path, message } of issues) {
+    if (!path) continue
+    const keys = path.split(".")
+    let node = errors
+    for (const key of keys.slice(0, -1)) {
+      const next = node[key]
+      node = (typeof next === "object" && next !== null ? next : (node[key] = {})) as Record<
+        string,
+        unknown
+      >
+    }
+    const last = keys[keys.length - 1]
+    if (!(last in node)) node[last] = { type: "server", message }
+  }
+  return errors
+}
+
+/**
  * Extracts `{ status, statusText }` from a thrown/returned route error, if it has one.
  *
  * Route modules in this codebase almost always use `throw data(message, { status, statusText })`
@@ -495,9 +523,15 @@ export async function handleActionError(error: unknown) {
     console.warn("Form validation failed:", error.issues)
     const userMessage =
       "Ongeldige invoergegevens. Controleer de ingevoerde gegevens en probeer het opnieuw."
-    return dataWithWarning({ warning: userMessage, validationErrors: error.issues }, userMessage, {
-      status: 400,
-    })
+    return dataWithWarning(
+      {
+        warning: userMessage,
+        validationErrors: error.issues,
+        errors: toFieldErrors(error.issues),
+      },
+      userMessage,
+      { status: 400 },
+    )
   }
 
   // Spam prevention: inviter exceeded hourly limit

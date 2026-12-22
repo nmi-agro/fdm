@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { getDuplicateCultivationResponse } from "./error"
+import { getDuplicateCultivationResponse, toFieldErrors } from "./error"
 
 /** An error as fdm-core throws it: a general message with the reason as its cause. */
 function coreError(reason: string) {
@@ -23,5 +23,21 @@ describe("getDuplicateCultivationResponse", () => {
       getDuplicateCultivationResponse(coreError("Terminate date must be after sowing date")),
     ).toBeUndefined()
     expect(getDuplicateCultivationResponse(null)).toBeUndefined()
+  })
+})
+
+describe("toFieldErrors", () => {
+  it("nests issues by path in the shape react-hook-form shows", () => {
+    expect(
+      toFieldErrors([
+        { path: "b_name_farm", message: "Te kort" },
+        { path: "b_name_farm", message: "Tweede melding" },
+        { path: "items.0.name", message: "Verplicht" },
+        { path: "", message: "Hele formulier" },
+      ]),
+    ).toEqual({
+      b_name_farm: { type: "server", message: "Te kort" },
+      items: { "0": { name: { type: "server", message: "Verplicht" } } },
+    })
   })
 })
