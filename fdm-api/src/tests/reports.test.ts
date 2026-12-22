@@ -160,6 +160,7 @@ describe("reports", () => {
     const res = await create(app, { b_report_type: "bbwp", b_report_year: 2026 })
     expect(res.status).toBe(422)
     expect(res.headers.get("content-type")).toContain("application/problem+json")
+    expect((await res.json()).type).toMatch(/\/problems\/unprocessable-entity$/)
     expect(services.establishReport).not.toHaveBeenCalled()
   })
 
