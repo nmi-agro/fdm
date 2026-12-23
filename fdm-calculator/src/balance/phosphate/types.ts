@@ -471,10 +471,16 @@ export type PhosphateBalanceField = {
     grazing: GrazingBalanceTermNumeric
   }
   /**
-   * Leaching per year (PLEASE) with the main cultivation of the timeframe. Part of `balance`, not of
-   * `removal`: balance = supply + removal + leaching × the years of the timeframe
+   * Leaching per year (PLEASE) with the main cultivation of the year of the timeframe (its middle),
+   * with its routes, concentrations and inputs
    */
   leaching: PhosphateLeaching
+  /**
+   * Leaching over the timeframe (kg P2O5 / ha, negative): the leaching of each calendar year of the
+   * timeframe times its part of the year, the amount that `balance` includes. Equal to
+   * `leaching.total` for one calendar year (× 366 / 365 in a leap year)
+   */
+  leaching_in_balance: number
   /** Average balance over the last years with data; the projection is based on it */
   long_term: PhosphateLongTermBalance
   frame: PhosphateFrame
@@ -505,8 +511,10 @@ export type PhosphateBalance = {
   balance: number
   supply: number
   removal: number
-  /** Leaching per year (PLEASE, kg P2O5 / ha / year, negative; included in `balance`) */
+  /** Leaching per year (PLEASE, kg P2O5 / ha / year, negative) */
   leaching: number
+  /** Leaching over the timeframe (kg P2O5 / ha, negative), the amount that `balance` includes */
+  leaching_in_balance: number
   /** Long-term average balance per year (area-weighted over the fields) */
   long_term_balance: number
   /** Area (ha) and number of fields per verdict (see `assessPhosphateStatus`), without buffer strips */

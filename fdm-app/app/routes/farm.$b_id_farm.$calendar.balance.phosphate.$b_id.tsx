@@ -291,7 +291,7 @@ function PhosphateBalance({
           <PhosphateBalanceCard
             year={calendar}
             balance={result.balance}
-            leaching={result.leaching.total}
+            leaching={result.leaching_in_balance}
             // Without registered data for earlier years the trend uses the balance of this year only
             longTerm={
               hasLongTermAverage(result)

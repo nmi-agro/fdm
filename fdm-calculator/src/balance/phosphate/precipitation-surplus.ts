@@ -91,22 +91,30 @@ export function calculatePrecipitationSurplus(years: PrecipitationSurplusYear[])
 
 /**
  * The year of a field for the precipitation surplus: its main cultivation (see
- * `getMainCultivation`) and whether a catch crop grew next to it in that year (pandex `m_green`).
+ * `getMainCultivation`) and whether a catch crop was sown after it in that year, for the autumn and
+ * winter (pandex `m_green`).
  *
  * @param fieldInput - The cultivations of the field in the year.
  * @param main - The main cultivation of the year (see `getMainCultivationOfField`).
+ * @param year - The calendar year.
  * @returns The year for `calculatePrecipitationSurplus`.
  * @alpha
  */
 export function toPrecipitationSurplusYear(
   fieldInput: Pick<PhosphateFieldInput, "cultivations">,
   main: PhosphateFieldInput["cultivations"][number],
+  year: number,
 ): PrecipitationSurplusYear {
+  const mainStart = main.b_lu_start ? new Date(main.b_lu_start).getTime() : Number.NEGATIVE_INFINITY
   return {
     b_lu_catalogue: main.b_lu_catalogue,
     b_lu_croprotation: main.b_lu_croprotation,
-    m_green: fieldInput.cultivations.some(
-      (c) => c.b_lu !== main.b_lu && c.b_lu_croprotation === "catchcrop",
-    ),
+    // A catch crop counts for the year in which it is sown, after the main cultivation: one sown in
+    // the autumn before belongs to the previous year, also when it grows into this one
+    m_green: fieldInput.cultivations.some((c) => {
+      if (c.b_lu === main.b_lu || c.b_lu_croprotation !== "catchcrop" || !c.b_lu_start) return false
+      const start = new Date(c.b_lu_start)
+      return start.getFullYear() === year && start.getTime() >= mainStart
+    }),
   }
 }

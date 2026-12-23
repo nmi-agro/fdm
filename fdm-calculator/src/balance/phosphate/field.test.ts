@@ -614,6 +614,46 @@ describe("calculatePhosphateBalanceField", () => {
     expect(result.long_term.leaching).toBe(0)
   })
 
+  it("should sum the leaching of each calendar year over a timeframe of several years", () => {
+    // Grass in 2024 and potatoes in 2025: each year has its own precipitation surplus
+    const fieldInput = {
+      ...input.fields[0],
+      cultivations: [
+        {
+          b_lu: "c0",
+          b_lu_catalogue: "nl_265",
+          b_lu_name: "Grasland, blijvend",
+          b_lu_croprotation: "grass" as const,
+          m_cropresidue: false,
+          b_lu_start: new Date("2024-01-01"),
+          b_lu_end: new Date("2024-12-31"),
+        },
+        ...input.fields[0].cultivations,
+      ],
+    }
+    const run = (start: string, end: string) =>
+      calculatePhosphateBalanceField({
+        fieldInput,
+        fertilizerDetails: input.fertilizerDetails,
+        cultivationDetails: input.cultivationDetails,
+        timeFrame: { start: new Date(start), end: new Date(end) },
+      })
+    const year2024 = run("2024-01-01", "2024-12-31")
+    const year2025 = run("2025-01-01", "2025-12-31")
+    const both = run("2024-01-01", "2025-12-31")
+    expect(year2024.leaching.total).not.toBeCloseTo(year2025.leaching.total, 1)
+    // 2024 is a leap year: its leaching counts 366 / 365 times
+    expect(year2024.leaching_in_balance).toBeCloseTo((year2024.leaching.total * 366) / 365, 2)
+    expect(both.leaching_in_balance).toBeCloseTo(
+      year2024.leaching_in_balance + year2025.leaching_in_balance,
+      1,
+    )
+    expect(both.balance).toBeCloseTo(
+      both.supply.total + both.removal.total + both.leaching_in_balance,
+      1,
+    )
+  })
+
   it("should lower the trend by the leaching, once, through the long-term balance", () => {
     const run = (groundwater: (typeof input.fields)[number]["groundwater"]) =>
       calculatePhosphateBalanceField({

@@ -43,7 +43,8 @@ function Figure({
  *
  * @param year - The selected calendar year (label of the saldo).
  * @param balance - Saldo of the year (kg P₂O₅ / ha).
- * @param leaching - Leaching of the year (kg P₂O₅ / ha, negative; part of the saldo).
+ * @param leaching - Leaching over the timeframe of the saldo (kg P₂O₅ / ha, negative), the amount the
+ *   saldo includes (`leaching_in_balance`); for one year its leaching per year.
  * @param longTerm - Optional long-term average balance (kg P₂O₅ / ha / year) and its years.
  * @param supply - Optional supply of the year (kg P₂O₅ / ha).
  * @param removal - Optional removal of the year (kg P₂O₅ / ha, negative).

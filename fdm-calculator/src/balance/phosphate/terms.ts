@@ -1,3 +1,4 @@
+import Decimal from "decimal.js"
 import type {
   PhosphateCultivationDetail,
   PhosphateFertilizerDetail,
@@ -80,7 +81,33 @@ function calculatePhosphateLeachingOfYear(
       "Uitspoeling niet berekend: zonder hoofdteelt is het neerslagoverschot onbekend.",
     ])
   }
-  return context(calculatePrecipitationSurplus([toPrecipitationSurplusYear(fieldInput, main)]))
+  return context(
+    calculatePrecipitationSurplus([toPrecipitationSurplusYear(fieldInput, main, year)]),
+  )
+}
+
+/**
+ * The leaching of a field over a timeframe (kg P2O5 / ha, negative): the PLEASE leaching of each
+ * calendar year that the timeframe covers (`calculatePhosphateLeachingOfYear`), times the part of
+ * that year in the timeframe, in years. For one calendar year this is its leaching per year times
+ * 365 or 366 / 365, as the deposition.
+ */
+function calculatePhosphateLeachingInTimeframe(
+  fieldInput: Pick<PhosphateFieldInput, "cultivations">,
+  timeFrame: { start: Date; end: Date },
+  context: PhosphateLeachingContext,
+  known: { year: number; leaching: ReturnType<typeof calculatePhosphateLeachingOfYear> },
+) {
+  let total = new Decimal(0)
+  for (let y = timeFrame.start.getFullYear(); y <= timeFrame.end.getFullYear(); y++) {
+    const start = new Date(Math.max(timeFrame.start.getTime(), new Date(y, 0, 1).getTime()))
+    const end = new Date(Math.min(timeFrame.end.getTime(), new Date(y, 11, 31).getTime()))
+    if (end < start) continue
+    const leaching =
+      y === known.year ? known.leaching : calculatePhosphateLeachingOfYear(fieldInput, y, context)
+    total = total.add(leaching.total.times(yearsInTimeframe({ start, end })))
+  }
+  return total
 }
 
 /**
@@ -89,8 +116,9 @@ function calculatePhosphateLeachingOfYear(
  *
  * balance = supply + removal + leaching (removal and leaching negative)
  *
- * The leaching is the PLEASE leaching per year of the main cultivation of the timeframe (see
- * `calculatePhosphateLeaching`), times the length of the timeframe in years, as the deposition.
+ * The leaching is the PLEASE leaching of each calendar year of the timeframe, with the main
+ * cultivation of that year (see `calculatePhosphateLeaching`), times the part of the year in the
+ * timeframe (see `calculatePhosphateLeachingInTimeframe`).
  * Unlike nitrate in the nitrogen balance it is part of the balance: it is estimated from the P
  * status of the soil and the water flux, not from the surplus, so it does not depend on the balance
  * itself. Supply and removal include grazing (see
@@ -103,8 +131,9 @@ function calculatePhosphateLeachingOfYear(
  * @param timeFrame - The timeframe.
  * @param leachingContext - The leaching of the field for a precipitation surplus.
  * @param warnings - Receives the missing data that make the balance incomplete.
- * @returns The supply, removal, leaching and balance of the timeframe. `leaching` is per year;
- *   `leachingInTimeframe` is its total over the timeframe, the part of `balance`.
+ * @returns The supply, removal, leaching and balance of the timeframe. `leaching` is the leaching
+ *   per year of the year of the timeframe (its middle), with its details; `leachingInTimeframe` is
+ *   the leaching over the whole timeframe, the part of `balance`.
  */
 export function calculatePhosphateFieldTerms(
   fieldInput: PhosphateFieldInput,
@@ -135,7 +164,12 @@ export function calculatePhosphateFieldTerms(
     grazingActivity,
   )
   const leaching = calculatePhosphateLeachingOfYear(fieldInput, year, leachingContext)
-  const leachingInTimeframe = leaching.total.times(yearsInTimeframe(timeFrame))
+  const leachingInTimeframe = calculatePhosphateLeachingInTimeframe(
+    fieldInput,
+    timeFrame,
+    leachingContext,
+    { year, leaching },
+  )
   const balance = supply.total.add(removal.total).add(leachingInTimeframe)
   return {
     isGrassland,

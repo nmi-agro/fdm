@@ -324,7 +324,7 @@ function OrganizationBalancePhosphateOverview(loaderData: LoaderData) {
       <PhosphateBalanceCard
         year={params.calendar ?? ""}
         balance={combinedResult.balance}
-        leaching={combinedResult.leaching}
+        leaching={combinedResult.leaching_in_balance}
       >
         <PhosphateBalanceChart type="farm" balance={combinedResult} />
       </PhosphateBalanceCard>

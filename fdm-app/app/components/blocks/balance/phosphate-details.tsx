@@ -104,6 +104,10 @@ export function PhosphateBalanceDetails({
   const { harvests, residues } = balanceData.removal
   const { mineralization, deposition } = balanceData.supply
   const { leaching } = balanceData
+  const leachingMessage =
+    leaching.inputs === null
+      ? (leaching.warnings[0] ?? "Uitspoeling niet berekend.")
+      : `${formatNumberNl(leaching.total_p, 2)} kg P per ha per jaar met ${formatNumberNl(leaching.water_discharge, 0)} mm waterafvoer, gemiddeld ${formatNumberNl(leaching.concentration_total_p, 2)} mg P per liter.`
   const typeTotals = (
     [
       ["mineral", "Kunstmest"],
@@ -199,10 +203,9 @@ export function PhosphateBalanceDetails({
           Uitspoeling per jaar: {formatNumberNl(leaching.total, 1)} {PHOSPHATE_UNIT}
         </AccordionTrigger>
         <AccordionContent>
-          <p className="text-muted-foreground ml-4 text-sm">
-            {leaching.inputs === null
-              ? (leaching.warnings[0] ?? "Uitspoeling niet berekend.")
-              : `${formatNumberNl(leaching.total_p, 2)} kg P per ha per jaar met ${formatNumberNl(leaching.water_discharge, 0)} mm waterafvoer, gemiddeld ${formatNumberNl(leaching.concentration_total_p, 2)} mg P per liter.`}
+          {/* Keyed by the message, so React replaces a translated node when the text changes */}
+          <p key={leachingMessage} className="text-muted-foreground ml-4 text-sm">
+            {leachingMessage}
           </p>
         </AccordionContent>
       </AccordionItem>

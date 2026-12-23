@@ -88,25 +88,44 @@ describe("toPrecipitationSurplusYear", () => {
   }
 
   it("takes the main cultivation without a catch crop", () => {
-    expect(toPrecipitationSurplusYear({ cultivations: [cultivation] }, cultivation)).toEqual({
+    expect(toPrecipitationSurplusYear({ cultivations: [cultivation] }, cultivation, 2025)).toEqual({
       b_lu_catalogue: "nl_259",
       b_lu_croprotation: "maize",
       m_green: false,
     })
   })
 
-  it("marks a catch crop next to the main cultivation as a green manure", () => {
-    const catchCrop = {
-      ...cultivation,
-      b_lu: "c2",
-      b_lu_catalogue: "nl_3504",
-      b_lu_croprotation: "catchcrop" as const,
-      b_lu_start: new Date("2025-10-01"),
-      b_lu_end: null,
-    }
-    const year = toPrecipitationSurplusYear({ cultivations: [cultivation, catchCrop] }, cultivation)
+  const catchCrop = {
+    ...cultivation,
+    b_lu: "c2",
+    b_lu_catalogue: "nl_3504",
+    b_lu_croprotation: "catchcrop" as const,
+    b_lu_start: new Date("2025-10-01"),
+    b_lu_end: null,
+  }
+
+  it("marks a catch crop sown after the main cultivation as a green manure", () => {
+    const year = toPrecipitationSurplusYear(
+      { cultivations: [cultivation, catchCrop] },
+      cultivation,
+      2025,
+    )
     expect(year.m_green).toBe(true)
     // Silage maize followed by a green manure (OBIC calc_psp)
     expect(calculatePrecipitationSurplus([year]).toNumber()).toBeCloseTo(336.577, 3)
+  })
+
+  it("leaves a catch crop of the autumn before to the previous year", () => {
+    const winter = {
+      ...catchCrop,
+      b_lu_start: new Date("2024-10-01"),
+      b_lu_end: new Date("2025-03-15"),
+    }
+    const year = toPrecipitationSurplusYear(
+      { cultivations: [winter, cultivation] },
+      cultivation,
+      2025,
+    )
+    expect(year.m_green).toBe(false)
   })
 })

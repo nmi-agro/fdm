@@ -411,7 +411,7 @@ function FarmBalancePhosphateOverview({
           <PhosphateBalanceCard
             year={calendar}
             balance={phosphateBalanceResult.balance}
-            leaching={phosphateBalanceResult.leaching}
+            leaching={phosphateBalanceResult.leaching_in_balance}
             supply={phosphateBalanceResult.supply}
             removal={phosphateBalanceResult.removal}
             longTerm={

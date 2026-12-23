@@ -109,6 +109,7 @@ export function calculatePhosphateBalanceField(
         emptyPhosphateLeaching(),
         PHOSPHATE_DECIMALS,
       ) as PhosphateLeaching,
+      leaching_in_balance: 0,
       long_term: {
         balance: 0,
         fertilizers: 0,
@@ -206,6 +207,7 @@ export function calculatePhosphateBalanceField(
         grazing: removal.grazing,
       },
       leaching: terms.leaching,
+      leaching_in_balance: terms.leachingInTimeframe,
       long_term,
       frame,
       saturation,
@@ -261,6 +263,7 @@ export function calculatePhosphateBalancesFieldToFarm(
       supply: weighted((f) => f.supply.total),
       removal: weighted((f) => f.removal.total),
       leaching: weighted((f) => f.leaching.total),
+      leaching_in_balance: weighted((f) => f.leaching_in_balance),
       long_term_balance: weighted((f) => f.long_term.balance),
       status_area,
       terms: {
