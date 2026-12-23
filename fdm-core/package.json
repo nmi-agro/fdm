@@ -1,6 +1,6 @@
 {
   "name": "@nmi-agro/fdm-core",
-  "version": "0.41.1",
+  "version": "0.42.0",
   "private": false,
   "description": "Interface for the Farm Data Model",
   "homepage": "https://svenvw.github.io/fdm/",
@@ -67,7 +67,7 @@
   },
   "devDependencies": {
     "@dotenvx/dotenvx": "catalog:",
-    "@nmi-agro/fdm-data": "workspace:^0.26.1",
+    "@nmi-agro/fdm-data": "workspace:^0.27.0",
     "@opentelemetry/context-async-hooks": "^3.2.0",
     "@opentelemetry/sdk-metrics": "^3.2.0",
     "@opentelemetry/sdk-trace": "^3.2.0",
