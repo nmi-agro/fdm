@@ -24,7 +24,7 @@ related:
   - background/gebruiksruimte
 ---
 
-De fosfaatbalans zet het fosfaat dat op een perceel binnenkomt af tegen wat er met de oogst weer afgaat, in kg P₂O₅ per hectare. Anders dan bij stikstof is een overschot niet altijd slecht en een tekort niet altijd goed. Fosfaat hoopt zich op in de bodem. Of je moet opbouwen, onderhouden of afbouwen, hangt daarom af van hoeveel fosfaat er al in de bodem zit. {{appName}} legt de balans daarom naast de fosfaattoestand van de bodem.
+De fosfaatbalans zet het fosfaat dat op een perceel binnenkomt af tegen wat er met de oogst en de uitspoeling weer afgaat, in kg P₂O₅ per hectare. Anders dan bij stikstof is een overschot niet altijd slecht en een tekort niet altijd goed. Fosfaat hoopt zich op in de bodem. Of je moet opbouwen, onderhouden of afbouwen, hangt daarom af van hoeveel fosfaat er al in de bodem zit. {{appName}} legt de balans daarom naast de fosfaattoestand van de bodem.
 
 De fosfaatbalans is experimenteel. De rekenregels en grenswaarden op deze pagina zijn een eerste versie en worden nog met onderzoekers verder uitgewerkt. Gebruik de uitkomsten als richting, niet als vaststaand advies.
 
@@ -36,7 +36,7 @@ balans = aanvoer − afvoer
 
 De bedrijfsbalans is het oppervlaktegewogen gemiddelde van de percelen. Bufferstroken en percelen waarvan de hoofdteelt natuur of een landschapselement is, tellen niet mee: daar zeggen een balans en een streefwaarde voor de bodem weinig.
 
-Naast de balans schat {{appName}} de uitspoeling van fosfaat. Die wordt niet van de balans afgetrokken, maar telt wel mee in de verwachting voor de bodem.
+De afvoer is de oogst, de afgevoerde gewasresten, de grasopname bij beweiding en de uitspoeling. Anders dan de nitraatuitspoeling bij stikstof telt de fosfaatuitspoeling mee in de balans: ze hangt af van de fosfaattoestand van de bodem en de waterafvoer, niet van het overschot.
 
 ## Welke gegevens tellen mee? {#invoer}
 
@@ -79,18 +79,14 @@ Het gras dat dieren tijdens het weiden eten, telt als afvoer: opgenomen gras (ke
 
 ### Uitspoeling {#uitspoeling}
 
-De uitspoeling is een eerste schatting en wordt nog verder ontwikkeld. Is de balans positief, dan spoelt een deel van het overschot uit:
+Uitspoeling is fosfaat dat opgelost met het grondwater naar sloot en greppel stroomt. {{appName}} schat het per perceel met het rekenmodel PLEASE (Schoumans en anderen, 2013):
 
-uitspoeling = overschot × fractie × grondwaterfactor
+uitspoeling = waterafvoer × fosfaatconcentratie in het bodemvocht
 
-| Fosfaatverzadiging ten opzichte van de milieugrens | Fractie |
-| -------------------------------------------------- | ------- |
-| Op of onder de milieugrens                         | 0,01    |
-| Tot twee keer de milieugrens                       | 0,03    |
-| Meer dan twee keer de milieugrens                  | 0,06    |
-| Onbekend                                           | 0,03    |
+- Waterafvoer: het neerslagoverschot van het hoofdgewas van het jaar (neerslag min verdamping, landelijke maandgemiddelden). De gemiddeld hoogste en laagste grondwaterstand (GHG en GLG) bepalen op welke diepte het water naar sloot en greppel stroomt: bij een hoge grondwaterstand gaat meer water door de bovenlaag. In de natste weken van het jaar stroomt het water door de bovenste 20 cm.
+- Fosfaatconcentratie: in de bovenste 20 cm volgt die uit de P-CaCl₂ en de fosfaatverzadiging van je bodemanalyse. Dieper neemt de concentratie af, tot een achtergrondwaarde van 0,05 mg P per liter op 1 m onder de GLG. Is er een bodemanalyse van 20 tot 50 cm, dan gebruikt {{appName}} die voor de afname.
 
-De grondwaterfactor is 2 bij een hoge grondwaterstand (gemiddeld hoogste grondwaterstand tot 25 cm onder maaiveld) en loopt af naar 0,67 bij een grondwaterstand van 100 cm of dieper. Bij een hoge grondwaterstand komt fosfaat sneller in sloten en drains terecht.
+De uitspoeling komt uit de voorraad in de bodem en treedt daarom ook op bij een tekort. Bij de posten zie je onder de afvoer met welk neerslagoverschot en welke gemiddelde concentratie de uitspoeling is berekend. Zonder P-CaCl₂, fosfaatverzadiging of grondwaterstand berekent {{appName}} geen uitspoeling; dat staat er dan bij.
 
 ## Gemiddelde balans over meer jaren {#gemiddelde-balans}
 
@@ -143,7 +139,7 @@ Zonder bruikbare fosfaatverzadiging is de streefzone P-AL 35 tot 45; boven 45 is
 
 Met de gemiddelde balans schat {{appName}} hoe P-AL en de fosfaatverzadiging veranderen als die balans elk jaar terugkomt. Dat is een illustratie, geen voorspelling.
 
-- Een deel van het fosfaat raakt elk jaar vastgelegd en is dan niet meer beschikbaar: 20 kg P₂O₅ per ha per jaar op minerale gronden, 0 op veen. Wat telt is de gemiddelde balans plus de uitspoeling min deze vastlegging.
+- Een deel van het fosfaat raakt elk jaar vastgelegd en is dan niet meer beschikbaar: 20 kg P₂O₅ per ha per jaar op minerale gronden, 0 op veen. Wat telt is de gemiddelde balans, met de uitspoeling erin, min deze vastlegging. Daardoor kan P-AL ook bij een kleine positieve balans nog dalen.
 - P-AL verandert met die balans gedeeld door een buffer: de hoeveelheid fosfaat die nodig is om P-AL met 1 te veranderen in de laag van 0 tot 25 cm. Die is 65 kg P₂O₅ per ha op zand en dalgrond, 50 op klei, moerige klei en löss en 45 op veen, met een bandbreedte. De buffer wordt omgerekend naar de bemonsteringsdiepte.
 - De fosfaatverzadiging verandert met dezelfde balans, omgerekend via de dichtheid van de grond, de bemonsteringsdiepte en de bindingscapaciteit.
 
@@ -169,7 +165,8 @@ Op de bedrijfspagina zie je hoeveel hectare elk oordeel heeft. In een organisati
 ## Beperkingen {#beperkingen}
 
 - De fosfaatbalans is experimenteel. De parameters voor mineralisatie, uitspoeling, buffer en vastlegging zijn eerste schattingen en worden nog verbeterd.
-- De uitspoeling wordt geschat uit het overschot. Bij fosfaat hangen verliezen eigenlijk af van de concentratie fosfaat in het bodemvocht en de waterstroom naar sloot en drains, en ze treden ook op bij een tekort. Dat wordt nog niet berekend, net als afspoeling en erosie.
+- De uitspoeling gebruikt voor elk jaar de huidige fosfaattoestand en grondwaterstand. De diepte van sloten en greppels is niet bekend; {{appName}} neemt daarvoor de GLG en de GHG. Drainage, kwel en het weer in jouw regio tellen niet mee. Op fosfaatverzadigde zandgronden met ondiep grondwater kunnen de werkelijke verliezen hoger zijn.
+- Afspoeling en erosie, fosfaat dat met water en grond over het oppervlak wegspoelt, worden niet berekend.
 - Beweiding telt mee met kengetallen van de KringloopWijzer per diercategorie (melkvee: landelijke kengetallen van het CBS): het fosfaat in de mest die tijdens het weiden op het land komt en in het gras dat de dieren eten. De werkelijke opname en uitscheiding op je bedrijf kunnen daarvan afwijken. Diercategorieën zonder kengetallen, zoals herten en witvleeskalveren, tellen niet mee.
 - Opbrengsten en fosfaatgehalten variëren. De balans van één perceel is daardoor al gauw 15 tot 25 kg P₂O₅ per ha onzeker.
 - De verwachting voor de bodem gaat ervan uit dat de gemiddelde balans elk jaar gelijk blijft.

@@ -20,15 +20,16 @@ Phosphorus behaves differently from nitrogen:
 The balance of a field is:
 
 ```text
-P Balance (kg P₂O₅ / ha) = P Supply + P Removal
+P Balance (kg P₂O₅ / ha) = P Supply + P Removal + P Leaching
 ```
 
 Where:
 
 - **P Supply:** phosphate from fertilizers, mineralisation of soil organic matter, atmospheric deposition and the excreta of grazing animals (positive).
-- **P Removal:** phosphate in the harvested products, in crop residues that are removed from the field and in the grass eaten by grazing animals. It is returned as a negative number, so the balance is the sum of both terms.
+- **P Removal:** phosphate in the harvested products, in crop residues that are removed from the field and in the grass eaten by grazing animals (negative).
+- **P Leaching:** dissolved phosphate that the precipitation surplus carries through the groundwater to ditches and trenches, estimated with the PLEASE model (Section 3.3; negative).
 
-Leaching is estimated separately from the surplus and is **not** subtracted from the balance (as for nitrate in the nitrogen balance). Surface runoff and erosion are not estimated (see [Limitations](#6-limitations)). All phosphate is counted at 100% (no working coefficients: these belong to fertilizer advice, not to a balance).
+Unlike nitrate in the nitrogen balance, the leaching is part of the balance: it follows from the P status of the soil and the water flux, not from the balance itself. Surface runoff and erosion are not estimated (see [Limitations](#6-limitations)). All phosphate is counted at 100% (no working coefficients: these belong to fertilizer advice, not to a balance).
 
 The calculations are performed for a user-defined **Time Frame**, normally one calendar year. For the effect on the soil, a **long-term average balance** is used: the average over this year and up to four earlier years that have data (Section 3.4.3), so that a crop rotation is taken into account.
 
@@ -143,18 +144,40 @@ with _H_ the recorded hours on pasture per day. Dairy cows eat grass as the Krin
 
 ### 3.3. Leaching (kg P₂O₅ / ha)
 
-Leaching of dissolved phosphate to groundwater and drains is estimated from the surplus. The structure follows nitrate leaching in the nitrogen balance: only a surplus leads to leaching, and the leaching is not part of the balance.
+Leaching is the dissolved phosphate that the precipitation surplus carries through the groundwater to ditches and trenches. It is estimated per field with the PLEASE model (Schoumans et al., 2013) and is a removal term of the balance, like the harvest. It follows from the P status of the soil and the water flux, not from the balance, so it also occurs when the balance is negative.
 
 ```text
-P leaching = − balance × fraction × groundwater factor     (only when balance > 0)
+P leaching (kg P / ha / year) = Σ over 5 cm slices of q (mm / year) × TP (mg P / L) ÷ 100
+P leaching (kg P₂O₅ / ha / year) = − P leaching (kg P / ha / year) × 2.2914
 ```
 
-- `fraction` depends on the phosphorus saturation degree (PSD) relative to the field threshold (Section 3.4.2): PSD ≤ threshold 0.01, up to twice the threshold 0.03, more than twice the threshold 0.06, unknown 0.03.
-- `groundwater factor` = 0.2 / C_env, with C_env the critical P concentration of the threshold (0.1 mg P / L at a mean highest groundwater level of 25 cm or less, rising to 0.3 mg P / L at 100 cm or more): 2 for shallow and 0.67 for deep groundwater.
+**Water flux (q).** The amount of water is the precipitation surplus (`d_psp`, mm / year) of the main cultivation of the year:
 
-_Draft:_ the fractions and the groundwater factor are not taken from literature: there is no published relation between the P surplus and P leaching in kg / ha. The fractions were set by hand so that the results stay within measured losses: about 0.1–0.5 kg P / ha / year on non-saturated soils and 0.8–2.1 kg P / ha / year measured via open trenches on P-saturated sandy soils with shallow groundwater (van Doorn et al., 2026). The direction of the factors (more leaching at a higher saturation and shallower groundwater) follows that study; the values themselves still have to be reviewed. See also [Limitations](#6-limitations).
+```text
+d_psp = Σ_month (P_month − ET_ref,month × f_month)
+```
 
-This is a first approximation, shown in the app as such. For phosphorus, losses are driven by the P concentration in the soil solution rather than by the surplus, and they also occur when the balance is negative. A planned replacement estimates the loss as the P concentration in the soil solution (from P-CaCl₂, or from the PSD via the Langmuir isotherm) times the water flux (precipitation surplus or drain discharge).
+with P and ET_ref the national monthly means 1990–2020 of precipitation and Makkink reference evapotranspiration, and f the Makkink crop factor of the main cultivation (at least 0.6 from October to March when a catch crop follows it). This is the method of the Open Bodem Index (`calc_psp`); regional weather is not taken into account. Without a main cultivation the surplus is unknown and the leaching of that year is 0, with a warning.
+
+The groundwater levels (`b_gwl_ghg`, `b_gwl_glg`, cm below surface, from the NMI estimate of the field) only set the depth at which the water flows:
+
+- The year is sampled at the groundwater levels of the duration line between 0.5 and 11.5 months (van der Sluijs, 1982, in the form of Schoumans et al., 2013, Eq. 13).
+- At each level h, the drainage rate is its height above the ditches plus its height above the trenches ÷ 0.35 (Eq. 11). Without recorded ditch and trench depths, GLG and GHG stand in for them (_assumption_).
+- The water of each level spreads evenly from h to the bottom of the profile, 1 m below GLG (Eq. 10). The rates are scaled so that the discharge sums to the precipitation surplus.
+- The wettest half month, 5 + 45 × e^(−0.015 × GHG) mm (Eq. 14, at most the surplus), flows through the topsoil (0–20 cm) (_assumption_: PLEASE gives the amount, not the depth).
+
+Tile drains and seepage are not used: all of the precipitation surplus discharges laterally. PLEASE needs the place of the drains among the ditches and trenches, which is not recorded; on test fields a drain depth changed the leaching by at most 2%.
+
+**Concentration (TP).** The soil is divided into the PLEASE layers 0–20 cm, 20–50 cm and from 50 cm to the bottom of the profile, in 5 cm slices; the water of a slice carries the P of that slice.
+
+- **0–20 cm:** the ortho-P in the soil solution is 0.26 × P-CaCl₂ (Koopmans et al., 2006). The Langmuir affinity K_L is the one that puts the topsoil PSD in equilibrium with that concentration (van Doorn et al., 2025).
+- **20–50 cm:** the sorbed P starts at that of the topsoil and declines exponentially, so that its mean equals the oxalate analysis of a 20–50 cm sample, or 0.28 × the topsoil without one (_draft_).
+- **Below 50 cm:** the sorbed P declines exponentially from its value at 50 cm to the background of 0.05 mg ortho-P / L at the bottom of the profile (Schoumans et al., 2013, Eq. 7). Where the concentration at 50 cm is already below the background, it stays at that value (_assumption_: a rise with depth would let the deep water leach more P than the layer above holds).
+- Total dissolved P = 1.1 × ortho-P + 0.1 × 0.37^ortho-P (mg P / L; Chardon et al., 2007).
+
+The leaching is not calculated, with a warning, without P-CaCl₂ or a PSD, or without the groundwater levels.
+
+**Timeframe.** The leaching of each calendar year uses the main cultivation of that year, times the part of the year in the timeframe (× 366 / 365 in a leap year). The soil and the groundwater levels are the same for every year.
 
 ### 3.4. Soil Phosphorus Status
 
@@ -199,10 +222,11 @@ The projection shows what happens to the soil if the long-term average balance i
 - **Only years with data:** an earlier year counts only when it has registered fertilizer applications or harvests, or a grazing that gives a supply (more than 0). A grazing without hours on pasture or of an animal category without defaults gives no supply and does not make the year count. A crop alone (e.g. from the BRP history) is not enough. Without any such year, the trend uses the balance of the selected year only, and a warning asks the user to add the fertilisation and harvests of the earlier years. The app then shows the balance of the year instead of an average.
 - **Removal, mineralisation, deposition and grazing** are averaged over these years; the grazings of each earlier year are collected with the input. In earlier years, a crop without a registered harvest gets the default yield and phosphate content of the cultivation catalogue: once for a crop that is harvested once, every year for grassland. For grassland this default is taken as the yield of the whole year, so the grass eaten by grazing animals in that year is not counted again; their excreta still count. When no default is known, or the crop has no catalogue details (e.g. from a catalogue that is no longer enabled; its harvests are then left out), the app names the crop and asks the user to add the harvest.
 - **Fertilizer supply** is averaged over the years with registered fertilizer applications (the selected year always counts), because missing applications in earlier years usually mean "not registered" rather than "not fertilized". The app asks the user to add the fertilizer applications of those years.
-- The leaching of the average balance and the average balance itself (`long_term`) are used for the projection. The earlier years use the same soil data and parameters as the selected year, but their own land use (grassland or arable land) for the mineralisation.
+- **Leaching** is calculated for each year with the precipitation surplus of the main cultivation of that year, and is part of the balance of that year, so the long-term balance includes its average.
+- The average balance (`long_term`) is used for the projection. The earlier years use the same soil data and parameters as the selected year, but their own land use (grassland or arable land) for the mineralisation.
 
 ```text
-effective balance (kg P₂O₅ / ha / year) = long-term balance + long-term leaching − fixation
+effective balance (kg P₂O₅ / ha / year) = long-term balance − fixation
 ```
 
 `fixation` is 20 kg P₂O₅ / ha / year on mineral soils and 0 on peat (_draft_).
@@ -238,7 +262,7 @@ When the PSD is above the threshold while P-AL is not high (≤ 45), the environ
 
 `years` (with a range from the P-AL buffer) gives the time to reach the zone, or to leave it when inside. `indicative` is set when the PSD is not usable or less reliable for the soil type, the threshold is the general 25%, or the soil data are NMI estimates only.
 
-**Needed balance.** When the verdict is not `good`, `balance_needed` gives the long-term average balance that reaches the zone edge in 10 years (outside the zone), or keeps the status in the zone for 20 years (inside the zone), as a maximum or minimum. It inverts the projection with the same buffer, PSC, bulk density, depth, fixation and the current leaching. `balance_needed.fertilizers` is the average fertilizer supply per year that gives this balance at the current removal, mineralisation and deposition. The app compares it with the phosphate application standard (fosfaatgebruiksnorm) of the field and warns when the standard is lower; the standard applies at farm level. The needed balance is a guide for the direction and size of a change, not a fertilisation advice.
+**Needed balance.** When the verdict is not `good`, `balance_needed` gives the long-term average balance that reaches the zone edge in 10 years (outside the zone), or keeps the status in the zone for 20 years (inside the zone), as a maximum or minimum. It inverts the projection with the same buffer, PSC, bulk density, depth, fixation. Like the long-term balance, it includes the leaching. `balance_needed.fertilizers` is the average fertilizer supply per year that gives this balance at the current removal, mineralisation and deposition. The app compares it with the phosphate application standard (fosfaatgebruiksnorm) of the field and warns when the standard is lower; the standard applies at farm level. The needed balance is a guide for the direction and size of a change, not a fertilisation advice.
 
 **Advice text.** The app builds one diagnosis and one action sentence from the aim, verdict and needed balance. It does not advise lowering the fertilisation when no phosphate fertilizer is applied (`has_fertilizer_input` is false); then only more removal (e.g. removing crop residues, crops with a high phosphate offtake) speeds up the reduction.
 
@@ -254,7 +278,7 @@ When the PSD is above the threshold while P-AL is not high (≤ 45), the environ
 
 The farm output (`PhosphateBalance`) provides:
 
-- `balance`, `supply`, `removal`, `leaching` and `long_term_balance` (kg P₂O₅ / ha, area-weighted), and `terms` with the supply per fertilizer type, mineralisation, deposition and grazing, and the removal by harvests, residues and grazing.
+- `balance`, `supply`, `removal`, `leaching` and `long_term_balance` (kg P₂O₅ / ha, area-weighted), and `terms` with the supply per fertilizer type, mineralisation, deposition and grazing, and the removal by harvests, residues and grazing. `leaching` is the leaching over the time frame, the part of `balance`.
 - `status_area`: the area (ha) and number of fields per verdict of `assessPhosphateStatus`, without buffer strips.
 - `fields`: per field the ID, area, buffer strip flag and either the `balance` (`PhosphateBalanceField`), an `exclusion` (buffer strip, nature or landscape element; no balance) or an `errorMessage`.
 - `hasErrors`, `fieldErrorMessages`, and `errorMessage` when no balance could be calculated at all (e.g. `No fields in input`).
@@ -263,8 +287,9 @@ The field output (`PhosphateBalanceField`) contains:
 
 - `balance`, `supply` (total, fertilizers per type with their applications, mineralisation with its track and notes, deposition, grazing) and `removal` (total, harvests, residues, grazing). The grazing terms have a breakdown per grazing (`grazings`, with `id` and `value`).
 - `grazing`, only for a field with grazing: the skipped grazings, grass-check warnings and the defaults used.
-- `leaching` (total, saturation class, fraction, groundwater factor and factor).
-- `long_term` (average balance, fertilizer supply and leaching per year, and the years included).
+- `leaching`: the PLEASE leaching per year of the year of the time frame (its middle): `total` (kg P₂O₅ / ha), `total_p` and `ortho_p` (kg P / ha), the `routes` per layer (0–20 cm, 20–50 cm, deeper), the flux-weighted concentrations (mg P / L), `water_discharge` (mm), the `inputs` with their sources (measured, NMI estimate or default), and `warnings`. `inputs` is `null` when the leaching could not be calculated.
+- `leaching_in_balance`: the leaching over the time frame (kg P₂O₅ / ha), the amount that `balance` includes.
+- `long_term` (average balance, fertilizer supply and leaching per year, all part of the balance, and the years included).
 - `saturation` (source, PSC, PSD, P-ox, P-AL, soil-type note and warnings) and `projection` (effective balance, fixation, depth, bulk density, P-AL track and PSD track with threshold and year class).
 - `warnings`: missing data that make the removal incomplete.
 
@@ -273,8 +298,8 @@ Values are not rounded by the calculator.
 ## 6. Limitations
 
 - **Surface runoff and erosion are not included.** Only leaching of dissolved phosphate is estimated. Phosphate that is carried over the surface with water and soil particles (particulate P) is not. In the Netherlands this is usually a small loss because most agricultural land is flat, but it can matter locally: on the sloping loess soils of South Limburg, and on fields where overland flow reaches open ditches and trenches (on sandy soils, part of the trench losses in van Doorn et al. (2026) were particulate, assumed 10% of total P on grassland and 50% on arable land). In regions with more relief or higher erosion, runoff and erosion can be a major P loss and need their own estimate (for example with a soil-erosion model and the P content of the eroded soil).
-- **Leaching depends on the surplus only.** P-saturated soils keep losing phosphate when the balance is negative, because losses are driven by the phosphate intensity of the soil (P-CaCl₂, PSD) and the connection to surface water (shallow groundwater, open trenches), not by the yearly surplus (van Doorn et al., 2026). These losses are not estimated. Open ditches and trenches, soil organic matter (which increases dissolved P) and land use are not taken into account.
-- **Draft parameters.** The leaching fractions, the groundwater factor, the peat mineralisation factors, the P-AL buffers and the fixation of 20 kg P₂O₅ / ha / year are provisional and have to be reviewed.
+- **Leaching from a static soil profile.** The leaching uses the current P status and groundwater levels for every year; the P status does not change with the leaching over time. The depths of ditches and trenches are not recorded, so GLG and GHG stand in for them, and tile drains, seepage and regional weather are not used. The background concentration of 0.05 mg P / L applies to every soil type. The dissolved organic P in the topsoil solution of grassland is probably underestimated (Chardon et al., 2007). Losses measured via open trenches on P-saturated sandy soils (0.8–2.1 kg P / ha / year, van Doorn et al., 2026) can be higher than this estimate.
+- **Draft parameters.** The 20–50 cm ratio of 0.28, the peat mineralisation factors, the P-AL buffers and the fixation of 20 kg P₂O₅ / ha / year are provisional and have to be reviewed.
 - **Estimated soil data.** Where no soil analysis is available, the NMI estimates of P-ox, Fe-ox and Al-ox are used. Their uncertainty is not shown, and the PSD may be less reliable on peat, dalgrond, moerige klei and calcareous soils.
 - **Grazing with fixed values.** Excretion and grass intake per hour on pasture are the fixed values of the KringloopWijzer per animal category, and national averages for dairy cows and their young stock, not the values of the farm. The P content of the grass is the default of fresh grass of the KringloopWijzer, also when a grass silage analysis of the farm is known.
 - **Not modelled:** the release of iron-bound phosphate when peat is rewetted (only flagged).
@@ -288,5 +313,8 @@ Values are not rounded by the calculator.
 - van Doorn, M., et al. (2025). Using the phosphorus saturation degree as a guide for sustainable phosphorus management. _Journal of Environmental Management_ 384, 125617. https://doi.org/10.1016/j.jenvman.2025.125617
 - van Doorn, M., et al. (2026). Phosphorus leaching and runoff risks from non-calcareous sandy soils with a low sorption capacity and high hydrological connectivity. _Journal of Environmental Quality_ 55, e70180. https://doi.org/10.1002/jeq2.70180
 - van der Salm, C., van Middelkoop, J.C. & Ehlert, P.A.I. (2017). Changes in soil phosphorus pools of grasslands following 17 yrs of balanced application of manure and fertilizer. _Soil Use and Management_ 33(1), 2–12. https://doi.org/10.1111/sum.12333
+- Schoumans, O.F., van der Salm, C. & Groenendijk, P. (2013). PLEASE: a simple model to determine P losses by leaching. _Soil Use and Management_ 29(S1), 138–146. https://doi.org/10.1111/sum.12008
+- Koopmans, G.F., Chardon, W.J., Dekker, P.H.M., Römkens, P.F.A.M. & Schoumans, O.F. (2006). Comparing different extraction methods for estimating phosphorus solubility in various soil types. _Soil Science_ 171(2), 103–116. https://doi.org/10.1097/01.ss.0000187361.00600.d6
+- Chardon, W.J., Mol, G., van der Salm, C. & Sival, F.P. (2007). _De sorptie van orthofosfaat in veengronden en kalkrijke zandgronden en het belang van organisch gebonden fosfaat._ Alterra-rapport 1480, Wageningen.
 - Schoumans, O.F. & Chardon, W.J. (2015). Phosphate saturation degree and accumulation of phosphate in various soil types in The Netherlands. _Geoderma_ 237–238, 325–335. https://doi.org/10.1016/j.geoderma.2014.08.015
 - Handboek Bodem en Bemesting: [bodemgericht fosfaatadvies op basis van P-AL](https://www.handboekbodemenbemesting.nl/bemestingsadviezen/fosfaat/bodemgericht-advies-op-basis-van-p-al/).
