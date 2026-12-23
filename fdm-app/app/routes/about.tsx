@@ -7,6 +7,7 @@ import { SidebarSupport } from "~/components/blocks/sidebar/support"
 import { SidebarTitle } from "~/components/blocks/sidebar/title"
 import { SidebarUser } from "~/components/blocks/sidebar/user"
 import { Sidebar, SidebarContent, SidebarInset, SidebarProvider } from "~/components/ui/sidebar"
+import { useSessionBoundary } from "~/hooks/use-session-boundary"
 import { checkSession, getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
@@ -69,6 +70,8 @@ export default function App() {
       })
     }
   }, [loaderData.user])
+
+  useSessionBoundary(loaderData.user.id)
 
   return (
     <SidebarProvider>

@@ -1,7 +1,7 @@
 ---
 name: fdm-app-conventions
 description: Use when writing or changing code in the fdm-app package — adding or editing routes, loaders and actions, server/client module boundaries, session handling and permission checks in the UI, error handling with handleLoaderError and handleActionError, forms and toasts, Zustand stores, component placement under app/components, or integrations with external services. Covers React Router v8 framework mode, flat file-based routing, the .server.ts/.client.ts split, help links to the user manual, and the conventions that keep this large, lightly tested package consistent. Not for visual or UX design decisions (see the impeccable skill and DESIGN.md), the fdm-core data model (see fdm-schema), or REST endpoint design (see fdm-api).
-version: 1.7.0
+version: 1.8.0
 user-invocable: true
 argument-hint: "[explain|add-route|add-component|add-store|review] [target]"
 license: MIT
@@ -148,6 +148,8 @@ Users translate the Dutch UI with the browser (Chrome, Edge). The translator rep
 Server state belongs in loaders; it is not copied into a store. Zustand stores in `app/store/` are for genuine client state that must outlive a component or cross the tree — selected field, calendar selection, filters, form drafts.
 
 Stores that must survive a reload wrap `persist` with a storage helper from `~/store/storage`: `ssrSafeSessionJSONStorage` for per-session state or `ssrSafeJSONStorage` for state that should outlive the tab. Using `sessionStorage` or `localStorage` directly breaks server rendering.
+
+Signing out, or a change of user in any tab, clears `sessionStorage` and reloads the tab (`~/hooks/use-session-boundary`: `useSessionBoundary` in the shell of every signed-in layout, `useAnnounceSignedOut` on the sign-in page), so a store kept in memory or in `sessionStorage` needs no reset of its own per user. A new signed-in layout calls `useSessionBoundary` too. `localStorage` is kept: never put one user's data there. Sign-out must stay a full document request (the hidden `reloadDocument` form in `SidebarUser`).
 
 ## Client-side state and the React Compiler
 

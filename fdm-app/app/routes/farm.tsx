@@ -22,6 +22,7 @@ import { SidebarTitle } from "~/components/blocks/sidebar/title"
 import { SidebarUser } from "~/components/blocks/sidebar/user"
 import { ClientErrorPage, RouteErrorFallback } from "~/components/custom/error"
 import { Sidebar, SidebarContent, SidebarInset, SidebarProvider } from "~/components/ui/sidebar"
+import { useSessionBoundary } from "~/hooks/use-session-boundary"
 import { checkSession, getSession } from "~/lib/auth.server"
 import { getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
@@ -219,6 +220,8 @@ function FarmShell({
   fieldWritePermission: boolean
   children: React.ReactNode
 }) {
+  useSessionBoundary(loaderData.user.id)
+
   return (
     <SidebarProvider>
       <Sidebar>

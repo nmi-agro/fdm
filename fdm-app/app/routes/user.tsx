@@ -9,6 +9,7 @@ import { SidebarTitle } from "~/components/blocks/sidebar/title"
 import { SidebarUser } from "~/components/blocks/sidebar/user"
 import { RouteErrorFallback } from "~/components/custom/error"
 import { Sidebar, SidebarContent, SidebarInset, SidebarProvider } from "~/components/ui/sidebar"
+import { useSessionBoundary } from "~/hooks/use-session-boundary"
 import { checkSession, getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
@@ -64,6 +65,8 @@ function UserShell({
   loaderData: UserLoaderData
   children: React.ReactNode
 }) {
+  useSessionBoundary(loaderData.user.id)
+
   return (
     <SidebarProvider>
       <Sidebar>
