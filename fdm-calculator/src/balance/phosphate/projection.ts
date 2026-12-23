@@ -9,7 +9,9 @@ import type {
 import { getPhosphateSoilTypeParameters } from "./alpha-max"
 import { sortSoilAnalyses, topsoilAnalyses } from "./saturation"
 
-/** kg P2O5 per kg P */
+/**
+ * kg P2O5 per kg P: the molar mass of P2O5 (141.94 g / mol) over that of its 2 P (2 × 30.97 g / mol).
+ */
 export const P_TO_P2O5 = 2.2914
 /** Depth (m) the P-AL buffer values refer to: the arable layer. */
 const BUFFER_REFERENCE_DEPTH = 0.25

@@ -87,12 +87,30 @@ const sourceOf = (a_source: string | null | undefined): PhosphateLeachingSource 
  *   levels are missing.
  * @alpha
  */
-export function buildPhosphateLeachingInput(args: {
+export function buildPhosphateLeachingInput(
+  args: LeachingSoilArgs & { d_psp: Decimal },
+): PhosphateLeachingInputResult {
+  const soil = buildLeachingSoil(args)
+  return {
+    input: soil.input ? { ...soil.input, d_psp: args.d_psp.toNumber() } : null,
+    warnings: soil.warnings,
+  }
+}
+
+type LeachingSoilArgs = {
   saturation: PhosphateSaturation
   soilAnalyses: Soil[]
   groundwater: PhosphateFieldInput["groundwater"]
-  d_psp: Decimal
-}): PhosphateLeachingInputResult {
+}
+
+/** The PLEASE inputs that do not depend on the precipitation surplus: the soil and the groundwater. */
+type LeachingSoil = Omit<PhosphateLeachingInput, "d_psp">
+
+/** `buildPhosphateLeachingInput` without the precipitation surplus. */
+function buildLeachingSoil(args: LeachingSoilArgs): {
+  input: LeachingSoil | null
+  warnings: string[]
+} {
   const sorted = sortSoilAnalyses(args.soilAnalyses)
   // P-CaCl2 of the topsoil, as the threshold takes it; layer 2 comes from the deeper samples
   const pcc = latestSoilValue(topsoilAnalyses(sorted), "a_p_cc")
@@ -153,7 +171,6 @@ export function buildPhosphateLeachingInput(args: {
       b_soiltype_agr: args.saturation.b_soiltype_agr,
       b_gwl_ghg: gw.b_gwl_ghg,
       b_gwl_glg: gw.b_gwl_glg,
-      d_psp: args.d_psp.toNumber(),
       sources: {
         a_p_cc: sourceOf(pcc.analysis.a_source),
         saturation: saturationEstimated ? "nmi-estimate" : "measured",
@@ -210,7 +227,7 @@ function fitDecline(top: Decimal, mean: Decimal, d: Decimal, upper: Decimal): De
  * The sorption maximum is β_max · (Fe-ox + Al-ox), with Fe-ox + Al-ox of the topsoil from its PSC
  * (PSC = α_max · (Fe-ox + Al-ox)), and below 20 cm that of the 20–50 cm analysis when recorded.
  */
-function buildSorbedProfile(input: PhosphateLeachingInput, z_bottom: number) {
+function buildSorbedProfile(input: LeachingSoil, z_bottom: number) {
   const { alpha_max, beta_max } = getPhosphateSoilTypeParameters(input.b_soiltype_agr)
   const alpha = new Decimal(alpha_max)
   const beta = new Decimal(beta_max)
@@ -294,7 +311,7 @@ type PreparedProfile = ReturnType<typeof prepareProfile>
  * PLEASE steps 3–5 for every 5 cm slice, without the precipitation surplus. Exported for the tests
  * of the profile; not part of the package API.
  */
-export function prepareProfile(input: PhosphateLeachingInput) {
+export function prepareProfile(input: LeachingSoil) {
   const shape = calculateDischargeShape({
     b_gwl_ghg: new Decimal(input.b_gwl_ghg),
     b_gwl_glg: new Decimal(input.b_gwl_glg),
@@ -389,9 +406,9 @@ export function calculatePhosphateLeaching(
  * @alpha
  */
 export function preparePhosphateLeaching(
-  args: Omit<Parameters<typeof buildPhosphateLeachingInput>[0], "d_psp">,
+  args: LeachingSoilArgs,
 ): (d_psp: Decimal) => PhosphateLeachingDecimal {
-  const built = buildPhosphateLeachingInput({ ...args, d_psp: new Decimal(0) })
+  const built = buildLeachingSoil(args)
   const { input } = built
   if (!input) return () => emptyPhosphateLeaching(built.warnings)
   const prepared = prepareProfile(input)

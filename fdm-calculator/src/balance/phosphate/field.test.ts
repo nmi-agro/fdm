@@ -656,12 +656,12 @@ describe("calculatePhosphateBalanceField", () => {
   })
 
   it("should not give a year without a main crop the crop of another year", () => {
-    // Only the potatoes of 2025: 2024 has no main crop, so no surplus and no leaching
+    // Only the potatoes of 2025: 2026 has no main crop, so no surplus and no leaching
     const result = calculatePhosphateBalanceField({
       fieldInput: input.fields[0],
       fertilizerDetails: input.fertilizerDetails,
       cultivationDetails: input.cultivationDetails,
-      timeFrame: { start: new Date("2024-01-01"), end: new Date("2025-12-31") },
+      timeFrame: { start: new Date("2025-01-01"), end: new Date("2026-12-31") },
     })
     const year2025 = calculatePhosphateBalanceField({
       fieldInput: input.fields[0],
@@ -670,6 +670,10 @@ describe("calculatePhosphateBalanceField", () => {
       timeFrame: { start: new Date("2025-01-01"), end: new Date("2025-12-31") },
     })
     expect(result.leaching_in_balance).toBeCloseTo(year2025.leaching_in_balance, 2)
+    // The year without leaching stays visible next to the leaching of the timeframe
+    expect(result.leaching.warnings).toContain(
+      "2026: Uitspoeling niet berekend: zonder hoofdteelt is het neerslagoverschot onbekend.",
+    )
   })
 
   it("should lower the trend by the leaching, once, through the long-term balance", () => {

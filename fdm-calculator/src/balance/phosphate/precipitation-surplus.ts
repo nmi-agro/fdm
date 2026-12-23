@@ -5,7 +5,7 @@ import { brpToMakkink, makkinkByCropRotation, makkinkFactors } from "./data/makk
 import { nationalMonthlyWeather } from "./data/weather"
 
 /**
- * One year of the rotation for the precipitation surplus: its main cultivation and whether a green
+ * A year of a field for the precipitation surplus: its main cultivation and whether a green
  * manure (catch crop) followed it in autumn and winter (pandex `m_green`).
  */
 export type PrecipitationSurplusYear = {
@@ -39,15 +39,24 @@ function getMakkinkCategory(year: PrecipitationSurplusYear): MakkinkCategory {
 }
 
 /**
- * Precipitation surplus of one year of the rotation, in mm / year.
+ * Precipitation surplus of a field in a year (pandex `d_psp`), in mm / year: the water that leaves
+ * the root zone by percolation or runoff.
  *
  * d_psp = Σ_month (P_month − ET_ref,month · f_month)
  *
- * with P the precipitation and ET_ref the Makkink reference evapotranspiration (national monthly
- * means 1990–2020, mm / month) and f the Makkink crop factor of the main cultivation (-). In the
- * months of a green manure (October–March) f is at least 0.6.
+ * - P, ET_ref: national monthly means 1990–2020 of precipitation and Makkink reference
+ *   evapotranspiration (mm / month), one series for the Netherlands.
+ * - f: Makkink crop factor (-) of the main cultivation of the year, by its BRP crop code, or else by
+ *   its crop rotation group. In months with a green manure (October–March) f is at least 0.6.
+ *
+ * A port of `calc_psp` of the Open Bodem Index Calculator (OBIC 4.4.2, NMI), with its data and its
+ * default green-manure months, for one year. Regional weather is not taken into account.
+ *
+ * @param year - The year, with its main cultivation (see `toPrecipitationSurplusYear`).
+ * @returns The precipitation surplus in mm / year.
+ * @alpha
  */
-function calculatePrecipitationSurplusOfYear(year: PrecipitationSurplusYear): Decimal {
+export function calculatePrecipitationSurplus(year: PrecipitationSurplusYear): Decimal {
   const factors = makkinkFactors[getMakkinkCategory(year)]
   let d_psp = new Decimal(0)
   for (let month = 1; month <= 12; month++) {
@@ -61,32 +70,6 @@ function calculatePrecipitationSurplusOfYear(year: PrecipitationSurplusYear): De
     d_psp = d_psp.add(precipitation.sub(evapotranspiration.times(f)))
   }
   return d_psp
-}
-
-/**
- * Precipitation surplus of a field (pandex `d_psp`), in mm / year: the water that leaves the root
- * zone by percolation or runoff, averaged over the years of the rotation.
- *
- * d_psp = (1 / n) · Σ_year Σ_month (P_month − ET_ref,month · f_month)
- *
- * - P, ET_ref: national monthly means 1990–2020 of precipitation and Makkink reference
- *   evapotranspiration (mm / month), one series for the Netherlands.
- * - f: Makkink crop factor (-) of the main cultivation of the year, by its BRP crop code, or else by
- *   its crop rotation group. In months with a green manure (October–March) f is at least 0.6.
- *
- * A port of `calc_psp` of the Open Bodem Index Calculator (OBIC 4.4.2, NMI), with its data and its
- * default green-manure months; OBIC returns the surplus per year, and this function also takes
- * the mean over the years. Regional weather is not taken into account.
- *
- * @param years - The years of the rotation, each with its main cultivation.
- * @returns The mean precipitation surplus in mm / year; 0 for an empty rotation.
- * @alpha
- */
-export function calculatePrecipitationSurplus(years: PrecipitationSurplusYear[]): Decimal {
-  if (years.length === 0) return new Decimal(0)
-  return years
-    .reduce((sum, year) => sum.add(calculatePrecipitationSurplusOfYear(year)), new Decimal(0))
-    .dividedBy(years.length)
 }
 
 /**

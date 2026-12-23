@@ -17,10 +17,7 @@ describe("calculatePrecipitationSurplus", () => {
     ["seed potatoes", "nl_2014", "potato", 430.452],
     ["winter wheat", "nl_233", "cereal", 417.695],
   ] as const)("%s (%s) gives the surplus of OBIC calc_psp", (_, code, rotation, expected) => {
-    expect(calculatePrecipitationSurplus([year(code, rotation)]).toNumber()).toBeCloseTo(
-      expected,
-      3,
-    )
+    expect(calculatePrecipitationSurplus(year(code, rotation)).toNumber()).toBeCloseTo(expected, 3)
   })
 
   it.each([
@@ -29,7 +26,7 @@ describe("calculatePrecipitationSurplus", () => {
   ] as const)(
     "%s followed by a green manure gives the surplus of OBIC calc_psp",
     (_, code, rotation, expected) => {
-      expect(calculatePrecipitationSurplus([year(code, rotation, true)]).toNumber()).toBeCloseTo(
+      expect(calculatePrecipitationSurplus(year(code, rotation, true)).toNumber()).toBeCloseTo(
         expected,
         3,
       )
@@ -38,26 +35,14 @@ describe("calculatePrecipitationSurplus", () => {
 
   it("does not lower a crop factor above 0.6 in green-manure months", () => {
     // Grass has factors of 0.8 or more from October to March, so a green manure changes nothing
-    expect(calculatePrecipitationSurplus([year("nl_265", "grass", true)]).toNumber()).toBeCloseTo(
+    expect(calculatePrecipitationSurplus(year("nl_265", "grass", true)).toNumber()).toBeCloseTo(
       209.475,
       3,
     )
   })
 
-  it("averages the surplus over the years of the rotation", () => {
-    const rotation = [
-      year("nl_265", "grass"),
-      year("nl_265", "grass"),
-      year("nl_265", "grass"),
-      year("nl_259", "maize"),
-      year("nl_259", "maize"),
-    ]
-    // (3 × 209.475 + 2 × 375.464) / 5
-    expect(calculatePrecipitationSurplus(rotation).toNumber()).toBeCloseTo(275.8706, 4)
-  })
-
   it("falls back to the crop rotation group for a code without a Makkink category", () => {
-    expect(calculatePrecipitationSurplus([year("unknown", "maize")]).toNumber()).toBeCloseTo(
+    expect(calculatePrecipitationSurplus(year("unknown", "maize")).toNumber()).toBeCloseTo(
       375.464,
       3,
     )
@@ -65,14 +50,7 @@ describe("calculatePrecipitationSurplus", () => {
 
   it("falls back to the category for other crops without a crop rotation group", () => {
     // `overig`, as OBIC calc_psp gives for nl_172 (tuinbouwzaden)
-    expect(calculatePrecipitationSurplus([year("unknown", null)]).toNumber()).toBeCloseTo(
-      279.155,
-      3,
-    )
-  })
-
-  it("returns 0 for an empty rotation", () => {
-    expect(calculatePrecipitationSurplus([]).toNumber()).toBe(0)
+    expect(calculatePrecipitationSurplus(year("unknown", null)).toNumber()).toBeCloseTo(279.155, 3)
   })
 })
 
@@ -112,7 +90,7 @@ describe("toPrecipitationSurplusYear", () => {
     )
     expect(year.m_green).toBe(true)
     // Silage maize followed by a green manure (OBIC calc_psp)
-    expect(calculatePrecipitationSurplus([year]).toNumber()).toBeCloseTo(336.577, 3)
+    expect(calculatePrecipitationSurplus(year).toNumber()).toBeCloseTo(336.577, 3)
   })
 
   it("leaves a catch crop of the autumn before to the previous year", () => {

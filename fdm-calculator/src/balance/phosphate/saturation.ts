@@ -4,6 +4,8 @@ import type {
   PhosphateSoilAnalysis,
 } from "./types"
 import { getPhosphateSoilTypeParameters, ghgPerGroundwaterClass } from "./alpha-max"
+// The topsoil is PLEASE layer 1, so the P status and the leaching describe the same layer
+import { LAYER_1 } from "./hydrology"
 
 /** Threshold used when the field-specific threshold cannot be calculated (%). */
 const PSD_THRESHOLD_DEFAULT = 25
@@ -11,18 +13,12 @@ const PSD_THRESHOLD_DEFAULT = 25
 type SoilInput = Partial<PhosphateSoilAnalysis>
 
 /**
- * Upper depth (cm below surface) from which a sample no longer describes the topsoil: the bottom
- * of the tilled layer, PLEASE layer 1 (Schoumans et al. 2013).
- */
-export const TOPSOIL_BOTTOM = 20
-
-/**
  * The analyses of the topsoil: samples that start above 20 cm, or without a recorded depth (such
  * as the NMI estimate). A deeper sample, such as 20–50 cm, describes the subsoil and is not used
  * for the topsoil P status, its threshold or its projection.
  */
 export function topsoilAnalyses(soilAnalyses: SoilInput[]): SoilInput[] {
-  return soilAnalyses.filter((a) => a.a_depth_upper == null || a.a_depth_upper < TOPSOIL_BOTTOM)
+  return soilAnalyses.filter((a) => a.a_depth_upper == null || a.a_depth_upper < LAYER_1)
 }
 
 /** Sorts soil analyses with the most recent first. */

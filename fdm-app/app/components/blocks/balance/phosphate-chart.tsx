@@ -17,7 +17,7 @@ import {
   toBalanceRows,
 } from "./balance-chart-parts"
 import { formatGrazingPeriod } from "./grazing-period"
-import { formatNumberNl, PHOSPHATE_UNIT } from "./phosphate-format"
+import { formatPhosphateAmount, PHOSPHATE_UNIT } from "./phosphate-format"
 
 /** Colors and labels of the terms, the same as in the nitrogen balance chart. */
 const TERMS = {
@@ -273,7 +273,7 @@ export function PhosphateBalanceChart(props: PhosphateBalanceChartProps): JSX.El
                     : `${isSupply ? "Aanvoer" : "Afvoer"}: ${TERMS[segment.term].label.toLowerCase()}`
                 }
                 details={segment.detail}
-                value={formatNumberNl(segment.value, segment.value < 10 ? 1 : 0)}
+                value={formatPhosphateAmount(segment.value)}
                 unit={PHOSPHATE_UNIT}
               />
             )

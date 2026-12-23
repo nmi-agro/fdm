@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { Card, CardContent, CardDescription, CardHeader } from "~/components/ui/card"
-import { formatNumberNl, PHOSPHATE_UNIT } from "./phosphate-format"
+import { formatPhosphateAmount, PHOSPHATE_UNIT } from "./phosphate-format"
 import { PhosphateCardHeading } from "./phosphate-soil"
 
 /** A labelled figure in the header of the balance card. */
@@ -23,8 +23,7 @@ function Figure({
           emphasis ? "text-2xl font-bold tabular-nums" : "text-lg font-semibold tabular-nums"
         }
       >
-        {/* Small values with one decimal, like the chart and the terms */}
-        {formatNumberNl(value, Math.abs(value) < 10 ? 1 : 0)}{" "}
+        {formatPhosphateAmount(value)}{" "}
         <span className="text-muted-foreground text-sm font-normal">
           {PHOSPHATE_UNIT}
           {perYear ? " per jaar" : ""}

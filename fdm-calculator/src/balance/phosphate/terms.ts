@@ -93,16 +93,15 @@ function calculatePhosphateLeachingOfYear(
       "Uitspoeling niet berekend: zonder hoofdteelt is het neerslagoverschot onbekend.",
     ])
   }
-  return context(
-    calculatePrecipitationSurplus([toPrecipitationSurplusYear(fieldInput, main, year)]),
-  )
+  return context(calculatePrecipitationSurplus(toPrecipitationSurplusYear(fieldInput, main, year)))
 }
 
 /**
  * The leaching of a field over a timeframe (kg P2O5 / ha, negative): the PLEASE leaching of each
  * calendar year that the timeframe covers (`calculatePhosphateLeachingOfYear`), times the part of
  * that year in the timeframe, in years. For one calendar year this is its leaching per year times
- * 365 or 366 / 365, as the deposition.
+ * 365 or 366 / 365, as the deposition. Returns the warnings of the other years, with their year, so a
+ * year whose leaching is not calculated stays visible next to the leaching of the timeframe.
  */
 function calculatePhosphateLeachingInTimeframe(
   fieldInput: Pick<PhosphateFieldInput, "cultivations">,
@@ -111,6 +110,7 @@ function calculatePhosphateLeachingInTimeframe(
   known: { year: number; leaching: ReturnType<typeof calculatePhosphateLeachingOfYear> },
 ) {
   let total = new Decimal(0)
+  const warnings: string[] = []
   for (let y = timeFrame.start.getFullYear(); y <= timeFrame.end.getFullYear(); y++) {
     const start = new Date(Math.max(timeFrame.start.getTime(), new Date(y, 0, 1).getTime()))
     // Until the end of 31 December, so a timeframe that ends later that day keeps its last day
@@ -121,8 +121,9 @@ function calculatePhosphateLeachingInTimeframe(
     const leaching =
       y === known.year ? known.leaching : calculatePhosphateLeachingOfYear(fieldInput, y, context)
     total = total.add(leaching.total.times(yearsInTimeframe({ start, end })))
+    if (y !== known.year) warnings.push(...leaching.warnings.map((w) => `${y}: ${w}`))
   }
-  return total
+  return { total, warnings }
 }
 
 /**
@@ -178,13 +179,21 @@ export function calculatePhosphateFieldTerms(
     warnings,
     grazingActivity,
   )
-  const leaching = calculatePhosphateLeachingOfYear(fieldInput, year, leachingContext)
-  const leachingInTimeframe = calculatePhosphateLeachingInTimeframe(
+  const leachingOfYear = calculatePhosphateLeachingOfYear(fieldInput, year, leachingContext)
+  const inTimeframe = calculatePhosphateLeachingInTimeframe(
     fieldInput,
     timeFrame,
     leachingContext,
-    { year, leaching },
+    {
+      year,
+      leaching: leachingOfYear,
+    },
   )
+  const leaching = {
+    ...leachingOfYear,
+    warnings: [...new Set([...leachingOfYear.warnings, ...inTimeframe.warnings])],
+  }
+  const leachingInTimeframe = inTimeframe.total
   const balance = supply.total.add(removal.total).add(leachingInTimeframe)
   return {
     isGrassland,

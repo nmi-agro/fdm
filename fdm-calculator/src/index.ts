@@ -79,6 +79,7 @@ export type {
 } from "./balance/phosphate/leaching"
 export { calculatePrecipitationSurplus } from "./balance/phosphate/precipitation-surplus"
 export type { PrecipitationSurplusYear } from "./balance/phosphate/precipitation-surplus"
+export { P_TO_P2O5 } from "./balance/phosphate/projection"
 export { calculateLangmuirAffinity } from "./balance/phosphate/saturation"
 export {
   assessPhosphateStatus,

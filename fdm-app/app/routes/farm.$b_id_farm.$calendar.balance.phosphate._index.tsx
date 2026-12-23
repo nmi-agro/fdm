@@ -247,6 +247,12 @@ function FarmBalancePhosphateOverview({
   const incompleteCount = rows.filter(
     (row) => (row.fieldResult.balance?.warnings ?? []).length > 0,
   ).length
+  // Fields whose leaching could not be calculated count as 0 in the farm average
+  const noLeachingCount = rows.filter(
+    (row) =>
+      row.fieldResult.balance !== undefined && row.fieldResult.balance.leaching.inputs === null,
+  ).length
+  const noLeachingMessage = `Bij ${noLeachingCount} ${noLeachingCount === 1 ? "perceel" : "percelen"} is de uitspoeling niet berekend; in het gemiddelde telt die als 0. Open het perceel voor de reden.`
   const failedCount = rows.filter((row) => row.fieldResult.errorMessage !== undefined).length
 
   const sortHeader = (
@@ -433,6 +439,13 @@ function FarmBalancePhosphateOverview({
                 Bij {incompleteCount}{" "}
                 {incompleteCount === 1 ? "perceel ontbreken" : "percelen ontbreken"} gegevens voor
                 de afvoer (oogst of fosfaatgehalte). Open het perceel voor details.
+              </p>
+            ) : null}
+            {noLeachingCount > 0 ? (
+              <p className="text-muted-foreground flex items-center gap-1.5 pt-2 pl-4 text-sm">
+                <TriangleAlert className="h-4 w-4 shrink-0 text-amber-700" aria-hidden />
+                {/* Keyed by the message, so React replaces a translated node when the text changes */}
+                <span key={noLeachingMessage}>{noLeachingMessage}</span>
               </p>
             ) : null}
           </PhosphateBalanceCard>

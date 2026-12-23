@@ -26,6 +26,17 @@ export function formatNumberNl(value: number | null | undefined, decimals = 0): 
 }
 
 /**
+ * Formats a phosphate amount (kg P₂O₅ / ha) as the balance card, the chart and the terms show it:
+ * one decimal below 10, so small terms such as deposition and leaching stay visible, else none.
+ *
+ * @param value - The amount (kg P₂O₅ / ha).
+ * @returns The formatted amount.
+ */
+export function formatPhosphateAmount(value: number): string {
+  return formatNumberNl(value, Math.abs(value) < 10 ? 1 : 0)
+}
+
+/**
  * Formats a field area in Dutch notation, e.g. "9,49 ha".
  *
  * @param area - Area (ha).

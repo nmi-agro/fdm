@@ -39,6 +39,7 @@ export {
   PHOSPHATE_STATUS_RULES,
   PHOSPHATE_VERDICT_ORDER,
 } from "./balance/phosphate/status"
+export { P_TO_P2O5 } from "./balance/phosphate/projection"
 export type { SoilStatus } from "./shared/soil-source"
 export { getSoilStatus, NMI_ESTIMATE_SOURCE } from "./shared/soil-source"
 export type {

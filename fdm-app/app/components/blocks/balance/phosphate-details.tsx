@@ -1,4 +1,5 @@
 import type { PhosphateBalanceField, PhosphateFieldInput } from "@nmi-agro/fdm-calculator"
+import { P_TO_P2O5 } from "@nmi-agro/fdm-calculator/browser"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale/nl"
 import { NavLink, useParams } from "react-router"
@@ -10,7 +11,7 @@ import {
 } from "~/components/ui/accordion"
 import { useCalendarStore } from "~/store/calendar"
 import { GrazingTermDetails } from "./grazing-term-details"
-import { formatNumberNl, PHOSPHATE_UNIT } from "./phosphate-format"
+import { formatNumberNl, formatPhosphateAmount, PHOSPHATE_UNIT } from "./phosphate-format"
 
 type Item = { id: string; value: number }
 
@@ -39,8 +40,6 @@ export function PhosphateBalanceDetails({
     `/farm/${b_id_farm}/${calendar}/field/${b_id}/cultivation/${b_lu}`
   const grazingHref = `/farm/${b_id_farm}/${calendar}/field/${b_id}/grazing`
   const grazings = fieldInput.grazing?.grazings ?? []
-  // Small values with one decimal, like the chart
-  const formatSmall = (value: number) => formatNumberNl(value, Math.abs(value) < 10 ? 1 : 0)
 
   const renderApplications = (items: Item[]) => (
     <ul className="ml-6 list-outside list-disc space-y-1">
@@ -107,9 +106,8 @@ export function PhosphateBalanceDetails({
   const { leaching } = balanceData
   // The leaching is a removal term of the balance, like the harvest
   const removalTotal = balanceData.removal.total + balanceData.leaching_in_balance
-  // Mean concentration in the discharged water as P2O5: kg P2O5 / ha × 100 ÷ mm = mg P2O5 / L
-  const concentration =
-    leaching.water_discharge > 0 ? (Math.abs(leaching.total) * 100) / leaching.water_discharge : 0
+  // Mean concentration in the discharged water, as P2O5 like the other figures (mg P2O5 / L)
+  const concentration = leaching.concentration_total_p * P_TO_P2O5
   const leachingMessage =
     leaching.inputs === null
       ? (leaching.warnings[0] ?? "Uitspoeling niet berekend.")
@@ -132,7 +130,7 @@ export function PhosphateBalanceDetails({
     <Accordion multiple className="w-full">
       <AccordionItem value="supply">
         <AccordionTrigger>
-          Aanvoer (Totaal): {formatSmall(balanceData.supply.total)} {PHOSPHATE_UNIT}
+          Aanvoer (Totaal): {formatPhosphateAmount(balanceData.supply.total)} {PHOSPHATE_UNIT}
         </AccordionTrigger>
         <AccordionContent>
           <Accordion multiple className="ml-4">
@@ -153,7 +151,7 @@ export function PhosphateBalanceDetails({
             <p className={rowClass}>
               Mineralisatie
               {mineralization.track === "peat" ? " (veen)" : " (organische stof)"}:{" "}
-              {formatSmall(mineralization.total)} {PHOSPHATE_UNIT}
+              {formatPhosphateAmount(mineralization.total)} {PHOSPHATE_UNIT}
             </p>
             <p className={rowClass}>
               Depositie: {formatNumberNl(deposition.total, 1)} {PHOSPHATE_UNIT}
@@ -165,14 +163,14 @@ export function PhosphateBalanceDetails({
               unit={PHOSPHATE_UNIT}
               grazings={grazings}
               href={grazingHref}
-              formatValue={formatSmall}
+              formatValue={formatPhosphateAmount}
             />
           </Accordion>
         </AccordionContent>
       </AccordionItem>
       <AccordionItem value="removal">
         <AccordionTrigger>
-          Afvoer (Totaal): {formatSmall(removalTotal)} {PHOSPHATE_UNIT}
+          Afvoer (Totaal): {formatPhosphateAmount(removalTotal)} {PHOSPHATE_UNIT}
         </AccordionTrigger>
         <AccordionContent>
           <Accordion multiple className="ml-4">
@@ -203,11 +201,12 @@ export function PhosphateBalanceDetails({
               unit={PHOSPHATE_UNIT}
               grazings={grazings}
               href={grazingHref}
-              formatValue={formatSmall}
+              formatValue={formatPhosphateAmount}
             />
             <AccordionItem value="removal.leaching">
               <AccordionTrigger>
-                Uitspoeling: {formatSmall(balanceData.leaching_in_balance)} {PHOSPHATE_UNIT}
+                Uitspoeling: {formatPhosphateAmount(balanceData.leaching_in_balance)}{" "}
+                {PHOSPHATE_UNIT}
               </AccordionTrigger>
               <AccordionContent>
                 {/* Keyed by the message, so React replaces a translated node when the text changes */}
