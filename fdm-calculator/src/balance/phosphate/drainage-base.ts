@@ -5,14 +5,14 @@ import Decimal from "decimal.js"
 type Timeframe = { start: Date; end: Date }
 
 /**
- * The fast drainage system of a field for the phosphate leaching (PLEASE, Schoumans et al. 2013):
- * the drains or trenches that discharge the shallow groundwater, next to the ditches at GLG.
+ * The drains of a field for the phosphate leaching (PLEASE, Schoumans et al. 2013): the deep
+ * drainage base, in place of the ditches at GLG. Trenches at GHG drain the wet periods.
  */
 export type DrainageBase = {
   /**
-   * Level of the fast drainage system (cm below surface): the drain depth, or for controlled
-   * drainage the time-weighted outlet level. `null` when no level is known: PLEASE then assumes
-   * trenches at GHG.
+   * Level of the drains (cm below surface): the drain depth, or for controlled drainage the
+   * time-weighted outlet level. `null` when no level is known: PLEASE then takes the ditches at
+   * GLG as the deep drainage base.
    */
   b_drain_depth: Decimal | null
   /** Type of the drainage used, or `null` when no drainage is recorded in the timeframe. */
@@ -20,7 +20,7 @@ export type DrainageBase = {
 }
 
 /**
- * Level of the fast drainage system of a field in a timeframe, for the phosphate leaching.
+ * Level of the drains of a field in a timeframe, for the phosphate leaching.
  *
  * - Of the drainages present in the timeframe, the one installed most recently counts.
  * - `none`, or no drainage recorded: no level.

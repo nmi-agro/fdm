@@ -353,7 +353,7 @@ export type PhosphateSupplyDeposition = { total: number }
  * Phosphate leaching (kg P2O5 / ha for the timeframe, negative; runoff and erosion not included): estimated from the
  * surplus and not part of the balance.
  */
-export type PhosphateLeaching = {
+export type PhosphateSurplusLeaching = {
   total: number
   /** Saturation class: PSD relative to the field threshold */
   risk: "low" | "medium" | "high" | "unknown"
@@ -363,6 +363,97 @@ export type PhosphateLeaching = {
   groundwater_factor: number
   /** fraction × groundwater_factor */
   factor: number
+}
+
+/**
+ * Source of an input of the phosphate leaching: a soil analysis (`measured`), the NMI BodemSchat
+ * estimate (`nmi-estimate`), a default value (`default`) or the recorded drainage (`drainage`).
+ */
+export type PhosphateLeachingSource = "measured" | "nmi-estimate" | "default" | "drainage"
+
+/**
+ * Inputs of the PLEASE profile of a field (Schoumans et al. 2013), returned with the result so
+ * the profile can be calculated again (see `calculatePhosphateLeachingProfile`).
+ */
+export type PhosphateLeachingInput = {
+  /** P-CaCl2 of the topsoil (mg P / kg), from the soil analysis the threshold also uses */
+  a_p_cc: number
+  /** Phosphate saturation degree of the topsoil (%), as `calculatePhosphateSaturation` returns it */
+  psd: number
+  /** Phosphate sorption capacity of the topsoil (mmol / kg), as `calculatePhosphateSaturation` returns it */
+  psc: number
+  /** Oxalate analysis (mmol / kg) of a sample from 20 to 50 cm, or `null` to use the default ratio */
+  layer_2: { a_p_ox: number; a_fe_ox: number; a_al_ox: number } | null
+  b_soiltype_agr: SoilAnalysis["b_soiltype_agr"] | null
+  /** Mean highest groundwater level (cm below surface) */
+  b_gwl_ghg: number
+  /** Mean lowest groundwater level (cm below surface) */
+  b_gwl_glg: number
+  /** Level of the drains (cm below surface), the deep drainage base, or `null` for ditches at GLG */
+  b_drain_depth: number | null
+  /** Precipitation surplus (mm / year) */
+  d_psp: number
+  /** Where each input comes from */
+  sources: Record<
+    "a_p_cc" | "saturation" | "layer_2" | "groundwater" | "drainage",
+    PhosphateLeachingSource
+  >
+}
+
+/**
+ * The calculated values of the phosphate leaching, with `N` as the number type (`Decimal` inside
+ * the calculation, `number` in the result).
+ */
+export type PhosphateLeachingValues<N> = {
+  /** Leaching as P2O5 (kg P2O5 / ha / year, negative) */
+  total: N
+  /** Total dissolved P that leaches (kg P / ha / year) */
+  total_p: N
+  /** The ortho-P part of `total_p` (kg P / ha / year) */
+  ortho_p: N
+  /**
+   * Total dissolved P per soil layer the water leaves (kg P / ha / year): 0–20 cm (the sampled
+   * topsoil), 20–50 cm and deeper than 50 cm
+   */
+  routes: { layer_1: N; layer_2: N; deeper: N }
+  /** Total dissolved P in the discharged water, weighted by the water flux (mg P / L) */
+  concentration_total_p: N
+  /** Ortho-P in the discharged water, weighted by the water flux (mg P / L) */
+  concentration_ortho_p: N
+  /** Langmuir affinity of the topsoil on the soil-solution basis (m³ / mol) */
+  k_l: N
+  /** Ortho-P in the soil solution of the topsoil: 0.26 × P-CaCl2 (mg P / L) */
+  concentration_ortho_p_topsoil: N
+  /** Lateral water discharge to ditches, trenches and drains (mm / year) */
+  water_discharge: N
+}
+
+/**
+ * Phosphate leaching of a field with PLEASE (Schoumans et al. 2013): dissolved P carried by the
+ * lateral water discharge to ditches, trenches and drains in a year. Surface runoff and erosion are
+ * not included.
+ */
+export type PhosphateLeaching = PhosphateLeachingValues<number> & {
+  /** The inputs of the profile, or `null` when the leaching could not be calculated */
+  inputs: PhosphateLeachingInput | null
+  /** Whether the result is only indicative (estimated soil data, or a soil type outside the method) */
+  indicative: boolean
+  /** Missing data and limits of the result (Dutch, for display) */
+  warnings: string[]
+}
+
+/** One 5 cm slice of the PLEASE profile of a field. */
+export type PhosphateLeachingProfileRow = {
+  /** Middle of the slice (cm below surface) */
+  depth: number
+  /** Ortho-P in the soil solution (mg P / L) */
+  concentration_ortho_p: number
+  /** Total dissolved P in the soil solution (mg P / L) */
+  concentration_total_p: number
+  /** Lateral water discharge from the slice (mm / year) */
+  water_flux: number
+  /** Total dissolved P that leaves the slice (kg P / ha / year) */
+  load: number
 }
 
 /** Phosphate balance of one field (kg P2O5 / ha for the timeframe). */
@@ -393,7 +484,7 @@ export type PhosphateBalanceField = {
     grazing: GrazingBalanceTermNumeric
   }
   /** Leaching from the surplus; not included in `balance` */
-  leaching: PhosphateLeaching
+  leaching: PhosphateSurplusLeaching
   /** Average balance over the last years with data; the projection is based on it */
   long_term: PhosphateLongTermBalance
   frame: PhosphateFrame

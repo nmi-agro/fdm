@@ -135,7 +135,7 @@ function criticalConcentration(ghg: number): number {
 export const P_CACL2_EXTRACT_RATIO = 0.1
 
 /** Molar mass of P (g / mol): mg P / L → mol / m³. */
-const MOLAR_MASS_P = 31
+export const MOLAR_MASS_P = 31
 
 /**
  * Langmuir affinity of the soil for ortho-P, in m³ / mol, from the PSD and the ortho-P concentration

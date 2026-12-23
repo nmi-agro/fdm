@@ -8,8 +8,8 @@ import type {
   PhosphateSaturation,
   PhosphateSaturationThreshold,
 } from "./types"
-import { calculatePhosphateLeaching } from "./leaching"
 import { yearsInTimeframe } from "./supply/deposition"
+import { calculatePhosphateSurplusLeaching } from "./surplus-leaching"
 import { calculatePhosphateFieldTerms, getMainCultivationOfField, yearOfTimeFrame } from "./terms"
 
 /** Number of earlier years in the long-term average balance (so up to 5 years with this year). */
@@ -304,7 +304,7 @@ export function calculatePhosphateLongTermBalance(
   return {
     balance: longTermBalance.toNumber(),
     fertilizers: longTermFertilizers.toNumber(),
-    leaching: calculatePhosphateLeaching(longTermBalance, saturation, threshold).total,
+    leaching: calculatePhosphateSurplusLeaching(longTermBalance, saturation, threshold).total,
     years: years.map((y) => y.year).sort((a, b) => a - b),
     fertilizer_years: fertilizedYears.map((y) => y.year).sort((a, b) => a - b),
     estimated_removal_years: estimatedRemovalYears.sort((a, b) => a - b),

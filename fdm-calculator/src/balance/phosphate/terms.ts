@@ -9,9 +9,9 @@ import { getMainCultivation } from "../../mineralization/prepare"
 import { isCultivationGrasland } from "../../shared/grassland"
 import { findHoofdteelt } from "../../shared/hoofdteelt"
 import { calculateGrazingActivityOfField, toGrazingBalanceInfo } from "../shared/grazing/balance"
-import { calculatePhosphateLeaching } from "./leaching"
 import { calculatePhosphateRemoval } from "./removal"
 import { calculatePhosphateSupply } from "./supply"
+import { calculatePhosphateSurplusLeaching } from "./surplus-leaching"
 
 /** Calendar year of a timeframe (taken at its middle, so time zones do not shift it). */
 export function yearOfTimeFrame(timeFrame: { start: Date; end: Date }): number {
@@ -101,7 +101,7 @@ export function calculatePhosphateFieldTerms(
     grazingActivity,
   )
   const balance = supply.total.add(removal.total)
-  const leaching = calculatePhosphateLeaching(balance, saturation, threshold)
+  const leaching = calculatePhosphateSurplusLeaching(balance, saturation, threshold)
   return {
     isGrassland,
     supply,
