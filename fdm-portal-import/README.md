@@ -78,6 +78,30 @@ It also returns `conflicts`: the fields and years with mowings or grazings but n
 
 After the user has reviewed the steps, `runImportSteps(fdm, principal_id, steps)` runs the `valid` and `corrected` steps in one database transaction: either the whole import is committed or nothing is. It returns the ids of the new farms (`b_id_farms`, in the order of their `addFarm` steps) and the outcome of each step. It checks the catalogue steps again, with the same error, before running anything. The catalogues are enabled on every farm of the import, and each farm gets every fertilizer of its enabled fertilizer catalogues, as a farm created in fdm-app does. A fertilizer application whose fertilizer the farm doesn't have is skipped.
 
+#### 6. Advisors Inviting Their Farmers
+
+An advisor can't import the farms they advised in the legacy portal: importing stays with the farm owner. They can invite each farmer to import their farm instead. `lookupAdvisedFarmersOfUser(fdm, principal_id)` lists the farmers whom the user advised, each with a name, a farm name, a status (`not_invited`, `invited` or `imported`, by this user), `can_invite` and a `lookup_reference`. For an imported farm, `b_id_farm` is the new FDM farm; the user may have no access to it, so check that before you show it. The list contains no legacy identifier and no email address.
+
+The service limits the invitations: at most one per farm per 7 days and 3 per farm in total, counted over all advisors, and at most 100 per advisor per 24 hours. `can_invite` says whether an invitation is allowed now; when it isn't, `invite_limit` names the limit (`farm_week`, `farm_total` or `advisor_day`) and `next_invite_at` says from when, except for `farm_total`, which only the helpdesk can lift. `lookup_reference` is `null` when the farm is already imported or no email address is known for it.
+
+```typescript
+try {
+  const farmers = await lookupAdvisedFarmersOfUser(fdm, principal_id)
+
+  for (const farmer of farmers) {
+    if (!farmer.can_invite || farmer.lookup_reference === null) continue
+
+    const request = await requestFarmerInvitationOfUser(fdm, principal_id, farmer.lookup_reference)
+
+    // Send the invitation to request.email, on the server only
+  }
+} catch (err) {
+  return new Response(err.message, { status: err.status })
+}
+```
+
+`requestFarmerInvitationOfUser` records the invitation at the service before it is sent, and returns the address to send it to. Send it only to that address, and keep the address on the server. A lookup reference is valid for one hour and only for the user who did the lookup; an expired one throws `lookup_reference_expired`, a farm that was imported in the meantime throws `farmer_already_imported`, and an invitation over a limit throws `advisor_request_limited` (`AdvisorRequestLimitedError`, with `limit` and `retry_at`). When the invitation can't be sent, pass the returned `request_id` to `releaseFarmerInvitationOfUser(fdm, principal_id, request_id)` within an hour, so it doesn't count toward the limits; a request that can't be released throws `advisor_request_not_releasable`.
+
 ### TypeDoc Generation
 
 To generate API documentation using TypeDoc, ensure your `tsconfig.json` and `typedoc.json` (if applicable) are configured correctly. The package introduction will be included from the JSDoc comment in `src/index.ts`.

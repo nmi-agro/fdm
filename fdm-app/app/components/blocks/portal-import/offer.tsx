@@ -49,7 +49,7 @@ export function PortalImportWelcome({ farm, calendar }: PortalImportOfferProps) 
           Importeer uit NMI Portal
         </NavLink>
         <NavLink to="/farm/create" className={buttonVariants({ variant: "ghost", size: "lg" })}>
-          Toch zelf een bedrijf aanmaken
+          Toch zelf een nieuw bedrijf aanmaken
         </NavLink>
       </div>
     </section>

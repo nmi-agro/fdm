@@ -17,7 +17,7 @@ function useHasHydrated() {
 }
 
 /** ID of the signed-in user, from the loader of the farm shell. */
-function useShellPrincipalId(): string | undefined {
+export function useShellPrincipalId(): string | undefined {
   const shell = useRouteLoaderData<typeof farmShellLoader>("routes/farm")
   return shell && "user" in shell ? shell.user.id : undefined
 }

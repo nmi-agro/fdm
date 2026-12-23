@@ -3,7 +3,8 @@
  * from a dialog in the overview, which submits to the field's cultivation route.
  */
 import { addCultivation, addFarm, addField, enableCultivationCatalogue } from "@nmi-agro/fdm-core"
-import { beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { serverConfig } from "~/lib/config.server"
 import { fdm } from "~/lib/fdm.server"
 import { action } from "~/routes/farm.$b_id_farm.$calendar.field.$b_id.cultivation"
 import { loader } from "~/routes/farm.create.$b_id_farm.$calendar.import-overview"
@@ -61,6 +62,28 @@ beforeAll(async () => {
 
 // The session is reset after every test
 beforeEach(() => signInAs(owner.user))
+
+// The step only exists when the import is configured
+const { portal_import } = serverConfig.integrations
+beforeEach(() => {
+  serverConfig.integrations.portal_import = { base_url: "http://localhost:8080" }
+})
+afterAll(() => {
+  serverConfig.integrations.portal_import = portal_import
+})
+
+it("is not found when the import is not configured", async () => {
+  serverConfig.integrations.portal_import = undefined
+  const params = { b_id_farm, calendar: "2024" }
+  const { status } = await runRoute(() =>
+    loader(
+      loaderArgs(`/farm/create/${b_id_farm}/2024/import-overview`, params) as Parameters<
+        typeof loader
+      >[0],
+    ),
+  )
+  expect(status).toBe(404)
+})
 
 describe("missing main cultivation", () => {
   it("gives the crops of the year with default dates and the room on the field", async () => {

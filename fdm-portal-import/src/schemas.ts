@@ -622,7 +622,7 @@ function exportStep<const N extends string, A extends z.ZodType>(functionName: N
       .string()
       .array()
       .describe(
-        "Codes of the problems in the legacy data that made this step `corrected` or `invalid`. Farm: `default_name_overridden`. Field: `invalid_geometry`. Link to a field: `unknown_field`, `invalid_field`. Cultivation: `unknown_cultivation`, `missing_start_date`, `invalid_start_date`, `invalid_end_date`, `cultivation_not_valid_in_year`, `harvests_dropped`, `cultivation_ended_by_harvest` (the end date of a cultivation that is harvested once is set to the date of its harvest step), `missing_grass` (a grass cultivation generated for the mowings of a field and year without one). Harvest: `missing_harvest_date`, `invalid_harvest_date`, `not_harvestable`, `invalid_cultivation`, `no_matching_cultivation` (set by the FDM validation: the field has no BRP crop that this harvest belongs to). Fertilizer application: `unknown_fertilizer`, `missing_application_method`, `unknown_application_method`, `application_method_not_allowed`, `invalid_amount`, `amount_too_high` (capped at 100000 kg/ha), `missing_date`, `invalid_date`. Measure: `unknown_measure`, `missing_start_date`. Soil analysis: `missing_soil_parameter`, `missing_date`. Herd: `unknown_cattle_type`, `unknown_farm`, `invalid_farm`. Animals joining or leaving a herd: `unknown_herd`, `invalid_herd`. Grazing: `unknown_cattle_type`, `missing_grazing_count`, `invalid_grazing_count`, `missing_start_date`, `invalid_start_date`, `missing_end_date`, `invalid_end_date`, `field_of_other_farm` (the field and the herd belong to different farms), `no_grassland` (set by the FDM validation: the field has no grassland on every day of the grazing). New codes can be added; show an unknown code as is.",
+        "Codes of the problems in the legacy data that made this step `corrected` or `invalid`. Farm: `default_name_overridden`. Field: `invalid_geometry`. Link to a field: `unknown_field`, `invalid_field`. Cultivation: `unknown_cultivation`, `missing_start_date`, `invalid_start_date`, `invalid_end_date`, `cultivation_not_valid_in_year`, `harvests_dropped`, `cultivation_ended_by_harvest` (the end date of a cultivation that is harvested once is set to the date of its harvest step), `missing_grass` (a grass cultivation generated for the mowings of a field and year without one). Harvest: `missing_harvest_date`, `invalid_harvest_date`, `not_harvestable`, `invalid_cultivation`, `no_matching_cultivation` (set by the FDM validation: the field has no BRP crop that this harvest belongs to). Fertilizer application: `unknown_fertilizer`, `missing_application_method`, `unknown_application_method`, `application_method_not_allowed`, `invalid_amount`, `amount_too_high` (capped at 100000 kg/ha), `missing_date`, `invalid_date`. Measure: `unknown_measure` (also for a measure whose availability in the catalogue ended before 1980), `missing_start_date`, `invalid_end_date`, `conflicting_measure`, `measure_not_valid_in_time_period` (the measure is not available in the catalogue on any day of its period), `measure_time_period_clipped` (the period is shortened to the days on which the measure is available). Soil analysis: `missing_soil_parameter`, `missing_date`. Herd: `unknown_cattle_type`, `unknown_farm`, `invalid_farm`. Animals joining or leaving a herd: `unknown_herd`, `invalid_herd`. Grazing: `unknown_cattle_type`, `missing_grazing_count`, `invalid_grazing_count`, `missing_start_date`, `invalid_start_date`, `missing_end_date`, `invalid_end_date`, `field_of_other_farm` (the field and the herd belong to different farms), `no_grassland` (set by the FDM validation: the field has no grassland on every day of the grazing). New codes can be added; show an unknown code as is.",
       ),
     arguments: args,
   })
@@ -678,6 +678,20 @@ export const LegacyFarmIdSchema = z.int().describe("Id of the legacy farm in the
 export const legacyFarmRefShape = {
   legacy_farm_id: LegacyFarmIdSchema,
 }
+
+/** Name of a legacy farm. */
+export const LegacyFarmNameSchema = z
+  .string()
+  .nullable()
+  .describe("Name of the legacy farm. `null` when not set.")
+
+/** Reference from an advisor lookup to one advised farmer. */
+export const LookupReferenceSchema = z
+  .string()
+  .min(1)
+  .describe(
+    "Reference to one farmer from `POST /advisor-lookups`. Valid for one hour, only for the FDM user who did the lookup.",
+  )
 
 /** Identifier of an FDM farm. */
 export const FdmFarmIdSchema = z

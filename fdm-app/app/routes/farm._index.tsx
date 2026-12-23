@@ -34,6 +34,8 @@ import { Header } from "~/components/blocks/header/base"
 import { HeaderFarm } from "~/components/blocks/header/farm"
 import { OrganizationCard } from "~/components/blocks/organization/organization-card"
 import { PendingOrganizationInvitationCard } from "~/components/blocks/organization/pending-organization-invitation"
+import { AdvisedFarmersBlock } from "~/components/blocks/portal-import/advised-farmers"
+import { AdvisedFarmersNotice } from "~/components/blocks/portal-import/advised-farmers-notice"
 import { PortalImportBanner, PortalImportWelcome } from "~/components/blocks/portal-import/offer"
 import { PageContainer } from "~/components/custom/page-container"
 import { buttonVariants } from "~/components/ui/button"
@@ -46,6 +48,7 @@ import {
   CardTitle,
 } from "~/components/ui/card"
 import { Separator } from "~/components/ui/separator"
+import { useAdvisedFarmers } from "~/hooks/use-advised-farmers"
 import { useAnalytics } from "~/hooks/use-analytics"
 import { usePortalImportOffer } from "~/hooks/use-portal-import-offer"
 import { auth, getSession } from "~/lib/auth.server"
@@ -338,8 +341,11 @@ export default function AppIndex() {
   const loaderData = useLoaderData<typeof loader>()
   const calendar = useCalendarStore((state) => state.calendar)
   const portalFarm = usePortalImportOffer(loaderData.isPortalImportConfigured)
+  const advised = useAdvisedFarmers(loaderData.isPortalImportConfigured)
   const portalImportDismissed = usePortalImportDismissedStore((state) => state.dismissed)
   const dismissPortalImport = usePortalImportDismissedStore((state) => state.dismiss)
+  const advisedDismissed = usePortalImportDismissedStore((state) => state.advisedFarmersDismissed)
+  const dismissAdvised = usePortalImportDismissedStore((state) => state.dismissAdvisedFarmers)
 
   const [userFarms, organizationFarms] = useMemo(() => {
     const userFarms = loaderData.farms
@@ -399,9 +405,13 @@ export default function AppIndex() {
               )}
 
               {/* A farm found in NMI Portal takes the place of the cards to start from scratch. */}
-              {portalFarm ? (
-                <PortalImportWelcome farm={portalFarm} calendar={calendar} />
-              ) : (
+              {portalFarm && <PortalImportWelcome farm={portalFarm} calendar={calendar} />}
+              {advised.farmers.length > 0 && (
+                <div className="w-full">
+                  <AdvisedFarmersBlock advised={advised} />
+                </div>
+              )}
+              {!portalFarm && (
                 <div className="grid w-full gap-6 sm:grid-cols-2">
                   <Card className="group hover:border-primary/50 relative flex flex-col overflow-hidden border transition-all hover:shadow-md">
                     <NavLink to="/farm/create" className="flex h-full flex-col gap-6">
@@ -560,6 +570,15 @@ export default function AppIndex() {
                 />
               </div>
             )}
+            {advised.openCount > 0 && !advisedDismissed && (
+              <div className="px-4 pb-6 md:px-8">
+                <AdvisedFarmersNotice
+                  source="farm"
+                  openCount={advised.openCount}
+                  onDismiss={dismissAdvised}
+                />
+              </div>
+            )}
             <div className="grid gap-6 px-4 pb-8 md:px-8 md:pb-10 lg:grid-cols-2 xl:grid-cols-3">
               {userFarms.map((farm) => (
                 <FarmCard key={farm.b_id_farm} farm={farm} />
@@ -603,6 +622,12 @@ export default function AppIndex() {
                   )}
                 />
               </>
+            )}
+
+            {advised.farmers.length > 0 && (
+              <div className="p-4 md:p-8">
+                <AdvisedFarmersBlock advised={advised} />
+              </div>
             )}
 
             <FarmTitle

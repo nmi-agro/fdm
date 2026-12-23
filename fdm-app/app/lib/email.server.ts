@@ -17,6 +17,7 @@ import { FarmInvitationRoleUpdatedEmail } from "~/components/blocks/email/farm-i
 import { HelpdeskNewMessageEmail } from "~/components/blocks/email/helpdesk-new-message"
 import { InvitationEmail } from "~/components/blocks/email/invitation"
 import { MagicLinkEmail } from "~/components/blocks/email/magic-link"
+import { PortalAdvisorRequestEmail } from "~/components/blocks/email/portal-advisor-request"
 import { ReportSharedEmail } from "~/components/blocks/email/report-shared"
 import { WelcomeEmail } from "~/components/blocks/email/welcome"
 import { AttachmentGridItem } from "~/components/blocks/helpdesk/attachment-grid"
@@ -176,6 +177,42 @@ export async function renderFarmInvitationEmail(
   }
 
   return email
+}
+
+/**
+ * Renders the email in which an advisor from NMI Portal asks a farmer to import their farm.
+ *
+ * @param targetEmail - The address that the export service returned for the farmer.
+ * @param advisorName - Name of the advisor who invites.
+ * @param farmName - Name of the farm in NMI Portal, `null` when it has none of its own.
+ * @param importPath - Path of the import page, such as `/farm/create/2026/import-from-portal`.
+ */
+export async function renderPortalAdvisorRequestEmail(
+  targetEmail: string,
+  advisorName: string,
+  farmName: string | null,
+  importPath: string,
+): Promise<Email> {
+  const emailHtml = await render(
+    PortalAdvisorRequestEmail({
+      advisorName,
+      farmName,
+      targetEmail,
+      importUrl: `${serverConfig.url}${importPath}`,
+      appName: serverConfig.name,
+      appBaseUrl: serverConfig.url,
+      senderName: serverConfig.mail?.postmark.sender_name,
+    }),
+    { pretty: true },
+  )
+
+  return {
+    From: `"${serverConfig.mail?.postmark.sender_name}" <${serverConfig.mail?.postmark.sender_address}>`,
+    To: targetEmail,
+    Subject: `${advisorName} vraagt je om je bedrijf over te zetten naar ${serverConfig.name}`,
+    HtmlBody: emailHtml,
+    Tag: "portal-advisor-request",
+  }
 }
 
 export async function renderFarmInvitationCancelledEmail(
@@ -479,11 +516,17 @@ export async function renderDataRequestUpdateEmail(
   }
 }
 
-export async function sendEmail(email: Email): Promise<void> {
+export async function sendEmail(
+  email: Email,
+  options: {
+    /** Leave the recipient out of the local log, for an address the user must not learn. */
+    hideRecipient?: boolean
+  } = {},
+): Promise<void> {
   if (!hasPostmarkApiKey()) {
     if (isLocalEmailLoggingEnabled()) {
       console.log("\n==================== [LOCAL DEV EMAIL] ====================")
-      console.log(`To:      ${email.To}`)
+      console.log(`To:      ${options.hideRecipient ? "[hidden]" : email.To}`)
       console.log(`Subject: ${email.Subject}`)
       console.log(`Tag:     ${email.Tag}`)
       if (email.ReplyTo) console.log(`ReplyTo: ${email.ReplyTo}`)

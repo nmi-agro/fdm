@@ -2,16 +2,22 @@
  * The NMI Portal import route (`api.portal-import.run`) streams the progress of an import as
  * NDJSON; the lookup route (`api.portal-import.lookup`) tells the pages whether to offer it. These tests run the real import steps against the database; only the legacy portal is
  * replaced: the export returns synthetic steps, and the claim of the imported farm is recorded.
- * Only this file imports the portal import modules, so the mock applies to it even when the
- * files share a worker (`isolate: false`).
+ * The route of the advised farmers (`api.portal-import.advised-farmers`), with which advisors invite
+ * their farmers, is tested here too, because it uses the same mock. Only this file imports the portal import
+ * modules, so the mock applies to it even when the files share a worker (`isolate: false`).
  */
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router"
 import { getCultivationsForFarm, getFarm, getFarms, getFields } from "@nmi-agro/fdm-core"
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import type { PortalImportEvent } from "~/components/blocks/portal-import/run-import"
 import { serverConfig } from "~/lib/config.server"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
+import {
+  action as adviceAction,
+  loader as adviceLoader,
+  shouldRevalidate as adviceShouldRevalidate,
+} from "~/routes/api.portal-import.advised-farmers"
 import { loader as checkLoader } from "~/routes/api.portal-import.check"
 import { loader as lookupLoader } from "~/routes/api.portal-import.lookup"
 import { action } from "~/routes/api.portal-import.run"
@@ -30,6 +36,9 @@ const portal = vi.hoisted(() => ({
   lookupLegacyFarmOfUser: vi.fn(),
   importLegacyFarmOfUser: vi.fn(),
   claimLegacyFarmOfUser: vi.fn(),
+  lookupAdvisedFarmersOfUser: vi.fn(),
+  requestFarmerInvitationOfUser: vi.fn(),
+  releaseFarmerInvitationOfUser: vi.fn(),
 }))
 
 /** The lookup result of a user with a legacy farm that was not imported yet. */
@@ -215,6 +224,9 @@ beforeEach(() => {
   portal.importLegacyFarmOfUser.mockReset()
   portal.claimLegacyFarmOfUser.mockReset()
   portal.claimLegacyFarmOfUser.mockResolvedValue({ claim: {}, created: true })
+  portal.lookupAdvisedFarmersOfUser.mockReset()
+  portal.requestFarmerInvitationOfUser.mockReset()
+  portal.releaseFarmerInvitationOfUser.mockReset()
   posthog.capture.mockReset()
   signInAs(user.user)
 })
@@ -784,5 +796,231 @@ describe("NMI Portal lookup route", () => {
 
     expect(status).toBe(302)
     expect(portal.lookupLegacyFarmOfUser).not.toHaveBeenCalled()
+  })
+})
+
+describe("NMI Portal advised farmers", () => {
+  const advicePath = "/api/portal-import/advised-farmers"
+
+  /** A farmer whom the user advised, as the service returns it. */
+  function advisedFarmer(overrides: Record<string, unknown> = {}) {
+    return {
+      name: "Jan Testboer",
+      b_name_farm: "Proefbedrijf Advies",
+      status: "not_invited",
+      b_id_farm: null,
+      invited_at: null,
+      can_invite: true,
+      invite_limit: null,
+      next_invite_at: null,
+      lookup_reference: "ref-1",
+      looked_up_at: new Date().toISOString(),
+      ...overrides,
+    }
+  }
+
+  /** A request recorded by the service, with the synthetic address to send to. */
+  const recorded = {
+    result: "success",
+    request_id: "request-1",
+    looked_up_at: new Date().toISOString(),
+    email: "boer@example.com",
+    b_name_farm: "Proefbedrijf Advies",
+  }
+
+  /** Posts the advice form; `lookup_reference` may repeat. */
+  function postAdvice(fields: [string, string][]) {
+    const url = new URL(advicePath, TEST_ORIGIN)
+    return adviceAction({
+      request: new Request(url, { method: "POST", body: new URLSearchParams(fields) }),
+      url,
+      params: {},
+      context: {},
+      unstable_pattern: "",
+    } as unknown as ActionFunctionArgs)
+  }
+
+  beforeEach(() => {
+    // Sends no real email: the app logs it instead.
+    vi.stubEnv("ENABLE_LOCAL_EMAIL_LOGGING", "true")
+    vi.stubEnv("POSTMARK_API_KEY", "")
+    vi.spyOn(console, "log").mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.mocked(console.log).mockRestore()
+  })
+
+  it("lists the advised farmers of the user, without email addresses", async () => {
+    // The user has access to the first imported farm, but not to the one of another user
+    const other = await seedUserWithFarm()
+    const [b_id_farm] = await farmIdsOfUser()
+    const { b_name_farm } = await getFarm(fdm, user.user.id, b_id_farm)
+    portal.lookupAdvisedFarmersOfUser.mockResolvedValue([
+      advisedFarmer(),
+      advisedFarmer({
+        name: "Piet Testboer",
+        status: "imported",
+        b_id_farm,
+        lookup_reference: null,
+      }),
+      advisedFarmer({
+        name: "Truus Testboer",
+        status: "imported",
+        b_id_farm: other.ids.farm,
+        lookup_reference: null,
+      }),
+      advisedFarmer({
+        name: "Kees Testboer",
+        status: "invited",
+        invited_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+        can_invite: false,
+        invite_limit: "farm_week",
+        next_invite_at: new Date(Date.now() + 6 * 24 * 60 * 60 * 1000).toISOString(),
+        lookup_reference: "ref-3",
+      }),
+    ])
+
+    const { status, data } = await runRoute(() =>
+      adviceLoader({
+        request: new Request(new URL(advicePath, TEST_ORIGIN)),
+        params: {},
+        context: {},
+      } as unknown as LoaderFunctionArgs),
+    )
+
+    expect(status).toBe(200)
+    const lookup = data as { result: string; farmers: Record<string, unknown>[] }
+    expect(lookup.result).toBe("found")
+    expect(lookup.farmers.map((farmer) => [farmer.name, farmer.blocked])).toEqual([
+      ["Jan Testboer", null],
+      ["Piet Testboer", "imported"],
+      ["Truus Testboer", "imported"],
+      ["Kees Testboer", "limited"],
+    ])
+    // A farmer under an invitation limit keeps no reference, so they can't be invited from the page.
+    expect(lookup.farmers[3].lookup_reference).toBeNull()
+    expect(lookup.farmers.map((farmer) => farmer.farm)).toEqual([
+      null,
+      { b_id_farm, b_name_farm },
+      null,
+      null,
+    ])
+    expect(JSON.stringify(lookup)).not.toContain(other.ids.farm)
+    expect(JSON.stringify(lookup)).not.toContain("@")
+    expect(captured("portal_advisor_lookup")).toEqual([
+      {
+        result: "found",
+        farmers: 4,
+        not_invited: 1,
+        invited: 1,
+        imported: 2,
+        with_access: 1,
+        can_invite: 1,
+        no_address: 0,
+      },
+    ])
+    expect(portal.lookupAdvisedFarmersOfUser).toHaveBeenCalledWith(
+      fdm,
+      user.user.id,
+      expect.anything(),
+    )
+  })
+
+  it("is not found when the import is not configured", async () => {
+    serverConfig.integrations.portal_import = undefined
+    try {
+      const { status } = await runRoute(() =>
+        adviceLoader({
+          request: new Request(new URL(advicePath, TEST_ORIGIN)),
+          params: {},
+          context: {},
+        } as unknown as LoaderFunctionArgs),
+      )
+      expect(status).toBe(404)
+      expect(portal.lookupAdvisedFarmersOfUser).not.toHaveBeenCalled()
+    } finally {
+      serverConfig.integrations.portal_import = { base_url: "http://localhost:8080" }
+    }
+  })
+
+  it("records each invitation, sends it and reports the outcome per farmer", async () => {
+    portal.requestFarmerInvitationOfUser
+      .mockResolvedValueOnce(recorded)
+      .mockRejectedValueOnce(
+        Object.assign(new Error("expired"), { code: "lookup_reference_expired" }),
+      )
+
+    const { status, data } = await runRoute(() =>
+      postAdvice([
+        ["intent", "invite"],
+        ["method", "selection"],
+        ["lookup_reference", "ref-1"],
+        ["lookup_reference", "ref-2"],
+      ]),
+    )
+
+    expect(status).toBe(200)
+    expect(data).toEqual({
+      results: [
+        { lookup_reference: "ref-1", outcome: "sent" },
+        {
+          lookup_reference: "ref-2",
+          outcome: "refused",
+          error: "De lijst is verlopen. Laad de pagina opnieuw en probeer het nog eens.",
+          expired: true,
+        },
+      ],
+    })
+    expect(portal.requestFarmerInvitationOfUser).toHaveBeenCalledWith(
+      fdm,
+      user.user.id,
+      "ref-1",
+      expect.anything(),
+    )
+    // An email was sent, but neither the log nor the response holds the address of the service.
+    expect(console.log).toHaveBeenCalledWith("To:      [hidden]")
+    expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toContain("boer@example.com")
+    expect(JSON.stringify(data)).not.toContain("boer@example.com")
+    expect(captured("portal_advisor_requests")).toMatchObject([
+      { method: "selection", requested: 2, sent: 1, refused: 1, undeliverable: 0, failed: 0 },
+    ])
+  })
+
+  it("refuses an invitation without lookup references", async () => {
+    const { status } = await runRoute(() =>
+      postAdvice([
+        ["intent", "invite"],
+        ["method", "all"],
+      ]),
+    )
+
+    expect(status).toBe(400)
+    expect(portal.requestFarmerInvitationOfUser).not.toHaveBeenCalled()
+  })
+
+  it("opens a pre-filled helpdesk ticket about a farmer", async () => {
+    const { status, location } = await runRoute(() =>
+      postAdvice([
+        ["intent", "support"],
+        ["reason", "no_address"],
+        ["name", "Jan Testboer"],
+        ["b_name_farm", "Proefbedrijf Advies"],
+      ]),
+    )
+
+    expect(status).toBe(302)
+    const target = new URL(location ?? "", TEST_ORIGIN)
+    expect(target.pathname).toBe("/support/new")
+    const message = target.searchParams.get("message") ?? ""
+    expect(message).toContain("Jan Testboer, bedrijf Proefbedrijf Advies")
+    expect(message).toContain("geen e-mailadres bekend")
+    expect(captured("portal_advisor_support_requested")).toEqual([{ reason: "no_address" }])
+    expect(portal.requestFarmerInvitationOfUser).not.toHaveBeenCalled()
+  })
+
+  it("keeps the list after invitations, so the outcomes stay on their rows", () => {
+    expect(adviceShouldRevalidate()).toBe(false)
   })
 })
