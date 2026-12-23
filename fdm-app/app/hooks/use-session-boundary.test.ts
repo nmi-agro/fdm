@@ -58,11 +58,13 @@ describe("crossesSessionBoundary", () => {
 describe("useSessionBoundary and the sign-out", () => {
   let store: Map<string, string>
   let reload: ReturnType<typeof vi.fn>
+  let pagehideListeners: Array<() => void>
 
   beforeEach(() => {
     vi.resetModules()
     store = new Map()
     reload = vi.fn()
+    pagehideListeners = []
     FakeChannel.open = []
     FakeChannel.posted = []
     cleanups.length = 0
@@ -73,6 +75,9 @@ describe("useSessionBoundary and the sign-out", () => {
         clear: () => store.clear(),
       },
       location: { reload },
+      addEventListener: (type: string, listener: () => void) => {
+        if (type === "pagehide") pagehideListeners.push(listener)
+      },
     })
     vi.stubGlobal("BroadcastChannel", FakeChannel)
   })
@@ -104,8 +109,17 @@ describe("useSessionBoundary and the sign-out", () => {
     store.set("selected-field-storage", "{}")
     const { useSessionBoundary } = await import("./use-session-boundary")
     useSessionBoundary("user-b")
-    expect([...store.entries()]).toEqual([[SESSION_PRINCIPAL_KEY, "user-b"]])
+    expect(store.size).toBe(0)
     expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it("clears state that a store writes back before the page unloads", async () => {
+    store.set(SESSION_PRINCIPAL_KEY, "user-a")
+    const { useSessionBoundary } = await import("./use-session-boundary")
+    useSessionBoundary("user-b")
+    store.set("selected-field-storage", "{}")
+    for (const listener of pagehideListeners) listener()
+    expect(store.size).toBe(0)
   })
 
   it("reloads when another tab announces another user or a sign-out", async () => {

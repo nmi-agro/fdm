@@ -49,13 +49,20 @@ function announce(message: SessionMessage): void {
  * the state in memory goes too: the sign-out request, or the reload after a sign-out in another tab.
  * The other tabs hear of a sign-out from the sign-in page it lands on (see
  * {@link useAnnounceSignedOut}).
+ *
+ * It clears again when the page unloads: until then the page still runs, so a store can write state
+ * of the previous user back, for example from an effect or a request that finishes late.
  */
 export function clearSessionState(): void {
-  try {
-    window.sessionStorage.clear()
-  } catch {
-    // Without storage there is nothing to remove
+  const clear = () => {
+    try {
+      window.sessionStorage.clear()
+    } catch {
+      // Without storage there is nothing to remove
+    }
   }
+  clear()
+  window.addEventListener("pagehide", clear, { once: true })
 }
 
 /**
@@ -93,8 +100,8 @@ export function useSessionBoundary(principalId: string): void {
     try {
       const previous = window.sessionStorage.getItem(SESSION_PRINCIPAL_KEY)
       if (crossesSessionBoundary(previous, principalId)) {
-        window.sessionStorage.clear()
-        window.sessionStorage.setItem(SESSION_PRINCIPAL_KEY, principalId)
+        // The reloaded page remembers the new user
+        clearSessionState()
         window.location.reload()
         return
       }
