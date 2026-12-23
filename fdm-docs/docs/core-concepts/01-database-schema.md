@@ -323,6 +323,10 @@ The status is `ended` once an ending exists, otherwise `approved` once an approv
 
 - Primary Key on (`b_id`, `b_lu`).
 
+**Indexes:**
+
+- Index on `b_lu`.
+
 #### **`cultivationEnding`**
 
 **Purpose**: Marks the end date for a specific cultivation instance.
@@ -412,6 +416,10 @@ The status is `ended` once an ending exists, otherwise `approved` once an approv
 
 - Primary Key on (`b_id_harvestable`, `b_id_harvestable_analysis`).
 
+**Indexes:**
+
+- Index on `b_id_harvestable_analysis`.
+
 #### **`cultivationHarvesting`**
 
 **Purpose**: Records a specific harvesting event, linking the cultivation instance to the resulting harvestable product.
@@ -424,6 +432,11 @@ The status is `ended` once an ending exists, otherwise `approved` once an approv
 | **b_lu_harvest_date** | `timestamp with time zone` |                                                                    | Timestamp when the harvesting event occurred.                   |
 | **created**           | `timestamp with time zone` | Not Null                                                           | Timestamp when this record was created (default: now()).        |
 | **updated**           | `timestamp with time zone` |                                                                    | Timestamp when this record was last updated.                    |
+
+**Indexes:**
+
+- Index on `b_lu`.
+- Index on `b_id_harvestable`.
 
 ---
 

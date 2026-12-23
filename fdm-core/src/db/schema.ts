@@ -803,7 +803,10 @@ export const cultivationStarting = fdmSchema.table(
     updated: timestamp({ withTimezone: true }),
   },
   (table) => {
-    return [primaryKey({ columns: [table.b_id, table.b_lu] })]
+    return [
+      primaryKey({ columns: [table.b_id, table.b_lu] }),
+      index("cultivation_starting_b_lu_idx").on(table.b_lu),
+    ]
   },
 )
 
@@ -917,6 +920,9 @@ export const harvestableSampling = fdmSchema.table(
         name: "harvestable_sampling_pk",
         columns: [table.b_id_harvestable, table.b_id_harvestable_analysis],
       }),
+      index("harvestable_sampling_b_id_harvestable_analysis_idx").on(
+        table.b_id_harvestable_analysis,
+      ),
     ]
   },
 )
@@ -953,18 +959,25 @@ export type harvestableAnalysesTypeSelect = typeof harvestableAnalyses.$inferSel
 export type harvestableAnalysesTypeInsert = typeof harvestableAnalyses.$inferInsert
 
 // Define cultivation harvesting able
-export const cultivationHarvesting = fdmSchema.table("cultivation_harvesting", {
-  b_id_harvesting: text().primaryKey(),
-  b_id_harvestable: text()
-    .notNull()
-    .references(() => harvestables.b_id_harvestable),
-  b_lu: text()
-    .notNull()
-    .references(() => cultivations.b_lu),
-  b_lu_harvest_date: timestamp({ withTimezone: true }),
-  created: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  updated: timestamp({ withTimezone: true }),
-})
+export const cultivationHarvesting = fdmSchema.table(
+  "cultivation_harvesting",
+  {
+    b_id_harvesting: text().primaryKey(),
+    b_id_harvestable: text()
+      .notNull()
+      .references(() => harvestables.b_id_harvestable),
+    b_lu: text()
+      .notNull()
+      .references(() => cultivations.b_lu),
+    b_lu_harvest_date: timestamp({ withTimezone: true }),
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    index("cultivation_harvesting_b_lu_idx").on(table.b_lu),
+    index("cultivation_harvesting_b_id_harvestable_idx").on(table.b_id_harvestable),
+  ],
+)
 
 export type cultivationHarvestingTypeSelect = typeof cultivationHarvesting.$inferSelect
 export type cultivationHarvestingTypeInsert = typeof cultivationHarvesting.$inferInsert
