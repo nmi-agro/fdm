@@ -30,7 +30,7 @@ import { getSession } from "~/lib/auth.server"
 import { getCalendar, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { findActiveCultivationForDate } from "~/lib/cultivation-for-date"
-import { handleActionError, handleLoaderError, isToastResponse } from "~/lib/error"
+import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import {
   FieldEventSchema,
@@ -174,8 +174,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
       calendar,
     })
   } catch (error) {
-    // extractFormValuesFromRequest already turned validation errors into a toast response
-    if (isToastResponse(error)) return error
     return handleActionError(error)
   }
 }

@@ -384,8 +384,6 @@ export async function action({ request, params }: Route.LoaderArgs) {
       return dataWithSuccess({ closeSheet: true }, { message: "Gewas is verwijderd." })
     }
   } catch (err) {
-    // extractFormValuesFromRequest already turned validation errors into a toast response
-    if (isToastResponse(err)) return err
     return getDuplicateCultivationResponse(err) ?? handleActionError(err)
   }
 }
