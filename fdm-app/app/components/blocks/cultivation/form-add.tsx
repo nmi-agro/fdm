@@ -77,14 +77,14 @@ export function CultivationAddFormDialog({
  * which is discarded together with the dialog content, so a reopened dialog does not show an old
  * error.
  *
- * @param props - The form props, plus `onSuccess`, which is called only after the cultivation is
- *   saved. After a failed submission the form stays, so the user can correct it.
+ * @param props - The form props, plus `action`, the route to submit to (the current one by default),
+ *   and `onSuccess`, which is called only after the cultivation is saved. After a failed submission the form stays, so the user can correct it.
  * @returns The form element.
  */
 export function CultivationAddDialogForm({
   onSuccess,
   ...props
-}: CultivationsFormProps & { onSuccess: () => void }) {
+}: CultivationsFormProps & { action?: string; onSuccess: () => void }) {
   const fetcher = useFetcher<unknown>()
   const previousState = useRef(fetcher.state)
 
@@ -132,6 +132,8 @@ export function CultivationAddForm({
   const isSuggested = !!defaultValues
   // Computed once, not on every render: used only as the default when there's no start date yet.
   const [today] = useState(() => new Date())
+  // Options with default dates fill in the dates once a crop is chosen, so they start empty
+  const hasDefaultDates = options.some((option) => option.defaultDates)
   const form = useRemixForm<z.infer<typeof CultivationAddFormSchema>>({
     mode: "onTouched",
     fetcher,
@@ -141,7 +143,7 @@ export function CultivationAddForm({
       b_id: b_id,
       b_lu: b_lu,
       b_lu_catalogue: defaultValues?.b_lu_catalogue ?? "",
-      b_lu_start: defaultValues?.b_lu_start ?? today,
+      b_lu_start: defaultValues?.b_lu_start ?? (hasDefaultDates ? undefined : today),
       b_lu_end: defaultValues?.b_lu_end ?? undefined,
     },
   })
@@ -154,6 +156,17 @@ export function CultivationAddForm({
       }),
     [options],
   )
+
+  // Read during render: react-hook-form only tracks the parts of its state that are read there
+  const { dirtyFields } = form.formState
+  const fillDefaultDates = (b_lu_catalogue: string | null) => {
+    const dates = options.find((option) => option.value === b_lu_catalogue)?.defaultDates
+    if (!dates) return
+    if (!dirtyFields.b_lu_start) {
+      form.setValue("b_lu_start", dates.b_lu_start, { shouldValidate: true })
+    }
+    if (!dirtyFields.b_lu_end) form.setValue("b_lu_end", dates.b_lu_end, { shouldValidate: true })
+  }
 
   const current_b_lu_catalogue = useWatch({ control: form.control, name: "b_lu_catalogue" })
   const current_b_lu_start = useWatch({ control: form.control, name: "b_lu_start" })
@@ -182,7 +195,10 @@ export function CultivationAddForm({
                       value={field.value || null}
                       // Clear to "" rather than undefined: the Controller shows the default
                       // (suggested) crop again for undefined, while the form value is empty.
-                      onValueChange={(value) => field.onChange(value ?? "")}
+                      onValueChange={(value) => {
+                        field.onChange(value ?? "")
+                        fillDefaultDates(value)
+                      }}
                       disabled={!!b_lu}
                     >
                       <ComboboxInput
@@ -206,7 +222,7 @@ export function CultivationAddForm({
                 </Field>
               )}
             />
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <DatePicker
                 form={form as any}
                 name={"b_lu_start"}

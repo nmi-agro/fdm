@@ -4,13 +4,18 @@ import { handleError, handleErrorResponse } from "./error"
 import { authorized, endpoint, legacyExportServiceClient } from "./legacy-service-client"
 import { LegacyFarmNotFoundError, resolveUserEmailAddress } from "./legacy-service-util"
 import { FdmFarmIdSchema } from "./schemas"
-import { overrideFarmName } from "./util"
+import { displayFarmName } from "./util"
 import { parseResponseBody } from "./validation"
 
 /** Summary of a legacy farm, shown to the user before they confirm the import. */
 export const LegacyFarmSummarySchema = z
   .object({
-    b_name_farm: z.string().nullable().describe("Name of the farm. `null` when not set."),
+    b_name_farm: z
+      .string()
+      .nullable()
+      .describe(
+        "Name of the farm. `null` when not set, or when it is the portal's default name `Farm 1`.",
+      ),
     b_years_farm: z
       .int()
       .array()
@@ -107,6 +112,6 @@ async function lookupLegacyFarm(email: string, options: LookupOptions) {
 
   return {
     ...result,
-    farm: { ...result.farm, b_name_farm: overrideFarmName(result.farm.b_name_farm) },
+    farm: { ...result.farm, b_name_farm: displayFarmName(result.farm.b_name_farm) },
   }
 }

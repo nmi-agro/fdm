@@ -1,19 +1,27 @@
-import { getCultivationSuggestionResultsForFarm } from "@nmi-agro/fdm-calculator"
+import {
+  getCultivationSuggestionResultsForFarm,
+  getMainCultivationStart,
+} from "@nmi-agro/fdm-calculator"
 import {
   addCultivation,
   checkPermission,
   getCultivationsForFarm,
+  getCultivationsFromCatalogue,
+  getDefaultDatesOfCultivations,
   getFields,
   updateCultivation,
 } from "@nmi-agro/fdm-core"
+import { getLastCultivationAvailabilityYear } from "@nmi-agro/fdm-data"
 import { data } from "react-router"
+import type { CultivationOption } from "~/components/blocks/cultivation/types"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import { captureEvent } from "~/lib/analytics.server"
 import { getTimeframe, getTimeframeForYears } from "~/lib/calendar"
 import {
   findCultivationToContinue,
-  getYearsAfterLastCultivation,
+  getMainCultivationYear,
   getYearsToFill,
+  yearInNetherlands,
 } from "~/lib/cultivation-years"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
@@ -178,6 +186,47 @@ export function acceptedCultivationSuggestionsMessage({
   return "Geen BRP-voorstellen beschikbaar om toe te voegen."
 }
 
+/**
+ * The crops that can be the main cultivation of a year, as options for the add form, each with its
+ * default dates for that year. A crop that is sown after 15 July starts in the year before.
+ *
+ * @param principal_id - The user; needs read access to the farm.
+ * @param b_id_farm - The farm, for its enabled catalogues.
+ * @param year - The calendar year of the main cultivation.
+ */
+export async function getMainCultivationOptions(
+  principal_id: string,
+  b_id_farm: string,
+  year: number,
+): Promise<{ options: CultivationOption[]; lastCultivationAvailabilityYear: number }> {
+  const lastCultivationAvailabilityYear = await getLastCultivationAvailabilityYear()
+  const availabilityYear = Math.min(lastCultivationAvailabilityYear, year)
+  const catalogue = (
+    await getCultivationsFromCatalogue(fdm, principal_id, b_id_farm, availabilityYear)
+  ).filter((item) => item.b_lu_ya === null || item.b_lu_ya.includes(availabilityYear))
+  const defaultDates = await getDefaultDatesOfCultivations(
+    fdm,
+    principal_id,
+    b_id_farm,
+    catalogue.map((item) => item.b_lu_catalogue),
+    year,
+  )
+
+  const options = catalogue.map((item) => {
+    const dates = defaultDates.get(item.b_lu_catalogue)
+    return {
+      value: item.b_lu_catalogue,
+      label: item.b_lu_name,
+      b_lu_ya: item.b_lu_ya,
+      defaultDates: dates && {
+        b_lu_start: getMainCultivationStart(dates.b_lu_start, year, item.b_lu_ya),
+        b_lu_end: dates.b_lu_end,
+      },
+    }
+  })
+  return { options, lastCultivationAvailabilityYear }
+}
+
 /** A year in which fields of the farm have no main cultivation. */
 export interface YearWithoutCultivations {
   year: string
@@ -185,37 +234,22 @@ export interface YearWithoutCultivations {
 }
 
 /**
- * The years after the farm's last cultivation (see {@link getYearsAfterLastCultivation}) in which
- * fields of the farm have no main cultivation, with those fields. This is the case for a farm
- * imported from NMI Portal for the years after its data ends.
- *
- * Cultivations added for those years move the last cultivation forward, so a caller that lets the
- * user fill them in passes the first year it found as `firstYear`: then the years stay the same and
- * only the fields that got a main cultivation drop out.
+ * The years from `firstYear` up to the calendar year in which fields of the farm have no main
+ * cultivation, with those fields, as for a farm imported from NMI Portal.
  *
  * @param principal_id - The user; needs read access to the farm.
  * @param b_id_farm - The farm.
  * @param calendar - The calendar year the user works in.
- * @param firstYear - Optional. The first year to look at, instead of the year after the last
- *   cultivation.
- * @param maxYears - Optional. With `firstYear`, the most years to look at, counted back from the
- *   calendar year (see {@link getYearsToFill}).
+ * @param firstYear - The first year to look at (see {@link getYearsToFill}).
  */
 export async function getYearsWithoutCultivations(
   principal_id: string,
   b_id_farm: string,
   calendar: number,
-  firstYear?: number,
-  maxYears?: number,
+  firstYear: number,
 ): Promise<YearWithoutCultivations[]> {
   const cultivationsByField = await getCultivationsForFarm(fdm, principal_id, b_id_farm)
-  const starts = [...cultivationsByField.values()]
-    .flat()
-    .flatMap((cultivation) => (cultivation.b_lu_start ? [new Date(cultivation.b_lu_start)] : []))
-  const years =
-    firstYear === undefined
-      ? getYearsAfterLastCultivation(starts, calendar)
-      : getYearsToFill(firstYear, calendar, maxYears)
+  const years = getYearsToFill(firstYear, calendar)
 
   const fieldsPerYear = await Promise.all(
     years.map((year) =>
@@ -230,4 +264,32 @@ export async function getYearsWithoutCultivations(
       .map((field) => ({ b_id: field.b_id, b_name: field.b_name }))
     return fields.length > 0 ? [{ year: String(year), fields }] : []
   })
+}
+
+/**
+ * The first year of a farm: the earliest year in which one of its fields starts or one of its
+ * cultivations can be the main cultivation, or `undefined` for a farm without any. A crop sown in
+ * the autumn counts for the next year (see {@link getMainCultivationYear}), so a winter wheat
+ * sown before the first year of the fields doesn't add a year without crops.
+ *
+ * @param principal_id - The user; needs read access to the farm.
+ * @param b_id_farm - The farm.
+ */
+export async function getFirstYearOfFarm(
+  principal_id: string,
+  b_id_farm: string,
+): Promise<number | undefined> {
+  const [fields, cultivationsByField] = await Promise.all([
+    getFields(fdm, principal_id, b_id_farm),
+    getCultivationsForFarm(fdm, principal_id, b_id_farm),
+  ])
+  const startYears = [
+    ...fields.flatMap((field) => (field.b_start ? [yearInNetherlands(field.b_start)] : [])),
+    ...[...cultivationsByField.values()]
+      .flat()
+      .flatMap((cultivation) =>
+        cultivation.b_lu_start ? [getMainCultivationYear(cultivation.b_lu_start)] : [],
+      ),
+  ]
+  return startYears.length > 0 ? Math.min(...startYears) : undefined
 }

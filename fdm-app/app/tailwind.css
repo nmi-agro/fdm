@@ -196,6 +196,10 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Keep a focused field above the actions that stay at the bottom of the screen */
+  html:has([data-sticky-actions]) {
+    scroll-padding-bottom: 7rem;
+  }
 }
 
 .fields-panel {

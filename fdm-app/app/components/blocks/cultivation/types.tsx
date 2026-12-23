@@ -12,6 +12,8 @@ export interface CultivationOption {
   label: string
   /** Years in which the RVO crop code is available, `null` when unknown. Enables the availability warning. */
   b_lu_ya?: number[] | null
+  /** Dates that the add form fills in when this crop is chosen, unless the user changed them. */
+  defaultDates?: { b_lu_start: Date; b_lu_end?: Date }
 }
 
 /** Pre-fill values sourced from an accepted `CultivationSuggestion` (see `~/lib/cultivation-suggestion.server`). */

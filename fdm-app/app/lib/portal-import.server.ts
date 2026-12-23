@@ -5,6 +5,7 @@ import {
 } from "@nmi-agro/fdm-calculator"
 import { type FdmType, getCultivationsFromCatalogues, getFarm, getFields } from "@nmi-agro/fdm-core"
 import * as service from "@nmi-agro/fdm-portal-import"
+import { createHash } from "node:crypto"
 import { data } from "react-router"
 import isEmail from "validator/lib/isEmail"
 import type { PortalImportFarmDetails } from "~/components/blocks/portal-import/farm-details"
@@ -372,7 +373,10 @@ export interface PreparedImport {
   /** The steps to run, of the chosen farm only. */
   steps: service.ImportFarmStep[]
   /** The fields and years with mowings or grazings but no grassland in the BRP. */
-  conflicts: service.GrasslandConflict[]
+  conflicts: (service.GrasslandConflict & {
+    /** Identifies the field and year, also in a later export (see {@link getGrasslandKey}). */
+    key: string
+  })[]
   /** The number of fields whose BRP crops could not be looked up. */
   failedFields: number
 }
@@ -434,6 +438,34 @@ async function getBrpCrops(
 }
 
 /**
+ * The surrogate ID of the farm to import: the first farm of the export that is valid.
+ *
+ * @returns The ID, or `undefined` when the export has no such farm.
+ */
+export function getFarmSource(steps: service.ImportFarmStep[]): string | undefined {
+  for (const step of steps) {
+    if (step.functionName === "addFarm" && step.status !== "invalid") {
+      return step.arguments.b_id_farm_source
+    }
+  }
+  return undefined
+}
+
+/**
+ * Identifies a field in one year. The IDs of an export differ from those of the next one, and the
+ * user answers the questions of one export for the import of another, so the key is a hash of what
+ * stays the same: the geometry and the start of the field.
+ */
+function getGrasslandKey(
+  field: Extract<service.ImportFarmStep, { functionName: "addField" }>["arguments"],
+  year: number,
+): string {
+  return createHash("sha256")
+    .update(JSON.stringify([field.b_geometry, field.b_start, year]))
+    .digest("base64url")
+}
+
+/**
  * Prepares the export of a legacy farm for {@link runImportSteps}: keeps the steps of the chosen
  * farm, replaces the cultivations of NMI Portal by the BRP crops of each field up to the calendar
  * year, and validates the steps. A field and year without a BRP crop gets no cultivation.
@@ -443,8 +475,8 @@ async function getBrpCrops(
  * @param b_id_farm_source Surrogate ID of the farm in the export.
  * @param steps All steps of the export.
  * @param calendar The last year that gets a BRP crop.
- * @param options `isGrassland`: whether the user confirmed that a field was grassland in a year
- *   with a conflict; `onProgress`: called after each field whose crops were looked up.
+ * @param options `grassland`: the keys of the conflicts in which the field was grassland, according
+ *   to the user; `onProgress`: called after each field whose crops were looked up.
  */
 export async function prepareImportSteps(
   fdm: FdmType,
@@ -453,7 +485,7 @@ export async function prepareImportSteps(
   steps: service.ImportFarmStep[],
   calendar: number,
   options: {
-    isGrassland?: (b_id_source: string, year: number) => boolean
+    grassland?: ReadonlySet<string>
     onProgress?: (progress: PortalImportProgress) => void
   } = {},
 ): Promise<PreparedImport> {
@@ -462,17 +494,29 @@ export async function prepareImportSteps(
     getCultivationsFromCatalogues(fdm, ["brp"]),
     getBrpCrops(fdm, ofFarm, options.onProgress),
   ])
+  const fields = new Map(
+    ofFarm.flatMap((step) =>
+      step.functionName === "addField" ? [[step.arguments.b_id_source, step.arguments]] : [],
+    ),
+  )
+  const keyOf = (b_id_source: string, year: number) => {
+    const field = fields.get(b_id_source)
+    return field ? getGrasslandKey(field, year) : ""
+  }
   const applied = service.applyBrpCultivations({
     steps: ofFarm,
     crops,
     catalogue,
     calendar,
-    isGrassland: options.isGrassland,
+    isGrassland: (b_id_source, year) => options.grassland?.has(keyOf(b_id_source, year)) ?? false,
   })
   const validated = await service.revalidateImportSteps(fdm, principal_id, applied.steps)
   return {
     steps: autofixImportFarmSteps(b_id_farm_source, validated),
-    conflicts: applied.conflicts,
+    conflicts: applied.conflicts.map((conflict) => ({
+      ...conflict,
+      key: keyOf(conflict.b_id_source, conflict.year),
+    })),
     failedFields,
   }
 }
@@ -701,6 +745,8 @@ export function withFarmDetails(
 /**
  * The advisors of the NMI Portal farm that the user can invite after the import: users only, by
  * email address, each address once (the first suggestion counts), and not the user themselves.
+ * Each keeps the role they had in NMI Portal, except owner, which becomes advisor, so an
+ * invitation never shares the farm onwards unless the user chooses it.
  *
  * @param suggestions - The invitation suggestions of the export.
  * @param ownEmail - Email address of the user who imports the farm.
@@ -715,7 +761,7 @@ export function getPortalImportInvitations(
     const email = suggestion.lookup.trim().toLowerCase()
     if (suggestion.type !== "user" || !isEmail(email) || seen.has(email)) continue
     seen.add(email)
-    invitations.push({ email, role: suggestion.role })
+    invitations.push({ email, role: suggestion.role === "owner" ? "advisor" : suggestion.role })
   }
   return invitations
 }
