@@ -15,7 +15,7 @@ import {
   parseDataRequestForm,
   requestApproval,
 } from "~/lib/data-request.server"
-import { handleActionError, handleLoaderError, isToastResponse } from "~/lib/error"
+import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import type { Route } from "./+types/organization.$slug.requests.new"
 
@@ -75,7 +75,6 @@ export async function action({ request, params }: Route.ActionArgs) {
       "De uitvraag wacht op goedkeuring. U hoort via Ondersteuning wanneer bedrijven haar kunnen zien.",
     )
   } catch (error) {
-    if (isToastResponse(error)) return error
     return handleActionError(error)
   }
 }

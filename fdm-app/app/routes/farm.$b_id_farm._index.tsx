@@ -56,7 +56,7 @@ import {
   acceptCultivationSuggestions,
   acceptedCultivationSuggestionsMessage,
 } from "~/lib/cultivation-suggestion.server"
-import { handleActionError, handleLoaderError, isToastResponse } from "~/lib/error"
+import { handleActionError, handleLoaderError } from "~/lib/error"
 import {
   type FarmAttentionInput,
   getAttentionItems,
@@ -177,8 +177,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     throw data("Ongeldige actie", { status: 400 })
   } catch (error) {
-    // extractFormValuesFromRequest already turned validation errors into a toast response
-    if (isToastResponse(error)) return error
     return handleActionError(error)
   }
 }

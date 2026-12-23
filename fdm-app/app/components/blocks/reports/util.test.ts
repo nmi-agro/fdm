@@ -1,6 +1,13 @@
 import { fdmSchema } from "@nmi-agro/fdm-core"
-import { reportTypes } from "@nmi-agro/fdm-reports"
+import {
+  BBWP_AGGREGATION_ID,
+  BBWP_INDICATOR_IDS,
+  BBWP_INDICATOR_LABELS,
+  reportTypes,
+} from "@nmi-agro/fdm-reports"
 import { describe, expect, it } from "vitest"
+import { type AggregationId, LEAF_AGGREGATION_INDICATORS } from "~/lib/aggregations"
+import { INDICATORS } from "~/lib/indicators"
 import {
   getReceivedReportStatus,
   getReportDownloadName,
@@ -10,6 +17,21 @@ import {
   REPORT_TYPE_CONTENTS,
   REPORT_TYPE_LABELS,
 } from "./util"
+
+describe("BBWP indicators of the report", () => {
+  // fdm-reports keeps its own list and names of the BBWP indicators; these keep them in step
+  it("has the indicators of the BBWP aggregation in the app", () => {
+    expect([...BBWP_INDICATOR_IDS].sort()).toEqual(
+      [...(LEAF_AGGREGATION_INDICATORS[BBWP_AGGREGATION_ID as AggregationId] ?? [])].sort(),
+    )
+  })
+
+  it("uses the names the app shows for those indicators", () => {
+    for (const id of BBWP_INDICATOR_IDS) {
+      expect(BBWP_INDICATOR_LABELS[id]).toBe(INDICATORS.find((i) => i.id === id)?.name)
+    }
+  })
+})
 
 describe("report type labels", () => {
   it("has the same report types and names as the registry in fdm-reports", () => {

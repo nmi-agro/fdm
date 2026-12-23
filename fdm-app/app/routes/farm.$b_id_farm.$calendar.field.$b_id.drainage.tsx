@@ -66,7 +66,6 @@ import {
   handleLoaderError,
   isDrainageFieldConflict,
   needsDrainageStartDate,
-  isToastResponse,
 } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { getFieldAvailability } from "~/lib/field-availability"
@@ -802,7 +801,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
         throw data("Ongeldige actie", { status: 400 })
     }
   } catch (error) {
-    if (isToastResponse(error)) return error
     return handleActionError(error)
   }
 }

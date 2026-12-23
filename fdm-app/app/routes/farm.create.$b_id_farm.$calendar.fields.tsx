@@ -1,3 +1,4 @@
+import { getSoilStatus, type SoilStatus } from "@nmi-agro/fdm-calculator"
 import { getCurrentSoilDataForFarm, getFarm, getFields } from "@nmi-agro/fdm-core"
 import { cn } from "cn"
 import {
@@ -21,7 +22,6 @@ import { getCalendar, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
-import { getSoilStatus, type SoilStatus } from "~/lib/soil-status"
 
 // Meta
 

@@ -22,6 +22,7 @@
  *   FDM_REPORT_LOGO          — path to the logo (PNG or JPEG) shown in generated reports
  *   FDM_REPORT_LOGO_INVERTED — path to the logo for dark backgrounds, such as the report cover
  *   FDM_REPORT_COVER         — path to the cover image (PNG or JPEG) of generated reports
+ *   FDM_REPORT_COVER_BBWP    — path to the cover image of the BedrijfsBodemWaterPlan
  *                            — each defaults to the image fdm-app uses, from `public` (in the container)
  *                              or `fdm-app/public` (in the monorepo)
  *   PORT                     — HTTP port (default: 6173)
@@ -71,6 +72,7 @@ const app = createFdmApi(fdm, auth, {
       logo: process.env.FDM_REPORT_LOGO,
       logoInverted: process.env.FDM_REPORT_LOGO_INVERTED,
       coverImage: process.env.FDM_REPORT_COVER,
+      coverImageBbwp: process.env.FDM_REPORT_COVER_BBWP,
     })
     return reportBranding
   },
