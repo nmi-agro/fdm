@@ -45,7 +45,7 @@ import { getSession } from "~/lib/auth.server"
 import { getTimeframeForYears } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { getFarmsThatFitRequest, getRequestLabels } from "~/lib/data-request.server"
-import { handleActionError, handleLoaderError, isToastResponse } from "~/lib/error"
+import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
 import { getReportBranding } from "~/lib/report-branding.server"
@@ -365,7 +365,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 
     throw data("Ongeldige actie", { status: 400 })
   } catch (error) {
-    if (isToastResponse(error)) return error
     // The soil scores of a report (such as the BBWP) are unavailable: a known state, not a bug
     if (error instanceof IndicatorsUnavailableError) {
       return dataWithError(null, REPORT_SCORES_UNAVAILABLE_MESSAGE)

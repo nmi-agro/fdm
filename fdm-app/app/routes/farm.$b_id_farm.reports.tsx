@@ -46,7 +46,7 @@ import { gcsStorage, isGcsConfigured } from "~/integrations/gcs.server"
 import { getNmiApiKey } from "~/integrations/nmi.server"
 import { getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
-import { handleActionError, handleLoaderError, isToastResponse, reportError } from "~/lib/error"
+import { handleActionError, handleLoaderError, reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
 import { getReportBranding } from "~/lib/report-branding.server"
@@ -220,8 +220,6 @@ export async function action({ params, request }: Route.ActionArgs) {
 
     throw data("Ongeldige actie", { status: 400 })
   } catch (err) {
-    // extractFormValuesFromRequest already turned validation errors into a toast response
-    if (isToastResponse(err)) return err
     // The soil scores of a report (such as the BBWP) are unavailable: a known state, not a bug
     if (err instanceof IndicatorsUnavailableError) {
       return dataWithError(null, REPORT_SCORES_UNAVAILABLE_MESSAGE)

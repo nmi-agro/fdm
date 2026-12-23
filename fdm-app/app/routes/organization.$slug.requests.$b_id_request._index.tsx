@@ -59,7 +59,7 @@ import {
   getRequestLabels,
   notifyDataRequestFarms,
 } from "~/lib/data-request.server"
-import { handleActionError, handleLoaderError, isToastResponse } from "~/lib/error"
+import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
 import type { Route } from "./+types/organization.$slug.requests.$b_id_request._index"
@@ -197,7 +197,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
     throw data("Ongeldige actie", { status: 400 })
   } catch (error) {
-    if (isToastResponse(error)) return error
     return handleActionError(error)
   }
 }

@@ -480,12 +480,12 @@ export function getAppAmountOutOfRangeMessage(error: Error): string {
  * than an error.
  *
  * `extractFormValuesFromRequest` throws the already-resolved result of `handleActionError` when
- * form validation fails. An action's outer `catch` should return such a response as-is instead of
- * passing it to `handleActionError` again, which would report it a second time and replace its
- * toast with a generic one.
+ * form validation fails. `handleActionError` uses this check to return such a response as-is, so
+ * it is not reported a second time and its toast is not replaced with a generic one; an action's
+ * `catch` can pass every caught value to `handleActionError` without checking first.
  *
  * Plain `data(message, { status })` responses thrown on purpose have no toast cookie and return
- * `false`, so they still go through `handleActionError` and get a user-facing toast.
+ * `false`, so `handleActionError` still gives them a user-facing toast.
  *
  * @param error - The value caught in a route action.
  * @returns `true` if the value is a `DataWithResponseInit` that sets the toast session cookie.

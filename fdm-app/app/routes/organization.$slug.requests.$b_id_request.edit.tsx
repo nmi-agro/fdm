@@ -19,7 +19,7 @@ import {
   parseDataRequestForm,
   requestApproval,
 } from "~/lib/data-request.server"
-import { handleActionError, handleLoaderError, isToastResponse } from "~/lib/error"
+import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import type { Route } from "./+types/organization.$slug.requests.$b_id_request.edit"
 
@@ -130,7 +130,6 @@ export async function action({ request, params }: Route.ActionArgs) {
         : "De uitvraag is gewijzigd en wacht op goedkeuring.",
     )
   } catch (error) {
-    if (isToastResponse(error)) return error
     return handleActionError(error)
   }
 }
