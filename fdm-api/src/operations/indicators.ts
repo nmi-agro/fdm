@@ -115,6 +115,12 @@ export const FarmIndicatorsSchema = z
           .array(
             FarmMetricSchema.extend({
               indicator_id: z.string().describe("Indicator identifier, e.g. `C_N`."),
+              index: z
+                .number()
+                .optional()
+                .describe(
+                  "Area-weighted index (0..1): the score without the adopted measures, over the same fields as `score`. Absent when any of those fields has no index for the indicator.",
+                ),
             }),
           )
           .describe("Area-weighted score per soil quality indicator."),

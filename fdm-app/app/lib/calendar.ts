@@ -1,6 +1,6 @@
 import type { Timeframe } from "@nmi-agro/fdm-core"
-import type { Params } from "react-router"
 import { TZDate } from "@date-fns/tz"
+import { data, type Params } from "react-router"
 
 /** Time zone in which calendar years are interpreted, matching how fdm-core interprets dates. */
 const calendarTimeZone = "Europe/Amsterdam"
@@ -65,6 +65,10 @@ export function adjustEndDateAtYearStart(end: Date): Date {
 /**
  * Returns the timeframe of the calendar year in the route params (Europe/Amsterdam), or of all
  * supported years when the calendar is not a year (e.g. `all`).
+ *
+ * @throws A `data` response with status 404 when the calendar is a year outside the supported
+ *   range, such as one typed into the URL by hand, so the page shows "page unavailable" instead
+ *   of an unexpected error.
  */
 export function getTimeframe(params: Params): Timeframe {
   const calendar = getCalendar(params)
@@ -78,7 +82,7 @@ export function getTimeframe(params: Params): Timeframe {
     if (!Number.isNaN(year)) {
       // Check if year is supported
       if (!isSupportedYear(year)) {
-        throw new Error(`Unsupported year: ${calendar}`)
+        throw data(`Unsupported year: ${calendar}`, { status: 404 })
       }
       // Set start and end date
       timeframe = getCalendarYearsTimeframe(year, year)

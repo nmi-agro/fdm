@@ -6,6 +6,7 @@ import type { FertilizerPlanReport } from "./fertilizer-plan/types"
 const core = vi.hoisted(() => ({
   addReport: vi.fn(),
   removeReport: vi.fn(),
+  checkPermission: vi.fn(),
 }))
 const data = vi.hoisted(() => ({
   collectFertilizerPlanInput: vi.fn(),
@@ -60,9 +61,71 @@ const collectedInput = {
   cultivationsCatalogue: [{ b_lu_catalogue: "crop-used" }, { b_lu_catalogue: "crop-unused" }],
 }
 
+/** A synthetic field of the fertilizer plan, with soil values and a crop. */
+const planField = (b_id: string, b_name: string, b_bufferstrip: boolean) => {
+  const zeros = <K extends string>(keys: readonly K[]) =>
+    Object.fromEntries(keys.map((key) => [key, 0])) as Record<K, number>
+  return {
+    b_id,
+    b_name,
+    b_area: 2.5,
+    b_bufferstrip,
+    mainCrop: "Grasland",
+    soil: { a_som_loi: 3.5, a_ph_cc: 5.8, a_clay_mi: 20, a_silt_mi: 30, a_sand_mi: 50 },
+    norms: { nitrogen: 230, manure: 170, phosphate: 60 },
+    normsFilling: { nitrogen: 100, manure: 80, phosphate: 30 },
+    advice: zeros([
+      "d_n_req",
+      "d_p_req",
+      "d_k_req",
+      "d_c_req",
+      "d_mg_req",
+      "d_s_req",
+      "d_ca_req",
+      "d_na_req",
+      "d_cu_req",
+      "d_zn_req",
+      "d_co_req",
+      "d_mn_req",
+      "d_mo_req",
+      "d_b_req",
+    ] as const),
+    planned: zeros([
+      "p_dose_n",
+      "p_dose_nw",
+      "p_dose_p",
+      "p_dose_k",
+      "p_dose_eoc",
+      "p_dose_mg",
+      "p_dose_s",
+      "p_dose_ca",
+      "p_dose_na",
+      "p_dose_cu",
+      "p_dose_zn",
+      "p_dose_co",
+      "p_dose_mn",
+      "p_dose_mo",
+      "p_dose_b",
+    ] as const),
+    applications: [],
+  }
+}
+
 describe("renderFertilizerPlanPdf", () => {
   it("renders a PDF from the report and the branding", async () => {
     const pdf = await renderFertilizerPlanPdf(planReport, { name: "FDM" })
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-")
+  }, 30_000)
+
+  it("renders the field pages, the crop areas, the buffer strips and a data request scope", async () => {
+    const pdf = await renderFertilizerPlanPdf(
+      {
+        ...planReport,
+        scope: { b_id_request: "r1", matching_fields: 2, total_fields: 3 },
+        fields: [planField("f1", "Akker", false), planField("f2", "Strook", true)],
+      },
+      { name: "FDM" },
+    )
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-")
   }, 30_000)
 })
@@ -84,6 +147,29 @@ describe("getReportType and getReportJsonSchema", () => {
     expect(jsonSchema).toMatchObject({
       type: "object",
       properties: expect.objectContaining({ farm: expect.any(Object), fields: expect.any(Object) }),
+    })
+  })
+
+  it("stores the BBWP input whole, under its own prefix, with its four blocks", () => {
+    const type = getReportType("bbwp")
+    const input = { year: 2026 } as never
+    expect(type.pruneInput(input)).toBe(input)
+    expect(type.storagePrefix).toBe("bbwp")
+    expect(type.blocks.map((block) => block.id)).toEqual([
+      "farm",
+      "measures",
+      "fieldsAttention",
+      "scores",
+    ])
+  })
+
+  it("returns the BBWP type and its JSON Schema with version", () => {
+    expect(getReportType("bbwp").label).toBe("BedrijfsBodemWaterPlan")
+    const { schemaVersion, jsonSchema } = getReportJsonSchema("bbwp")
+    expect(schemaVersion).toBe("1.0.0")
+    expect(jsonSchema).toMatchObject({
+      type: "object",
+      properties: expect.objectContaining({ scores: expect.any(Object) }),
     })
   })
 
@@ -110,6 +196,7 @@ describe("establishReport", () => {
     data.collectFertilizerPlanInput.mockResolvedValue(collectedInput)
     data.getFertilizerPlanInputHash.mockReturnValue("hash-1")
     data.computeFertilizerPlanData.mockResolvedValue(planReport)
+    core.checkPermission.mockResolvedValue(true)
   })
 
   const input = (storage = createMemoryStorage()) => ({
@@ -121,6 +208,25 @@ describe("establishReport", () => {
     storage,
     nmiApiKey: "key",
     branding: { name: "FDM" },
+  })
+
+  it("checks write access before it reads any input", async () => {
+    core.checkPermission.mockRejectedValue(new Error("Permission denied"))
+    const storage = createMemoryStorage()
+
+    await expect(establishReport(input(storage))).rejects.toThrow("Permission denied")
+
+    expect(core.checkPermission).toHaveBeenCalledWith(
+      fdm,
+      "farm",
+      "write",
+      "farm-1",
+      "p1",
+      "establishReport",
+    )
+    expect(data.collectFertilizerPlanInput).not.toHaveBeenCalled()
+    expect(storage.keys()).toEqual([])
+    expect(core.addReport).not.toHaveBeenCalled()
   })
 
   it("uploads the PDF, then saves the report with its pruned input, output and schema version", async () => {

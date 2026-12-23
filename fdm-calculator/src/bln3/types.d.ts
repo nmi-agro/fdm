@@ -1,4 +1,5 @@
 import type { GwlClasses, SoilTypes } from "@nmi-agro/fdm-core"
+import type { SoilStatus } from "../shared/soil-source"
 import type { Bln3ExclusionReason } from "./exclusion"
 
 /**
@@ -60,6 +61,11 @@ export type Bln3ScoreCollectedInputs = {
   isExcluded?: boolean
   /** Why the field is excluded; set together with `isExcluded`. @internal Not sent to the NMI API. */
   exclusionReason?: Bln3ExclusionReason
+  /**
+   * Whether the soil data comes from a soil analysis (`measured`), only from NMI BodemSchat
+   * estimates (`estimated`) or is missing, see `getSoilStatus`. @internal Not sent to the NMI API.
+   */
+  soilStatus?: SoilStatus
 
   // ── Soil analysis ────────────────────────────────────────────────────────
   /** Calcium occupation of the CEC (%) */

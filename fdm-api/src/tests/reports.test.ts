@@ -1,3 +1,4 @@
+import { IndicatorsUnavailableError } from "@nmi-agro/fdm-calculator"
 import { createMemoryStorage } from "@nmi-agro/fdm-storage"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { FdmApiServices } from "../index"
@@ -44,6 +45,8 @@ function setup(overrides: Partial<FdmApiServices> = {}, withStorage = true) {
     removeReportWithFile: vi.fn().mockResolvedValue(undefined),
     createReportStatusChecker: vi.fn().mockReturnValue(statusChecker),
     getNmiApiKey: () => "key",
+    countFieldsOfFarms: vi.fn().mockResolvedValue({}),
+    getFarm: vi.fn().mockResolvedValue({ b_id_farm: "farm-1" }),
     ...(withStorage ? {} : { getStorage: () => undefined }),
     ...overrides,
   }
@@ -135,6 +138,29 @@ describe("reports", () => {
       const res = await create(app, { b_report_type: "fertilizer_plan", b_report_year: year })
       expect(res.status).toBe(400)
     }
+    expect(services.establishReport).not.toHaveBeenCalled()
+  })
+
+  it("returns 503 when the indicator scores of a BBWP are unavailable", async () => {
+    const { app } = setup({
+      establishReport: vi.fn().mockRejectedValue(new IndicatorsUnavailableError("no key")),
+    })
+    const res = await create(app, { b_report_type: "bbwp", b_report_year: 2026 })
+    expect(res.status).toBe(503)
+    expect(res.headers.get("content-type")).toContain("application/problem+json")
+    const text = await res.text()
+    expect(JSON.parse(text).type).toMatch(/\/problems\/service-unavailable$/)
+    expect(text).not.toContain("no key")
+  })
+
+  it("returns 422 for a farm with more fields than the API supports", async () => {
+    const { app, services } = setup({
+      countFieldsOfFarms: vi.fn().mockResolvedValue({ "farm-1": 100_000 }),
+    })
+    const res = await create(app, { b_report_type: "bbwp", b_report_year: 2026 })
+    expect(res.status).toBe(422)
+    expect(res.headers.get("content-type")).toContain("application/problem+json")
+    expect((await res.json()).type).toMatch(/\/problems\/unprocessable-entity$/)
     expect(services.establishReport).not.toHaveBeenCalled()
   })
 
@@ -277,6 +303,8 @@ describe("report branding and file storage from the configuration", () => {
       establishReport,
       getReport: vi.fn().mockResolvedValue(report),
       getNmiApiKey: () => "key",
+      countFieldsOfFarms: async () => ({}),
+      getFarm: async () => ({ b_id_farm: "farm-1" }),
     } as any
     const storage = createMemoryStorage()
     const withFunction = createFdmApi(
@@ -299,6 +327,8 @@ describe("report branding and file storage from the configuration", () => {
       establishReport,
       getReport: vi.fn().mockResolvedValue(report),
       getNmiApiKey: () => "key",
+      countFieldsOfFarms: async () => ({}),
+      getFarm: async () => ({ b_id_farm: "farm-1" }),
     } as any
     try {
       vi.stubEnv("GCS_BUCKET_NAME", "")

@@ -42,6 +42,16 @@ export const pdfStyles = StyleSheet.create({
     marginBottom: 10,
     letterSpacing: -1,
   },
+  frontReportLogoPanel: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 8,
+    paddingVertical: 20,
+    paddingHorizontal: 26,
+    marginBottom: 24,
+  },
+  frontReportLogo: {
+    width: 340,
+  },
   frontSubtitle: {
     fontSize: 28,
     color: "#94a3b8",
@@ -85,6 +95,10 @@ export const pdfStyles = StyleSheet.create({
   },
   logo: {
     width: 60,
+  },
+  // A wide logo of the report itself, about as high as the title next to it
+  reportLogo: {
+    width: 130,
   },
   title: {
     fontSize: 20,
@@ -159,6 +173,7 @@ export const pdfStyles = StyleSheet.create({
     flex: 1,
   },
   footer: {
+    // Placed for A4 portrait (842 pt high); landscape pages add `footerLandscape`
     position: "absolute",
     top: 780,
     left: 40,
@@ -170,5 +185,9 @@ export const pdfStyles = StyleSheet.create({
     paddingTop: 10,
     fontSize: 8,
     color: "#64748b",
+  },
+  // A4 landscape is 595 pt high: the footer at the same distance from the bottom as in portrait
+  footerLandscape: {
+    top: 533,
   },
 })
