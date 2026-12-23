@@ -65,6 +65,63 @@ export function compareVersions(a: string, b: string): number {
  */
 export const changelogReleases: ChangelogRelease[] = [
   {
+    version: "v0.43.0",
+    date: "2026-12-23",
+    title: "Vernieuwd bedrijfsdashboard, rapporten en uitvragen, en beweiding in de balansen",
+    description:
+      "Het bedrijfsdashboard is compleet vernieuwd. Onder 'Rapporten' maakt u het bemestingsplan en het nieuwe BedrijfsBodemWaterPlan, en via een uitvraag kunt u een rapport indienen bij een organisatie zonder toegang tot uw bedrijf te geven. Beweiding telt mee in de balansen voor stikstof, fosfaat en organische stof. Per perceel kunt u de drainage vastleggen.",
+    items: [
+      {
+        title: "Bedrijfsdashboard compleet vernieuwd",
+        body: "Het dashboard van een bedrijf is compleet vernieuwd. U ziet in één overzicht hoe het bedrijf er in het gekozen jaar voor staat en wat nog aandacht vraagt.",
+      },
+      {
+        title: "Rapporten en het BedrijfsBodemWaterPlan",
+        body: "De pagina 'Bemestingsplan' heet nu 'Rapporten'. U maakt er per jaar een rapport en downloadt het als pdf of als gegevensbestand (JSON). Nieuw is het BedrijfsBodemWaterPlan, met de scores voor bodem en water per perceel en voor het bedrijf, met en zonder de maatregelen die u neemt. Eerder gemaakte bemestingsplannen blijven als pdf beschikbaar.",
+      },
+      {
+        title: "Beweiding telt mee in de balansen",
+        body: "De balansen voor stikstof, fosfaat en organische stof rekenen nu met de mest die dieren in de wei achterlaten. De balansen voor stikstof en fosfaat tellen ook het gras mee dat de dieren eten. De berekening volgt de rekenregels van de KringloopWijzer 2026. Hebt u beweiding vastgelegd, dan veranderen de uitkomsten van deze percelen. Onder 'Aandachtspunten beweiding' ziet u welke beweidingen niet konden worden meegeteld, bijvoorbeeld omdat de uren ontbreken. Moerige klei telt in de stikstofbalans nu als veen, waardoor de berekende lachgasemissie en nitraatuitspoeling op die percelen veranderen.",
+      },
+      {
+        title: "Uitvragen: een rapport indienen bij een organisatie",
+        body: "Een geverifieerde organisatie kan bedrijven om een rapport vragen met een uitvraag. Op de pagina 'Rapporten' ziet u onder 'Uitvragen' welke uitvragen bij uw bedrijf passen: wie erom vraagt, waarom, om welke gegevens, percelen en jaren het gaat, en tot wanneer de organisatie het rapport kan inzien. De eigenaar van het bedrijf beslist of het bedrijf meedoet. De organisatie krijgt alleen het ingediende rapport en geen toegang tot het bedrijf. Doet u mee, dan krijgt de organisatie ook de e-mailadressen van de eigenaren, voor berichten over de uitvraag. U kunt een rapport weer intrekken.",
+      },
+      {
+        title: "Uitvragen plaatsen als organisatie",
+        body: "Beheerders van een geverifieerde organisatie plaatsen een uitvraag onder 'Uitvragen'. U kiest het rapport, de jaren en het doel, en desgewenst een deadline en een doelgroep, zoals een regio of bepaalde gewassen. Een uitvraag wordt eerst beoordeeld en is pas na goedkeuring zichtbaar voor bedrijven. De ingediende rapporten staan op de pagina 'Rapporten' van de organisatie. Is uw organisatie nog niet geverifieerd, dan vraagt u dat aan met 'Verificatie aanvragen'.",
+      },
+      {
+        title: "Drainage per perceel",
+        body: "Percelen hebben een nieuwe pagina 'Drainage'. U legt vast of een perceel gedraineerd is en hoe, met bijvoorbeeld de diepte en de afstand tussen de drains. Bij peilgestuurde drainage houdt u met 'Peil instellen' het peil bij. Ook het doorspuiten en onderbemaling kunt u vastleggen. Dezelfde drainage kunt u in één keer voor meerdere percelen opslaan. Maatregelen waarvoor drainage nodig is, worden aangeboden op percelen die gedraineerd zijn.",
+      },
+      {
+        title: "Bodemanalyses en BodemConditieScore",
+        body: "Is een perceel in zones bemonsterd, dan combineert de app nu zones die tot vier jaar na elkaar zijn bemonsterd. Eerder moest dat binnen een maand zijn gebeurd. Dit werkt door in het bemestingsadvies, de gebruiksnormen, de balansen en de bodemkwaliteit. De BodemConditieScore beoordeelt organische stof en pH van grasland dat in een eerder jaar is gezaaid nu als grasland in plaats van als bouwland. Scores van bestaande beoordelingen kunnen daardoor veranderen.",
+      },
+      {
+        title: "Maatregelen per jaar",
+        body: "Bij 'Maatregel toevoegen' en in de 'Maatregelencatalogus' ziet u alleen de maatregelen die in het gekozen jaar beschikbaar zijn. Een maatregel die u al had vastgelegd maar die in dat jaar niet beschikbaar is, blijft zichtbaar en telt niet mee in de verwachte score.",
+      },
+      {
+        title: "Voorlopige gebruiksnormen voor 2027",
+        body: "U kunt de gebruiksruimte voor 2027 bekijken en Gerrit gebruiken voor een plan voor 2027. De normen voor 2027 zijn voorlopig: ze zijn gelijk aan die voor 2026 totdat RVO de tabellen voor 2027 publiceert. Voor 2025 en 2026 zijn de normen van enkele gewassen gecorrigeerd, waaronder graszaad, roodzwenkgras en pioenrozen.",
+      },
+      {
+        title: "Rollen die een organisatie accepteert",
+        body: "Een organisatie kiest onder 'Toegang van bedrijven' welke rollen zij op een bedrijf accepteert. Nieuwe organisaties accepteren standaard 'Adviseur' en 'Onderzoeker'. Geeft u een organisatie toegang tot uw bedrijf, dan kunt u alleen een rol kiezen die de organisatie accepteert. Geverifieerde organisaties herkent u aan het vinkje achter de naam.",
+      },
+      {
+        title: "Instellingen van het bedrijf in één overzicht",
+        body: "De instellingen van een bedrijf openen met een overzicht van de huidige waarden. Voor beweiding en derogatie kiest u per jaar 'Ja' of 'Nee'. U kunt dus ook vastleggen dat u niet weidt. Een jaar zonder antwoord toont 'Niet ingevuld'.",
+      },
+      {
+        title: "Kleine verbeteringen",
+        body: "Het ophalen van percelen bij RVO met eHerkenning werkt weer, en bij onderhoud aan de kant van RVO ziet u een melding. Datumkiezers openen op de huidige maand van het gekozen jaar. Voegt u een gewas toe dat al met dezelfde zaaidatum op het perceel staat, dan ziet u dat bij het gewas. Beweiding kunt u alleen vastleggen op dagen waarop het perceel grasland heeft. Een dier kunt u alleen verplaatsen naar een koppel waar het qua soort, leeftijd en geslacht in past. De balansen van organisaties met veel bedrijven breken niet meer af doordat de berekening te lang duurt. De app is beter te bedienen met het toetsenbord en een schermlezer.",
+      },
+    ],
+  },
+  {
     version: "v0.40.0",
     date: "2026-11-26",
     title: "Melkvee en beweiding, fosfaatbalans en lachgasemissie in de stikstofbalans",
@@ -118,6 +175,10 @@ export const changelogReleases: ChangelogRelease[] = [
       {
         title: "Pagina's openen sneller",
         body: "Bij het openen van een pagina ziet u een smalle voortgangsbalk bovenaan in plaats van het vervaagde scherm 'Even geduld…'; dat verschijnt alleen nog als het laden langer dan 2 seconden duurt. Nadat u het dashboard van een bedrijf hebt geopend, berekent de app op de achtergrond alvast de indicatoren, de maatregelen, het bemestingsadvies, de gebruiksruimte en de balansen, zodat die pagina's hun resultaten meestal direct tonen. Op bedrijven met veel percelen laden onder meer de percelentabel, de teeltpagina's en de organisatieoverzichten sneller.",
+        correction: {
+          version: "v0.43.0",
+          text: "De app berekent de uitkomsten van een bedrijf niet meer standaard vooraf op de achtergrond. De eerste keer dat u een pagina met een berekening opent, kan het laden daardoor langer duren.",
+        },
       },
       {
         title: "Toegang delen met het e-mailadres",
