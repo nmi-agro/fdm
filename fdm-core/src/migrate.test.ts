@@ -94,7 +94,7 @@ describe("runMigration", () => {
     })
   })
 
-  describe("0055_abnormal_magik", () => {
+  describe("0055_v0-42-0-10", () => {
     const database = `fdm_migration_${process.pid}`
     let previousMigrationsFolderPath: string
     let migrationClient: ReturnType<typeof postgres>
