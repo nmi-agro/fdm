@@ -183,9 +183,10 @@ export const ghgRangePerGroundwaterClass: Record<GroundwaterClass, { min: number
 
 /**
  * Mean highest groundwater level (GHG, cm below surface) per groundwater class (Gt), used for the
- * environmental PSD threshold and the leaching groundwater factor. Derived from the ranges in
- * `ghgRangePerGroundwaterClass`: the middle of a closed range, and the lower bound of an open-ended
- * range (the shallowest level of the class, so the strictest threshold).
+ * environmental PSD threshold when the field has no GHG from the NMI estimate, and for the leaching
+ * groundwater factor. Derived from the ranges in `ghgRangePerGroundwaterClass`: the middle of a
+ * closed range, and the lower bound of an open-ended range (the shallowest level of the class, so
+ * the strictest threshold).
  */
 export const ghgPerGroundwaterClass = Object.fromEntries(
   Object.entries(ghgRangePerGroundwaterClass).map(([gt, { min, max }]) => [

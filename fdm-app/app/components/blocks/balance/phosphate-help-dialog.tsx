@@ -75,7 +75,7 @@ export function PhosphateHelpDialog() {
               Elk perceel wordt beoordeeld tegen een streefzone met twee grenzen. De ondergrens is
               landbouwkundig: P-AL {R.p_al_min}, genoeg voor de opbrengst. De bovengrens is de
               milieugrens voor de fosfaatverzadiging (PSD), per perceel berekend uit P-CaCl₂ en de
-              grondwatertrap (zonder P-CaCl₂ geldt 25%). Onder de zone is{" "}
+              gemiddeld hoogste grondwaterstand (zonder P-CaCl₂ geldt 25%). Onder de zone is{" "}
               <strong className="text-foreground">opbouwen</strong> nodig, in de zone{" "}
               <strong className="text-foreground">onderhouden</strong>, erboven{" "}
               <strong className="text-foreground">afbouwen</strong>. In de zone is een negatieve

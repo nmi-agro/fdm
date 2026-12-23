@@ -50,7 +50,7 @@ Naast de balans schat {{appName}} de uitspoeling van fosfaat. Die wordt niet van
 | Afvoer via gewasresten                                  | Alleen als je de gewasresten van het perceel afvoert                               |
 | Grasopname bij beweiding                                | Gras dat de dieren eten × fosfaatgehalte van het gras                              |
 
-Voor de fosfaattoestand gebruikt {{appName}} uit je bodemanalyse P-AL, P-CaCl₂, P-ox, Fe-ox en Al-ox of de fosfaatverzadigingsgraad, het bodemtype, de grondwatertrap, organische stof, de dichtheid en de bemonsteringsdiepte. Heeft een perceel geen bodemanalyse met P-ox, Fe-ox en Al-ox, dan gebruikt {{appName}} de schatting van NMI BodemSchat voor die locatie. Een gemeten waarde gaat altijd voor. Meer hierover lees je in [Bodemanalyse](/manual/background/bodemanalyse).
+Voor de fosfaattoestand gebruikt {{appName}} uit je bodemanalyse P-AL, P-CaCl₂, P-ox, Fe-ox en Al-ox of de fosfaatverzadigingsgraad, het bodemtype, de grondwatertrap, organische stof, de dichtheid en de bemonsteringsdiepte. Heeft een perceel geen bodemanalyse met P-ox, Fe-ox en Al-ox, dan gebruikt {{appName}} de schatting van NMI BodemSchat voor die locatie. Een gemeten waarde gaat altijd voor. Ontbreekt alleen P-CaCl₂, dan vult de schatting die aan. De gemiddeld hoogste en laagste grondwaterstand komen uit dezelfde schatting. Meer hierover lees je in [Bodemanalyse](/manual/background/bodemanalyse).
 
 ## Hoe wordt de balans berekend? {#berekening}
 
@@ -124,7 +124,7 @@ De fosfaatverzadiging is niet voor elke grond even betrouwbaar. Op kalkrijk zand
 
 ### De milieugrens {#milieugrens}
 
-De milieugrens is de fosfaatverzadiging waarboven het bodemvocht te veel fosfaat bevat voor het oppervlaktewater (van Doorn, 2026). {{appName}} rekent die per perceel uit P-CaCl₂, de fosfaatverzadiging en de grondwatertrap. De toegestane concentratie in het bodemvocht is 0,1 mg P per liter bij een gemiddeld hoogste grondwaterstand tot 25 cm en loopt op tot 0,3 mg P per liter bij 100 cm of dieper. De grondwaterstand volgt uit de definitie van de grondwatertrap. Ontbreekt P-CaCl₂, dan is de milieugrens 25%.
+De milieugrens is de fosfaatverzadiging waarboven het bodemvocht te veel fosfaat bevat voor het oppervlaktewater (van Doorn, 2026). {{appName}} rekent die per perceel uit P-CaCl₂, de fosfaatverzadiging en de gemiddeld hoogste grondwaterstand. De toegestane concentratie in het bodemvocht is 0,1 mg P per liter bij een gemiddeld hoogste grondwaterstand tot 25 cm en loopt op tot 0,3 mg P per liter bij 100 cm of dieper. De grondwaterstand komt uit de schatting van NMI BodemSchat voor het perceel; zonder schatting volgt die uit de definitie van de grondwatertrap. Ontbreekt P-CaCl₂, dan is de milieugrens 25%.
 
 ### Het doel van het perceel {#doel}
 

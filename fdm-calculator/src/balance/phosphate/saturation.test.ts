@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { calculatePhosphateSaturation, calculatePhosphateSaturationThreshold } from "./saturation"
+import {
+  calculateLangmuirAffinity,
+  calculatePhosphateSaturation,
+  calculatePhosphateSaturationThreshold,
+  P_CACL2_EXTRACT_RATIO,
+} from "./saturation"
 
 describe("calculatePhosphateSaturation sources", () => {
   it("should report the source of P-AL separately from the source of the PSD", () => {
@@ -151,11 +156,57 @@ describe("calculatePhosphateSaturationThreshold", () => {
     expect(threshold.c_p_env).toBeCloseTo(0.1 + (0.2 * 35) / 75)
   })
 
+  it("should use the GHG of the field before the groundwater class", () => {
+    const saturation = calculatePhosphateSaturation(soil)
+    // Gt IIIa would give 12.5 cm; the NMI estimate of the field gives 60 cm
+    const threshold = calculatePhosphateSaturationThreshold(saturation, soil, 60)
+    expect(threshold.ghg).toBe(60)
+    expect(threshold.c_p_env).toBeCloseTo(0.1 + (0.2 * 35) / 75)
+    expect(threshold.warnings).toEqual([])
+  })
+
+  it("should give a higher threshold when the field GHG is deeper than the Gt value", () => {
+    // Gt VI: 60 cm from the table; the estimate of the location: 75 cm
+    const gtVI = [{ ...soil[0], b_gwl_class: "VI" as const }]
+    const saturation = calculatePhosphateSaturation(gtVI)
+    const fromClass = calculatePhosphateSaturationThreshold(saturation, gtVI)
+    const fromField = calculatePhosphateSaturationThreshold(saturation, gtVI, 75)
+    expect(fromClass.psd_env).toBeCloseTo(27.39, 2)
+    expect(fromField.psd_env).toBeCloseTo(31.28, 2)
+    expect(fromField.psd_env).toBeGreaterThan(fromClass.psd_env ?? 0)
+  })
+
+  it("should use the strictest critical concentration without GHG and groundwater class", () => {
+    const unknown = [{ ...soil[0], b_gwl_class: undefined }]
+    const saturation = calculatePhosphateSaturation(unknown)
+    const threshold = calculatePhosphateSaturationThreshold(saturation, unknown)
+    expect(threshold.ghg).toBeNull()
+    expect(threshold.c_p_env).toBeCloseTo(0.1)
+    expect(threshold.warnings.join(" ")).toMatch(/Grondwaterstand en grondwatertrap onbekend/)
+  })
+
   it("should fall back to 25% without P-CaCl2", () => {
     const noCc = [{ ...soil[0], a_p_cc: undefined }]
     const saturation = calculatePhosphateSaturation(noCc)
     const threshold = calculatePhosphateSaturationThreshold(saturation, noCc)
     expect(threshold.source).toBe("default_25")
     expect(threshold.value).toBe(25)
+  })
+})
+
+describe("calculateLangmuirAffinity", () => {
+  it("gives the affinity of van Doorn et al. (2025, Eq. 6)", () => {
+    // PSD 37 %, P-CaCl2 3 mg / kg in the 1:10 extract: C = 0.3 / 31 mol / m³
+    const c_p = (3 * P_CACL2_EXTRACT_RATIO) / 31
+    expect(calculateLangmuirAffinity(37, c_p, 0.5, 0.167)).toBeCloseTo(
+      (0.167 * 37) / (c_p * 0.5 * 63),
+      10,
+    )
+  })
+
+  it("is inversely proportional to the concentration", () => {
+    const a = calculateLangmuirAffinity(30, 0.01, 0.5, 0.167)
+    const b = calculateLangmuirAffinity(30, 0.026, 0.5, 0.167)
+    expect(a / b).toBeCloseTo(2.6, 10)
   })
 })

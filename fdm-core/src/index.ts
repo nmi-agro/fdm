@@ -312,6 +312,7 @@ export {
   getDrainageLevel,
   getDrainages,
   getDrainagesForFarm,
+  getDrainagesForFarms,
   getSubpolderStatus,
   getSubpolderStatuses,
   hasLevelControl,

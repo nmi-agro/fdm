@@ -530,7 +530,7 @@ export function PhosphateSaturationCard({
               </Detail>
               <Detail title="Grenswaarde">
                 {psd.threshold.source === "field"
-                  ? `Per perceel berekend uit P-CaCl₂ en de grondwatertrap (gemiddeld hoogste grondwaterstand ${formatNumberNl(psd.threshold.ghg)} cm): milieugrens ${formatNumberNl(psd.threshold.psd_env)} %.`
+                  ? `Per perceel berekend uit P-CaCl₂ en de gemiddeld hoogste grondwaterstand (${formatNumberNl(psd.threshold.ghg)} cm): milieugrens ${formatNumberNl(psd.threshold.psd_env)} %.`
                   : "Geen P-CaCl₂ bekend: de algemene grens van 25 % is gebruikt."}
               </Detail>
               <Detail title="Bronnen">

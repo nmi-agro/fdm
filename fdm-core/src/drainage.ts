@@ -235,34 +235,88 @@ export async function getDrainagesForFarm(
   try {
     await checkPermission(fdm, "farm", "read", b_id_farm, principal_id, "getDrainagesForFarm")
 
-    const fields = await fdm
-      .select({ b_id: schema.fieldAcquiring.b_id })
-      .from(schema.fieldAcquiring)
-      .where(eq(schema.fieldAcquiring.b_id_farm, b_id_farm))
-    const result = new Map<string, Drainage[]>()
-    if (fields.length === 0) return result
-
-    const rows = await selectDrainageRows(
-      fdm,
-      inArray(
-        schema.drainageInstalling.b_id,
-        fields.map((field: { b_id: string }) => field.b_id),
-      ),
-    )
-    const drainages = await withLevelsAndFlushings(
-      fdm,
-      filterByTimeframe(rows, timeframe),
-      timeframe,
-    )
-    for (const drainage of drainages) {
-      const list = result.get(drainage.b_id)
-      if (list) list.push(drainage)
-      else result.set(drainage.b_id, [drainage])
-    }
-    return result
+    const result = await selectDrainagesOfFarms(fdm, [b_id_farm], timeframe)
+    return result.get(b_id_farm) ?? new Map()
   } catch (err) {
     throw handleError(err, "Exception for getDrainagesForFarm", { b_id_farm })
   }
+}
+
+/**
+ * Retrieves the drainages of all fields of several farms at once, per farm and field.
+ *
+ * This is the multi-farm form of `getDrainagesForFarm`: it checks read access to all farms at once
+ * and then reads the drainages of all farms together. The drainages of each farm are the same as
+ * `getDrainagesForFarm` returns for that farm.
+ *
+ * @param fdm - The FDM instance.
+ * @param principal_id - The principal requesting the drainages. Needs read access to every farm.
+ * @param b_id_farms - The farms.
+ * @param timeframe - Optional timeframe.
+ * @returns The drainages per farm ID, then per field ID. Every requested farm is in the map;
+ *   fields without a record are absent.
+ * @throws When the principal may not read one of the farms.
+ * @alpha
+ */
+export async function getDrainagesForFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<
+  Map<schema.farmsTypeSelect["b_id_farm"], Map<schema.fieldsTypeSelect["b_id"], Drainage[]>>
+> {
+  try {
+    const farmIds = [...new Set(b_id_farms)]
+    if (farmIds.length === 0) return new Map()
+
+    await checkPermission(fdm, "farm", "read", farmIds, principal_id, "getDrainagesForFarms")
+
+    return await selectDrainagesOfFarms(fdm, farmIds, timeframe)
+  } catch (err) {
+    throw handleError(err, "Exception for getDrainagesForFarms", { b_id_farms })
+  }
+}
+
+/**
+ * Reads the drainages of the fields of the given farms, without a permission check. Callers check
+ * read access to each farm first.
+ *
+ * @returns The drainages per farm and field; every given farm is in the map.
+ */
+async function selectDrainagesOfFarms(
+  fdm: FdmType,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Map<string, Drainage[]>>> {
+  const result = new Map<string, Map<string, Drainage[]>>(
+    b_id_farms.map((b_id_farm) => [b_id_farm, new Map()]),
+  )
+  const fields: { b_id: string; b_id_farm: string }[] = await fdm
+    .select({ b_id: schema.fieldAcquiring.b_id, b_id_farm: schema.fieldAcquiring.b_id_farm })
+    .from(schema.fieldAcquiring)
+    .where(inArray(schema.fieldAcquiring.b_id_farm, b_id_farms))
+  if (fields.length === 0) return result
+
+  const rows = await selectDrainageRows(
+    fdm,
+    inArray(
+      schema.drainageInstalling.b_id,
+      fields.map((field) => field.b_id),
+    ),
+  )
+  const drainages = await withLevelsAndFlushings(fdm, filterByTimeframe(rows, timeframe), timeframe)
+  const byField = new Map<string, Drainage[]>()
+  for (const drainage of drainages) {
+    const list = byField.get(drainage.b_id)
+    if (list) list.push(drainage)
+    else byField.set(drainage.b_id, [drainage])
+  }
+  for (const { b_id, b_id_farm } of fields) {
+    const ofField = byField.get(b_id)
+    if (ofField) result.get(b_id_farm)?.set(b_id, ofField)
+  }
+  return result
 }
 
 /**

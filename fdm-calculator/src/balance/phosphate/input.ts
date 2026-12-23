@@ -1,5 +1,6 @@
 import type {
   Cultivation,
+  Drainage,
   FdmType,
   FertilizerApplication,
   Field,
@@ -14,6 +15,9 @@ import {
   getCultivationsForFarm,
   getCultivationsForFarms,
   getCultivationsFromCatalogue,
+  getDrainages,
+  getDrainagesForFarm,
+  getDrainagesForFarms,
   getFertilizerApplications,
   getFertilizerApplicationsForFarm,
   getFertilizerApplicationsForFarms,
@@ -66,7 +70,10 @@ export type PhosphateInputOptions = {
  * - the crop history of the earlier years (BRP), so the long-term average also covers years without
  *   registered cultivations;
  * - for a field without a soil analysis that has P-ox, Fe-ox and Al-ox, the estimated oxalate
- *   values, P-CaCl₂ and PSD, as an undated analysis, so measured analyses still come first.
+ *   values, P-CaCl₂ and PSD, and for a field with oxalate data but without P-CaCl₂ the estimated
+ *   P-CaCl₂, as an undated analysis, so measured analyses still come first;
+ * - the mean highest and lowest groundwater level of the field (`groundwater`), for the
+ *   environmental PSD threshold and the leaching.
  *
  * Buffer strips and fields without a centroid are left as they are, and so is a field whose
  * estimates cannot be retrieved.
@@ -105,21 +112,32 @@ async function addSoilEstimates(
     const hasOxalate = fieldInput.soilAnalyses.some(
       (a) => a.a_p_ox != null && a.a_fe_ox != null && a.a_al_ox != null,
     )
+    const hasPcc = fieldInput.soilAnalyses.some((a) => a.a_p_cc != null)
+    // Only the values the field lacks: estimated oxalate data without measured oxalate data, and
+    // the estimated P-CaCl2 also when only the P-CaCl2 is missing
+    const estimateAnalysis = {
+      a_source: estimate.a_source,
+      ...(hasOxalate
+        ? {}
+        : {
+            a_p_ox: estimate.a_p_ox,
+            a_fe_ox: estimate.a_fe_ox,
+            a_al_ox: estimate.a_al_ox,
+            a_p_sg: estimate.a_p_sg,
+          }),
+      ...(hasOxalate && hasPcc ? {} : { a_p_cc: estimate.a_p_cc }),
+    }
+    const addsValues = Object.keys(estimateAnalysis).length > 1
     input.fields[index] = {
       ...fieldInput,
-      soilAnalyses: hasOxalate
-        ? fieldInput.soilAnalyses
-        : [
-            ...fieldInput.soilAnalyses,
-            {
-              a_source: estimate.a_source,
-              a_p_ox: estimate.a_p_ox,
-              a_fe_ox: estimate.a_fe_ox,
-              a_al_ox: estimate.a_al_ox,
-              a_p_cc: estimate.a_p_cc,
-              a_p_sg: estimate.a_p_sg,
-            },
-          ],
+      soilAnalyses: addsValues
+        ? [...fieldInput.soilAnalyses, estimateAnalysis]
+        : fieldInput.soilAnalyses,
+      groundwater: {
+        b_gwl_ghg: estimate.b_gwl_ghg,
+        b_gwl_glg: estimate.b_gwl_glg,
+        a_source: estimate.a_source,
+      },
       ...(cultivation_history.length > 0 ? { cultivation_history } : {}),
     }
   })
@@ -274,6 +292,35 @@ function assembleFieldInputs(fields: Field[], records: FarmRecords): PhosphateFi
   })
 }
 
+/**
+ * Reads the drainages of the timeframe, per field: of the single field, or of all fields of the
+ * farm. Only for the selected year: the leaching is not calculated for earlier years.
+ */
+async function collectDrainages(
+  tx: FdmType,
+  principal_id: PrincipalId,
+  b_id_farm: fdmSchema.farmsTypeSelect["b_id_farm"],
+  timeframe: Timeframe,
+  single?: SingleField,
+): Promise<Map<string, Drainage[]>> {
+  if (single) {
+    const drainages = await getDrainages(tx, principal_id, single.field.b_id, timeframe)
+    return new Map([[single.field.b_id, drainages]])
+  }
+  return getDrainagesForFarm(tx, principal_id, b_id_farm, timeframe)
+}
+
+/** Adds the drainages of each field to its input (pure, no queries). */
+function withDrainages(
+  fields: PhosphateFieldInput[],
+  drainagesByField: Map<string, Drainage[]>,
+): PhosphateFieldInput[] {
+  return fields.map((field) => ({
+    ...field,
+    drainages: drainagesByField.get(field.field.b_id) ?? [],
+  }))
+}
+
 /** Whether a date lies in the timeframe (inclusive). */
 function inFrame(date: Date | null | undefined, frame: { start: Date; end: Date }): boolean {
   if (!date) return false
@@ -414,20 +461,26 @@ export async function collectInputForPhosphateBalance(
   const input = await fdm.transaction(async (tx: FdmType) => {
     // A single field and its soil analyses are the same for the current year and the history
     const single = b_id ? await readSingleField(tx, principal_id, b_id_farm, b_id) : undefined
-    const [fieldsWithoutGrazing, historyWithoutGrazing, cultivationDetails, fertilizerDetails] =
-      await Promise.all([
-        collectFieldInputs(tx, principal_id, b_id_farm, timeFrame, single),
-        collectHistory(tx, principal_id, b_id_farm, timeFrame, historyYears, single),
-        getCultivationsFromCatalogue(tx, principal_id, b_id_farm),
-        getFertilizersFromCatalogue(tx, principal_id, b_id_farm),
-      ])
+    const [
+      fieldsWithoutGrazing,
+      historyWithoutGrazing,
+      cultivationDetails,
+      fertilizerDetails,
+      drainagesByField,
+    ] = await Promise.all([
+      collectFieldInputs(tx, principal_id, b_id_farm, timeFrame, single),
+      collectHistory(tx, principal_id, b_id_farm, timeFrame, historyYears, single),
+      getCultivationsFromCatalogue(tx, principal_id, b_id_farm),
+      getFertilizersFromCatalogue(tx, principal_id, b_id_farm),
+      collectDrainages(tx, principal_id, b_id_farm, timeFrame, single),
+    ])
     const { fields, history } = await addGrazing(
       tx,
       principal_id,
       b_id_farm,
       timeFrame,
       historyYears,
-      fieldsWithoutGrazing,
+      withDrainages(fieldsWithoutGrazing, drainagesByField),
       historyWithoutGrazing,
       b_id,
       options.grazing,
@@ -486,7 +539,7 @@ async function collectPhosphateInputOfFarms(
 
   // Read the catalogues and the records of all farms together, a few queries per kind of record
   // in total. No transaction: the reads run in parallel on separate pooled connections.
-  const [catalogues, fieldsByFarm, historyFieldsByFarm] = await Promise.all([
+  const [catalogues, fieldsByFarm, historyFieldsByFarm, drainagesByFarm] = await Promise.all([
     collectCataloguesForFarms(fdm, principal_id, uniqueFarmIds),
     collectFieldInputsForFarms(fdm, principal_id, uniqueFarmIds, timeFrame),
     historyYears > 0
@@ -497,6 +550,8 @@ async function collectPhosphateInputOfFarms(
           historyPeriod(timeFrame, historyYears),
         )
       : new Map<string, PhosphateFieldInput[]>(),
+    // Only for the selected year: the leaching is not calculated for earlier years
+    getDrainagesForFarms(fdm, principal_id, uniqueFarmIds, timeFrame),
   ])
   // The grazings of the timeframe and its earlier years, as collectGrazingInputForBalances. Read
   // after the fields, so they include the grazings of every field that was read.
@@ -513,7 +568,10 @@ async function collectPhosphateInputOfFarms(
         b_id_farm,
         timeFrame,
         historyYears,
-        fieldsByFarm.get(b_id_farm) ?? [],
+        withDrainages(
+          fieldsByFarm.get(b_id_farm) ?? [],
+          drainagesByFarm.get(b_id_farm) ?? new Map(),
+        ),
         historyYears > 0
           ? splitHistory(historyFieldsByFarm.get(b_id_farm) ?? [], timeFrame, historyYears)
           : [],

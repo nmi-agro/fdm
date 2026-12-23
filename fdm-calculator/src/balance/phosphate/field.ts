@@ -115,7 +115,11 @@ export function calculatePhosphateBalanceField(
 
   const fertilizerDetails = new Map(input.fertilizerDetails.map((d) => [d.p_id_catalogue, d]))
   const cultivationDetails = new Map(input.cultivationDetails.map((d) => [d.b_lu_catalogue, d]))
-  const threshold = calculatePhosphateSaturationThreshold(saturation, fieldInput.soilAnalyses)
+  const threshold = calculatePhosphateSaturationThreshold(
+    saturation,
+    fieldInput.soilAnalyses,
+    fieldInput.groundwater?.b_gwl_ghg,
+  )
 
   // 1. Supply, removal, balance and leaching of the selected year
   const warnings: string[] = []

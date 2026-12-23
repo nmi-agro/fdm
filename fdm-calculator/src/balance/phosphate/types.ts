@@ -1,6 +1,7 @@
 import type {
   BaseFertilizerApplication,
   Cultivation,
+  Drainage,
   CultivationCatalogue,
   Fertilizer,
   Field,
@@ -67,6 +68,18 @@ export type PhosphateFieldInput = {
    * `collectGrazingInputForFarm`). Without it, the grazing terms are 0.
    */
   grazing?: FieldGrazingInput
+  /**
+   * Optional drainages of the field in the timeframe (see `getDrainages`), for the phosphate
+   * leaching. Empty or absent when nothing is recorded.
+   */
+  drainages?: Drainage[]
+  /**
+   * Optional mean highest (`b_gwl_ghg`) and lowest (`b_gwl_glg`) groundwater level of the field, in
+   * cm below the surface, from the NMI soil estimate (`a_source`). Soil analyses only record the
+   * groundwater class (`b_gwl_class`), so these levels come from the estimate. Absent without an
+   * estimate.
+   */
+  groundwater?: { b_gwl_ghg: number; b_gwl_glg: number; a_source: string }
 }
 
 /** Cultivation catalogue properties used by the phosphate balance. */
@@ -203,7 +216,10 @@ export type PhosphateSaturationThreshold = {
   source: "field" | "default_25"
   /** Environmental PSD threshold (%) */
   psd_env: number | null
-  /** Mean highest groundwater level (cm below surface) derived from b_gwl_class */
+  /**
+   * Mean highest groundwater level (cm below surface): of the field from the NMI estimate, else
+   * derived from b_gwl_class
+   */
   ghg: number | null
   /** Critical ortho-P concentration (mg P / L) */
   c_p_env: number | null
