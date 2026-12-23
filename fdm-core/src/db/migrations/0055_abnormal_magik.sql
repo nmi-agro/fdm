@@ -11,3 +11,5 @@ UPDATE "fdm"."animal_leaving" SET "l_leaving_method" = 'transferred' WHERE "l_le
 DROP TYPE "fdm"."l_leaving_method";--> statement-breakpoint
 CREATE TYPE "fdm"."l_leaving_method" AS ENUM('transferred', 'slaughtered', 'died', 'exported', 'culled', 'missing');--> statement-breakpoint
 ALTER TABLE "fdm"."animal_leaving" ALTER COLUMN "l_leaving_method" SET DATA TYPE "fdm"."l_leaving_method" USING "l_leaving_method"::"fdm"."l_leaving_method";--> statement-breakpoint
+ALTER TABLE "fdm"."animals" ALTER COLUMN "l_coatcolor" SET DATA TYPE "fdm"."l_coatcolor" USING "l_coatcolor"::"fdm"."l_coatcolor";--> statement-breakpoint
+ALTER TABLE "fdm"."animals" ADD COLUMN "l_id_eartag_mother" text;
