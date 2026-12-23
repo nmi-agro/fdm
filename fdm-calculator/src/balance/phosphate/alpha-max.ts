@@ -10,9 +10,20 @@ import type { SoilAnalysis } from "@nmi-agro/fdm-core"
  * - `beta_max`: scaling factor of the Langmuir sorption maximum used for the environmental PSD threshold
  *   (van Doorn, 2026, Eq. 5.5): 0.167, and 0.125 for peat (Schoumans & Chardon, 2015).
  * - `p_al_buffer`: kg P2O5 / ha needed to change P-AL by 1 mg P2O5 / 100 g in the arable layer
- *   (0–25 cm), with its range. Draft values, still to be reviewed.
+ *   (0–25 cm), with its range: 65 on sand, 50 on clay and loess, 45 on peat. An assumption: no
+ *   published source gives these values. They reproduce the P-AL decline measured in a long-term
+ *   trial on sand (−0.95 predicted, −1.0 P-AL per year measured), while the repair formula of the
+ *   Handboek Bodem en Bemesting (26.24 for all soils) would predict −2.4. No buffer is known for
+ *   grassland or for P-CaCl2.
  * - `fixation`: kg P2O5 / ha / year that becomes unavailable at a balanced supply: 20 on mineral soils
- *   (Handboek Bodem en Bemesting), not set for peat.
+ *   (Handboek Bodem en Bemesting, which gives no source; its Pw page gives 5–20 kg as unavoidable
+ *   loss), not set for peat. It is one net constant from long-term trials: the surplus that kept
+ *   P-AL level. It covers sorption into forms that P-AL does not extract, organic P, transport below
+ *   the sampled layer, and leaching and runoff, which in such trials was 0.4–5.0 kg P / ha / year
+ *   (Ehlert & Dekker 2008; van der Salm et al. 2017; Ehlert et al. 2018; van Rotterdam et al. 2021).
+ *   Limits: one value for all mineral fields, tied to the P-AL test and the trial depth, and it
+ *   cannot be split into its processes. The leaching of the field is estimated separately and is
+ *   also subtracted in the trend, so it overlaps with the leaching part of the fixation.
  * - Fallback bulk density (indicative, Chardon et al. 2007), used only when a field has no data of
  *   its own. There are no fallback values for Fe-ox and Al-ox: they come from a soil analysis or
  *   from the NMI BodemSchat estimate of the location.
