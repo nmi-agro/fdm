@@ -45,9 +45,10 @@ function announce(message: SessionMessage): void {
 }
 
 /**
- * Removes what this tab keeps in `sessionStorage`. Call it just before the sign-out request, which
- * must load a new document so the state in memory goes too. The other tabs hear of the sign-out
- * from the sign-in page it lands on (see {@link useAnnounceSignedOut}).
+ * Removes what this tab keeps in `sessionStorage`. Call it just before loading a new document, so
+ * the state in memory goes too: the sign-out request, or the reload after a sign-out in another tab.
+ * The other tabs hear of a sign-out from the sign-in page it lands on (see
+ * {@link useAnnounceSignedOut}).
  */
 export function clearSessionState(): void {
   try {
@@ -79,7 +80,8 @@ export function useAnnounceSignedOut(): void {
  * - When the tab last showed another user, it clears `sessionStorage` and reloads the page, which
  *   also clears the loader data and the stores in memory.
  * - When another tab announces another user, or a sign-out, it reloads the page: the server then
- *   shows the signed-in user, or sends the browser to the sign-in page.
+ *   shows the signed-in user, or sends the browser to the sign-in page. After a sign-out it clears
+ *   `sessionStorage` first.
  *
  * Call it from every signed-in layout component itself, not from the sidebar: on a narrow screen
  * the sidebar content is mounted only while it is open.
@@ -106,9 +108,10 @@ export function useSessionBoundary(principalId: string): void {
     const channel = openChannel()
     if (!channel) return
     channel.onmessage = (event: MessageEvent<SessionMessage>) => {
-      if (event.data?.principalId !== principalId) {
-        window.location.reload()
-      }
+      if (event.data?.principalId === principalId) return
+      // After a sign-out this tab may never show a user again, so its state must go now
+      if (event.data?.principalId === null) clearSessionState()
+      window.location.reload()
     }
     return () => channel.close()
   }, [principalId])

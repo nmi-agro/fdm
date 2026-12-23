@@ -119,6 +119,15 @@ describe("useSessionBoundary and the sign-out", () => {
     expect(reload).toHaveBeenCalledTimes(2)
   })
 
+  it("clears the stored state when another tab announces a sign-out", async () => {
+    const { useSessionBoundary } = await import("./use-session-boundary")
+    useSessionBoundary("user-a")
+    store.set("selected-field-storage", "{}")
+    receive({ principalId: null })
+    expect(store.size).toBe(0)
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
   it("stops listening when the layout unmounts", async () => {
     const { useSessionBoundary } = await import("./use-session-boundary")
     useSessionBoundary("user-a")
