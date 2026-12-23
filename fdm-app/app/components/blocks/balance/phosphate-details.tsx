@@ -14,18 +14,10 @@ import { formatNumberNl, PHOSPHATE_UNIT } from "./phosphate-format"
 
 type Item = { id: string; value: number }
 
-/** Dutch label of the leaching risk class (PSD relative to the field threshold). */
-const LEACHING_RISK_LABELS = {
-  low: "verzadiging onder de grens",
-  medium: "verzadiging boven de grens",
-  high: "verzadiging ruim boven de grens",
-  unknown: "verzadiging onbekend",
-} as const
-
 /**
  * Accordion with the terms of the phosphate balance of a field: supply per fertilizer type and
  * application, mineralisation, deposition and grazing, removal per harvest, per cultivation whose
- * crop residues are removed and per grazing, and the leaching (not part of the balance).
+ * crop residues are removed and per grazing, and the leaching (part of the balance).
  *
  * @param balanceData - The phosphate balance of the field.
  * @param fieldInput - The input of the field (for names and dates).
@@ -204,14 +196,13 @@ export function PhosphateBalanceDetails({
       </AccordionItem>
       <AccordionItem value="leaching">
         <AccordionTrigger>
-          Uitspoeling (eerste schatting, niet in de balans): {formatNumberNl(leaching.total, 1)}{" "}
-          {PHOSPHATE_UNIT}
+          Uitspoeling per jaar: {formatNumberNl(leaching.total, 1)} {PHOSPHATE_UNIT}
         </AccordionTrigger>
         <AccordionContent>
           <p className="text-muted-foreground ml-4 text-sm">
-            {leaching.total === 0
-              ? "Geen overschot, dus geen extra uitspoeling geschat."
-              : `Overschot × ${formatNumberNl(leaching.factor, 3)} (${LEACHING_RISK_LABELS[leaching.risk]}: ${formatNumberNl(leaching.fraction, 2)}; grondwater: × ${formatNumberNl(leaching.groundwater_factor, 2)}).`}
+            {leaching.inputs === null
+              ? (leaching.warnings[0] ?? "Uitspoeling niet berekend.")
+              : `${formatNumberNl(leaching.total_p, 2)} kg P per ha per jaar met ${formatNumberNl(leaching.water_discharge, 0)} mm waterafvoer, gemiddeld ${formatNumberNl(leaching.concentration_total_p, 2)} mg P per liter.`}
           </p>
         </AccordionContent>
       </AccordionItem>

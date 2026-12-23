@@ -88,3 +88,25 @@ export function calculatePrecipitationSurplus(years: PrecipitationSurplusYear[])
     .reduce((sum, year) => sum.add(calculatePrecipitationSurplusOfYear(year)), new Decimal(0))
     .dividedBy(years.length)
 }
+
+/**
+ * The year of a field for the precipitation surplus: its main cultivation (see
+ * `getMainCultivation`) and whether a catch crop grew next to it in that year (pandex `m_green`).
+ *
+ * @param fieldInput - The cultivations of the field in the year.
+ * @param main - The main cultivation of the year (see `getMainCultivationOfField`).
+ * @returns The year for `calculatePrecipitationSurplus`.
+ * @alpha
+ */
+export function toPrecipitationSurplusYear(
+  fieldInput: Pick<PhosphateFieldInput, "cultivations">,
+  main: PhosphateFieldInput["cultivations"][number],
+): PrecipitationSurplusYear {
+  return {
+    b_lu_catalogue: main.b_lu_catalogue,
+    b_lu_croprotation: main.b_lu_croprotation,
+    m_green: fieldInput.cultivations.some(
+      (c) => c.b_lu !== main.b_lu && c.b_lu_croprotation === "catchcrop",
+    ),
+  }
+}

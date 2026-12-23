@@ -83,9 +83,7 @@ export type {
   PhosphateBalanceInput,
   PhosphateFieldInput,
   PhosphateFrame,
-  // The balance still returns the surplus estimate; the PLEASE result takes this name once the
-  // balance uses it
-  PhosphateSurplusLeaching as PhosphateLeaching,
+  PhosphateLeaching,
   PhosphateLongTermBalance,
   PhosphateProjection,
   PhosphateSaturation,

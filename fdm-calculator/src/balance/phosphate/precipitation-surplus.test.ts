@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { PrecipitationSurplusYear } from "./precipitation-surplus"
-import { calculatePrecipitationSurplus } from "./precipitation-surplus"
+import { calculatePrecipitationSurplus, toPrecipitationSurplusYear } from "./precipitation-surplus"
 
 // Expected values: `calc_psp` of the Open Bodem Index Calculator 4.4.2 with its default green-manure
 // months (October–March), for one year each.
@@ -73,5 +73,40 @@ describe("calculatePrecipitationSurplus", () => {
 
   it("returns 0 for an empty rotation", () => {
     expect(calculatePrecipitationSurplus([]).toNumber()).toBe(0)
+  })
+})
+
+describe("toPrecipitationSurplusYear", () => {
+  const cultivation = {
+    b_lu: "c1",
+    b_lu_catalogue: "nl_259",
+    b_lu_name: "Snijmaïs",
+    b_lu_croprotation: "maize" as const,
+    m_cropresidue: false,
+    b_lu_start: new Date("2025-04-15"),
+    b_lu_end: new Date("2025-09-30"),
+  }
+
+  it("takes the main cultivation without a catch crop", () => {
+    expect(toPrecipitationSurplusYear({ cultivations: [cultivation] }, cultivation)).toEqual({
+      b_lu_catalogue: "nl_259",
+      b_lu_croprotation: "maize",
+      m_green: false,
+    })
+  })
+
+  it("marks a catch crop next to the main cultivation as a green manure", () => {
+    const catchCrop = {
+      ...cultivation,
+      b_lu: "c2",
+      b_lu_catalogue: "nl_3504",
+      b_lu_croprotation: "catchcrop" as const,
+      b_lu_start: new Date("2025-10-01"),
+      b_lu_end: null,
+    }
+    const year = toPrecipitationSurplusYear({ cultivations: [cultivation, catchCrop] }, cultivation)
+    expect(year.m_green).toBe(true)
+    // Silage maize followed by a green manure (OBIC calc_psp)
+    expect(calculatePrecipitationSurplus([year]).toNumber()).toBeCloseTo(336.577, 3)
   })
 })

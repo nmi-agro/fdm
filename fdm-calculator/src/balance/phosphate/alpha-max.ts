@@ -17,13 +17,29 @@ import type { SoilAnalysis } from "@nmi-agro/fdm-core"
  *   grassland or for P-CaCl2.
  * - `fixation`: kg P2O5 / ha / year that becomes unavailable at a balanced supply: 20 on mineral soils
  *   (Handboek Bodem en Bemesting, which gives no source; its Pw page gives 5–20 kg as unavoidable
- *   loss), not set for peat. It is one net constant from long-term trials: the surplus that kept
- *   P-AL level. It covers sorption into forms that P-AL does not extract, organic P, transport below
- *   the sampled layer, and leaching and runoff, which in such trials was 0.4–5.0 kg P / ha / year
- *   (Ehlert & Dekker 2008; van der Salm et al. 2017; Ehlert et al. 2018; van Rotterdam et al. 2021).
- *   Limits: one value for all mineral fields, tied to the P-AL test and the trial depth, and it
- *   cannot be split into its processes. The leaching of the field is estimated separately and is
- *   also subtracted in the trend, so it overlaps with the leaching part of the fixation.
+ *   loss), not set for peat. It is one net constant from long-term trials: the surplus that kept the
+ *   P status level, such as 20 kg P2O5 / ha / year on the grassland trials of Soerendonk (sand) and
+ *   Zegveld (peat) and about 40 on Heino (sand) (Ehlert et al. 2018, p. 36), and 10–20 kg at a
+ *   sufficient P status on arable land (Ehlert & Dekker 2008). It covers the conversion into forms
+ *   that P-AL and Pw do not extract, organic P, transport to deeper layers, and leaching and runoff
+ *   (Ehlert & Dekker 2008; van Rotterdam et al. 2021, p. 4 and 30). On four of the grassland
+ *   trials, the leaching from the root zone (0–30 cm) over 1997–2004 was 1.0–11.4 kg P2O5 / ha / year
+ *   (0.4–5.0 kg P), calculated as SWAP water fluxes times measured soil-solution concentrations,
+ *   and the same at a balanced and a surplus supply except on peat (Ehlert et al. 2018, p. 48–49,
+ *   after Van Middelkoop et al. 2007). Limits: one value for all mineral fields, tied to the P-AL
+ *   test and the trial depth, and it cannot be split into its processes. The PLEASE leaching of the
+ *   field is part of the balance as well, so it overlaps with the leaching part of the fixation.
+ *   The overlap is documented, not corrected.
+ *
+ *   Sources: Ehlert, P.A.I. & Dekker, P.H.M. (2008). Veeljarige effecten van evenwichtsbemesting.
+ *   Informatieblad Mineralen en Milieukwaliteit BO-05-17, Wageningen UR. Ehlert, P., van
+ *   Middelkoop, J., Regelink, I., de Haan, J. & van Geel, W. (2018). Veeljarige
+ *   fosfaatveldproeven op gras- en bouwland; Syntheserapport. Wageningen Environmental Research,
+ *   Rapport 2906. van Middelkoop, J.C., van der Salm, C., Ehlert, P.A.I., André, G., Oudendag, D. &
+ *   Pleijter, M. (2007). Effecten van fosfaat- en stikstofoverschotten op grasland II. Animal
+ *   Sciences Group, Rapport 68. van Rotterdam, D., Vervuurt, W., van Geel, W., Bussink, D.W., Brinks,
+ *   H. & de Haan, J. (2021). Fosfaatvoorziening aardappel. Nutriënten Management Instituut,
+ *   Rapport 1777.N.20.
  * - Fallback bulk density (indicative, Chardon et al. 2007), used only when a field has no data of
  *   its own. There are no fallback values for Fe-ox and Al-ox: they come from a soil analysis or
  *   from the NMI BodemSchat estimate of the location.

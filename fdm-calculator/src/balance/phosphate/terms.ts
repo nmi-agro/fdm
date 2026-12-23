@@ -2,16 +2,16 @@ import type {
   PhosphateCultivationDetail,
   PhosphateFertilizerDetail,
   PhosphateFieldInput,
-  PhosphateSaturation,
-  PhosphateSaturationThreshold,
 } from "./types"
 import { getMainCultivation } from "../../mineralization/prepare"
 import { isCultivationGrasland } from "../../shared/grassland"
 import { findHoofdteelt } from "../../shared/hoofdteelt"
 import { calculateGrazingActivityOfField, toGrazingBalanceInfo } from "../shared/grazing/balance"
+import { emptyPhosphateLeaching, type preparePhosphateLeaching } from "./leaching"
+import { calculatePrecipitationSurplus, toPrecipitationSurplusYear } from "./precipitation-surplus"
 import { calculatePhosphateRemoval } from "./removal"
 import { calculatePhosphateSupply } from "./supply"
-import { calculatePhosphateSurplusLeaching } from "./surplus-leaching"
+import { yearsInTimeframe } from "./supply/deposition"
 
 /** Calendar year of a timeframe (taken at its middle, so time zones do not shift it). */
 export function yearOfTimeFrame(timeFrame: { start: Date; end: Date }): number {
@@ -58,8 +58,42 @@ export function isGrasslandInYear(
 }
 
 /**
- * The balance terms of a field for one timeframe (kg P2O5 / ha): supply, removal and balance, with
- * the leaching from its surplus. Supply and removal include grazing (see
+ * The PLEASE leaching of a field for a precipitation surplus (`preparePhosphateLeaching`): its soil,
+ * groundwater and drains are the same for every year of the long-term balance. The soil P status is
+ * the current one, and the groundwater levels and the drains are those of the selected year.
+ */
+export type PhosphateLeachingContext = ReturnType<typeof preparePhosphateLeaching>
+
+/**
+ * PLEASE leaching of a field in a year (see `calculatePhosphateLeaching`), with the precipitation
+ * surplus of the main cultivation of that year and of a catch crop next to it. Without a main
+ * cultivation the surplus is unknown and the leaching is not calculated.
+ */
+function calculatePhosphateLeachingOfYear(
+  fieldInput: Pick<PhosphateFieldInput, "cultivations">,
+  year: number,
+  context: PhosphateLeachingContext,
+) {
+  const main = getMainCultivationOfField(fieldInput, year)
+  if (!main) {
+    return emptyPhosphateLeaching([
+      "Uitspoeling niet berekend: zonder hoofdteelt is het neerslagoverschot onbekend.",
+    ])
+  }
+  return context(calculatePrecipitationSurplus([toPrecipitationSurplusYear(fieldInput, main)]))
+}
+
+/**
+ * The balance terms of a field for one timeframe (kg P2O5 / ha): supply, removal, leaching and
+ * balance.
+ *
+ * balance = supply + removal + leaching (removal and leaching negative)
+ *
+ * The leaching is the PLEASE leaching per year of the main cultivation of the timeframe (see
+ * `calculatePhosphateLeaching`), times the length of the timeframe in years, as the deposition.
+ * Unlike nitrate in the nitrogen balance it is part of the balance: it is estimated from the P
+ * status of the soil and the water flux, not from the surplus, so it does not depend on the balance
+ * itself. Supply and removal include grazing (see
  * `calculateGrazingActivity`). Used for the selected year and for each earlier year of the
  * long-term average.
  *
@@ -67,21 +101,21 @@ export function isGrasslandInYear(
  * @param fertilizerDetails - The fertilizer details by `p_id_catalogue`.
  * @param cultivationDetails - The cultivation details by `b_lu_catalogue`.
  * @param timeFrame - The timeframe.
- * @param saturation - The phosphorus saturation of the field (for the leaching).
- * @param threshold - The PSD threshold of the field (for the leaching).
+ * @param leachingContext - The leaching of the field for a precipitation surplus.
  * @param warnings - Receives the missing data that make the balance incomplete.
- * @returns The supply, removal, balance and leaching of the timeframe.
+ * @returns The supply, removal, leaching and balance of the timeframe. `leaching` is per year;
+ *   `leachingInTimeframe` is its total over the timeframe, the part of `balance`.
  */
 export function calculatePhosphateFieldTerms(
   fieldInput: PhosphateFieldInput,
   fertilizerDetails: Map<string, PhosphateFertilizerDetail>,
   cultivationDetails: Map<string, PhosphateCultivationDetail>,
   timeFrame: { start: Date; end: Date },
-  saturation: PhosphateSaturation,
-  threshold: PhosphateSaturationThreshold,
+  leachingContext: PhosphateLeachingContext,
   warnings: string[],
 ) {
-  const isGrassland = isGrasslandInYear(fieldInput, yearOfTimeFrame(timeFrame))
+  const year = yearOfTimeFrame(timeFrame)
+  const isGrassland = isGrasslandInYear(fieldInput, year)
   // What grazing animals ate and excreted on the field in the timeframe
   const grazing = calculateGrazingActivityOfField(fieldInput, timeFrame)
   const grazingActivity = grazing?.activity ?? []
@@ -100,14 +134,16 @@ export function calculatePhosphateFieldTerms(
     warnings,
     grazingActivity,
   )
-  const balance = supply.total.add(removal.total)
-  const leaching = calculatePhosphateSurplusLeaching(balance, saturation, threshold)
+  const leaching = calculatePhosphateLeachingOfYear(fieldInput, year, leachingContext)
+  const leachingInTimeframe = leaching.total.times(yearsInTimeframe(timeFrame))
+  const balance = supply.total.add(removal.total).add(leachingInTimeframe)
   return {
     isGrassland,
     supply,
     removal,
-    balance,
     leaching,
+    leachingInTimeframe,
+    balance,
     grazingInfo: grazing ? toGrazingBalanceInfo(grazing) : undefined,
   }
 }

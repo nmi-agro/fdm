@@ -478,8 +478,8 @@ function yearsWithoutFertilizers(
   if (!projection || projection.balance_effective_per_year === 0) return null
   // Units: for the PSD, `current` and `edge` are in % and `delta` in %-points per year; for P-AL
   // they are in mg P₂O₅/100 g and mg P₂O₅/100 g per year. `scale` is dimensionless: the share of
-  // the effective balance (balance + leaching − fixation, kg P₂O₅/ha/year) that remains without
-  // phosphate fertilisation (leaching is kept unchanged, a simplification).
+  // the effective balance (long-term balance, leaching included, − fixation, kg P₂O₅/ha/year) that
+  // remains without phosphate fertilisation (leaching is kept unchanged, a simplification).
   const scale =
     (projection.balance_effective_per_year - fertilizers) / projection.balance_effective_per_year
   let current: number

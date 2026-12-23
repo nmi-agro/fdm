@@ -39,11 +39,11 @@ function Figure({
  * Card with the phosphate balance of a field, farm or organisation. When the long-term average
  * balance is given it comes first: it drives the trend and the status, while the saldo of one year
  * says little about the soil stock. Then the saldo of the selected year, the estimated leaching
- * (not part of the saldo), optional supply and removal, and the chart.
+ * (part of the saldo), optional supply and removal, and the chart.
  *
  * @param year - The selected calendar year (label of the saldo).
  * @param balance - Saldo of the year (kg P₂O₅ / ha).
- * @param leaching - Leaching of the year (kg P₂O₅ / ha, negative; not in the saldo).
+ * @param leaching - Leaching of the year (kg P₂O₅ / ha, negative; part of the saldo).
  * @param longTerm - Optional long-term average balance (kg P₂O₅ / ha / year) and its years.
  * @param supply - Optional supply of the year (kg P₂O₅ / ha).
  * @param removal - Optional removal of the year (kg P₂O₅ / ha, negative).
@@ -88,11 +88,7 @@ export function PhosphateBalanceCard({
           <Figure label={`Balans ${year}`} value={balance} emphasis={!longTerm} />
           {supply !== undefined ? <Figure label="Aanvoer" value={supply} /> : null}
           {removal !== undefined ? <Figure label="Afvoer" value={removal} /> : null}
-          <Figure
-            label="Uitspoeling (eerste schatting, in ontwikkeling; niet in de balans)"
-            value={leaching}
-            digits={1}
-          />
+          <Figure label="Uitspoeling (in de balans)" value={leaching} digits={1} />
         </div>
         <div className="-ml-4">{children}</div>
       </CardContent>

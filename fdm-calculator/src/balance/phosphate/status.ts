@@ -156,8 +156,8 @@ export function assessPhosphateStatus(balance: PhosphateBalanceField): Phosphate
   /** Long-term average balance at which `track` reaches `edge` in `horizon` years. */
   const needed = (track: Track, edge: number, horizon: number, limit: "max" | "min") => {
     const effectiveNeeded = ((edge - track.current) / horizon) * track.kgPerUnit
-    // balance = effective − leaching + fixation (leaching is negative)
-    const value = effectiveNeeded - long_term.leaching + projection.fixation
+    // balance = effective + fixation (the balance already includes the leaching)
+    const value = effectiveNeeded + projection.fixation
     const withoutFertilizers = long_term.balance - fertilizers
     return { value, limit, fertilizers: Math.max(0, value - withoutFertilizers) }
   }

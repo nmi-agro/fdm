@@ -5,6 +5,7 @@ import {
   buildPhosphateLeachingInput,
   calculatePhosphateLeaching,
   calculatePhosphateLeachingProfile,
+  preparePhosphateLeaching,
 } from "./leaching"
 import { P_TO_P2O5 } from "./projection"
 import { concentrationFromOxalate } from "./sorption"
@@ -404,5 +405,38 @@ describe("buildPhosphateLeachingInput", () => {
     ])
     const result = calculatePhosphateLeaching(build({ groundwater: undefined }))
     expect(result.total.toNumber()).toBe(0)
+  })
+})
+
+describe("preparePhosphateLeaching", () => {
+  const args = {
+    saturation: {
+      psd: { value: 43.5, min: 43.5, max: 43.5 },
+      psc: 38.1,
+      alpha_max: 0.5,
+      b_soiltype_agr: "dekzand",
+      analysis_sources: ["nl-lab"],
+    } as PhosphateSaturation,
+    soilAnalyses: [{ a_p_cc: 1.65, a_source: "nl-lab", a_depth_upper: 0 }],
+    groundwater: { b_gwl_ghg: 20, b_gwl_glg: 130, a_source: "nl-other-nmi" },
+    drainage: { b_drain_depth: null, b_drain_type: null },
+  }
+
+  it("should give the same leaching as calculatePhosphateLeaching for every surplus", () => {
+    const leachingFor = preparePhosphateLeaching(args)
+    for (const d_psp of [0, 150, 209.5, 430]) {
+      const direct = calculatePhosphateLeaching(
+        buildPhosphateLeachingInput({ ...args, d_psp: new Decimal(d_psp) }),
+      )
+      expect(leachingFor(new Decimal(d_psp))).toEqual(direct)
+    }
+  })
+
+  it("should not calculate the leaching without the groundwater levels", () => {
+    const leachingFor = preparePhosphateLeaching({ ...args, groundwater: undefined })
+    const result = leachingFor(new Decimal(300))
+    expect(result.inputs).toBeNull()
+    expect(result.total.isZero()).toBe(true)
+    expect(result.warnings.length).toBeGreaterThan(0)
   })
 })

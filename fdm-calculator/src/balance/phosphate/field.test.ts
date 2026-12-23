@@ -1,4 +1,4 @@
-import type { FdmType, Harvest } from "@nmi-agro/fdm-core"
+import type { Drainage, FdmType, Harvest } from "@nmi-agro/fdm-core"
 import { describe, expect, it } from "vitest"
 import type { PhosphateBalanceInput } from "./types"
 import { calculateGrazingActivity } from "../shared/grazing/index"
@@ -61,7 +61,10 @@ const input: PhosphateBalanceInput = {
         },
       ],
       harvests: [harvest("c1", 10000, null)],
-      soilAnalyses: [{ a_p_ox: 12, a_fe_ox: 29, a_al_ox: 36, b_soiltype_agr: "dekzand" }],
+      soilAnalyses: [
+        { a_p_ox: 12, a_fe_ox: 29, a_al_ox: 36, a_p_cc: 1.65, b_soiltype_agr: "dekzand" },
+      ],
+      groundwater: { b_gwl_ghg: 40, b_gwl_glg: 130, a_source: "nl-other-nmi" },
       fertilizerApplications: [
         { p_app_id: "a1", p_id_catalogue: "manure", p_app_amount: 30000 },
         { p_app_id: "a2", p_id_catalogue: "tsp", p_app_amount: 50 },
@@ -76,6 +79,12 @@ const input: PhosphateBalanceInput = {
     },
   ],
 }
+
+/**
+ * PLEASE leaching of the test field (potatoes, kg P2O5 / ha / year; 430 mm precipitation surplus,
+ * GHG 40, GLG 130 cm), part of the balance of every year
+ */
+const LEACHING = -1.443
 
 describe("calculatePhosphateBalanceField", () => {
   it("should calculate supply, removal and balance in kg P2O5 / ha", () => {
@@ -102,15 +111,20 @@ describe("calculatePhosphateBalanceField", () => {
     })
     expect(result.supply.deposition.total).toBeCloseTo(0.7)
     expect(result.supply.total).toBeCloseTo(65.2)
-    expect(result.balance).toBeCloseTo(65.2 - 45)
+    expect(result.balance).toBeCloseTo(65.2 - 45 + LEACHING, 2)
     expect(result.saturation.source).toBe("oxalate")
     expect(result.projection?.depth.source).toBe("default_arable")
-    // PSD 12 / 32.5 = 37% > threshold 25% (≤ 2×): fraction 0.03; Gt unknown: factor 0.2 / 0.1 = 2
-    expect(result.leaching.risk).toBe("medium")
-    expect(result.leaching.factor).toBeCloseTo(0.06)
-    expect(result.leaching.total).toBeCloseTo(-20.2 * 0.06)
+    // PLEASE on potatoes (430 mm precipitation surplus, GHG 40, GLG 130, no drains): 0.63 kg P,
+    // −1.44 kg P2O5 / ha / year, of which 0.50 kg P below 50 cm
+    expect(result.leaching.total).toBe(-1.44)
+    expect(result.leaching.total_p).toBe(0.63)
+    expect(result.leaching.routes).toEqual({ layer_1: 0.08, layer_2: 0.05, deeper: 0.5 })
+    expect(result.leaching.water_discharge).toBeCloseTo(430.45, 2)
+    expect(result.leaching.inputs?.d_psp).toBeCloseTo(430.45, 2)
+    expect(result.leaching.warnings).toEqual([])
+    expect(result.long_term.leaching).toBeCloseTo(result.leaching.total, 2)
     // Leaching is not part of the balance, but it is in the projection (minus fixation 20)
-    expect(result.projection?.balance_effective_per_year).toBeCloseTo(20.2 * 0.94 - 20)
+    expect(result.projection?.balance_effective_per_year).toBeCloseTo(20.2 - 1.443 - 20, 2)
   })
 
   describe("land use for the sampling depth", () => {
@@ -229,7 +243,7 @@ describe("calculatePhosphateBalanceField", () => {
     const fertilizers = (64.5 + (45 * 365) / 366) / 2
     // Rest: 2025 −45 + 0.7; 2024 default harvest −48, residues −6, deposition 0.7;
     // 2023 registered harvest 12 000 kg × 4 g/kg −48, residues −6, deposition 0.7
-    const rest = (-44.3 + (-53.3 * 365) / 366 - 53.3) / 3
+    const rest = (-44.3 + (-53.3 * 365) / 366 - 53.3) / 3 + LEACHING
     expect(result.long_term.balance).toBeCloseTo(fertilizers + rest, 1)
     // 2022 has no crop (the current crop is used) and 2021–2023 have no fertilisation: indicative
     expect(result.long_term.warnings[0]).toBe(
@@ -239,10 +253,10 @@ describe("calculatePhosphateBalanceField", () => {
       /Voor 2021 en 2022 zijn geen gegevens geregistreerd die meetellen in de balans \(bemesting, oogst of beweiding met berekende aanvoer\): deze jaren tellen niet mee/,
     )
     expect(result.long_term.warnings[2]).toMatch(/Voor 2023 is geen bemesting geregistreerd/)
-    expect(result.balance).toBeCloseTo(20.2)
-    expect(result.projection?.balance_effective_per_year).toBeCloseTo(
-      result.long_term.balance + result.long_term.leaching - 20,
-    )
+    expect(result.balance).toBeCloseTo(20.2 + LEACHING, 2)
+    // Every year has its own leaching; the average is part of the long-term balance
+    expect(result.long_term.leaching).toBeCloseTo(LEACHING, 2)
+    expect(result.projection?.balance_effective_per_year).toBeCloseTo(result.long_term.balance - 20)
   })
 
   it("should use only this year when no earlier year has registered data", () => {
@@ -293,7 +307,7 @@ describe("calculatePhosphateBalanceField", () => {
     expect(result.long_term.years).toEqual([2024, 2025])
     expect(result.long_term.estimated_removal_years).toEqual([2024])
     const fertilizers = (64.5 + (45 * 365) / 366) / 2
-    const rest = (-44.3 + (-47.3 * 365) / 366) / 2
+    const rest = (-44.3 + (-47.3 * 365) / 366) / 2 + LEACHING
     expect(result.long_term.balance).toBeCloseTo(fertilizers + rest, 1)
     expect(result.long_term.warnings[0]).toBe(
       "De balans op lange termijn is alleen indicatief: voor 2021, 2022, 2023 en 2024 zijn geen gewassen of geen bemesting bekend.",
@@ -424,7 +438,7 @@ describe("calculatePhosphateBalanceField", () => {
     expect(result.long_term.estimated_removal_years).toEqual([2024])
     expect(result.long_term.fertilizer_years).toEqual([2024, 2025])
     const fertilizers = (64.5 + (45 * 365) / 366) / 2
-    const rest = (-44.3 + (-47.3 * 365) / 366) / 2
+    const rest = (-44.3 + (-47.3 * 365) / 366) / 2 + LEACHING
     expect(result.long_term.balance).toBeCloseTo(fertilizers + rest, 1)
   })
 
@@ -467,7 +481,10 @@ describe("calculatePhosphateBalanceField", () => {
     })
     expect(result.supply.mineralization.track).toBe("mineral")
     expect(result.supply.mineralization.total).toBeGreaterThan(0)
-    expect(result.balance).toBeCloseTo(65.2 + result.supply.mineralization.total - 45)
+    expect(result.balance).toBeCloseTo(
+      65.2 + result.supply.mineralization.total - 45 + result.leaching.total,
+      1,
+    )
   })
 
   it("should use the phosphate content of the harvest analysis when present", () => {
@@ -570,7 +587,7 @@ describe("calculatePhosphateBalanceField", () => {
     ).toThrow()
   })
 
-  it("should keep leaching at 0 when the balance is a deficit", () => {
+  it("should leach also at a deficit: the leaching follows the soil, not the balance", () => {
     const result = calculatePhosphateBalanceField({
       fieldInput: { ...input.fields[0], fertilizerApplications: [] },
       fertilizerDetails: input.fertilizerDetails,
@@ -578,7 +595,51 @@ describe("calculatePhosphateBalanceField", () => {
       timeFrame: input.timeFrame,
     })
     expect(result.balance).toBeLessThan(0)
+    expect(result.leaching.total).toBe(-1.44)
+  })
+
+  it("should not calculate the leaching without the groundwater levels", () => {
+    const result = calculatePhosphateBalanceField({
+      fieldInput: { ...input.fields[0], groundwater: undefined },
+      fertilizerDetails: input.fertilizerDetails,
+      cultivationDetails: input.cultivationDetails,
+      timeFrame: input.timeFrame,
+    })
     expect(result.leaching.total).toBe(0)
+    expect(result.leaching.inputs).toBeNull()
+    expect(result.leaching.warnings).toEqual([
+      "Uitspoeling niet berekend: de grondwaterstand (GHG en GLG) is niet beschikbaar.",
+    ])
+    expect(result.long_term.leaching).toBe(0)
+  })
+
+  it("should take the drains of the field as the deep drainage base", () => {
+    const drainage: Drainage = {
+      b_id_drain: "d1",
+      b_id: "f1",
+      b_drain_type: "conventional",
+      b_drain_depth: 90,
+      b_drain_spacing: null,
+      b_drain_envelope: null,
+      b_drain_layout: null,
+      b_drain_diameter: null,
+      b_drain_slope: null,
+      b_drain_komo: null,
+      b_drain_start: null,
+      b_drain_end: null,
+      levels: [],
+      flushings: [],
+      created: new Date("2024-01-01"),
+      updated: null,
+    }
+    const result = calculatePhosphateBalanceField({
+      fieldInput: { ...input.fields[0], drainages: [drainage] },
+      fertilizerDetails: input.fertilizerDetails,
+      cultivationDetails: input.cultivationDetails,
+      timeFrame: input.timeFrame,
+    })
+    expect(result.leaching.inputs?.b_drain_depth).toBe(90)
+    expect(result.leaching.inputs?.sources.drainage).toBe("drainage")
   })
 
   it("should return zeros for a buffer strip", () => {
@@ -825,8 +886,9 @@ describe("calculatePhosphateBalance", () => {
   it("should average the fields per ha and exclude buffer strips", async () => {
     const result = await calculatePhosphateBalance(mockFdm, input)
     expect(result.fields).toHaveLength(2)
-    expect(result.balance).toBeCloseTo(20.2)
-    expect(result.leaching).toBeCloseTo(-20.2 * 0.06)
+    expect(result.balance).toBeCloseTo(20.2 + LEACHING, 2)
+    // Only the field of 10 ha counts; the buffer strip is left out
+    expect(result.leaching).toBe(-1.44)
     expect(result.terms.supply.manure).toBeCloseTo(42)
     expect(result.terms.supply.deposition).toBeCloseTo(0.7)
     expect(result.terms.removal.harvests).toBeCloseTo(-40)
@@ -851,7 +913,7 @@ describe("calculatePhosphateBalance", () => {
     expect(result.hasErrors).toBe(true)
     expect(result.fields[1].errorMessage).toMatch(/no fertilizerDetails/)
     // Only f1 counts in the farm average
-    expect(result.balance).toBeCloseTo(20.2)
+    expect(result.balance).toBeCloseTo(20.2 + LEACHING, 2)
   })
 
   it("should return an error when there are no fields", async () => {
@@ -872,7 +934,7 @@ describe("calculatePhosphateBalance", () => {
       b_bufferstrip: true,
       exclusion: expect.any(String),
     })
-    expect(result.fields[1].balance?.balance).toBeCloseTo(20.2)
+    expect(result.fields[1].balance?.balance).toBeCloseTo(20.2 + LEACHING, 2)
   })
 })
 

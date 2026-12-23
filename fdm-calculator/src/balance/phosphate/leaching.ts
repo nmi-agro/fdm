@@ -12,7 +12,7 @@ import type {
 } from "./types"
 import { NMI_ESTIMATE_SOURCE } from "../../shared/soil-source"
 import { getPhosphateSoilTypeParameters } from "./alpha-max"
-import { DZ, calculateDischargeProfile } from "./hydrology"
+import { DZ, calculateDischargeShape, scaleDischarge } from "./hydrology"
 import { P_TO_P2O5 } from "./projection"
 import {
   MOLAR_MASS_P,
@@ -294,31 +294,43 @@ function buildSorbedProfile(input: PhosphateLeachingInput, z_bottom: number) {
   }
 }
 
-/** PLEASE steps 3–6 for every 5 cm slice: water flux, ortho-P, total dissolved P and load. */
-function computeProfile(input: PhosphateLeachingInput) {
-  const { z_bottom, flux, onlyWettest } = calculateDischargeProfile({
+/**
+ * The part of the PLEASE profile that does not depend on the precipitation surplus: the shape of
+ * the discharge and, per 5 cm slice, its depth and its ortho-P and total dissolved P (mg P / L).
+ */
+type PreparedProfile = ReturnType<typeof prepareProfile>
+
+/** PLEASE steps 3–5 for every 5 cm slice, without the precipitation surplus. */
+function prepareProfile(input: PhosphateLeachingInput) {
+  const shape = calculateDischargeShape({
     b_gwl_ghg: new Decimal(input.b_gwl_ghg),
     b_gwl_glg: new Decimal(input.b_gwl_glg),
     b_drain_depth: input.b_drain_depth === null ? null : new Decimal(input.b_drain_depth),
-    d_psp: new Decimal(input.d_psp),
   })
-  const sorbed = buildSorbedProfile(input, z_bottom)
-  const rows = flux.map((water, i) => {
+  const sorbed = buildSorbedProfile(input, shape.z_bottom)
+  const slices = shape.rate.map((_, i) => {
     const depth = i * DZ + DZ / 2
     const { q, qm } = sorbed.at(depth)
     const ortho = concentrationAt(q, qm, sorbed.k_l)
-    const total = calculateTotalDissolvedP(ortho)
+    return { depth, ortho, total: calculateTotalDissolvedP(ortho) }
+  })
+  return { shape, slices, k_l: sorbed.k_l, concentration_1: sorbed.concentration_1 }
+}
+
+/** PLEASE step 6 for every 5 cm slice: the water flux and the load for the surplus of the input. */
+function computeProfile(input: PhosphateLeachingInput, prepared: PreparedProfile) {
+  const { flux, onlyWettest } = scaleDischarge(prepared.shape, new Decimal(input.d_psp))
+  const rows = prepared.slices.map((slice, i) => {
+    const water = flux[i]
     // mm / year × mg / L ÷ 100 = kg / ha / year
     return {
-      depth,
-      ortho,
-      total,
+      ...slice,
       water,
-      load: water.times(total).dividedBy(100),
-      loadOrtho: water.times(ortho).dividedBy(100),
+      load: water.times(slice.total).dividedBy(100),
+      loadOrtho: water.times(slice.ortho).dividedBy(100),
     }
   })
-  return { rows, k_l: sorbed.k_l, concentration_1: sorbed.concentration_1, onlyWettest }
+  return { rows, k_l: prepared.k_l, concentration_1: prepared.concentration_1, onlyWettest }
 }
 
 /**
@@ -355,7 +367,7 @@ export function emptyPhosphateLeaching(warnings: string[] = []): PhosphateLeachi
 export function calculatePhosphateLeachingProfile(
   input: PhosphateLeachingInput,
 ): PhosphateLeachingProfileRow[] {
-  return computeProfile(input).rows.map((r) => ({
+  return computeProfile(input, prepareProfile(input)).rows.map((r) => ({
     depth: r.depth,
     concentration_ortho_p: r.ortho.toNumber(),
     concentration_total_p: r.total.toNumber(),
@@ -378,7 +390,7 @@ export function calculatePhosphateLeachingProfile(
  *   Eq. 6).
  *
  * The leaching follows from the P status of the soil, not from the balance: it also occurs at a
- * negative balance. It is not part of the balance. Surface runoff, erosion, seepage and flow
+ * negative balance. Surface runoff, erosion, seepage and flow
  * deeper than 1 m below the deepest drainage base are not included.
  *
  * @param built - The inputs, as `buildPhosphateLeachingInput` returns them.
@@ -390,7 +402,37 @@ export function calculatePhosphateLeaching(
 ): PhosphateLeachingDecimal {
   const { input } = built
   if (!input) return emptyPhosphateLeaching(built.warnings)
-  const { rows, k_l, concentration_1, onlyWettest } = computeProfile(input)
+  return summarizeLeaching(input, built.warnings, prepareProfile(input))
+}
+
+/**
+ * The PLEASE leaching of a field as a function of the precipitation surplus, for a field whose
+ * soil, groundwater and drains stay the same while the surplus differs, such as the years of the
+ * long-term balance. The soil profile and the shape of the discharge are calculated once; each
+ * call only scales the water flux to its surplus (see `calculatePhosphateLeaching`).
+ *
+ * @param args - The inputs of `buildPhosphateLeachingInput` without the precipitation surplus.
+ * @returns The leaching for a precipitation surplus (mm / year).
+ * @alpha
+ */
+export function preparePhosphateLeaching(
+  args: Omit<Parameters<typeof buildPhosphateLeachingInput>[0], "d_psp">,
+): (d_psp: Decimal) => PhosphateLeachingDecimal {
+  const built = buildPhosphateLeachingInput({ ...args, d_psp: new Decimal(0) })
+  const { input } = built
+  if (!input) return () => emptyPhosphateLeaching(built.warnings)
+  const prepared = prepareProfile(input)
+  return (d_psp) =>
+    summarizeLeaching({ ...input, d_psp: d_psp.toNumber() }, built.warnings, prepared)
+}
+
+/** Sums the PLEASE profile of a field to its leaching, routes and mean concentrations. */
+function summarizeLeaching(
+  input: PhosphateLeachingInput,
+  inputWarnings: string[],
+  prepared: PreparedProfile,
+): PhosphateLeachingDecimal {
+  const { rows, k_l, concentration_1, onlyWettest } = computeProfile(input, prepared)
   const sum = (
     pick: (r: (typeof rows)[number]) => Decimal,
     from = 0,
@@ -403,7 +445,7 @@ export function calculatePhosphateLeaching(
   const total_p = sum((r) => r.load)
   const ortho_p = sum((r) => r.loadOrtho)
 
-  const warnings = [...built.warnings]
+  const warnings = [...inputWarnings]
   if (water.isZero()) {
     warnings.push("Geen waterafvoer: het neerslagoverschot is nul.")
   } else if (onlyWettest) {

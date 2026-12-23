@@ -155,7 +155,10 @@ export type PhosphateLongTermBalance = {
   balance: number
   /** Average fertilizer supply per year, over the years with registered fertilizer applications */
   fertilizers: number
-  /** Leaching of the average balance (negative) */
+  /**
+   * Average leaching per year (PLEASE, kg P2O5 / ha / year, negative) over the same years, each with
+   * the precipitation surplus of its own crop. Already included in `balance`.
+   */
   leaching: number
   /** Calendar years included in the average, oldest first (only this year without earlier data) */
   years: number[]
@@ -241,7 +244,7 @@ export type PhosphateFrame = {
 
 /** Projection of the soil P status at the current balance. */
 export type PhosphateProjection = {
-  /** Balance per year plus leaching (negative) minus fixation (kg P2O5 / ha / year) */
+  /** Long-term balance per year (leaching included) minus fixation (kg P2O5 / ha / year) */
   balance_effective_per_year: number
   fixation: number
   /** Sampling depth used (m) and where it comes from */
@@ -350,22 +353,6 @@ export type PhosphateSupplyMineralization = {
 export type PhosphateSupplyDeposition = { total: number }
 
 /**
- * Phosphate leaching (kg P2O5 / ha for the timeframe, negative; runoff and erosion not included): estimated from the
- * surplus and not part of the balance.
- */
-export type PhosphateSurplusLeaching = {
-  total: number
-  /** Saturation class: PSD relative to the field threshold */
-  risk: "low" | "medium" | "high" | "unknown"
-  /** Fraction of the surplus for the saturation class */
-  fraction: number
-  /** Groundwater factor (shallow groundwater > 1) */
-  groundwater_factor: number
-  /** fraction × groundwater_factor */
-  factor: number
-}
-
-/**
  * Source of an input of the phosphate leaching: a soil analysis (`measured`), the NMI BodemSchat
  * estimate (`nmi-estimate`), a default value (`default`) or the recorded drainage (`drainage`).
  */
@@ -458,6 +445,7 @@ export type PhosphateLeachingProfileRow = {
 export type PhosphateBalanceField = {
   b_id: string
   b_area: number
+  /** Supply + removal + leaching (removal and leaching negative) */
   balance: number
   supply: {
     total: number
@@ -481,8 +469,11 @@ export type PhosphateBalanceField = {
     /** P₂O₅ removed with the grass eaten by grazing animals (negative), with the part per grazing */
     grazing: GrazingBalanceTermNumeric
   }
-  /** Leaching from the surplus; not included in `balance` */
-  leaching: PhosphateSurplusLeaching
+  /**
+   * Leaching per year (PLEASE) with the main cultivation of the timeframe. Part of `balance`, not of
+   * `removal`: balance = supply + removal + leaching × the years of the timeframe
+   */
+  leaching: PhosphateLeaching
   /** Average balance over the last years with data; the projection is based on it */
   long_term: PhosphateLongTermBalance
   frame: PhosphateFrame
@@ -509,10 +500,11 @@ export type PhosphateBalanceFieldResult = {
 
 /** Phosphate balance of a farm: area-weighted averages per ha, plus the field results. */
 export type PhosphateBalance = {
+  /** Supply + removal + leaching (removal and leaching negative) */
   balance: number
   supply: number
   removal: number
-  /** Leaching (not included in `balance`) */
+  /** Leaching per year (PLEASE, kg P2O5 / ha / year, negative; included in `balance`) */
   leaching: number
   /** Long-term average balance per year (area-weighted over the fields) */
   long_term_balance: number

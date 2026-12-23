@@ -94,8 +94,37 @@ export function calculateDischargeProfile(args: {
   b_drain_depth: Decimal | null
   d_psp: Decimal
 }): { z_bottom: number; flux: Decimal[]; onlyWettest: boolean } {
+  return scaleDischarge(calculateDischargeShape(args), args.d_psp)
+}
+
+/**
+ * The part of `calculateDischargeProfile` that does not depend on the precipitation surplus: the
+ * bottom of the profile, the unscaled drainage rate per slice and the wettest half month. Computed
+ * once per field, so the discharge of each year only needs `scaleDischarge`.
+ */
+export type DischargeShape = {
+  /** Bottom of the profile (cm below surface) */
+  z_bottom: number
+  /** Unscaled drainage rate per slice, from the surface down */
+  rate: Decimal[]
+  /** Discharge in the wettest half month (mm), before it is limited to the surplus */
+  wet: Decimal
+  /** Number of slices above GHG, over which the wettest half month spreads */
+  wetSlices: number
+}
+
+/**
+ * The shape of the lateral discharge of a field (see `calculateDischargeProfile`).
+ *
+ * @param args - GHG, GLG and the drain level (cm below surface), as in `calculateDischargeProfile`.
+ * @returns The shape, to scale with `scaleDischarge`.
+ */
+export function calculateDischargeShape(args: {
+  b_gwl_ghg: Decimal
+  b_gwl_glg: Decimal
+  b_drain_depth: Decimal | null
+}): DischargeShape {
   const { b_gwl_ghg: ghg, b_gwl_glg: glg } = args
-  const d_psp = Decimal.max(args.d_psp, 0)
   // Drains replace the ditches as the deep drainage base; trenches at GHG drain the wet periods.
   // PLEASE Eq. 11 takes hd1 as the deeper and hd2 as the shallower system, so a drain level above
   // GHG (a raised outlet of controlled drainage) becomes the shallow system, and GHG the deep one
@@ -104,7 +133,7 @@ export function calculateDischargeProfile(args: {
   const shallow = Decimal.min(base, ghg)
   const z_bottom = Math.ceil(deep.add(PROFILE_BELOW_BASE).dividedBy(DZ).toNumber()) * DZ
   const n = z_bottom / DZ
-  const flux = Array.from({ length: n }, () => new Decimal(0))
+  const rate = Array.from({ length: n }, () => new Decimal(0))
 
   // An integer step count, so the sampled parts of the year do not drift by rounding
   const steps = Math.floor((F_MAX - F_MIN) / F_STEP)
@@ -113,24 +142,40 @@ export function calculateDischargeProfile(args: {
       groundwaterDepthAtPercentile(new Decimal(F_MIN + s * F_STEP), ghg, glg),
       0,
     )
-    const rate = Decimal.max(deep.sub(h), 0).add(
-      Decimal.max(shallow.sub(h), 0).dividedBy(R_SHALLOW),
-    )
-    if (rate.isZero()) continue
-    const perCm = rate.dividedBy(new Decimal(z_bottom).sub(h))
+    const r = Decimal.max(deep.sub(h), 0).add(Decimal.max(shallow.sub(h), 0).dividedBy(R_SHALLOW))
+    if (r.isZero()) continue
+    const perCm = r.dividedBy(new Decimal(z_bottom).sub(h))
     for (let i = 0; i < n; i++) {
       const overlap = new Decimal((i + 1) * DZ).sub(Decimal.max(i * DZ, h))
-      if (overlap.gt(0)) flux[i] = flux[i].add(perCm.times(overlap))
+      if (overlap.gt(0)) rate[i] = rate[i].add(perCm.times(overlap))
     }
   }
 
-  const wet = Decimal.min(
-    WET_BASE.add(WET_EXTRA.times(ghg.times(WET_DECLINE).negated().exp())),
-    d_psp,
-  )
-  const sum = flux.reduce((a, v) => a.add(v), new Decimal(0))
-  const scaled = flux.map((v) => (sum.isZero() ? v : v.dividedBy(sum).times(d_psp.sub(wet))))
-  const wetSlices = Math.min(n, Math.max(1, Math.ceil(ghg.dividedBy(DZ).toNumber())))
-  for (let i = 0; i < wetSlices; i++) scaled[i] = scaled[i].add(wet.dividedBy(wetSlices))
-  return { z_bottom, flux: scaled, onlyWettest: sum.isZero() }
+  return {
+    z_bottom,
+    rate,
+    wet: WET_BASE.add(WET_EXTRA.times(ghg.times(WET_DECLINE).negated().exp())),
+    wetSlices: Math.min(n, Math.max(1, Math.ceil(ghg.dividedBy(DZ).toNumber()))),
+  }
+}
+
+/**
+ * The lateral discharge per slice for a precipitation surplus (see `calculateDischargeProfile`):
+ * the rates scaled to the surplus minus the wettest half month, plus that half month above GHG.
+ *
+ * @param shape - The shape of the discharge (`calculateDischargeShape`).
+ * @param d_psp - Precipitation surplus (mm / year); a negative surplus counts as 0.
+ * @returns The bottom of the profile, the discharge per slice (mm / year) and whether only the
+ *   wettest half month discharges.
+ */
+export function scaleDischarge(
+  shape: DischargeShape,
+  d_psp: Decimal,
+): { z_bottom: number; flux: Decimal[]; onlyWettest: boolean } {
+  const surplus = Decimal.max(d_psp, 0)
+  const wet = Decimal.min(shape.wet, surplus)
+  const sum = shape.rate.reduce((a, v) => a.add(v), new Decimal(0))
+  const flux = shape.rate.map((v) => (sum.isZero() ? v : v.dividedBy(sum).times(surplus.sub(wet))))
+  for (let i = 0; i < shape.wetSlices; i++) flux[i] = flux[i].add(wet.dividedBy(shape.wetSlices))
+  return { z_bottom: shape.z_bottom, flux, onlyWettest: sum.isZero() }
 }
