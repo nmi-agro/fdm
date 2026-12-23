@@ -407,13 +407,6 @@ export const PHOSPHATE_EXCLUSION_LABEL: Record<FieldExclusionReason, string> = {
   landscape_element: "landschapselement",
 }
 
-/** Dutch heading per exclusion reason (plural, for groups of fields). */
-export const PHOSPHATE_EXCLUSION_GROUP: Record<FieldExclusionReason, string> = {
-  bufferstrip: "Bufferstroken",
-  nature: "Natuurpercelen",
-  landscape_element: "Landschapselementen",
-}
-
 /** Dutch title of the message on an excluded field. */
 export const PHOSPHATE_EXCLUSION_TITLE: Record<FieldExclusionReason, string> = {
   bufferstrip: "Bufferstrook: geen fosfaatbalans",

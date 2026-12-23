@@ -32,6 +32,8 @@ const TERMS = {
   residues: { label: "Gewasresten", color: "var(--color-pink-600)" },
   // Supply (manure dropped on pasture) and removal (grass eaten) share one legend item
   grazing: { label: "Beweiding", color: GRAZING_USE_COLORS.weiden },
+  // The colour of the nitrate leaching in the nitrogen balance chart
+  leaching: { label: "Fosfaatuitspoeling", color: "var(--color-red-400)" },
 } as const
 
 type Term = keyof typeof TERMS
@@ -42,8 +44,9 @@ type Segment = { key: string; term: Term; value: number; detail: string[] }
 
 /**
  * Builds the blocks of the supply bar (deposition, mineralisation, fertilizers per type) and the
- * removal bar (harvests, crop residues). On field level each application and harvest is its own
- * block; on farm level the area-weighted totals per term are used.
+ * removal bar (harvests, crop residues, grazing, then the leaching). On field level each
+ * application and harvest is its own block; on farm level the area-weighted totals per term are
+ * used. The leaching is the amount the balance includes for its timeframe (`leaching_in_balance`).
  */
 function buildSegments(props: PhosphateBalanceChartProps): {
   supply: Segment[]
@@ -79,6 +82,12 @@ function buildSegments(props: PhosphateBalanceChartProps): {
       key: "removalGrazing",
       term: "grazing",
       value: terms.removal.grazing,
+      detail: [],
+    })
+    add(removal, {
+      key: "leaching",
+      term: "leaching",
+      value: props.balance.leaching_in_balance,
       detail: [],
     })
     return { supply, removal }
@@ -155,6 +164,12 @@ function buildSegments(props: PhosphateBalanceChartProps): {
   }
   addGrazings(supply, "grazing", balance.supply.grazing)
   addGrazings(removal, "removalGrazing", balance.removal.grazing)
+  add(removal, {
+    key: "leaching",
+    term: "leaching",
+    value: balance.leaching_in_balance,
+    detail: ["naar sloot en greppel"],
+  })
   return { supply, removal }
 }
 
@@ -166,8 +181,8 @@ type PhosphateBalanceChartProps =
  * Stacked bar chart of the phosphate balance (kg P₂O₅ / ha), like the nitrogen balance chart:
  * the supply bar shows deposition, mineralisation, the fertilizers per type (on field level per
  * application) and the manure dropped during grazing, the removal bar shows the harvests, the
- * removed crop residues and the grass eaten by grazing animals (on field level per grazing).
- * Leaching is not part of the balance and therefore not shown.
+ * removed crop residues, the grass eaten by grazing animals (on field level per grazing) and the
+ * leaching, which is part of the phosphate balance.
  */
 export function PhosphateBalanceChart(props: PhosphateBalanceChartProps): JSX.Element {
   const [focus, setFocus] = useState<string | undefined>()
@@ -205,6 +220,13 @@ export function PhosphateBalanceChart(props: PhosphateBalanceChartProps): JSX.El
           dataKey={segment.key}
           stackId="balance"
           radius={barRadius}
+          // The leaching is small next to the harvests, so keep its block visible, as the N₂O
+          // emission in the nitrogen balance chart; only in its own row, not in the empty one
+          minPointSize={
+            segment.term === "leaching"
+              ? (_value, index) => (chartData[index]?.[segment.key] ? 3 : 0)
+              : 0
+          }
           fill={TERMS[segment.term].color}
           onMouseEnter={() => setFocus(segment.key)}
           onMouseLeave={() =>
@@ -245,7 +267,11 @@ export function PhosphateBalanceChart(props: PhosphateBalanceChartProps): JSX.El
             return (
               <BalanceChartTooltip
                 color={TERMS[segment.term].color}
-                title={`${isSupply ? "Aanvoer" : "Afvoer"}: ${TERMS[segment.term].label.toLowerCase()}`}
+                title={
+                  segment.term === "leaching"
+                    ? TERMS.leaching.label
+                    : `${isSupply ? "Aanvoer" : "Afvoer"}: ${TERMS[segment.term].label.toLowerCase()}`
+                }
                 details={segment.detail}
                 value={formatNumberNl(segment.value, segment.value < 10 ? 1 : 0)}
                 unit={PHOSPHATE_UNIT}

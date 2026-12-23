@@ -7,13 +7,11 @@ import { PhosphateCardHeading } from "./phosphate-soil"
 function Figure({
   label,
   value,
-  digits = 0,
   emphasis = false,
   perYear = false,
 }: {
   label: string
   value: number
-  digits?: number
   emphasis?: boolean
   perYear?: boolean
 }) {
@@ -25,7 +23,8 @@ function Figure({
           emphasis ? "text-2xl font-bold tabular-nums" : "text-lg font-semibold tabular-nums"
         }
       >
-        {formatNumberNl(value, digits)}{" "}
+        {/* Small values with one decimal, like the chart and the terms */}
+        {formatNumberNl(value, Math.abs(value) < 10 ? 1 : 0)}{" "}
         <span className="text-muted-foreground text-sm font-normal">
           {PHOSPHATE_UNIT}
           {perYear ? " per jaar" : ""}
@@ -38,16 +37,16 @@ function Figure({
 /**
  * Card with the phosphate balance of a field, farm or organisation. When the long-term average
  * balance is given it comes first: it drives the trend and the status, while the saldo of one year
- * says little about the soil stock. Then the saldo of the selected year, the estimated leaching
- * (part of the saldo), optional supply and removal, and the chart.
+ * says little about the soil stock. Then the saldo of the selected year, its supply and removal, and
+ * the chart. The removal includes the leaching, as the saldo does.
  *
  * @param year - The selected calendar year (label of the saldo).
  * @param balance - Saldo of the year (kg P₂O₅ / ha).
  * @param leaching - Leaching over the timeframe of the saldo (kg P₂O₅ / ha, negative), the amount the
- *   saldo includes (`leaching_in_balance`); for one year its leaching per year.
+ *   saldo includes (`leaching_in_balance`); shown as part of the removal.
  * @param longTerm - Optional long-term average balance (kg P₂O₅ / ha / year) and its years.
- * @param supply - Optional supply of the year (kg P₂O₅ / ha).
- * @param removal - Optional removal of the year (kg P₂O₅ / ha, negative).
+ * @param supply - Supply of the year (kg P₂O₅ / ha).
+ * @param removal - Removal of the year without the leaching (kg P₂O₅ / ha, negative).
  * @param description - Optional text under the title.
  * @param children - The chart (and optional notes).
  */
@@ -65,8 +64,8 @@ export function PhosphateBalanceCard({
   balance: number
   leaching: number
   longTerm?: { balance: number; years: string }
-  supply?: number
-  removal?: number
+  supply: number
+  removal: number
   description?: ReactNode
   children: ReactNode
 }) {
@@ -87,9 +86,8 @@ export function PhosphateBalanceCard({
             />
           ) : null}
           <Figure label={`Balans ${year}`} value={balance} emphasis={!longTerm} />
-          {supply !== undefined ? <Figure label="Aanvoer" value={supply} /> : null}
-          {removal !== undefined ? <Figure label="Afvoer" value={removal} /> : null}
-          <Figure label="Uitspoeling (in de balans)" value={leaching} digits={1} />
+          <Figure label="Aanvoer" value={supply} />
+          <Figure label="Afvoer" value={removal + leaching} />
         </div>
         <div className="-ml-4">{children}</div>
       </CardContent>

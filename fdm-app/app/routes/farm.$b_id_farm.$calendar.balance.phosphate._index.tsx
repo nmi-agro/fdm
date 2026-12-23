@@ -13,13 +13,11 @@ import {
   useParams,
   useSearchParams,
 } from "react-router"
+import { BufferStripInfo } from "~/components/blocks/balance/buffer-strip-info"
 import { FieldCultivationsBadge } from "~/components/blocks/balance/field-cultivations-badge"
 import { PhosphateBalanceCard } from "~/components/blocks/balance/phosphate-balance-card"
 import { PhosphateBalanceChart } from "~/components/blocks/balance/phosphate-chart"
-import {
-  PhosphateExcludedFieldsCard,
-  PhosphateStatusDistributionCard,
-} from "~/components/blocks/balance/phosphate-farm-cards"
+import { PhosphateStatusDistributionCard } from "~/components/blocks/balance/phosphate-farm-cards"
 import {
   PhosphateFieldListItem,
   type PhosphateFieldRow,
@@ -293,7 +291,11 @@ function FarmBalancePhosphateOverview({
       <Card className="@container/fields">
         <CardHeader className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <PhosphateCardHeading>Percelen</PhosphateCardHeading>
+            <div className="flex items-center gap-2">
+              <PhosphateCardHeading>Percelen</PhosphateCardHeading>
+              {/* As on the other balance pages: buffer strips and the like are left out of every balance */}
+              <BufferStripInfo />
+            </div>
             <fieldset className="flex flex-wrap gap-1.5">
               <legend className="sr-only">Toon percelen met oordeel</legend>
               {(["all", ...PHOSPHATE_VERDICT_ORDER] as const)
@@ -434,14 +436,6 @@ function FarmBalancePhosphateOverview({
               </p>
             ) : null}
           </PhosphateBalanceCard>
-          {excluded.length > 0 ? (
-            <PhosphateExcludedFieldsCard
-              excluded={excluded.map((fieldResult) => ({
-                name: fieldsMap.get(fieldResult.b_id)?.b_name ?? "Onbekend perceel",
-                reason: fieldResult.exclusion ?? "bufferstrip",
-              }))}
-            />
-          ) : null}
         </div>
       </div>
     </div>

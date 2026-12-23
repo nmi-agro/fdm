@@ -377,10 +377,11 @@ export function PhosphateStockCard({
                 {formatNumberNl(projection.depth.value * 100)} cm.
               </Detail>
               <Detail title="Berekening">
-                Verandering P-AL per jaar = ({formatTrendBalanceName(balance)} + uitspoeling −
-                vastlegging) ÷ buffer. Vastlegging: {formatNumberNl(projection.fixation)} kg
-                P₂O₅/ha/jaar. Buffer: {formatNumberNl(pAl.buffer.value)} kg P₂O₅/ha per eenheid P-AL
-                voor deze grondsoort en laagdikte
+                Verandering P-AL per jaar = ({formatTrendBalanceName(balance)} − vastlegging) ÷
+                buffer; de balans telt de uitspoeling al mee. Vastlegging:{" "}
+                {formatNumberNl(projection.fixation)} kg P₂O₅/ha/jaar. Buffer:{" "}
+                {formatNumberNl(pAl.buffer.value)} kg P₂O₅/ha per eenheid P-AL voor deze grondsoort
+                en laagdikte
                 {pAl.buffer.min !== pAl.buffer.max
                   ? ` (bereik ${formatNumberNl(pAl.buffer.min)}–${formatNumberNl(pAl.buffer.max)})`
                   : ""}
@@ -524,8 +525,8 @@ export function PhosphateSaturationCard({
               </Detail>
               <Detail title="Berekening">
                 PSC = 0,5 × (Fe-ox + Al-ox); PSD = P-ox ÷ PSC × 100. Verandering per jaar uit (
-                {formatTrendBalanceName(balance)} − uitspoeling − vastlegging) verdeeld over de laag
-                van {formatNumberNl(projection.depth.value * 100)} cm met dichtheid{" "}
+                {formatTrendBalanceName(balance)} − vastlegging) verdeeld over de laag van{" "}
+                {formatNumberNl(projection.depth.value * 100)} cm met dichtheid{" "}
                 {formatNumberNl(projection.a_density_sa.value, 2)} g/cm³.
               </Detail>
               <Detail title="Grenswaarde">

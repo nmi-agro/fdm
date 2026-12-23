@@ -292,6 +292,9 @@ function PhosphateBalance({
             year={calendar}
             balance={result.balance}
             leaching={result.leaching_in_balance}
+            supply={result.supply.total}
+            removal={result.removal.total}
+            description={`De fosfaatbalans voor ${field.b_name} van ${farm.b_name_farm}. De balans is de aanvoer min de afvoer: oogst, afgevoerde gewasresten, grasopname bij beweiding en uitspoeling. Een positieve balans betekent een overschot aan fosfaat, een negatieve balans een tekort.`}
             // Without registered data for earlier years the trend uses the balance of this year only
             longTerm={
               hasLongTermAverage(result)
