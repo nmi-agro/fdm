@@ -13,7 +13,7 @@ import {
 import { Spinner } from "~/components/ui/spinner"
 import { useKeyedState } from "~/hooks/use-keyed-state"
 import { getCalendarSelection } from "~/lib/calendar"
-import { REPORT_TYPE_OPTIONS } from "./util"
+import { REPORT_TYPE_DESCRIPTIONS, REPORT_TYPE_OPTIONS } from "./util"
 
 /** Form to generate a new report: the report type and the year. */
 export function NewReportForm({ className }: { className?: string }) {
@@ -25,30 +25,42 @@ export function NewReportForm({ className }: { className?: string }) {
   const [reportType, setReportType] = useState(REPORT_TYPE_OPTIONS[0].value)
 
   return (
-    <fetcher.Form method="post">
+    <fetcher.Form method="post" aria-busy={isSubmitting} className="w-full sm:w-auto">
       <input type="hidden" name="intent" value="establish_report" />
-      <div className={cn("flex flex-wrap items-center gap-2", className)}>
+      {/* Stacked and full width on a phone, one row from sm up */}
+      <div
+        className={cn("flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center", className)}
+      >
         <Select
           name="b_report_type"
+          disabled={isSubmitting}
           value={reportType}
           items={REPORT_TYPE_OPTIONS}
           onValueChange={(value) => {
             if (typeof value === "string") setReportType(value)
           }}
         >
-          <SelectTrigger className="w-44" aria-label="Soort rapport">
+          {/* Wide enough for the longest report name ("BedrijfsBodemWaterPlan") */}
+          <SelectTrigger className="w-full sm:w-56" aria-label="Soort rapport">
             <SelectValue placeholder="Kies een rapport" />
           </SelectTrigger>
-          <SelectContent>
+          {/* Each type with a line on what it shows, so a farmer can tell them apart */}
+          <SelectContent className="w-80 max-w-[calc(100vw-2rem)]">
             {REPORT_TYPE_OPTIONS.map((option) => (
               <SelectItem key={option.value} value={option.value}>
-                {option.label}
+                <span className="flex min-w-0 flex-col py-0.5 whitespace-normal">
+                  <span>{option.label}</span>
+                  <span className="text-muted-foreground text-xs">
+                    {REPORT_TYPE_DESCRIPTIONS[option.value]}
+                  </span>
+                </span>
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
         <Select
           name="year"
+          disabled={isSubmitting}
           value={year}
           items={years.map((y) => ({ value: y, label: `Teeltjaar ${y}` }))}
           onValueChange={(y) => {
@@ -57,8 +69,8 @@ export function NewReportForm({ className }: { className?: string }) {
             }
           }}
         >
-          <SelectTrigger className="w-44" aria-label="Teeltjaar">
-            <SelectValue placeholder="Selecteer teeltjaar" />
+          <SelectTrigger className="w-full sm:w-44" aria-label="Teeltjaar">
+            <SelectValue placeholder="Kies een teeltjaar" />
           </SelectTrigger>
           <SelectContent>
             {years.map((year) => (
@@ -69,8 +81,9 @@ export function NewReportForm({ className }: { className?: string }) {
           </SelectContent>
         </Select>
         <Button type="submit" disabled={isSubmitting}>
-          <span>Genereren</span>
-          {isSubmitting && <Spinner className="ml-1.5 h-4 w-4" />}
+          {/* A BBWP takes a few seconds: say so in words, not only with a spinner */}
+          {isSubmitting && <Spinner className="h-4 w-4" />}
+          <span>{isSubmitting ? "Bezig met genereren…" : "Genereren"}</span>
         </Button>
       </div>
     </fetcher.Form>

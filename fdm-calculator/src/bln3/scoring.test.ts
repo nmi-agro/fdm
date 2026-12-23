@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { Bln3Score } from "./types"
 import {
   aggregateFarmScores,
+  calculateBbwpIndex,
   computeAreaWeightedAggregation,
   getFieldAggregationScore,
   getScoreTier,
@@ -13,6 +14,47 @@ const score = (aggregation: number, indicator = aggregation): Bln3Score => ({
     { indicator_id: "C_N", status: 1, target: 2, index: indicator, impact: 0, score: indicator },
   ],
   aggregations: [{ aggregation_id: "S_BLN", score: aggregation }],
+})
+
+describe("calculateBbwpIndex", () => {
+  const withIndexes = (indexes: Record<string, number>) =>
+    Object.entries(indexes).map(([indicator_id, index]) => ({ indicator_id, index }))
+
+  /** Indicator indexes and the `S_BBWP` the NMI API gives for them, for a field without measures. */
+  const grassland = {
+    GW_GWR: 0.5956,
+    GW_NLEA: 0.6936,
+    GW_WHC: 0.8087,
+    P_DS: 0.9904,
+    P_WS: 0.7132,
+    NUT_N: 0.5111,
+    NUT_P: 0.9996,
+    SW_NLEA: 0.795,
+    SW_PLEA: 0.5683,
+  }
+
+  it("gives the BBWP score of the NMI API for a grassland field", () => {
+    expect(calculateBbwpIndex(withIndexes(grassland))).toBe(0.6928)
+  })
+
+  it("gives the BBWP score of the NMI API for a field with low scores, one of them 0", () => {
+    const indexes = {
+      GW_GWR: 0.8298,
+      GW_NLEA: 0.3363,
+      GW_WHC: 0.9247,
+      NUT_N: 0,
+      NUT_P: 0.9442,
+      SW_NLEA: 0.2203,
+      SW_PLEA: 0.3399,
+    }
+    expect(calculateBbwpIndex(withIndexes(indexes))).toBe(0.4353)
+  })
+
+  it("returns null when an index is missing", () => {
+    const { GW_GWR: _GW_GWR, ...incomplete } = grassland
+    expect(calculateBbwpIndex(withIndexes(incomplete))).toBeNull()
+    expect(calculateBbwpIndex([...withIndexes(incomplete), { indicator_id: "GW_GWR" }])).toBeNull()
+  })
 })
 
 describe("scoreToDisplay", () => {
@@ -114,9 +156,63 @@ describe("aggregateFarmScores", () => {
       { b_id: "b", b_area: 1, score: score(0.6, Number.POSITIVE_INFINITY) },
     ])
     expect(result).toEqual({
-      indicators: [{ indicator_id: "C_N", score: 0.4 }],
+      indicators: [{ indicator_id: "C_N", score: 0.4, index: 0.4 }],
       aggregations: [{ aggregation_id: "S_BLN", score: 0.6 }],
     })
+  })
+
+  it("should weight the index (without measures) by area, apart from the score", () => {
+    // Measures raise the score of field a (1 ha) from 0.2 to 0.5 and of field b (3 ha) from
+    // 0.6 to 0.7: index = (0.2 × 1 + 0.6 × 3) / 4 = 0.5, score = (0.5 × 1 + 0.7 × 3) / 4 = 0.65
+    const withMeasures = (index: number, value: number): Bln3Score => ({
+      indicators: [
+        { indicator_id: "C_N", status: 1, target: 2, index, impact: value - index, score: value },
+      ],
+    })
+    const result = aggregateFarmScores([
+      { b_id: "a", b_area: 1, score: withMeasures(0.2, 0.5) },
+      { b_id: "b", b_area: 3, score: withMeasures(0.6, 0.7) },
+    ])
+    expect(result.indicators).toHaveLength(1)
+    expect(result.indicators[0].index).toBeCloseTo(0.5)
+    expect(result.indicators[0].score).toBeCloseTo(0.65)
+  })
+
+  it("should leave out the index when no field has a finite index", () => {
+    const result = aggregateFarmScores([
+      {
+        b_id: "a",
+        b_area: 1,
+        score: {
+          indicators: [
+            {
+              indicator_id: "C_N",
+              status: 1,
+              target: 2,
+              index: Number.NaN,
+              impact: 0,
+              score: 0.5,
+            },
+          ],
+        },
+      },
+    ])
+    expect(result.indicators).toEqual([{ indicator_id: "C_N", score: 0.5 }])
+  })
+
+  it("should leave out the index when a field with a score has no finite index", () => {
+    // Field a has a score but no index; field b has both. An index of b alone would cover other
+    // fields than the score of a and b together, so the farm has no index.
+    const withIndex = (index: number, value: number): Bln3Score => ({
+      indicators: [
+        { indicator_id: "C_N", status: 1, target: 2, index, impact: value - index, score: value },
+      ],
+    })
+    const result = aggregateFarmScores([
+      { b_id: "a", b_area: 1, score: withIndex(Number.NaN, 0.5) },
+      { b_id: "b", b_area: 3, score: withIndex(0.2, 0.7) },
+    ])
+    expect(result.indicators).toEqual([{ indicator_id: "C_N", score: 0.65 }])
   })
 
   it("should skip fields with a non-finite area", () => {
@@ -131,6 +227,9 @@ describe("aggregateFarmScores", () => {
     const result = aggregateFarmScores([
       { b_id: "a", b_area: 1, score: { indicators: score(0.5).indicators } },
     ])
-    expect(result).toEqual({ indicators: [{ indicator_id: "C_N", score: 0.5 }], aggregations: [] })
+    expect(result).toEqual({
+      indicators: [{ indicator_id: "C_N", score: 0.5, index: 0.5 }],
+      aggregations: [],
+    })
   })
 })

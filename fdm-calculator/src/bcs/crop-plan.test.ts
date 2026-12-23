@@ -168,4 +168,113 @@ describe("deriveCropPlanFractions", () => {
       expect(result.d_cp_grass + result.d_cp_starch).toBeCloseTo(1)
     })
   })
+
+  describe("cultivations that started in an earlier year", () => {
+    /** Cultivation with exact dates; without `end` it is still on the field. */
+    function makeCultivationFrom(croprotation: string, start: string, end: string | null = null) {
+      return {
+        b_lu_catalogue: croprotation,
+        b_lu_croprotation: croprotation,
+        b_lu_start: new Date(start),
+        b_lu_end: end ? new Date(end) : null,
+      }
+    }
+
+    it("uses grassland sown on 15 October of the previous year", () => {
+      const result = deriveCropPlanFractions([makeCultivationFrom("grass", "2025-10-15")], 2026)
+      expect(result.om_crop_category).toBe("grasland")
+      // 2025 has no main cultivation, so it does not lower the fraction
+      expect(result.d_cp_grass).toBe(1)
+    })
+
+    it("does not lower the fraction when grassland is sown again in October of the bcsYear", () => {
+      const cultivations = [
+        makeCultivationFrom("grass", "2025-10-15", "2026-10-14"),
+        makeCultivationFrom("grass", "2026-10-15"),
+      ]
+      const result = deriveCropPlanFractions(cultivations, 2026)
+      expect(result.om_crop_category).toBe("grasland")
+      expect(result.d_cp_grass).toBe(1)
+    })
+
+    it("counts multi-year grassland without an end date in every year", () => {
+      const cultivations = [
+        makeCultivationFrom("starch", "2022-04-01", "2022-09-30"),
+        makeCultivationFrom("grass", "2022-10-15"),
+      ]
+      // Main cultivations: starch in 2022, grass in 2023, 2024, 2025 and 2026
+      const result = deriveCropPlanFractions(cultivations, 2026)
+      expect(result.om_crop_category).toBe("grasland")
+      expect(result.d_cp_grass).toBeCloseTo(4 / 5)
+      expect(result.d_cp_starch).toBeCloseTo(1 / 5)
+    })
+
+    it("keeps the main cultivation when a new cultivation starts after 15 July of the bcsYear", () => {
+      const cultivations = [
+        makeCultivationFrom("grass", "2024-10-15", "2026-07-31"),
+        makeCultivationFrom("maize", "2026-08-01"),
+      ]
+      const result = deriveCropPlanFractions(cultivations, 2026)
+      expect(result.om_crop_category).toBe("grasland")
+      expect(result.d_cp_grass).toBe(1)
+      expect(result.d_cp_mais).toBe(0)
+    })
+
+    it("sets b_lu_is_clover for a clover cultivation from an earlier year", () => {
+      const result = deriveCropPlanFractions([makeCultivationFrom("clover", "2024-10-15")], 2026)
+      expect(result.b_lu_is_clover).toBe(true)
+      expect(result.om_crop_category).toBe("grasland")
+    })
+
+    it("leaves years without a main cultivation out of the fractions", () => {
+      const cultivations = [
+        makeCultivationFrom("grass", "2022-03-01", "2022-10-31"),
+        makeCultivationFrom("starch", "2026-04-01", "2026-09-30"),
+      ]
+      const result = deriveCropPlanFractions(cultivations, 2026)
+      expect(result.d_cp_grass).toBeCloseTo(1 / 2)
+      expect(result.d_cp_starch).toBeCloseTo(1 / 2)
+    })
+
+    it("counts only the last five years, up to and including the bcsYear", () => {
+      const cultivations = [
+        makeCultivationFrom("grass", "2010-03-01", "2023-10-01"),
+        makeCultivationFrom("potato", "2024-04-01", "2024-09-01"),
+        makeCultivationFrom("sugarbeet", "2025-04-01", "2025-10-01"),
+        makeCultivationFrom("cereal", "2026-03-01", "2026-08-01"),
+      ]
+      // Main cultivations: grass in 2022 and 2023, then three arable years
+      const result = deriveCropPlanFractions(cultivations, 2026)
+      expect(result.d_cp_grass).toBeCloseTo(2 / 5)
+      expect(result.d_cp_potato).toBeCloseTo(1 / 5)
+      expect(result.d_cp_sugarbeet).toBeCloseTo(1 / 5)
+      expect(result.om_crop_category).toBe("akkerbouw")
+    })
+
+    it("counts a catch crop as main cultivation when it is on the field longest from 15 May to 15 July", () => {
+      const cultivations = [
+        makeCultivationFrom("maize", "2025-05-01", "2025-09-20"),
+        makeCultivationFrom("catchcrop", "2026-05-20", "2026-08-31"),
+      ]
+      const result = deriveCropPlanFractions(cultivations, 2026)
+      expect(result.d_cp_mais).toBeCloseTo(1 / 2)
+      expect(result.om_crop_category).toBe("akkerbouw")
+    })
+
+    it("does not count a winter catch crop that ended before 15 May", () => {
+      const cultivations = [
+        makeCultivationFrom("maize", "2025-05-01", "2025-09-20"),
+        makeCultivationFrom("catchcrop", "2025-10-01", "2026-04-15"),
+      ]
+      // 2026 has no main cultivation, so it does not lower the maize fraction
+      const result = deriveCropPlanFractions(cultivations, 2026)
+      expect(result.d_cp_mais).toBe(1)
+    })
+
+    it("falls back to 'akkerbouw' and zero fractions when no year has a main cultivation", () => {
+      const result = deriveCropPlanFractions([makeCultivationFrom("grass", "2026-10-15")], 2026)
+      expect(result.om_crop_category).toBe("akkerbouw")
+      expect(result.d_cp_grass).toBe(0)
+    })
+  })
 })
