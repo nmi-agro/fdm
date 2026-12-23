@@ -271,10 +271,11 @@ export async function getFarmDashboardFacts(
       [...allHarvests.values()].some((harvests) => harvests.length > 0)
   }
 
-  // The grazing intention changes the norms only for grassland
-  const hasGrassland = productionFields.some(
-    (field) => mainByField.get(field.b_id)?.b_lu_croprotation === "grass",
-  )
+  // The grazing intention changes the norms only for grassland, and only a farm with livestock can
+  // plan to graze
+  const needsGrazingIntention =
+    farm.b_farm_livestock &&
+    productionFields.some((field) => mainByField.get(field.b_id)?.b_lu_croprotation === "grass")
 
   // Farm characteristics of the year
   const yearStart = timeframe.start ?? new Date(Date.UTC(year, 0, 1))
@@ -352,7 +353,8 @@ export async function getFarmDashboardFacts(
       hasHerds: farm.b_farm_livestock,
       /** Whether the farm has a fertilizer application or harvest in any year. */
       hasHistory,
-      hasGrassland,
+      /** Whether the checklist of the year asks for the grazing intention. */
+      needsGrazingIntention,
     },
     accessCount: principals.filter((principal) => principal.status === "active").length,
     characteristics: {

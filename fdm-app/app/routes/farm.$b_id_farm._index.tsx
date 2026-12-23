@@ -275,7 +275,7 @@ function DashboardBody({ data }: { data: DashboardData }) {
       <div className="max-w-4xl pb-10">
         <GettingStarted
           kind={data.farm.hasHistory ? "year" : "onboarding"}
-          hasGrassland={data.farm.hasGrassland}
+          needsGrazingIntention={data.farm.needsGrazingIntention}
           b_id_farm={data.b_id_farm}
           calendar={data.activeYear}
           canWrite={data.canWrite}
@@ -364,7 +364,7 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
   const steps = gettingStartedSteps(data)
   const checklist = getChecklistKind({
     hasHistory: data.farm.hasHistory,
-    hasGrassland: data.farm.hasGrassland,
+    needsGrazingIntention: data.farm.needsGrazingIntention,
     steps,
   })
 
@@ -398,7 +398,7 @@ function DashboardWithFields({ data }: { data: DashboardData }) {
           canWrite={canWrite}
           isRvoConfigured={data.isRvoConfigured}
           steps={steps}
-          hasGrassland={data.farm.hasGrassland}
+          needsGrazingIntention={data.farm.needsGrazingIntention}
           missingMainCultivation={data.fields.missingMainCultivation.length}
           fieldsWithEstimatedSoil={
             data.soil.fieldsWithoutAnalysis + data.soil.fieldsWithOldAnalysis
