@@ -10,8 +10,12 @@
  */
 import {
   acceptInvitation,
+  addCultivation,
   addFarm,
   addField,
+  addHerd,
+  enableAnimalCategoryCatalogue,
+  enableCultivationCatalogue,
   getCultivationsForFarm,
   getFields,
   grantRoleToFarm,
@@ -179,6 +183,38 @@ describe("farm dashboard", () => {
     )
     expect(empty.status).toBe(200)
     expect(empty.data).toMatchObject({ farm: { hasHistory: false } })
+  })
+
+  it("asks for the grazing intention only of a farm with grassland and livestock", async () => {
+    signInAs(owner.user)
+    const { year } = owner.ids
+    const start = new Date(Date.UTC(year - 1, 0, 1, 12))
+    const b_id_farm = await addFarm(fdm, owner.user.id, "Graslandbedrijf", null, null, null)
+    await enableCultivationCatalogue(fdm, owner.user.id, b_id_farm, "brp")
+    await enableAnimalCategoryCatalogue(fdm, owner.user.id, b_id_farm, "rvo")
+    const b_id = await addField(
+      fdm,
+      owner.user.id,
+      b_id_farm,
+      "Weiland",
+      null,
+      randomSquare(),
+      start,
+      "nl_01",
+    )
+    const needsGrazingIntention = async () => {
+      const { status, data } = await runRoute(() =>
+        loader(loaderArgs(`/farm/${b_id_farm}?calendar=${year}`, { b_id_farm })),
+      )
+      expect(status).toBe(200)
+      return (data as { farm: { needsGrazingIntention: boolean } }).farm.needsGrazingIntention
+    }
+
+    await addCultivation(fdm, owner.user.id, "nl_265", b_id, start)
+    expect(await needsGrazingIntention()).toBe(false)
+
+    await addHerd(fdm, owner.user.id, b_id_farm, { l_id_category: "rvo_100", l_start: start })
+    expect(await needsGrazingIntention()).toBe(true)
   })
 
   it("counts buffer strips apart from the production fields", async () => {

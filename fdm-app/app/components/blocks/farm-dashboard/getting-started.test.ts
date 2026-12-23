@@ -14,30 +14,34 @@ describe("getChecklistKind", () => {
     expect(
       getChecklistKind({
         hasHistory: false,
-        hasGrassland: false,
+        needsGrazingIntention: false,
         steps: { ...allDone, fertilizer: false },
       }),
     ).toBe("onboarding")
   })
 
   it("shows nothing to a farm under way that has set up the year", () => {
-    expect(getChecklistKind({ hasHistory: true, hasGrassland: true, steps: allDone })).toBeNull()
+    expect(
+      getChecklistKind({ hasHistory: true, needsGrazingIntention: true, steps: allDone }),
+    ).toBeNull()
   })
 
   it("shows the year checklist to a farm under way in a year without main cultivations", () => {
     // A new year: nothing applied, harvested or analysed yet in it
     const newYear = { ...allDone, mainCultivations: false, soil: false, fertilizer: false }
-    expect(getChecklistKind({ hasHistory: true, hasGrassland: false, steps: newYear })).toBe("year")
+    expect(
+      getChecklistKind({ hasHistory: true, needsGrazingIntention: false, steps: newYear }),
+    ).toBe("year")
   })
 
-  it("asks for the grazing intention only of a farm with grassland", () => {
+  it("asks for the grazing intention only of a farm that needs one", () => {
     const steps = { ...allDone, characteristics: false }
-    expect(getChecklistKind({ hasHistory: true, hasGrassland: true, steps })).toBe("year")
-    expect(getChecklistKind({ hasHistory: true, hasGrassland: false, steps })).toBeNull()
+    expect(getChecklistKind({ hasHistory: true, needsGrazingIntention: true, steps })).toBe("year")
+    expect(getChecklistKind({ hasHistory: true, needsGrazingIntention: false, steps })).toBeNull()
   })
 
   it("leaves soil analyses and fertilizer out of the year checklist", () => {
     const steps = { ...allDone, soil: false, fertilizer: false }
-    expect(getChecklistKind({ hasHistory: true, hasGrassland: true, steps })).toBeNull()
+    expect(getChecklistKind({ hasHistory: true, needsGrazingIntention: true, steps })).toBeNull()
   })
 })

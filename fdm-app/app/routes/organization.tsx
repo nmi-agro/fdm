@@ -18,6 +18,7 @@ import { SidebarTitle } from "~/components/blocks/sidebar/title"
 import { SidebarUser } from "~/components/blocks/sidebar/user"
 import { RouteErrorFallback } from "~/components/custom/error"
 import { Sidebar, SidebarContent, SidebarInset, SidebarProvider } from "~/components/ui/sidebar"
+import { useSessionBoundary } from "~/hooks/use-session-boundary"
 import { auth, checkSession, getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
@@ -140,6 +141,8 @@ function OrganizationShell({
   const location = useLocation()
   const groupsPath = /^\/organization\/[^/]+\/[^/]+\/groups(?=\/[^/]+)/.exec(location.pathname)?.[0]
   const isGroupPage = groupsPath !== undefined
+
+  useSessionBoundary(loaderData.user.id)
 
   return (
     <SidebarProvider>

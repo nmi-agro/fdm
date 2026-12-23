@@ -13,8 +13,9 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
  * Which checklist the dashboard shows:
  * - `onboarding`: "Aan de slag met dit bedrijf", all steps, for a farm without a fertilizer
  *   application or harvest in any year;
- * - `year`: "Klaar voor {jaar}", the steps that belong to the year (main cultivations, and for
- *   grassland the grazing intention), for a farm that is under way, until they are done;
+ * - `year`: "Klaar voor {jaar}", the steps that belong to the year (main cultivations, and with
+ *   grassland and livestock the grazing intention), for a farm that is under way, until they are
+ *   done;
  * - `null`: no checklist.
  */
 export type ChecklistKind = "onboarding" | "year"
@@ -22,11 +23,11 @@ export type ChecklistKind = "onboarding" | "year"
 export function getChecklistKind(facts: {
   hasHistory: boolean
   steps: GettingStartedSteps
-  hasGrassland: boolean
+  needsGrazingIntention: boolean
 }): ChecklistKind | null {
   if (!facts.hasHistory) return "onboarding"
   const yearDone =
-    facts.steps.mainCultivations && (!facts.hasGrassland || facts.steps.characteristics)
+    facts.steps.mainCultivations && (!facts.needsGrazingIntention || facts.steps.characteristics)
   return yearDone ? null : "year"
 }
 
@@ -74,7 +75,7 @@ export function GettingStarted({
   canWrite,
   isRvoConfigured,
   steps,
-  hasGrassland = false,
+  needsGrazingIntention = false,
   missingMainCultivation = 0,
   fieldsWithEstimatedSoil = 0,
   cultivationSuggestions,
@@ -88,7 +89,7 @@ export function GettingStarted({
   isRvoConfigured: boolean
   steps: GettingStartedSteps
   /** Whether the year checklist asks for the grazing intention. */
-  hasGrassland?: boolean
+  needsGrazingIntention?: boolean
   /** Fields without a main cultivation in the year. */
   missingMainCultivation?: number
   /** Production fields without a measured or recent soil analysis. */
@@ -134,13 +135,13 @@ export function GettingStarted({
     kind === "year"
       ? [
           mainStep,
-          ...(hasGrassland
+          ...(needsGrazingIntention
             ? [
                 {
                   key: "grazing",
                   done: steps.characteristics,
-                  title: `Beweiding invullen voor ${calendar}`,
-                  description: `Of u in ${calendar} gaat weiden, telt mee voor de stikstofnorm van grasland.`,
+                  title: `Aangeven of u in ${calendar} gaat weiden`,
+                  description: "Dit telt mee voor de stikstofnorm van grasland.",
                   href: `/farm/${b_id_farm}/settings/grazing-intention`,
                 },
               ]

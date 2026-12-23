@@ -9,7 +9,8 @@ import {
   Sparkles,
 } from "lucide-react"
 import posthog from "posthog-js"
-import { NavLink, useSubmit } from "react-router"
+import { useRef } from "react"
+import { Form, NavLink } from "react-router"
 import { useIsMobile } from "@/app/hooks/use-mobile"
 import { clientConfig } from "@/app/lib/config"
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar"
@@ -27,8 +28,10 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "~/components/ui/sidebar"
+import { clearSessionState } from "~/hooks/use-session-boundary"
 import { useCookieConsentStore } from "~/store/cookie-consent"
 
+/** The signed-in user at the foot of the sidebar, with the account menu and sign-out. */
 export function SidebarUser({
   name,
   email,
@@ -43,10 +46,12 @@ export function SidebarUser({
   userName: string
 }) {
   const isMobile = useIsMobile()
-  const submit = useSubmit()
+  const logoutFormRef = useRef<HTMLFormElement>(null)
 
   return (
     <SidebarFooter>
+      {/* A full document request, so the state of this user in memory goes with the sign-out */}
+      <Form ref={logoutFormRef} method="post" action="/logout" reloadDocument hidden />
       <SidebarMenu>
         <SidebarMenuItem>
           <DropdownMenu>
@@ -143,7 +148,8 @@ export function SidebarUser({
                   if (clientConfig.analytics.posthog) {
                     posthog.reset()
                   }
-                  void submit(null, { method: "post", action: "/logout" })
+                  clearSessionState()
+                  logoutFormRef.current?.requestSubmit()
                 }}
               >
                 <LogOut className="mr-2 h-4 w-4" />

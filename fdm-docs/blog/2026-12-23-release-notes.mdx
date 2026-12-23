@@ -1,0 +1,256 @@
+---
+slug: release-december-2026
+title: December 2026 Release
+authors: [svenverweij]
+tags:
+  [
+    release,
+    fdm-app,
+    fdm-core,
+    fdm-calculator,
+    fdm-data,
+    fdm-api,
+    fdm-mcp,
+    fdm-reports,
+    fdm-rvo,
+    fdm-agents,
+    fdm-portal-import,
+    fdm-otel,
+    fdm-docs,
+  ]
+date: 2026-12-23
+---
+
+The December 2026 release gives the farm dashboard a new purpose: it shows how a farm is doing in the selected year and which points still need attention. The fertilizer plan becomes one of several reports. A new report type, the BedrijfsBodemWaterPlan, holds the soil and water scores of a farm, and every new report can be downloaded as PDF and JSON.
+
+A verified organization can now ask farms for a report with a data request (uitvraag). The farm owner decides whether to take part, and the organization gets the submitted report without getting access to the farm.
+
+Grazing now counts in the nitrogen, phosphate and organic matter balances, with the calculation rules of the KringloopWijzer 2026. Fields have a new page for drainage and onderbemaling, and livestock units (GVE) follow the conversion table of RVO.
+
+Smaller changes include soil sampling zones that are combined over four years, measures that are only offered in the years they are available, OpenTelemetry support for the services, and provisional application norms for 2027, which were released earlier as a patch.
+
+{/* truncate */}
+
+### Farm Dashboard: What Needs Attention
+
+The farm dashboard was mainly a page with links. To find out whether something was missing or a norm was exceeded, a user had to open each page. The dashboard now brings the state of the year together on one page.
+
+**FDM Application (`@nmi-agro/fdm-app`)**
+
+- "Dit vraagt aandacht" lists the open points, most urgent first, each with its figures and one action. Examples are fields without a main cultivation, a crop without a harvest, a usage norm that is exceeded or almost full, a nitrogen surplus above the target, and an outdated fertilizer plan. Info points can be hidden for the year.
+- When a calculation fails, the list says that points may be missing and offers "Opnieuw proberen".
+- A farm map on the aerial photo shows the fields in the colour of their crop group, with the area per crop. "Gegevens" counts what is recorded in the year.
+- The calculations of the year load after the page, as tiles that link to the page with the details: gebruiksruimte, fertilizers used, BLN, measures and the three balances. Farms with herds also get a "Weidegang" block with the Weidemelk progress.
+- Buffer strips, nature and landscape elements are listed apart. The counts and the advice on the dashboard leave them out, as the calculations do.
+- A new farm gets the checklist "Aan de slag met dit bedrijf". A farm that is already in use gets a short checklist for the selected year, with the main cultivations and, for farms with grassland and livestock, whether they plan to graze.
+- The farm settings open on an overview of the current values. The grazing intention and derogation are chosen per year with "Ja" or "Nee", so "no grazing" can be recorded, and a year without an answer shows "Niet ingevuld".
+
+### Reports: BedrijfsBodemWaterPlan and JSON
+
+FDM could generate one document, the yearly bemestingsplan, as a PDF. Other reports need the same steps: collecting data, calculating, rendering and checking whether the result is still up to date. The fertilizer plan is therefore now the first of a set of report types.
+
+**FDM Application (`@nmi-agro/fdm-app`)**
+
+- "Bemestingsplan" becomes "Rapporten", in the farm sidebar and on the dashboard. A report is generated per year and downloaded as PDF or JSON. Existing fertilizer plans are listed there with their PDF, and old links keep working.
+- The BedrijfsBodemWaterPlan (BBWP) is a new report type.
+
+**FDM Reports (`@nmi-agro/fdm-reports`)**
+
+- The `bbwp` report holds, for one year, the nine BBWP indicator scores of the Open Bodem Index and the BBWP score, with and without the adopted measures. The scores are given per field and area-weighted for the farm. The report also lists all measures taken, the fields with an indicator below 40 that have measures, and the fields without a score.
+- **Breaking:** reports are generated through a registry of report types. `establishReport`, `removeReportWithFile` and `createReportStatusChecker` replace the fertilizer plan functions. `getReportJsonSchema` returns the JSON Schema of a report type.
+- Reports can be generated for 2020 up to and including next year.
+- The table of contents shows the page on which each section really starts. Before, the page numbers of the fertilizer plan were too low when a section took more than one page.
+- A fertilizer plan is now up to date ("Actueel") for every user who can read the farm, not only for the user who made it.
+
+**FDM Core (`@nmi-agro/fdm-core`)**
+
+- **Breaking:** the tables `fertilizer_plans` and `fertilizer_plan_establishing` are renamed to `reports` and `report_establishing`, and their columns move from the prefix `p_plan_*` to `b_report_*`. A migration converts existing plans to reports of type `fertilizer_plan`. They keep their PDF and have no JSON.
+- **Breaking:** `getReports`, `getReport`, `addReport` and `removeReport` replace `getFertilizerPlans`, `getFertilizerPlan`, `addFertilizerPlan` and `removeFertilizerPlan`. `updateFertilizerPlanFilePath` is removed.
+
+**FDM Calculator (`@nmi-agro/fdm-calculator`)**
+
+- The farm indicator scores also give the area-weighted `index`: the score without the adopted measures, over the same fields. `calculateBbwpIndex` and `summarizeFarmMeasures` are new, and `getFarmIndicators` also returns the fields that are left out, with the reason. Existing scores do not change.
+
+### Data Requests: Sharing One Report Instead of a Farm
+
+An organization that needs a report from a group of farms, for example for a regional project, had to ask each farm for access to all its data. With a data request (uitvraag) a farm shares one report and nothing else.
+
+**FDM Application (`@nmi-agro/fdm-app`)**
+
+- An admin of a verified organization places a request under "Uitvragen": a title and purpose, the report type and years, and optionally a deadline, an end date of access and a target group. The target group can be a region, cultivations, crop groups, animal species and KvK numbers.
+- With a region or crops, the request asks for a report of "Alle percelen van het bedrijf" or of "Alleen passende percelen". Farm totals always cover the whole farm.
+- The platform operator approves each request before farms can see it. After approval only the title and "Alleen via de uitnodigingslink" can change, so the terms that farms saw stay the same.
+- A farm finds the requests it fits under "Uitvragen" on its Rapporten page, or through an invitation link. Before taking part it sees who asks, why, which data the report contains, for which fields and years, and until when. It is also told that the organization gets the email addresses of the farm owners for messages about the request.
+- The farm owner can replace or withdraw a submitted report and end the participation. With "Niet deelnemen" the owner records that the farm does not take part; the organization does not see this.
+- Organizations have their own Rapporten page with the reports they received. Withdrawn and replaced reports stay listed without content.
+- A verified organization has a check mark after its name.
+
+**FDM Core (`@nmi-agro/fdm-core`)**
+
+- Submitting a report gives the organization the new read-only role `recipient` on that report only. A report can only be shared through a data request.
+- New functions cover the request (`createDataRequest`, `updateDataRequest`, `endDataRequest`, `removeDataRequest`), the participation (`joinDataRequest`, `leaveDataRequest`, `declineDataRequest`) and the report (`submitReport`, `withdrawReport`, `listReceivedReports`). `checkEligibility` tells whether a farm fits the target group.
+- Approving, rejecting and ending are stored as events with who did it and when. The documentation describes the review by the platform operator.
+- An organization that is the only owner of a farm can no longer be deleted until the farm has another owner.
+
+### Grazing in the Balances
+
+Since the November release a farm can record its grazing, but the balances did not use it. The manure dropped on pasture and the grass eaten by the animals were missing. All three balances now include them.
+
+**FDM Calculator (`@nmi-agro/fdm-calculator`)**
+
+- Nitrogen: the supply includes the N excreted on pasture, the removal includes the N in the grass eaten, and the emissions include NH₃ and N₂O from urine and dung. With effective nitrogen, pasture manure has a working coefficient of 0.15.
+- Phosphate: the P₂O₅ excreted on pasture and removed with the grass eaten, also in the earlier years of the long-term average. The phosphate balance is still experimental.
+- Organic matter: the effective organic matter of urine and dung, calculated as N excreted × 17.8 kg organic matter per kg N × a humification coefficient of 0.70.
+- The defaults follow the _Rekenregels van de KringloopWijzer 2026_ (Wageningen Research report WPR-1591). Fresh grass contains 34.08 g N and 10.08 g P₂O₅ per kg DM. Dairy cows eat 1 kg DM per hour in the first 2 hours on pasture and 0.75 kg DM per further hour, at most 15.5 kg DM a day. For dairy cows and their young stock, the excretion on pasture comes from national figures of CBS.
+- White veal calves and deer have no default values, so their grazings are left out of the balances and reported as skipped.
+- Peaty soil (`moerige_klei`) now counts as peat in the nitrogen balance. The N₂O emission of fertilizers uses the peat emission factors, and the nitrate leaching fraction becomes 0.06 on grassland and 0.17 on cropland, instead of 0.11 and 0.33 for clay.
+
+**FDM Application (`@nmi-agro/fdm-app`)**
+
+- The charts show grazing in its own colour, and the details of a field list each grazing with its period.
+- "Aandachtspunten beweiding" on the balance pages of a field lists the grazings that were skipped, and grazings where the animals ate more grass than was estimated to be on offer.
+- The Beweidingsplanner and the strip calculation use the same grass intake as the balances, instead of 1 kg DM per grazing hour.
+
+**FDM Core (`@nmi-agro/fdm-core`)**
+
+- `addGrazing`, `addGrazings` and `updateGrazing` refuse a grazing on days when the field has no grassland.
+
+### Drainage and Onderbemaling
+
+Whether a field is drained matters for the soil water scores and for the measures that apply to it. FDM had no place to record it.
+
+**FDM Application (`@nmi-agro/fdm-app`)**
+
+- Fields have a new page "Drainage". It records the type of drainage or "Geen drainage", with the depth, spacing and other properties when they are known. Drainage can be corrected, replaced or taken out of use.
+- For controlled drainage, "Peil instellen" records the level, shown in a chart through the year. "Doorspuiten vastleggen" records a flushing, and "Onderbemaling vastleggen" whether the field lies in an area with onderbemaling (a pumped area with a lower water level).
+- A new drainage or onderbemaling status can be saved for several fields at once. The fields list has an optional "Drainage" column.
+
+**FDM Core (`@nmi-agro/fdm-core`)**, **FDM Calculator (`@nmi-agro/fdm-calculator`)** and **FDM API (`@nmi-agro/fdm-api`)**
+
+- A field has at most one drainage at any date. The types are `none`, `conventional`, `controlled`, `controlled_subirrigation`, `submerged`, `mole` and `other`. New tables hold the drainage, its level settings and flushings, and the onderbemaling statuses.
+- The input of the BLN3 score includes `b_drain` when a drainage is recorded for the year, and measures that require drainage are then offered for drained fields. Fields without a recorded drainage send the same input as before.
+- The API has 19 new operations for drainage. They are not available as tools in the MCP server yet.
+
+### Livestock Units per Animal Age
+
+The GVE of a herd was a fixed value per animal category, counted on one day. RVO's conversion table looks at the age of cattle, and stocking densities are usually judged over a year.
+
+**FDM Calculator (`@nmi-agro/fdm-calculator`)**
+
+- `getLivestockUnitFactor` and `calculateAverageLivestockUnits` follow RVO's "Omrekentabel grootvee-eenheid". Cattle and water buffalo count 0.4 under 6 months, 0.6 up to their second birthday and 1.0 from then on. Animals without a birth date get a time-weighted value for their category.
+- **Breaking:** `calculateGrazingMetrics` takes the herd `assignments` of the animals instead of `count` and `l_lsu`, and reports GVE and GVE/ha as an average over the year.
+
+**FDM Core (`@nmi-agro/fdm-core`)** and **FDM Data (`@nmi-agro/fdm-data`)**
+
+- **Breaking:** `l_lsu` is removed from the animal category catalogue and from the results of the herd and animal functions.
+- **Breaking:** the arrival and departure methods of animals follow the identification and registration of animals (I&R). `l_arriving_method` is `born`, `transferred` or `imported`, and `l_leaving_method` is `transferred`, `slaughtered`, `died`, `exported`, `culled` or `missing`. A migration converts `purchased` and `sold` to `transferred`.
+- Animals can have the life number of their mother and a coat colour from the RVO reference list.
+
+**FDM Application (`@nmi-agro/fdm-app`)**
+
+- The GVE on "Melkvee", on the herd cards and on "Weidegang" is an average over the year, up to today for the current year. A toggle on the herd cards shows today's GVE.
+- "Dier toevoegen" asks how the animal came to the farm ("Herkomst"). A purchased or imported animal without a known birth date keeps it unknown, instead of being recorded as a calf born on the day it was entered.
+
+### Soil Data, Soil Condition Score and Measures
+
+**FDM Core (`@nmi-agro/fdm-core`)**
+
+- Current soil data now combines sampling zones that were sampled up to four years before the newest zone analysis, per parameter. Before, the zones had to be sampled within one month. Values can change for fields whose zones were sampled in different years. This affects the soil page, nutrient advice, norms, balances and BLN3.
+- **Breaking:** the export `SOIL_ZONE_MAX_DATE_SPAN_MONTHS` is replaced by `SOIL_ZONE_MAX_DATE_SPAN_YEARS` (4).
+- The measures catalogue stores the period in which a measure is available (`m_available_start` and `m_available_end`). `addMeasure` refuses a measure that is not available on its start date.
+
+**FDM Calculator (`@nmi-agro/fdm-calculator`)**
+
+- The organic matter and pH scores of the BodemConditieScore use the main cultivation of each of the last five years. Grassland that was sown in an earlier year was scored as arable land. These scores and the total of existing assessments can change.
+- Measures that are not available in the year are left out of the BLN3 score.
+
+**FDM Application (`@nmi-agro/fdm-app`)**
+
+- "Maatregel toevoegen" and the Maatregelencatalogus list only the measures available in the selected year. A recorded measure that is no longer available stays visible, marked "Telt niet mee in" with the year.
+
+### Farm Roles That Organizations Accept
+
+**FDM Application (`@nmi-agro/fdm-app`)** and **FDM Core (`@nmi-agro/fdm-core`)**
+
+- An organization chooses which farm roles it accepts, under "Toegang van bedrijven", and which role is preselected when a farm invites it. A new organization accepts "Adviseur" and "Onderzoeker" by default. Existing organizations accept all roles until they choose otherwise.
+- `createInvitation`, `grantRole` and `updateRole` reject a role the organization does not accept. An admin can give up a role that the organization still holds on a farm.
+- A user, organization or email address can have up to 200 pending invitations instead of 10.
+
+### Import from NMI Portal
+
+Farms that are recorded in NMI Portal can be moved to the app without entering their data again. The import is enabled per installation with `LEGACY_SERVICE_BASE_URL` and is hidden without it.
+
+**FDM Portal Import (`@nmi-agro/fdm-portal-import`)** and **FDM Application (`@nmi-agro/fdm-app`)**
+
+- The new package looks up a farm by the email address of the user and fetches it as a list of import steps. `runImportSteps` runs the valid steps with fdm-core functions in one transaction.
+- The crops come from the crop registration (BRP) and not from NMI Portal. When mowing or grazing was recorded in a year without grassland, the app asks which of the two is right.
+- The summary shows what was imported and what was left out. The user can then invite the advisors of the farm.
+- Advisors can invite the farmers they advised in NMI Portal to import their farm.
+
+### Animals from RVO (Behind a Feature Flag)
+
+Dutch farms register their cattle, sheep, goats and horses in the identification and registration of animals (I&R) at RVO. In the app a farm had to enter the same animals again, or work with a number of animals per herd without life numbers. The app can now fetch the animals of a year from I&R, compare them with the animals on the farm and save the differences the user chooses. The import is behind the feature flag `rvo-animal-import`, which is off by default.
+
+**FDM Application (`@nmi-agro/fdm-app`)**
+
+- **Fetching.** The user logs in at RVO with eHerkenning on the page "Dieren ophalen bij RVO". RVO looks up the UBNs (the registration numbers of the farm's locations) by the KvK number of the farm. A progress bar counts the animals while their details are requested, which takes one to two minutes for a few hundred animals. During maintenance of I&R, fetching is paused and the page shows the maintenance period.
+- **First import.** A farm that has only counted animals first sees a summary per animal category: the animals at RVO, the counted animals that get a life number, the new animals and the animals that left in the year. The user chooses a herd per category, either an existing one or a new one with a short name such as "Melkkoeien". "Details per dier" shows the animals one by one.
+- **Counted animals.** An animal from RVO is linked to a counted animal of the same species, in a herd that allows its sex. The counted animal gets the life number and the data of RVO, and keeps its herd and grazing.
+- **Review.** Each animal is new, linked to a counted animal, different, equal, or not registered at RVO in that year. For an animal that differs, the page shows what would change, and the user can keep the arrival and departure recorded in the app. Counted animals that are left over are proposed for removal, but only when RVO returned the complete list of their species.
+- **Animals without a category.** When RVO has no sex or birth date for an animal, the app proposes no category and the user chooses the herd.
+- **Saving.** Nothing changes on the farm until the user saves. All changes are saved together: when one fails, none is saved. A later import shows only what has changed since. The fetched animals are not kept, so leaving the page before saving means fetching them again.
+
+**FDM RVO (`@nmi-agro/fdm-rvo`)**
+
+- `fetchRvoAnimals` requests the animals of the farm's UBNs for a year, reports its progress (`onProgress`) and can be stopped (`signal`). Animals with a withdrawn registration are left out, with a warning.
+- `toRvoImportAnimals` turns each stay on the farm into an animal record with its arrival, departure and coat colour. An animal that left and came back gives two records.
+- `compareAnimals` matches the records with the farm's animals by life number first, and then links the animals without a life number. `resolveAnimalImportChoices` turns the choices of the user into changes, and `applyRvoAnimalImport` saves them in one transaction.
+- `generateAuthUrl` takes the services to request (`RVO_ANIMAL_SERVICES` for I&R), and `isRvoPermissionDeniedError` recognises a missing authorization (machtiging) for I&R. The package requires `@nmi-agro/rvo-connector` 2.5.0.
+
+### Gerrit on Gemini 4 Hydrogen
+
+**FDM Agents (`@nmi-agro/fdm-agents`)** and **FDM Application (`@nmi-agro/fdm-app`)**
+
+- Gerrit, the experimental AI fertilization assistant, runs on Gemini 4 Hydrogen. The plan is taken from its last simulation instead of being written out again, and the farm data is fetched before the run.
+- For grassland, Gerrit uses the advice per cut only for cuts with a known dry matter yield. Otherwise it uses the yearly advice.
+- From 2026, Renure products are left out when the strategy "Renure-producten overwegen" is off. This setting had no effect before.
+- **Breaking:** `FertilizerPlanSchema` holds only the `summary` and `fieldSummaries`. Combine it with the last simulated plan (`onPlanSimulated`) using `assembleFertilizerPlan`.
+- **Breaking:** the NMI API key is passed as `nmiApiKey` in the new `options` parameter of `createFertilizerPlannerAgent` and `createClarifyAgent`.
+
+### REST API
+
+**FDM API (`@nmi-agro/fdm-api`)**
+
+- **Breaking:** the fertilizer plan endpoints become report endpoints. `/farms/{b_id_farm}/reports` and `/reports/{b_id_report}` replace the `/fertilizer-plans` paths, and `GET /reports/{b_id_report}/json` returns the content of a report as JSON.
+- New endpoints for drainage, level settings, flushings and onderbemaling.
+- The nitrogen and organic matter balances return the grazing terms. Catalogue measures return their availability period and can be filtered by `year`.
+- The API changelog in the reference lists all changes per endpoint.
+
+### Smaller Improvements and Under the Hood
+
+- **OpenTelemetry.** The new package `@nmi-agro/fdm-otel` sends traces and metrics of the app, the API and the MCP server over OTLP/HTTP. Each signal is off until its endpoint is set (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`). An allowlist limits which attributes are exported, and metrics hold no user or farm ids.
+- **Balances of many farms.** The balances of an organization no longer time out. The input is read once for all farms: for 25 farms the nitrogen balance goes from about 1,000 database statements to 34.
+- **Multi-farm functions.** fdm-core has getters that read the records of several farms in one query each, such as `getCultivationsForFarms`. `checkPermission` accepts a list of resource IDs.
+- **Database.** New indexes make adding and removing cultivations and harvests faster on farms with many fields. The app, the API and the MCP server read their maximum number of connections from `POSTGRES_POOL_MAX`, and idle connections close after 30 seconds.
+- **Cultivation catalogue.** The 21 grass seed cultivations are harvested once again. Yields, dry matter, nitrogen and phosphate contents and nitrogen fixation of these crops are updated with values from literature.
+- **Cultivation suggestions.** The main cultivation is the crop that is on the field longest between 15 May and 15 July. A suggested crop that is usually sown after 15 July, such as fodder radish (1 October), was given a start date in the autumn of the selected year, so it did not count as the main cultivation. The suggestion now starts on that date in the year before.
+- **Sign-in.** At most one sign-in email goes to an address per 2 minutes. Users who sign in from one network, such as at a workshop, no longer block each other.
+- **Forms.** Date pickers open on the current month in the selected year. Adding a crop that the field already has with the same sowing date shows the reason at the crop field.
+- **Accessibility.** The app has a skip link, "Naar de inhoud". Date fields and icon buttons have labels for screen readers.
+
+### Hotfixes since November 2026
+
+These changes were released as separate versions between the November and December releases.
+
+- **Application norms for 2027.** The calculator, the app, the API, the MCP server and Gerrit support 2027. The 2027 norms are provisional: they use the 2026 rules until the official tables of RVO are published.
+- **Application norms for 2025 and 2026.** Several crop codes now match the row of the RVO crop code list, among them the potato control measure (2026), red fescue, grass seed, peony and aardperen. A nature area no longer counts as grass in the 2026 grassland rules. Cattle filtrate after manure separation has a working coefficient of 80%.
+- **RVO.** Fetching fields with eHerkenning works again after RVO moved its web services. The app can announce maintenance at RVO and pause the import during it.
+- **Herds.** An animal can only move to a herd whose category it can become. New herds can only have a grazing animal category.
+- **Phosphate contents.** The phosphate contents of crops are part of the cultivation catalogue, so the phosphate balance counts the removal with harvests without an NMI API key.
+- **Fertilizer plan.** The norms in the plan take the previous season and multiple harvests into account.
+- **Background calculations.** The app no longer calculates the results of a farm in advance by default, because this slowed down the pages of other users. The feature flag `farm-warmup` turns it on.
+- **Fields overview.** The row menu of a field no longer opens an error page.
+
+---
+
+For a detailed list of changes, please refer to the package-specific changelogs for [fdm-app](https://github.com/nmi-agro/fdm/blob/main/fdm-app/CHANGELOG.md), [fdm-core](https://github.com/nmi-agro/fdm/blob/main/fdm-core/CHANGELOG.md), [fdm-calculator](https://github.com/nmi-agro/fdm/blob/main/fdm-calculator/CHANGELOG.md), [fdm-data](https://github.com/nmi-agro/fdm/blob/main/fdm-data/CHANGELOG.md), [fdm-api](https://github.com/nmi-agro/fdm/blob/main/fdm-api/CHANGELOG.md), [fdm-mcp](https://github.com/nmi-agro/fdm/blob/main/fdm-mcp/CHANGELOG.md), [fdm-reports](https://github.com/nmi-agro/fdm/blob/main/fdm-reports/CHANGELOG.md), [fdm-rvo](https://github.com/nmi-agro/fdm/blob/main/fdm-rvo/CHANGELOG.md), [fdm-agents](https://github.com/nmi-agro/fdm/blob/main/fdm-agents/CHANGELOG.md), [fdm-portal-import](https://github.com/nmi-agro/fdm/blob/main/fdm-portal-import/CHANGELOG.md), [fdm-otel](https://github.com/nmi-agro/fdm/blob/main/fdm-otel/CHANGELOG.md), and [fdm-docs](https://github.com/nmi-agro/fdm/blob/main/fdm-docs/CHANGELOG.md). Feedback and contributions are welcome on our GitHub repository.
