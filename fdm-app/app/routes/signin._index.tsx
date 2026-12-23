@@ -26,6 +26,7 @@ import {
 import { LandingCollaborate, LandingPlan } from "~/components/blocks/signin/landing-plan-share"
 import { LandingHowItWorks, LandingRecord } from "~/components/blocks/signin/landing-record"
 import { SignInFormSchema } from "~/components/blocks/signin/sign-in-card"
+import { useAnnounceSignedOut } from "~/hooks/use-session-boundary"
 import { auth } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
 import { isInactiveRecipientError } from "~/lib/email.server"
@@ -125,6 +126,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
  */
 export default function SignIn() {
   const [searchParams, setSearchParams] = useSearchParams()
+  // The loader sent a signed-in user on, so no one is signed in: tabs that still show a user reload
+  useAnnounceSignedOut()
 
   const rawRedirectTo = searchParams.get("redirectTo")
   const redirectTo = getSafeRedirect(rawRedirectTo) // Validate redirectTo to prevent open redirect
