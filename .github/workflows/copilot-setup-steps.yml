@@ -21,7 +21,7 @@ name: "Copilot Setup Steps"
 # only exposed to that live session via repository/organization "Agents" secrets and
 # variables (Settings → Secrets and variables → Agents) — not via `env:` set here.
 # Without POSTGRES_HOST/PORT/USER/PASSWORD/DB configured as Agents variables (matching
-# the values below), fdm-core/fdm-calculator/fdm-helpdesk tests will fail fast
+# the values below), fdm-core/fdm-calculator/fdm-helpdesk/fdm-portal-import tests will fail fast
 # in the agent's real session (see fdm-core/src/global-setup.ts), even though this
 # workflow itself passes. Configure the same values as the `postgres` service below.
 on:
@@ -42,7 +42,7 @@ jobs:
     permissions:
       contents: read
 
-    # Postgres/PostGIS is required to run the test suites for fdm-core, fdm-calculator
+    # Postgres/PostGIS is required to run the test suites for fdm-core, fdm-calculator, fdm-portal-import
     # and fdm-helpdesk (see .github/workflows/tests.yml for the same setup).
     services:
       postgres:
