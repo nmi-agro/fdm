@@ -41,6 +41,37 @@ describe("toFieldErrors", () => {
     })
   })
 
+  it("adds issues with the same parent path to the same nested object", () => {
+    expect(
+      toFieldErrors([
+        { path: "items.0.name", message: "Verplicht" },
+        { path: "items.0.amount", message: "Te hoog" },
+        { path: "items.1.name", message: "Te kort" },
+      ]),
+    ).toEqual({
+      items: {
+        "0": {
+          name: { type: "server", message: "Verplicht" },
+          amount: { type: "server", message: "Te hoog" },
+        },
+        "1": { name: { type: "server", message: "Te kort" } },
+      },
+    })
+  })
+
+  it("reuses its own __proto__ node for a second issue under it", () => {
+    const errors = toFieldErrors([
+      { path: "__proto__.x", message: "Eerste" },
+      { path: "__proto__.y", message: "Tweede" },
+    ])
+    expect(Object.hasOwn(Object.prototype, "x")).toBe(false)
+    expect(Object.hasOwn(Object.prototype, "y")).toBe(false)
+    expect(Object.getOwnPropertyDescriptor(errors, "__proto__")?.value).toEqual({
+      x: { type: "server", message: "Eerste" },
+      y: { type: "server", message: "Tweede" },
+    })
+  })
+
   it("keeps an error at a key that objects inherit, such as constructor", () => {
     const errors = toFieldErrors([{ path: "constructor", message: "Verplicht" }])
     expect(Object.hasOwn(errors, "constructor")).toBe(true)
