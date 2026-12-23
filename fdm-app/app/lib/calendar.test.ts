@@ -43,8 +43,18 @@ describe("getTimeframe", () => {
     expect(end?.getUTCFullYear()).toBe(nextYear)
   })
 
-  it("throws on an unsupported year", () => {
-    expect(() => getTimeframe({ calendar: "1999" })).toThrow("Unsupported year: 1999")
+  it("throws a 404 response on an unsupported year", () => {
+    let thrown: unknown
+    try {
+      getTimeframe({ calendar: "1999" })
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toMatchObject({
+      type: "DataWithResponseInit",
+      data: "Unsupported year: 1999",
+      init: { status: 404 },
+    })
   })
 })
 

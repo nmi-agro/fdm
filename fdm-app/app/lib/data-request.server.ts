@@ -165,8 +165,8 @@ const DefinitionSchema = z.object({
  * commas, the region as a GeoJSON geometry, and "only the matching fields" and "only through the
  * invitation link" as `true`.
  *
- * @throws A toast response with the message of the first field that is not valid; the action
- *   returns it as it is (see `isToastResponse`).
+ * @throws A toast response with the message of the first field that is not valid;
+ *   `handleActionError` returns it as it is.
  */
 export async function parseDataRequestForm(formData: FormData): Promise<DataRequestDefinition> {
   const date = (name: string) => {

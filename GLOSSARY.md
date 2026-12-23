@@ -114,6 +114,9 @@ A visual assessment of a field's soil that scores indicators such as soil struct
 **BLN soil quality** (_BLN-bodemkwaliteit_):
 A soil quality assessment of a field with the BLN indicator system, calculated from soil and field data; a soil condition score can be one of its inputs.
 
+**BedrijfsBodemWaterPlan** (_BedrijfsBodemWaterPlan_, _BBWP_):
+The nine BLN soil quality indicators that concern water (groundwater, water for the crop, nutrient use and surface water) and their combined BBWP score, with and without the farm's measures. Also the name of the report type that sets these out per field and for the farm.
+
 ### Norms and plans
 
 **Norm** (_Gebruiksnorm_; the space it leaves is shown as _Gebruiksruimte_ or _Ruimte_):

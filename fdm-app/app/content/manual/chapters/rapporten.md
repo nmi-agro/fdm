@@ -1,11 +1,12 @@
 ---
 title: Rapporten
-description: Maak een rapport van je bedrijf per teeltjaar, zoals het bemestingsplan, als PDF en JSON, en dien het in bij een uitvraag zonder toegang te geven.
+description: Maak het bemestingsplan of BedrijfsBodemWaterPlan per teeltjaar als PDF en JSON, en dien het in bij een uitvraag zonder toegang te geven.
 section: Resultaten
 order: 5
-updated: 2026-12-17
+updated: 2026-12-22
 aliases:
   - bemestingsplan
+  - bbwp
 inApp:
   - Rapporten
 routes:
@@ -26,6 +27,9 @@ keywords:
   - PDF
   - JSON
   - mestplan
+  - BedrijfsBodemWaterPlan
+  - BBWP
+  - bodemscore
   - rapport indienen
   - intrekken
   - uitvraag
@@ -33,9 +37,10 @@ keywords:
 related:
   - gebruiksruimte
   - bemestingsadvies
+  - bodemkwaliteit
 ---
 
-Een rapport legt je bedrijf vast voor één teeltjaar: zo was het op de dag dat je het maakte. Je bewaart het als PDF, bijvoorbeeld om mee te geven aan een teler of controleur, en als JSON voor andere software. Vraagt een organisatie om een rapport, dan dien je het in bij haar uitvraag, zonder dat ze je bedrijf kan zien. Voor nu is er één soort rapport: het bemestingsplan. Heb je nog geen bemestingen ingevoerd? Laat dan [Gerrit](/manual/gerrit) een plan voorstellen.
+Een rapport legt je bedrijf vast voor één teeltjaar: zo was het op de dag dat je het maakte. Je bewaart het als PDF, bijvoorbeeld om mee te geven aan een teler of controleur, en als JSON voor andere software. Vraagt een organisatie om een rapport, dan dien je het in bij haar uitvraag, zonder dat ze je bedrijf kan zien. Er zijn twee soorten rapporten: het bemestingsplan en het BedrijfsBodemWaterPlan (BBWP). Heb je nog geen bemestingen ingevoerd? Laat dan [Gerrit](/manual/gerrit) een plan voorstellen.
 
 |                     | Toegang                                  | Rapporten                                 |
 | ------------------- | ---------------------------------------- | ----------------------------------------- |
@@ -61,6 +66,21 @@ Rollen beheer je bij [Toegang](/manual/samenwerken#toegang); rapporten dien je i
 - een lijst met bufferstroken.
 
 De JSON bevat dezelfde cijfers, per perceel herkenbaar aan zijn ID, zonder de vorm van de percelen. Bemestingsplannen die je maakte voordat er rapporten waren, hebben alleen een PDF.
+
+## Wat staat in het BedrijfsBodemWaterPlan? {#bbwp}
+
+Het BedrijfsBodemWaterPlan laat zien hoe je bodem bijdraagt aan schoon en voldoende water, met de negen BBWP-indicatoren van de [bodemkwaliteit](/manual/bodemkwaliteit). Elke indicator heeft een score van 0 tot 100, zonder en met de maatregelen die je dat jaar neemt; onder 40 vraagt hij aandacht, vanaf 70 is hij op orde. Het rapport bevat:
+
+- een samenvatting met de bedrijfsgegevens en het aantal percelen, de BBWP-score en de negen indicatoren van het bedrijf, alle maatregelen van het jaar met per maatregel het aantal percelen en de oppervlakte, en de percelen die aandacht vragen;
+- een overzicht van alle percelen met hun scores;
+- per perceel een pagina met de BBWP-score en de indicatoren, met en zonder maatregelen, de bodemgegevens (gemeten of geschat) en de maatregelen met hun begin- en einddatum;
+- de percelen zonder score, met de reden.
+
+Een perceel vraagt aandacht als een indicator met de maatregelen van dat jaar onder 40 scoort. De lijst laat ook zien hoeveel maatregelen je er al neemt.
+
+De scores van het bedrijf zijn het gemiddelde van de percelen, gewogen naar oppervlakte. Waar een bodemanalyse ontbreekt, gebruikt de score geschatte bodemwaarden. De JSON bevat dezelfde scores, zonder de vorm van de percelen.
+
+Zijn de bodemscores tijdelijk niet beschikbaar, dan zie je een melding en wordt er geen rapport gemaakt. Probeer het dan later opnieuw.
 
 ## Actueel houden {#actueel-houden}
 
@@ -92,7 +112,7 @@ Open de uitvraag om te zien wie het vraagt, waarvoor, welk rapport en welke gege
 
 Met **Intrekken** haal je een ingediend rapport terug. Met **Deelname beëindigen** stop je met de uitvraag; ingediende rapporten blijven gedeeld tot je ze intrekt of de toegang van de organisatie eindigt. Ze blijven daarom bij de uitvraag staan, met **Intrekken**. Alleen de eigenaar van het bedrijf kan deelnemen en indienen. Kun je niet deelnemen, dan staat bij de uitvraag waarom, bijvoorbeeld omdat je bedrijf niet meer bij de doelgroep hoort.
 
-Vraagt de organisatie alleen de passende percelen, dan staat bij **Percelen** welke dat zijn, bijvoorbeeld de percelen die in het gebied liggen, en hoeveel van je percelen dat zijn. Het rapport dat je bij de uitvraag maakt, bevat dan alleen die percelen; de totalen van het bedrijf gaan wel over al je percelen. Zo'n rapport maak je met **Genereren en indienen** bij de uitvraag; een rapport van je hele bedrijf kun je daar niet indienen. Bij Rapporten staat onder de naam van zo'n rapport voor welke uitvraag het is. **Actualiseren** brengt je dan naar de uitvraag, waar je een nieuwe versie maakt en indient.
+Vraagt de organisatie alleen de passende percelen, dan staat bij **Percelen** welke dat zijn, bijvoorbeeld de percelen die in het gebied liggen, en hoeveel van je percelen dat zijn. Het rapport dat je bij de uitvraag maakt, bevat dan alleen die percelen; de totalen van het bedrijf gaan wel over al je percelen. In een BedrijfsBodemWaterPlan staan dan alle maatregelen van het bedrijf met het aantal percelen en de oppervlakte, maar de begin- en einddatum alleen bij de passende percelen. Zo'n rapport maak je met **Genereren en indienen** bij de uitvraag; een rapport van je hele bedrijf kun je daar niet indienen. Bij Rapporten staat onder de naam van zo'n rapport voor welke uitvraag het is. **Actualiseren** brengt je dan naar de uitvraag, waar je een nieuwe versie maakt en indient.
 
 Wil je niet meedoen, klik dan op **Niet deelnemen**. De organisatie ziet dat niet: je bedrijf blijft voor haar onzichtbaar. De uitvraag telt dan niet meer mee bij **Rapporten** in de zijbalk en staat onderaan de lijst, met "U neemt niet deel". Een uitvraag die alleen via de uitnodigingslink te vinden is, staat niet in de lijst; open dan de link opnieuw. Zolang de uitvraag open is, kun je later alsnog op **Deelnemen** klikken.
 
@@ -127,6 +147,6 @@ Met **Beëindigen** sluit je een open uitvraag, na een bevestiging. Bedrijven ku
 
 Met **Verwijderen** haal je een uitvraag weg, met de deelnames van de bedrijven. Je organisatie kan de ingediende rapporten daarna niet meer openen; bij **Rapporten** blijven ze staan als "Uitvraag verwijderd", zonder inhoud. De bedrijven houden hun rapporten en hun eigenaren krijgen een e-mail. Dit kun je niet ongedaan maken.
 
-Het bemestingsplan is gebaseerd op de gegevens die je zelf hebt ingevoerd en de regels op het moment van maken. De eindverantwoordelijkheid ligt bij de teler.
+Het bemestingsplan is gebaseerd op de gegevens die je zelf hebt ingevoerd en de regels op het moment van maken. De eindverantwoordelijkheid ligt bij de teler. De scores in het BedrijfsBodemWaterPlan zijn een indicatie; een recente bodemanalyse en een [BodemConditieScore](/manual/bodemconditiescore) maken ze betrouwbaarder.
 
 > De gebruiksnormen in {{appName}} zijn indicatief en alleen bedoeld ter informatie. Raadpleeg voor de definitieve normen en je verantwoording altijd de officiële publicaties van RVO en je adviseur.

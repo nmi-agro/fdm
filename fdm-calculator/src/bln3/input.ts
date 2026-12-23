@@ -37,6 +37,7 @@ import type {
   Bln3ScoreCollectedInputs,
 } from "./types"
 import { type CultivationForHoofdteelt, findHoofdteelt } from "../shared/hoofdteelt"
+import { getSoilStatus } from "../shared/soil-source"
 import { getBln3ExclusionReason } from "./exclusion"
 
 /**
@@ -166,9 +167,12 @@ function resolveBln3ScoreYear(
  */
 function readCurrentSoilValues(currentSoilData: CurrentSoilData) {
   const soilData: Record<string, number> = {}
+  // The lab values that are sent, to tell whether they are measured or only estimated
+  const usedLabValues: CurrentSoilData = []
   let b_soiltype_agr: Bln3ScoreCollectedInputs["b_soiltype_agr"]
   let b_gwl_class: Bln3ScoreCollectedInputs["b_gwl_class"]
-  for (const { parameter, value } of currentSoilData) {
+  for (const item of currentSoilData) {
+    const { parameter, value } = item
     if (parameter === "b_soiltype_agr" && typeof value === "string") {
       b_soiltype_agr = value as Bln3ScoreCollectedInputs["b_soiltype_agr"]
     } else if (parameter === "b_gwl_class" && typeof value === "string") {
@@ -178,9 +182,24 @@ function readCurrentSoilValues(currentSoilData: CurrentSoilData) {
       (LAB_NUMERIC_FIELDS as readonly string[]).includes(parameter)
     ) {
       soilData[parameter] = value
+      usedLabValues.push(item)
     }
   }
-  return { soilData, b_soiltype_agr, b_gwl_class }
+  // Soil type and groundwater class are classes, not lab measurements, so they don't count for
+  // the soil status; neither do parameters the score does not use
+  const soilStatus = getSoilStatus(usedLabValues)
+  return { soilData, b_soiltype_agr, b_gwl_class, soilStatus }
+}
+
+/**
+ * Whether the collected inputs of a field hold a BodemConditieScore (at least one BCS parameter).
+ * Without it the score relies on soil data alone and is less certain.
+ *
+ * @param inputs - Collected BLN3 score inputs of a field.
+ * @returns `true` when at least one BCS parameter has a value.
+ */
+export function hasBcsInput(inputs: Bln3ScoreCollectedInputs): boolean {
+  return BCS_NUMERIC_FIELDS.some((parameter) => typeof inputs[parameter] === "number")
 }
 
 /**
@@ -275,7 +294,8 @@ function deriveBln3ScoreInputs({
   // b_centroid = [lon, lat] (ST_X = longitude, ST_Y = latitude)
   const [a_lon, a_lat] = field.b_centroid
 
-  const { soilData, b_soiltype_agr, b_gwl_class } = readCurrentSoilValues(currentSoilData)
+  const { soilData, b_soiltype_agr, b_gwl_class, soilStatus } =
+    readCurrentSoilValues(currentSoilData)
   const bcsData = selectLatestBcsValues(soilAnalyses)
 
   const b_year = resolveBln3ScoreYear(cultivations, timeframe)
@@ -311,6 +331,7 @@ function deriveBln3ScoreInputs({
     }),
     ...(catalogueCode && { b_lu_catalogue: catalogueCode }),
     ...(exclusionReason && { isExcluded: true, exclusionReason }),
+    soilStatus,
     ...(b_drain !== undefined && { b_drain }),
     ...(bln3Cultivations.length > 0 && {
       cultivations: bln3Cultivations,

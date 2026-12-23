@@ -53,7 +53,11 @@ describe("getFarmMeasureSummary", () => {
     core.getMeasuresForFarm.mockResolvedValue(
       new Map([
         ["f1", [measure("m-1", "2026-03-01", "2026-09-01"), measure("m-2", null, null)]],
-        ["f2", [measure("m-1", "2026-02-01", "2026-10-01")]],
+        // f2 holds m-1 in two periods: it counts as one field
+        [
+          "f2",
+          [measure("m-1", "2026-02-01", "2026-03-01"), measure("m-1", "2026-05-01", "2026-10-01")],
+        ],
         [
           "f3",
           [measure("m-1", "2026-04-01", "2026-08-01"), measure("m-2", "2026-01-01", "2026-02-01")],
@@ -67,11 +71,14 @@ describe("getFarmMeasureSummary", () => {
     expect(summary.eligibleFields.map((field) => field.b_id)).toEqual(["f1", "f2", "f3", "f4"])
     expect(summary.measures.find((m) => m.m_id === "m-1")).toMatchObject({
       fieldCount: 3,
+      // f1 (2 ha) and f3 (1 ha); f2 has no known area and holds the measure twice
+      b_area: 3,
       m_start: new Date("2026-02-01"),
       m_end: new Date("2026-10-01"),
     })
     expect(summary.measures.find((m) => m.m_id === "m-2")).toMatchObject({
       fieldCount: 2,
+      b_area: 3,
       m_start: null,
       m_end: null,
     })

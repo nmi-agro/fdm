@@ -1,42 +1,21 @@
-import { Document, Image, Link, Page, Text, View } from "@react-pdf/renderer"
-import { format } from "date-fns"
-import { nl } from "date-fns/locale"
+import { Document, Image, Page, Text, View } from "@react-pdf/renderer"
 import type { FertilizerPlanData } from "../types"
+import {
+  CoverPage,
+  describeScope,
+  formatNumber,
+  Footer,
+  PageMarker,
+  type PageRecorder,
+  SectionHeader,
+  TableOfContentsPage,
+  type TocPages,
+  type TocSection,
+} from "../../pdf/layout"
 import { PdfCard } from "../../pdf/PdfCard"
 import { PdfTable, PdfTableCell, PdfTableHeader, PdfTableRow } from "../../pdf/PdfTable"
+import { pdfStyles } from "../../pdf/styles"
 import { getApplicationAmountTotalUnitLabel, getApplicationAmountUnitLabel } from "../units"
-import { pdfStyles } from "./styles"
-
-const Footer = ({
-  config,
-  generatedAt,
-  style,
-  showPageNumbers = true,
-}: {
-  config: { name: string }
-  generatedAt: string
-  style?: any
-  showPageNumbers?: boolean
-}) => {
-  if (showPageNumbers) {
-    return (
-      <View style={[pdfStyles.footer, style]} fixed>
-        <Text>
-          {config.name} - Gegenereerd op{" "}
-          {format(new Date(generatedAt), "d MMMM yyyy", { locale: nl })}
-        </Text>
-        {showPageNumbers && (
-          <Text render={({ pageNumber, totalPages }) => `Pagina ${pageNumber} / ${totalPages}`} />
-        )}
-      </View>
-    )
-  }
-  return null
-}
-
-const SectionHeader = ({ children }: { children: string }) => (
-  <Text style={pdfStyles.sectionTitle}>{children}</Text>
-)
 
 /**
  * Renders a chemical symbol with subscripts using nested Text components.
@@ -67,130 +46,32 @@ const soilTypeLabels: Record<string, string> = {
   maasklei: "Maasklei",
 }
 
-/** One line on which fields a plan for a data request of only the matching fields holds. */
-function describeScope(scope: NonNullable<FertilizerPlanData["scope"]>): string {
-  return `Alleen percelen die aan de doelgroep van de uitvraag voldoen: ${scope.matching_fields} van ${scope.total_fields}. Bedrijfstotalen gelden voor het hele bedrijf.`
-}
-
 const FrontPage = ({ data }: { data: FertilizerPlanData }) => (
-  <Page size="A4" style={pdfStyles.frontPage}>
-    <View
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        width: "100%",
-        height: "100%",
-      }}
-    >
-      {/* Using local cover image passed from loader */}
-      {data.config.coverImage ? (
-        <Image
-          src={data.config.coverImage}
-          style={{
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-          }}
-        />
-      ) : (
+  <CoverPage
+    config={data.config}
+    generatedAt={data.generatedAt}
+    title="Bemestingsplan"
+    subtitle={data.year}
+    farmName={data.farm.b_name_farm}
+    details={
+      <>
         <View
           style={{
-            width: "100%",
-            height: "100%",
-            backgroundColor: "#0f172a",
+            flexDirection: "row",
+            justifyContent: "space-between",
           }}
-        />
-      )}
-      <View
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          width: "100%",
-          height: "100%",
-          backgroundColor: "rgba(0,0,0,0.4)",
-        }}
-      />
-    </View>
-
-    <View
-      style={{
-        flex: 1,
-        flexDirection: "column",
-        justifyContent: "space-between",
-      }}
-    >
-      <View
-        style={[
-          pdfStyles.frontHeader,
-          {
-            alignItems: "center",
-            flex: 1,
-            justifyContent: "center",
-          },
-        ]}
-      >
-        <View style={{ marginBottom: 40, alignItems: "center" }}>
-          {/* {data.config.logo ? (
-                        <Image src={data.config.logo} style={pdfStyles.frontLogo} />
-                    ) : data.config.logoInverted ? (
-                        <Image
-                            src={data.config.logoInverted}
-                            style={pdfStyles.frontLogo}
-                        />
-                    ) : null} */}
-          <Text
-            style={{
-              fontSize: 24,
-              fontWeight: "bold",
-              color: "#FFFFFF",
-              marginTop: 10,
-              textAlign: "center",
-            }}
-          >
-            {data.config.name}
-          </Text>
+        >
+          <Text style={pdfStyles.frontInfo}>KvK: {data.farm.b_businessid_farm || "-"}</Text>
+          <Text style={pdfStyles.frontInfo}>Oppervlakte: {formatNumber(data.totalArea, 1)} ha</Text>
         </View>
-
-        <View style={[pdfStyles.frontTitleContainer, { alignItems: "center" }]}>
-          <Text style={[pdfStyles.frontTitle, { textAlign: "center" }]}>Bemestingsplan</Text>
-          <Text style={[pdfStyles.frontSubtitle, { textAlign: "center", color: "#FFFFFF" }]}>
-            {data.year}
+        {data.scope ? (
+          <Text style={[pdfStyles.frontInfo, { marginTop: 10 }]}>
+            {describeScope(data.scope, "Bedrijfstotalen")}
           </Text>
-        </View>
-      </View>
-
-      <View style={pdfStyles.frontFooter}>
-        <Text style={pdfStyles.frontFarmName}>{data.farm.b_name_farm}</Text>
-        <View style={{ marginTop: 10, opacity: 0.8 }}>
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-            }}
-          >
-            <Text style={pdfStyles.frontInfo}>KvK: {data.farm.b_businessid_farm || "-"}</Text>
-            <Text style={pdfStyles.frontInfo}>Oppervlakte: {data.totalArea.toFixed(1)} ha</Text>
-          </View>
-          {data.scope ? (
-            <Text style={[pdfStyles.frontInfo, { marginTop: 10 }]}>
-              {describeScope(data.scope)}
-            </Text>
-          ) : null}
-          <Text style={[pdfStyles.frontInfo, { marginTop: 20 }]}>
-            Datum: {format(new Date(data.generatedAt), "d MMMM yyyy", { locale: nl })}
-          </Text>
-        </View>
-      </View>
-    </View>
-    <Footer
-      config={data.config}
-      generatedAt={data.generatedAt}
-      style={{ color: "#FFFFFF", borderTopWidth: 0 }}
-      showPageNumbers={false}
-    />
-  </Page>
+        ) : null}
+      </>
+    }
+  />
 )
 
 const UsageBar = ({
@@ -251,215 +132,82 @@ const UsageBar = ({
   )
 }
 
-const TableOfContents = ({ data }: { data: FertilizerPlanData }) => (
-  <Page size="A4" style={pdfStyles.page}>
-    <View style={pdfStyles.header}>
-      <View>
-        {data.config.logo ? (
-          <Image src={data.config.logo} style={pdfStyles.logo} />
-        ) : (
-          <Text
-            style={{
-              fontSize: 18,
-              fontWeight: "bold",
-              color: "#0f172a",
-            }}
-          >
-            {data.config.name}
-          </Text>
-        )}
-      </View>
-      <View style={{ alignItems: "flex-end" }}>
-        <Text style={pdfStyles.title}>Inhoudsopgave</Text>
-      </View>
-    </View>
+const TableOfContents = ({ data, pages }: { data: FertilizerPlanData; pages?: TocPages }) => {
+  const fields = data.fields.filter((f) => !f.b_bufferstrip)
+  // The recorded page, or an estimate of one page per section in the first render
+  const pageOf = (target: string, estimate: number) => pages?.[target] ?? estimate
+  const sections: TocSection[] = [
+    {
+      entries: [
+        { label: "Samenvatting bedrijf", target: "farm-summary", page: pageOf("farm-summary", 3) },
+        {
+          label: "Benodigde meststoffen",
+          target: "fertilizer-totals",
+          page: pageOf("fertilizer-totals", 3),
+        },
+        {
+          label: "Overzicht percelen",
+          target: "fields-overview",
+          page: pageOf("fields-overview", 4),
+        },
+      ],
+    },
+    {
+      title: "PERCEELSVERSLAGEN",
+      entries: fields.map((field, i) => ({
+        label: field.b_name,
+        target: `field-${field.b_id}`,
+        page: pageOf(`field-${field.b_id}`, 5 + i),
+        nested: true,
+      })),
+    },
+    {
+      title: "OVERIG",
+      entries: data.fields.some((f) => f.b_bufferstrip)
+        ? [
+            {
+              label: "Bufferstroken",
+              target: "bufferstrips",
+              page: pageOf("bufferstrips", 5 + fields.length),
+            },
+          ]
+        : [],
+    },
+  ]
+  return (
+    <TableOfContentsPage
+      config={data.config}
+      generatedAt={data.generatedAt}
+      sections={sections}
+      disclaimer={`De berekeningen van de gebruiksruimte en het bemestingsadvies in dit document zijn gebaseerd op de door de gebruiker verstrekte gegevens en de op het moment van genereren geldende wet- en regelgeving. Deze getallen zijn uitsluitend bedoeld voor informatieve doeleinden en dienen als indicatie. Hoewel ${data.config.name} streeft naar maximale nauwkeurigheid, kunnen er geen rechten worden ontleend aan de gepresenteerde waarden. De uiteindelijke verantwoordelijkheid voor de naleving van de mestwetgeving ligt bij de landbouwer. Raadpleeg bij twijfel altijd de officiële publicaties van de Rijksdienst voor Ondernemend Nederland (RVO) en uw adviseur.`}
+    />
+  )
+}
 
-    <View style={{ marginTop: 20, flex: 1 }}>
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          borderBottomWidth: 1,
-          borderBottomColor: "#f1f5f9",
-          paddingBottom: 5,
-          marginBottom: 5,
-        }}
-      >
-        <Text
-          style={{
-            fontWeight: "bold",
-            fontSize: 10,
-            color: "#64748b",
-          }}
-        >
-          ONDERDEEL
-        </Text>
-        <Text
-          style={{
-            fontWeight: "bold",
-            fontSize: 10,
-            color: "#64748b",
-          }}
-        >
-          PAGINA
-        </Text>
-      </View>
-      <Link
-        src="#farm-summary"
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          paddingVertical: 5,
-          textDecoration: "none",
-          color: "#020617",
-        }}
-      >
-        <Text>Samenvatting bedrijf</Text>
-        <Text>3</Text>
-      </Link>
-      <Link
-        src="#fields-overview"
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          paddingVertical: 5,
-          textDecoration: "none",
-          color: "#020617",
-        }}
-      >
-        <Text>Overzicht percelen</Text>
-        <Text>4</Text>
-      </Link>
-      <Link
-        src="#fertilizer-totals"
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          paddingVertical: 5,
-          textDecoration: "none",
-          color: "#020617",
-        }}
-      >
-        <Text>Benodigde meststoffen</Text>
-        <Text>3</Text>
-      </Link>
-      <View
-        style={{
-          marginTop: 15,
-          marginBottom: 5,
-          borderBottomWidth: 1,
-          borderBottomColor: "#f1f5f9",
-          paddingBottom: 2,
-        }}
-      >
-        <Text
-          style={{
-            fontWeight: "bold",
-            fontSize: 10,
-            color: "#64748b",
-          }}
-        >
-          PERCEELSVERSLAGEN
-        </Text>
-      </View>
-      {data.fields
-        .filter((f) => !f.b_bufferstrip)
-        .map((field, i) => (
-          <Link
-            key={field.b_id}
-            src={`#field-${field.b_id}`}
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              paddingVertical: 3,
-              paddingLeft: 10,
-              textDecoration: "none",
-              color: "#020617",
-            }}
-          >
-            <Text style={{ fontSize: 9 }}>{field.b_name}</Text>
-            <Text style={{ fontSize: 9 }}>{5 + i}</Text>
-          </Link>
-        ))}
-      {data.fields.some((f) => f.b_bufferstrip) && (
-        <>
-          <View
-            style={{
-              marginTop: 15,
-              marginBottom: 5,
-              borderBottomWidth: 1,
-              borderBottomColor: "#f1f5f9",
-              paddingBottom: 2,
-            }}
-          >
-            <Text
-              style={{
-                fontWeight: "bold",
-                fontSize: 10,
-                color: "#64748b",
-              }}
-            >
-              OVERIG
-            </Text>
-          </View>
-          <Link
-            src="#bufferstrips"
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              paddingVertical: 5,
-              textDecoration: "none",
-              color: "#020617",
-            }}
-          >
-            <Text>Bufferstroken</Text>
-            <Text>{4 + data.fields.filter((f) => !f.b_bufferstrip).length + 1}</Text>
-          </Link>
-        </>
-      )}
-    </View>
-
-    <View
-      style={{
-        marginTop: 20,
-        borderTopWidth: 1,
-        borderTopColor: "#e2e8f0",
-        paddingTop: 10,
-      }}
-    >
-      <Text style={{ fontSize: 10, fontWeight: "bold", marginBottom: 5 }}>Disclaimer</Text>
-      <Text
-        style={{
-          fontSize: 8,
-          color: "#64748b",
-          lineHeight: 1.4,
-        }}
-      >
-        De berekeningen van de gebruiksruimte en het bemestingsadvies in dit document zijn gebaseerd
-        op de door de gebruiker verstrekte gegevens en de op het moment van genereren geldende wet-
-        en regelgeving. Deze getallen zijn uitsluitend bedoeld voor informatieve doeleinden en
-        dienen als indicatie. Hoewel {data.config.name} streeft naar maximale nauwkeurigheid, kunnen
-        er geen rechten worden ontleend aan de gepresenteerde waarden. De uiteindelijke
-        verantwoordelijkheid voor de naleving van de mestwetgeving ligt bij de landbouwer. Raadpleeg
-        bij twijfel altijd de officiële publicaties van de Rijksdienst voor Ondernemend Nederland
-        (RVO) en uw adviseur.
-      </Text>
-    </View>
-
-    <Footer config={data.config} generatedAt={data.generatedAt} />
-  </Page>
-)
-
-export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
+/**
+ * The fertilizer plan document. The summary, the overview and a field can run over several pages,
+ * so the table of contents takes the real page numbers in `tocPages`, recorded through `onPage` in
+ * a first render (see `renderFertilizerPlanPdf`). Without them it shows one page per section.
+ */
+export const FertilizerPlanPdf = ({
+  data,
+  tocPages,
+  onPage,
+}: {
+  data: FertilizerPlanData
+  tocPages?: TocPages
+  onPage?: PageRecorder
+}) => (
   <Document title={`Bemestingsplan ${data.year} - ${data.farm.b_name_farm}`}>
     {/* Page 1: Front Page */}
     <FrontPage data={data} />
 
     {/* Page 2: Table of Contents */}
-    <TableOfContents data={data} />
+    <TableOfContents data={data} pages={tocPages} />
 
     {/* Page 3: Farm Summary */}
     <Page size="A4" style={pdfStyles.page} id="farm-summary">
+      <PageMarker target="farm-summary" onPage={onPage} />
       <View style={pdfStyles.header}>
         <View>
           <Text
@@ -486,14 +234,14 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
               <Text style={pdfStyles.value}>{data.farm.b_name_farm}</Text>
             </View>
             <View style={[pdfStyles.gridCol, { width: "30%" }]}>
-              <Text style={pdfStyles.label}>kvk nummer</Text>
+              <Text style={pdfStyles.label}>KvK-nummer</Text>
               <Text style={pdfStyles.value}>{data.farm.b_businessid_farm || "-"}</Text>
             </View>
             <View style={[pdfStyles.gridCol, { width: "30%" }]}>
-              <Text style={pdfStyles.label}>totaal oppervlakte</Text>
-              <Text style={pdfStyles.value}>{data.totalArea.toFixed(1)} ha</Text>
+              <Text style={pdfStyles.label}>Oppervlakte</Text>
+              <Text style={pdfStyles.value}>{formatNumber(data.totalArea, 1)} ha</Text>
               <Text style={[pdfStyles.label, { marginTop: 4 }]}>productieve opp.</Text>
-              <Text style={pdfStyles.value}>{data.productiveArea.toFixed(1)} ha</Text>
+              <Text style={pdfStyles.value}>{formatNumber(data.productiveArea, 1)} ha</Text>
             </View>
           </View>
         </PdfCard>
@@ -671,7 +419,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
                         >
                           <Text style={{ fontSize: 8 }}>{crop}</Text>
                           <Text style={[pdfStyles.value, { fontSize: 9 }]}>
-                            {area.toFixed(1)} ha ({((area / farmTotal) * 100).toFixed(1)}
+                            {formatNumber(area, 1)} ha ({formatNumber((area / farmTotal) * 100, 1)}
                             %)
                           </Text>
                         </View>
@@ -694,7 +442,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
                         Totaal
                       </Text>
                       <Text style={[pdfStyles.value, { fontSize: 9 }]}>
-                        {total.toFixed(2)} ha ({((total / farmTotal) * 100).toFixed(1)}
+                        {formatNumber(total, 2)} ha ({formatNumber((total / farmTotal) * 100, 1)}
                         %)
                       </Text>
                     </View>
@@ -729,6 +477,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
 
         {/* New Section: Fertilizer Totals */}
         <View style={{ marginTop: 5 }} wrap={false} id="fertilizer-totals">
+          <PageMarker target="fertilizer-totals" onPage={onPage} />
           <SectionHeader>Benodigde meststoffen (Totaal)</SectionHeader>
           <PdfCard style={{ padding: 0 }}>
             <PdfTable
@@ -882,10 +631,13 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
 
     {/* Page 4: Fields Overview Table */}
     <Page size="A4" orientation="landscape" style={pdfStyles.page}>
+      <PageMarker target="fields-overview" onPage={onPage} />
       <View style={pdfStyles.header} id="fields-overview">
         <Text style={pdfStyles.title}>Overzicht percelen {data.year}</Text>
         {data.scope ? (
-          <Text style={{ fontSize: 9, color: "#64748b" }}>{describeScope(data.scope)}</Text>
+          <Text style={{ fontSize: 9, color: "#64748b" }}>
+            {describeScope(data.scope, "Bedrijfstotalen")}
+          </Text>
         ) : null}
       </View>
       <PdfTable>
@@ -979,7 +731,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
                 <Text style={{ fontSize: 7, color: "#64748b" }}>{field.mainCrop}</Text>
               </PdfTableCell>
               <PdfTableCell weight={0.6} style={{ textAlign: "right" }}>
-                <Text>{field.b_area.toFixed(2)}</Text>
+                <Text>{formatNumber(field.b_area, 2)}</Text>
               </PdfTableCell>
               <PdfTableCell style={{ textAlign: "right" }}>
                 <Text>
@@ -1014,7 +766,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
             </View>
           ))}
       </PdfTable>
-      <Footer config={data.config} generatedAt={data.generatedAt} />
+      <Footer config={data.config} generatedAt={data.generatedAt} landscape />
     </Page>
 
     {/* Detailed Field Reports */}
@@ -1022,15 +774,16 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
       .filter((f) => !f.b_bufferstrip)
       .map((field) => (
         <Page key={field.b_id} size="A4" style={pdfStyles.page}>
-          <Text style={[pdfStyles.miniHeader, { opacity: 0.6 }]} fixed>
-            {field.b_name} ({field.b_area.toFixed(1)} ha)
+          <PageMarker target={`field-${field.b_id}`} onPage={onPage} />
+          <Text style={pdfStyles.miniHeader} fixed>
+            {field.b_name} ({formatNumber(field.b_area, 1)} ha)
           </Text>
 
           <View style={pdfStyles.header} id={`field-${field.b_id}`}>
             <View>
               <Text style={{ fontSize: 16, fontWeight: "bold" }}>{field.b_name}</Text>
               <Text style={{ color: "#64748b", fontSize: 10 }}>
-                {field.b_area.toFixed(1)} ha — {field.mainCrop}
+                {formatNumber(field.b_area, 1)} ha — {field.mainCrop}
               </Text>
             </View>
             {data.config.logo && <Image src={data.config.logo} style={{ width: 40 }} />}
@@ -1049,7 +802,9 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
                   >
                     <Text style={{ fontSize: 8 }}>Organische stof (%)</Text>
                     <Text style={[pdfStyles.value, { fontSize: 9 }]}>
-                      {field.soil.a_som_loi !== undefined ? field.soil.a_som_loi.toFixed(1) : "-"}
+                      {field.soil.a_som_loi !== undefined
+                        ? formatNumber(field.soil.a_som_loi, 1)
+                        : "-"}
                     </Text>
                   </View>
                   <View
@@ -1107,7 +862,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
                   >
                     <Text style={{ fontSize: 8 }}>Zuurgraad (pH-CaCl)</Text>
                     <Text style={[pdfStyles.value, { fontSize: 9 }]}>
-                      {field.soil.a_ph_cc !== undefined ? field.soil.a_ph_cc.toFixed(1) : "-"}
+                      {field.soil.a_ph_cc !== undefined ? formatNumber(field.soil.a_ph_cc, 1) : "-"}
                     </Text>
                   </View>
                 </View>
@@ -1596,6 +1351,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
     {/* Bufferstrips Section */}
     {data.fields.some((f) => f.b_bufferstrip) && (
       <Page size="A4" style={pdfStyles.page} id="bufferstrips">
+        <PageMarker target="bufferstrips" onPage={onPage} />
         <View style={pdfStyles.header}>
           <Text style={pdfStyles.title}>Bufferstroken</Text>
           <View style={{ alignItems: "flex-end" }}>
@@ -1639,7 +1395,7 @@ export const FertilizerPlanPdf = ({ data }: { data: FertilizerPlanData }) => (
                     <Text style={{ fontWeight: "bold" }}>{field.b_name}</Text>
                   </PdfTableCell>
                   <PdfTableCell weight={1}>
-                    <Text>{field.b_area.toFixed(3)}</Text>
+                    <Text>{formatNumber(field.b_area, 3)}</Text>
                   </PdfTableCell>
                   <PdfTableCell weight={2}>
                     <Text>{field.mainCrop}</Text>

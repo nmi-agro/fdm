@@ -25,10 +25,8 @@ import {
   getFarm,
   getFertilizerApplicationsForFarm,
   getFertilizers,
-  getDataRequestForFarm,
   getFields,
   getGrazingIntention,
-  getMatchingFieldIds,
   isDerogationGrantedForYear,
   isOrganicCertificationValid,
 } from "@nmi-agro/fdm-core"
@@ -38,6 +36,7 @@ import { nl } from "date-fns/locale"
 import type { ReportParameters } from "../registry"
 import type { FertilizerPlanReport } from "./types"
 import pkg from "../package"
+import { collectScope } from "../scope"
 import { FERTILIZER_PLAN_SCHEMA_VERSION } from "./schema"
 
 /** Norm values of a field, as calculated for the fertilizer plan. */
@@ -118,32 +117,6 @@ function withGrazingIntention(
 ): object | undefined {
   if (!normInput) return undefined
   return { ...normInput, farm: { ...normInput.farm, has_grazing_intention } }
-}
-
-/**
- * Reads which fields a plan for a data request of only the matching fields holds.
- *
- * @param fdm - The FDM instance.
- * @param principal_id - The principal requesting the plan. Needs read access to the farm.
- * @param b_id_farm - The farm.
- * @param b_id_request - The data request.
- * @param year - Calendar year of the plan.
- * @returns The request and the IDs of the matching fields, sorted.
- * @throws When the request asks for a report of the whole farm.
- */
-async function collectScope(
-  fdm: FdmType,
-  principal_id: string,
-  b_id_farm: string,
-  b_id_request: string,
-  year: number,
-): Promise<{ b_id_request: string; b_ids: string[] }> {
-  const { request } = await getDataRequestForFarm(fdm, principal_id, b_id_request, b_id_farm)
-  if (!request.b_request_matching_fields_only) {
-    throw new Error("The data request asks for a report of the whole farm")
-  }
-  const b_ids = await getMatchingFieldIds(fdm, principal_id, b_id_farm, request, year)
-  return { b_id_request, b_ids: b_ids.sort() }
 }
 
 /**
