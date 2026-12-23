@@ -28,6 +28,7 @@ export {
 export type { FarmScores, FieldScoreWithArea, ScoreTier } from "./scoring"
 export {
   aggregateFarmScores,
+  calculateBbwpIndex,
   computeAreaWeightedAggregation,
   computeMinimumScores,
   getFieldAggregationScore,

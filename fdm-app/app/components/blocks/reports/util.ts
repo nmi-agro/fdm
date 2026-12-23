@@ -8,6 +8,13 @@ import { sanitizeForFilename } from "~/lib/download-utils"
  */
 export const REPORT_TYPE_LABELS: Record<string, string> = {
   fertilizer_plan: "Bemestingsplan",
+  bbwp: "BedrijfsBodemWaterPlan",
+}
+
+/** One line per report type on what it shows, under its name in the report-type menu. */
+export const REPORT_TYPE_DESCRIPTIONS: Record<string, string> = {
+  fertilizer_plan: "Gebruiksnormen, bemestingsadvies en geplande giften",
+  bbwp: "Bodem- en waterscores per perceel, met maatregelen",
 }
 
 /**
@@ -32,7 +39,36 @@ export const REPORT_TYPE_CONTENTS: Record<string, { id: string; label: string }[
         "Per perceel: gewas, bodem, gebruiksnormen, advies, geplande giften en bemestingen, en de organischestofbalans. Zonder de ligging van de percelen.",
     },
   ],
+  bbwp: [
+    {
+      id: "farm",
+      label:
+        "Naam en KvK-nummer van het bedrijf, het jaar, en het aantal percelen en de oppervlakte, ook van de percelen met een score",
+    },
+    {
+      id: "measures",
+      label:
+        "Alle maatregelen van het jaar op het bedrijf, met per maatregel het aantal percelen en de oppervlakte",
+    },
+    {
+      id: "fieldsAttention",
+      label:
+        "De percelen met een indicator die met maatregelen onder 40 scoort, met die indicatoren en het aantal maatregelen",
+    },
+    {
+      id: "scores",
+      label:
+        "De scores van de negen BBWP-indicatoren en de BBWP-score, zonder en met maatregelen, per perceel en voor het bedrijf; per perceel de maatregelen met begin- en einddatum; en de percelen zonder score. Zonder de ligging van de percelen.",
+    },
+  ],
 }
+
+/**
+ * Shown when a report cannot be generated because the soil scores of its fields are not
+ * available, for example for a BedrijfsBodemWaterPlan while the scoring service is down.
+ */
+export const REPORT_SCORES_UNAVAILABLE_MESSAGE =
+  "Het rapport kan nu niet worden gegenereerd: de bodemscores van de percelen zijn niet beschikbaar. Probeer het later opnieuw."
 
 /** The report types a user can generate under "Rapporten", in the order they are offered. */
 export const REPORT_TYPE_OPTIONS = Object.entries(REPORT_TYPE_LABELS).map(([value, label]) => ({

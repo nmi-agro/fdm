@@ -73,6 +73,48 @@ export class FormValidationError extends Error {
 }
 
 /**
+ * Turns validation issues into the nested `errors` object that react-hook-form (and so
+ * `useRemixForm`, which reads `errors` from the action data) shows next to the fields:
+ * `{ "a.b": msg }` becomes `{ a: { b: { type: "server", message: msg } } }`. The first issue of a
+ * field wins. An issue without a path (a rule over the whole form) is left out; the toast shows it.
+ *
+ * Only own properties are read and every key is written as an own property, so a path such as
+ * `__proto__.x` or `constructor` stays inside the result and never reaches a shared prototype.
+ *
+ * @param issues - The issues of a {@link FormValidationError}.
+ * @returns The field errors, keyed by field name.
+ */
+export function toFieldErrors(issues: FormValidationIssue[]): Record<string, unknown> {
+  const setOwn = (node: Record<string, unknown>, key: string, value: unknown) =>
+    Object.defineProperty(node, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    })
+
+  const errors: Record<string, unknown> = {}
+  for (const { path, message } of issues) {
+    if (!path) continue
+    const keys = path.split(".")
+    let node = errors
+    for (const key of keys.slice(0, -1)) {
+      const next = Object.hasOwn(node, key) ? node[key] : undefined
+      if (typeof next === "object" && next !== null) {
+        node = next as Record<string, unknown>
+      } else {
+        const child: Record<string, unknown> = {}
+        setOwn(node, key, child)
+        node = child
+      }
+    }
+    const last = keys[keys.length - 1]
+    if (!Object.hasOwn(node, last)) setOwn(node, last, { type: "server", message })
+  }
+  return errors
+}
+
+/**
  * Extracts `{ status, statusText }` from a thrown/returned route error, if it has one.
  *
  * Route modules in this codebase almost always use `throw data(message, { status, statusText })`
@@ -438,12 +480,12 @@ export function getAppAmountOutOfRangeMessage(error: Error): string {
  * than an error.
  *
  * `extractFormValuesFromRequest` throws the already-resolved result of `handleActionError` when
- * form validation fails. An action's outer `catch` should return such a response as-is instead of
- * passing it to `handleActionError` again, which would report it a second time and replace its
- * toast with a generic one.
+ * form validation fails. `handleActionError` uses this check to return such a response as-is, so
+ * it is not reported a second time and its toast is not replaced with a generic one; an action's
+ * `catch` can pass every caught value to `handleActionError` without checking first.
  *
  * Plain `data(message, { status })` responses thrown on purpose have no toast cookie and return
- * `false`, so they still go through `handleActionError` and get a user-facing toast.
+ * `false`, so `handleActionError` still gives them a user-facing toast.
  *
  * @param error - The value caught in a route action.
  * @returns `true` if the value is a `DataWithResponseInit` that sets the toast session cookie.
@@ -486,6 +528,26 @@ export function isToastResponse(error: unknown): error is UNSAFE_DataWithRespons
  * `async` action function is automatically awaited by the caller.
  */
 export async function handleActionError(error: unknown) {
+  // Already handled: a response that carries its toast (such as the one thrown by
+  // `extractFormValuesFromRequest`) is returned unchanged, so it is not reported or replaced again.
+  if (isToastResponse(error)) return error as Awaited<ReturnType<typeof dataWithWarning<null>>>
+
+  // Validation: the submitted form does not match its schema. Expected input error, not reported.
+  if (error instanceof FormValidationError) {
+    console.warn("Form validation failed:", error.issues)
+    const userMessage =
+      "Ongeldige invoergegevens. Controleer de ingevoerde gegevens en probeer het opnieuw."
+    return dataWithWarning(
+      {
+        warning: userMessage,
+        validationErrors: error.issues,
+        errors: toFieldErrors(error.issues),
+      },
+      userMessage,
+      { status: 400 },
+    )
+  }
+
   // Spam prevention: inviter exceeded hourly limit
   if (containsErrorMessage(error, "Rate limit exceeded")) {
     console.warn("Invitation rate limit hit:", error)
@@ -889,7 +951,6 @@ export async function handleActionError(error: unknown) {
     {
       warning: userMessage,
       errorId,
-      validationErrors: error instanceof FormValidationError ? error.issues : undefined,
     },
     userMessage,
     { status: 500 },

@@ -1,6 +1,6 @@
 import type { FdmType } from "@nmi-agro/fdm-core"
 import type { z } from "zod"
-import type { ReportBranding } from "./fertilizer-plan/types"
+import type { ReportBranding } from "./pdf/branding"
 
 /** A named part of a report type's content, with a plain-language description. */
 export interface ReportBlock {

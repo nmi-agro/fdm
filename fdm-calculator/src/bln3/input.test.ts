@@ -32,6 +32,7 @@ import {
   collectInputForBln3MeasureApplicabilityForFarm,
   collectInputForBln3Score,
   collectInputForBln3ScoreForFarm,
+  hasBcsInput,
 } from "./input"
 
 vi.mock("@nmi-agro/fdm-core", async () => {
@@ -116,6 +117,9 @@ const NON_PARAMETER_KEYS = new Set([
   "b_sampling_geometry_zone",
 ])
 
+/** Sources of current soil data that comes from a lab analysis. */
+const labSources = [{ a_source: "nl-rva-l122" }] as unknown as CurrentSoilData[number]["sources"]
+
 /**
  * Derives the current soil data of a field without sampling zones from its soil analyses
  * (newest first): per parameter the value of the most recent analysis that has one. Like
@@ -135,7 +139,7 @@ function toCurrentSoilData(soilAnalyses: SoilAnalysis[]): CurrentSoilData {
       is_aggregated: false,
       coverage: null,
       has_coverage_warning: false,
-      sources: [],
+      sources: [{ a_source: analysis.a_source } as CurrentSoilData[number]["sources"][number]],
     })
   }
   return items
@@ -574,12 +578,12 @@ describe("collectInputForBln3Score", () => {
     mockedGetField.mockResolvedValue(mockField)
     mockedGetSoilAnalyses.mockResolvedValue([mockSoilAnalysis])
     mockedGetCurrentSoilData.mockResolvedValue([
-      { parameter: "a_p_al", value: 35.5, is_aggregated: true },
-      { parameter: "a_som_loi", value: 3.8, is_aggregated: true },
-      { parameter: "b_soiltype_agr", value: "zeeklei", is_aggregated: true },
-      { parameter: "b_gwl_class", value: "IV", is_aggregated: true },
+      { parameter: "a_p_al", value: 35.5, is_aggregated: true, sources: labSources },
+      { parameter: "a_som_loi", value: 3.8, is_aggregated: true, sources: labSources },
+      { parameter: "b_soiltype_agr", value: "zeeklei", is_aggregated: true, sources: labSources },
+      { parameter: "b_gwl_class", value: "IV", is_aggregated: true, sources: labSources },
       // Not used by BLN3
-      { parameter: "a_zn_cc", value: 1, is_aggregated: false },
+      { parameter: "a_zn_cc", value: 1, is_aggregated: false, sources: labSources },
     ] as CurrentSoilData)
     mockedGetCultivations.mockResolvedValue([])
     mockedGetMeasures.mockResolvedValue([])
@@ -610,6 +614,88 @@ describe("collectInputForBln3Score", () => {
 
     expect(result).toMatchObject({ a_ss_bcs: 2, a_rd_bcs: 0 })
     expect(result).not.toHaveProperty("a_p_al")
+    expect(hasBcsInput(result)).toBe(true)
+  })
+
+  it("should report no BodemConditieScore when no analysis has one", async () => {
+    mockedGetField.mockResolvedValue(mockField)
+    mockedGetSoilAnalyses.mockResolvedValue([mockSoilAnalysis])
+    mockedGetCurrentSoilData.mockResolvedValue([])
+    mockedGetCultivations.mockResolvedValue([])
+    mockedGetMeasures.mockResolvedValue([])
+
+    const result = await collectInputForBln3Score(mockFdm, principal_id, b_id, timeframe)
+
+    expect(hasBcsInput(result)).toBe(false)
+  })
+
+  it.each([
+    { sources: ["nl-rva-l122"], expected: "measured" },
+    { sources: ["nl-other-nmi"], expected: "estimated" },
+    // A lab value for one parameter is enough: the score then rests partly on a measurement
+    { sources: ["nl-other-nmi", "nl-rva-l122"], expected: "measured" },
+  ])("should mark soil data from $sources as $expected", async ({ sources, expected }) => {
+    mockedGetField.mockResolvedValue(mockField)
+    mockedGetSoilAnalyses.mockResolvedValue([])
+    mockedGetCurrentSoilData.mockResolvedValue(
+      sources.map((a_source, i) => ({
+        parameter: i === 0 ? "a_p_al" : "a_som_loi",
+        value: 3,
+        is_aggregated: false,
+        sources: [{ a_source }],
+      })) as unknown as CurrentSoilData,
+    )
+    mockedGetCultivations.mockResolvedValue([])
+    mockedGetMeasures.mockResolvedValue([])
+
+    const result = await collectInputForBln3Score(mockFdm, principal_id, b_id, timeframe)
+
+    expect(result.soilStatus).toBe(expected)
+  })
+
+  it("should judge the soil status only on the lab values the score uses", async () => {
+    // The lab values the score uses are estimates; a lab value for a parameter BLN3 does not
+    // use (a_zn_cc) and a manually entered soil type must not turn the field into "measured"
+    mockedGetField.mockResolvedValue(mockField)
+    mockedGetSoilAnalyses.mockResolvedValue([])
+    mockedGetCurrentSoilData.mockResolvedValue([
+      {
+        parameter: "a_p_al",
+        value: 30,
+        is_aggregated: false,
+        sources: [{ a_source: "nl-other-nmi" }],
+      },
+      {
+        parameter: "a_zn_cc",
+        value: 1,
+        is_aggregated: false,
+        sources: [{ a_source: "nl-rva-l122" }],
+      },
+      {
+        parameter: "b_soiltype_agr",
+        value: "zeeklei",
+        is_aggregated: false,
+        sources: [{ a_source: "other" }],
+      },
+    ] as unknown as CurrentSoilData)
+    mockedGetCultivations.mockResolvedValue([])
+    mockedGetMeasures.mockResolvedValue([])
+
+    const result = await collectInputForBln3Score(mockFdm, principal_id, b_id, timeframe)
+
+    expect(result.soilStatus).toBe("estimated")
+  })
+
+  it("should mark a field without soil data as missing", async () => {
+    mockedGetField.mockResolvedValue(mockField)
+    mockedGetSoilAnalyses.mockResolvedValue([])
+    mockedGetCurrentSoilData.mockResolvedValue([])
+    mockedGetCultivations.mockResolvedValue([])
+    mockedGetMeasures.mockResolvedValue([])
+
+    const result = await collectInputForBln3Score(mockFdm, principal_id, b_id, timeframe)
+
+    expect(result.soilStatus).toBe("missing")
   })
 
   it("should assign years using the May 15–July 15 hoofdteelt rule, not b_lu_start year", async () => {
@@ -1009,8 +1095,8 @@ describe("collectInputForBln3MeasureApplicability", () => {
   it("should read the soil values only from the current soil data", async () => {
     mockedGetField.mockResolvedValue(mockField)
     mockedGetCurrentSoilData.mockResolvedValue([
-      { parameter: "a_som_loi", value: 3.8, is_aggregated: true },
-      { parameter: "b_gwl_class", value: "IV", is_aggregated: true },
+      { parameter: "a_som_loi", value: 3.8, is_aggregated: true, sources: labSources },
+      { parameter: "b_gwl_class", value: "IV", is_aggregated: true, sources: labSources },
     ] as CurrentSoilData)
     mockedGetCultivations.mockResolvedValue([mockCultivation])
     mockedGetFertilizerApplications.mockResolvedValue([])
@@ -1530,8 +1616,8 @@ describe("farm collectors give the same inputs as the field collectors", () => {
 
   it("should give the same inputs with zone-weighted current soil data", async () => {
     const zoned = [
-      { parameter: "a_p_al", value: 35.5, is_aggregated: true },
-      { parameter: "b_soiltype_agr", value: "zeeklei", is_aggregated: true },
+      { parameter: "a_p_al", value: 35.5, is_aggregated: true, sources: labSources },
+      { parameter: "b_soiltype_agr", value: "zeeklei", is_aggregated: true, sources: labSources },
     ] as CurrentSoilData
     mockFieldGetters(scenarios[0])
     mockedGetCurrentSoilData.mockResolvedValue(zoned)

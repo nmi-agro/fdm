@@ -85,10 +85,11 @@ describe("action", () => {
         ),
       ),
     )
-    // Validation errors currently surface as a generic error (500) with an error code, rather
-    // than as a 400 with the field issues; this test only pins that nothing is saved.
-    expect(status).toBeGreaterThanOrEqual(400)
-    expect(data).toMatchObject({ warning: expect.any(String) })
+    expect(status).toBe(400)
+    expect(data).toMatchObject({
+      warning: expect.any(String),
+      validationErrors: expect.arrayContaining([expect.objectContaining({ path: "b_name_farm" })]),
+    })
     expect(await getFarm(fdm, owner.user.id, owner.ids.farm)).toEqual(before)
   })
 
