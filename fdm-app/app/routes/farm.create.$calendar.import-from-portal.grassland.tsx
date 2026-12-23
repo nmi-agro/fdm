@@ -16,7 +16,10 @@ import type {
 } from "~/components/blocks/portal-import/run-import"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import { PortalImportActions } from "~/components/blocks/portal-import/actions"
-import { PortalImportGrasslandForm } from "~/components/blocks/portal-import/grassland-form"
+import {
+  GrazingCountExplanation,
+  PortalImportGrasslandForm,
+} from "~/components/blocks/portal-import/grassland-form"
 import { PortalImportPage } from "~/components/blocks/portal-import/page"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -42,7 +45,7 @@ export const meta: MetaFunction = () => {
     { title: `Grasland controleren - Importeren uit NMI Portal | ${clientConfig.name}` },
     {
       name: "description",
-      content: "Geef aan welke percelen grasland waren voordat u uw bedrijf importeert.",
+      content: "Vul de gegevens over grasland en beweiding aan voordat u uw bedrijf importeert.",
     },
   ]
 }
@@ -59,10 +62,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
 /**
  * Between the farm details and the import: checks whether NMI Portal has mowings or grazings on
- * fields that were not grassland according to the BRP, and asks the user about those. Without any
- * it goes straight on to the import, unless BRP crops could not be looked up: then the user can try
- * again first. Opened without the farm details, such as from the history, it
- * goes back to that step.
+ * fields that were not grassland according to the BRP, and grazings without a number of animals, and
+ * asks the user about those. Without any it goes straight on to the import, unless BRP crops could
+ * not be looked up: then the user can try again first. Opened without the farm details, such as from
+ * the history, it goes back to that step.
  */
 export default function PortalImportGrasslandPage({ loaderData }: Route.ComponentProps) {
   const { calendar } = loaderData
@@ -73,7 +76,12 @@ export default function PortalImportGrasslandPage({ loaderData }: Route.Componen
     return <Navigate to={`/farm/create/${calendar}/import-from-portal/details`} replace />
   }
   return (
-    <GrasslandCheck calendar={calendar} details={state.details} previousAnswers={state.grassland} />
+    <GrasslandCheck
+      calendar={calendar}
+      details={state.details}
+      previousAnswers={state.grassland}
+      previousCount={state.grazingCount}
+    />
   )
 }
 
@@ -81,11 +89,13 @@ function GrasslandCheck({
   calendar,
   details,
   previousAnswers,
+  previousCount,
 }: {
   calendar: string
   details: PortalImportFarmDetailsInput
   /** The answers of an earlier attempt that failed. */
   previousAnswers: Record<string, boolean> | undefined
+  previousCount: number | undefined
 }) {
   const navigate = useNavigate()
   const formId = useId()
@@ -100,12 +110,18 @@ function GrasslandCheck({
   }, [checkPath, load])
 
   const reviewPath = `/farm/create/${calendar}/import-from-portal/review`
-  const startState = (grassland: Record<string, boolean>) =>
-    ({ startImport: true, details, grassland }) satisfies PortalImportStartState
+  const startState = (grassland: Record<string, boolean>, grazingCount?: number) =>
+    ({ startImport: true, details, grassland, grazingCount }) satisfies PortalImportStartState
   const backLink = (
     <NavLink
       to={`/farm/create/${calendar}/import-from-portal/details`}
-      state={{ details, grassland: previousAnswers } satisfies PortalImportRetryState}
+      state={
+        {
+          details,
+          grassland: previousAnswers,
+          grazingCount: previousCount,
+        } satisfies PortalImportRetryState
+      }
       className={buttonVariants({ variant: "ghost" })}
     >
       Terug
@@ -155,8 +171,9 @@ function GrasslandCheck({
     )
   }
 
-  const { conflicts, failedFields } = result
-  if (conflicts.length === 0 && failedFields === 0) {
+  const { conflicts, failedFields, grazingsWithoutCount } = result
+  const nothingToAsk = conflicts.length === 0 && grazingsWithoutCount.count === 0
+  if (nothingToAsk && failedFields === 0) {
     return <Navigate to={reviewPath} state={startState({})} replace />
   }
 
@@ -168,7 +185,7 @@ function GrasslandCheck({
     "De BRP was even niet bereikbaar. Gaat u nu verder, dan krijgen deze percelen geen gewas uit de BRP."
 
   // Nothing to ask, but a farm can be imported only once, so the user decides whether to go on
-  if (conflicts.length === 0) {
+  if (nothingToAsk) {
     return (
       <PortalImportPage step="details">
         <Empty>
@@ -200,21 +217,29 @@ function GrasslandCheck({
         <CardHeader>
           <CardTitle>
             <h3>
-              {conflicts.length === 1
-                ? "Was dit perceel grasland?"
-                : "Waren deze percelen grasland?"}
+              {conflicts.length === 0
+                ? "Met hoeveel dieren heeft u ongeveer beweid?"
+                : conflicts.length === 1
+                  ? "Was dit perceel grasland?"
+                  : "Waren deze percelen grasland?"}
             </h3>
           </CardTitle>
           <CardDescription className="max-w-prose space-y-2">
-            <p>
-              Volgens NMI Portal is hier gemaaid of beweid, maar in de BRP staat voor dat jaar geen
-              grasland.
-            </p>
-            <p>
-              Kiest u Grasland, dan wordt grasland het gewas van dat jaar. Kiest u Geen grasland,
-              dan blijft het gewas uit de BRP staan en worden het maaien en beweiden niet
-              overgenomen.
-            </p>
+            {conflicts.length === 0 ? (
+              <GrazingCountExplanation grazings={grazingsWithoutCount} />
+            ) : (
+              <>
+                <p>
+                  Volgens NMI Portal is hier gemaaid of beweid, maar in de BRP staat voor dat jaar
+                  geen grasland.
+                </p>
+                <p>
+                  Kiest u Grasland, dan wordt grasland het gewas van dat jaar. Kiest u Geen
+                  grasland, dan blijft het gewas uit de BRP staan en worden het maaien en beweiden
+                  niet overgenomen.
+                </p>
+              </>
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -233,8 +258,12 @@ function GrasslandCheck({
           <PortalImportGrasslandForm
             id={formId}
             conflicts={conflicts}
+            grazingsWithoutCount={grazingsWithoutCount}
             initialAnswers={previousAnswers}
-            onSubmit={(answers) => void navigate(reviewPath, { state: startState(answers) })}
+            initialGrazingCount={previousCount}
+            onSubmit={(answers, grazingCount) =>
+              void navigate(reviewPath, { state: startState(answers, grazingCount) })
+            }
           />
         </CardContent>
         <PortalImportActions className="rounded-b-xl px-(--card-spacing)">

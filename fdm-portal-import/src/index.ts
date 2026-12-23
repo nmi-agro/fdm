@@ -6,6 +6,7 @@ export {
   type GrasslandConflict,
 } from "./brp-cultivations"
 export * from "./error"
+export { lacksOnlyGrazingCount } from "./grazing-count"
 export * from "./legacy-service-advisor"
 export * from "./legacy-service-claim"
 export * from "./legacy-service-import"

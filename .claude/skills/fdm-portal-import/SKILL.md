@@ -47,7 +47,8 @@ Every request goes through `authorized()` (`src/legacy-service-client.ts`): `LEG
 | Function | Does |
 |---|---|
 | `lookupLegacyFarmOfUser(fdm, principal_id)` / `lookupLegacyFarmByEmail(email)` | Summary of the legacy farm: name (`null` for the portal's default name `Farm 1`, which the user didn't choose), years, counts. `LegacyFarmNotFoundError` when there is none. |
-| `importLegacyFarmOfUser(fdm, principal_id)` / `importLegacyFarmByEmail(email)` | Fetches the export (`ExportFarmResponseSchema`): `stats`, `steps`, `invitationSuggestions`. |
+| `importLegacyFarmOfUser(fdm, principal_id, options?)` | Fetches the export (`ExportFarmResponseSchema`): `stats`, `steps`, `invitationSuggestions`. `default_grazing_count` is the number of animals, according to the user, for the grazings without one. |
+| `lacksOnlyGrazingCount(step)` | Whether a grazing is `invalid` only because it has no number of animals. fdm-app counts these in the check and asks the user once for the number; the import then exports the farm again with `default_grazing_count`. The service makes the herds, so the number can't be filled in here. |
 | `applyBrpCultivations({ steps, crops, catalogue, calendar, isGrassland })` | Pure function (`src/brp-cultivations.ts`): replaces the legacy cultivations by the BRP crops, moves the harvests to them and reports grassland conflicts. See "BRP cultivations". |
 | `revalidateImportSteps(fdm, principal_id, steps)` | Checks the steps against the FDM catalogues and links; marks steps `invalid` or `corrected` with a warning. Never throws for bad data, except `invalid_backend_response` when one of the four catalogue steps is missing or `invalid`. |
 | `runImportSteps(fdm, principal_id, steps, onProgress?)` | Runs the `valid` and `corrected` steps in fdm-core in one transaction; `onProgress({ completed, total })` is called after each step that runs (imported or skipped), inside the transaction. |
@@ -93,7 +94,7 @@ The cultivations of the legacy portal are never imported; they only tell which c
 - **Years**: those in which the field is in use between 15 May and 15 July (grassland: on any day), up to the calendar year. No BRP crop, an unknown code or a failed lookup leaves the year empty; never fall back on the legacy crop.
 - **Periods**: consecutive years of a crop that is not harvested `once` are one cultivation, without an end date when it is the last one (unless the field ends or its code is discontinued). Start dates are the catalogue defaults, in the year before when after 15 July, also before the field starts.
 - **No overlap**: a multi-year crop ends before the next crop starts, and a crop after a `once` crop starts after its harvest. Grassland stays until its last mowing or grazing before the next crop. The test with random crops checks this; keep it.
-- **Grassland** is `b_lu_croprotation` `grass` with `b_lu_harvestable` `multiple`. A mowing or grazing without it is a conflict per field and year. Confirmed by the user: the legacy grassland code (not one of a `missing_grass` step), or `nl_266`. Not confirmed: the steps become invalid (`no_matching_cultivation`, `no_grassland`).
+- **Grassland** is `b_lu_croprotation` `grass` with `b_lu_harvestable` `multiple`. A mowing or grazing without it is a conflict per field and year. Confirmed by the user: the legacy grassland code (not one of a `missing_grass` step), or `nl_266`. Not confirmed: the steps become invalid (`no_matching_cultivation`, `no_grassland`). A grazing that only lacks its number of animals counts for the conflicts too, although it is `invalid`, so the user gets both questions at once.
 
 ## Running the steps (`src/import.ts`)
 

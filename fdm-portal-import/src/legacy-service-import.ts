@@ -53,6 +53,11 @@ export const ExportFarmResponseSchema = z.object({
 
 interface ImportFarmOptions {
   signal?: AbortSignal
+  /**
+   * Number of animals according to the user, from 1 to 5000, for the grazings without a number of
+   * animals (see `lacksOnlyGrazingCount`).
+   */
+  default_grazing_count?: number
 }
 export type ImportFarmResponse = z.infer<typeof ExportFarmResponseSchema>
 
@@ -83,6 +88,7 @@ async function importLegacyFarm(email: string, principal_id: string, options: Im
       body: JSON.stringify({
         email: email,
         principal_id: principal_id,
+        default_grazing_count: options.default_grazing_count,
       }),
       signal: options.signal,
     }),

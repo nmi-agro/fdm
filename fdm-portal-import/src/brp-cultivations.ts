@@ -1,5 +1,6 @@
 import type { CultivationCatalogue } from "@nmi-agro/fdm-core"
 import type { ImportFarmStep } from "./schemas"
+import { lacksOnlyGrazingCount } from "./grazing-count"
 import { withIssue, yearOf } from "./validation"
 
 /** The crop registered for a field in one year in the Dutch crop registration (BRP). */
@@ -250,7 +251,8 @@ function yearsWithoutGrass(event: GrassEvent, cultivations: Placed[]): number[] 
  * A mowing or grazing on a day without grassland is a conflict, reported per field and year. In the
  * years that `isGrassland` confirms, grassland replaces the BRP crop: with the code that the legacy
  * portal had, or temporary grassland. In the other years the mowing becomes invalid with
- * "no_matching_cultivation" and the grazing with "no_grassland".
+ * "no_matching_cultivation" and the grazing with "no_grassland". A grazing that only lacks its number
+ * of animals (see {@link lacksOnlyGrazingCount}) counts as a grazing here, and stays invalid.
  *
  * @param input - See {@link ApplyBrpCultivationsInput}.
  * @returns New steps, and every conflict whether `isGrassland` resolved it or not.
@@ -297,7 +299,8 @@ export function applyBrpCultivations({
   }
 
   for (const [index, step] of steps.entries()) {
-    if (step.status === "invalid") continue
+    // A grazing without a number of animals needs grassland too, once the user gives the number
+    if (step.status === "invalid" && !lacksOnlyGrazingCount(step)) continue
     if (step.functionName === "addHarvest") {
       const { b_lu_id_source, b_lu_harvest_date: date } = step.arguments
       const cultivation = b_lu_id_source === null ? undefined : legacy.get(b_lu_id_source)

@@ -122,6 +122,7 @@ export default function PortalImportDetailsPage({ loaderData }: Route.ComponentP
       state: {
         details: form.getValues(),
         grassland: retryState?.grassland,
+        grazingCount: retryState?.grazingCount,
       } satisfies PortalImportRetryState,
     })
   })

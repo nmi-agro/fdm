@@ -45,6 +45,16 @@ export interface PortalImportGrasslandConflict {
   grazings: number
 }
 
+/** The highest number of animals that a user can give for the grazings without one. */
+export const MAX_GRAZING_COUNT = 5000
+
+/** The grazings for which NMI Portal has no number of animals. */
+export interface PortalImportGrazingsWithoutCount {
+  count: number
+  /** The years in which they started, in order. */
+  years: number[]
+}
+
 /** Answer of `/api/portal-import/check`. `error` is a Dutch message. */
 export type PortalImportCheckResult =
   | {
@@ -52,6 +62,7 @@ export type PortalImportCheckResult =
       conflicts: PortalImportGrasslandConflict[]
       /** The number of fields whose BRP crops could not be looked up. */
       failedFields: number
+      grazingsWithoutCount: PortalImportGrazingsWithoutCount
     }
   | { result: "error"; error: string }
 
@@ -63,6 +74,11 @@ export interface PortalImportRequest {
   calendar: string
   /** The keys of the conflicts in which the field was grassland, according to the user. */
   grassland: string[]
+  /**
+   * The number of animals of the grazings without one, according to the user. Without it, these
+   * grazings are left out.
+   */
+  grazingCount?: number
 }
 
 /**
@@ -74,15 +90,18 @@ export interface PortalImportStartState {
   details: PortalImportFarmDetailsInput
   /** Whether the field was grassland, by the key of each {@link PortalImportGrasslandConflict}. */
   grassland: Record<string, boolean>
+  /** See {@link PortalImportRequest}. */
+  grazingCount?: number
 }
 
 /**
  * Navigation state of the farm details step after a failed import, and of the grassland step: the
- * details the user entered and the answers about grassland so far, to fill the forms in again.
+ * details the user entered and the answers of the grassland step so far, to fill the forms in again.
  */
 export interface PortalImportRetryState {
   details: PortalImportFarmDetailsInput
   grassland?: Record<string, boolean>
+  grazingCount?: number
 }
 
 /**

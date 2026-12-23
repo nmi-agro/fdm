@@ -122,7 +122,12 @@ export default function PortalImportProgressPage({ loaderData }: Route.Component
     return <Navigate to={`/farm/create/${calendar}/import-from-portal/details`} replace />
   }
   return (
-    <PortalImportProgress refusal={loaderData.refusal} details={details} grassland={grassland} />
+    <PortalImportProgress
+      refusal={loaderData.refusal}
+      details={details}
+      grassland={grassland}
+      grazingCount={startState?.grazingCount}
+    />
   )
 }
 
@@ -133,12 +138,15 @@ function PortalImportProgress({
   refusal,
   details,
   grassland,
+  grazingCount,
 }: {
   refusal: string | null
   /** The farm details the user confirmed; there are none when the import is refused. */
   details: PortalImportFarmDetailsInput | undefined
   /** Whether the fields without grassland in the BRP were grassland, by conflict key. */
   grassland: Record<string, boolean>
+  /** The number of animals of the grazings without one, when the user gave it. */
+  grazingCount: number | undefined
 }) {
   const { calendar } = useParams()
   const navigate = useNavigate()
@@ -176,7 +184,7 @@ function PortalImportProgress({
     alreadyRequested.current = true
 
     const confirmed = Object.keys(grassland).filter((key) => grassland[key])
-    void runPortalImport({ details, calendar, grassland: confirmed }, (event) => {
+    void runPortalImport({ details, calendar, grassland: confirmed, grazingCount }, (event) => {
       if (!mounted.current) return
       if (event.type === "export") {
         setState({ status: "export" })
@@ -213,7 +221,7 @@ function PortalImportProgress({
         })
       }
     })
-  }, [calendar, details, grassland, markImportDone, navigate, refusal, setResult])
+  }, [calendar, details, grassland, grazingCount, markImportDone, navigate, refusal, setResult])
 
   const percentage =
     state.status === "running" && state.total > 0
@@ -246,7 +254,9 @@ function PortalImportProgress({
                 <NavLink
                   to={`/farm/create/${calendar}/import-from-portal/details`}
                   state={
-                    details ? ({ details, grassland } satisfies PortalImportRetryState) : undefined
+                    details
+                      ? ({ details, grassland, grazingCount } satisfies PortalImportRetryState)
+                      : undefined
                   }
                   className={buttonVariants({ variant: "outline" })}
                 >

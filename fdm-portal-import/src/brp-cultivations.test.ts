@@ -289,6 +289,20 @@ describe("applyBrpCultivations, grassland conflicts", () => {
     }
   })
 
+  it("asks about a grazing that only lacks its number of animals, not about other invalid ones", () => {
+    const invalid = (warning: string): ImportFarmStep => ({
+      ...grazing("2022-06-01", "2022-06-10"),
+      status: "invalid",
+      warnings: [warning],
+    })
+    const crops = { 2022: "nl_259" }
+
+    expect(apply([field(), invalid("missing_grazing_count")], crops).conflicts).toEqual([
+      expect.objectContaining({ year: 2022, grazings: 1 }),
+    ])
+    expect(apply([field(), invalid("unknown_cattle_type")], crops).conflicts).toEqual([])
+  })
+
   it("needs grassland on every day of a grazing over several years", () => {
     const steps = [field(), grazing("2021-11-01", "2023-02-01")]
     const crops = { 2021: "nl_259", 2022: "nl_259", 2023: "nl_265" }

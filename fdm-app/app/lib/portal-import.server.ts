@@ -12,6 +12,7 @@ import type { PortalImportFarmDetails } from "~/components/blocks/portal-import/
 import {
   PORTAL_IMPORT_KINDS,
   type PortalImportCounts,
+  type PortalImportGrazingsWithoutCount,
   type PortalImportInvitation,
   type PortalImportKind,
   type PortalImportSummary,
@@ -335,9 +336,17 @@ export function summarizePortalImport(
 export type AppImportFarmResponse =
   | { result: "success"; data: service.ImportFarmResponse }
   | ImportErrorResult
+/**
+ * Fetches the export of the legacy farm of the user.
+ *
+ * @param fdm FDM instance.
+ * @param principal_id ID of the user who imports the farm.
+ * @param grazingCount Number of animals, according to the user, of the grazings without one.
+ */
 export async function importLegacyFarmOfUser(
   fdm: FdmType,
   principal_id: string,
+  grazingCount?: number,
 ): Promise<AppImportFarmResponse> {
   if (!(await isPortalImportEnabledForUser(principal_id))) {
     return { result: "error", error: NOT_ENABLED_MESSAGE, code: "not_enabled" }
@@ -347,6 +356,7 @@ export async function importLegacyFarmOfUser(
       result: "success",
       data: await service.importLegacyFarmOfUser(fdm, principal_id, {
         signal: AbortSignal.timeout(TIMEOUT_MS),
+        default_grazing_count: grazingCount,
       }),
     }
   } catch (err) {
@@ -385,6 +395,8 @@ export interface PreparedImport {
   })[]
   /** The number of fields whose BRP crops could not be looked up. */
   failedFields: number
+  /** The grazings that are left out only because they have no number of animals. */
+  grazingsWithoutCount: PortalImportGrazingsWithoutCount
 }
 
 /**
@@ -495,7 +507,15 @@ export async function prepareImportSteps(
     onProgress?: (progress: PortalImportProgress) => void
   } = {},
 ): Promise<PreparedImport> {
-  const ofFarm = autofixImportFarmSteps(b_id_farm_source, steps)
+  const valid = autofixImportFarmSteps(b_id_farm_source, steps)
+  const fieldIds = new Set(
+    valid.flatMap((step) => (step.functionName === "addField" ? [step.arguments.b_id_source] : [])),
+  )
+  // Not imported without a number of animals, but the user is asked for it, and about their grassland
+  const withoutCount = steps
+    .filter(service.lacksOnlyGrazingCount)
+    .filter((step) => fieldIds.has(step.arguments.b_id_source ?? ""))
+  const ofFarm = [...valid, ...withoutCount]
   const [catalogue, { crops, failedFields }] = await Promise.all([
     getCultivationsFromCatalogues(fdm, ["brp"]),
     getBrpCrops(fdm, ofFarm, options.onProgress),
@@ -524,6 +544,12 @@ export async function prepareImportSteps(
       key: keyOf(conflict.b_id_source, conflict.year),
     })),
     failedFields,
+    grazingsWithoutCount: {
+      count: withoutCount.length,
+      years: [
+        ...new Set(withoutCount.map((step) => Number(step.arguments.l_grazing_start?.slice(0, 4)))),
+      ].sort((a, b) => a - b),
+    },
   }
 }
 
@@ -827,8 +853,10 @@ export function autofixImportFarmSteps(
       case "addHarvest":
         return isKnown(knownCultivationIds, step.arguments.b_lu_id_source)
       case "addGrazing":
+        // Only an invalid grazing has no herd; the summary counts it as left out
         return (
-          isKnown(knownHerdIds, step.arguments.l_id_herd_source) &&
+          (step.arguments.l_id_herd_source === null ||
+            isKnown(knownHerdIds, step.arguments.l_id_herd_source)) &&
           isKnown(knownFieldIds, step.arguments.b_id_source)
         )
     }

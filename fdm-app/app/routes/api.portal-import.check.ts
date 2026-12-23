@@ -17,7 +17,8 @@ const GENERIC_ERROR = "Het controleren is mislukt. Probeer het later opnieuw."
 
 /**
  * API route: the fields and years of the user's NMI Portal farm with mowings or grazings but no
- * grassland in the BRP, to ask the user about before the import. Nothing is imported.
+ * grassland in the BRP, and the number of grazings without a number of animals, to ask the user about
+ * before the import. Nothing is imported.
  *
  * A resource route that the page loads after it renders, because the export and the BRP crops of a
  * large farm take a while. The `calendar` search parameter is the last year that gets a crop. The
@@ -49,7 +50,7 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<PortalImp
       return { result: "error", error: "Er is geen bedrijf gevonden om te importeren." }
     }
 
-    const { conflicts, failedFields } = await prepareImportSteps(
+    const { conflicts, failedFields, grazingsWithoutCount } = await prepareImportSteps(
       fdm,
       principal_id,
       b_id_farm_source,
@@ -59,6 +60,7 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<PortalImp
     return {
       result: "checked",
       failedFields,
+      grazingsWithoutCount,
       // Without `b_id_source`: the ids of an export stay on the server
       conflicts: conflicts
         .map(({ key, b_name, year, b_lu_name, mowings, grazings }) => ({
