@@ -40,4 +40,20 @@ describe("toFieldErrors", () => {
       items: { "0": { name: { type: "server", message: "Verplicht" } } },
     })
   })
+
+  it("keeps an error at a key that objects inherit, such as constructor", () => {
+    const errors = toFieldErrors([{ path: "constructor", message: "Verplicht" }])
+    expect(Object.hasOwn(errors, "constructor")).toBe(true)
+    expect(errors.constructor).toEqual({ type: "server", message: "Verplicht" })
+  })
+
+  it("keeps __proto__ paths inside the result and leaves Object.prototype alone", () => {
+    const errors = toFieldErrors([{ path: "__proto__.x", message: "Verplicht" }])
+    expect(Object.hasOwn(Object.prototype, "x")).toBe(false)
+    expect(({} as Record<string, unknown>).x).toBeUndefined()
+    expect(Object.getPrototypeOf(errors)).toBe(Object.prototype)
+    expect(Object.hasOwn(errors, "__proto__")).toBe(true)
+    const nested = Object.getOwnPropertyDescriptor(errors, "__proto__")?.value
+    expect(nested).toEqual({ x: { type: "server", message: "Verplicht" } })
+  })
 })

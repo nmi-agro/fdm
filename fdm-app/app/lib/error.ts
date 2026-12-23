@@ -78,24 +78,38 @@ export class FormValidationError extends Error {
  * `{ "a.b": msg }` becomes `{ a: { b: { type: "server", message: msg } } }`. The first issue of a
  * field wins. An issue without a path (a rule over the whole form) is left out; the toast shows it.
  *
+ * Only own properties are read and every key is written as an own property, so a path such as
+ * `__proto__.x` or `constructor` stays inside the result and never reaches a shared prototype.
+ *
  * @param issues - The issues of a {@link FormValidationError}.
  * @returns The field errors, keyed by field name.
  */
 export function toFieldErrors(issues: FormValidationIssue[]): Record<string, unknown> {
+  const setOwn = (node: Record<string, unknown>, key: string, value: unknown) =>
+    Object.defineProperty(node, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    })
+
   const errors: Record<string, unknown> = {}
   for (const { path, message } of issues) {
     if (!path) continue
     const keys = path.split(".")
     let node = errors
     for (const key of keys.slice(0, -1)) {
-      const next = node[key]
-      node = (typeof next === "object" && next !== null ? next : (node[key] = {})) as Record<
-        string,
-        unknown
-      >
+      const next = Object.hasOwn(node, key) ? node[key] : undefined
+      if (typeof next === "object" && next !== null) {
+        node = next as Record<string, unknown>
+      } else {
+        const child: Record<string, unknown> = {}
+        setOwn(node, key, child)
+        node = child
+      }
     }
     const last = keys[keys.length - 1]
-    if (!(last in node)) node[last] = { type: "server", message }
+    if (!Object.hasOwn(node, last)) setOwn(node, last, { type: "server", message })
   }
   return errors
 }
