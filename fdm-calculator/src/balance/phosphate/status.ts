@@ -82,6 +82,9 @@ function yearsRange(track: Track, to: number): ValueWithRange | null {
  * the lower bound keeps the verdict `good` (P-AL in the zone is "Goed" for the crop); its years are
  * still reported.
  *
+ * The needed balance is a long-term balance like the one of the field, so it includes the leaching:
+ * needed balance = (edge − current) / horizon × kg per unit + fixation.
+ *
  * DRAFT for discussion: rules and parameters in `PHOSPHATE_STATUS_RULES`.
  *
  * @param balance - The phosphate balance of the field.

@@ -4,6 +4,7 @@ import type { PhosphateBalanceInput } from "./types"
 import { calculateGrazingActivity } from "../shared/grazing/index"
 import { calculatePhosphateBalanceField, calculatePhosphateBalancesFieldToFarm } from "./field"
 import { calculatePhosphateBalance } from "./index"
+import { kgP2O5PerPsdPoint } from "./projection"
 import { determinePhosphateFrame } from "./target"
 
 // Minimal FDM mock: every cache lookup misses and cache writes are ignored
@@ -611,6 +612,37 @@ describe("calculatePhosphateBalanceField", () => {
       "Uitspoeling niet berekend: de grondwaterstand (GHG en GLG) is niet beschikbaar.",
     ])
     expect(result.long_term.leaching).toBe(0)
+  })
+
+  it("should lower the trend by the leaching, once, through the long-term balance", () => {
+    const run = (groundwater: (typeof input.fields)[number]["groundwater"]) =>
+      calculatePhosphateBalanceField({
+        fieldInput: { ...input.fields[0], groundwater },
+        fertilizerDetails: input.fertilizerDetails,
+        cultivationDetails: input.cultivationDetails,
+        timeFrame: input.timeFrame,
+      })
+    const withLeaching = run(input.fields[0].groundwater)
+    const without = run(undefined)
+    expect(withLeaching.long_term.leaching).toBeCloseTo(LEACHING, 2)
+    expect(withLeaching.long_term.balance - without.long_term.balance).toBeCloseTo(LEACHING, 2)
+    // effective balance = long-term balance − fixation, without a separate leaching term
+    expect(withLeaching.projection?.balance_effective_per_year).toBeCloseTo(
+      withLeaching.long_term.balance - 20,
+      2,
+    )
+    // PSD: Δ = effective balance ÷ kg P2O5 per PSD point, so the leaching lowers it by that share
+    const projection = withLeaching.projection
+    if (!projection?.psd || !without.projection?.psd) throw new Error("no PSD track")
+    const kgPerPoint = kgP2O5PerPsdPoint(
+      withLeaching.saturation.psc ?? 0,
+      projection.a_density_sa.value,
+      projection.depth.value,
+    )
+    expect(projection.psd.delta_per_year - without.projection.psd.delta_per_year).toBeCloseTo(
+      LEACHING / kgPerPoint,
+      4,
+    )
   })
 
   it("should take the drains of the field as the deep drainage base", () => {

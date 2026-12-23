@@ -319,10 +319,11 @@ export type PhosphateStatus = {
    * Long-term average balance (kg P2O5 / ha / year) that reaches the zone within the reach horizon
    * (outside the zone), or keeps the status in the zone for the stay horizon (inside the zone, when
    * it would leave it sooner); `null` when the current balance is fine. `limit` says whether the
-   * balance should be at most (`max`) or at least (`min`) this value. `fertilizers` is the average
-   * fertilizer supply per year that gives this balance at the current removal, mineralisation and
-   * deposition (0 when even no fertilizer gives a higher balance); compare it with the phosphate
-   * application standard before using it as advice.
+   * balance should be at most (`max`) or at least (`min`) this value; like the long-term balance it
+   * includes the leaching. `fertilizers` is the average fertilizer supply per year that gives this
+   * balance at the current removal, mineralisation, deposition and leaching (0 when even no
+   * fertilizer gives a higher balance); compare it with the phosphate application standard before
+   * using it as advice.
    */
   balance_needed: { value: number; limit: "max" | "min"; fertilizers: number } | null
   /** Whether fertilizers supply phosphate in the long-term average (there is something to lower) */

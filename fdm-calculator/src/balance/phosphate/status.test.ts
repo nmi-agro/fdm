@@ -5,8 +5,10 @@ import { calculatePhosphateSaturation, calculatePhosphateSaturationThreshold } f
 import { assessPhosphateStatus, PHOSPHATE_STATUS_RULES as R } from "./status"
 
 type Scenario = {
-  /** Long-term average balance (kg P2O5 / ha / year) */
+  /** Long-term average balance, leaching included (kg P2O5 / ha / year) */
   balance: number
+  /** Long-term average leaching (kg P2O5 / ha / year, negative), already in `balance` */
+  leaching?: number
   /** Long-term average fertilizer supply (kg P2O5 / ha / year) */
   fertilizers?: number
   soil: Parameters<typeof calculatePhosphateSaturation>[0]
@@ -14,13 +16,19 @@ type Scenario = {
 }
 
 /** A field balance with only the parts the status uses, from a real saturation and projection. */
-function makeBalance({ balance, fertilizers = 0, soil, isGrassland = false }: Scenario) {
+function makeBalance({
+  balance,
+  leaching = 0,
+  fertilizers = 0,
+  soil,
+  isGrassland = false,
+}: Scenario) {
   const saturation = calculatePhosphateSaturation(soil)
   const threshold = calculatePhosphateSaturationThreshold(saturation, soil)
   const projection = calculatePhosphateProjection(balance, saturation, threshold, soil, isGrassland)
   return {
     supply: { fertilizers: { total: fertilizers } },
-    long_term: { balance, fertilizers, leaching: 0 },
+    long_term: { balance, fertilizers, leaching },
     saturation,
     projection,
   } as unknown as PhosphateBalanceField
@@ -133,6 +141,16 @@ describe("assessPhosphateStatus", () => {
     expect((psd?.current.value ?? 0) + (psd?.delta_per_year ?? 0) * R.reach_horizon).toBeCloseTo(
       20 + R.psd_margin,
     )
+  })
+
+  it("should not subtract the leaching again from the needed balance", () => {
+    const scenario = { balance: 100, fertilizers: 140, soil: [{ ...SAND, a_p_al: 50 }] }
+    const without = assessPhosphateStatus(withThreshold(makeBalance(scenario), 20)).balance_needed
+    const withLeaching = assessPhosphateStatus(
+      withThreshold(makeBalance({ ...scenario, leaching: -1.44 }), 20),
+    ).balance_needed
+    // The balance already includes the leaching, so the same long-term balance needs the same change
+    expect(withLeaching).toEqual(without)
   })
 
   it("should build up below the agronomic minimum and never call mining there good", () => {
