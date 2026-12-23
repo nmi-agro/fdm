@@ -113,7 +113,11 @@ export function PhosphateBalanceDetails({
   const leachingMessage =
     leaching.inputs === null
       ? (leaching.warnings[0] ?? "Uitspoeling niet berekend.")
-      : `Berekend met een neerslagoverschot van ${formatNumberNl(leaching.water_discharge, 0)} mm en gemiddeld ${formatNumberNl(concentration, 2)} mg P₂O₅ per liter in het uitspoelende water.`
+      : // With the assumptions the calculation made, so the figures keep their reason
+        [
+          `Berekend met een neerslagoverschot van ${formatNumberNl(leaching.water_discharge, 0)} mm en gemiddeld ${formatNumberNl(concentration, 2)} mg P₂O₅ per liter in het uitspoelende water.`,
+          ...leaching.warnings,
+        ].join(" ")
   const typeTotals = (
     [
       ["mineral", "Kunstmest"],

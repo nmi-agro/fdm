@@ -19,17 +19,29 @@ export function yearOfTimeFrame(timeFrame: { start: Date; end: Date }): number {
   return new Date((timeFrame.start.getTime() + timeFrame.end.getTime()) / 2).getFullYear()
 }
 
-/** Main cultivation of a field in a year (see `getMainCultivation`), with its dates as `Date`. */
+/**
+ * Main cultivation of a field in a year (see `getMainCultivation`), with its dates as `Date`.
+ * Only cultivations on the field in that year count, so a multi-year timeframe does not give a year
+ * the crop of another year; a cultivation without a start date counts for every year.
+ */
 export function getMainCultivationOfField(
   fieldInput: Pick<PhosphateFieldInput, "cultivations">,
   year: number,
 ): PhosphateFieldInput["cultivations"][number] | undefined {
+  const yearStart = new Date(year, 0, 1)
+  const nextYearStart = new Date(year + 1, 0, 1)
   const main = getMainCultivation(
-    fieldInput.cultivations.map((c) => ({
-      ...c,
-      b_lu_start: c.b_lu_start ? new Date(c.b_lu_start) : null,
-      b_lu_end: c.b_lu_end ? new Date(c.b_lu_end) : null,
-    })),
+    fieldInput.cultivations
+      .map((c) => ({
+        ...c,
+        b_lu_start: c.b_lu_start ? new Date(c.b_lu_start) : null,
+        b_lu_end: c.b_lu_end ? new Date(c.b_lu_end) : null,
+      }))
+      .filter(
+        (c) =>
+          (!c.b_lu_start || c.b_lu_start < nextYearStart) &&
+          (!c.b_lu_end || c.b_lu_end >= yearStart),
+      ),
     year,
   )
   return main ? fieldInput.cultivations.find((c) => c.b_lu === main.b_lu) : undefined
@@ -101,7 +113,10 @@ function calculatePhosphateLeachingInTimeframe(
   let total = new Decimal(0)
   for (let y = timeFrame.start.getFullYear(); y <= timeFrame.end.getFullYear(); y++) {
     const start = new Date(Math.max(timeFrame.start.getTime(), new Date(y, 0, 1).getTime()))
-    const end = new Date(Math.min(timeFrame.end.getTime(), new Date(y, 11, 31).getTime()))
+    // Until the end of 31 December, so a timeframe that ends later that day keeps its last day
+    const end = new Date(
+      Math.min(timeFrame.end.getTime(), new Date(y, 11, 31, 23, 59, 59, 999).getTime()),
+    )
     if (end < start) continue
     const leaching =
       y === known.year ? known.leaching : calculatePhosphateLeachingOfYear(fieldInput, y, context)
