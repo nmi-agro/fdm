@@ -1,3 +1,4 @@
+import type { DataRequestNotification, SharingNotification } from "@nmi-agro/fdm-core"
 import type { User } from "better-auth"
 import { TZDate } from "@date-fns/tz"
 import { format } from "date-fns"
@@ -6,15 +7,23 @@ import postmark from "postmark"
 import { render } from "react-email"
 import z from "zod"
 import type { ExtendedUser } from "~/types/extended-user"
+import {
+  DataRequestUpdateEmail,
+  type DataRequestUpdateKind,
+} from "~/components/blocks/email/data-request-update"
 import { FarmInvitationEmail } from "~/components/blocks/email/farm-invitation"
 import { FarmInvitationCancelledEmail } from "~/components/blocks/email/farm-invitation-cancelled"
 import { FarmInvitationRoleUpdatedEmail } from "~/components/blocks/email/farm-invitation-role-updated"
 import { HelpdeskNewMessageEmail } from "~/components/blocks/email/helpdesk-new-message"
 import { InvitationEmail } from "~/components/blocks/email/invitation"
 import { MagicLinkEmail } from "~/components/blocks/email/magic-link"
+import { PortalAdvisorRequestEmail } from "~/components/blocks/email/portal-advisor-request"
+import { ReportSharedEmail } from "~/components/blocks/email/report-shared"
 import { WelcomeEmail } from "~/components/blocks/email/welcome"
 import { AttachmentGridItem } from "~/components/blocks/helpdesk/attachment-grid"
+import { getReportTypeLabel } from "~/components/blocks/reports/util"
 import { serverConfig } from "~/lib/config.server"
+import { checkSignInEmailLimit } from "~/lib/sign-in-email-limit.server"
 
 function hasPostmarkApiKey(): boolean {
   const key = process.env.POSTMARK_API_KEY?.trim()
@@ -168,6 +177,42 @@ export async function renderFarmInvitationEmail(
   }
 
   return email
+}
+
+/**
+ * Renders the email in which an advisor from NMI Portal asks a farmer to import their farm.
+ *
+ * @param targetEmail - The address that the export service returned for the farmer.
+ * @param advisorName - Name of the advisor who invites.
+ * @param farmName - Name of the farm in NMI Portal, `null` when it has none of its own.
+ * @param importPath - Path of the import page, such as `/farm/create/2026/import-from-portal`.
+ */
+export async function renderPortalAdvisorRequestEmail(
+  targetEmail: string,
+  advisorName: string,
+  farmName: string | null,
+  importPath: string,
+): Promise<Email> {
+  const emailHtml = await render(
+    PortalAdvisorRequestEmail({
+      advisorName,
+      farmName,
+      targetEmail,
+      importUrl: `${serverConfig.url}${importPath}`,
+      appName: serverConfig.name,
+      appBaseUrl: serverConfig.url,
+      senderName: serverConfig.mail?.postmark.sender_name,
+    }),
+    { pretty: true },
+  )
+
+  return {
+    From: `"${serverConfig.mail?.postmark.sender_name}" <${serverConfig.mail?.postmark.sender_address}>`,
+    To: targetEmail,
+    Subject: `${advisorName} vraagt je om je bedrijf over te zetten naar ${serverConfig.name}`,
+    HtmlBody: emailHtml,
+    Tag: "portal-advisor-request",
+  }
 }
 
 export async function renderFarmInvitationCancelledEmail(
@@ -377,11 +422,111 @@ export async function renderHelpdeskNewMessageEmail(
   return email
 }
 
-export async function sendEmail(email: Email): Promise<void> {
+/**
+ * Renders the e-mail to an owner or admin of an organization that a farm shared a report with it.
+ *
+ * @param targetEmail - The owner or admin of the organization.
+ * @param sharerName - The name of the user who shared the report.
+ * @param notification - The organization, farm and report, from `getSharingNotification`.
+ * @param replaced - Whether the report replaces an earlier report of the same type and year.
+ */
+export async function renderReportSharedEmail(
+  targetEmail: string,
+  sharerName: string,
+  notification: SharingNotification,
+  replaced: boolean,
+): Promise<Email> {
+  const farmName = notification.b_name_farm ?? "Onbekend bedrijf"
+  const reportName = `${getReportTypeLabel(notification.b_report_type)} teeltjaar ${notification.b_report_year}`
+  const emailHtml = await render(
+    ReportSharedEmail({
+      sharerName,
+      farmName,
+      organizationName: notification.organization_name,
+      organizationSlug: notification.organization_slug,
+      reportName,
+      snapshotDate: format(notification.b_report_date, "PP", { locale: nl }),
+      replaced,
+      appName: serverConfig.name,
+      appBaseUrl: serverConfig.url,
+      senderName: serverConfig.mail?.postmark.sender_name,
+    }),
+    { pretty: true },
+  )
+
+  return {
+    From: `"${serverConfig.mail?.postmark.sender_name}" <${serverConfig.mail?.postmark.sender_address}>`,
+    To: targetEmail,
+    Subject: `${farmName} heeft ${reportName} gedeeld met ${notification.organization_name}`,
+    HtmlBody: emailHtml,
+    Tag: replaced ? "report-replaced" : "report-shared",
+  }
+}
+
+/**
+ * Renders the e-mail to an owner of a farm about a data request the farm takes part in: the
+ * organization ended or deleted it, or ended the participation of the farm.
+ *
+ * @param targetEmail - An owner of the farm.
+ * @param kind - What happened.
+ * @param farm - The farm.
+ * @param notification - The request and its organization, from `getDataRequestNotification`.
+ */
+export async function renderDataRequestUpdateEmail(
+  targetEmail: string,
+  kind: DataRequestUpdateKind,
+  farm: { b_id_farm: string; b_name_farm: string | null },
+  notification: Pick<
+    DataRequestNotification,
+    "b_id_request" | "b_request_title" | "organization_name"
+  >,
+): Promise<Email> {
+  const farmName = farm.b_name_farm ?? "uw bedrijf"
+  const link = new URL(
+    kind === "removed"
+      ? `/farm/${farm.b_id_farm}/reports`
+      : `/farm/${farm.b_id_farm}/requests/${notification.b_id_request}`,
+    serverConfig.url,
+  ).toString()
+  const emailHtml = await render(
+    DataRequestUpdateEmail({
+      kind,
+      farmName,
+      organizationName: notification.organization_name,
+      requestTitle: notification.b_request_title,
+      link,
+      appName: serverConfig.name,
+      appBaseUrl: serverConfig.url,
+      senderName: serverConfig.mail?.postmark.sender_name,
+    }),
+    { pretty: true },
+  )
+  const subjects: Record<DataRequestUpdateKind, string> = {
+    closed: `${notification.organization_name} heeft de uitvraag "${notification.b_request_title}" beëindigd`,
+    removed: `${notification.organization_name} heeft de uitvraag "${notification.b_request_title}" verwijderd`,
+    ended: `Deelname van ${farmName} aan "${notification.b_request_title}" beëindigd`,
+  }
+
+  return {
+    From: `"${serverConfig.mail?.postmark.sender_name}" <${serverConfig.mail?.postmark.sender_address}>`,
+    To: targetEmail,
+    Subject: subjects[kind],
+    HtmlBody: emailHtml,
+    Tag: `data-request-${kind}`,
+  }
+}
+
+export async function sendEmail(
+  email: Email,
+  options: {
+    /** Leave the recipient out of the local log, for an address the user must not learn. */
+    hideRecipient?: boolean
+  } = {},
+): Promise<void> {
   if (!hasPostmarkApiKey()) {
     if (isLocalEmailLoggingEnabled()) {
       console.log("\n==================== [LOCAL DEV EMAIL] ====================")
-      console.log(`To:      ${email.To}`)
+      console.log(`To:      ${options.hideRecipient ? "[hidden]" : email.To}`)
       console.log(`Subject: ${email.Subject}`)
       console.log(`Tag:     ${email.Tag}`)
       if (email.ReplyTo) console.log(`ReplyTo: ${email.ReplyTo}`)
@@ -401,12 +546,18 @@ export function isInactiveRecipientError(e: any) {
   return e && (e as { code: number }).code === 406
 }
 
-// Helper function to send magic link emails, to be passed to fdm-core
+/**
+ * Sends a sign-in email with a code and a magic link; passed to fdm-core as its magic-link hook.
+ * At most one goes to an address per 2 minutes, however it was requested.
+ *
+ * @throws {SignInEmailThrottledError} When a sign-in email went to this address moments ago.
+ */
 export async function sendMagicLinkEmailToUser(
   emailAddress: string,
   magicLinkUrl: string,
   code: string,
 ): Promise<void> {
+  await checkSignInEmailLimit(emailAddress)
   const email = await renderMagicLinkEmail(emailAddress, magicLinkUrl, code)
   if (!hasPostmarkApiKey() && isLocalEmailLoggingEnabled()) {
     console.log("\n==================== [LOCAL DEV MAGIC LINK] ====================")

@@ -1,5 +1,6 @@
 import type { LoaderFunctionArgs } from "react-router"
 import {
+  buildFieldsBlock,
   ClarifyingQuestionsSchema,
   createClarifyAgent,
   type FarmFieldSummary,
@@ -9,6 +10,11 @@ import { getCultivations, getCurrentSoilData, getFertilizers, getFields } from "
 import { getSession } from "~/lib/auth.server"
 import { serverConfig } from "~/lib/config.server"
 import { fdm } from "~/lib/fdm.server"
+import {
+  getGerritPostHogTracking,
+  getGerritSessionId,
+  prefetchGerritFarmData,
+} from "~/lib/gerrit.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
 import PostHogClient from "~/posthog.server"
 
@@ -31,7 +37,7 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
     })
   }
 
-  const modelName = url.searchParams.get("geminiModel") || "gemini-3.7-flash"
+  const sessionId = getGerritSessionId(url)
 
   // Parse selectedFertilizerIds (allow only safe catalogue ID chars)
   const SAFE_ID = /^[A-Za-z0-9_-]+$/
@@ -108,6 +114,9 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
               b_lu_catalogue: mainCultivation?.b_lu_catalogue || "Onbekend",
               b_lu_name: mainCultivation?.b_lu_name || "Onbekend gewas",
               b_lu_croprotation: mainCultivation?.b_lu_croprotation || null,
+              b_lu_start: mainCultivation?.b_lu_start
+                ? new Date(mainCultivation.b_lu_start).toISOString().split("T")[0]
+                : null,
               b_soiltype_agr: getSoilParam("b_soiltype_agr") as string | null,
               b_gwl_class: getSoilParam("b_gwl_class") as string | null,
               a_som_loi: getSoilParam("a_som_loi") as number | null,
@@ -124,6 +133,7 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
           b_lu_catalogue: f.b_lu_catalogue,
           b_lu_name: f.b_lu_name,
           b_lu_croprotation: f.b_lu_croprotation,
+          b_lu_start: f.b_lu_start,
           b_soiltype_agr: f.b_soiltype_agr,
           b_gwl_class: f.b_gwl_class,
           a_som_loi: f.a_som_loi,
@@ -145,43 +155,49 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
           return
         }
 
-        const agent = createClarifyAgent(fdm, serverConfig.integrations.gemini?.api_key, modelName)
-
-        // Build a compact prompt describing the farm context for the clarify agent
-        const fieldLines = productiveFields
-          .map(
-            (f) =>
-              `- ${f.b_lu_name} (${f.b_lu_catalogue}), ${f.b_area?.toFixed(1)} ha, grondsoort: ${f.b_soiltype_agr ?? "onbekend"}`,
-          )
-          .join("\n")
-        const fertLines = fertilizers
-          .slice(0, 20)
-          .map((f: any) => `- ${f.p_name_nl ?? f.p_id_catalogue} (${f.p_type})`)
-          .join("\n")
-
-        const prompt = `Analyseer bedrijf "${b_id_farm}" voor kalenderjaar ${calendar} en stel eventuele verduidelijkingsvragen.
-
-PERCELEN:
-${fieldLines}
-
-BESCHIKBARE MESTSTOFFEN:
-${fertLines}
-
-Gebruik de beschikbare tools voor een volledige analyse en stel daarna 0–5 verduidelijkingsvragen.`
+        // The model is chosen on the server: the agent's default model.
+        const agent = createClarifyAgent(
+          fdm,
+          serverConfig.integrations.gemini?.api_key,
+          undefined,
+          {
+            nmiApiKey: serverConfig.integrations.nmi?.api_key,
+          },
+        )
 
         const agentContext = {
           principalId: session.principal_id,
           b_id_farm,
           calendar,
-          nmiApiKey: serverConfig.integrations.nmi?.api_key,
           ...(allowedFertilizerCatalogueIds ? { allowedFertilizerCatalogueIds } : {}),
         }
+
+        // Fetch the farm data in advance, so the agent can go straight to its questions. Without
+        // it, the prompt lists the fertilizers and the agent fetches the data with its tools.
+        const prefetchedData = await prefetchGerritFarmData(agentContext, fieldsSummary)
+        if (isClosed) return
+        const fertLines = fertilizers
+          .slice(0, 20)
+          .map((f: any) => `- ${f.p_name_nl ?? f.p_id_catalogue} (${f.p_type})`)
+          .join("\n")
+
+        // The field list is the same as the planner's, so the agent doesn't need getFarmFields.
+        const prompt = `Analyseer bedrijf "${b_id_farm}" voor kalenderjaar ${calendar} en stel eventuele verduidelijkingsvragen.
+${buildFieldsBlock(fieldsSummary)}${prefetchedData || `\nBESCHIKBARE MESTSTOFFEN:\n${fertLines}\n`}
+Analyseer het bedrijf en stel daarna 0–5 verduidelijkingsvragen.`
 
         const agentStream = runStreamAgent(
           agent as any,
           prompt,
           agentContext,
-          posthog ? { client: posthog, distinctId: session.principal_id } : undefined,
+          getGerritPostHogTracking(posthog, session.principal_id, sessionId, {
+            phase: "clarify",
+            calendar,
+            fieldCount: productiveFields.length,
+          }),
+          undefined,
+          undefined,
+          "gerrit-clarify",
         )
 
         let structuredResponse: Record<string, unknown> | undefined

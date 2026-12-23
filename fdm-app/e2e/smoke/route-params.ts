@@ -32,11 +32,22 @@ export const SKIP: Record<string, string> = {
     "webhook of the mail service, protected by a secret",
 
   // Need data that the minimal seed does not create
-  "/api/:object_type/download/:a_id.pdf": "needs a stored lab report or fertilizer plan",
+  "/api/:object_type/download/:a_id.pdf": "needs a stored lab report or report",
+  "/api/report/download/:b_id_report.json": "needs a report",
   "/api/helpdesk/download/:attachment_id": "needs a helpdesk ticket with an attachment",
   "/farm/:b_id_farm/:calendar/field/:b_id/bcs/:a_id": "needs a soil condition assessment",
   "/farm/:b_id_farm/:calendar/field/:b_id/bcs/:a_id/edit": "needs a soil condition assessment",
-  "/farm/:b_id_farm/bemestingsplan/:p_id_plan": "needs a fertilizer plan",
+  "/farm/:b_id_farm/bemestingsplan/:p_id_plan":
+    "redirects to a report, which the seed does not create",
+  "/farm/:b_id_farm/reports/:b_id_report": "needs a report",
+  "/organization/:slug/reports/:b_id_report": "needs a report shared with the organization",
+  "/organization/:slug/requests/:b_id_request": "needs a data request of a verified organization",
+  "/organization/:slug/requests/:b_id_request/edit":
+    "needs a data request of a verified organization",
+  "/api/organization/:slug/requests/:b_id_request/download.json":
+    "needs a data request of a verified organization",
+  "/farm/:b_id_farm/requests/:b_id_request": "needs a data request of a verified organization",
+  "/farm/requests/:b_id_request": "needs a data request of a verified organization",
   "/organization/invitations/:invitation_id/respond": "needs an organization invitation",
   "/support/settings/agents/:agent_id": "needs a helpdesk agent",
   "/support/ticket/:ticket_id": "needs a helpdesk ticket",
@@ -52,6 +63,55 @@ export const EXPECTED_STATUS: Record<string, { status: number; reason: string }>
   "/support/settings/agents": { status: 403, reason: "only for helpdesk agents" },
   "/support/settings/blocked-emails": { status: 403, reason: "only for helpdesk agents" },
   "/support/settings/profile": { status: 403, reason: "only for helpdesk agents" },
+  "/farm/:b_id_farm/:calendar/livestock/rvo": {
+    status: 403,
+    reason:
+      "behind the feature flag rvo-animal-import, which stays off without PostHog; checks that the flag fails closed",
+  },
+  "/farm/:b_id_farm/:calendar/livestock/rvo/stream": {
+    status: 403,
+    reason: "the stream of the RVO animals import, behind the same feature flag as its page",
+  },
+  "/organization/:slug/requests/new": {
+    status: 403,
+    reason: "only for admins of a verified organization; the seeded organization is not verified",
+  },
+  "/farm/create/:calendar/import-from-portal": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
+  "/farm/create/:calendar/import-from-portal/details": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
+  "/farm/create/:calendar/import-from-portal/grassland": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
+  "/farm/create/:calendar/import-from-portal/review": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
+  "/farm/create/:b_id_farm/:calendar/import-overview": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
+  "/farm/create/:b_id_farm/:calendar/import-advisors": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
+  "/api/portal-import/advised-farmers": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
+  "/api/portal-import/check": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
+  "/api/portal-import/lookup": {
+    status: 404,
+    reason: "the NMI Portal import is off without LEGACY_SERVICE_BASE_URL, as in .env.e2e.example",
+  },
 }
 
 /**
@@ -153,6 +213,8 @@ function paramValue(name: string, pattern: string, farm: SmokeFarm): string | un
       return farm.organization.group
     case "l_id_animal":
       return farm.animals[0]
+    case "block":
+      return "reports" // A calculated block of the farm dashboard that reads only the database
     default:
       return undefined
   }

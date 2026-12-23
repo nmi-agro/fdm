@@ -1,5 +1,6 @@
 import type { Dose, NutrientAdviceCut } from "@nmi-agro/fdm-calculator"
 import type { FertilizerApplication, Harvest } from "@nmi-agro/fdm-core"
+import { classifyYieldClass } from "@nmi-agro/fdm-calculator/browser"
 
 /**
  * Dutch labels for the snedezwaarte (yield class) of a grassland cut, as returned by the NMI API.
@@ -32,19 +33,6 @@ export interface CutSeasonHarvest {
   date: Date
   /** Dry matter yield of the cut (kg DS/ha), when recorded. */
   dmYield: number | null
-}
-
-/**
- * Classifies the snedezwaarte of a completed cut from its dry matter yield (kg DS/ha),
- * following the standard Dutch yield classes for grassland.
- */
-export function classifyYieldClass(dmYield: number): NutrientAdviceCut["yieldclass"] {
-  if (dmYield <= 1000) return "VLG" // Zeer licht weiden
-  if (dmYield < 1500) return "LG" // Licht weiden
-  if (dmYield < 2000) return "G" // Normaal weiden
-  if (dmYield < 2500) return "LM" // Licht maaien
-  if (dmYield <= 3000) return "M" // Normaal maaien
-  return "HM" // Zwaar maaien
 }
 
 export interface CutSeasonRow {

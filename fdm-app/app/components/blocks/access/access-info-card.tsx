@@ -18,24 +18,34 @@ export const AccessInfoCard = () => {
           Bij het beheren van de toegang tot een bedrijf, zijn er verschillende rollen die
           toegewezen kunnen worden. Hieronder een overzicht van deze rollen en hun bevoegdheden:
         </p>
-        <ul className="text-muted-foreground mt-2 list-inside list-disc space-y-1 text-sm">
-          <li>
-            <b>Eigenaar:</b> Deze rol heeft volledige toegang tot het bedrijf. Eigenaren kunnen
-            gebruikers uitnodigen, hun rol aanpassen en gebruikers verwijderen. Ze kunnen alle
-            gegevens bekijken en bewerken.
-          </li>
-          <li>
-            <b>Adviseur:</b> Adviseurs hebben toegang tot alle gegevens en kunnen deze bewerken. Ze
-            kunnen echter geen gebruikers uitnodigen, rollen aanpassen of gebruikers verwijderen.
-          </li>
-          <li>
-            <b>Onderzoeker:</b> Onderzoekers hebben leesrechten tot alle gegevens. Ze kunnen geen
-            gegevens wijzigen en geen gebruikers beheren.
-          </li>
-        </ul>
-        <br />
-        <p className="text-muted-foreground text-sm">
-          <b>Let op:</b> Een bedrijf heeft minimaal één <i>Eigenaar</i> nodig.
+        {/* One role per entry: its name, then what it may do */}
+        <dl className="mt-4 space-y-3 text-sm">
+          <div className="space-y-0.5">
+            <dt className="text-foreground font-medium">Eigenaar</dt>
+            <dd className="text-muted-foreground text-pretty">
+              Deze rol heeft volledige toegang tot het bedrijf. Eigenaren kunnen gebruikers
+              uitnodigen, hun rol aanpassen en gebruikers verwijderen. Ze kunnen alle gegevens
+              bekijken en bewerken.
+            </dd>
+          </div>
+          <div className="space-y-0.5">
+            <dt className="text-foreground font-medium">Adviseur</dt>
+            <dd className="text-muted-foreground text-pretty">
+              Adviseurs hebben toegang tot alle gegevens en kunnen deze bewerken. Ze kunnen echter
+              geen gebruikers uitnodigen, rollen aanpassen of gebruikers verwijderen.
+            </dd>
+          </div>
+          <div className="space-y-0.5">
+            <dt className="text-foreground font-medium">Onderzoeker</dt>
+            <dd className="text-muted-foreground text-pretty">
+              Onderzoekers hebben leesrechten tot alle gegevens. Ze kunnen geen gegevens wijzigen en
+              geen gebruikers beheren.
+            </dd>
+          </div>
+        </dl>
+        <p className="text-muted-foreground mt-4 text-sm">
+          <b className="text-foreground font-medium">Let op:</b> Een bedrijf heeft minimaal één{" "}
+          <i>Eigenaar</i> nodig.
         </p>
         {/* FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
         <br />

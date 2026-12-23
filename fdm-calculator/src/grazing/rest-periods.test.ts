@@ -150,7 +150,8 @@ describe("calculateGrazingMetrics rest periods with strips", () => {
     const result = calculateGrazingMetrics({
       year: 2026,
       today: new Date("2026-06-01T00:00:00.000Z"),
-      herds: [{ l_id_herd: "h1", count: 50 }],
+      herds: [{ l_id_herd: "h1" }],
+      assignments: [],
       fields: [{ b_id: "f1", b_area: 3, isGrassland: true }],
       grazings: [0, 1, 2, 3].map((i) => ({
         l_id_grazing: `g${i}`,
@@ -170,7 +171,8 @@ describe("calculateGrazingMetrics rest periods with strips", () => {
     const result = calculateGrazingMetrics({
       year: 2026,
       today: new Date("2026-06-01T00:00:00.000Z"),
-      herds: [{ l_id_herd: "h1", count: 100 }],
+      herds: [{ l_id_herd: "h1" }],
+      assignments: [],
       fields: [{ b_id: "f1", b_area: 6, isGrassland: true }],
       // A few hours a day on the whole field, recorded day by day, and back on 26 May
       grazings: [1, 2, 3, 4, 26].map((d) => ({

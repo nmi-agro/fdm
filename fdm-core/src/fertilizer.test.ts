@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest"
 import type { FdmServerType } from "./fdm-server.types"
 import { grantRole } from "./authorization"
@@ -14,6 +15,7 @@ import { createFdmServer } from "./fdm-server"
 import {
   addFertilizer,
   addFertilizerApplication,
+  addFertilizerApplicationInKgHa,
   addFertilizerToCatalogue,
   getFertilizer,
   getFertilizerApplication,
@@ -23,12 +25,16 @@ import {
   getFertilizers,
   getFertilizersFromCatalogue,
   getFertilizersFromCatalogues,
+  getFertilizersFromPublicCatalogues,
   removeFertilizer,
   removeFertilizerApplication,
   updateFertilizerApplication,
   updateFertilizerFromCatalogue,
 } from "./fertilizer"
-import { AppAmountOutOfRangeError } from "./fertilizer-application-unit-conversion"
+import {
+  AppAmountOutOfRangeError,
+  P_APP_AMOUNT_MAX,
+} from "./fertilizer-application-unit-conversion"
 import { addField } from "./field"
 import { createId } from "./id"
 import { mockFdmThatThrowsOnSelectFrom } from "./test-util"
@@ -451,6 +457,44 @@ describe("Fertilizer Data Model", () => {
         expect(err).toBeInstanceOf(Error)
         expect((err as Error).message).toBe("Exception for getFertilizersFromCatalogues")
       }
+    })
+
+    it("should get fertilizers from public catalogues without enabling them", async () => {
+      // A synthetic entry of a public catalogue, which no farm has enabled.
+      const p_id_catalogue = createId()
+      await fdm.insert(schema.fertilizersCatalogue).values({
+        p_id_catalogue,
+        p_source: "srm",
+        p_name_nl: "Synthetic public fertilizer",
+        p_type_rvo: "115",
+      })
+
+      try {
+        const publicFertilizers = await getFertilizersFromPublicCatalogues(fdm, ["srm"])
+        expect(publicFertilizers.map((f) => f.p_id_catalogue)).toContain(p_id_catalogue)
+        expect(publicFertilizers.every((f) => f.p_source === "srm")).toBe(true)
+        expect(publicFertilizers.find((f) => f.p_id_catalogue === p_id_catalogue)).toHaveProperty(
+          "p_type",
+        )
+      } finally {
+        await fdm
+          .delete(schema.fertilizersCatalogue)
+          .where(eq(schema.fertilizersCatalogue.p_id_catalogue, p_id_catalogue))
+      }
+    })
+
+    it("should not get fertilizers from the catalogue of a farm as a public catalogue", async () => {
+      expect(await getFertilizersFromPublicCatalogues(fdm, [b_id_farm as "baat"])).toEqual([])
+      expect(await getFertilizersFromPublicCatalogues(fdm, [])).toEqual([])
+    })
+
+    it("(getFertilizersFromPublicCatalogues) should wrap errors with the correct message", async () => {
+      await expect(
+        getFertilizersFromPublicCatalogues(
+          mockFdmThatThrowsOnSelectFrom(fdm, schema.fertilizersCatalogue),
+          ["baat"],
+        ),
+      ).rejects.toThrow("Exception for getFertilizersFromPublicCatalogues")
     })
 
     it("should remove a fertilizer", async () => {
@@ -1183,6 +1227,58 @@ describe("Fertilizer Data Model", () => {
       expect(fertilizerApplication?.p_app_amount).toBe(144)
       expect(fertilizerApplication?.p_app_method).toBe("broadcasting")
       expect(fertilizerApplication?.p_app_date).toEqual(p_app_date)
+    })
+
+    it("should add a new fertilizer application with the amount in kg/ha", async () => {
+      const p_app_date = new Date("2024-03-15")
+
+      const new_p_app_id = await addFertilizerApplicationInKgHa(
+        fdm,
+        principal_id,
+        b_id,
+        p_id_liquid,
+        120,
+        "broadcasting",
+        p_app_date,
+      )
+
+      const fertilizerApplication = await getFertilizerApplication(fdm, principal_id, new_p_app_id)
+      expect(fertilizerApplication?.p_id).toBe(p_id_liquid)
+      // Stored as given, not converted from the display unit of the fertilizer
+      expect(fertilizerApplication?.p_app_amount).toBe(120)
+      expect(fertilizerApplication?.p_app_method).toBe("broadcasting")
+      expect(fertilizerApplication?.p_app_date).toEqual(p_app_date)
+    })
+
+    it.each([0, -1, P_APP_AMOUNT_MAX + 1])(
+      "should reject a new fertilizer application in kg/ha with an amount of %d",
+      async (amount) => {
+        const error = await addFertilizerApplicationInKgHa(
+          fdm,
+          principal_id,
+          b_id,
+          p_id,
+          amount,
+          "broadcasting",
+          new Date("2024-03-15"),
+        ).catch((err: unknown) => err)
+        expect((error as Error).message).toBe("Exception for addFertilizerApplicationInKgHa")
+        expect((error as Error).cause).toBeInstanceOf(AppAmountOutOfRangeError)
+      },
+    )
+
+    it("should reject a new fertilizer application in kg/ha without access to the field", async () => {
+      await expect(
+        addFertilizerApplicationInKgHa(
+          fdm,
+          createId(),
+          b_id,
+          p_id,
+          100,
+          "broadcasting",
+          new Date("2024-03-15"),
+        ),
+      ).rejects.toThrowError("Principal does not have permission to perform this action")
     })
 
     it("should reject a new fertilizer application in volume per ha with an amount of 0", async () => {

@@ -1,7 +1,7 @@
 import { isAIMessage } from "@langchain/core/messages"
-import { LangChainCallbackHandler } from "@posthog/ai/langchain"
 import { randomUUID } from "node:crypto"
 import type { AgentGraph } from "../agents/gerrit/agent"
+import { buildPostHogCallbacks, type PostHogTracking } from "./posthog"
 
 export interface OneShotAgentResult {
   result: string
@@ -32,49 +32,33 @@ export class AgentRecursionLimitError extends Error {
 
 /**
  * Extracts the text string from an AI message content value.
- * @langchain/google-genai can return content as an array of content parts
- * (e.g. [{type:"thinking",...},{type:"text",text:"..."}]) instead of a plain string.
- * This helper finds the last text part and returns its value.
+ * @langchain/google can return content as an array of content parts instead of a
+ * plain string, with the model's thoughts as text parts marked `thought: true`
+ * (e.g. [{type:"text",text:"...",thought:true},{type:"text",text:"..."}]).
+ * This helper finds the last text part that is not a thought and returns its value, or an empty
+ * string when there is none.
  */
 function extractTextContent(content: unknown): string {
   if (typeof content === "string") return content
   if (Array.isArray(content)) {
     for (let i = content.length - 1; i >= 0; i--) {
       const part = content[i] as Record<string, unknown>
-      if (part?.type === "text" && typeof part.text === "string") return part.text
+      if (part?.type === "text" && typeof part.text === "string" && part.thought !== true)
+        return part.text
       if (typeof part === "string") return part
     }
+    return ""
   }
   return JSON.stringify(content)
-}
-
-function buildCallbacks(
-  posthog?: { client: any; distinctId: string },
-  context?: Record<string, any>,
-): LangChainCallbackHandler[] | undefined {
-  if (!posthog?.client) return undefined
-  try {
-    return [
-      new LangChainCallbackHandler({
-        client: posthog.client,
-        distinctId: posthog.distinctId,
-        properties: {
-          b_id_farm: context?.b_id_farm,
-        },
-      }),
-    ]
-  } catch (err) {
-    console.warn("Failed to build PostHog LangChain callback handler:", err)
-    return undefined
-  }
 }
 
 /**
  * Common runner for one-shot agent execution in fdm-agents.
  * @param agent The compiled LangGraph agent to run.
  * @param input The user input string.
- * @param context Extra context to provide via config.configurable (e.g. principalId, nmiApiKey).
- * @param posthog Optional PostHog client and distinctId for tracking.
+ * @param context Extra context to provide via config.configurable (e.g. principalId, calendar).
+ * @param posthog Optional PostHog tracking: client, distinctId, and optionally a session ID and
+ *   extra event properties.
  * @param timeoutMs Maximum milliseconds to wait for the agent to complete (default: 20 minutes). Throws AgentTimeoutError on expiry.
  * @param recursionLimit Maximum number of graph steps before LangGraph aborts (default: 100). Each LLM↔tool round-trip is ~2 steps.
  * @returns The final response and token usage from the agent.
@@ -83,13 +67,13 @@ export async function runOneShotAgent(
   agent: AgentGraph,
   input: string,
   context: Record<string, any> = {},
-  posthog?: { client: any; distinctId: string },
+  posthog?: PostHogTracking,
   timeoutMs = 20 * 60 * 1000,
   recursionLimit = 100,
 ): Promise<OneShotAgentResult> {
   const abortController = new AbortController()
-  const callbacks = buildCallbacks(posthog, context)
   const runId = randomUUID()
+  const callbacks = buildPostHogCallbacks(posthog, runId, context)
   // Unique thread ID per invocation so all LLM and tool runs for this request
   // are grouped under a single thread in LangSmith.
   const threadId = randomUUID()

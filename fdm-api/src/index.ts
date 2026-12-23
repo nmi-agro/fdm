@@ -23,6 +23,9 @@ import {
   acceptInvitation,
   addCultivation,
   addDerogation,
+  addDrainage,
+  addDrainageFlushing,
+  addDrainageLevel,
   addFarm,
   addFarmToGroup,
   addFertilizer,
@@ -35,6 +38,7 @@ import {
   addSoilAnalysis,
   addSoilImage,
   addSoilImageAnnotation,
+  addSubpolderStatus,
   createFarmGroup,
   declineInvitation,
   enableAnimalCategoryCatalogue,
@@ -51,6 +55,11 @@ import {
   getCurrentSoilData,
   getCurrentSoilDataForFarm,
   getCurrentSoilDataPerZone,
+  getDrainage,
+  getDrainageFlushing,
+  getDrainageLevel,
+  getDrainages,
+  getDrainagesForFarm,
   getEnabledCultivationCatalogues,
   getEnabledFertilizerCatalogues,
   getEnabledMeasureCatalogues,
@@ -62,8 +71,6 @@ import {
   getFertilizerApplication,
   getFertilizerApplications,
   getFertilizerApplicationsForFarm,
-  getFertilizerPlan,
-  getFertilizerPlans,
   getFertilizers,
   getFertilizersFromCatalogue,
   getFertilizersFromCatalogues,
@@ -83,13 +90,20 @@ import {
   getSoilAnalysis,
   getSoilImage,
   getSoilImageAnnotation,
+  getReport,
+  getReports,
   getSoilImages,
+  getSubpolderStatus,
+  getSubpolderStatuses,
   listDerogations,
   listFarmGroups,
   listOrganicCertifications,
   listPendingInvitationsForUser,
   removeCultivation,
   removeDerogation,
+  removeDrainage,
+  removeDrainageFlushing,
+  removeDrainageLevel,
   removeFarm,
   removeFarmFromGroup,
   removeFarmGroup,
@@ -104,9 +118,14 @@ import {
   removeSoilAnalysis,
   removeSoilImage,
   removeSoilImageAnnotation,
+  removeSubpolderStatus,
   renameFarmGroup,
+  replaceDrainage,
   setGrazingIntention,
   updateCultivation,
+  updateDrainage,
+  updateDrainageFlushing,
+  updateDrainageLevel,
   updateFarm,
   updateFarmGroupMembership,
   updateFertilizerApplication,
@@ -116,12 +135,13 @@ import {
   updateMeasure,
   updateSoilAnalysis,
   updateSoilImageAnnotation,
+  updateSubpolderStatus,
 } from "@nmi-agro/fdm-core"
 import {
-  createFertilizerPlanStatusChecker,
-  establishFertilizerPlan,
+  createReportStatusChecker,
+  establishReport,
   type ReportBranding,
-  removeFertilizerPlanWithFile,
+  removeReportWithFile,
 } from "@nmi-agro/fdm-reports"
 import { applyRvoImport, reviewShapefileImport } from "@nmi-agro/fdm-rvo"
 import { createGcsStorage, type FileStorage, isGcsConfigured } from "@nmi-agro/fdm-storage"
@@ -148,7 +168,7 @@ export interface FdmApiConfig {
    */
   allowedOrigins?: string[]
   /**
-   * Storage for uploaded and generated files (soil images, lab reports, fertilizer plans).
+   * Storage for uploaded and generated files (soil images, lab reports, report PDFs).
    * Defaults to Google Cloud Storage when `GCS_BUCKET_NAME` is set. When no storage is
    * available, file endpoints respond with `503 Service Unavailable`.
    */
@@ -228,6 +248,27 @@ export interface FdmApiServices {
   addMeasure: typeof addMeasure
   updateMeasure: typeof updateMeasure
   removeMeasure: typeof removeMeasure
+  // Drainage and onderbemaling
+  getDrainages: typeof getDrainages
+  getDrainagesForFarm: typeof getDrainagesForFarm
+  getDrainage: typeof getDrainage
+  addDrainage: typeof addDrainage
+  updateDrainage: typeof updateDrainage
+  replaceDrainage: typeof replaceDrainage
+  removeDrainage: typeof removeDrainage
+  getDrainageLevel: typeof getDrainageLevel
+  addDrainageLevel: typeof addDrainageLevel
+  updateDrainageLevel: typeof updateDrainageLevel
+  removeDrainageLevel: typeof removeDrainageLevel
+  getDrainageFlushing: typeof getDrainageFlushing
+  addDrainageFlushing: typeof addDrainageFlushing
+  updateDrainageFlushing: typeof updateDrainageFlushing
+  removeDrainageFlushing: typeof removeDrainageFlushing
+  getSubpolderStatuses: typeof getSubpolderStatuses
+  getSubpolderStatus: typeof getSubpolderStatus
+  addSubpolderStatus: typeof addSubpolderStatus
+  updateSubpolderStatus: typeof updateSubpolderStatus
+  removeSubpolderStatus: typeof removeSubpolderStatus
   // indicators and measure options
   getFieldIndicators: typeof getFieldIndicators
   getFarmIndicators: typeof getFarmIndicators
@@ -301,13 +342,13 @@ export interface FdmApiServices {
   applyRvoImport: typeof applyRvoImport
   // Soil estimates
   addSoilParameterEstimatesToField: typeof addSoilParameterEstimatesToField
-  // Fertilizer plans
-  establishFertilizerPlan: typeof establishFertilizerPlan
-  removeFertilizerPlanWithFile: typeof removeFertilizerPlanWithFile
-  createFertilizerPlanStatusChecker: typeof createFertilizerPlanStatusChecker
-  // Fertilizer plans (core)
-  getFertilizerPlans: typeof getFertilizerPlans
-  getFertilizerPlan: typeof getFertilizerPlan
+  // Reports
+  establishReport: typeof establishReport
+  removeReportWithFile: typeof removeReportWithFile
+  createReportStatusChecker: typeof createReportStatusChecker
+  // Reports (core)
+  getReports: typeof getReports
+  getReport: typeof getReport
   // Farm group aggregations
   getNitrogenBalanceForFarms: typeof getNitrogenBalanceForFarms
   getOrganicMatterBalanceForFarms: typeof getOrganicMatterBalanceForFarms
@@ -382,6 +423,26 @@ export const defaultServices: Omit<FdmApiServices, "getReportBranding"> = {
   addMeasure,
   updateMeasure,
   removeMeasure,
+  getDrainages,
+  getDrainagesForFarm,
+  getDrainage,
+  addDrainage,
+  updateDrainage,
+  replaceDrainage,
+  removeDrainage,
+  getDrainageLevel,
+  addDrainageLevel,
+  updateDrainageLevel,
+  removeDrainageLevel,
+  getDrainageFlushing,
+  addDrainageFlushing,
+  updateDrainageFlushing,
+  removeDrainageFlushing,
+  getSubpolderStatuses,
+  getSubpolderStatus,
+  addSubpolderStatus,
+  updateSubpolderStatus,
+  removeSubpolderStatus,
   getFieldIndicators,
   getFarmIndicators,
   getFieldMeasureOptions,
@@ -436,11 +497,11 @@ export const defaultServices: Omit<FdmApiServices, "getReportBranding"> = {
   reviewShapefileImport,
   applyRvoImport,
   addSoilParameterEstimatesToField,
-  establishFertilizerPlan,
-  removeFertilizerPlanWithFile,
-  createFertilizerPlanStatusChecker,
-  getFertilizerPlans,
-  getFertilizerPlan,
+  establishReport,
+  removeReportWithFile,
+  createReportStatusChecker,
+  getReports,
+  getReport,
   getNitrogenBalanceForFarms,
   getOrganicMatterBalanceForFarms,
   getFarmMeasureSummary,
@@ -498,5 +559,6 @@ export {
   type ErrorLogOptions,
 } from "./error"
 export { consumeRateLimit, RATE_LIMITS, type RateBucket, type RateLimitResult } from "./rate-limit"
+export { requestTelemetry } from "./telemetry"
 export type { FileStorage } from "@nmi-agro/fdm-storage"
 export type { ReportBranding } from "@nmi-agro/fdm-reports"

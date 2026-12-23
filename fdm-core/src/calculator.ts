@@ -1,3 +1,13 @@
+import {
+  type Counter,
+  context,
+  type Histogram,
+  type MeterProvider,
+  metrics,
+  type Span,
+  SpanStatusCode,
+  trace,
+} from "@opentelemetry/api"
 import { eq, inArray } from "drizzle-orm"
 import { createHash } from "node:crypto"
 import stableStringify from "safe-stable-stringify"
@@ -8,6 +18,98 @@ import {
   calculationErrors as calculationErrorsTable,
 } from "./db/schema-calculator"
 import { createId } from "./id"
+
+/**
+ * Tracer for the spans of cached calculations. It only records once the application has set up
+ * an OpenTelemetry SDK; otherwise the spans are no-ops. The same holds for the metrics below.
+ */
+const tracer = trace.getTracer("@nmi-agro/fdm-core")
+
+/**
+ * Names of the span attributes of a cached calculation. Only these attributes are set: never the
+ * input or the result, which hold farm data.
+ */
+const SPAN_ATTR = {
+  FUNCTION: "fdm.calculation.function",
+  VERSION: "fdm.calculation.version",
+  CACHE: "fdm.calculation.cache",
+  BATCH_SIZE: "fdm.calculation.batch_size",
+  CACHE_HITS: "fdm.calculation.cache_hits",
+  CACHE_MISSES: "fdm.calculation.cache_misses",
+  RESULT_USABLE: "fdm.calculation.result_usable",
+} as const
+
+/** The type of an error, as recorded in `error.type`; never its message. */
+function errorType(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error
+}
+
+/** Marks a calculation span as failed, with the type of the error but not its message. */
+function markSpanFailed(span: Span, error: unknown): void {
+  span.setAttribute("error.type", errorType(error))
+  span.setStatus({ code: SpanStatusCode.ERROR })
+}
+
+/** Bucket boundaries of `fdm.calculation.duration` in seconds: calculations can take a minute. */
+const CALCULATION_DURATION_BUCKETS = [
+  0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60,
+]
+
+let meterProvider: MeterProvider | undefined
+let calculationInstruments: { duration: Histogram; inputs: Counter } | undefined
+
+/**
+ * The instruments of the calculation metrics. `@opentelemetry/api` has no stand-in meter that
+ * switches to the real one later, so they are created again when the application has set up (or
+ * replaced) its meter provider. Until then they record nothing.
+ */
+function getCalculationInstruments(): { duration: Histogram; inputs: Counter } {
+  const current = metrics.getMeterProvider()
+  if (!calculationInstruments || current !== meterProvider) {
+    meterProvider = current
+    const meter = current.getMeter("@nmi-agro/fdm-core")
+    calculationInstruments = {
+      duration: meter.createHistogram("fdm.calculation.duration", {
+        description:
+          "Duration of a cached calculation, or of a batch of them, from the cache read until the last result",
+        unit: "s",
+        advice: { explicitBucketBoundaries: CALCULATION_DURATION_BUCKETS },
+      }),
+      inputs: meter.createCounter("fdm.calculation.inputs", {
+        description: "Number of distinct calculation inputs, by whether the cache had their result",
+        unit: "{input}",
+      }),
+    }
+  }
+  return calculationInstruments
+}
+
+/**
+ * Records the metrics of a finished calculation call: its duration and the number of inputs that
+ * were read from the cache (`hit`) or calculated (`miss`).
+ */
+function recordCalculationMetrics(
+  calculationFunctionName: string,
+  startedAt: number,
+  outcome: { hits: number; misses: number; errorType?: string },
+): void {
+  const { hits, misses, errorType } = outcome
+  // An empty batch calculates nothing
+  if (hits + misses === 0 && !errorType) return
+  const { duration, inputs } = getCalculationInstruments()
+  const cache =
+    hits + misses === 0 ? undefined : misses === 0 ? "hit" : hits === 0 ? "miss" : "partial"
+  duration.record((performance.now() - startedAt) / 1000, {
+    [SPAN_ATTR.FUNCTION]: calculationFunctionName,
+    ...(cache ? { [SPAN_ATTR.CACHE]: cache } : {}),
+    ...(errorType ? { "error.type": errorType } : {}),
+  })
+  if (hits > 0)
+    inputs.add(hits, { [SPAN_ATTR.FUNCTION]: calculationFunctionName, [SPAN_ATTR.CACHE]: "hit" })
+  if (misses > 0) {
+    inputs.add(misses, { [SPAN_ATTR.FUNCTION]: calculationFunctionName, [SPAN_ATTR.CACHE]: "miss" })
+  }
+}
 
 /** Maximum number of hashes looked up in a single cache query. */
 const CACHE_READ_CHUNK_SIZE = 500
@@ -316,6 +418,11 @@ async function setCalculationErrors(
  * If not, the original calculation function is executed, its result is cached (if cache read was successful),
  * and then returned. Errors during calculation are logged and re-thrown.
  *
+ * Once the application has set up OpenTelemetry, each call (or batch) gets a
+ * `calculation <name>` span, and records the metrics `fdm.calculation.duration` and
+ * `fdm.calculation.inputs` (the inputs read from the cache or calculated) per function. Neither
+ * holds the input or the result.
+ *
  * @template T_Input - The type of the input object for the calculation function.
  * @template T_Output - The expected type of the calculation result.
  * @param {(inputs: T_Input) => T_Output | Promise<T_Output>} calculationFunction - The original function to compute the result.
@@ -409,10 +516,27 @@ export function withCalculationCache<T_Input extends object, T_Output>(
     })
   }
 
+  const spanAttributes = {
+    [SPAN_ATTR.FUNCTION]: calculationFunctionName,
+    [SPAN_ATTR.VERSION]: calculatorVersion,
+  }
+
   const many: CachedCalculation<T_Input, T_Output>["many"] = (fdm, inputs, options = {}) => {
+    // One span for the batch, from the cache read until the last miss has been calculated. The
+    // calculations of the misses run in it, so their own spans (such as external calls) nest.
+    const span = tracer.startSpan(`calculation ${calculationFunctionName}`, {
+      attributes: { ...spanAttributes, [SPAN_ATTR.BATCH_SIZE]: inputs.length },
+    })
+    const startedAt = performance.now()
+    // The type of the first failure in the batch, for the metrics
+    let failure: string | undefined
+    const fail = (error: unknown) => {
+      markSpanFailed(span, error)
+      failure ??= errorType(error)
+    }
     // Hash the inputs, read the cache once and start the calculation of the misses. Resolves
     // with one promise per unique hash, before the misses have been calculated.
-    const pending = (async () => {
+    const pending = context.with(trace.setSpan(context.active(), span), async () => {
       const { concurrency } = options
       if (
         concurrency !== undefined &&
@@ -436,6 +560,9 @@ export function withCalculationCache<T_Input extends object, T_Output>(
         (entry): entry is Exclude<(typeof prepared)[number], { error: unknown }> =>
           !("error" in entry),
       )
+      // An input that cannot be prepared fails on its own; the batch span records that it failed
+      const invalid = prepared.find((entry) => "error" in entry)
+      if (invalid && "error" in invalid) fail(invalid.error)
 
       let cached = new Map<string, T_Output>()
       let cacheResults = true
@@ -509,18 +636,43 @@ export function withCalculationCache<T_Input extends object, T_Output>(
             resolve(result)
           } catch (e: unknown) {
             writer.addFailure({ inputForCache, error: e })
+            fail(e)
             reject(e)
           }
         })
       }
 
+      const hits = resultByHash.size - misses.length
+      span.setAttributes({
+        [SPAN_ATTR.CACHE_HITS]: hits,
+        [SPAN_ATTR.CACHE_MISSES]: misses.length,
+        [SPAN_ATTR.CACHE]: misses.length === 0 ? "hit" : hits === 0 ? "miss" : "partial",
+      })
+
       // Calculate the misses in the background; write what is left once all have finished
-      void runWithConcurrency(misses, options.concurrency).then(() => writer.flush())
+      void runWithConcurrency(misses, options.concurrency)
+        .then(() => writer.flush())
+        .finally(() => {
+          span.end()
+          recordCalculationMetrics(calculationFunctionName, startedAt, {
+            hits,
+            misses: misses.length,
+            errorType: failure,
+          })
+        })
 
       return { prepared, resultByHash }
-    })()
+    })
     // Without inputs, nobody awaits `pending`; its errors reach the callers through the map below
-    pending.catch(() => undefined)
+    pending.catch((error: unknown) => {
+      fail(error)
+      span.end()
+      recordCalculationMetrics(calculationFunctionName, startedAt, {
+        hits: 0,
+        misses: 0,
+        errorType: failure,
+      })
+    })
 
     return inputs.map((_, index) =>
       pending.then(({ prepared, resultByHash }) => {
@@ -533,7 +685,35 @@ export function withCalculationCache<T_Input extends object, T_Output>(
     )
   }
 
-  const single = async (fdm: FdmType, input: T_Input): Promise<T_Output> => {
+  const single = (fdm: FdmType, input: T_Input): Promise<T_Output> =>
+    tracer.startActiveSpan(
+      `calculation ${calculationFunctionName}`,
+      { attributes: { ...spanAttributes, [SPAN_ATTR.BATCH_SIZE]: 1 } },
+      async (span) => {
+        const startedAt = performance.now()
+        const outcome: { hits: number; misses: number; errorType?: string } = {
+          hits: 0,
+          misses: 0,
+        }
+        try {
+          return await calculateSingle(fdm, input, span, outcome)
+        } catch (e: unknown) {
+          markSpanFailed(span, e)
+          outcome.errorType = errorType(e)
+          throw e
+        } finally {
+          span.end()
+          recordCalculationMetrics(calculationFunctionName, startedAt, outcome)
+        }
+      },
+    )
+
+  const calculateSingle = async (
+    fdm: FdmType,
+    input: T_Input,
+    span: Span,
+    outcome: { hits: number; misses: number },
+  ): Promise<T_Output> => {
     const { inputForCache, calculationHash } = prepareCacheEntry(input)
 
     let cachedResult: T_Output | null = null
@@ -557,13 +737,18 @@ export function withCalculationCache<T_Input extends object, T_Output>(
 
     // If a cached result was successfully retrieved, return it immediately.
     if (isUsableResult(cachedResult)) {
+      span.setAttribute(SPAN_ATTR.CACHE, "hit")
+      outcome.hits = 1
       return cachedResult
     }
+    span.setAttribute(SPAN_ATTR.CACHE, "miss")
+    outcome.misses = 1
 
     // If no cached result was found (either genuinely a miss or cache read failed),
     // perform the actual calculation.
     try {
       const result = await calculationFunction(input)
+      span.setAttribute(SPAN_ATTR.RESULT_USABLE, isUsableResult(result))
 
       // If the initial cache read was successful (meaning the cache is healthy),
       // then store the new calculation result in the cache. Empty results are never read as a

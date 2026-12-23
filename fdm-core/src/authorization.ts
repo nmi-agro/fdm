@@ -9,6 +9,7 @@ import type {
   Resource,
   ResourceBead,
   ResourceChain,
+  ReportRole,
   ResourceId,
   Role,
 } from "./authorization.types"
@@ -18,6 +19,7 @@ import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
 import { createId } from "./id"
+import { assertFarmRoleAccepted } from "./organization"
 
 export const resources: Resource[] = [
   "user",
@@ -26,7 +28,7 @@ export const resources: Resource[] = [
   "field",
   "cultivation",
   "fertilizer_application",
-  "fertilizer_plan",
+  "report",
   "soil_analysis",
   "soil_image",
   "harvesting",
@@ -163,18 +165,23 @@ export const permissions: Permission[] = [
     action: ["read"],
   },
   {
-    resource: "fertilizer_plan",
+    resource: "report",
     role: "owner",
     action: ["read", "write", "list", "share"],
   },
   {
-    resource: "fertilizer_plan",
+    resource: "report",
     role: "advisor",
     action: ["read", "write", "list"],
   },
   {
-    resource: "fertilizer_plan",
+    resource: "report",
     role: "researcher",
+    action: ["read"],
+  },
+  {
+    resource: "report",
+    role: "recipient",
     action: ["read"],
   },
   {
@@ -285,68 +292,91 @@ export const permissions: Permission[] = [
 ]
 
 /**
- * Checks whether the principal is authorized to perform an action on a resource.
+ * Checks whether the principal is authorized to perform an action on a resource, or on each of
+ * several resources of one type.
  *
  * This function retrieves the valid roles for the specified action and resource, constructs the resource hierarchy,
  * and iterates through the chain to verify if any level grants the required permission for the principal(s). It records
  * the permission check details in the audit log and throws an error if the permission is denied. `strict` may be
  * specified as false in order to disable the exception.
  *
+ * With several resources, every resource needs the permission. They are checked together: one role
+ * query per level of the resource chains and one audit insert with an entry per resource. Several
+ * farms thus cost no more queries than one; other resources still need a query each to find their
+ * chain.
+ *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param resource - The type of resource being accessed.
  * @param action - The action the principal intends to perform.
- * @param resource_id - The unique identifier of the specific resource.
+ * @param resource_id - The unique identifier of the specific resource, or a list of them.
+ *   Duplicates are checked once; an empty list checks nothing.
  * @param principal_id - The principal identifier(s); supports a single ID or an array.
  * @param origin - The source origin used for audit logging the permission check.
  * @param strict - When set to false, the function will not perform an audit log, or throw an exception if the user has no permission.
- * @returns Resolves to true if the principal is permitted to perform the action.
+ * @returns Resolves to true if the principal is permitted to perform the action on every resource.
  *
- * @throws {Error} When the principal does not have the required permission.
+ * @throws {Error} When the principal does not have the required permission for a resource.
  */
 export async function checkPermission(
   fdm: FdmType,
   resource: Resource,
   action: Action,
-  resource_id: string,
+  resource_id: ResourceId | ResourceId[],
   principal_id: PrincipalId,
   origin: string,
   strict = true,
-) {
+): Promise<boolean> {
   const start = performance.now()
   const { channel, credential_id } = getAuditContext()
   try {
-    const permission = await getPermission(fdm, resource, action, resource_id, principal_id)
-
-    const granting_resource = permission?.granting_resource ?? ""
-    const granting_resource_id = permission?.granting_resource_id ?? ""
+    const resource_ids = [...new Set(Array.isArray(resource_id) ? resource_id : [resource_id])]
+    if (resource_ids.length === 0) {
+      return true
+    }
+    const permissions = await getPermission(fdm, resource, action, resource_ids, principal_id)
+    const allowed = resource_ids.every((id) => permissions.has(id))
 
     // Store check in audit
     if (strict) {
-      await fdm.insert(authZSchema.audit).values({
-        audit_id: createId(),
-        audit_origin: origin,
-        audit_channel: channel,
-        credential_id: credential_id ?? null,
-        principal_id:
-          permission?.matched_principal_id ||
-          (Array.isArray(principal_id)
-            ? principal_id.join(",") || "unknown"
-            : principal_id || "unknown"),
-        target_resource: resource,
-        target_resource_id: resource_id,
-        granting_resource: granting_resource,
-        granting_resource_id: granting_resource_id,
-        action: action,
-        allowed: !!permission,
-        duration: Math.round(performance.now() - start),
+      const fallbackPrincipalId = Array.isArray(principal_id)
+        ? principal_id.join(",") || "unknown"
+        : principal_id || "unknown"
+      const duration = Math.round(performance.now() - start)
+      const audits = resource_ids.map((id) => {
+        const permission = permissions.get(id)
+        return {
+          audit_id: createId(),
+          audit_origin: origin,
+          audit_channel: channel,
+          credential_id: credential_id ?? null,
+          principal_id: permission?.matched_principal_id || fallbackPrincipalId,
+          target_resource: resource,
+          target_resource_id: id,
+          granting_resource: permission?.granting_resource ?? "",
+          granting_resource_id: permission?.granting_resource_id ?? "",
+          action: action,
+          allowed: !!permission,
+          duration: duration,
+        }
       })
+      // Each row binds 12 values, so chunks stay far below PostgreSQL's limit of 65,535 parameters.
+      // Several chunks are written in one transaction, so a check is audited completely or not at all.
+      if (audits.length <= AUDIT_INSERT_CHUNK) {
+        await fdm.insert(authZSchema.audit).values(audits)
+      } else {
+        await fdm.transaction(async (tx) => {
+          for (let i = 0; i < audits.length; i += AUDIT_INSERT_CHUNK) {
+            await tx.insert(authZSchema.audit).values(audits.slice(i, i + AUDIT_INSERT_CHUNK))
+          }
+        })
+      }
 
-      if (!permission) {
+      if (!allowed) {
         throw new Error("Permission denied")
       }
     }
 
-    return !!permission
+    return allowed
   } catch (err) {
     let message = "Exception for checkPermission"
     if (err instanceof Error && err.message === "Permission denied") {
@@ -408,81 +438,108 @@ export async function writeAuditEntry(
   return audit_id
 }
 
+/** The number of audit rows `checkPermission` writes per insert. */
+const AUDIT_INSERT_CHUNK = 1000
+
+/** The resource that grants a permission, and the principal whose role grants it. */
+interface GrantedPermission {
+  granting_resource: string
+  granting_resource_id: string
+  matched_principal_id: string
+}
+
 /**
- * Gets the granting resource type and ID if the principal has permission to perform the action in the given resource.
+ * Gets, for each resource, the granting resource type and ID if the principal has permission to
+ * perform the action on it.
+ *
+ * Each resource's chain is walked from the resource up to its farm. Per level of the chains, one
+ * role query covers all resources that are not granted yet, so several farms are checked with a
+ * single query.
  *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param resource - The type of resource being accessed.
  * @param action - The action the principal intends to perform.
- * @param resource_id - The unique identifier of the specific resource.
+ * @param resource_ids - The unique identifiers of the specific resources, without duplicates.
  * @param principal_id - The principal identifier(s); supports a single ID or an array.
- * @returns `granting_resource` is the resource type, `granting_resource_id` is the id of the specific granting resource.
- * `null` is returned if the principal does not have the permission.
+ * @returns A Map keyed by resource ID with the granting resource of each permitted resource:
+ * `granting_resource` is the resource type, `granting_resource_id` is the id of the specific
+ * granting resource. A resource the principal has no permission for is not in the Map.
  */
 async function getPermission(
   fdm: FdmType,
   resource: Resource,
   action: Action,
-  resource_id: string,
+  resource_ids: string[],
   principal_id: PrincipalId,
-): Promise<{
-  granting_resource: string
-  granting_resource_id: string
-  matched_principal_id: string
-} | null> {
-  let isAllowed = false
-  let granting_resource = ""
-  let granting_resource_id = ""
-  let matched_principal_id = ""
+): Promise<Map<string, GrantedPermission>> {
   const roles = getRolesForAction(action, resource)
-  const chain = await getResourceChain(fdm, resource, resource_id)
+  const chains = await Promise.all(
+    resource_ids.map((resource_id) => getResourceChain(fdm, resource, resource_id)),
+  )
 
   // Convert principal_id to array
   const principal_ids = Array.isArray(principal_id) ? principal_id : [principal_id]
 
+  const permissions = new Map<string, GrantedPermission>()
   await fdm.transaction(async (tx) => {
-    for (const bead of chain) {
-      const check = await tx
-        .select({
-          resource_id: authZSchema.role.resource_id,
-          role_principal_id: authZSchema.role.principal_id,
-          member_user_id: authNSchema.member.userId,
-        })
-        .from(authZSchema.role)
-        .leftJoin(
-          authNSchema.member,
-          eq(authZSchema.role.principal_id, authNSchema.member.organizationId),
-        )
-        .where(
-          and(
-            eq(authZSchema.role.resource, bead.resource),
-            eq(authZSchema.role.resource_id, bead.resource_id),
-            or(
-              inArray(authZSchema.role.principal_id, principal_ids),
-              and(
-                isNotNull(authNSchema.member.userId),
-                inArray(authNSchema.member.userId, principal_ids),
-              ),
-            ),
-            inArray(authZSchema.role.role, roles),
-            isNull(authZSchema.role.deleted),
-          ),
-        )
-        .limit(1)
+    for (let level = 0; ; level++) {
+      // The bead at this level of each resource that is not granted yet, grouped by the bead's
+      // resource and ID (resources can share a bead, such as the farm of two fields)
+      const pending = new Map<string, Map<string, string[]>>()
+      resource_ids.forEach((resource_id, i) => {
+        const bead = chains[i][level]
+        if (!bead || permissions.has(resource_id)) return
+        const byId = pending.get(bead.resource) ?? new Map<string, string[]>()
+        byId.set(bead.resource_id, [...(byId.get(bead.resource_id) ?? []), resource_id])
+        pending.set(bead.resource, byId)
+      })
+      if (pending.size === 0) break
 
-      if (check.length > 0) {
-        isAllowed = true
-        granting_resource = bead.resource
-        granting_resource_id = bead.resource_id
-        // Prefer the user ID when access was granted via org membership;
-        // otherwise use the role's principal_id (a direct match).
-        matched_principal_id = check[0].member_user_id ?? check[0].role_principal_id
-        break
+      for (const [bead_resource, byId] of pending) {
+        const rows = await tx
+          .select({
+            resource_id: authZSchema.role.resource_id,
+            role_principal_id: authZSchema.role.principal_id,
+            member_user_id: authNSchema.member.userId,
+          })
+          .from(authZSchema.role)
+          .leftJoin(
+            authNSchema.member,
+            eq(authZSchema.role.principal_id, authNSchema.member.organizationId),
+          )
+          .where(
+            and(
+              eq(authZSchema.role.resource, bead_resource),
+              inArray(authZSchema.role.resource_id, [...byId.keys()]),
+              or(
+                inArray(authZSchema.role.principal_id, principal_ids),
+                and(
+                  isNotNull(authNSchema.member.userId),
+                  inArray(authNSchema.member.userId, principal_ids),
+                ),
+              ),
+              inArray(authZSchema.role.role, roles),
+              isNull(authZSchema.role.deleted),
+            ),
+          )
+
+        for (const row of rows) {
+          for (const resource_id of byId.get(row.resource_id) ?? []) {
+            if (permissions.has(resource_id)) continue
+            permissions.set(resource_id, {
+              granting_resource: bead_resource,
+              granting_resource_id: row.resource_id,
+              // Prefer the user ID when access was granted via org membership;
+              // otherwise use the role's principal_id (a direct match).
+              matched_principal_id: row.member_user_id ?? row.role_principal_id,
+            })
+          }
+        }
       }
     }
   })
 
-  return isAllowed ? { granting_resource, granting_resource_id, matched_principal_id } : null
+  return permissions
 }
 
 /**
@@ -662,7 +719,7 @@ export async function getRolesOfPrincipalForResources(
  *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
  * @param resource - The target resource type for which the role is being assigned.
- * @param role - The role to be granted.
+ * @param role - The role to be granted. `recipient` is only granted on a report, see {@link ReportRole}.
  * @param resource_id - The identifier of the resource.
  * @param target_id - The identifier of the principal receiving the role.
  *
@@ -671,7 +728,7 @@ export async function getRolesOfPrincipalForResources(
 export async function grantRole(
   fdm: FdmType,
   resource: Resource,
-  role: Role,
+  role: Role | ReportRole,
   resource_id: ResourceId,
   target_id: string,
 ): Promise<void> {
@@ -681,8 +738,16 @@ export async function grantRole(
       if (!resources.includes(resource)) {
         throw new Error("Invalid resource")
       }
-      if (!roles.includes(role)) {
+      if (role === "recipient") {
+        // A recipient may read one report; on any other resource it would read farm data
+        if (resource !== "report") {
+          throw new Error("The recipient role can only be granted on a report")
+        }
+      } else if (!roles.includes(role)) {
         throw new Error("Invalid role")
+      }
+      if (resource === "farm" && role !== "recipient") {
+        await assertFarmRoleAccepted(tx, target_id, role)
       }
 
       // Check if principal has already a role on this resource
@@ -810,6 +875,9 @@ export async function updateRole(
       }
       if (!roles.includes(role)) {
         throw new Error("Invalid role")
+      }
+      if (resource === "farm") {
+        await assertFarmRoleAccepted(tx, target_id, role)
       }
 
       // Revoke the current role
@@ -1007,7 +1075,7 @@ export async function listPrincipalsForResource(
  * @param resource - The resource associated with the action.
  * @returns An array of roles permitted to perform the specified action on the resource.
  */
-function getRolesForAction(action: Action, resource: Resource): Role[] {
+function getRolesForAction(action: Action, resource: Resource): (Role | ReportRole)[] {
   const roles = permissions.filter((permission) => {
     return permission.resource === resource && permission.action.includes(action)
   })
@@ -1066,7 +1134,7 @@ async function getResourceChain(
       "cultivation",
       "harvesting",
       "fertilizer_application",
-      "fertilizer_plan",
+      "report",
       "soil_analysis",
       "soil_image",
       "barn",
@@ -1161,14 +1229,14 @@ async function getResourceChain(
         return []
       }
       chain.push(...buildBeadsFromRow(result[0]))
-    } else if (resource === "fertilizer_plan") {
+    } else if (resource === "report") {
       const result = await fdm
         .select({
-          farm: schema.fertilizerPlanEstablishing.b_id_farm,
-          fertilizer_plan: schema.fertilizerPlanEstablishing.p_id_plan,
+          farm: schema.reportEstablishing.b_id_farm,
+          report: schema.reportEstablishing.b_id_report,
         })
-        .from(schema.fertilizerPlanEstablishing)
-        .where(eq(schema.fertilizerPlanEstablishing.p_id_plan, resource_id))
+        .from(schema.reportEstablishing)
+        .where(eq(schema.reportEstablishing.b_id_report, resource_id))
         .limit(1)
       if (result.length === 0) {
         return []

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
+  birthDefaultKey,
   censusDateForYear,
+  dayKeysBetween,
   endOfFarmDay,
   farmDayDate,
   farmToday,
@@ -21,6 +23,23 @@ describe("herdArrivalDefaultKey", () => {
 
   it("never lies in the future", () => {
     expect(herdArrivalDefaultKey("2027", now)).toBe("2026-06-15")
+  })
+})
+
+describe("birthDefaultKey", () => {
+  const now = new Date("2026-06-15T10:00:00.000Z")
+
+  it("is today in the current year and for the calendar all", () => {
+    expect(birthDefaultKey("2026", now)).toBe("2026-06-15")
+    expect(birthDefaultKey("all", now)).toBe("2026-06-15")
+  })
+
+  it("is 1 January of an earlier year", () => {
+    expect(birthDefaultKey("2024", now)).toBe("2024-01-01")
+  })
+
+  it("never lies in the future", () => {
+    expect(birthDefaultKey("2027", now)).toBe("2026-06-15")
   })
 })
 
@@ -71,6 +90,24 @@ describe("censusDateForYear", () => {
 
   it("counts a past year on its last day", () => {
     expect(censusDateForYear(2024, now)).toEqual(new Date("2024-12-31T23:59:59.999Z"))
+  })
+})
+
+describe("dayKeysBetween", () => {
+  it("lists the UTC days from the start up to and including the day of the end", () => {
+    expect(
+      dayKeysBetween(new Date("2025-12-30T00:00:00.000Z"), new Date("2026-01-01T08:00:00.000Z")),
+    ).toEqual(["2025-12-30", "2025-12-31", "2026-01-01"])
+    // The night summer time starts is one day, like any other
+    expect(
+      dayKeysBetween(new Date("2026-03-28T00:00:00.000Z"), new Date("2026-03-30T00:00:00.000Z")),
+    ).toEqual(["2026-03-28", "2026-03-29", "2026-03-30"])
+  })
+
+  it("lists no days when the end lies on an earlier day", () => {
+    expect(
+      dayKeysBetween(new Date("2026-06-15T00:00:00.000Z"), new Date("2026-06-14T00:00:00.000Z")),
+    ).toEqual([])
   })
 })
 

@@ -44,14 +44,35 @@ const ROTATION_TO_BUCKET: Partial<
 const GRASS_ROTATION_TYPES = new Set(["grass", "clover", "alfalfa"])
 
 /**
+ * Number of calendar years in the crop plan, up to and including the BCS year.
+ *
+ * Assumption, without a public source: five years covers a common arable rotation, and lets a
+ * field that was converted from long-term grassland count as arable land after three years.
+ */
+const CROP_PLAN_YEARS = 5
+
+/**
  * Derives crop plan fractions (d_cp_*) and crop category from cultivation history.
  *
- * Uses `findHoofdteelt` per calendar year up to and including `bcsYear` to identify
- * the main crop (hoofdteelt) for each year. The fraction for each crop type is the
- * share of years where that crop was the hoofdteelt.
+ * Uses `findHoofdteelt` to identify the main crop (hoofdteelt) of each of the last
+ * `CROP_PLAN_YEARS` calendar years, up to and including `bcsYear`, so a cultivation that started
+ * in an earlier year counts in each year in which it is still the main crop.
  *
- * `om_crop_category` is based on the hoofdteelt of `bcsYear` itself.
+ * Every cultivation can be the main crop, catch crops included: only its presence between
+ * 15 May and 15 July counts. A cultivation without an end date is still on the field.
+ *
+ * d_cp_* = years with that crop as hoofdteelt / years with any hoofdteelt (0–1)
+ *
+ * Years without a hoofdteelt are left out of the fractions: they are not treated as fallow
+ * (groene braak), which would count as grass.
+ *
+ * `om_crop_category` is based on the hoofdteelt of `bcsYear` itself, and is "akkerbouw" when
+ * that year has none.
  * `b_lu_is_clover` is true when the bcsYear hoofdteelt has croprotation "clover".
+ *
+ * @param cultivations - Cultivation history of the field; cultivations without a start date are skipped.
+ * @param bcsYear - Calendar year of the soil condition assessment.
+ * @returns The crop plan fractions (0–1) and the crop category of `bcsYear`.
  */
 export function deriveCropPlanFractions(
   cultivations: CultivationForCropPlan[],
@@ -69,15 +90,6 @@ export function deriveCropPlanFractions(
 
   if (cultivations.length === 0) return empty
 
-  // Collect all years (up to and including bcsYear) that have at least one cultivation
-  const years = new Set<number>()
-  for (const c of cultivations) {
-    if (!c.b_lu_start) continue
-    const y = new Date(c.b_lu_start).getFullYear()
-    if (y <= bcsYear) years.add(y)
-  }
-  if (years.size === 0) return empty
-
   const cultivationsForHoofdteelt = cultivations.map((c) => ({
     ...c,
     b_lu_catalogue: c.b_lu_catalogue,
@@ -93,16 +105,19 @@ export function deriveCropPlanFractions(
     d_cp_mais: 0,
   }
   let bcsYearRotation: string | null = null
+  let totalYears = 0
 
-  for (const year of Array.from(years).sort((a, b) => a - b)) {
+  for (let year = bcsYear - CROP_PLAN_YEARS + 1; year <= bcsYear; year++) {
     const hoofdteelt = findHoofdteelt(cultivationsForHoofdteelt, year, true)
-    const rotation = hoofdteelt?.b_lu_croprotation ?? null
+    if (!hoofdteelt) continue
+    totalYears++
+    const rotation = hoofdteelt.b_lu_croprotation ?? null
     const bucket = rotation ? ROTATION_TO_BUCKET[rotation] : undefined
     if (bucket) counts[bucket]++
     if (year === bcsYear) bcsYearRotation = rotation
   }
 
-  const totalYears = years.size
+  if (totalYears === 0) return empty
 
   let om_crop_category: OmCropCategory = "akkerbouw"
   if (bcsYearRotation && GRASS_ROTATION_TYPES.has(bcsYearRotation)) {

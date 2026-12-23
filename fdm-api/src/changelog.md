@@ -1,5 +1,85 @@
 Notable changes to the REST API, newest first. Operations that were added recently carry a **New** badge in this reference.
 
+## 0.6.0
+
+### Drainage
+
+The drainage of a field can be recorded and queried. A field has at most one drainage at any date. An empty list means it is not known whether the field is drained; the type `none` records that it is not.
+
+**Drainages**
+
+- `GET` and `POST /fields/{b_id}/drainages` list and add the drainage of a field. `GET /farms/{b_id_farm}/drainages` lists the drainages of all fields of a farm. Both lists take `from`, `to`, `limit` and `offset`.
+- `GET`, `PATCH` and `DELETE /drainages/{b_id_drain}` return, correct and delete a drainage. `DELETE` also deletes its level settings and flushings. To record that a drainage was removed, set `b_drain_end` instead.
+- `POST /drainages/{b_id_drain}/replace` records a change of system. The current drainage ends the day before the new one starts, and the response is the new drainage.
+- `b_drain_type` is `none`, `conventional`, `controlled`, `controlled_subirrigation`, `submerged`, `mole` or `other`. Optional properties are the depth (`b_drain_depth`, cm below the surface), spacing (`b_drain_spacing`, m), diameter (`b_drain_diameter`, mm), slope (`b_drain_slope`, mm per m), envelope (`b_drain_envelope`), layout (`b_drain_layout`) and KOMO mark (`b_drain_komo`). `null` means unknown.
+
+**Level settings and flushings**
+
+- `GET` and `POST /drainages/{b_id_drain}/levels`, and `PATCH` and `DELETE /drainage-levels/{b_id_drain_level}`, manage the outlet level (`b_drain_level`, cm below the surface) from a date on. Level settings are only for the types `controlled` and `controlled_subirrigation`.
+- `GET` and `POST /drainages/{b_id_drain}/flushings`, and `PATCH` and `DELETE /drainage-flushings/{b_id_drain_flushing}`, manage the dates on which the drains were flushed.
+
+**Onderbemaling**
+
+- `GET` and `POST /fields/{b_id}/subpolder-statuses`, and `PATCH` and `DELETE /subpolder-statuses/{b_id_subpolder}`, manage whether a field lies in an area with onderbemaling (`b_subpolder`) from a date on. A status holds until the next one.
+
+A change that breaks a rule of the data model, such as a second drainage in the same period, returns 422.
+
+### Reports
+
+- `POST /farms/{b_id_farm}/reports` generates a report of type `fertilizer_plan` or the new type `bbwp` (BedrijfsBodemWaterPlan), which holds the nine BBWP indicator scores and the BBWP score of a year, per field and for the farm. `b_report_year` runs from 2020 up to and including next year; another year returns 400.
+- `GET /farms/{b_id_farm}/reports` lists the reports of a farm, with the optional filters `year` and `type`. The `status` of a report is `fresh`, `expired` or `unknown`.
+- `GET /reports/{b_id_report}/json` returns the content of a report as JSON, in the schema version given by `b_report_schema_version`. Fertilizer plans generated before this version only have a PDF and return 404.
+- Generating a report returns 422 for a farm with more fields than the API supports, and 503 when file storage is not configured or the indicator scores are temporarily unavailable.
+- `DELETE /reports/{b_id_report}` returns 409 for a report that the farm owner shared with an organization, until the owner withdraws it in the web app.
+
+Data requests, and submitting a report to an organization, are not available through the API yet.
+
+### Grazing in the balances
+
+Grazing that is recorded in the web app now counts in the balances. Recording livestock and grazing through the API is not available yet.
+
+- The nitrogen balance of a field returns `supply.grazing`, `removal.grazing`, `emission.ammonia.grazing` and `emission.nitrous_oxide.grazing` in kg N/ha, each with the contribution per grazing. The farm balance returns their weighted averages.
+- The organic matter balance of a field returns `supply.grazing` in kg EOM/ha.
+- `balance.grazing` of a field lists the grazings that were skipped with the reason (`incompleteRecords`), grazings where the animals ate more grass than was estimated to be on offer (`grassCheckWarnings`), and the default values used (`defaultsUsed`). It is omitted for fields without grazing.
+
+### Availability of measures
+
+- Catalogue measures return `m_available_start` and `m_available_end`: the first and last day the measure is available, as `YYYY-MM-DD`. `null` means no limit on that side.
+- `GET /farms/{b_id_farm}/catalogues/measure/items` takes an optional four-digit `year` and then lists only the measures available in that year.
+- `POST /fields/{b_id}/measures` returns 422 when the measure is not available on its start date, and so does `PATCH /measures/{b_id_measure}` when it changes the start date.
+- `GET /fields/{b_id}/measures/catalogue` leaves out measures that are not available in the `year`.
+
+### Changed
+
+- The area-weighted farm scores of the indicator endpoints return `index` per indicator: the score without the adopted measures, over the same fields as `score`. It is absent when one of those fields has no index.
+- Indicator scores no longer count recorded measures that are not available in the year. For a field with a recorded drainage, the score calculation receives whether the field is drained.
+- `GET /fields/{b_id}/current-soil-data` and `GET /farms/{b_id_farm}/current-soil-data` combine, per parameter, the sampling zones that were sampled up to four years before the newest zone analysis, instead of one month. Values of fields whose zones were sampled in different years can change.
+- Fields with the soil type `moerige_klei` count as peat in the nitrogen balance. Their nitrous oxide emission and nitrate leaching change.
+- The indicators and calculations of a farm group leave out farms that only shared a report with the organization.
+- Accepting an invitation for a farm role that the organization no longer accepts returns 422 instead of a server error.
+- The `Location` header of a new measure includes the base path the API runs under.
+
+### Breaking: fertilizer plans become reports
+
+The `/fertilizer-plans` paths are removed. Use the report endpoints instead:
+
+- `GET` and `POST /farms/{b_id_farm}/fertilizer-plans`: use `/farms/{b_id_farm}/reports`. The request body of `POST` is `{ "b_report_type": "fertilizer_plan", "b_report_year": 2026 }` instead of `{ "year": 2026 }`.
+- `GET` and `DELETE /fertilizer-plans/{p_id_plan}`: use `/reports/{b_id_report}`.
+- `GET /fertilizer-plans/{p_id_plan}/pdf`: use `/reports/{b_id_report}/pdf`.
+
+Responses use `b_id_report`, `b_report_type`, `b_report_year`, `b_report_date` and `b_report_schema_version` instead of the plan fields. Existing plans are available as reports of type `fertilizer_plan`.
+
+## 0.5.0
+
+### Application norms for 2027
+
+- `GET /farms/{b_id_farm}/calculations/norms` and `GET /fields/{b_id}/calculations/norms` accept `year=2027`. The 2027 norms are provisional: they use the 2026 rules until the official tables of RVO are published.
+
+### Changed
+
+- Without `year`, the norm endpoints use the current calendar year instead of always 2026. When the current year has no norms yet, they return 400 with the supported years. Pass `year` to keep getting the norms of a fixed year.
+- The norms of 2025 and 2026 change for some crops, because their crop codes now match the row of the RVO crop code list. Examples are the potato control measure (2026), red fescue, grass seed, peony and aardperen.
+
 ## 0.4.0
 
 ### New endpoints for more features of the web app

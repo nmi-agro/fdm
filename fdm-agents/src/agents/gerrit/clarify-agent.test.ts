@@ -44,6 +44,19 @@ describe("clarify agent", () => {
     vi.unstubAllEnvs()
   })
 
+  it("should pass the NMI API key to the tools", async () => {
+    const { createClarifyAgentTools } = await import("../../tools/fertilizer-planner")
+    createClarifyAgent({} as any, "test-api-key", undefined, { nmiApiKey: "nmi-key" })
+    expect(createClarifyAgentTools).toHaveBeenLastCalledWith(expect.anything(), {
+      nmiApiKey: "nmi-key",
+    })
+  })
+
+  it("should tell the agent the fields are preloaded", () => {
+    expect(CLARIFY_INSTRUCTION).toContain("BEDRIJFSPERCELEN")
+    expect(CLARIFY_INSTRUCTION).toContain("Roep getFarmFields alleen aan als die lijst leeg is")
+  })
+
   it("should create an agent graph when API key is provided", () => {
     const agent = createClarifyAgent({} as any, "test-api-key")
     expect(agent).toBeDefined()

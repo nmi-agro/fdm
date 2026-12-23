@@ -1,27 +1,28 @@
 # FDM Calculator (`fdm-calculator`)
 
-The `fdm-calculator` package is a key component of the Farm Data Model (FDM) project, providing a powerful set of tools for performing domain-specific calculations based on the data stored within the FDM schema.
+`fdm-calculator` calculates agronomic results from the farm data recorded in the Farm Data Model (FDM): nutrient balances, legal application norms, nutrient advice and related indicators. It reads its input through `@nmi-agro/fdm-core` and caches the results in the database.
 
-## Key Features
+## What it calculates
 
-- **Nutrient Dose Calculation:** Calculate optimal nutrient doses based on various factors.
-- **Nutrient Balance Calculation:** Determine nutrient balances at both farm and field levels. Currently, nitrogen is implemented, and other nutrients planned.
-- **Economic Analysis:** Analyze the economic viability of different farming strategies and provide insights into cost optimization (_planned_).
-- **Environmental Impact Assessments:** Estimate the environmental footprint of farming activities, including greenhouse gas emissions and leaching of nitrogen and phosphate to the environment (_planned_).
-- **Integration with FDM Core:** Seamlessly integrates with `fdm-core` to access and process farm data directly from the database.
-- **Customizable Calculations:** Allows users to define and implement their own custom calculations based on specific needs and research models.
+- **Nutrient balances** per field and per farm: nitrogen (including ammonia and nitrous oxide emissions), phosphate and organic matter.
+- **Application norms** (gebruiksnormen) under Dutch regulation, per calendar year, and how much of each norm is used.
+- **Nutrient advice and doses**: the nutrients a crop needs, and the doses supplied by fertilizer applications.
+- **Livestock units and grazing**: livestock units per herd and day, and grazing metrics.
+- **Results from the NMI API**: nitrogen mineralization, soil quality (BLN3), soil estimates and reading soil analysis reports.
 
-## Development Status
+A separate entry point, `@nmi-agro/fdm-calculator/browser`, exports the calculations that need no database or network, for use in the browser.
 
-This package is currently in alpha state and actively being developed. It provides core functionalities for nutrient dose and nutrient balance calculations.
+## Documentation
 
-## Getting Involved
+How the balances are calculated is described in the FDM documentation under [Balance](https://nmi-agro.github.io/fdm/docs/category/balance), and the API reference is generated from the TSDoc in this package.
 
-We encourage contributions and feedback on the development of `fdm-calculator`. If you have expertise in agricultural calculations, software development, or related fields, you can contribute by:
+## Development status
 
-- **Suggesting Calculation Methods:** Share your expertise by proposing algorithms and formulas for various agricultural calculations.
-- **Contributing Code:** Help us build the package by contributing code and implementing calculation logic.
-- **Testing and Providing Feedback:** Test the functionality and provide feedback on its usability and accuracy.
+The package is in active development. Results change when calculation rules or regulations change; the changelog lists which results changed in each release.
+
+## Contributing
+
+Contributions and feedback are welcome: propose calculation methods with their sources, contribute code, or report results that look wrong. See [Contributing to FDM](https://nmi-agro.github.io/fdm/docs/category/contributing-to-fdm).
 
 ## Made Possible By
 

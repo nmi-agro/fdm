@@ -2,13 +2,38 @@ import { describe, expect, it, vi } from "vitest"
 import {
   buildClarificationsBlock,
   buildFertilizerPlanPrompt,
+  buildFieldsBlock,
   FertilizerPlanStrategiesSchema,
   generateFarmFertilizerPlan,
   sanitizeAdditionalContext,
 } from "./index"
 
+// The mocked agent run reports `simulatedFields` as its last simulated plan, like the real
+// simulateFarmPlan tool does through the onPlanSimulated option.
+const agentRun = vi.hoisted(() => ({
+  options: undefined as any,
+  simulatedFields: [
+    {
+      b_id: "field-1",
+      applications: [
+        {
+          p_id_catalogue: "fert-1",
+          p_app_amount: 1000,
+          p_app_date: "2025-04-01",
+          p_app_method: "broadcasting",
+        },
+      ],
+    },
+  ] as any[] | undefined,
+}))
+
 vi.mock("./agents/gerrit/agent", () => ({
-  createFertilizerPlannerAgent: vi.fn().mockReturnValue({ name: "Gerrit" }),
+  createFertilizerPlannerAgent: vi.fn(
+    (_fdm: any, _key: any, _model: any, _limit: any, options: any) => {
+      agentRun.options = options
+      return { name: "Gerrit" }
+    },
+  ),
 }))
 
 vi.mock("./agents/gerrit/clarify-agent", () => ({
@@ -16,10 +41,17 @@ vi.mock("./agents/gerrit/clarify-agent", () => ({
 }))
 
 vi.mock("./runners/one-shot", () => ({
-  runOneShotAgent: vi.fn().mockResolvedValue({
-    result: '{"summary":"test"}',
-    usage: null,
-    toolCalls: [],
+  runOneShotAgent: vi.fn(async () => {
+    if (agentRun.simulatedFields) agentRun.options?.onPlanSimulated?.(agentRun.simulatedFields)
+    return {
+      result: "",
+      structuredResponse: {
+        summary: "test",
+        fieldSummaries: [{ b_ids: ["field-1"], fieldSummary: "Uitleg" }],
+      },
+      usage: null,
+      toolCalls: [],
+    }
   }),
 }))
 
@@ -212,6 +244,52 @@ describe("fdm-agents index", () => {
 
       expect(prompt).toContain("BEDRIJFSPERCELEN (1 productieve percelen")
       expect(prompt).toContain("- b_id: field-1 | Naam: Kavel 1 | Oppervlakte: 10.50 ha")
+      expect(prompt).toContain("| Start: onbekend |")
+    })
+
+    it("should include the start date of the main cultivation in the field list", () => {
+      const block = buildFieldsBlock([
+        {
+          b_id: "field-1",
+          b_name: "Kavel 1",
+          b_area: 10.5,
+          b_bufferstrip: false,
+          b_lu_catalogue: "nl_265",
+          b_lu_name: "Gras",
+          b_lu_croprotation: "grass",
+          b_lu_start: "2024-10-15",
+          b_soiltype_agr: null,
+          b_gwl_class: null,
+          a_som_loi: null,
+        },
+      ])
+      expect(block).toContain("| Gewas: Gras (nl_265) | Start: 2024-10-15 |")
+      expect(buildFieldsBlock([])).toBe("")
+    })
+
+    it("should include the prefetched farm data after the field list", () => {
+      const prompt = buildFertilizerPlanPrompt(
+        { b_id_farm: "farm-123" },
+        {
+          isOrganic: false,
+          fillManureSpace: false,
+          reduceAmmoniaEmissions: false,
+          keepNitrogenBalanceBelowTarget: false,
+          workOnRotationLevel: false,
+          isDerogation: false,
+          includeRenure: false,
+        },
+        "2025",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        "\nVOORAF OPGEHAALDE GEGEVENS (...):\n### getFarmLegalNorms\n{}\n",
+      )
+      expect(prompt).toContain("### getFarmLegalNorms")
+      expect(prompt.indexOf("VOORAF OPGEHAALDE GEGEVENS")).toBeLessThan(
+        prompt.indexOf("TE HANDHAVEN STRATEGIEËN"),
+      )
     })
 
     it("should filter out non-productive landscape fields", () => {
@@ -443,7 +521,7 @@ describe("generateFarmFertilizerPlan", () => {
     includeRenure: false,
   }
 
-  it("should call runOneShotAgent and return result string", async () => {
+  it("should return the last simulated plan with the agent's explanations", async () => {
     const mockFdm = {} as any
     const result = await generateFarmFertilizerPlan(
       mockFdm,
@@ -453,7 +531,57 @@ describe("generateFarmFertilizerPlan", () => {
       "2025",
       "fake-api-key",
     )
-    expect(result).toBe('{"summary":"test"}')
+    expect(result).toEqual({
+      summary: "test",
+      plan: [
+        {
+          b_id: "field-1",
+          fieldSummary: "Uitleg",
+          applications: agentRun.simulatedFields?.[0].applications,
+        },
+      ],
+    })
+  })
+
+  it("should pass the NMI API key to the agent's tools, not in the run context", async () => {
+    const { createFertilizerPlannerAgent } = await import("./agents/gerrit/agent")
+    const { runOneShotAgent } = await import("./runners/one-shot")
+    await generateFarmFertilizerPlan(
+      {} as any,
+      "principal-1" as any,
+      { b_id_farm: "farm-1" },
+      baseStrategies,
+      "2025",
+      "fake-api-key",
+      "nmi-key",
+    )
+    expect(createFertilizerPlannerAgent).toHaveBeenLastCalledWith(
+      expect.anything(),
+      "fake-api-key",
+      undefined,
+      undefined,
+      expect.objectContaining({ nmiApiKey: "nmi-key" }),
+    )
+    expect(vi.mocked(runOneShotAgent).mock.lastCall?.[2]).not.toHaveProperty("nmiApiKey")
+  })
+
+  it("should throw when the agent did not simulate a plan", async () => {
+    const simulatedFields = agentRun.simulatedFields
+    agentRun.simulatedFields = undefined
+    try {
+      await expect(
+        generateFarmFertilizerPlan(
+          {} as any,
+          "principal-1" as any,
+          { b_id_farm: "farm-1" },
+          baseStrategies,
+          "2025",
+          "fake-api-key",
+        ),
+      ).rejects.toThrow("The agent did not simulate a fertilizer plan.")
+    } finally {
+      agentRun.simulatedFields = simulatedFields
+    }
   })
 
   it("should pass sanitized additionalContext when provided", async () => {

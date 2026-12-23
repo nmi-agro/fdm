@@ -7,6 +7,8 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
+import { getFarmDashboardPath } from "~/lib/calendar"
+import { useCalendarStore } from "~/store/calendar"
 
 export function getSafeFarmPath(currentPath: string, newFarmId: string) {
   const segments = currentPath.split("/").filter(Boolean)
@@ -29,7 +31,8 @@ export function getSafeFarmPath(currentPath: string, newFarmId: string) {
 
   // Check if the module has safe submodules we want to preserve
   let keepIndex = moduleIndex
-  const subModuleDirs = ["balance", "atlas", "rotation", "settings"]
+  // A data request (`requests/<id>`) has no list page per farm, so its ID is kept too
+  const subModuleDirs = ["balance", "atlas", "rotation", "settings", "requests"]
   if (segments.length > moduleIndex + 1 && subModuleDirs.includes(segments[moduleIndex])) {
     keepIndex = moduleIndex + 1
   }
@@ -52,12 +55,13 @@ export function HeaderFarm({
 }) {
   const location = useLocation()
   const currentPath = String(location.pathname)
+  const calendar = useCalendarStore((state) => state.calendar)
 
   return (
     <>
       <BreadcrumbItem className="hidden xl:block">
         {b_id_farm ? (
-          <BreadcrumbLink href={`/farm/${b_id_farm}`}>Bedrijf</BreadcrumbLink>
+          <BreadcrumbLink href={getFarmDashboardPath(b_id_farm, calendar)}>Bedrijf</BreadcrumbLink>
         ) : (
           <span>Bedrijf</span>
         )}

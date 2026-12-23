@@ -80,6 +80,11 @@ import { type FarmRecommendationsData, getFarmNextSteps } from "~/lib/farm-measu
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
 import { isExcludedFromBln3 } from "~/lib/indicators"
+import {
+  getAvailableCatalogue,
+  getMeasureYear,
+  getUnavailableMeasureIds,
+} from "~/lib/measure-availability.server"
 import { getMeasureCode, getMeasuresCataloguePath } from "~/lib/measures-catalogue"
 
 const MeasuresMap = lazy(() => import("@/app/components/blocks/measures/measures-atlas"))
@@ -294,9 +299,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ),
     ])
 
-    const calendarYear = Number(calendar)
-    const b_year = Number.isFinite(calendarYear) ? calendarYear : new Date().getFullYear()
+    const b_year = getMeasureYear(calendar)
     const fieldIds = fields.map((f) => f.b_id)
+    // Only measures available in the year can be added or are recommended
+    const availableCatalogue = getAvailableCatalogue(catalogue, b_year)
+    const notCountedIds = new Set(
+      getUnavailableMeasureIds([...measuresMap.values()].flat(), b_year),
+    )
 
     // The measure inputs serve the applicability (for the add dialog) and the recommendations.
     // Both may call the NMI API, so they are streamed and never block the page.
@@ -422,6 +431,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             m_id: m.m_id,
             m_name: m.m_name,
             fields: [fieldEntry],
+            ...(notCountedIds.has(m.m_id) && { notCountedInYear: b_year }),
           })
         }
       }
@@ -471,7 +481,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       fieldList,
       fieldsGeoJSON,
       measureRows,
-      catalogue,
+      catalogue: availableCatalogue,
       mapStyle: getMapStyle("satellite"),
       fieldSummaries,
       applicabilityByField,

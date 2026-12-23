@@ -100,6 +100,112 @@ This schema holds the primary data related to farm operations.
 | **created** | `timestamp with time zone` | Not Null                                            | Timestamp when this record was created (default: now()).                                                                                                             |
 | **updated** | `timestamp with time zone` |                                                     | Timestamp when this record was last updated.                                                                                                                         |
 
+#### **`reports`**
+
+**Purpose**: An immutable snapshot of a farm for one year and one report type (for example the fertilizer plan), stored with the input it was calculated from and its content. The PDF is stored as a file; the content is the JSON rendition. Access is inherited from the farm through `report_establishing` (resource `report`).
+
+| Column                      | Type                       | Constraints | Description                                                                                                                     |
+| --------------------------- | -------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **b_id_report**             | `text`                     | Primary Key | Unique identifier of the report.                                                                                                |
+| **b_report_type**           | `text`                     | Not Null    | Report type from the registry in `fdm-reports`, e.g. `fertilizer_plan`.                                                         |
+| **b_report_year**           | `integer`                  | Not Null    | Calendar year the report is about.                                                                                              |
+| **b_report_parameters**     | `jsonb`                    | Not Null    | Parameters of the report type (default `{}`), such as `b_id_request` for a report of only the fields that match a data request. |
+| **b_report_hash**           | `text`                     | Not Null    | SHA-256 hash of the collected input; the report is up to date while the hash of the current input is the same.                  |
+| **b_report_input**          | `jsonb`                    |             | The collected input, never shown to recipients. `null` for fertilizer plans made before reports were generalized.               |
+| **b_report_output**         | `jsonb`                    |             | The content of the report, its JSON rendition. `null` for fertilizer plans made before reports were generalized.                |
+| **b_report_schema_version** | `text`                     |             | Version of the JSON schema of `b_report_output`.                                                                                |
+| **b_report_file_path**      | `text`                     | Not Null    | Storage object key of the PDF.                                                                                                  |
+| **created**                 | `timestamp with time zone` | Not Null    | Timestamp when this record was created (default: now()).                                                                        |
+| **updated**                 | `timestamp with time zone` |             | Timestamp when this record was last updated.                                                                                    |
+
+#### **`reportEstablishing`**
+
+**Purpose**: Records that a farm generated a report, and when.
+
+| Column            | Type                       | Constraints                                                       | Description                                                 |
+| ----------------- | -------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------- |
+| **b_id_farm**     | `text`                     | Not Null, Foreign Key (references `farms.b_id_farm`, cascade)     | The farm the report is about.                               |
+| **b_id_report**   | `text`                     | Not Null, Foreign Key (references `reports.b_id_report`, cascade) | The report.                                                 |
+| **b_report_date** | `timestamp with time zone` | Not Null                                                          | When the data of the report was collected (default: now()). |
+| **created**       | `timestamp with time zone` | Not Null                                                          | Timestamp when this record was created (default: now()).    |
+| **updated**       | `timestamp with time zone` |                                                                   | Timestamp when this record was last updated.                |
+
+#### **`reportSharing`**
+
+**Purpose**: Records that a farm shared a report with an organization. Together with it, the organization gets the `recipient` role on the report. The farm, report type, year and generation date are copied from the report, so the organization keeps an entry after the report is withdrawn and deleted.
+
+| Column                | Type                       | Constraints                                                   | Description                                                                         |
+| --------------------- | -------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **b_id_sharing**      | `text`                     | Primary Key                                                   | Unique identifier of the sharing.                                                   |
+| **b_id_report**       | `text`                     | Foreign Key (references `reports.b_id_report`, set null)      | The report; `null` once the report is deleted.                                      |
+| **b_id_farm**         | `text`                     | Not Null, Foreign Key (references `farms.b_id_farm`, cascade) | The farm that shared the report.                                                    |
+| **b_id_organization** | `text`                     | Not Null                                                      | The organization. Plain text, without a foreign key to `fdm-authn`.                 |
+| **b_report_type**     | `text`                     | Not Null                                                      | Report type, copied from the report.                                                |
+| **b_report_year**     | `integer`                  | Not Null                                                      | Year of the report, copied from the report.                                         |
+| **b_report_date**     | `timestamp with time zone` | Not Null                                                      | When the report was generated: the date of the snapshot, copied from the report.    |
+| **b_shared_by**       | `text`                     | Not Null                                                      | The user who shared the report.                                                     |
+| **b_sharing_date**    | `timestamp with time zone` | Not Null                                                      | When the report was shared (default: now()).                                        |
+| **b_id_request**      | `text`                     | Foreign Key (references `data_requests.b_id_request`)         | The data request the report was submitted for; `null` once that request is deleted. |
+| **created**           | `timestamp with time zone` | Not Null                                                      | Timestamp when this record was created (default: now()).                            |
+| **updated**           | `timestamp with time zone` |                                                               | Timestamp when this record was last updated.                                        |
+
+#### **`reportUnsharing`**
+
+**Purpose**: Records that a sharing ended: the farm withdrew the report, shared a newer report of the same type and year in its place, the end date of access of the data request it was submitted for passed, or the organization deleted that data request.
+
+| Column                 | Type                       | Constraints                                                                  | Description                                                                     |
+| ---------------------- | -------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| **b_id_sharing**       | `text`                     | Primary Key, Foreign Key (references `report_sharing.b_id_sharing`, cascade) | The sharing that ended.                                                         |
+| **b_unsharing_reason** | `b_unsharing_reason` enum  | Not Null                                                                     | `withdrawn`, `replaced`, `expired` or `request_removed`.                        |
+| **b_unshared_by**      | `text`                     | Not Null                                                                     | The user who withdrew, replaced or deleted; for `expired`, the organization.    |
+| **b_unsharing_date**   | `timestamp with time zone` | Not Null                                                                     | When the sharing ended (default: now()); for `expired`, the end date of access. |
+| **created**            | `timestamp with time zone` | Not Null                                                                     | Timestamp when this record was created (default: now()).                        |
+| **updated**            | `timestamp with time zone` |                                                                              | Timestamp when this record was last updated.                                    |
+
+#### **`dataRequests`**
+
+**Purpose**: A data request ("uitvraag"): an organization asks farms for a report. The platform operator approves a request before farms see it. Before approval, the organization changes it in place; after approval only `b_request_title` and `b_request_link_only` change, and to ask something else it ends the request and places a new one. The target group criteria are optional; a farm fits when it meets all criteria that are set. The status (`pending`, `approved`, `rejected` or `ended`) is not stored here: it follows from the placing, approving, rejecting and ending events below.
+
+| Column                             | Type                           | Constraints | Description                                                                                                                                                               |
+| ---------------------------------- | ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **b_id_request**                   | `text`                         | Primary Key | Unique identifier of the data request.                                                                                                                                    |
+| **b_id_organization**              | `text`                         | Not Null    | The organization. Plain text, without a foreign key to `fdm-authn`.                                                                                                       |
+| **b_request_title**                | `text`                         | Not Null    | Title shown to farms.                                                                                                                                                     |
+| **b_request_purpose**              | `text`                         | Not Null    | What the organization uses the reports for.                                                                                                                               |
+| **b_report_type**                  | `text`                         | Not Null    | The requested report type.                                                                                                                                                |
+| **b_request_years**                | `integer[]`                    | Not Null    | The calendar years of the requested reports.                                                                                                                              |
+| **b_request_deadline**             | `timestamp with time zone`     |             | Reports submitted later are marked as late.                                                                                                                               |
+| **b_request_access_end**           | `timestamp with time zone`     |             | After this moment the organization can no longer open the submitted reports.                                                                                              |
+| **b_request_region**               | `geometry(MultiPolygon, 4326)` |             | Region: a farm fits when one of its fields intersects it. GiST index.                                                                                                     |
+| **b_request_cultivations**         | `text[]`                       |             | Cultivations (`b_lu_catalogue`).                                                                                                                                          |
+| **b_request_croprotations**        | `text[]`                       |             | Crop groups (`b_lu_croprotation`).                                                                                                                                        |
+| **b_request_species**              | `text[]`                       |             | Animal species (`l_specie`).                                                                                                                                              |
+| **b_request_businessids**          | `text[]`                       |             | KvK numbers of 8 digits, stored without spaces or dots; checked against the KvK number a farm entered itself. Only shown to owners and admins of the organization.        |
+| **b_request_link_only**            | `boolean`                      | Not Null    | Not listed for farms; reachable only through the invitation link (default: false).                                                                                        |
+| **b_request_matching_fields_only** | `boolean`                      | Not Null    | The report holds only the fields that meet the region and crop criteria; farm totals stay those of the whole farm (default: false). Only with a region or crop criterion. |
+| **b_created_by**                   | `text`                         | Not Null    | The admin who placed the request.                                                                                                                                         |
+| **created**                        | `timestamp with time zone`     | Not Null    | Timestamp when this record was created (default: now()).                                                                                                                  |
+| **updated**                        | `timestamp with time zone`     |             | Timestamp when this record was last updated.                                                                                                                              |
+
+#### **`dataRequestPlacing`**, **`dataRequestApproving`**, **`dataRequestRejecting`** and **`dataRequestEnding`**
+
+**Purpose**: What happened to a data request; its status follows from these events. Each references `data_requests.b_id_request` (cascade) and has `created` and `updated`.
+
+- `data_request_placing` (`b_id_placing`, `b_id_request`, `b_request_placed`, `b_placed_by`): the organization placed the request, or changed it while it waited for approval or was rejected. A request has one placing per such moment.
+- `data_request_approving` (`b_id_request` as primary key, `b_request_approved`, `b_approved_by`): the platform operator approved the request.
+- `data_request_rejecting` (`b_id_rejecting`, `b_id_request`, `b_request_rejected`, `b_rejected_by`, `b_request_rejecting_reason`): the platform operator rejected the request, with the reason the organization sees.
+- `data_request_ending` (`b_id_request` as primary key, `b_request_ended`, `b_ended_by`): an owner or admin of the organization ended the approved request.
+
+The status is `ended` once an ending exists, otherwise `approved` once an approving exists, otherwise `rejected` while the latest rejecting is later than the latest placing, and `pending` otherwise.
+
+#### **`dataRequestJoining`** and **`dataRequestLeaving`**
+
+**Purpose**: A farm takes part in a data request (`data_request_joining`: `b_id_request`, `b_id_farm`, `b_request_joined`, `b_joined_by`), and stops taking part, ended by the farm or the organization (`data_request_leaving`: `b_id_request`, `b_id_farm`, `b_request_leaved`, `b_leaved_by`). Joining again after leaving is another joining event. A participation also ends when the organization ends the request. Both have `created` and `updated`, and the request, farm and date as primary key.
+
+#### **`dataRequestDeclining`**
+
+**Purpose**: The farm owner records that the farm does not take part in a data request (`data_request_declining`: `b_id_request`, `b_id_farm`, `b_request_declined`, `b_declined_by`, `created`, `updated`). Only the farm sees it; the farm can still join later. The request and farm form the primary key, so a farm declines a request once.
+
 #### **`farmGroups`**
 
 **Purpose**: A named grouping of farms within an organization. Groups organize overviews and act as a saved farm selection; they do not grant access to farms.
@@ -217,6 +323,10 @@ This schema holds the primary data related to farm operations.
 
 - Primary Key on (`b_id`, `b_lu`).
 
+**Indexes:**
+
+- Index on `b_lu`.
+
 #### **`cultivationEnding`**
 
 **Purpose**: Marks the end date for a specific cultivation instance.
@@ -306,6 +416,10 @@ This schema holds the primary data related to farm operations.
 
 - Primary Key on (`b_id_harvestable`, `b_id_harvestable_analysis`).
 
+**Indexes:**
+
+- Index on `b_id_harvestable_analysis`.
+
 #### **`cultivationHarvesting`**
 
 **Purpose**: Records a specific harvesting event, linking the cultivation instance to the resulting harvestable product.
@@ -318,6 +432,11 @@ This schema holds the primary data related to farm operations.
 | **b_lu_harvest_date** | `timestamp with time zone` |                                                                    | Timestamp when the harvesting event occurred.                   |
 | **created**           | `timestamp with time zone` | Not Null                                                           | Timestamp when this record was created (default: now()).        |
 | **updated**           | `timestamp with time zone` |                                                                    | Timestamp when this record was last updated.                    |
+
+**Indexes:**
+
+- Index on `b_lu`.
+- Index on `b_id_harvestable`.
 
 ---
 
@@ -559,17 +678,16 @@ This schema holds the primary data related to farm operations.
 
 #### `animal_categories_catalogue`
 
-**Purpose**: Standardised list of livestock category definitions used for UI lists, reporting and conversion to livestock units (LSU).
+**Purpose**: Standardised list of livestock category definitions used for UI lists and reporting. The categories carry no livestock-unit (LSU, GVE) factor: `fdm-calculator` computes livestock units per animal and day from the category, the animal's birth date and its presence (see its livestock-units module).
 
-| Column                             | Type                 | Constraints | Description                                                                                   |
-| ---------------------------------- | -------------------- | ----------- | --------------------------------------------------------------------------------------------- |
-| **l_id_category**                  | `text`               | Primary Key | Catalogue identifier (opaque id).                                                             |
-| **l_category_source**              | `text`               | Not Null    | Source identifier for the catalogue entry (e.g. an official dataset such as RVO).             |
-| **l_category**                     | `text`               | Not Null    | Human-readable category label (e.g. "adult dairy cow").                                       |
-| **l_specie**                       | `l_specie` enum      | Not Null    | Species code (see `l_specie` enum: `cattle`, `pig`, `poultry`, ...).                          |
-| **l_sex_options**                  | `l_sex`[]            | Not Null    | Allowed sex codes for this category (array of `l_sex`, e.g. `['female']`).                    |
-| **l_lsu**                          | `numeric`            | Not Null    | Livestock units per animal. Numeric conversion factor available to calculators and reporting. |
-| **hash**, **created**, **updated** | `text` / `timestamp` |             | Standard catalogue bookkeeping columns.                                                       |
+| Column                             | Type                 | Constraints | Description                                                                       |
+| ---------------------------------- | -------------------- | ----------- | --------------------------------------------------------------------------------- |
+| **l_id_category**                  | `text`               | Primary Key | Catalogue identifier (opaque id).                                                 |
+| **l_category_source**              | `text`               | Not Null    | Source identifier for the catalogue entry (e.g. an official dataset such as RVO). |
+| **l_category**                     | `text`               | Not Null    | Human-readable category label (e.g. "adult dairy cow").                           |
+| **l_specie**                       | `l_specie` enum      | Not Null    | Species code (see `l_specie` enum: `cattle`, `pig`, `poultry`, ...).              |
+| **l_sex_options**                  | `l_sex`[]            | Not Null    | Allowed sex codes for this category (array of `l_sex`, e.g. `['female']`).        |
+| **hash**, **created**, **updated** | `text` / `timestamp` |             | Standard catalogue bookkeeping columns.                                           |
 
 **Indexes:**
 
@@ -595,7 +713,8 @@ This schema holds the primary data related to farm operations.
 - **`herds.l_id_category`**: required reference to `animal_categories_catalogue.l_id_category`. Every herd has a standard category, and the animals in it must fit the category's species and sex options.
 - **`animals.l_specie`**: species enum used on animal rows (default `cattle`). Note the singular column name `l_specie`.
 - **`l_sex` / `l_sex_options`**: `l_sex` is an enum for animal sex; category rows enumerate allowed `l_sex_options` that animals in that category may use.
-- **`l_lsu`**: livestock units per animal stored on the catalogue row; calculators sum `count * l_lsu` to obtain total LSU for a herd or farm.
+- **`animals.l_coatcolor`**: enum of the coat colours of the RVO reference list for I&R, as `rvo_` and the RVO code (e.g. `rvo_ZB`, Zwartbont). RVO keeps coat colours for cattle and for equines only; `addAnimal` and `updateAnimal` reject a colour of another species. `animalCoatColorOptions` gives each code its label, species and the period in which RVO accepts it; `getAnimalCoatColorOptions(l_specie, date)` returns the colours valid for a species on a day.
+- **Livestock units**: not stored. `getAnimalAssignmentsForFarm` returns the periods animals spent in the herds of a farm, with the herd's category and the animal's birth date; `calculateAverageLivestockUnits` in `fdm-calculator` turns them into the average livestock units over a period.
 
 **RVO source:**
 
@@ -609,16 +728,16 @@ This schema holds the primary data related to farm operations.
 
 The livestock assets and their actions follow the asset–action model: an asset table holds what a thing is, and action tables named `<asset>_<verb>ing` record what happened to it over time.
 
-| Table                                                | Kind   | Purpose                                                                                                                                                                                                                  |
-| ---------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **`herds`**                                          | Asset  | A group of animals of one animal category (`l_id_category`, required), with an optional name (`l_herd_name`).                                                                                                            |
-| **`herd_starting`** / **`herd_ending`**              | Action | When a herd starts and ends on a farm (`b_id_farm`, `l_start`, `l_end`). No `l_start` means no known start: the herd runs from the beginning. An animal can only be moved into a herd that runs on the date of the move. |
-| **`animals`**                                        | Asset  | An individual animal: life number (`l_id_eartag`), work number (`l_id_worknumber`), species, breed, coat colour, birth date, sex.                                                                                        |
-| **`animal_arriving`** / **`animal_leaving`**         | Action | When and how an animal arrives on (born, purchased, imported) or leaves (died, sold, slaughtered, exported) a farm.                                                                                                      |
-| **`animal_assigning`**                               | Action | Which herd an animal belongs to over time (`l_assigning_start`, `l_assigning_end`; `null` end means current).                                                                                                            |
-| **`barns`**                                          | Asset  | A barn with an optional name, floor area (`b_floor_area`, m²) and outline (`b_barn_geometry`).                                                                                                                           |
-| **`barn_constructing`** / **`barn_decommissioning`** | Action | When a barn is built on and taken out of use on a farm.                                                                                                                                                                  |
-| **`herd_housing`**                                   | Action | A herd housed in a barn for a period (`b_housing_start`, `b_housing_end`).                                                                                                                                               |
+| Table                                                | Kind   | Purpose                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`herds`**                                          | Asset  | A group of animals of one animal category (`l_id_category`, required), with an optional name (`l_herd_name`).                                                                                                                                                                                                                                  |
+| **`herd_starting`** / **`herd_ending`**              | Action | When a herd starts and ends on a farm (`b_id_farm`, `l_start`, `l_end`). No `l_start` means no known start: the herd runs from the beginning. An animal can only be moved into a herd that runs on the date of the move.                                                                                                                       |
+| **`animals`**                                        | Asset  | An individual animal: life number (`l_id_eartag`), work number (`l_id_worknumber`), species, breed, coat colour, birth date, sex, and the life number of its mother (`l_id_eartag_mother`, not a reference: the mother is often not on the farm).                                                                                              |
+| **`animal_arriving`** / **`animal_leaving`**         | Action | When and how an animal arrives on (`born`, `transferred`, `imported`) or leaves (`transferred`, `slaughtered`, `died`, `exported`, `culled`, `missing`) a farm. Each method stands for one way of arrival or one end reason of the Dutch identification and registration of animals (I&R); `transferred` is a move to or from another holding. |
+| **`animal_assigning`**                               | Action | Which herd an animal belongs to over time (`l_assigning_start`, `l_assigning_end`; `null` end means current).                                                                                                                                                                                                                                  |
+| **`barns`**                                          | Asset  | A barn with an optional name, floor area (`b_floor_area`, m²) and outline (`b_barn_geometry`).                                                                                                                                                                                                                                                 |
+| **`barn_constructing`** / **`barn_decommissioning`** | Action | When a barn is built on and taken out of use on a farm.                                                                                                                                                                                                                                                                                        |
+| **`herd_housing`**                                   | Action | A herd housed in a barn for a period (`b_housing_start`, `b_housing_end`).                                                                                                                                                                                                                                                                     |
 
 #### Milk, feed and manure
 
@@ -769,31 +888,63 @@ The primary key is (`b_id_farm`, `f_source`). Farm-created catalogue entries use
 
 - Primary Key on (`b_id_farm`, `b_grazing_intention_year`).
 
+### Drainage
+
+Drainage follows the asset–action model. A drainage (the asset) is installed on a field and later removed or replaced (actions). Its level settings and flushings are actions on the drainage. A field has at most one drainage at any date, `none` included; a `none` drainage records that the field is known to be undrained. Whether a field lies in an area with onderbemaling (subpolder) is recorded per field, as statuses that hold from their date until the next one.
+
+| Table                         | Kind   | Purpose                                                                                                                                                                                       |
+| ----------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`drainages`**               | Asset  | The drainage system: type (`b_drain_type`, required), depth (`b_drain_depth`, cm below surface), spacing (`b_drain_spacing`, m), envelope, layout, diameter (mm), slope (mm/m) and KOMO mark. |
+| **`drainage_installing`**     | Action | The field of the drainage (`b_id`) and when it was installed (`b_drain_start`; `null` means present since an unknown date).                                                                   |
+| **`drainage_removing`**       | Action | When the drainage was removed or replaced (`b_drain_end`, the last day, inclusive).                                                                                                           |
+| **`drainage_level_setting`**  | Action | The outlet level of controlled drainage from a date on (`b_drain_level_date`, `b_drain_level` in cm below surface). It holds until the next setting. Unique per drainage and date.            |
+| **`drainage_flushing`**       | Action | A date the drains were flushed (`b_drain_flushing_date`). Unique per drainage and date.                                                                                                       |
+| **`field_subpolder_setting`** | Action | From a date on, whether the field lies in an area with onderbemaling (`b_subpolder`, `b_subpolder_date`). Unique per field and date.                                                          |
+
+Unknown properties are `null`. The rules that the database cannot express, such as no properties for `none`, level settings only for controlled drainage and between the surface and the drain depth, and dates within the period of the drainage, are checked by the fdm-core functions.
+
+##### `drainageTypeEnum`
+
+- **Name**: `b_drain_type`
+- **Possible values**: `none`, `conventional`, `controlled`, `controlled_subirrigation`, `submerged`, `mole`, `other`
+
+##### `drainageEnvelopeEnum`
+
+- **Name**: `b_drain_envelope`
+- **Possible values**: `coconut`, `synthetic`, `pp450`, `pp700`, `pp1000`, `polystyrene`, `iron_sand`, `textile_other`, `none`
+
+##### `drainageLayoutEnum`
+
+- **Name**: `b_drain_layout`
+- **Possible values**: `single`, `composite`, `herringbone`
+
 ### Measures
 
 #### **`measuresCatalogue`**
 
 **Purpose**: A catalogue of soil management measures, synchronized from an external source (currently BLN). The nested fields are a read-only copy of the source: they are displayed, not queried.
 
-| Column                    | Type                         | Constraints | Description                                                                                                   |
-| ------------------------- | ---------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------- |
-| **m_id**                  | `text`                       | Primary Key | Unique identifier of the measure, prefixed with its source (e.g., 'bln_BM1').                                 |
-| **m_source**              | `text`                       | Not Null    | The catalogue the measure comes from (e.g., 'bln').                                                           |
-| **m_name**                | `text`                       | Not Null    | Name of the measure.                                                                                          |
-| **m_description**         | `text`                       |             | Full description of the measure.                                                                              |
-| **m_summary**             | `text`                       |             | Short summary of the measure.                                                                                 |
-| **m_source_url**          | `text`                       |             | Link to the source document of the measure.                                                                   |
-| **m_conflicts**           | `text[]`                     |             | `m_id` values of measures that cannot be taken together with this one on the same field.                      |
-| **m_stage_applicability** | `stageApplicabilityTypeEnum` |             | Whether the measure is recorded per field or for the whole farm ('field', 'farm').                            |
-| **m_effect_costs**        | `numeric` (custom)           |             | Cost indication: 0 (low), 1 (medium) or 2 (high).                                                             |
-| **m_effect_type**         | `text`                       |             | How the effect is described: 'qual' (fixed effect), 'classed' (depends on field conditions) or 'quant'.       |
-| **m_impacts_score**       | `text[]`                     |             | Score variables the measure affects (e.g., 'S_NUT_N').                                                        |
-| **m_applicability**       | `jsonb`                      |             | Conditions that must be met for the measure to apply: per variable the allowed values or a `min`/`max` range. |
-| **m_effect_size**         | `jsonb`                      |             | Effect sizes per score variable: base effects and effects that apply under conditions.                        |
-| **m_external_ids**        | `jsonb`                      |             | IDs of the measure in related schemes (e.g., `{ "bbwp": "B121" }`).                                           |
-| **hash**                  | `text`                       |             | A hash value representing the content of the catalogue entry, for change tracking.                            |
-| **created**               | `timestamp with time zone`   | Not Null    | Timestamp when this record was created (default: now()).                                                      |
-| **updated**               | `timestamp with time zone`   |             | Timestamp when this record was last updated by a catalogue sync.                                              |
+| Column                    | Type                         | Constraints | Description                                                                                                      |
+| ------------------------- | ---------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| **m_id**                  | `text`                       | Primary Key | Unique identifier of the measure, prefixed with its source (e.g., 'bln_BM1').                                    |
+| **m_source**              | `text`                       | Not Null    | The catalogue the measure comes from (e.g., 'bln').                                                              |
+| **m_name**                | `text`                       | Not Null    | Name of the measure.                                                                                             |
+| **m_description**         | `text`                       |             | Full description of the measure.                                                                                 |
+| **m_summary**             | `text`                       |             | Short summary of the measure.                                                                                    |
+| **m_source_url**          | `text`                       |             | Link to the source document of the measure.                                                                      |
+| **m_conflicts**           | `text[]`                     |             | `m_id` values of measures that cannot be taken together with this one on the same field.                         |
+| **m_stage_applicability** | `stageApplicabilityTypeEnum` |             | Whether the measure is recorded per field or for the whole farm ('field', 'farm').                               |
+| **m_effect_costs**        | `numeric` (custom)           |             | Cost indication: 0 (low), 1 (medium) or 2 (high).                                                                |
+| **m_effect_type**         | `text`                       |             | How the effect is described: 'qual' (fixed effect), 'classed' (depends on field conditions) or 'quant'.          |
+| **m_impacts_score**       | `text[]`                     |             | Score variables the measure affects (e.g., 'S_NUT_N').                                                           |
+| **m_applicability**       | `jsonb`                      |             | Conditions that must be met for the measure to apply: per variable the allowed values or a `min`/`max` range.    |
+| **m_effect_size**         | `jsonb`                      |             | Effect sizes per score variable: base effects and effects that apply under conditions.                           |
+| **m_external_ids**        | `jsonb`                      |             | IDs of the measure in related schemes (e.g., `{ "bbwp": "B121" }`).                                              |
+| **m_available_start**     | `date`                       |             | First day the measure is available. Null: no start limit.                                                        |
+| **m_available_end**       | `date`                       |             | Last day the measure is available (inclusive). Null: no end limit. A measure that ended in the past is inactive. |
+| **hash**                  | `text`                       |             | A hash value representing the content of the catalogue entry, for change tracking.                               |
+| **created**               | `timestamp with time zone`   | Not Null    | Timestamp when this record was created (default: now()).                                                         |
+| **updated**               | `timestamp with time zone`   |             | Timestamp when this record was last updated by a catalogue sync.                                                 |
 
 **Indexes:**
 
@@ -886,14 +1037,16 @@ This schema handles user authentication, sessions, accounts, organizations, and 
 
 **Purpose**: Stores information about organizations in a multi-tenant setup.
 
-| Column        | Type        | Constraints | Description                                          |
-| ------------- | ----------- | ----------- | ---------------------------------------------------- |
-| **id**        | `text`      | Primary Key | Unique identifier for the organization.              |
-| **name**      | `text`      | Not Null    | Name of the organization.                            |
-| **slug**      | `text`      | Unique      | URL-friendly unique identifier for the organization. |
-| **logo**      | `text`      |             | URL to the organization's logo.                      |
-| **createdAt** | `timestamp` | Not Null    | Timestamp when the organization was created.         |
-| **metadata**  | `text`      |             | JSON string for additional organization metadata.    |
+| Column                | Type        | Constraints | Description                                                                                                                                                 |
+| --------------------- | ----------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **id**                | `text`      | Primary Key | Unique identifier for the organization.                                                                                                                     |
+| **name**              | `text`      | Not Null    | Name of the organization.                                                                                                                                   |
+| **slug**              | `text`      | Unique      | URL-friendly unique identifier for the organization.                                                                                                        |
+| **logo**              | `text`      |             | URL to the organization's logo.                                                                                                                             |
+| **createdAt**         | `timestamp` | Not Null    | Timestamp when the organization was created.                                                                                                                |
+| **metadata**          | `text`      |             | JSON string for additional organization metadata.                                                                                                           |
+| **acceptedFarmRoles** | `text[]`    |             | Farm roles the organization accepts (`owner`, `advisor`, `researcher`). `null` means all roles; an empty list means none. Set by the organization's admins. |
+| **defaultFarmRole**   | `text`      |             | Farm role preselected when a farm invites the organization; empty or `null` means none. Ignored while the organization does not accept it.                  |
 
 #### **`member`**
 

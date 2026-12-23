@@ -28,6 +28,11 @@ export {
 export type { AuditContext, PrincipalId } from "./authorization.types"
 export { getAnimalCategoriesForFarm, getAnimalCategoriesFromCatalogues } from "./animal"
 export {
+  type AnimalCoatColor,
+  type AnimalCoatColorOption,
+  getAnimalCoatColorOptions,
+} from "./animal-coat-color"
+export {
   type CachedCalculation,
   type CachedCalculationManyOptions,
   type CachedCalculationRow,
@@ -74,6 +79,7 @@ export {
   getCultivationPlan,
   getCultivations,
   getCultivationsForFarm,
+  getCultivationsForFarms,
   getCultivationsFromCatalogue,
   getCultivationsFromCatalogues,
   getDefaultDatesOfCultivation,
@@ -86,6 +92,7 @@ export type { Cultivation, CultivationCatalogue, CultivationPlan } from "./culti
 export { feedTypeOptions } from "@nmi-agro/fdm-data"
 export {
   acquiringMethodOptions,
+  animalCoatColorOptions,
   animalSexOptions,
   animalSpeciesOptions,
   annotationTypeOptions,
@@ -97,6 +104,36 @@ export {
   soilTypesOptions,
   visualImageTypeOptions,
 } from "./db/schema"
+export {
+  createDataRequest,
+  declineDataRequest,
+  endDataRequest,
+  getDataRequest,
+  getDataRequestForFarm,
+  getDataRequestNotification,
+  joinDataRequest,
+  leaveDataRequest,
+  listDataRequestParticipants,
+  listDataRequests,
+  listDataRequestsForFarm,
+  removeDataRequest,
+  submitReport,
+  updateDataRequest,
+} from "./data-request"
+export { checkEligibility, getMatchingFieldIds } from "./data-request-eligibility"
+export { isDataRequestOpen } from "./data-request-state"
+export type {
+  DataRequest,
+  DataRequestDefinition,
+  DataRequestEligibility,
+  DataRequestForFarm,
+  DataRequestNotification,
+  DataRequestOrganization,
+  DataRequestParticipant,
+  DataRequestParticipation,
+  DataRequestStatus,
+  DataRequestUpdate,
+} from "./data-request.types"
 export { rateLimit } from "./db/schema-authn"
 export type {
   farmVerificationTypeInsert,
@@ -138,6 +175,7 @@ export {
   listPendingInvitationsForUser,
   listPrincipalsForFarm,
   removeFarm,
+  revokeOrganizationFromFarm,
   revokePrincipalFromFarm,
   updateFarm,
   updateRoleOfInvitationForFarm,
@@ -149,29 +187,35 @@ export type { FdmServerType } from "./fdm-server.types"
 export {
   addFertilizer,
   addFertilizerApplication,
+  addFertilizerApplicationInKgHa,
   addFertilizerToCatalogue,
   getFertilizer,
   getFertilizerApplication,
   getFertilizerApplications,
   getFertilizerApplicationsForFarm,
+  getFertilizerApplicationsForFarms,
   getFertilizerParametersDescription,
   getFertilizers,
   getFertilizersFromCatalogue,
   getFertilizersFromCatalogues,
+  getFertilizersFromPublicCatalogues,
   getFertilizerTypesByRvoCode,
+  PUBLIC_FERTILIZER_CATALOGUES,
+  type PublicFertilizerCatalogueId,
   removeFertilizer,
   removeFertilizerApplication,
   updateFertilizerApplication,
   updateFertilizerFromCatalogue,
 } from "./fertilizer"
+export { addReport, getReport, getReports, removeReport } from "./report"
+export type { Report, ReportToAdd, ReportWithOutput } from "./report.types"
 export {
-  addFertilizerPlan,
-  getFertilizerPlan,
-  getFertilizerPlans,
-  removeFertilizerPlan,
-  updateFertilizerPlanFilePath,
-} from "./fertilizer-plan"
-export type { FertilizerPlan, FoundFertilizerPlan } from "./fertilizer-plan.types"
+  getSharingNotification,
+  listReceivedReports,
+  listReportSharings,
+  withdrawReport,
+} from "./report-sharing"
+export type { ReceivedReport, ReportSharing, SharingNotification } from "./report-sharing.types"
 export type {
   BaseFertilizerApplication,
   Fertilizer,
@@ -223,6 +267,7 @@ export {
   getHarvestableTypeOfCultivation,
   getHarvests,
   getHarvestsForFarm,
+  getHarvestsForFarms,
   getParametersForHarvestCat,
   removeHarvest,
   updateHarvest,
@@ -252,10 +297,47 @@ export {
   getMeasureFromCatalogue,
   getMeasuresForFarm,
   getMeasuresFromCatalogue,
+  isMeasureAvailableInYear,
+  isMeasureAvailableOn,
+  MeasureNotAvailableError,
   removeMeasure,
   updateMeasure,
 } from "./measure"
 export type { Measure, MeasureCatalogue, MeasureCatalogueDetails } from "./measure.types"
+export {
+  addDrainage,
+  addDrainageFlushing,
+  addDrainageLevel,
+  addSubpolderStatus,
+  DrainageNotFoundError,
+  DrainageRuleError,
+  getDrainage,
+  getDrainageFlushing,
+  getDrainageLevel,
+  getDrainages,
+  getDrainagesForFarm,
+  getSubpolderStatus,
+  getSubpolderStatuses,
+  hasLevelControl,
+  isDrained,
+  isSubpolder,
+  removeDrainage,
+  removeDrainageFlushing,
+  removeDrainageLevel,
+  removeSubpolderStatus,
+  replaceDrainage,
+  updateDrainage,
+  updateDrainageFlushing,
+  updateDrainageLevel,
+  updateSubpolderStatus,
+} from "./drainage"
+export type {
+  Drainage,
+  DrainageFlushing,
+  DrainageLevel,
+  DrainageProperties,
+  SubpolderStatus,
+} from "./drainage.types"
 export { runMigration } from "./migrate"
 export {
   addOrganicCertification,
@@ -266,7 +348,7 @@ export {
   listOrganicCertifications,
   removeOrganicCertification,
 } from "./organic"
-export { listOrganizationRolesOfUser } from "./organization"
+export { listFarmsWithUnacceptedRole, listOrganizationRolesOfUser } from "./organization"
 export type { OrganicCertification } from "./organic.types"
 export {
   getPrincipal,
@@ -279,9 +361,11 @@ export {
   addSoilAnalysis,
   getCurrentSoilData,
   getCurrentSoilDataForFarm,
+  getCurrentSoilDataForFarms,
   getCurrentSoilDataPerZone,
   getSoilAnalyses,
   getSoilAnalysesForFarm,
+  getSoilAnalysesForFarms,
   getSoilAnalysis,
   getSoilParametersDescription,
   removeSoilAnalysis,
@@ -300,7 +384,7 @@ export type {
 export {
   CATEGORICAL_SOIL_PARAMETERS,
   SOIL_ZONE_COVERED_FRACTION,
-  SOIL_ZONE_MAX_DATE_SPAN_MONTHS,
+  SOIL_ZONE_MAX_DATE_SPAN_YEARS,
   SOIL_ZONE_MIN_COVERAGE,
   SOIL_ZONE_SAME_IOU,
 } from "./soil-aggregation"
@@ -342,6 +426,7 @@ export {
   getHerd,
   getHerdsForFarm,
   getHerdsForFarmInPeriod,
+  getHerdsForFarmsInPeriod,
   removeHerd,
   updateHerd,
 } from "./herd"
@@ -352,8 +437,11 @@ export {
   assignAnimalToHerd,
   createHerdWithAnimals,
   getAnimalAssignmentHistory,
+  getAnimalAssignmentsForFarm,
+  getAnimalAssignmentsForFarms,
   getAnimal,
   getAnimalsForFarm,
+  getAnimalsForFarmInPeriod,
   getAnimalsForHerd,
   getCensusForFarm,
   leaveHerd,
@@ -368,6 +456,7 @@ export {
 export type {
   Animal,
   AnimalAssignmentHistory,
+  AnimalAssignmentOfFarm,
   AnimalCategoryCatalogue,
   HerdCensus,
 } from "./animal.types"
@@ -475,6 +564,7 @@ export {
   getGrazing,
   getGrazingCalendarForFarm,
   getGrazingForFarm,
+  getGrazingForFarms,
   getGrazingForField,
   getGrazingForHerd,
   getGrazingZonesForField,

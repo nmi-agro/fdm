@@ -14,6 +14,7 @@ import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
 import { parseOrganizationMetadata } from "~/lib/organization-helpers"
+import { withOrganizationVerification } from "~/lib/organization-verification.server"
 import type { Route } from "./+types/organization._index"
 import { AccessFormSchema } from "../lib/schemas/access.schema"
 
@@ -54,7 +55,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       }
     })
 
-    return { organizations, invitations }
+    return { organizations, invitations: await withOrganizationVerification(invitations) }
   } catch (error) {
     throw handleLoaderError(error)
   }

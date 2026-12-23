@@ -56,7 +56,7 @@ Rate limits are enforced **per API key**. Limits reset on a rolling one-minute w
 | Endpoints that use the NMI API       | **10 requests / minute** (separate `nmi` bucket) |
 | Key-management endpoints             | Subject to the general limit                     |
 
-The `nmi` bucket covers the indicators and measure options, the nutrient advice, reading lab reports (`POST /farms/{b_id_farm}/soil-analyses/import/compare`), the fertilizer plans of a farm (`/farms/{b_id_farm}/fertilizer-plans`), applying a field import (it requests soil estimates for every new field) and the indicators of a farm group. These requests do not also count in the general or write bucket.
+The `nmi` bucket covers the indicators and measure options, the nutrient advice, reading lab reports (`POST /farms/{b_id_farm}/soil-analyses/import/compare`), the reports of a farm (`/farms/{b_id_farm}/reports`), applying a field import (it requests soil estimates for every new field) and the indicators of a farm group. These requests do not also count in the general or write bucket.
 
 When a limit is exceeded, the API returns `429` with a `Retry-After` header indicating the number of seconds until the limit resets.
 
@@ -86,7 +86,7 @@ To prevent misuse, the API supports farms up to a fixed size and limits how many
 | Fields per farm    | **500**                                              | `422 unprocessable-entity`                            |
 | New farms per user | **10 per 24 hours**, across all API keys of the user | `429 rate-limit-exceeded` with a `Retry-After` header |
 
-- **Fields per farm.** Adding a field (`POST /farms/{b_id_farm}/fields`) or applying a field import fails when the farm would have more than 500 fields. Fields that an import removes make room for the fields it adds. For a farm that already has more than 500 fields, farm-level lists and calculations fail: the fields, cultivations, harvests, fertilizer applications, measures, soil analyses and current soil data of the farm, its balances, norms, nutrient advice and indicators, and the aggregations of a farm group or organization that includes it, and the comparison and application of a field import. Requests for a single field, cultivation or other record keep working. The count includes every field that was ever linked to the farm.
+- **Fields per farm.** Adding a field (`POST /farms/{b_id_farm}/fields`) or applying a field import fails when the farm would have more than 500 fields. Fields that an import removes make room for the fields it adds. For a farm that already has more than 500 fields, farm-level lists and calculations fail: the fields, cultivations, harvests, fertilizer applications, measures, drainages, soil analyses and current soil data of the farm, its balances, norms, nutrient advice and indicators, and the aggregations of a farm group or organization that includes it, and the comparison and application of a field import. Requests for a single field, cultivation or other record keep working. The count includes every field that was ever linked to the farm.
 - **New farms per user.** The 24 hours start at the first farm the user creates in a new window. The `Retry-After` header and the `retry_after` member of the problem document give the number of seconds until the window ends.
 
 ## Pagination

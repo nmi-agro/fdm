@@ -394,6 +394,7 @@ export default function UserSettingsApiKeys() {
                             size="icon"
                             className="text-destructive hover:text-destructive shrink-0"
                             title="Sleutel intrekken"
+                            aria-label={`Sleutel ${k.name ?? "(naamloos)"} intrekken`}
                           >
                             <TrashIcon className="h-4 w-4" />
                           </Button>

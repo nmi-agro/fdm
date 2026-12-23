@@ -30,6 +30,8 @@ Loop je ergens tegenaan, heb je een vraag, of zie je iets wat niet klopt? Laat h
 4. Voeg eventueel een schermafbeelding of bestand toe (maximaal 5 bestanden van 25 MB).
 5. Klik op **Verzenden**.
 
+Kom je via een knop op een andere pagina bij Ondersteuning, bijvoorbeeld bij het importeren uit NMI Portal? Dan staat er al een bericht klaar met wat er speelt. Vul het aan met je vraag en pas het gerust aan voordat je het verstuurt.
+
 Meestal reageert een collega binnen een paar werkdagen. Onder **Mijn tickets** volg je de status van je vragen en reageer je met **Nieuw bericht**. Je krijgt ook een e-mail als er een antwoord is, en een rode stip bij Ondersteuning laat zien dat er iets nieuws is.
 
 Wil je weten wat er nieuw is in {{appName}}? Kijk onder **Wat is er nieuw?** in het menu onder je naam.

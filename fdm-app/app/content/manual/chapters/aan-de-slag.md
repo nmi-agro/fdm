@@ -29,7 +29,7 @@ Inloggen kan met je Microsoft- of Google-account, of met een code die je per e-m
 1. Ga naar [{{appUrl}}]({{appUrl}}).
 2. Kies **Aanmelden met Microsoft** of **Aanmelden met Google**. Liever via e-mail? Vul dan je **E-mailadres** in en klik op **Aanmelden met e-mail**.
 3. Bij e-mail krijg je een bericht met een link en een code van 6 cijfers. Klik op de link, of typ de code in onder **Of vul de code in**. Code en link werken 15 minuten en maar één keer.
-4. Geen mail gekregen? Kijk even in je spam, klik op **Geen code ontvangen? Opnieuw versturen** of kies **Ander e-mailadres gebruiken**.
+4. Geen mail gekregen? Kijk even in je spam, klik op **Geen code ontvangen? Opnieuw versturen** of kies **Ander e-mailadres gebruiken**. Een nieuwe code kan pas 2 minuten na de vorige worden verstuurd, want een mail komt soms wat later binnen en de code die je al kreeg blijft geldig.
 
 ![De aanmeldpagina met aanmelden via Microsoft, Google of e-mail](screenshot:aanmelden)
 
@@ -43,7 +43,7 @@ De eerste keer vraagt {{appName}} om je **Voornaam** en **Achternaam**. Een foto
 
 Na het inloggen kom je op **Mijn bedrijven**. Wat je daar ziet, hangt af van je situatie:
 
-- Nog geen bedrijven? Klik op **Bedrijf aanmaken**. In [Een bedrijf aanmaken](/manual/bedrijf-aanmaken) lees je hoe dat gaat.
+- Nog geen bedrijven? Klik op **Bedrijf aanmaken**. In [Een bedrijf aanmaken](/manual/bedrijf-aanmaken) lees je hoe dat gaat. Werkte je al met NMI Portal? Dan kun je je bedrijf daaruit [importeren](/manual/bedrijf-aanmaken#nmi-portal). Was je daar adviseur, dan kun je [je telers uitnodigen](/manual/bedrijf-aanmaken#nmi-portal-adviseurs).
 - Ben je uitgenodigd? Dan staat de uitnodiging onder **Openstaande uitnodigingen**. Klik op **Accepteren** en het bedrijf verschijnt in je lijst.
 - Heb je al bedrijven? Elk bedrijf staat op een kaart met je rol erbij: **Eigenaar**, **Adviseur** of **Onderzoeker**. Bedrijven waar je via een organisatie bij kunt, staan apart onder **Bedrijven van uw organisaties**.
 

@@ -1,5 +1,39 @@
 # fdm-docs
 
+## 0.15.2
+
+### Patch Changes
+
+- [#1010](https://github.com/nmi-agro/fdm/pull/1010) [`0dde0b9`](https://github.com/nmi-agro/fdm/commit/0dde0b9b46bafac340076997b1935b7dc5653d47) Thanks [@SvenVw](https://github.com/SvenVw)! - Document the accepted farm roles of organizations in the organizations, authorization and database schema pages.
+
+- [#1010](https://github.com/nmi-agro/fdm/pull/1010) [`6178520`](https://github.com/nmi-agro/fdm/commit/61785201468a701627911a1b0dd0dcef573b7102) Thanks [@SvenVw](https://github.com/SvenVw)! - Document how a farm declines a data request (`declineDataRequest`, table `data_request_declining`).
+
+- [#1010](https://github.com/nmi-agro/fdm/pull/1010) [`435e62e`](https://github.com/nmi-agro/fdm/commit/435e62e410c6d391d695f91d2e0cab6515dac324) Thanks [@SvenVw](https://github.com/SvenVw)! - Document data requests: verified organizations, what a request asks, the KvK list, reports of only the matching fields, approval by the platform operator recorded as events with the SQL to review, approve and reject, changing and ending a request, the target group, taking part and submitting, the end date of access, with the new tables in the database schema. Shared reports are now only given through a data request.
+
+- [#1065](https://github.com/nmi-agro/fdm/pull/1065) [`6eae814`](https://github.com/nmi-agro/fdm/commit/6eae8142a2fcd0da9cf584ddaa3d7112b690941a) Thanks [@SvenVw](https://github.com/SvenVw)! - Document drainage and onderbemaling in the database schema and fields pages, the Drainage endpoints of the REST API, and the drainage operations that the MCP server does not offer as tools.
+
+- [#1008](https://github.com/nmi-agro/fdm/pull/1008) [`4c5cb4d`](https://github.com/nmi-agro/fdm/commit/4c5cb4dfad7df337a2e1768f944d574756409bc3) Thanks [@SvenVw](https://github.com/SvenVw)! - Describe Gemini 4 Hydrogen on `@langchain/google` as the default model of FDM Agents, the grouped input of `simulateFarmPlan`, the final plan from the last simulation, the prefetched farm data, the yearly and per-cut grassland advice, and the PostHog sessions and properties.
+
+- [#1019](https://github.com/nmi-agro/fdm/pull/1019) [`475592f`](https://github.com/nmi-agro/fdm/commit/475592f9549d7d7e9fa295764c9191b69a15d11d) Thanks [@octavianchiriac-agro](https://github.com/octavianchiriac-agro)! - Describe the grazing terms of the nitrogen balance: the N excreted on pasture, the N removed with the grass eaten, and the NH₃ and N₂O emission from urine and dung, with the national ammonia emission factor and the agronomic working coefficient of pasture manure for effective nitrogen (0.15, the working on the N yield of grassland according to Van Dijk et al. 2004, PPO report 337). The docs explain the values per animal category from the Rekenregels van de KringloopWijzer 2026 (WPR-1591), with the national values of CBS for dairy cows and their young stock, the grass intake of dairy cows (1 kg DM per hour in the first 2 hours on pasture and 0.75 kg DM per further hour, at most 15.5 kg DM a day), the N content of fresh grass (34.08 g N per kg DM), and that the excreta of dairy cows count at most 20 hours on pasture a day, as in the KringloopWijzer. The nitrogen balance docs now count peaty soil (`moerige_klei`) as peat for the N₂O emission factors and the nitrate leaching fraction.
+
+- [#1027](https://github.com/nmi-agro/fdm/pull/1027) [`601871d`](https://github.com/nmi-agro/fdm/commit/601871ddea744f17120a07088f32773a8d3a698b) Thanks [@octavianchiriac-agro](https://github.com/octavianchiriac-agro)! - Describe grazing in the phosphate balance (P₂O₅ excreted on pasture and removed with the grass eaten at the P₂O₅ content of fresh grass of the KringloopWijzer 2026, also in the long-term average) and in the organic matter balance (effective organic matter of urine and dung from the N excreted on pasture, with the organic matter per kg N and the humification coefficient with which the KringloopWijzer counts pasture manure).
+
+- [#1075](https://github.com/nmi-agro/fdm/pull/1075) [`e7fed75`](https://github.com/nmi-agro/fdm/commit/e7fed755f2ecfe21379dd1439fcebf47d276adad) Thanks [@SvenVw](https://github.com/SvenVw)! - Document the availability period of catalogue measures (`m_available_start`, `m_available_end`) in the database schema and the REST API endpoints.
+
+- [#1035](https://github.com/nmi-agro/fdm/pull/1035) [`56c3ed7`](https://github.com/nmi-agro/fdm/commit/56c3ed785179290932944eaa88710ae3e3af3264) Thanks [@SvenVw](https://github.com/SvenVw)! - The tracing page is now the OpenTelemetry page and covers metrics: how to turn them on, their production settings, the metrics that are recorded, sending them to PostHog, and how to add a metric.
+
+- [#1033](https://github.com/nmi-agro/fdm/pull/1033) [`5a32f19`](https://github.com/nmi-agro/fdm/commit/5a32f19cd597cb6b7a71121adcc1aeb3361df414) Thanks [@SvenVw](https://github.com/SvenVw)! - New page on tracing with OpenTelemetry, and the API reference of fdm-otel.
+
+- [#1010](https://github.com/nmi-agro/fdm/pull/1010) [`b709411`](https://github.com/nmi-agro/fdm/commit/b709411eba9f0ba64ad07358707cbac373cda4ec) Thanks [@SvenVw](https://github.com/SvenVw)! - Document shared reports: the `recipient` role on a report in Authorization, received reports and farm groups in Organizations, the `report_sharing` and `report_unsharing` tables in the database schema, and the `409` when deleting a shared report through the REST API.
+
+- [#1010](https://github.com/nmi-agro/fdm/pull/1010) [`5f4805c`](https://github.com/nmi-agro/fdm/commit/5f4805cfd6d6c389817d8f07bb17e712e1a120ae) Thanks [@SvenVw](https://github.com/SvenVw)! - Document the report endpoints of the REST API, the report tables in the database schema and the excluded report operations of the MCP server.
+
+- [#1077](https://github.com/nmi-agro/fdm/pull/1077) [`48dd05e`](https://github.com/nmi-agro/fdm/commit/48dd05e9a90dcb79db2b1f3fe12f388d1158622c) Thanks [@SvenVw](https://github.com/SvenVw)! - The database schema describes the mother's life number of an animal, its coat colour from the RVO reference list, and the arrival and departure methods that follow I&R; the local setup describes the I&R development mode of the animals import.
+
+- [#1046](https://github.com/nmi-agro/fdm/pull/1046) [`9ba8366`](https://github.com/nmi-agro/fdm/commit/9ba83669ae857df46d066efd4001b4cdcb2da4e1) Thanks [@SvenVw](https://github.com/SvenVw)! - The soil analyses page explains that, per parameter, the zones sampled up to four years before the newest zone analysis with a value for that parameter are combined into the current soil data, instead of zones sampled within one month.
+- Updated dependencies [[`56c3ed7`](https://github.com/nmi-agro/fdm/commit/56c3ed785179290932944eaa88710ae3e3af3264), [`7371de4`](https://github.com/nmi-agro/fdm/commit/7371de44ac9c05508bdfb04582a26ba2d12a9e0b)]:
+  - @nmi-agro/fdm-otel@0.1.0
+
 ## 0.15.1
 
 ### Patch Changes

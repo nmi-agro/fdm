@@ -6,7 +6,6 @@ export interface YearHerd {
   l_id_herd: string
   l_herd_name: string
   l_id_category: string
-  l_lsu: number
   /** Number of animals on the census date of the year. */
   count: number
   /** Index of the herd's colour (0–5). */
@@ -22,7 +21,7 @@ const HERD_COLORS = 6
  * days, hours and Weidemelk days still count. Sorted by name, so each herd keeps its colour.
  *
  * @param census - The census on the census date of the year (`censusDateForYear`).
- * @param grazings - The grazings of the year, with the name, category and LSU of their herd.
+ * @param grazings - The grazings of the year, with the name and category of their herd.
  * @returns The herds with their count and colour index.
  */
 export function herdsOfYear(
@@ -30,14 +29,12 @@ export function herdsOfYear(
     l_id_herd: string
     l_herd_name: string | null
     l_id_category: string
-    l_lsu: number | null
     count: number
   }>,
   grazings: Array<{
     l_id_herd: string
     l_herd_name?: string | null
     l_id_category?: string | null
-    l_lsu?: number | null
   }>,
 ): YearHerd[] {
   const herds = new Map<string, Omit<YearHerd, "colorIndex">>()
@@ -46,7 +43,6 @@ export function herdsOfYear(
       l_id_herd: c.l_id_herd,
       l_herd_name: c.l_herd_name ?? "Koppel",
       l_id_category: c.l_id_category,
-      l_lsu: c.l_lsu ?? 1,
       count: c.count,
     })
   }
@@ -56,7 +52,6 @@ export function herdsOfYear(
       l_id_herd: g.l_id_herd,
       l_herd_name: g.l_herd_name ?? "Koppel",
       l_id_category: g.l_id_category,
-      l_lsu: g.l_lsu ?? 1,
       count: 0,
     })
   }

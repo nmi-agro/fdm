@@ -4,8 +4,8 @@ import type { FosfaatGebruiksnormResult } from "../../types"
 import type { FosfaatKlasse, NL2026NormsInput } from "./types.d"
 import { NormNotApplicableError } from "../../../../error"
 import pkg from "../../../../package"
+import { isCultivationGrasland } from "../../../../shared/grassland"
 import { findHoofdteelt } from "../../../../shared/hoofdteelt"
-import { isCultivationGrasland } from "../../2025/value/fosfaatgebruiksnorm"
 import { fosfaatNormsData } from "./fosfaatgebruiksnorm-data"
 
 /**

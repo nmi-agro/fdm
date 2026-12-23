@@ -10,6 +10,7 @@ import {
   createErrorHandler,
   createNotFoundHandler,
   defaultServices,
+  requestTelemetry,
 } from "@nmi-agro/fdm-api"
 import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
@@ -156,6 +157,7 @@ export function createFdmMcp(
     c.req.path.includes("/.well-known/") ? c.body(null, 404) : notFound(c),
   )
 
+  app.use("*", ...requestTelemetry())
   app.use(
     "*",
     cors({

@@ -3,6 +3,7 @@ title: Een bedrijf aanmaken
 description: Zet stap voor stap een bedrijf op, haal je percelen op via RVO en eHerkenning, een shapefile of de kaart, en upload je bodemanalyses.
 section: Aan de slag
 order: 3
+updated: 2026-12-18
 inApp:
   - Mijn bedrijven
   - Nieuw bedrijf
@@ -17,6 +18,9 @@ watch:
   - fdm-app/app/components/blocks/rvo/**
   - fdm-app/app/components/blocks/fields-new/**
   - fdm-app/app/components/blocks/mijnpercelen/**
+  - fdm-app/app/components/blocks/portal-import/**
+  - fdm-app/app/components/blocks/farm-settings/**
+  - fdm-app/app/components/blocks/farm-dashboard/add-fields-menu.tsx
   - fdm-core/src/field.ts
 keywords:
   - bedrijf aanmaken
@@ -46,13 +50,50 @@ Voor je percelen kies je in stap 2 een van deze drie manieren:
 
 Heb je labrapporten van je bodemanalyses als PDF? Houd die ook bij de hand: in stap 3 upload je ze in één keer voor al je percelen.
 
+## Je bedrijf importeren uit NMI Portal {#nmi-portal}
+
+Werkte je al met NMI Portal? Dan hoef je je bedrijf niet opnieuw in te voeren. {{appName}} zoekt na het inloggen of er in NMI Portal een bedrijf bij je e-mailadres hoort. Is dat zo, dan zie je de naam van dat bedrijf met de knop **Importeer uit NMI Portal**: als hoofdkeuze op **Mijn bedrijven** als je nog geen bedrijven hebt, als melding boven je bedrijven als je er al wel hebt, en boven het formulier na **Nieuw bedrijf**. De melding op **Mijn bedrijven** kun je sluiten; boven het formulier blijft de knop staan tot je het bedrijf hebt geïmporteerd.
+
+Zie je de knop niet, dan vond {{appName}} geen bedrijf bij je e-mailadres, heb je het al geïmporteerd, of is importeren uit NMI Portal hier niet beschikbaar. Gebruikte je in NMI Portal een ander e-mailadres? Neem dan contact op met de helpdesk via **Ondersteuning**.
+
+1. Na een klik op **Importeer uit NMI Portal** zie je het bedrijf nog eens voordat je begint: de naam van het bedrijf, de jaren en hoeveel percelen, bemestingen en maatregelen het heeft. NMI Portal bewaart een perceel per jaar apart. Bij het importeren worden die jaren samengevoegd tot één perceel, dus je nieuwe bedrijf kan minder percelen hebben.
+2. Klik op **Bedrijf importeren**. Je controleert eerst de gegevens van je bedrijf. De naam komt uit NMI Portal en kun je aanpassen. Vul je KvK-nummer in en klik op **Ophalen uit KvK** om het adres uit het Handelsregister over te nemen, of vul het adres en de postcode zelf in. Het adres en het KvK-nummer uit NMI Portal worden niet overgenomen.
+3. Klik op **Verder**. {{appName}} vergelijkt je percelen met de BRP. Heb je in NMI Portal op een perceel gemaaid of beweid terwijl er dat jaar volgens de BRP geen grasland stond, dan vraagt {{appName}} per perceel en jaar of het grasland was. Kies **Grasland** om grasland als gewas van dat jaar te gebruiken, met het maaien en beweiden erbij. Kies **Geen grasland** om het gewas uit de BRP te houden; het maaien en beweiden worden dan niet overgenomen. Met **Alles grasland** of **Alles geen grasland** beantwoord je alles in één keer. Staan er in NMI Portal beweidingen zonder aantal dieren, dan vraagt {{appName}} één keer met hoeveel dieren je ongeveer hebt beweid. Vul bij **Aantal dieren** een schatting in; die geldt voor al die beweidingen. Laat je het veld leeg, dan worden ze niet overgenomen. Klik daarna op **Importeren starten**. Is er niets te vragen, dan begint het importeren meteen. Was de BRP even niet bereikbaar, klik dan eerst op **Opnieuw ophalen**: anders krijgen die percelen geen gewas.
+4. {{appName}} maakt een nieuw bedrijf aan en neemt je percelen, oogsten, bemestingen, maatregelen, beweidingen en bodemanalyses over. De gewassen komen niet uit NMI Portal maar uit de BRP: elk perceel krijgt per jaar het gewas dat er volgens de BRP op stond, tot en met het jaar waarin je werkt. Een gewas dat meerdere jaren blijft staan, zoals grasland, wordt één teelt die doorloopt, en een wintergewas wordt in het najaar ervoor gezaaid. Een oogst, maaisnede of beweiding die niet bij het gewas uit de BRP past, wordt niet overgenomen. Staat er bij een beweiding geen diersoort, dan gaat {{appName}} uit van melkkoeien. Een maatregel die niet meer beschikbaar is, wordt wel overgenomen, maar telt niet mee in de scores van de jaren waarin die niet beschikbaar is. Van maatregelen die op een perceel niet samengaan, wordt alleen die met het meeste effect overgenomen. Bestaat een perceel uit meerdere losse delen, dan wordt alleen het grootste deel overgenomen. Bodemwaarden die je in NMI Portal zelf hebt ingevuld, komen als bodemanalyse bij het perceel, met 31 januari van dat jaar als datum en "Ander laboratorium" als bron; de overige waarden worden geschat. Metingen van het N-residu komen als bodemanalyse met de minerale stikstof bij het perceel, op de datum van bemonstering. Bij een groot bedrijf duurt dat enkele minuten; houd de pagina open tot het klaar is. Ga je toch weg, dan gaat het importeren door en vind je het bedrijf daarna bij **Mijn bedrijven**, maar zie je het overzicht van wat is overgenomen en de adviseurs uit NMI Portal niet meer. Lukt het importeren niet, klik dan op **Opnieuw proberen**: je gegevens staan dan nog ingevuld.
+5. Je komt bij het overzicht van je nieuwe bedrijf. Bovenaan zie je wat er is overgenomen en wat niet. Het overzicht opent op het eerste jaar met percelen zonder hoofdteelt; kies een ander jaar om de percelen van dat jaar te zien, met hun gewassen, bemestingen en het aantal maatregelen. Achter elk jaar zie je hoeveel percelen nog geen hoofdteelt hebben, of een vinkje als ze allemaal een hoofdteelt hebben. Percelen zonder hoofdteelt staan bovenaan. Kon {{appName}} geen gewas in de BRP vinden, bijvoorbeeld omdat er voor dat jaar nog geen BRP is, klik dan op **Hoofdteelt toevoegen** en kies het gewas. De gebruikelijke zaai- en einddatum van dat gewas worden ingevuld; pas ze aan als ze niet kloppen, en klik op **Voeg toe**. Je blijft daarbij in het overzicht. Klik op **Volgende**.
+6. Nodig de adviseurs uit die in NMI Portal aan je bedrijf gekoppeld waren. Ze staan al aangevinkt, met de rol die ze in NMI Portal hadden; wie daar eigenaar was, krijgt standaard de rol adviseur. Onder de rol staat wat die adviseur met je bedrijf mag; je kunt de rol per adviseur aanpassen. Wie nog geen account heeft, krijgt een e-mail om er een aan te maken. Doe je nu of deed je eerder mee aan het project BodemUp, vink dan ook de optie aan om BodemUp toegang te geven, zoals deelnemers doen. BodemUp krijgt de rol die het project daarvoor heeft gekozen; bij de optie staat welke dat is. Is die rol gewijzigd terwijl je de pagina open had, dan wordt BodemUp niet uitgenodigd en zie je dat. Klik op **Uitnodigen en voltooien**, of op **Overslaan** als je niemand wilt uitnodigen. Je komt dan bij je nieuwe bedrijf. Lukt een uitnodiging niet, dan staat je bedrijf toch klaar en zie je per adviseur wat er misging: uitgenodigd maar zonder e-mail, of niet uitgenodigd, met de reden. Kun je het meteen nog eens proberen, bijvoorbeeld omdat de e-mail niet verstuurd kon worden, dan nodig je die adviseurs met één knop opnieuw uit, met de rol die je koos. Na het maximum aantal uitnodigingen per uur probeer je het een uur later opnieuw. De adviseurs uit NMI Portal zie je alleen direct na het importeren, in hetzelfde browsertabblad; ben je die stap kwijt, nodig ze dan uit via [Toegang](/manual/samenwerken#toegang).
+
+Gegevens die {{appName}} niet kan overnemen, worden overgeslagen, bijvoorbeeld een bemesting met een meststof die {{appName}} niet kent. In het overzicht zie je per soort hoeveel er is overgeslagen; vul aan wat ontbreekt. Later meer mensen uitnodigen kan bij [Toegang](/manual/samenwerken#toegang).
+
+Een bedrijf kun je één keer importeren. Heb je het al geïmporteerd, dan brengt {{appName}} je naar dat bedrijf. Vindt {{appName}} geen bedrijf bij je e-mailadres? Log dan in met het e-mailadres dat je in NMI Portal gebruikte, maak je bedrijf zelf aan met **Bedrijf aanmaken**, of klik op **Naar ondersteuning**: het bericht aan de helpdesk staat dan al klaar.
+
+### Als adviseur je telers uitnodigen {#nmi-portal-adviseurs}
+
+Was je in NMI Portal adviseur van telers? Hun bedrijven kun je niet zelf importeren: dat doet de teler. Je kunt ze wel uitnodigen om over te stappen. Dat doe je op **Mijn bedrijven**, bij **Telers uit NMI Portal**. Heb je al bedrijven, dan staat dit blok onder je bedrijven, boven de Atlas, en wijst een melding bovenaan je erop zolang er telers zijn die je nog kunt uitnodigen. Heb je nog geen bedrijven, dan staat het direct onder het welkom. Ook bij **Nieuw bedrijf** zie je een melding die ernaar verwijst. Zie je het blok niet, dan vond {{appName}} geen telers bij je e-mailadres, is NMI Portal tijdelijk niet bereikbaar, of is importeren uit NMI Portal hier niet beschikbaar. Weet je zeker dat je adviseur was, laad de pagina dan later opnieuw.
+
+De telers staan in drie tabbladen: **Nog niet uitgenodigd**, **Uitgenodigd** en **Overgestapt**. Achter elk tabblad staat het aantal, zodat je ziet hoeveel telers al zijn overgestapt. Bij een overgestapte teler staat de naam van het nieuwe bedrijf; klik erop om het bedrijf te openen. Staat er **Nog geen toegang**, vraag de teler dan om je toegang te geven. Heb je meer dan 10 telers, dan kun je zoeken op de naam van de teler of het bedrijf.
+
+- Met de knop rechtsboven nodig je in één keer alle telers uit die je nog niet hebt uitgenodigd, hooguit 100 per keer. Je bevestigt dat eerst.
+- Vink telers aan om alleen die telers uit te nodigen.
+- Klik op **Uitnodigen** bij een teler om alleen die teler uit te nodigen.
+
+De teler krijgt een e-mail met jouw naam en een knop om het bedrijf te importeren. De e-mail gaat naar het adres dat de teler in NMI Portal gebruikte; dat adres zie je niet en kun je niet aanpassen. Na het importeren kan de teler je toegang geven tot het bedrijf.
+
+Een teler kan één keer per 7 dagen en in totaal 3 keer worden uitgenodigd; daarbij tellen ook de uitnodigingen van andere adviseurs van die teler mee. Bij de teler staat vanaf wanneer je opnieuw kunt uitnodigen met **Opnieuw uitnodigen**. Je kunt hooguit 100 uitnodigingen per 24 uur versturen. Een uitnodiging die niet kon worden verstuurd, telt niet mee.
+
+Lukt het uitnodigen niet, dan helpt de helpdesk. Met deze knoppen staat er een bericht voor je klaar:
+
+- **Adres doorgeven**: er is voor de teler geen e-mailadres bekend. Vul het juiste adres in.
+- **Adres klopt niet?**: het adres kan geen e-mail ontvangen, of je uitnodiging kwam niet aan en je kunt de teler nog niet opnieuw uitnodigen. Vul het juiste adres in; de helpdesk controleert het bij de teler en past het aan.
+- **Extra uitnodiging vragen**: de teler is al 3 keer uitgenodigd. Alleen de helpdesk kan dan nog een uitnodiging toestaan.
+
 ## Stap 1: Bedrijfsgegevens {#stappen}
 
 Klik op **Mijn bedrijven** op **Nieuw bedrijf** (of **Bedrijf aanmaken** als je nog geen bedrijven hebt).
 
 ![De eerste stap van een nieuw bedrijf: het KvK-nummer invullen](screenshot:bedrijf-aanmaken-gegevens)
 
-1. Vul het **KvK-nummer** in. Zie je de knop **Ophalen uit KvK**, klik er dan op: {{appName}} vult de naam en het adres in uit het Handelsregister. Controleer ze en pas ze zo nodig aan. Liever zelf invullen? Kies "Sla deze stap over en vul de gegevens zelf in".
+1. Vul het **KvK-nummer** in: 8 cijfers. Zie je de knop **Ophalen uit KvK**, klik er dan op: {{appName}} vult de naam en het adres in uit het Handelsregister. Controleer ze en pas ze zo nodig aan. Liever zelf invullen? Kies "Sla deze stap over en vul de gegevens zelf in".
 2. Controleer de **Bedrijfsnaam** en vul eventueel **Adres** en **Postcode** in.
 3. Kies het **Kalenderjaar**: het jaar waarmee je begint met invoeren.
 4. Geef onder Instellingen aan wat voor je bedrijf geldt: derogatie (alleen voor jaren vóór 2026), een voornemen tot weiden en of het bedrijf biologisch gecertificeerd is. Bij biologisch vul je eventueel het **SKAL-nummer** en **TRACES-nummer** in.
@@ -152,12 +193,15 @@ Wil je een adviseur of collega laten meekijken? Nodig ze hier alvast uit (zie [S
 
 ## Later percelen toevoegen {#percelen-toevoegen}
 
-Komt er een perceel bij, of heb je je registratie bij RVO aangepast? Op het bedrijfsdashboard vind je onder **Acties**:
+Komt er een perceel bij, of heb je je registratie bij RVO aangepast? Klik boven de lijst met percelen op **Percelen toevoegen** en kies:
 
+- **Kiezen op de kaart**: percelen aanklikken op de kaart.
 - **Ophalen bij RVO**: percelen opnieuw ophalen met eHerkenning.
 - **RVO Shapefile uploaden**: een nieuwe shapefile uploaden.
-- **Nieuwe percelen**: percelen aanklikken op de kaart.
-- **Upload bodemanalyses**: labrapporten voor meerdere percelen tegelijk uploaden.
+
+Op het bedrijfsdashboard staan dezelfde keuzes als knoppen onder **Gegevens**: **Percelen kiezen op de kaart**, **Percelen ophalen bij RVO** en **Shapefile uploaden**.
+
+Labrapporten voor meerdere percelen tegelijk upload je op het dashboard met de knop **Bodemanalyses uploaden** onder **Gegevens** (zie [Bodem](/manual/bodem)).
 
 Bij RVO en de shapefile vergelijkt {{appName}} wat er al in de app staat met wat RVO heeft, met dezelfde [statussen](#vergelijking). Klik daarna op **Wijzigingen toepassen** en bevestig met **Bevestigen**. Verwijder je percelen, dan heet die knop **Bevestigen en verwijderen**.
 
@@ -165,15 +209,17 @@ Bij RVO en de shapefile vergelijkt {{appName}} wat er al in de app staat met wat
 
 ## Bedrijfsinstellingen {#bedrijfsinstellingen}
 
-Via **Instellingen** op de bedrijfspagina pas je de bedrijfsgegevens aan. Eigenaren en adviseurs kunnen hier wijzigen; onderzoekers kunnen alleen kijken.
+Met **Instellingen** rechtsboven op het bedrijfsdashboard pas je de bedrijfsgegevens aan. Klik je op het dashboard op een kenmerk, zoals de beweiding, dan kom je direct bij die instelling. Eigenaren en adviseurs kunnen hier wijzigen; onderzoekers kunnen alleen kijken.
 
-| Tabblad             | Wat stel je in?                                                                                                                                           |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Gegevens**        | Bedrijfsnaam, KvK-nummer, adres en postcode.                                                                                                              |
-| **Derogatie**       | Vanaf 2026 bestaat derogatie niet meer. Voor 2020 tot en met 2025 zet je hem per jaar aan of uit; dat telt mee in de gebruiksruimte van die jaren.        |
-| **Bio-certificaat** | Start- en einddatum, TRACES- en SKAL-nummer van je biologische certificaat.                                                                               |
-| **Beweiding**       | Per jaar of je weidt of van plan bent te weiden. Dit telt mee in de berekeningen.                                                                         |
-| **Toegang**         | Wie mag er meekijken of meewerken (zie [Samenwerken](/manual/samenwerken)).                                                                               |
-| **Verwijderen**     | Het hele bedrijf verwijderen, inclusief alle percelen, gewassen, bemestingen, bodemanalyses en oogsten. Alleen de eigenaar kan dit, en het is definitief. |
+Je begint op een overzicht. Daar zie je per onderdeel wat er nu is ingesteld, zoals het KvK-nummer, of het bedrijf biologisch is, of je dit jaar weidt en wie er toegang heeft. Klik op een regel om het te wijzigen. Links staat een menu met alle instellingen (op een telefoon boven de pagina); met **Overzicht** ga je terug naar het overzicht.
 
-![De instellingen van een bedrijf, op het tabblad met de bedrijfsgegevens](screenshot:bedrijfsinstellingen)
+| Onderdeel               | Wat stel je in?                                                                                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Gegevens**            | Bedrijfsnaam, KvK-nummer, adres en postcode.                                                                                                                                         |
+| **Bio-certificaat**     | Start- en einddatum, TRACES- en SKAL-nummer van je biologische certificaat.                                                                                                          |
+| **Beweiding**           | Per jaar **Ja** of **Nee**: of je weidt of van plan bent te weiden. Dit telt mee voor de stikstofgebruiksruimte. Een jaar dat je nog niet hebt ingevuld, staat op **Niet ingevuld**. |
+| **Toegang**             | Wie mag er meekijken of meewerken (zie [Samenwerken](/manual/samenwerken)).                                                                                                          |
+| **Derogatie**           | Vanaf 2026 bestaat derogatie niet meer. Voor eerdere jaren kies je per jaar **Ja** of **Nee**; dat telt mee in de gebruiksruimte van die jaren.                                      |
+| **Bedrijf verwijderen** | Het hele bedrijf verwijderen, inclusief alle percelen, gewassen, bemestingen, bodemanalyses en oogsten. Alleen de eigenaar kan dit, en het is definitief.                            |
+
+![Het overzicht van de instellingen van een bedrijf](screenshot:bedrijfsinstellingen)

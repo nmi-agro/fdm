@@ -23,6 +23,8 @@ type Principal = {
   status: "active" | "pending"
   invitation_id?: string
   invitation_expires_at?: Date | string
+  acceptedFarmRoles: string[]
+  isVerified?: boolean
 }
 
 // Define props for the AccessManagementCard
@@ -32,6 +34,7 @@ type AccessManagementCardProps = {
   verificationProviders: AccessVerificationProvider[]
   /** Used in the "remove last verification provider" confirmation copy. */
   farmName: string | null
+  className?: string
 }
 
 export const AccessManagementCard = ({
@@ -39,11 +42,12 @@ export const AccessManagementCard = ({
   hasSharePermission,
   verificationProviders,
   farmName,
+  className,
 }: AccessManagementCardProps) => {
   return (
-    <Card className="md:col-span-2">
+    <Card className={className}>
       <CardHeader>
-        <CardTitle>Toegang</CardTitle>
+        <CardTitle>Wie heeft toegang</CardTitle>
         <CardDescription>
           {hasSharePermission
             ? "Beheer welke gebruikers en organisaties toegang hebben tot dit bedrijf"
@@ -76,6 +80,8 @@ export const AccessManagementCard = ({
                   status={principal.status}
                   invitation_id={principal.invitation_id}
                   invitation_expires_at={principal.invitation_expires_at}
+                  acceptedFarmRoles={principal.acceptedFarmRoles}
+                  isVerified={principal.type === "organization" && principal.isVerified === true}
                   hasSharePermission={hasSharePermission}
                   isVerificationProvider={isVerificationProvider}
                   isLastVerificationProvider={

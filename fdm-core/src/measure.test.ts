@@ -1,3 +1,4 @@
+import type { CatalogueMeasureItem } from "@nmi-agro/fdm-data"
 import { eq, inArray } from "drizzle-orm"
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest"
 import type { FdmServerType } from "./fdm-server.types"
@@ -16,6 +17,8 @@ import {
   getMeasures,
   getMeasuresForFarm,
   getMeasuresFromCatalogue,
+  isMeasureAvailableInYear,
+  isMeasureAvailableOn,
   removeMeasure,
   updateMeasure,
 } from "./measure"
@@ -650,6 +653,199 @@ describe("Measure Data Model", () => {
     it("should throw for unknown b_id_measure", async () => {
       await expect(removeMeasure(fdm, principal_id, "nonexistent")).rejects.toThrow()
     })
+  })
+
+  describe("availability", () => {
+    // Unique IDs, because the catalogue is shared between the test files
+    let inactive: CatalogueMeasureItem
+    let ending: CatalogueMeasureItem
+    let starting: CatalogueMeasureItem
+
+    beforeEach(async () => {
+      const suffix = createId()
+      const base = { m_source: "bln", m_description: null, m_summary: null, m_source_url: null }
+      inactive = {
+        ...base,
+        m_id: `bln_inactive_${suffix}`,
+        m_name: "Inactief",
+        m_conflicts: null,
+        m_available_start: "1970-01-01",
+        m_available_end: "1970-01-02",
+      }
+      ending = {
+        ...base,
+        m_id: `bln_ending_${suffix}`,
+        m_name: "Eindigt halverwege 2023",
+        m_conflicts: null,
+        m_available_start: "1970-01-01",
+        m_available_end: "2023-06-30",
+      }
+      starting = {
+        ...base,
+        m_id: `bln_starting_${suffix}`,
+        m_name: "Begint halverwege 2023",
+        m_conflicts: null,
+        m_available_start: "2023-07-01",
+        m_available_end: null,
+      }
+      await syncMeasuresCatalogueArray(fdm, [inactive, ending, starting])
+    })
+
+    it("should return the availability period of a catalogue entry", async () => {
+      const entry = await getMeasureFromCatalogue(fdm, ending.m_id)
+      expect(entry?.m_available_start).toBe("1970-01-01")
+      expect(entry?.m_available_end).toBe("2023-06-30")
+    })
+
+    it("should return only the measures available in a year", async () => {
+      const ids2023 = (await getMeasuresFromCatalogue(fdm, 2023)).map((c) => c.m_id)
+      expect(ids2023).toContain(ending.m_id)
+      expect(ids2023).toContain(starting.m_id)
+      expect(ids2023).toContain("bln_BM1") // no availability period
+      expect(ids2023).not.toContain(inactive.m_id)
+
+      const ids2024 = (await getMeasuresFromCatalogue(fdm, 2024)).map((c) => c.m_id)
+      expect(ids2024).toContain(starting.m_id)
+      expect(ids2024).not.toContain(ending.m_id)
+
+      const ids2022 = (await getMeasuresFromCatalogue(fdm, 2022)).map((c) => c.m_id)
+      expect(ids2022).toContain(ending.m_id)
+      expect(ids2022).not.toContain(starting.m_id)
+
+      const all = (await getMeasuresFromCatalogue(fdm)).map((c) => c.m_id)
+      expect(all).toEqual(expect.arrayContaining([inactive.m_id, ending.m_id, starting.m_id]))
+    })
+
+    it("should leave out a measure whose period ends before it starts", async () => {
+      const reversed: CatalogueMeasureItem = {
+        ...starting,
+        m_id: `bln_reversed_${createId()}`,
+        m_name: "Omgekeerde periode",
+        m_available_start: "2023-12-01",
+        m_available_end: "2023-01-01",
+      }
+      await syncMeasuresCatalogueArray(fdm, [reversed])
+      const ids2023 = (await getMeasuresFromCatalogue(fdm, 2023)).map((c) => c.m_id)
+      expect(ids2023).not.toContain(reversed.m_id)
+    })
+
+    it("should reject a measure that is not available on its start date", async () => {
+      await expect(
+        addMeasure(fdm, principal_id, b_id, inactive.m_id, new Date("2023-03-01")),
+      ).rejects.toMatchObject({ cause: { name: "MeasureNotAvailableError" } })
+      await expect(
+        addMeasure(fdm, principal_id, b_id, ending.m_id, new Date("2023-07-01")),
+      ).rejects.toMatchObject({
+        cause: {
+          message: `Measure ${ending.m_id} is not available on 2023-07-01: it is available from 1970-01-01 until 2023-06-30.`,
+        },
+      })
+      await expect(
+        addMeasure(fdm, principal_id, b_id, starting.m_id, new Date("2023-06-30")),
+      ).rejects.toMatchObject({ cause: { name: "MeasureNotAvailableError" } })
+    })
+
+    it("should accept a measure that is not available when that is allowed", async () => {
+      const b_id_measure = await addMeasure(
+        fdm,
+        principal_id,
+        b_id,
+        inactive.m_id,
+        new Date("2023-01-01"),
+        new Date("2023-12-31"),
+        true,
+      )
+
+      const measure = await getMeasure(fdm, principal_id, b_id_measure)
+      expect(measure.m_id).toBe(inactive.m_id)
+      expect(isMeasureAvailableInYear(measure, 2023)).toBe(false)
+    })
+
+    it("should accept a start date on the first or last day of the availability", async () => {
+      await expect(
+        addMeasure(fdm, principal_id, b_id, ending.m_id, new Date("2023-06-30")),
+      ).resolves.toBeTypeOf("string")
+      await expect(
+        addMeasure(fdm, principal_id, b_id, starting.m_id, new Date("2023-07-01")),
+      ).resolves.toBeTypeOf("string")
+    })
+
+    it("should return the availability period with a recorded measure", async () => {
+      await addMeasure(fdm, principal_id, b_id, ending.m_id, new Date("2023-03-01"))
+      const measures = await getMeasures(fdm, principal_id, b_id)
+      const measure = measures.find((m) => m.m_id === ending.m_id)
+      expect(measure?.m_available_start).toBe("1970-01-01")
+      expect(measure?.m_available_end).toBe("2023-06-30")
+    })
+
+    it("should reject a new start date outside the availability", async () => {
+      const b_id_measure = await addMeasure(
+        fdm,
+        principal_id,
+        b_id,
+        ending.m_id,
+        new Date("2023-03-01"),
+      )
+      await expect(
+        updateMeasure(fdm, principal_id, b_id_measure, new Date("2023-08-01")),
+      ).rejects.toMatchObject({ cause: { name: "MeasureNotAvailableError" } })
+    })
+
+    it("should still let a measure that is no longer available be ended", async () => {
+      const b_id_measure = await addMeasure(
+        fdm,
+        principal_id,
+        b_id,
+        ending.m_id,
+        new Date("2023-03-01"),
+      )
+      // The measure is set to inactive after it was recorded
+      await syncMeasuresCatalogueArray(fdm, [{ ...ending, m_available_end: "1970-01-02" }])
+      const entry = await getMeasureFromCatalogue(fdm, ending.m_id)
+      expect(entry?.m_available_end).toBe("1970-01-02")
+
+      await updateMeasure(
+        fdm,
+        principal_id,
+        b_id_measure,
+        new Date("2023-03-01"),
+        new Date("2023-10-31"),
+      )
+      const measure = await getMeasure(fdm, principal_id, b_id_measure)
+      expect(measure.m_end).toEqual(new Date("2023-10-31"))
+    })
+  })
+})
+
+describe("isMeasureAvailableInYear", () => {
+  it.each([
+    ["no availability period", null, null, true],
+    ["always available", "1970-01-01", null, true],
+    ["set to inactive", "1970-01-01", "1970-01-02", false],
+    ["ends on the last day of the previous year", "1970-01-01", "2025-12-31", false],
+    ["ends on the first day of the year", "1970-01-01", "2026-01-01", true],
+    ["starts on the last day of the year", "2026-12-31", null, true],
+    ["starts in the next year", "2027-01-01", null, false],
+    ["no start, ends in the year", null, "2026-06-30", true],
+    ["ends before it starts", "2026-12-01", "2026-01-01", false],
+  ])("%s", (_label, m_available_start, m_available_end, expected) => {
+    expect(isMeasureAvailableInYear({ m_available_start, m_available_end }, 2026)).toBe(expected)
+  })
+})
+
+describe("isMeasureAvailableOn", () => {
+  const measure = { m_available_start: "2026-01-01", m_available_end: "2026-12-31" }
+
+  it("should include the first and the last day", () => {
+    expect(isMeasureAvailableOn(measure, new Date("2026-01-01T00:00:00+01:00"))).toBe(true)
+    expect(isMeasureAvailableOn(measure, new Date("2026-12-31T23:59:59+01:00"))).toBe(true)
+  })
+
+  it("should compare the calendar date in Europe/Amsterdam", () => {
+    // 31 December 2025 23:30 UTC is already 1 January 2026 in Europe/Amsterdam
+    expect(isMeasureAvailableOn(measure, new Date("2025-12-31T23:30:00Z"))).toBe(true)
+    // 31 December 2026 23:30 UTC is 1 January 2027 in Europe/Amsterdam
+    expect(isMeasureAvailableOn(measure, new Date("2026-12-31T23:30:00Z"))).toBe(false)
   })
 })
 

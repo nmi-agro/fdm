@@ -1,22 +1,35 @@
 /**
- * The farm dashboard (`farm.$b_id_farm._index`) looks up the BRP-based cultivation suggestions
- * of the fields without a main cultivation for the whole farm at once, and does not wait for
- * them: the loader returns a promise. The results per field must be the same as those of the
- * per-field lookup, and accepting the suggestions adds them as before.
+ * The farm dashboard (`farm.$b_id_farm._index`) reads only the database, so the sidebar can
+ * prefetch it: the BRP-based cultivation suggestions load afterwards from the
+ * `cultivation-suggestions` resource route (tested on its own). Accepting the suggestions from
+ * the dashboard adds them as before.
  *
  * The NMI API is replaced by a stub that answers per location. Every run uses new locations, so
  * the estimates are never cached yet and the requests can be counted. The API key is set in the
  * server config with `withNmiApiKey` and `setNmiApiKey`.
  */
-import { addField, getCultivationsForFarm, getFields } from "@nmi-agro/fdm-core"
+import {
+  acceptInvitation,
+  addCultivation,
+  addFarm,
+  addField,
+  addHerd,
+  enableAnimalCategoryCatalogue,
+  enableCultivationCatalogue,
+  getCultivationsForFarm,
+  getFields,
+  grantRoleToFarm,
+  listPendingInvitationsForPrincipal,
+} from "@nmi-agro/fdm-core"
+import { sql } from "drizzle-orm"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
-import type { CultivationSuggestionResult } from "~/lib/cultivation-suggestion.server"
-import { getCultivationSuggestionResult } from "~/lib/cultivation-suggestion.server"
 import { fdm } from "~/lib/fdm.server"
 import { getMainCultivation } from "~/lib/hoofdteelt.server"
 import { action, loader } from "~/routes/farm.$b_id_farm._index"
 import {
   loaderArgs,
+  nmiEstimatesBody,
+  randomSquare,
   runRoute,
   type SeededUser,
   seedUserWithFarm,
@@ -38,55 +51,6 @@ let estimatesRequests = 0
 /** Holds the answers of the NMI API back until it resolves. */
 let gate: Promise<void> = Promise.resolve()
 
-const estimatesBody = (year: number, b_lu_brp: number | undefined) => ({
-  data: {
-    ...Object.fromEntries(
-      [
-        "a_al_ox",
-        "a_ca_co",
-        "a_ca_co_po",
-        "a_caco3_if",
-        "a_cec_co",
-        "a_clay_mi",
-        "a_cn_fr",
-        "a_com_fr",
-        "a_cu_cc",
-        "a_fe_ox",
-        "a_k_cc",
-        "a_k_co",
-        "a_k_co_po",
-        "a_mg_cc",
-        "a_mg_co",
-        "a_mg_co_po",
-        "a_n_pmn",
-        "a_n_rt",
-        "a_p_al",
-        "a_p_cc",
-        "a_p_ox",
-        "a_p_rt",
-        "a_p_sg",
-        "a_p_wa",
-        "a_ph_cc",
-        "a_s_rt",
-        "a_sand_mi",
-        "a_silt_mi",
-        "a_som_loi",
-        "a_zn_cc",
-        "b_gwl_ghg",
-        "b_gwl_glg",
-        "b_c_st03",
-        "b_som_potential",
-        "b_c_st03_potential",
-        "b_c_delta",
-      ].map((key) => [key, 1]),
-    ),
-    b_soiltype_agr: "dekzand",
-    b_gwl_class: "IIb",
-    cultivations: b_lu_brp === undefined ? [] : [{ year, b_lu_brp }],
-    cultivations_advanced: [],
-  },
-})
-
 const fetchStub: typeof fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input))
   if (url.origin !== NMI_ORIGIN) return realFetch(input, init)
@@ -99,7 +63,9 @@ const fetchStub: typeof fetch = async (input, init) => {
     `${url.searchParams.get("a_lat")},${url.searchParams.get("a_lon")}`,
   )
   if (crop === undefined) return new Response("Unknown location", { status: 400 })
-  return Response.json(estimatesBody(owner.ids.year, crop === "none" ? undefined : crop))
+  return Response.json(
+    nmiEstimatesBody(crop === "none" ? [] : [{ year: owner.ids.year, b_lu_brp: crop }]),
+  )
 }
 
 let owner: SeededUser
@@ -107,25 +73,6 @@ let owner: SeededUser
 let grassField: string
 /** A field without a main cultivation for which the NMI API knows no crop in the year. */
 let noCropField: string
-
-/** A small square at a location that no earlier run used. */
-const square = () => {
-  const lon = 5 + Math.random()
-  const lat = 52 + Math.random()
-  const d = 0.001
-  return {
-    type: "Polygon" as const,
-    coordinates: [
-      [
-        [lon, lat],
-        [lon + d, lat],
-        [lon + d, lat + d],
-        [lon, lat + d],
-        [lon, lat],
-      ],
-    ],
-  }
-}
 
 beforeAll(async () => {
   vi.stubGlobal("fetch", fetchStub)
@@ -137,7 +84,7 @@ beforeAll(async () => {
     owner.ids.farm,
     "Grasland zonder gewas",
     null,
-    square(),
+    randomSquare(),
     start,
     "nl_01",
   )
@@ -147,7 +94,7 @@ beforeAll(async () => {
     owner.ids.farm,
     "Perceel zonder BRP-gewas",
     null,
-    square(),
+    randomSquare(),
     start,
     "nl_01",
   )
@@ -176,71 +123,177 @@ function dashboardArgs() {
 }
 
 type DashboardData = {
-  fieldsMissingCultivation: number
-  fieldsMissingCultivationDetails: Promise<
-    { b_id: string; b_name: string; result: CultivationSuggestionResult }[]
-  >
+  canWrite: boolean
+  farm: { roleLabel: string | null }
+  fields: { count: number; missingMainCultivation: { b_id: string; b_name: string }[] }
+  map: { geojson: { features: { properties: { b_id: string; hasMainCultivation: boolean } }[] } }
 }
 
 describe("farm dashboard", () => {
-  it("renders without waiting for the suggestions, which match the per-field lookup", async () => {
-    let release!: () => void
-    gate = new Promise((resolve) => {
-      release = resolve
-    })
+  it("reads only the database: no request to the NMI API", async () => {
     signInAs(owner.user)
-
-    // The loader returns while the NMI API has not answered yet
     const { status, data } = await runRoute(() => loader(dashboardArgs()))
     expect(status).toBe(200)
+    expect(estimatesRequests).toBe(0)
+
     const result = data as DashboardData
-    expect(result.fieldsMissingCultivation).toBe(2)
-    const pending = Symbol("pending")
-    expect(
-      await Promise.race([
-        result.fieldsMissingCultivationDetails,
-        new Promise((resolve) => setTimeout(() => resolve(pending), 50)),
+    expect(result.fields.missingMainCultivation).toEqual(
+      expect.arrayContaining([
+        { b_id: grassField, b_name: "Grasland zonder gewas" },
+        { b_id: noCropField, b_name: "Perceel zonder BRP-gewas" },
       ]),
-    ).toBe(pending)
-
-    release()
-    const details = await result.fieldsMissingCultivationDetails
-    // One request per field, as before
-    expect(estimatesRequests).toBe(2)
-
-    expect(details.map((field) => field.b_id).sort()).toEqual([grassField, noCropField].sort())
-    const byField = new Map(details.map((field) => [field.b_id, field]))
-    expect(byField.get(grassField)?.b_name).toBe("Grasland zonder gewas")
-    expect(byField.get(grassField)?.result).toMatchObject({
-      status: "suggested",
-      suggestion: { b_lu_catalogue: "nl_265" },
-    })
-    expect(byField.get(noCropField)?.result).toEqual({ status: "no_estimate" })
-
-    for (const b_id of [grassField, noCropField]) {
-      expect(byField.get(b_id)?.result).toEqual(
-        await getCultivationSuggestionResult(
-          fdm,
-          owner.user.id,
-          owner.ids.farm,
-          b_id,
-          owner.ids.year,
-          "test-key",
-        ),
-      )
-    }
+    )
+    // The map marks the fields without a main cultivation
+    const onMap = new Map(
+      result.map.geojson.features.map((feature) => [
+        feature.properties.b_id,
+        feature.properties.hasMainCultivation,
+      ]),
+    )
+    expect(onMap.get(grassField)).toBe(false)
+    expect(onMap.get(noCropField)).toBe(false)
   })
 
-  it("has no suggestions without an NMI API key", async () => {
-    setNmiApiKey(undefined)
+  it("tells a farm under way from a new farm, also in a year without applications", async () => {
     signInAs(owner.user)
-    const { data } = await runRoute(() => loader(dashboardArgs()))
-    const details = await (data as DashboardData).fieldsMissingCultivationDetails
-    expect(details.map((field) => field.result.status)).toEqual([
-      "not_configured",
-      "not_configured",
-    ])
-    expect(estimatesRequests).toBe(0)
+    type History = {
+      farm: { hasHistory: boolean }
+      fertilizer: { applicationCount: number }
+      harvest: { harvestCount: number }
+    }
+    // The seed applies fertilizer in its year only, so the year before has none of its own
+    const previousYear = String(owner.ids.year - 1)
+    const before = await runRoute(() =>
+      loader(
+        loaderArgs(`/farm/${owner.ids.farm}?calendar=${previousYear}`, {
+          b_id_farm: owner.ids.farm,
+        }),
+      ),
+    )
+    expect(before.status).toBe(200)
+    expect(before.data).toMatchObject({
+      farm: { hasHistory: true },
+      fertilizer: { applicationCount: 0 },
+      harvest: { harvestCount: 0 },
+    } satisfies History)
+
+    const emptyFarm = await addFarm(fdm, owner.user.id, "Nieuw bedrijf", null, null, null)
+    const empty = await runRoute(() =>
+      loader(loaderArgs(`/farm/${emptyFarm}?calendar=${owner.ids.year}`, { b_id_farm: emptyFarm })),
+    )
+    expect(empty.status).toBe(200)
+    expect(empty.data).toMatchObject({ farm: { hasHistory: false } })
+  })
+
+  it("asks for the grazing intention only of a farm with grassland and livestock", async () => {
+    signInAs(owner.user)
+    const { year } = owner.ids
+    const start = new Date(Date.UTC(year - 1, 0, 1, 12))
+    const b_id_farm = await addFarm(fdm, owner.user.id, "Graslandbedrijf", null, null, null)
+    await enableCultivationCatalogue(fdm, owner.user.id, b_id_farm, "brp")
+    await enableAnimalCategoryCatalogue(fdm, owner.user.id, b_id_farm, "rvo")
+    const b_id = await addField(
+      fdm,
+      owner.user.id,
+      b_id_farm,
+      "Weiland",
+      null,
+      randomSquare(),
+      start,
+      "nl_01",
+    )
+    const needsGrazingIntention = async () => {
+      const { status, data } = await runRoute(() =>
+        loader(loaderArgs(`/farm/${b_id_farm}?calendar=${year}`, { b_id_farm })),
+      )
+      expect(status).toBe(200)
+      return (data as { farm: { needsGrazingIntention: boolean } }).farm.needsGrazingIntention
+    }
+
+    await addCultivation(fdm, owner.user.id, "nl_265", b_id, start)
+    expect(await needsGrazingIntention()).toBe(false)
+
+    await addHerd(fdm, owner.user.id, b_id_farm, { l_id_category: "rvo_100", l_start: start })
+    expect(await needsGrazingIntention()).toBe(true)
+  })
+
+  it("counts buffer strips apart from the production fields", async () => {
+    const farmer = await seedUserWithFarm("dashboardbuffer")
+    const start = new Date(Date.UTC(farmer.ids.year - 1, 0, 1, 12))
+    const before = (await getFields(fdm, farmer.user.id, farmer.ids.farm)).length
+    const strip = await addField(
+      fdm,
+      farmer.user.id,
+      farmer.ids.farm,
+      "Bufferstrook langs de sloot",
+      null,
+      randomSquare(),
+      start,
+      "nl_01",
+      undefined,
+      true,
+    )
+
+    signInAs(farmer.user)
+    const { status, data } = await runRoute(() =>
+      loader(
+        loaderArgs(`/farm/${farmer.ids.farm}?calendar=${farmer.ids.year}`, {
+          b_id_farm: farmer.ids.farm,
+        }),
+      ),
+    )
+    expect(status).toBe(200)
+    const result = data as {
+      fields: {
+        count: number
+        production: { count: number }
+        excluded: { bufferstrip: number; nature: number; landscape_element: number }
+        missingMainCultivation: { b_id: string }[]
+      }
+    }
+    expect(result.fields.count).toBe(before + 1)
+    expect(result.fields.production.count).toBe(before)
+    expect(result.fields.excluded).toEqual({ bufferstrip: 1, nature: 0, landscape_element: 0 })
+    // A buffer strip without a main cultivation is no gap to fill in
+    expect(result.fields.missingMainCultivation.map((field) => field.b_id)).not.toContain(strip)
+  })
+
+  it("returns the farm, its fields and the write permission of the owner", async () => {
+    signInAs(owner.user)
+    const { status, data } = await runRoute(() => loader(dashboardArgs()))
+    expect(status).toBe(200)
+    expect(data).toMatchObject({
+      b_id_farm: owner.ids.farm,
+      canWrite: true,
+      farm: { roleLabel: "Eigenaar" },
+      farmOptions: expect.arrayContaining([expect.objectContaining({ b_id_farm: owner.ids.farm })]),
+    })
+  })
+
+  it("offers no changes to a user who may only read the farm", async () => {
+    const researcher = await seedUserWithFarm("dashboardresearcher")
+    // Only a verified address can accept an invitation
+    await fdm.execute(
+      sql`update "fdm-authn"."user" set email_verified = true where id = ${researcher.user.id}`,
+    )
+    await grantRoleToFarm(fdm, owner.user.id, researcher.user.email, owner.ids.farm, "researcher")
+    const invitation = (await listPendingInvitationsForPrincipal(fdm, researcher.user.id)).find(
+      (candidate) => candidate.resource_id === owner.ids.farm,
+    )
+    if (!invitation) throw new Error("The researcher has no invitation for the farm")
+    await acceptInvitation(fdm, invitation.invitation_id, researcher.user.id)
+
+    signInAs(researcher.user)
+    const { status, data } = await runRoute(() => loader(dashboardArgs()))
+    expect(status).toBe(200)
+    expect(data).toMatchObject({ canWrite: false, farm: { roleLabel: "Onderzoeker" } })
+  })
+
+  it("refuses another user's farm", async () => {
+    const stranger = await seedUserWithFarm("stranger")
+    signInAs(stranger.user)
+    const { status } = await runRoute(() => loader(dashboardArgs()))
+    expect(status).toBe(403)
   })
 
   it("adds the suggested main cultivations of the selected fields", async () => {
@@ -263,13 +316,14 @@ describe("farm dashboard", () => {
       } as unknown as Parameters<typeof action>[0]),
     )
     expect(status).toBe(200)
-    expect(data).toEqual({ acceptedCount: 1, failedCount: 0 })
-
     const cultivations = await getCultivationsForFarm(fdm, owner.user.id, owner.ids.farm)
-    expect(
-      getMainCultivation(cultivations.get(grassField) ?? [], String(owner.ids.year))
-        ?.b_lu_catalogue,
-    ).toBe("nl_265")
+    const main = getMainCultivation(cultivations.get(grassField) ?? [], String(owner.ids.year))
+    expect(main?.b_lu_catalogue).toBe("nl_265")
+    expect(data).toEqual({
+      acceptedCount: 1,
+      failedCount: 0,
+      acceptedBIds: [grassField],
+    })
     expect(cultivations.get(noCropField) ?? []).toEqual([])
   })
 })

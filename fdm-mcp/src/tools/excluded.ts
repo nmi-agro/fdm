@@ -51,12 +51,42 @@ export const EXCLUDED_OPERATIONS: Readonly<Record<string, string>> = {
     "needs a lab report (PDF) upload, which the MCP server does not support yet. Import reports in the web app or with the REST API",
 
   // Not part of the first MCP release; add when there is a clear use for assistants.
-  listFertilizerPlans: "fertilizer plans are generated PDF reports; not in the first release",
-  createFertilizerPlan: "fertilizer plans are generated PDF reports; not in the first release",
-  getFertilizerPlan: "fertilizer plans are generated PDF reports; not in the first release",
-  downloadFertilizerPlanPdf: "binary PDF download",
-  deleteFertilizerPlan: "fertilizer plans are generated PDF reports; not in the first release",
+  listReports: "reports become tools together with sharing reports over the API",
+  createReport: "reports become tools together with sharing reports over the API",
+  getReport: "reports become tools together with sharing reports over the API",
+  downloadReportPdf: "binary PDF download",
+  downloadReportJson: "reports become tools together with sharing reports over the API",
+  deleteReport: "reports become tools together with sharing reports over the API",
   listInvitations: "sharing and invitations are account actions; not in the first release",
   acceptInvitation: "sharing and invitations are account actions; not in the first release",
   declineInvitation: "sharing and invitations are account actions; not in the first release",
+
+  // Drainage and onderbemaling. The tool list is close to its limit, so these become tools once
+  // it is reorganized; until then they are available in the web app and the REST API.
+  ...Object.fromEntries(
+    [
+      "listFieldDrainages",
+      "listFarmDrainages",
+      "createDrainage",
+      "getDrainage",
+      "updateDrainage",
+      "replaceDrainage",
+      "deleteDrainage",
+      "listDrainageLevels",
+      "createDrainageLevel",
+      "updateDrainageLevel",
+      "deleteDrainageLevel",
+      "listDrainageFlushings",
+      "createDrainageFlushing",
+      "updateDrainageFlushing",
+      "deleteDrainageFlushing",
+      "listSubpolderStatuses",
+      "createSubpolderStatus",
+      "updateSubpolderStatus",
+      "deleteSubpolderStatus",
+    ].map((name) => [
+      name,
+      "drainage and onderbemaling are not available as tools yet; use the web app or the REST API",
+    ]),
+  ),
 }

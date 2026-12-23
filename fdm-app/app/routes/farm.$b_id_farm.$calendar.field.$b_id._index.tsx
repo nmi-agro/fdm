@@ -9,6 +9,7 @@ import {
   calculateNitrogenBalance,
   calculateOrganicMatterBalance,
   calculatePhosphateBalance,
+  collectGrazingInputForBalances,
   collectInputForNitrogenBalance,
   collectInputForOrganicMatterBalance,
   collectInputForPhosphateBalance,
@@ -19,10 +20,14 @@ import {
 import {
   checkPermission,
   type Cultivation,
+  type Drainage,
+  type SubpolderStatus,
+  fdmSchema,
   getCultivations,
   getCultivationsForFarm,
   getCultivationsFromCatalogue,
   getCurrentSoilData,
+  getDrainages,
   getField,
   getFields,
   getFertilizerApplications,
@@ -32,6 +37,8 @@ import {
   getParametersForHarvestCat,
   getSoilAnalyses,
   getSoilParametersDescription,
+  getSubpolderStatuses,
+  isDrained,
   listAvailableAcquiringMethods,
 } from "@nmi-agro/fdm-core"
 import { getCultivationCatalogue, getLastCultivationAvailabilityYear } from "@nmi-agro/fdm-data"
@@ -44,6 +51,7 @@ import type {
   FieldDashboardBlnSummary,
   FieldDashboardCultivationHistoryEntry,
   FieldDashboardData,
+  FieldDashboardDrainageSummary,
   FieldDashboardFertilizerAsyncSummary,
   FieldDashboardNitrogenBalanceSummary,
   FieldDashboardNormSummary,
@@ -112,6 +120,49 @@ function toIsoString(value: Date | string | null | undefined) {
 function toDate(value: Date | string | null | undefined) {
   if (!value) return undefined
   return value instanceof Date ? value : new Date(value)
+}
+
+/** The drainage and onderbemaling of a field in a timeframe, for the dashboard tile. */
+function summarizeDrainage(
+  drainages: Drainage[],
+  subpolderStatuses: SubpolderStatus[],
+  timeframe: ReturnType<typeof getTimeframe>,
+): FieldDashboardDrainageSummary {
+  // getDrainages returns the newest first
+  const drainage = drainages[0]
+  // The statuses come in ascending order, the last earlier one included: the newest one holds at
+  // the end of the timeframe, so a status that ended during the year is not shown as current
+  const latestStatus = subpolderStatuses.at(-1)
+  const subpolder = latestStatus?.b_subpolder ?? null
+  // When that status began during the timeframe, say since when, so a status known only from
+  // December is not read as one for the whole year
+  const timeframeStart = timeframe.start?.getTime() ?? Number.NEGATIVE_INFINITY
+  const subpolderSince =
+    latestStatus && latestStatus.b_subpolder_date.getTime() > timeframeStart
+      ? toIsoString(latestStatus.b_subpolder_date)
+      : null
+  if (!drainage) return { current: null, subpolder, subpolderSince }
+
+  const typeLabel =
+    fdmSchema.drainageTypeOptions.find((option) => option.value === drainage.b_drain_type)?.label ??
+    drainage.b_drain_type
+  // The levels come in ascending order, the last earlier one included
+  const latestLevel = drainage.levels.at(-1)
+  return {
+    current: {
+      typeLabel,
+      drained: isDrained(drainage),
+      start: toIsoString(drainage.b_drain_start),
+      end: toIsoString(drainage.b_drain_end),
+      depth: drainage.b_drain_depth,
+      spacing: drainage.b_drain_spacing,
+      level: latestLevel?.b_drain_level ?? null,
+      levelSince: toIsoString(latestLevel?.b_drain_level_date),
+      lastFlushing: toIsoString(drainage.flushings[0]?.b_drain_flushing_date),
+    },
+    subpolder,
+    subpolderSince,
+  }
 }
 
 function buildErrorResult<T>(message: string): AsyncTileResult<T> {
@@ -310,6 +361,8 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       soilAnalyses,
       measures,
       harvestsForUrlFarm,
+      drainages,
+      subpolderStatuses,
     ] = await Promise.all([
       getField(fdm, session.principal_id, b_id),
       getFields(fdm, session.principal_id, b_id_farm, timeframe),
@@ -326,6 +379,8 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       getMeasures(fdm, session.principal_id, b_id, timeframe),
       // One read for the harvests of all cultivations, instead of one per cultivation
       getHarvestsForFarm(fdm, session.principal_id, b_id_farm, timeframe),
+      getDrainages(fdm, session.principal_id, b_id, timeframe),
+      getSubpolderStatuses(fdm, session.principal_id, b_id, timeframe),
     ])
 
     const currentSoilData = enrichCurrentSoilDataWithNlv(currentSoilDataRaw)
@@ -857,11 +912,21 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       }
     })()
 
+    // The three balances share one read of the grazing data of this field; when it fails, each
+    // balance reads it itself
+    const grazingPromise = field.b_bufferstrip
+      ? Promise.resolve(undefined)
+      : collectGrazingInputForBalances(fdm, session.principal_id, b_id_farm, timeframe, b_id).catch(
+          () => undefined,
+        )
+
     const nitrogenBalancePromise = computeFieldBalanceResult<FieldDashboardNitrogenBalanceSummary>({
       isBufferstrip: !!field.b_bufferstrip,
       bufferstripMessage: "Bufferstroken hebben geen stikstofbalans.",
-      collectInput: () =>
-        collectInputForNitrogenBalance(fdm, session.principal_id, b_id_farm, timeframe, b_id),
+      collectInput: async () =>
+        collectInputForNitrogenBalance(fdm, session.principal_id, b_id_farm, timeframe, b_id, {
+          grazing: await grazingPromise,
+        }),
       calculate: (input) =>
         calculateNitrogenBalance(fdm, input as Parameters<typeof calculateNitrogenBalance>[1]),
       b_id,
@@ -896,13 +961,14 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
       computeFieldBalanceResult<FieldDashboardOrganicMatterBalanceSummary>({
         isBufferstrip: !!field.b_bufferstrip,
         bufferstripMessage: "Bufferstroken hebben geen organische stofbalans.",
-        collectInput: () =>
+        collectInput: async () =>
           collectInputForOrganicMatterBalance(
             fdm,
             session.principal_id,
             b_id_farm,
             timeframe,
             b_id,
+            { grazing: await grazingPromise },
           ),
         calculate: (input) => {
           type InputType = Omit<
@@ -944,9 +1010,10 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
             : exclusion === "nature"
               ? "Natuurpercelen hebben geen fosfaatbalans."
               : "Bufferstroken hebben geen fosfaatbalans.",
-        collectInput: () =>
+        collectInput: async () =>
           collectInputForPhosphateBalance(fdm, session.principal_id, b_id_farm, timeframe, b_id, {
             nmiApiKey: getNmiApiKey(),
+            grazing: await grazingPromise,
           }),
         calculate: (input) =>
           calculatePhosphateBalance(fdm, input as Parameters<typeof calculatePhosphateBalance>[1]),
@@ -1029,6 +1096,7 @@ export async function loader({ request, params, url }: LoaderFunctionArgs) {
         unknownCount,
         bcs: bcsSummary,
       },
+      drainage: summarizeDrainage(drainages, subpolderStatuses, timeframe),
       measures: {
         items: measures.map((measure) => ({
           b_id_measure: measure.b_id_measure,

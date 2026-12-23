@@ -19,6 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover
 import { Spinner } from "~/components/ui/spinner"
 import { getMeasureCode } from "~/lib/measures-catalogue"
 import { MeasureDetailLink } from "./measure-detail-link"
+import { MeasureNotCountedNote } from "./measure-not-counted"
 import { measuresTableFeatures } from "./table-features"
 
 export type MeasureTableRow = {
@@ -32,6 +33,8 @@ export type MeasureTableRow = {
     m_end: Date | null
   }[]
   actualFieldCount?: number
+  /** The calendar year in which the measure is not available and does not count, if any */
+  notCountedInYear?: number
 }
 
 function formatDate(d: Date | null): string {
@@ -63,6 +66,9 @@ export function getColumns(
           <p className="text-muted-foreground text-xs tabular-nums">
             {getMeasureCode(row.original.m_id)}
           </p>
+          {row.original.notCountedInYear !== undefined && (
+            <MeasureNotCountedNote year={row.original.notCountedInYear} className="mt-1" />
+          )}
         </div>
       ),
     },
@@ -182,6 +188,7 @@ export function getColumns(
             size="icon"
             className="text-muted-foreground hover:text-foreground h-8 w-8"
             title="Bewerken / afsluiten"
+            aria-label={`${row.original.m_name} bewerken of afsluiten`}
             onClick={() => onEdit?.(row.original)}
           >
             <Pencil className="h-4 w-4" />
@@ -219,6 +226,7 @@ function DeleteMeasureDialog({
             size="icon"
             className="text-muted-foreground hover:text-destructive h-8 w-8"
             title="Verwijderen"
+            aria-label={`${row.m_name} verwijderen`}
             disabled={isDeleting}
           >
             {isDeleting ? <Spinner className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}

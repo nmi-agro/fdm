@@ -1359,6 +1359,33 @@ describe("Soil sampling zones", () => {
     expect(forFarm.get(b_id)?.find((item) => item.parameter === "a_p_al")?.value).toBeCloseTo(30, 1)
   })
 
+  it("combines zones sampled in different years within four years", async () => {
+    const a_id_west = await add("2025-04-01", { a_p_al: 40, b_sampling_geometry_zone: westZone })
+    // An older analysis of the west zone is replaced by the newer one
+    await add("2023-03-01", { a_p_al: 99, b_sampling_geometry_zone: westZone })
+    const a_id_east = await add("2024-03-15", { a_p_al: 20, b_sampling_geometry_zone: eastZone })
+
+    const current = await getCurrentSoilData(fdm, principal_id, b_id)
+    const p = current.find((item) => item.parameter === "a_p_al")
+    expect(p?.sources.map((s) => s.a_id)).toEqual([a_id_west, a_id_east])
+    expect(p?.value).toBeCloseTo(30, 1)
+    expect(p?.is_aggregated).toBe(true)
+    expect(p?.coverage).toBeCloseTo(1, 3)
+    expect(p?.has_coverage_warning).toBe(false)
+  })
+
+  it("does not combine a zone sampled more than four years before the newest zone", async () => {
+    const a_id_west = await add("2025-04-01", { a_p_al: 40, b_sampling_geometry_zone: westZone })
+    await add("2021-03-31", { a_p_al: 20, b_sampling_geometry_zone: eastZone })
+
+    const current = await getCurrentSoilData(fdm, principal_id, b_id)
+    const p = current.find((item) => item.parameter === "a_p_al")
+    expect(p?.sources.map((s) => s.a_id)).toEqual([a_id_west])
+    expect(p?.value).toBe(40)
+    expect(p?.coverage).toBeCloseTo(0.5, 2)
+    expect(p?.has_coverage_warning).toBe(true)
+  })
+
   it("uses only the remaining area of an older zone that overlaps a newer zone", async () => {
     // A newer west zone and an older zone that covers the whole field
     await add("2024-03-20", { a_p_al: 40, b_sampling_geometry_zone: westZone })

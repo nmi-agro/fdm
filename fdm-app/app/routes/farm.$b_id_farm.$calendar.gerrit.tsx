@@ -70,7 +70,7 @@ import { useAnalytics } from "~/hooks/use-analytics"
 import { useHydrated } from "~/hooks/use-hydrated"
 import { useKeyedState } from "~/hooks/use-keyed-state"
 import { getSession } from "~/lib/auth.server"
-import { getCalendar, getTimeframe } from "~/lib/calendar"
+import { getCalendar, getFarmDashboardPath, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { fdm } from "~/lib/fdm.server"
 import { getGerritUsage } from "~/lib/gerrit-limit.server"
@@ -299,7 +299,7 @@ function GerritApp() {
   }, [capture, farm.b_id_farm, calendar])
 
   const headerAction = {
-    to: `/farm/${farm.b_id_farm}`,
+    to: getFarmDashboardPath(farm.b_id_farm, calendar),
     label: "Terug naar bedrijf",
     disabled: false,
   }
@@ -333,6 +333,8 @@ function GerritApp() {
   )
 
   const eventSourceRef = useRef<EventSource | null>(null)
+  // One ID per attempt, so the clarify run and the plan run share a PostHog AI session
+  const sessionIdRef = useRef<string | null>(null)
 
   const isAIGenerating = phase === "clarifying" || phase === "generating"
 
@@ -368,6 +370,7 @@ function GerritApp() {
       const searchParams = new URLSearchParams()
       searchParams.set("b_id_farm", farm.b_id_farm)
       searchParams.set("calendar", calendar)
+      if (sessionIdRef.current) searchParams.set("sessionId", sessionIdRef.current)
       Object.entries(formData).forEach(([key, value]) => {
         if (value === undefined) return
         if (key === "selectedFertilizerIds") {
@@ -496,6 +499,7 @@ function GerritApp() {
       setClarifyingQuestions([])
       setPendingFormData(formData)
       setPhase("clarifying")
+      sessionIdRef.current = crypto.randomUUID()
 
       const searchParams = buildSearchParams(formData)
       const es = new EventSource(`/api/gerrit/clarify?${searchParams.toString()}`)
@@ -561,7 +565,6 @@ function GerritApp() {
           ? (fertilizerOptions.map((f) => f.p_id_catalogue) as any)
           : undefined,
       additionalContext: "",
-      geminiModel: "gemini-3.7-flash",
     },
     submitHandlers: {
       onValid: handleSubmit,

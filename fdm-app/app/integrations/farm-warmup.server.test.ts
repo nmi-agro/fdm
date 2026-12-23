@@ -11,15 +11,19 @@ const mocks = vi.hoisted(() => ({
   getMeasureAdviceForFields: vi.fn(),
   getNitrogenBalanceForFarm: vi.fn(),
   getOrganicMatterBalanceForFarm: vi.fn(),
+  getPhosphateBalanceForFarm: vi.fn(),
   reportError: vi.fn(),
 }))
 
 vi.mock("@nmi-agro/fdm-core", () => ({ getFields: mocks.getFields }))
+// The unit tests run without a build of the workspace packages; spans are not under test here
+vi.mock("@nmi-agro/fdm-otel", () => ({
+  ATTR: {},
+  withSpan: (_name: string, _attributes: unknown, fn: (span: unknown) => unknown) =>
+    fn({ setAttribute: () => undefined }),
+}))
 vi.mock("~/lib/fdm.server", () => ({ fdm: {} }))
 vi.mock("~/lib/error", () => ({ reportError: mocks.reportError }))
-vi.mock("~/lib/timing.server", () => ({
-  withTiming: (_id: string, _event: string, _props: unknown, fn: () => Promise<unknown>) => fn(),
-}))
 vi.mock("~/lib/nutrient-advice.server", () => ({
   startFarmNutrientAdviceCalculation: mocks.startFarmNutrientAdviceCalculation,
 }))
@@ -37,6 +41,7 @@ vi.mock("./bln3.server", () => ({
 vi.mock("./calculator", () => ({
   getNitrogenBalanceForFarm: mocks.getNitrogenBalanceForFarm,
   getOrganicMatterBalanceForFarm: mocks.getOrganicMatterBalanceForFarm,
+  getPhosphateBalanceForFarm: mocks.getPhosphateBalanceForFarm,
 }))
 
 const { warmFarmCalculations } = await import("./farm-warmup.server")
@@ -59,6 +64,7 @@ beforeEach(() => {
   mocks.getMeasureAdviceForFields.mockResolvedValue({})
   mocks.getNitrogenBalanceForFarm.mockResolvedValue({})
   mocks.getOrganicMatterBalanceForFarm.mockResolvedValue({})
+  mocks.getPhosphateBalanceForFarm.mockResolvedValue({})
 })
 
 describe("warmFarmCalculations", () => {
@@ -83,6 +89,9 @@ describe("warmFarmCalculations", () => {
       expect.not.objectContaining({ useEffectiveNitrogen: true }),
     )
     expect(mocks.getOrganicMatterBalanceForFarm).toHaveBeenCalledWith(
+      expect.objectContaining({ b_id_farm: "farm-1" }),
+    )
+    expect(mocks.getPhosphateBalanceForFarm).toHaveBeenCalledWith(
       expect.objectContaining({ b_id_farm: "farm-1" }),
     )
   })

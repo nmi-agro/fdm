@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react"
 import { NavLink, useLocation, useMatches, useParams } from "react-router"
+import { VerifiedMark } from "~/components/blocks/organization/organization-name"
 import { BreadcrumbItem, BreadcrumbLink, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
 import {
   DropdownMenu,
@@ -71,7 +72,7 @@ export function HeaderOrganization({
           <BreadcrumbSeparator className="hidden xl:block" />
           <BreadcrumbItem>
             <DropdownMenu>
-              <DropdownMenuTrigger className="flex max-w-[120px] items-center gap-1 outline-none sm:max-w-[200px] md:max-w-none">
+              <DropdownMenuTrigger className="focus-visible:ring-ring flex max-w-30 items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:max-w-50 md:max-w-none">
                 <span className="truncate">
                   {selectedOrganizationSlug && organizationOptions
                     ? (organizationOptions.find(
@@ -79,6 +80,10 @@ export function HeaderOrganization({
                       )?.name ?? "Unknown organization")
                     : "Kies een organisatie"}
                 </span>
+                {organizationOptions?.find((option) => option.slug === selectedOrganizationSlug)
+                  ?.isVerified ? (
+                  <VerifiedMark />
+                ) : null}
                 <ChevronDown className="text-muted-foreground h-4 w-4 shrink-0" />
               </DropdownMenuTrigger>
               {organizationOptions && organizationOptions.length > 0 ? (
@@ -94,8 +99,10 @@ export function HeaderOrganization({
                             ? currentPath.replace(selectedOrganizationSlug, option.slug)
                             : `/organization/${option.slug}`
                         }
+                        className="inline-flex items-center gap-1.5"
                       >
-                        {option.name}
+                        <span>{option.name}</span>
+                        {option.isVerified ? <VerifiedMark /> : null}
                       </NavLink>
                     </DropdownMenuCheckboxItem>
                   ))}
@@ -126,7 +133,7 @@ export function HeaderOrganization({
               <BreadcrumbSeparator />
               <BreadcrumbItem>
                 <DropdownMenu>
-                  <DropdownMenuTrigger className="flex max-w-[120px] items-center gap-1 outline-none sm:max-w-[200px] md:max-w-none">
+                  <DropdownMenuTrigger className="focus-visible:ring-ring flex max-w-30 items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:max-w-50 md:max-w-none">
                     <span className="truncate">
                       {farmBalanceRouteType === "nitrogen"
                         ? "Stikstof"
@@ -203,4 +210,5 @@ export function HeaderOrganization({
 type HeaderOrganizationOption = {
   slug: string
   name: string | undefined | null
+  isVerified?: boolean | null
 }

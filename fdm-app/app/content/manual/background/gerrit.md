@@ -38,8 +38,8 @@ Het taalmodel mag het plan niet zelf goedkeuren. Elk voorstel gaat langs de cont
 
 1. Inventarisatie: {{appName}} verzamelt je percelen, gewassen, bodemgegevens en de meststoffen die Gerrit mag gebruiken.
 2. Verduidelijkende vragen: een eerste ronde van het model bekijkt je bedrijf en stelt zo nodig een paar vragen, bijvoorbeeld over de huiskavel of over je eigen mest.
-3. Ontwerpen: het model raadpleegt per gewas een teelthandleiding met de gangbare bemestingspraktijk, haalt het bemestingsadvies en de gebruiksnormen op, en zoekt geschikte meststoffen in je meststoffenlijst.
-4. Doorrekenen en bijsturen: het model laat het plan doorrekenen en past het aan op basis van de uitkomst. Daarna rekent {{appName}} het definitieve plan nog een keer zelf door. Die getallen zie je op het scherm; getallen die het model zelf noemt, worden niet gebruikt.
+3. Ontwerpen: {{appName}} zet vooraf per gewas een teelthandleiding met de gangbare bemestingspraktijk, het bemestingsadvies, de gebruiksnormen en je meststoffen klaar. Daarmee kiest het model geschikte meststoffen. Voor grasland gebruikt het model het jaaradvies; heb je sneden met een opbrengst ingevoerd, dan ook het advies per snede dat bij die opbrengst hoort.
+4. Doorrekenen en bijsturen: het model laat het plan doorrekenen en past het aan op basis van de uitkomst. Het plan dat het laatst is doorgerekend, is het plan dat je krijgt; het model schrijft daar alleen de toelichting bij. Daarna rekent {{appName}} het definitieve plan nog een keer zelf door. Die getallen zie je op het scherm; getallen die het model zelf noemt, worden niet gebruikt.
 
 ## Waar let de controleur op? {#controles}
 
@@ -58,7 +58,7 @@ Daarnaast krijgt het model richtlijnen mee, zoals de normen op bedrijfsniveau aa
 
 Het model krijgt alleen wat nodig is om een plan te maken:
 
-- de naam van het bedrijf en per perceel de naam, de oppervlakte, het gewas, de grondsoort, de grondwatertrap en het organischestofgehalte;
+- de naam van het bedrijf en per perceel de naam, de oppervlakte, het gewas en de startdatum daarvan, de grondsoort, de grondwatertrap en het organischestofgehalte;
 - je strategiekeuzes, je wensen en je antwoorden op de vragen;
 - de samenstelling van de meststoffen die je hebt geselecteerd, het bemestingsadvies en de gebruiksnormen.
 

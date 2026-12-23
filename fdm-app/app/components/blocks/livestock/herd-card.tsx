@@ -2,6 +2,7 @@ import { Minus, MoreHorizontal, Plus, Warehouse } from "lucide-react"
 import { useState } from "react"
 import { NavLink, useFetcher } from "react-router"
 import { HerdArrivalField } from "~/components/blocks/livestock/herd-arrival-field"
+import { useLsuMoment } from "~/components/blocks/livestock/lsu-moment-toggle"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -49,8 +50,15 @@ export interface HerdCardProps {
     l_herd_name: string | null
     l_id_category: string | null
     l_category: string | null
-    l_lsu: number | null
     count: number
+    /** Of those, the animals with a life number; such a herd is kept per animal, without −/+. */
+    identified: number
+    /** Livestock units (GVE) of the herd, averaged over the calendar year or of today. */
+    lsu: number
+    /** What `lsu` covers: the average over the year, or today (for a future year). */
+    lsuBasis: "year" | "today"
+    /** Livestock units (GVE) of the herd today; `null` outside the current year. */
+    lsuToday: number | null
     /** The herds all animals of this herd can move to, and the sex animals of unknown sex get. */
     moveTargets: Array<{ l_id_herd: string; l_sex_after: string | null }>
   }
@@ -172,8 +180,17 @@ export function HerdCard({
     setIsDeleteOpen(false)
   }
 
-  const lsuFactor = herd.l_lsu ?? 1.0
-  const totalGve = Number((count * lsuFactor).toFixed(1))
+  // The livestock units are the average over the calendar year, so they follow the animals'
+  // presence and age, not the count of today. In the current year the GVE toggle can show today's.
+  // A future year has no average yet, so it shows today's livestock units too.
+  const lsuMoment = useLsuMoment()
+  const lsuToday = lsuMoment === "today" ? herd.lsuToday : null
+  const lsuText = (lsuToday ?? herd.lsu).toLocaleString("nl-NL", { maximumFractionDigits: 1 })
+  const calendarYear = Number.parseInt(calendar, 10)
+  const lsuLabel =
+    lsuToday !== null || herd.lsuBasis === "today"
+      ? "GVE vandaag"
+      : `GVE gemiddeld ${Number.isNaN(calendarYear) ? "dit jaar" : `in ${calendarYear}`}`
 
   return (
     <>
@@ -182,7 +199,10 @@ export function HerdCard({
           <div className="flex items-start justify-between">
             {/* One line for the category, so the rows of cards next to each other line up */}
             <div className="min-w-0">
-              <h3 className="text-base leading-none font-semibold">
+              <h3
+                className="line-clamp-2 text-base leading-tight font-semibold text-pretty"
+                title={herd.l_herd_name ?? undefined}
+              >
                 {herd.l_herd_name ?? "Koppel"}
               </h3>
               <p
@@ -195,7 +215,13 @@ export function HerdCard({
             {canWrite && (
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  render={<Button variant="ghost" size="icon" className="h-8 w-8" />}
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 pointer-coarse:size-11"
+                    />
+                  }
                 >
                   <MoreHorizontal className="h-4 w-4" />
                   <span className="sr-only">Koppelopties</span>
@@ -223,46 +249,67 @@ export function HerdCard({
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {/* Count Stepper */}
-          <div className="flex items-center justify-between">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={handleDecrement}
-              disabled={!canWrite || count <= 0}
-              className="h-9 w-9 shrink-0 cursor-pointer rounded-md"
-            >
-              <Minus className="h-4 w-4" />
-              <span className="sr-only">Dier minder</span>
-            </Button>
-            <div className="text-center">
-              <span className="text-2xl font-semibold tracking-tight tabular-nums">{count}</span>
-              <span className="text-muted-foreground ml-1.5 text-xs">dieren</span>
+          {herd.identified > 0 ? (
+            // Animals with a life number are kept one by one (and come from RVO): a count of −/+
+            // would end the wrong animal, so the card only shows the number
+            <div>
+              <span key={count} className="text-2xl font-semibold tracking-tight tabular-nums">
+                {count}
+              </span>
+              <span
+                key={count === 1 ? "one" : "many"}
+                className="text-muted-foreground ml-1.5 text-xs"
+              >
+                {count === 1 ? "dier" : "dieren"}
+              </span>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={handleIncrement}
-              disabled={!canWrite || isCountPending}
-              className="h-9 w-9 shrink-0 cursor-pointer rounded-md"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="sr-only">Dieren toevoegen</span>
-            </Button>
-          </div>
+          ) : (
+            // Count stepper, for herds that are counted rather than kept per animal
+            <div className="flex items-center justify-between">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={handleDecrement}
+                disabled={!canWrite || count <= 0}
+                className="h-9 w-9 shrink-0 cursor-pointer rounded-md pointer-coarse:size-11"
+              >
+                <Minus className="h-4 w-4" />
+                <span className="sr-only">Dier minder</span>
+              </Button>
+              <div className="text-center">
+                <span key={count} className="text-2xl font-semibold tracking-tight tabular-nums">
+                  {count}
+                </span>
+                <span
+                  key={count === 1 ? "one" : "many"}
+                  className="text-muted-foreground ml-1.5 text-xs"
+                >
+                  {count === 1 ? "dier" : "dieren"}
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={handleIncrement}
+                disabled={!canWrite || isCountPending}
+                className="h-9 w-9 shrink-0 cursor-pointer rounded-md pointer-coarse:size-11"
+              >
+                <Plus className="h-4 w-4" />
+                <span className="sr-only">Dieren toevoegen</span>
+              </Button>
+            </div>
+          )}
 
           {/* GVE stats */}
-          <div className="text-muted-foreground flex items-center justify-between text-xs">
-            <span>
-              <strong className="text-foreground font-semibold">
-                {totalGve.toLocaleString("nl-NL")}
-              </strong>{" "}
-              GVE
-            </span>
-            <span>{lsuFactor.toLocaleString("nl-NL", { minimumFractionDigits: 2 })} GVE/dier</span>
-          </div>
+          <p className="text-muted-foreground text-xs">
+            {/* Keyed on the value, so a translated number is replaced instead of left stale */}
+            <strong key={lsuText} className="text-foreground font-semibold">
+              {lsuText}
+            </strong>
+            <span key={lsuLabel}> {lsuLabel}</span>
+          </p>
 
           {/* Grazing Status Badge */}
           <div>
@@ -464,8 +511,8 @@ export function HerdCard({
             <AlertDialogTitle>Koppel {herd.l_herd_name} verwijderen?</AlertDialogTitle>
             <AlertDialogDescription>
               {count > 0
-                ? "Deze koppel bevat nog actieve dieren. Voer eerst de dieren af of verplaats ze naar een andere koppel voordat je de koppel kunt verwijderen."
-                : "Weet je zeker dat je deze koppel wilt verwijderen? Dit kan niet ongedaan worden gemaakt als er al beweidingsregistraties aan gekoppeld zijn."}
+                ? "Deze koppel bevat nog actieve dieren. Voer eerst de dieren af of verplaats ze naar een andere koppel voordat u de koppel kunt verwijderen."
+                : "Weet u zeker dat u deze koppel wilt verwijderen? Dit kan niet ongedaan worden gemaakt als er al beweidingsregistraties aan gekoppeld zijn."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

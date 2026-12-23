@@ -3,6 +3,7 @@ title: Meststoffen en bemesting
 description: Voer bemestingen in en zie direct wat ze doen voor je gebruiksruimte, het bemestingsadvies en de stikstofbalans, ook met je eigen mestanalyse.
 section: Gegevens vastleggen
 order: 5
+updated: 2026-12-01
 inApp:
   - Meststoffen
 routes:
@@ -35,18 +36,18 @@ Elk bedrijf krijgt bij het aanmaken een standaardlijst met meststoffen mee. Je v
 
 Kies de plek die het snelst is:
 
-| Situatie                          | Waar?                                               |
-| --------------------------------- | --------------------------------------------------- |
-| Eén perceel                       | Perceelpagina → **Bemesting** → **Toevoegen**       |
-| Een paar losse percelen           | **Percelen** → vink de percelen aan → **Bemesting** |
-| Alle percelen met hetzelfde gewas | **Bouwplan** → vink het gewas aan → **Bemesting**   |
+| Situatie                          | Waar?                                                                                    |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| Eén perceel                       | Perceelpagina → **Bemesting** → **Toevoegen**                                            |
+| Een paar losse percelen           | **Percelen** → vink de percelen aan → **Bemesting** (op de telefoon onder **Toevoegen**) |
+| Alle percelen met hetzelfde gewas | **Bouwplan** → vink het gewas aan → **Bemesting**                                        |
 
 Het formulier is overal hetzelfde:
 
 - **Meststof**: kies het product. Staat het er niet tussen? Maak het meteen aan met het plusje ernaast (zie [hieronder](#meststof-vanuit-formulier)).
 - **Toedieningsmethode**: bijvoorbeeld Zodenbemester / Sleepvoet, Mestinjectie of Breedwerpig uitstrooien. Welke methodes je kunt kiezen, hangt af van de meststof.
 - **Hoeveelheid**: in de eenheid van de meststof, bijvoorbeeld 30 m³/ha of 300 kg/ha.
-- **Datum**.
+- **Datum**: typ de datum, bijvoorbeeld 15-4, of kies hem in de kalender. Is er nog geen datum ingevuld, dan opent de kalender op de huidige maand in het jaar dat je hebt gekozen.
 
 Klik op **Voeg toe**. Pas je een bestaande gift aan, dan heet de knop **Opslaan**.
 

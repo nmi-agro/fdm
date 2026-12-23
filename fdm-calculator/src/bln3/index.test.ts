@@ -18,6 +18,7 @@ import {
 import { IndicatorsUnavailableError } from "./errors"
 import {
   getFarmIndicators,
+  getFarmIndicatorsFromInput,
   getFieldIndicators,
   getFieldMeasureOptions,
   getYearTimeframe,
@@ -47,11 +48,16 @@ vi.mock("./api", () => ({
   getBln3Scores: vi.fn(),
 }))
 
-vi.mock("./input", () => ({
-  collectInputForBln3MeasureApplicability: vi.fn(),
-  collectInputForBln3Score: vi.fn(),
-  collectInputForBln3ScoreForFarm: vi.fn(),
-}))
+vi.mock("./input", async () => {
+  const actual = await vi.importActual<typeof import("./input")>("./input")
+  return {
+    getYearTimeframe: actual.getYearTimeframe,
+    hasBcsInput: actual.hasBcsInput,
+    collectInputForBln3MeasureApplicability: vi.fn(),
+    collectInputForBln3Score: vi.fn(),
+    collectInputForBln3ScoreForFarm: vi.fn(),
+  }
+})
 
 const mockedGetBln3Score = vi.mocked(getBln3Score)
 const mockedGetBln3Scores = vi.mocked(getBln3Scores)
@@ -265,9 +271,41 @@ describe("getFarmIndicators", () => {
       "field-5",
     ])
     expect(result.farm).toEqual({
-      indicators: [{ indicator_id: "C_N", score: 0.5 }],
+      indicators: [{ indicator_id: "C_N", score: 0.5, index: 0.5 }],
       aggregations: [{ aggregation_id: "S_BLN", score: 0.5 }],
     })
+    expect(result.excluded).toEqual([{ b_id: "field-6", b_area: 6, exclusion_reason: "nature" }])
+  })
+
+  it("should say per field whether the soil data is measured and a BCS was used", async () => {
+    mockFarmInputs([
+      ["field-1", { ...scoreInputs, soilStatus: "measured", a_ss_bcs: 2 }],
+      ["field-2", { ...scoreInputs, soilStatus: "estimated" }],
+    ])
+    mockScores([score(0.5), score(0.5)])
+
+    const result = await getFarmIndicators(mockFdm, principal_id, "farm-1", year, nmiApiKey)
+
+    expect(
+      result.fields.map(({ b_id, soil_status, has_bcs }) => ({ b_id, soil_status, has_bcs })),
+    ).toEqual([
+      { b_id: "field-1", soil_status: "measured", has_bcs: true },
+      { b_id: "field-2", soil_status: "estimated", has_bcs: false },
+    ])
+  })
+
+  it("should score input that was collected before, without collecting again", async () => {
+    const input = {
+      fields: fields.slice(0, 1),
+      inputs: new Map([["field-1", scoreInputs]]),
+    }
+    mockScores([score(0.4)])
+
+    const result = await getFarmIndicatorsFromInput(mockFdm, "farm-1", year, input, nmiApiKey)
+
+    expect(mockedCollectScoreForFarm).not.toHaveBeenCalled()
+    expect(result.fields.map((f) => f.b_id)).toEqual(["field-1"])
+    expect(result.farm.indicators).toEqual([{ indicator_id: "C_N", score: 0.4, index: 0.4 }])
   })
 
   it("should weight the farm scores by field area", async () => {
@@ -292,6 +330,7 @@ describe("getFarmIndicators", () => {
       b_id_farm: "farm-1",
       year,
       fields: [],
+      excluded: [],
       farm: { indicators: [], aggregations: [] },
     })
     expect(mockedGetBln3Scores).not.toHaveBeenCalled()
@@ -398,6 +437,8 @@ describe("getFieldMeasureOptions", () => {
     expect(result.is_excluded).toBe(false)
     expect(result.exclusion_reason).toBeNull()
     expect(mockedGetEnabledMeasureCatalogues).toHaveBeenCalledWith(mockFdm, principal_id, "farm-1")
+    // Only the measures available in the year are options
+    expect(mockedGetMeasuresFromCatalogue).toHaveBeenCalledWith(mockFdm, year)
     expect(mockedGetMeasures).toHaveBeenCalledWith(
       mockFdm,
       principal_id,

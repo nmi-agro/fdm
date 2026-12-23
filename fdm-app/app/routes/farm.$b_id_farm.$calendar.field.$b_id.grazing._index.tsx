@@ -48,6 +48,7 @@ import {
   farmToday,
   farmTodayKey,
   fieldGrazingTotals,
+  toDayKey,
 } from "~/lib/grazing-dates"
 import { handleGrazingEvent } from "~/lib/grazing-events.server"
 import { zoneWithinField } from "~/lib/grazing-herds"
@@ -216,10 +217,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             l_id_grazing: g.l_id_grazing,
             l_id_herd: g.l_id_herd,
             // The stored calendar days (midnight UTC), in any time zone
-            l_grazing_start: new Date(g.l_grazing_start).toISOString().slice(0, 10),
-            l_grazing_end: g.l_grazing_end
-              ? new Date(g.l_grazing_end).toISOString().slice(0, 10)
-              : null,
+            l_grazing_start: toDayKey(new Date(g.l_grazing_start)),
+            l_grazing_end: g.l_grazing_end ? toDayKey(new Date(g.l_grazing_end)) : null,
             l_grazing_hours: g.l_grazing_hours,
             l_grazing_area: g.l_grazing_area,
             l_grazing_geometry_zone: g.l_grazing_geometry_zone ?? null,
@@ -278,7 +277,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         l_id_herd: h.l_id_herd,
         l_herd_name: h.l_herd_name ?? "Koppel",
         l_id_category: h.l_id_category,
-        l_lsu: h.l_lsu ?? 1.0,
         count: censusMap.get(h.l_id_herd) ?? 0,
       })),
       b_geometry: field.b_geometry,

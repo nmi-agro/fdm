@@ -13,6 +13,7 @@ import { fdm } from "~/lib/fdm.server"
 import { getGrazedAreaByField } from "~/lib/grazing-calendar.server"
 import { censusDateForYear, farmDayDate, farmToday } from "~/lib/grazing-dates"
 import { herdsOfYear, type YearHerd, zoneWithinField } from "~/lib/grazing-herds"
+import { getAssignmentsForPeriod, livestockUnitPeriodForYear } from "~/lib/livestock-units.server"
 import { serverNow } from "~/lib/server-now.server"
 
 export interface GrazingInsightsData {
@@ -42,24 +43,33 @@ export async function fetchGrazingInsightsData(
   // Today's calendar day in the Netherlands, as a date-only value like the grazing dates
   const now = serverNow()
   const today = farmToday(now)
-  const [allFields, cultivationsByField, harvestsByCultivation, grazings, census, grazedArea] =
-    await Promise.all([
-      getFields(fdm, principal_id, b_id_farm, timeframe),
-      getCultivationsForFarm(fdm, principal_id, b_id_farm, timeframe),
-      // Mowing dates are moments; they count on their calendar day in the Netherlands, as in
-      // the grazing calendar
-      getHarvestsForFarm(
-        fdm,
-        principal_id,
-        b_id_farm,
-        getTimeframeForYears(calendarYear, calendarYear),
-      ),
-      getGrazingCalendarForFarm(fdm, principal_id, b_id_farm, timeframe),
-      // The herds of the selected year, so the density of a past year uses that year's animals;
-      // counted at the real moment, as fdm-core counts them when a herd count is changed
-      getCensusForFarm(fdm, principal_id, b_id_farm, censusDateForYear(calendarYear)),
-      getGrazedAreaByField(principal_id, b_id_farm, calendarYear, today),
-    ])
+  const [
+    allFields,
+    cultivationsByField,
+    harvestsByCultivation,
+    grazings,
+    census,
+    grazedArea,
+    assignments,
+  ] = await Promise.all([
+    getFields(fdm, principal_id, b_id_farm, timeframe),
+    getCultivationsForFarm(fdm, principal_id, b_id_farm, timeframe),
+    // Mowing dates are moments; they count on their calendar day in the Netherlands, as in
+    // the grazing calendar
+    getHarvestsForFarm(
+      fdm,
+      principal_id,
+      b_id_farm,
+      getTimeframeForYears(calendarYear, calendarYear),
+    ),
+    getGrazingCalendarForFarm(fdm, principal_id, b_id_farm, timeframe),
+    // The herds of the selected year; counted at the real moment, as fdm-core counts them when a
+    // herd count is changed
+    getCensusForFarm(fdm, principal_id, b_id_farm, censusDateForYear(calendarYear)),
+    getGrazedAreaByField(principal_id, b_id_farm, calendarYear, today),
+    // The animals in the herds during the year, for the average livestock units
+    getAssignmentsForPeriod(principal_id, b_id_farm, livestockUnitPeriodForYear(calendarYear)),
+  ])
 
   // The herds of the selected year, also those that have ended since
   const herdList = herdsOfYear(census, grazings)
@@ -101,6 +111,7 @@ export async function fetchGrazingInsightsData(
     year: calendarYear,
     today,
     herds: herdList,
+    assignments,
     fields: grasslandFields.map((f) => ({
       b_id: f.b_id,
       b_name: f.b_name,

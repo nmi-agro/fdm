@@ -5,7 +5,6 @@ import {
   revokeFarmVerificationStatus,
   updateFarm,
 } from "@nmi-agro/fdm-core"
-import { cn } from "cn"
 import { useEffect } from "react"
 import { Controller, type Resolver } from "react-hook-form"
 import {
@@ -21,7 +20,14 @@ import { RemixFormProvider, useRemixForm } from "remix-hook-form"
 import { dataWithSuccess } from "remix-toast"
 import validator from "validator"
 import { z } from "zod"
-import { KvkLookupButton, KvkLookupStatus, useKvkLookup } from "~/components/blocks/farm/kvk-lookup"
+import type { FarmSettingsHandle } from "~/components/blocks/farm-settings/page"
+import {
+  isValidKvkNumber,
+  KVK_NUMBER_ERROR,
+  KvkLookupButton,
+  KvkLookupStatus,
+  useKvkLookup,
+} from "~/components/blocks/farm/kvk-lookup"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,15 +40,16 @@ import {
   AlertDialogTrigger,
 } from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
+import { Card, CardContent, CardFooter } from "~/components/ui/card"
 import {
   Field,
   FieldContent,
   FieldDescription,
   FieldError,
+  FieldGroup,
   FieldLabel,
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
-import { Separator } from "~/components/ui/separator"
 import { Spinner } from "~/components/ui/spinner"
 import { Textarea } from "~/components/ui/textarea"
 import { isKvkConfigured } from "~/integrations/kvk.server"
@@ -54,6 +61,13 @@ import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
 
 const { isPostalCode } = validator
+
+export const handle: FarmSettingsHandle = {
+  settingsPage: {
+    title: "Gegevens",
+    description: "De naam, het KvK-nummer en het adres van het bedrijf.",
+  },
+}
 
 // Meta
 export const meta: MetaFunction = () => {
@@ -169,17 +183,13 @@ export default function FarmSettingsPropertiesBlock() {
   })
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-medium">Gegevens</h3>
-        <p className="text-muted-foreground text-sm">Werk de gegevens bij van dit bedrijf</p>
-      </div>
-      <Separator />
-      <RemixFormProvider {...form}>
-        <Form id="formFarmProperties" onSubmit={form.handleSubmit} method="post">
-          <fieldset disabled={!loaderData.farmWritePermission || form.formState.isSubmitting}>
-            <div className="grid w-full grid-cols-2 items-center gap-4">
-              <div className="col-span-2 flex flex-col space-y-1.5">
+    <RemixFormProvider {...form}>
+      <Form id="formFarmProperties" onSubmit={form.handleSubmit} method="post">
+        <Card>
+          <CardContent>
+            <fieldset disabled={!loaderData.farmWritePermission || form.formState.isSubmitting}>
+              {/* One column of fields, each as wide as what it holds */}
+              <FieldGroup className="gap-6">
                 <Controller
                   name="b_name_farm"
                   render={({ field, fieldState }) => (
@@ -198,15 +208,14 @@ export default function FarmSettingsPropertiesBlock() {
                     </Field>
                   )}
                 />
-              </div>
-              <div className="col-span-1 flex flex-col space-y-1.5">
                 <Controller
                   name="b_businessid_farm"
                   render={({ field, fieldState }) => (
                     <Field>
-                      <FieldLabel htmlFor="b_businessid_farm">Kvk nummer</FieldLabel>
+                      <FieldLabel htmlFor="b_businessid_farm">KvK-nummer</FieldLabel>
+                      {/* An 8-digit number needs a short input; the lookup button sits beside it */}
                       <div className="flex flex-col gap-2 sm:flex-row">
-                        <FieldContent>
+                        <FieldContent className="sm:w-40 sm:flex-none">
                           <Input
                             id="b_businessid_farm"
                             aria-invalid={fieldState.invalid}
@@ -214,15 +223,37 @@ export default function FarmSettingsPropertiesBlock() {
                             inputMode="numeric"
                             maxLength={8}
                             {...field}
+                            onChange={(event) => {
+                              field.onChange(event)
+                              // Drop the error of an incomplete number as soon as it is complete
+                              if (fieldState.invalid && isValidKvkNumber(event.target.value)) {
+                                form.clearErrors("b_businessid_farm")
+                              }
+                            }}
                             disabled={loaderData.farmVerification.isVerified}
                           />
                         </FieldContent>
                         {loaderData.isKvkConfigured && loaderData.farmWritePermission && (
                           <KvkLookupButton
                             variant="outline"
-                            kvkNumber={field.value}
+                            // A locked number can't be corrected here, so a click could only show an error
+                            disabled={
+                              loaderData.farmVerification.isVerified &&
+                              !isValidKvkNumber(field.value)
+                            }
                             isLoading={kvkLookup.isLoading}
-                            onLookup={() => kvkLookup.lookup(field.value)}
+                            onLookup={() => {
+                              if (!isValidKvkNumber(field.value)) {
+                                form.setError(
+                                  "b_businessid_farm",
+                                  { message: KVK_NUMBER_ERROR },
+                                  { shouldFocus: true },
+                                )
+                                return
+                              }
+                              form.clearErrors("b_businessid_farm")
+                              kvkLookup.lookup(field.value)
+                            }}
                           />
                         )}
                       </div>
@@ -283,11 +314,7 @@ export default function FarmSettingsPropertiesBlock() {
                     </Field>
                   )}
                 />
-              </div>
-              {kvkLookup.result && (
-                <KvkLookupStatus result={kvkLookup.result} className="col-span-2" />
-              )}
-              <div className="col-span-2 flex flex-col space-y-1.5">
+                {kvkLookup.result && <KvkLookupStatus result={kvkLookup.result} />}
                 <Controller
                   name="b_address_farm"
                   render={({ field, fieldState }) => (
@@ -310,14 +337,12 @@ Wageningen"
                     </Field>
                   )}
                 />
-              </div>
-              <div className="col-span-1 flex flex-col space-y-1.5">
                 <Controller
                   name="b_postalcode_farm"
                   render={({ field, fieldState }) => (
                     <Field>
                       <FieldLabel htmlFor="b_postalcode_farm">Postcode</FieldLabel>
-                      <FieldContent>
+                      <FieldContent className="sm:w-32 sm:flex-none">
                         <Input
                           id="b_postalcode_farm"
                           aria-invalid={fieldState.invalid}
@@ -331,23 +356,20 @@ Wageningen"
                     </Field>
                   )}
                 />
-              </div>
-            </div>
-          </fieldset>
-          <br />
-          <div className="ml-auto">
-            <Button
-              type="submit"
-              disabled={form.formState.isSubmitting}
-              className={cn("m-auto", cn(!loaderData.farmWritePermission ? "invisible" : ""))}
-            >
-              {form.formState.isSubmitting && <Spinner />}
-              <span>Bijwerken</span>
-            </Button>
-          </div>
-        </Form>
-      </RemixFormProvider>
-    </div>
+              </FieldGroup>
+            </fieldset>
+          </CardContent>
+          {loaderData.farmWritePermission ? (
+            <CardFooter className="justify-end border-t">
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting && <Spinner />}
+                <span>Bijwerken</span>
+              </Button>
+            </CardFooter>
+          ) : null}
+        </Card>
+      </Form>
+    </RemixFormProvider>
   )
 }
 

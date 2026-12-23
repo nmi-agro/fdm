@@ -3,10 +3,10 @@ import {
   cancelInvitationForFarm,
   declineInvitation,
   getFarm,
-  grantRoleToFarm,
   identifyPrincipal,
   isAllowedToShareFarm,
   listPrincipalsForFarm,
+  listReportSharings,
   revokePrincipalFromFarm,
   updateRoleOfPrincipalAtFarm,
 } from "@nmi-agro/fdm-core"
@@ -15,25 +15,23 @@ import {
   data,
   type LoaderFunctionArgs,
   type MetaFunction,
+  NavLink,
   useLoaderData,
 } from "react-router"
-import { dataWithError, dataWithSuccess } from "remix-toast"
+import { dataWithError, dataWithSuccess, dataWithWarning } from "remix-toast"
 import isEmail from "validator/lib/isEmail"
-import type { HelpHandle } from "~/lib/manual/help-targets"
+import type { FarmSettingsHandle } from "~/components/blocks/farm-settings/page"
 import {
   AccessInfoCard,
   type AccessVerificationProvider,
 } from "~/components/blocks/access/access-info-card"
 import { AccessManagementCard } from "~/components/blocks/access/access-management-card"
+import { getSharingSummary } from "~/components/blocks/reports/util"
 import { getSession } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
-import {
-  isInactiveRecipientError,
-  renderFarmInvitationCancelledEmail,
-  renderFarmInvitationEmail,
-  sendEmail,
-} from "~/lib/email.server"
+import { renderFarmInvitationCancelledEmail, sendEmail } from "~/lib/email.server"
 import { handleActionError, handleLoaderError } from "~/lib/error"
+import { inviteToFarm } from "~/lib/farm-invitation.server"
 // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
 // import { getFarmVerificationStatus } from "~/lib/farm-verification.server"
 import { fdm } from "~/lib/fdm.server"
@@ -42,14 +40,22 @@ import { AccessFormSchema } from "~/lib/schemas/access.schema"
 
 // Meta
 
-export const handle: HelpHandle = { help: "toegang" }
+export const handle: FarmSettingsHandle = {
+  help: "toegang",
+  settingsPage: {
+    title: "Toegang",
+    description: "Wie dit bedrijf kan bekijken of wijzigen, en met welke rol.",
+    // What each role may do, beside the list of who has access
+    aside: AccessInfoCard,
+  },
+}
 
 export const meta: MetaFunction = () => {
   return [
     { title: `Toegang - Instellingen - Bedrijf | ${clientConfig.name}` },
     {
       name: "description",
-      content: "Bekijk en bewerk de toegang tot je bedrijf.",
+      content: "Bekijk en bewerk de toegang tot uw bedrijf.",
     },
   ]
 }
@@ -77,8 +83,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       })
     }
 
-    // Get principals with access to this farm
-    const principals = await listPrincipalsForFarm(fdm, session.principal_id, b_id_farm)
+    // Get principals with access to this farm, and the reports shared without access
+    const [principals, sharings] = await Promise.all([
+      listPrincipalsForFarm(fdm, session.principal_id, b_id_farm),
+      listReportSharings(fdm, session.principal_id, b_id_farm),
+    ])
 
     // Check if user has share permission
     const hasSharePermission = await isAllowedToShareFarm(fdm, session.principal_id, b_id_farm)
@@ -90,6 +99,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       b_id_farm: b_id_farm,
       farmName: farm.b_name_farm,
       principals: principals,
+      sharingSummary: getSharingSummary(sharings),
       hasSharePermission: hasSharePermission,
       // FARM_VERIFICATION_HIDDEN: re-enable when farmers can verify their own farm
       // verificationProviders: farmVerification.providers,
@@ -101,18 +111,37 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export default function FarmSettingsAccessBlock() {
-  const { principals, hasSharePermission, verificationProviders, farmName } =
-    useLoaderData<typeof loader>()
+  const {
+    b_id_farm,
+    principals,
+    sharingSummary,
+    hasSharePermission,
+    verificationProviders,
+    farmName,
+  } = useLoaderData<typeof loader>()
 
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    // The roles are explained in the side column of the settings (`handle.settingsPage.aside`)
+    <div className="space-y-3">
       <AccessManagementCard
         principals={principals}
         hasSharePermission={hasSharePermission}
         verificationProviders={verificationProviders}
         farmName={farmName}
       />
-      <AccessInfoCard />
+      {/* Shared reports give no access, so they follow the list of who has access and are
+            managed on "Rapporten" */}
+      {sharingSummary && (
+        <p className="text-muted-foreground px-1 text-sm">
+          <span>{`Daarnaast heeft u ${sharingSummary}. `}</span>
+          <NavLink
+            to={`/farm/${b_id_farm}/reports`}
+            className="text-foreground font-medium underline underline-offset-4"
+          >
+            Bekijk bij Rapporten
+          </NavLink>
+        </p>
+      )}
     </div>
   )
 }
@@ -134,55 +163,24 @@ export async function action({ request, params }: ActionFunctionArgs) {
       if (!formValues.role) {
         return handleActionError("missing: role")
       }
-      await grantRoleToFarm(
-        fdm,
+      const outcome = await inviteToFarm(
         session.principal_id,
-        formValues.username,
+        session.userName,
         b_id_farm,
+        formValues.username,
         formValues.role,
       )
-
-      // Send invitation email
-      let targetPrincipal: any = null
-      try {
-        const farm = await getFarm(fdm, session.principal_id, b_id_farm)
-        const inviterName = session.userName
-        const normalizedTarget = formValues.username.toLowerCase().trim()
-        const isEmailTarget = isEmail(normalizedTarget)
-
-        // Try to find the principal to get their email if they are registered
-        targetPrincipal = await identifyPrincipal(fdm, normalizedTarget)
-
-        const targetEmail = isEmailTarget
-          ? normalizedTarget
-          : targetPrincipal?.type === "user"
-            ? targetPrincipal.email
-            : null
-
-        if (targetEmail) {
-          const isUnregistered = !targetPrincipal
-          const email = await renderFarmInvitationEmail(
-            targetEmail,
-            inviterName,
-            farm.b_name_farm ?? b_id_farm,
-            formValues.role,
-            isUnregistered,
-          )
-          await sendEmail(email)
-        }
-      } catch (emailError) {
-        console.error("Error sending farm invitation email:", emailError)
-        if (isInactiveRecipientError(emailError)) {
-          // Only revoke if we resolved a registered principal;
-          // otherwise (email-only invite), keep the pending invitation.
-          if (targetPrincipal && targetPrincipal.type === "user") {
-            await revokePrincipalFromFarm(fdm, session.principal_id, formValues.username, b_id_farm)
-          }
-          return dataWithError(
-            null,
-            `We kunnen geen e-mails naar ${formValues.username} sturen omdat het als inactief is gemarkeerd. Neem contact op met de ondersteuning voor hulp.`,
-          )
-        }
+      if (outcome === "inactive_recipient") {
+        return dataWithError(
+          null,
+          `We kunnen geen e-mails naar ${formValues.username} sturen omdat het als inactief is gemarkeerd. Neem contact op met de ondersteuning voor hulp.`,
+        )
+      }
+      if (outcome === "email_failed") {
+        return dataWithWarning(
+          null,
+          `${formValues.username} is uitgenodigd, maar de e-mail kon niet worden verstuurd. Nodig opnieuw uit om de e-mail nog eens te sturen.`,
+        )
       }
 
       return dataWithSuccess(null, {

@@ -20,6 +20,7 @@ import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { handleError } from "./error"
+import { addToFarm, emptyMapPerFarm } from "./farm-map"
 import {
   APP_AMOUNT_UNITS,
   AppAmountOutOfRangeError,
@@ -124,16 +125,69 @@ export async function getFertilizersFromCatalogues(
         asc(schema.fertilizersCatalogue.p_name_nl),
       )
 
-    return fertilizersCatalogue.map((result) => ({
-      ...result,
-      p_app_method_options: result.p_app_method_options as ApplicationMethods[] | null,
-      p_app_amount_unit: result.p_app_amount_unit as AppAmountUnit,
-      p_type: deriveFertilizerType(result),
-    }))
+    return fertilizersCatalogue.map(toFertilizerCatalogue)
   } catch (err) {
     throw handleError(err, "Exception for getFertilizersFromCatalogues", {
       catalogueIds,
     })
+  }
+}
+
+/** The fertilizer catalogues that are the same for everyone. Other catalogues belong to a farm. */
+export const PUBLIC_FERTILIZER_CATALOGUES = ["srm", "baat"] as const
+
+/** Source ID of a fertilizer catalogue that is the same for everyone. */
+export type PublicFertilizerCatalogueId = (typeof PUBLIC_FERTILIZER_CATALOGUES)[number]
+
+/**
+ * Retrieves all fertilizers from the given public catalogues, whether or not they are enabled on a
+ * farm. Use it to check fertilizers for a farm that doesn't exist yet, such as during an import.
+ *
+ * No permission checks are performed: the public catalogues are reference data. The catalogues of a
+ * farm, which hold its own fertilizers, can't be read with this function; other source IDs are
+ * ignored.
+ *
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param catalogueIds Public catalogue source IDs to retrieve fertilizers from, such as "baat" or "srm".
+ * @returns A Promise that resolves with a flat array of fertilizer catalogue entries across all given catalogues.
+ * @alpha
+ */
+export async function getFertilizersFromPublicCatalogues(
+  fdm: FdmType,
+  catalogueIds: PublicFertilizerCatalogueId[],
+): Promise<FertilizerCatalogue[]> {
+  try {
+    const publicCatalogueIds = catalogueIds.filter((id) =>
+      (PUBLIC_FERTILIZER_CATALOGUES as readonly string[]).includes(id),
+    )
+    if (publicCatalogueIds.length === 0) {
+      return []
+    }
+
+    const fertilizersCatalogue: schema.fertilizersCatalogueTypeSelect[] = await fdm
+      .select()
+      .from(schema.fertilizersCatalogue)
+      .where(inArray(schema.fertilizersCatalogue.p_source, publicCatalogueIds))
+      .orderBy(
+        asc(schema.fertilizersCatalogue.p_source),
+        asc(schema.fertilizersCatalogue.p_name_nl),
+      )
+
+    return fertilizersCatalogue.map(toFertilizerCatalogue)
+  } catch (err) {
+    throw handleError(err, "Exception for getFertilizersFromPublicCatalogues", {
+      catalogueIds,
+    })
+  }
+}
+
+/** Converts a row of the fertilizer catalogue table to a catalogue entry. */
+function toFertilizerCatalogue(result: schema.fertilizersCatalogueTypeSelect): FertilizerCatalogue {
+  return {
+    ...result,
+    p_app_method_options: result.p_app_method_options as ApplicationMethods[] | null,
+    p_app_amount_unit: result.p_app_amount_unit as AppAmountUnit,
+    p_type: deriveFertilizerType(result),
   }
 }
 
@@ -726,40 +780,16 @@ export async function addFertilizerApplication(
 ): Promise<schema.fertilizerApplicationTypeInsert["p_app_id"]> {
   try {
     await checkPermission(fdm, "field", "write", b_id, principal_id, "addFertilizerApplication")
-    // Validate that the field exists
-    const fieldExists = await fdm
-      .select()
-      .from(schema.fields)
-      .where(eq(schema.fields.b_id, b_id))
-      .limit(1)
-    if (fieldExists.length === 0) {
-      throw new Error(`Field with b_id ${b_id} does not exist`)
-    }
-
-    // Validate that the fertilizer exists and get it
-    const fertilizer = await getFertilizer(fdm, p_id, principal_id)
-
-    const p_app_id = createId()
-
-    const p_app_amount = toKgPerHa(
-      p_app_amount_display,
-      fertilizer.p_app_amount_unit,
-      fertilizer.p_density,
-    )
-    if (!isAppAmountInRange(p_app_amount)) {
-      throw new AppAmountOutOfRangeError(p_app_amount, fertilizer)
-    }
-
-    await fdm.insert(schema.fertilizerApplication).values({
-      p_app_id,
+    return await insertFertilizerApplication(
+      fdm,
+      principal_id,
       b_id,
       p_id,
-      p_app_amount,
       p_app_method,
       p_app_date,
-    })
-
-    return p_app_id
+      (fertilizer) =>
+        toKgPerHa(p_app_amount_display, fertilizer.p_app_amount_unit, fertilizer.p_density),
+    )
   } catch (err) {
     throw handleError(err, "Exception for addFertilizerApplication", {
       b_id,
@@ -769,6 +799,112 @@ export async function addFertilizerApplication(
       p_app_date,
     })
   }
+}
+
+/**
+ * Adds a fertilizer application record with the applied amount in kg/ha.
+ *
+ * The same as {@link addFertilizerApplication}, except that the amount is not in the display unit
+ * of the fertilizer but already in kg/ha, the unit in which it is stored. Use it when the amount
+ * comes from a source that records kg/ha; no density is needed for the conversion.
+ *
+ * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
+ * @param principal_id - The ID of the principal performing the operation.
+ * @param b_id - The ID of the field where the fertilizer application is recorded.
+ * @param p_id - The ID of the fertilizer to be applied.
+ * @param p_app_amount - The amount of fertilizer applied in kg/ha. It must be greater than 0 and
+ * at most 100,000 kg/ha (`P_APP_AMOUNT_MAX`).
+ * @param p_app_method - The method used for applying the fertilizer.
+ * @param p_app_date - The date of the fertilizer application.
+ * @returns A Promise that resolves with the unique ID of the newly created fertilizer application record.
+ *
+ * @throws {Error} When the specified field or fertilizer does not exist, when the applied amount
+ * is out of range (the `cause` is an {@link AppAmountOutOfRangeError}) or if the record insertion
+ * fails.
+ */
+export async function addFertilizerApplicationInKgHa(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id: schema.fertilizerApplicationTypeInsert["b_id"],
+  p_id: schema.fertilizerApplicationTypeInsert["p_id"],
+  p_app_amount: number,
+  p_app_method: schema.fertilizerApplicationTypeInsert["p_app_method"],
+  p_app_date: schema.fertilizerApplicationTypeInsert["p_app_date"],
+): Promise<schema.fertilizerApplicationTypeInsert["p_app_id"]> {
+  try {
+    await checkPermission(
+      fdm,
+      "field",
+      "write",
+      b_id,
+      principal_id,
+      "addFertilizerApplicationInKgHa",
+    )
+    return await insertFertilizerApplication(
+      fdm,
+      principal_id,
+      b_id,
+      p_id,
+      p_app_method,
+      p_app_date,
+      () => p_app_amount,
+    )
+  } catch (err) {
+    throw handleError(err, "Exception for addFertilizerApplicationInKgHa", {
+      b_id,
+      p_id,
+      p_app_amount,
+      p_app_method,
+      p_app_date,
+    })
+  }
+}
+
+/**
+ * Inserts a fertilizer application after checking that the field and fertilizer exist and that
+ * the amount in kg/ha is in range. The callers check the write permission on the field first.
+ *
+ * @param toAmountKgHa - Returns the applied amount in kg/ha, given the fertilizer.
+ * @returns The ID of the new fertilizer application.
+ */
+async function insertFertilizerApplication(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id: schema.fertilizerApplicationTypeInsert["b_id"],
+  p_id: schema.fertilizerApplicationTypeInsert["p_id"],
+  p_app_method: schema.fertilizerApplicationTypeInsert["p_app_method"],
+  p_app_date: schema.fertilizerApplicationTypeInsert["p_app_date"],
+  toAmountKgHa: (fertilizer: Fertilizer) => number,
+): Promise<schema.fertilizerApplicationTypeInsert["p_app_id"]> {
+  // Validate that the field exists
+  const fieldExists = await fdm
+    .select()
+    .from(schema.fields)
+    .where(eq(schema.fields.b_id, b_id))
+    .limit(1)
+  if (fieldExists.length === 0) {
+    throw new Error(`Field with b_id ${b_id} does not exist`)
+  }
+
+  // Validate that the fertilizer exists and get it
+  const fertilizer = await getFertilizer(fdm, p_id, principal_id)
+
+  const p_app_amount = toAmountKgHa(fertilizer)
+  if (!isAppAmountInRange(p_app_amount)) {
+    throw new AppAmountOutOfRangeError(p_app_amount, fertilizer)
+  }
+
+  const p_app_id = createId()
+  await fdm.insert(schema.fertilizerApplication).values({
+    p_app_id,
+    b_id,
+    p_id,
+    p_app_amount,
+    p_app_method,
+    p_app_date,
+  })
+
+  return p_app_id
 }
 
 /**
@@ -1032,74 +1168,129 @@ export async function getFertilizerApplicationsForFarm(
       "getFertilizerApplicationsForFarm",
     )
 
-    const rows = (await fdm
-      .select({
-        p_id: schema.fertilizerApplication.p_id,
-        p_id_catalogue: schema.fertilizersCatalogue.p_id_catalogue,
-        p_name_nl: schema.fertilizersCatalogue.p_name_nl,
-        p_app_amount: schema.fertilizerApplication.p_app_amount,
-        p_app_amount_unit: schema.fertilizersCatalogue.p_app_amount_unit,
-        p_density: schema.fertilizersCatalogue.p_density,
-        p_app_method: schema.fertilizerApplication.p_app_method,
-        p_app_date: schema.fertilizerApplication.p_app_date,
-        p_app_id: schema.fertilizerApplication.p_app_id,
-        // extra field for grouping – not part of FertilizerApplication type
-        b_id: schema.fertilizerApplication.b_id,
-      })
-      .from(schema.fertilizerApplication)
-      .leftJoin(
-        schema.fertilizerPicking,
-        eq(schema.fertilizerPicking.p_id, schema.fertilizerApplication.p_id),
-      )
-      .leftJoin(
-        schema.fertilizersCatalogue,
-        eq(schema.fertilizersCatalogue.p_id_catalogue, schema.fertilizerPicking.p_id_catalogue),
-      )
-      .innerJoin(
-        schema.fieldAcquiring,
-        eq(schema.fieldAcquiring.b_id, schema.fertilizerApplication.b_id),
-      )
-      .where(
-        timeframe
-          ? and(
-              eq(schema.fieldAcquiring.b_id_farm, b_id_farm),
-              timeframe.start
-                ? gte(schema.fertilizerApplication.p_app_date, timeframe.start)
-                : undefined,
-              timeframe.end
-                ? lte(schema.fertilizerApplication.p_app_date, timeframe.end)
-                : undefined,
-            )
-          : eq(schema.fieldAcquiring.b_id_farm, b_id_farm),
-      )
-      .orderBy(desc(schema.fertilizerApplication.p_app_date))) as (BaseFertilizerApplication & {
-      b_id: schema.fertilizerApplicationTypeSelect["b_id"]
-      p_app_amount_unit: AppAmountUnit
-      p_density: schema.fertilizersCatalogueTypeSelect["p_density"]
-    })[]
-
-    const result = new Map<string, FertilizerApplication[]>()
-    for (const row of rows) {
-      if (!row.b_id) continue
-      // b_id is used for grouping only and is not part of FertilizerApplication
-      const fertilizerApplication = extendFertilizerApplication(
-        row,
-        row.p_app_amount_unit,
-        row.p_density,
-      )
-      const existing = result.get(row.b_id)
-      if (existing) {
-        existing.push(fertilizerApplication as FertilizerApplication)
-      } else {
-        result.set(row.b_id, [fertilizerApplication as FertilizerApplication])
-      }
-    }
-    return result
+    const result = await selectFertilizerApplicationsOfFarms(fdm, [b_id_farm], timeframe)
+    return result.get(b_id_farm) ?? new Map()
   } catch (err) {
     throw handleError(err, "Exception for getFertilizerApplicationsForFarm", {
       b_id_farm,
     })
   }
+}
+
+/**
+ * Retrieves all fertilizer applications for every field on several farms at once.
+ *
+ * This is the multi-farm form of {@link getFertilizerApplicationsForFarm}: it checks read access
+ * to all farms at once and then reads the fertilizer applications of all farms in a single query.
+ * The applications of each farm are the same as `getFertilizerApplicationsForFarm` returns for
+ * that farm.
+ *
+ * @param fdm The FDM instance providing the connection to the database.
+ * @param principal_id The ID of the principal making the request. Needs read access to every farm.
+ * @param b_id_farms The IDs of the farms.
+ * @param timeframe Optional timeframe to filter fertilizer applications.
+ * @returns A Promise resolving to a Map keyed by farm ID (`b_id_farm`). Each value is a Map keyed by
+ *   field ID (`b_id`), with arrays of {@link FertilizerApplication} as values. Every requested farm
+ *   is in the map.
+ * @throws {Error} If the principal lacks read access to any of the farms, or if the query fails.
+ * @alpha
+ */
+export async function getFertilizerApplicationsForFarms(
+  fdm: FdmType,
+  principal_id: PrincipalId,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Map<string, FertilizerApplication[]>>> {
+  try {
+    const farmIds = [...new Set(b_id_farms)]
+    if (farmIds.length === 0) return new Map()
+
+    await checkPermission(
+      fdm,
+      "farm",
+      "read",
+      farmIds,
+      principal_id,
+      "getFertilizerApplicationsForFarms",
+    )
+
+    return await selectFertilizerApplicationsOfFarms(fdm, farmIds, timeframe)
+  } catch (err) {
+    throw handleError(err, "Exception for getFertilizerApplicationsForFarms", {
+      b_id_farms,
+    })
+  }
+}
+
+/**
+ * Reads the fertilizer applications on the fields of the given farms, without a permission check.
+ * Callers check read access to each farm first.
+ *
+ * @returns The fertilizer applications per farm and field, latest application first.
+ */
+async function selectFertilizerApplicationsOfFarms(
+  fdm: FdmType,
+  b_id_farms: schema.farmsTypeSelect["b_id_farm"][],
+  timeframe?: Timeframe,
+): Promise<Map<string, Map<string, FertilizerApplication[]>>> {
+  const rows = (await fdm
+    .select({
+      p_id: schema.fertilizerApplication.p_id,
+      p_id_catalogue: schema.fertilizersCatalogue.p_id_catalogue,
+      p_name_nl: schema.fertilizersCatalogue.p_name_nl,
+      p_app_amount: schema.fertilizerApplication.p_app_amount,
+      p_app_amount_unit: schema.fertilizersCatalogue.p_app_amount_unit,
+      p_density: schema.fertilizersCatalogue.p_density,
+      p_app_method: schema.fertilizerApplication.p_app_method,
+      p_app_date: schema.fertilizerApplication.p_app_date,
+      p_app_id: schema.fertilizerApplication.p_app_id,
+      // extra fields for grouping – not part of FertilizerApplication type
+      b_id: schema.fertilizerApplication.b_id,
+      b_id_farm: schema.fieldAcquiring.b_id_farm,
+    })
+    .from(schema.fertilizerApplication)
+    .leftJoin(
+      schema.fertilizerPicking,
+      eq(schema.fertilizerPicking.p_id, schema.fertilizerApplication.p_id),
+    )
+    .leftJoin(
+      schema.fertilizersCatalogue,
+      eq(schema.fertilizersCatalogue.p_id_catalogue, schema.fertilizerPicking.p_id_catalogue),
+    )
+    .innerJoin(
+      schema.fieldAcquiring,
+      eq(schema.fieldAcquiring.b_id, schema.fertilizerApplication.b_id),
+    )
+    .where(
+      timeframe
+        ? and(
+            inArray(schema.fieldAcquiring.b_id_farm, b_id_farms),
+            timeframe.start
+              ? gte(schema.fertilizerApplication.p_app_date, timeframe.start)
+              : undefined,
+            timeframe.end ? lte(schema.fertilizerApplication.p_app_date, timeframe.end) : undefined,
+          )
+        : inArray(schema.fieldAcquiring.b_id_farm, b_id_farms),
+    )
+    .orderBy(desc(schema.fertilizerApplication.p_app_date))) as (BaseFertilizerApplication & {
+    b_id: schema.fertilizerApplicationTypeSelect["b_id"]
+    b_id_farm: schema.fieldAcquiringTypeSelect["b_id_farm"]
+    p_app_amount_unit: AppAmountUnit
+    p_density: schema.fertilizersCatalogueTypeSelect["p_density"]
+  })[]
+
+  const result = emptyMapPerFarm<FertilizerApplication>(b_id_farms)
+  for (const { b_id_farm, ...row } of rows) {
+    if (!row.b_id) continue
+    // b_id is used for grouping only and is not part of FertilizerApplication
+    const fertilizerApplication = extendFertilizerApplication(
+      row,
+      row.p_app_amount_unit,
+      row.p_density,
+    )
+    addToFarm(result, b_id_farm, row.b_id, fertilizerApplication as FertilizerApplication)
+  }
+  return result
 }
 
 /**

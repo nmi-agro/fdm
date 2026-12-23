@@ -1,3 +1,4 @@
+import { getLivestockUnitFactor } from "@nmi-agro/fdm-calculator/browser"
 import { useMemo } from "react"
 import {
   Combobox,
@@ -13,12 +14,14 @@ import {
 export interface AnimalCategoryOption {
   l_id_category: string
   l_category: string
-  l_lsu: number | null
 }
 
-/** The label of a category in the list, with its livestock units per animal. */
+/**
+ * The label of a category in the list, with its livestock units per animal of unknown age: the
+ * value an animal counted without a birth date gets.
+ */
 const categoryLabel = (category: AnimalCategoryOption) =>
-  `${category.l_category} (${(category.l_lsu ?? 1).toLocaleString("nl-NL")} GVE/dier)`
+  `${category.l_category} (${getLivestockUnitFactor({ l_id_category: category.l_id_category }).factor.toLocaleString("nl-NL")} GVE/dier)`
 
 /**
  * A searchable choice of the animal category of a herd: typing part of the name or code filters

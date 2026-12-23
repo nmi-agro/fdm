@@ -1,3 +1,31 @@
+import {
+  getCultivationSuggestionResultsForFarm,
+  getMainCultivationStart,
+} from "@nmi-agro/fdm-calculator"
+import {
+  addCultivation,
+  checkPermission,
+  getCultivationsForFarm,
+  getCultivationsFromCatalogue,
+  getDefaultDatesOfCultivations,
+  getFields,
+  updateCultivation,
+} from "@nmi-agro/fdm-core"
+import { getLastCultivationAvailabilityYear } from "@nmi-agro/fdm-data"
+import { data } from "react-router"
+import type { CultivationOption } from "~/components/blocks/cultivation/types"
+import { getNmiApiKey } from "~/integrations/nmi.server"
+import { captureEvent } from "~/lib/analytics.server"
+import { getTimeframe, getTimeframeForYears } from "~/lib/calendar"
+import {
+  findCultivationToContinue,
+  getMainCultivationYear,
+  getYearsToFill,
+  yearInNetherlands,
+} from "~/lib/cultivation-years"
+import { fdm } from "~/lib/fdm.server"
+import { getMainCultivation } from "~/lib/hoofdteelt.server"
+
 export {
   type CultivationSuggestion,
   type CultivationSuggestionResult,
@@ -5,3 +33,263 @@ export {
   getCultivationSuggestionResult,
   getCultivationSuggestionResultsForFarm,
 } from "@nmi-agro/fdm-calculator"
+
+/** Maximum number of simultaneous NMI API requests for the cultivation suggestions of a farm. */
+export const CULTIVATION_SUGGESTION_CONCURRENCY = 4
+
+/** Splits an array into consecutive chunks of at most `size` items each. */
+function chunk<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = []
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size))
+  }
+  return chunks
+}
+
+/** Outcome of {@link acceptCultivationSuggestions}. */
+export interface AcceptedCultivationSuggestions {
+  acceptedCount: number
+  failedCount: number
+  /** The fields that got their suggestion as main cultivation. */
+  acceptedBIds: string[]
+}
+
+/**
+ * Adds the BRP-based cultivation suggestion as the main cultivation of each selected field of a
+ * farm that has no main cultivation in the year. Fields that got a main cultivation in the meantime,
+ * or have no suggestion, are left alone. When the field grew the same crop without a default end
+ * date (such as grassland) until the year before or earlier in the year, that cultivation runs on
+ * without an end date instead (see {@link findCultivationToContinue}), so a grassland of several
+ * years stays one cultivation.
+ *
+ * @param principal_id - The user who accepts the suggestions; needs write access to the farm.
+ * @param b_id_farm - The farm of the fields.
+ * @param year - The calendar year of the suggestions.
+ * @param b_ids - The selected fields.
+ * @param source - Where the suggestions were accepted, for analytics.
+ * @returns How many suggestions were added and how many failed.
+ * @throws A 403 response when the user may not write to the farm.
+ */
+export async function acceptCultivationSuggestions(
+  principal_id: string,
+  b_id_farm: string,
+  year: string,
+  b_ids: string[],
+  source: string,
+): Promise<AcceptedCultivationSuggestions> {
+  const farmWritePermission = await checkPermission(
+    fdm,
+    "farm",
+    "write",
+    b_id_farm,
+    principal_id,
+    "acceptCultivationSuggestions",
+    false,
+  )
+  if (!farmWritePermission) {
+    throw data("U heeft geen schrijfrechten op dit bedrijf.", { status: 403 })
+  }
+
+  const timeframe = getTimeframe({ calendar: year })
+  const [fields, cultivationsByField] = await Promise.all([
+    getFields(fdm, principal_id, b_id_farm, timeframe),
+    // Also the year before, for a cultivation that the suggestion continues
+    getCultivationsForFarm(
+      fdm,
+      principal_id,
+      b_id_farm,
+      getTimeframeForYears(Number(year) - 1, Number(year)),
+    ),
+  ])
+
+  const fieldsMissingCultivation = fields
+    .filter((field) => b_ids.includes(field.b_id))
+    .filter((field) => !getMainCultivation(cultivationsByField.get(field.b_id) ?? [], year))
+
+  // The suggestions of all selected fields, with one database read for the farm and a limited
+  // number of NMI API requests at the same time
+  const suggestions = await getCultivationSuggestionResultsForFarm(
+    fdm,
+    principal_id,
+    b_id_farm,
+    fieldsMissingCultivation.map((field) => field.b_id),
+    year,
+    getNmiApiKey(),
+    { concurrency: CULTIVATION_SUGGESTION_CONCURRENCY },
+  )
+  const suggestedFields = fieldsMissingCultivation.flatMap((field) => {
+    const result = suggestions.get(field.b_id)
+    return result?.status === "suggested" ? [{ b_id: field.b_id, ...result.suggestion }] : []
+  })
+
+  let failedCount = 0
+  const acceptedBIds: string[] = []
+  for (const fieldsChunk of chunk(suggestedFields, CULTIVATION_SUGGESTION_CONCURRENCY)) {
+    const results = await Promise.allSettled(
+      fieldsChunk.map(async (suggestion) => {
+        const continued = findCultivationToContinue(
+          cultivationsByField.get(suggestion.b_id) ?? [],
+          suggestion.b_lu_catalogue,
+          year,
+        )
+        if (continued) {
+          // The crop runs on: without an end date, as the suggestion of such a crop has none
+          await updateCultivation(fdm, principal_id, continued.b_lu, undefined, undefined, null)
+        } else {
+          await addCultivation(
+            fdm,
+            principal_id,
+            suggestion.b_lu_catalogue,
+            suggestion.b_id,
+            suggestion.b_lu_start,
+            suggestion.b_lu_end,
+          )
+        }
+
+        captureEvent(principal_id, "cultivation_added", {
+          b_id_farm,
+          b_id: suggestion.b_id,
+          b_lu_catalogue: suggestion.b_lu_catalogue,
+          calendar: year,
+          source,
+          continued: continued !== undefined,
+        })
+      }),
+    )
+
+    results.forEach((res, index) => {
+      if (res.status === "fulfilled") {
+        acceptedBIds.push(fieldsChunk[index].b_id)
+      } else {
+        failedCount++
+      }
+    })
+  }
+
+  return { acceptedCount: acceptedBIds.length, failedCount, acceptedBIds }
+}
+
+/** Dutch toast message for the outcome of {@link acceptCultivationSuggestions}. */
+export function acceptedCultivationSuggestionsMessage({
+  acceptedCount,
+  failedCount,
+}: AcceptedCultivationSuggestions): string {
+  if (failedCount > 0) {
+    if (acceptedCount > 0) {
+      return `${acceptedCount} ${acceptedCount === 1 ? "hoofdteelt" : "hoofdteelten"} toegevoegd, ${failedCount} ${failedCount === 1 ? "perceel" : "percelen"} mislukt.`
+    }
+    return `Het toevoegen van BRP-hoofdteelten is mislukt voor ${failedCount} ${failedCount === 1 ? "perceel" : "percelen"}.`
+  }
+  if (acceptedCount > 0) {
+    return `${acceptedCount} ${acceptedCount === 1 ? "hoofdteelt" : "hoofdteelten"} succesvol toegevoegd! 🎉`
+  }
+  return "Geen BRP-voorstellen beschikbaar om toe te voegen."
+}
+
+/**
+ * The crops that can be the main cultivation of a year, as options for the add form, each with its
+ * default dates for that year. A crop that is sown after 15 July starts in the year before.
+ *
+ * @param principal_id - The user; needs read access to the farm.
+ * @param b_id_farm - The farm, for its enabled catalogues.
+ * @param year - The calendar year of the main cultivation.
+ */
+export async function getMainCultivationOptions(
+  principal_id: string,
+  b_id_farm: string,
+  year: number,
+): Promise<{ options: CultivationOption[]; lastCultivationAvailabilityYear: number }> {
+  const lastCultivationAvailabilityYear = await getLastCultivationAvailabilityYear()
+  const availabilityYear = Math.min(lastCultivationAvailabilityYear, year)
+  const catalogue = (
+    await getCultivationsFromCatalogue(fdm, principal_id, b_id_farm, availabilityYear)
+  ).filter((item) => item.b_lu_ya === null || item.b_lu_ya.includes(availabilityYear))
+  const defaultDates = await getDefaultDatesOfCultivations(
+    fdm,
+    principal_id,
+    b_id_farm,
+    catalogue.map((item) => item.b_lu_catalogue),
+    year,
+  )
+
+  const options = catalogue.map((item) => {
+    const dates = defaultDates.get(item.b_lu_catalogue)
+    return {
+      value: item.b_lu_catalogue,
+      label: item.b_lu_name,
+      b_lu_ya: item.b_lu_ya,
+      defaultDates: dates && {
+        b_lu_start: getMainCultivationStart(dates.b_lu_start, year, item.b_lu_ya),
+        b_lu_end: dates.b_lu_end,
+      },
+    }
+  })
+  return { options, lastCultivationAvailabilityYear }
+}
+
+/** A year in which fields of the farm have no main cultivation. */
+export interface YearWithoutCultivations {
+  year: string
+  fields: { b_id: string; b_name: string }[]
+}
+
+/**
+ * The years from `firstYear` up to the calendar year in which fields of the farm have no main
+ * cultivation, with those fields, as for a farm imported from NMI Portal.
+ *
+ * @param principal_id - The user; needs read access to the farm.
+ * @param b_id_farm - The farm.
+ * @param calendar - The calendar year the user works in.
+ * @param firstYear - The first year to look at (see {@link getYearsToFill}).
+ */
+export async function getYearsWithoutCultivations(
+  principal_id: string,
+  b_id_farm: string,
+  calendar: number,
+  firstYear: number,
+): Promise<YearWithoutCultivations[]> {
+  const cultivationsByField = await getCultivationsForFarm(fdm, principal_id, b_id_farm)
+  const years = getYearsToFill(firstYear, calendar)
+
+  const fieldsPerYear = await Promise.all(
+    years.map((year) =>
+      getFields(fdm, principal_id, b_id_farm, getTimeframe({ calendar: String(year) })),
+    ),
+  )
+  return years.flatMap((year, index) => {
+    const fields = fieldsPerYear[index]
+      .filter(
+        (field) => !getMainCultivation(cultivationsByField.get(field.b_id) ?? [], String(year)),
+      )
+      .map((field) => ({ b_id: field.b_id, b_name: field.b_name }))
+    return fields.length > 0 ? [{ year: String(year), fields }] : []
+  })
+}
+
+/**
+ * The first year of a farm: the earliest year in which one of its fields starts or one of its
+ * cultivations can be the main cultivation, or `undefined` for a farm without any. A crop sown in
+ * the autumn counts for the next year (see {@link getMainCultivationYear}), so a winter wheat
+ * sown before the first year of the fields doesn't add a year without crops.
+ *
+ * @param principal_id - The user; needs read access to the farm.
+ * @param b_id_farm - The farm.
+ */
+export async function getFirstYearOfFarm(
+  principal_id: string,
+  b_id_farm: string,
+): Promise<number | undefined> {
+  const [fields, cultivationsByField] = await Promise.all([
+    getFields(fdm, principal_id, b_id_farm),
+    getCultivationsForFarm(fdm, principal_id, b_id_farm),
+  ])
+  const startYears = [
+    ...fields.flatMap((field) => (field.b_start ? [yearInNetherlands(field.b_start)] : [])),
+    ...[...cultivationsByField.values()]
+      .flat()
+      .flatMap((cultivation) =>
+        cultivation.b_lu_start ? [getMainCultivationYear(cultivation.b_lu_start)] : [],
+      ),
+  ]
+  return startYears.length > 0 ? Math.min(...startYears) : undefined
+}

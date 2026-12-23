@@ -1,4 +1,5 @@
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form"
+import { nl as calendarLocale } from "@daypicker/react/locale"
 import * as chrono from "chrono-node"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale"
@@ -17,7 +18,7 @@ import {
 import { Input } from "~/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover"
 import { useKeyedState } from "~/hooks/use-keyed-state"
-import { endMonth } from "~/lib/calendar"
+import { endMonth, getDefaultPickerMonth } from "~/lib/calendar"
 import { useCalendarStore } from "~/store/calendar"
 
 function parseDateString(dateString: string, calendarYear: number): Date | undefined {
@@ -112,7 +113,7 @@ export function DatePicker<TFieldValues extends FieldValues>({
   // Computed once, not on every render: only used as a fallback when the store has no calendar yet.
   const [defaultYear] = React.useState(() => new Date().getFullYear())
   const calendarYear = calendar ? Number(calendar) : defaultYear
-  const referenceDate = new Date(calendarYear, 0, 1)
+  const referenceDate = getDefaultPickerMonth(calendarYear)
 
   const [open, setOpen] = React.useState(false)
 
@@ -218,7 +219,7 @@ export function DatePicker<TFieldValues extends FieldValues>({
                   }}
                   startMonth={new Date(1970, 0)}
                   endMonth={endMonth}
-                  locale={nl}
+                  locale={calendarLocale}
                   className="rounded-lg border shadow-sm"
                 />
               </PopoverContent>

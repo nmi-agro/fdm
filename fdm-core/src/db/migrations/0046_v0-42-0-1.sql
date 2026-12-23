@@ -1,0 +1,1 @@
+ALTER TABLE "fdm"."animal_categories_catalogue" DROP COLUMN "l_lsu";

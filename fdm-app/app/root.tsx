@@ -18,15 +18,19 @@ import { toast as notify } from "sonner"
 import { Banner } from "~/components/custom/banner"
 import { RouteErrorFallback } from "~/components/custom/error"
 import { NavigationProgress } from "~/components/custom/navigation-progress"
+import { SkipLink } from "~/components/custom/skip-link"
 import { Toaster } from "~/components/ui/sonner"
 import { auth } from "~/lib/auth.server"
 import { clientConfig } from "~/lib/config"
+import { reportUnreportedServerErrors } from "~/lib/error-reporting.server"
 import { useChangelogStore } from "~/store/changelog"
 import styles from "~/tailwind.css?url"
 import type { Route } from "./+types/root"
 import { TooltipProvider } from "./components/ui/tooltip"
 
 export const middleware: Route.MiddlewareFunction[] = [
+  // First, so it also sees 5xx responses from the middleware below
+  reportUnreportedServerErrors,
   async function auditMiddleware({ request }, next) {
     let credential_id: string | undefined
     try {
@@ -203,6 +207,7 @@ export function Layout() {
         <Links />
       </head>
       <body>
+        <SkipLink />
         <TooltipProvider>
           <Outlet />
           <NavigationProgress />

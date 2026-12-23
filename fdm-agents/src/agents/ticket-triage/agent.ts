@@ -92,7 +92,9 @@ export function createTicketTriageAgent(apiKey?: string, modelName?: string): Re
   const result: unknown = createAgent({
     name: AGENT_NAME,
     description: AGENT_DESCRIPTION,
-    model: createDefaultModel(resolvedKey, modelName ?? DEFAULT_MODEL_CODE),
+    // No thinking level: the lite model keeps its own default, and the
+    // one-shot runner doesn't use reasoning blocks.
+    model: createDefaultModel(resolvedKey, modelName ?? DEFAULT_MODEL_CODE, null),
     responseFormat: SubjectAndPrioritySchema,
   })
 

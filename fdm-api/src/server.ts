@@ -6,6 +6,13 @@
  *   BETTER_AUTH_SECRET, BETTER_AUTH_URL
  *   PUBLIC_FDM_NAME, PUBLIC_FDM_URL
  *   PUBLIC_SENTRY_DSN        — Sentry DSN; omit to disable error reporting
+ *   OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, OTEL_EXPORTER_OTLP_TRACES_HEADERS
+ *                            — OpenTelemetry tracing over OTLP/HTTP; omit the endpoint to disable it.
+ *                              OTEL_SERVICE_NAME (default fdm-api) and OTEL_TRACES_SAMPLER_ARG are read too
+ *   OTEL_EXPORTER_OTLP_METRICS_ENDPOINT, OTEL_EXPORTER_OTLP_METRICS_HEADERS
+ *                            — OpenTelemetry metrics over OTLP/HTTP; omit the endpoint to disable them.
+ *                              OTEL_METRIC_EXPORT_INTERVAL (ms, default 60000) is read too.
+ *                              OTEL_EXPORTER_OTLP_ENDPOINT and _HEADERS set both signals at once
  *   SENTRY_RELEASE           — Sentry release tag (defaults to npm_package_version)
  *   FDM_API_ALLOWED_ORIGINS  — comma-separated allowed CORS origins; omit to allow all origins (*)
  *   GCS_BUCKET_NAME          — bucket for uploaded and generated files; omit to disable file endpoints
@@ -15,6 +22,7 @@
  *   FDM_REPORT_LOGO          — path to the logo (PNG or JPEG) shown in generated reports
  *   FDM_REPORT_LOGO_INVERTED — path to the logo for dark backgrounds, such as the report cover
  *   FDM_REPORT_COVER         — path to the cover image (PNG or JPEG) of generated reports
+ *   FDM_REPORT_COVER_BBWP    — path to the cover image of the BedrijfsBodemWaterPlan
  *                            — each defaults to the image fdm-app uses, from `public` (in the container)
  *                              or `fdm-app/public` (in the monorepo)
  *   PORT                     — HTTP port (default: 6173)
@@ -32,6 +40,8 @@ const fdm = createFdmServer(
   process.env.POSTGRES_USER,
   process.env.POSTGRES_PASSWORD,
   process.env.POSTGRES_DB,
+  // Connections per instance; unset or invalid keeps the default of createFdmServer
+  Number(process.env.POSTGRES_POOL_MAX) || undefined,
 )
 
 const auth = createFdmAuth(fdm)
@@ -62,6 +72,7 @@ const app = createFdmApi(fdm, auth, {
       logo: process.env.FDM_REPORT_LOGO,
       logoInverted: process.env.FDM_REPORT_LOGO_INVERTED,
       coverImage: process.env.FDM_REPORT_COVER,
+      coverImageBbwp: process.env.FDM_REPORT_COVER_BBWP,
     })
     return reportBranding
   },

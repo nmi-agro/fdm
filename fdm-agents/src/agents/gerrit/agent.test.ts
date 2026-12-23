@@ -37,6 +37,17 @@ describe("Gerrit Agent", () => {
     expect(GERRIT_INSTRUCTION).toContain("NPK-ADVIESCONTROLE")
   })
 
+  it("should treat field groups as notation only, not as a reason for identical applications", () => {
+    expect(GERRIT_INSTRUCTION).toContain("fieldGroups")
+    expect(GERRIT_INSTRUCTION).toContain("Bepaal EERST per perceel de giften")
+    expect(GERRIT_INSTRUCTION).toContain(
+      "pas NOOIT de giften van een perceel aan om het in een groep te laten passen",
+    )
+    expect(GERRIT_INSTRUCTION).toContain(
+      "laatste simulateFarmPlan-aanroep wordt het definitieve plan",
+    )
+  })
+
   it("should throw when no API key is provided and GEMINI_API_KEY env is not set", () => {
     const mockFdm = {} as any
     vi.stubEnv("GEMINI_API_KEY", "")

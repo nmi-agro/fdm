@@ -197,6 +197,34 @@ export interface ClassifiedError {
  * ```
  */
 export function classifyError(err: unknown, options: ErrorLogOptions = {}): ClassifiedError {
+  const known = classifyKnownError(err)
+  if (known) return known
+  console.error(`[${options.logPrefix ?? DEFAULT_LOG_PREFIX}] Unhandled error:`, err)
+  const errorId = nanoid()
+  Sentry.withScope((scope) => {
+    scope.setTag("error_id", errorId)
+    Sentry.captureException(err)
+  })
+  return {
+    status: 500,
+    slug: "internal-error",
+    detail: "An unexpected error occurred.",
+    errorId,
+  }
+}
+
+/**
+ * The HTTP status that {@link classifyError} gives an error, without logging or reporting it.
+ *
+ * @param err - The caught error.
+ * @returns The status of a known failure, or 500 for an unexpected error.
+ */
+export function errorStatus(err: unknown): number {
+  return classifyKnownError(err)?.status ?? 500
+}
+
+/** Classifies the known failures; `undefined` for an unexpected error. Has no side effects. */
+function classifyKnownError(err: unknown): ClassifiedError | undefined {
   if (err instanceof ApiError) {
     return {
       status: err.status,
@@ -231,6 +259,20 @@ export function classifyError(err: unknown, options: ErrorLogOptions = {}): Clas
       detail: `The application amount must be greater than 0 and at most ${limit}.`,
     }
   }
+  const drainageNotFound = findErrorByName(err, "DrainageNotFoundError")
+  if (drainageNotFound) {
+    return { status: 404, slug: "not-found", detail: `${drainageNotFound.message}.` }
+  }
+  const drainageRule = findErrorByName(err, "DrainageRuleError")
+  if (drainageRule) {
+    // The rule messages of fdm-core are written for the client: they name the rule that was broken.
+    return { status: 422, slug: "unprocessable-entity", detail: drainageRule.message }
+  }
+  const measureNotAvailable = findErrorByName(err, "MeasureNotAvailableError")
+  if (measureNotAvailable) {
+    // fdm-core writes the message for the client: it names the measure, the date and the period.
+    return { status: 422, slug: "unprocessable-entity", detail: measureNotAvailable.message }
+  }
   if (isPermissionDenied(err)) {
     return {
       status: 403,
@@ -245,18 +287,7 @@ export function classifyError(err: unknown, options: ErrorLogOptions = {}): Clas
       detail: `Request body contains invalid JSON: ${err.message}`,
     }
   }
-  console.error(`[${options.logPrefix ?? DEFAULT_LOG_PREFIX}] Unhandled error:`, err)
-  const errorId = nanoid()
-  Sentry.withScope((scope) => {
-    scope.setTag("error_id", errorId)
-    Sentry.captureException(err)
-  })
-  return {
-    status: 500,
-    slug: "internal-error",
-    detail: "An unexpected error occurred.",
-    errorId,
-  }
+  return undefined
 }
 
 /**

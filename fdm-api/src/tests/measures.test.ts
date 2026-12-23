@@ -109,6 +109,28 @@ describe("POST /fields/:b_id/measures", () => {
     })
     expect(res.status).toBe(403)
   })
+
+  it("returns 422 when the measure is not available on the start date", async () => {
+    const message =
+      "Measure bm-1 is not available on 2024-01-01: it is available from 1970-01-01 until 1970-01-02."
+    const cause = new Error(message)
+    cause.name = "MeasureNotAvailableError"
+    const app = makeApp({
+      addMeasure: vi.fn().mockRejectedValue(new Error("Exception for addMeasure", { cause })),
+    })
+    const res = await app.request("/fields/field-1/measures", {
+      method: "POST",
+      headers: {
+        "x-api-key": "valid",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ m_id: "bm-1", m_start: "2024-01-01" }),
+    })
+    expect(res.status).toBe(422)
+    const body = await res.json()
+    expect(body.type).toContain("unprocessable-entity")
+    expect(body.detail).toBe(message)
+  })
 })
 
 describe("GET /measures/:b_id_measure", () => {

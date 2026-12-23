@@ -11,24 +11,26 @@ packages:
   - fdm-helpdesk
   - fdm-storage
   - fdm-reports
+  - fdm-portal-import
+  - fdm-otel
 
 catalog:
-  "@better-auth/api-key": 1.7.26
-  "@better-auth/core": 1.7.26
-  "@types/node": ^26.6.6
+  "@better-auth/api-key": 1.7.30
+  "@better-auth/core": 1.7.30
+  "@types/node": ^26.6.12
   "@dotenvx/dotenvx": ^2.38.2
-  jose: ^6.2.18
-  "@vitest/coverage-v8": 5.1.1
-  better-auth: 1.7.26
+  jose: ^6.3.1
+  "@vitest/coverage-v8": 5.1.2
+  better-auth: 1.7.30
   drizzle-kit: ^0.31.11
   drizzle-orm: ^0.45.4
   nanoid: ^6.0.2
-  tsdown: 0.23.7
+  tsdown: 0.23.10
   typedoc: ^0.28.20
   typedoc-plugin-missing-exports: ^4.1.4
   typescript: ^7.0.2
   vite-tsconfig-paths: ^5.1.4
-  vitest: ^5.1.1
+  vitest: ^5.1.2
   zod: ^4.6.7
 
 # Security: force patched transitive versions until the parents allow them.
@@ -45,10 +47,6 @@ blockExoticSubdeps: true
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - "@nmi-agro/*"
-  # Temporary: Better Auth 1.7.16 security release (2026-11-03). Remove once matured.
-  - better-auth
-  - "@better-auth/*"
-  - better-call
 allowBuilds:
   "@google/genai": true
   "@nmi-agro/fdm-agents@file:fdm-agents": true
@@ -60,6 +58,8 @@ allowBuilds:
   "@nmi-agro/fdm-rvo@file:fdm-rvo": true
   "@nmi-agro/fdm-storage@file:fdm-storage": true
   "@nmi-agro/fdm-reports@file:fdm-reports": true
+  "@nmi-agro/fdm-portal-import@file:fdm-portal-import": true
+  "@nmi-agro/fdm-otel@file:fdm-otel": true
   "@sentry-internal/node-cpu-profiler": true
   "@sentry/cli": true
   "@sentry/node-cpu-profiler": true

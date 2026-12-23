@@ -1,3 +1,4 @@
+import type { GrazingActivity } from "../../shared/grazing/types"
 import type {
   CultivationDetail,
   FertilizerDetail,
@@ -7,6 +8,7 @@ import type {
 } from "../types"
 import { calculateOrganicMatterSupplyByCultivations } from "./cultivation"
 import { calculateOrganicMatterSupplyByFertilizers } from "./fertilizers"
+import { calculateOrganicMatterSupplyByGrazing } from "./grazing"
 import { calculateOrganicMatterSupplyByResidues } from "./residues"
 
 /**
@@ -17,6 +19,7 @@ import { calculateOrganicMatterSupplyByResidues } from "./residues"
  * 1. `calculateOrganicMatterSupplyByFertilizers`: From organic fertilizers like manure and compost.
  * 2. `calculateOrganicMatterSupplyByCultivations`: From main crops and green manures.
  * 3. `calculateOrganicMatterSupplyByResidues`: From incorporated crop residues.
+ * 4. `calculateOrganicMatterSupplyByGrazing`: From the dung of grazing animals.
  *
  * It then sums the totals from each source to provide a comprehensive EOM supply figure for the field.
  *
@@ -25,6 +28,7 @@ import { calculateOrganicMatterSupplyByResidues } from "./residues"
  * @param cultivationDetailsMap - A map containing detailed information for each cultivation type.
  * @param fertilizerDetailsMap - A map containing detailed information for each fertilizer type.
  * @param timeFrame - The start and end dates for the calculation period, used to filter relevant events.
+ * @param grazingActivity - The grazing activity of the field (see `calculateGrazingActivity`); none by default.
  * @returns An object containing the total EOM supply for the field, with a detailed breakdown by source.
  * @throws {Error} If any of the sub-calculations fail, the error is caught and re-thrown with additional context.
  */
@@ -34,6 +38,7 @@ export function calculateOrganicMatterSupply(
   cultivationDetailsMap: Map<string, CultivationDetail>,
   fertilizerDetailsMap: Map<string, FertilizerDetail>,
   timeFrame: OrganicMatterBalanceInput["timeFrame"],
+  grazingActivity: GrazingActivity[] = [],
 ): OrganicMatterSupply {
   try {
     // 1. Calculate EOM supply from all organic fertilizer applications.
@@ -55,10 +60,14 @@ export function calculateOrganicMatterSupply(
       timeFrame,
     )
 
-    // 4. Sum the totals from all sources to get the grand total EOM supply.
+    // 4. Calculate EOM supply from the dung of grazing animals.
+    const grazing = calculateOrganicMatterSupplyByGrazing(grazingActivity)
+
+    // 5. Sum the totals from all sources to get the grand total EOM supply.
     const totalSupply = fertilizersSupply.total
       .plus(cultivationsSupply.total)
       .plus(residuesSupply.total)
+      .plus(grazing.total)
 
     // Return the aggregated results with a detailed breakdown.
     return {
@@ -66,6 +75,7 @@ export function calculateOrganicMatterSupply(
       fertilizers: fertilizersSupply,
       cultivations: cultivationsSupply,
       residues: residuesSupply,
+      grazing,
     }
   } catch (error) {
     console.error("Error calculating organic matter supply:", error)

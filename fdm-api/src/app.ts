@@ -13,10 +13,10 @@ import { registerCalculationRoutes } from "./routes/calculations"
 import { registerCatalogueRoutes } from "./routes/catalogues"
 import { registerCultivationRoutes } from "./routes/cultivations"
 import { registerDerogationRoutes } from "./routes/derogations"
+import { registerDrainageRoutes } from "./routes/drainages"
 import { registerFarmGroupRoutes } from "./routes/farm-groups"
 import { registerFarmRoutes } from "./routes/farms"
 import { registerFertilizerApplicationRoutes } from "./routes/fertilizer-applications"
-import { registerFertilizerPlanRoutes } from "./routes/fertilizer-plans"
 import { registerFertilizerRoutes } from "./routes/fertilizers"
 import { registerFieldImportRoutes } from "./routes/field-import"
 import { registerFieldRoutes } from "./routes/fields"
@@ -26,9 +26,11 @@ import { registerIndicatorRoutes } from "./routes/indicators"
 import { registerInvitationRoutes } from "./routes/invitations"
 import { registerMeasureRoutes } from "./routes/measures"
 import { registerOrganicCertificationRoutes } from "./routes/organic-certifications"
+import { registerReportRoutes } from "./routes/reports"
 import { registerSoilAnalysisRoutes } from "./routes/soil-analyses"
 import { registerSoilAnalysisImportRoutes } from "./routes/soil-analysis-import"
 import { registerSoilImageRoutes } from "./routes/soil-images"
+import { requestTelemetry } from "./telemetry"
 
 /**
  * Reads the API changelog (markdown) that is shown as a separate page in the API reference.
@@ -88,6 +90,7 @@ export function buildApp(
   app.onError(createErrorHandler(appUrl))
   app.notFound(createNotFoundHandler(appUrl))
 
+  app.use("*", ...requestTelemetry())
   app.use(
     "*",
     cors({
@@ -126,6 +129,7 @@ export function buildApp(
   registerFertilizerRoutes(app, fdm, services)
   registerFertilizerApplicationRoutes(app, fdm, services)
   registerMeasureRoutes(app, fdm, services)
+  registerDrainageRoutes(app, fdm, services)
   registerIndicatorRoutes(app, fdm, services)
   registerOrganicCertificationRoutes(app, fdm, services)
   registerDerogationRoutes(app, fdm, services)
@@ -135,7 +139,7 @@ export function buildApp(
   registerInvitationRoutes(app, fdm, services)
   registerSoilImageRoutes(app, fdm, services)
   registerFieldImportRoutes(app, fdm, services)
-  registerFertilizerPlanRoutes(app, fdm, services)
+  registerReportRoutes(app, fdm, services)
   registerAggregationRoutes(app, fdm, services)
 
   // Security schemes
@@ -171,6 +175,7 @@ export function buildApp(
 | **Fertilizer applications** | Record, update, and delete applications per field |
 | **Soil analyses** | Upload and query lab results |
 | **Measures** | Record agronomic measures and list the measure options of a field with applicability, predicted impacts and recommendations |
+| **Drainage** | Record the drainage of fields, the level settings of controlled drainage, flushings and the onderbemaling status |
 | **Indicators** | Indicator and aggregation scores per field and area-weighted per farm |
 | **Organic certifications** | Register and verify certification periods |
 | **Derogations** | Manage regulatory derogations |
@@ -248,6 +253,11 @@ All errors follow [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9
           "Manage measures on fields. `GET /fields/{b_id}/measures/catalogue` lists the measure options of a field with applicability, predicted impacts and recommendations.",
       },
       {
+        name: "Drainage",
+        description:
+          "Record whether fields are drained and how: the drainage of a field over time, the level settings of controlled drainage, flushings of the drains, and whether the field lies in an area with onderbemaling (subpolder). An empty list means unknown; drainage type `none` records that a field is not drained.",
+      },
+      {
         name: "Indicators",
         description:
           "Indicator and aggregation scores for fields and farms. These endpoints are new and require the `year` query parameter.",
@@ -284,8 +294,9 @@ All errors follow [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9
       },
       { name: "Calculations", description: "Run agronomic calculations" },
       {
-        name: "Fertilizer Plans",
-        description: "Generate and download yearly fertilizer plans (bemestingsplan) as PDF",
+        name: "Reports",
+        description:
+          "Generate and download yearly reports of a farm, such as the fertilizer plan (bemestingsplan), as PDF and JSON",
       },
     ],
   })

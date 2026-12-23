@@ -10,6 +10,7 @@ import {
   addFarm,
   addField,
   addSoilAnalysis,
+  addSubpolderStatus,
   getCultivations,
   getField,
   getHarvests,
@@ -186,6 +187,24 @@ describe("field dashboard", () => {
       )
     }
   })
+
+  it("shows the onderbemaling status at the end of the year", async () => {
+    signInAs(owner.user)
+    const b_id = fieldIds[fieldIds.length - 1]
+    const year = Number(calendar)
+    await addSubpolderStatus(fdm, owner.user.id, b_id, true, new Date(year, 1, 1))
+    await addSubpolderStatus(fdm, owner.user.id, b_id, false, new Date(year, 8, 1))
+
+    const path = `/farm/${owner.ids.farm}/${calendar}/field/${b_id}`
+    const { status, data } = await runRoute(() =>
+      fieldDashboardLoader(loaderArgs(path, { b_id_farm: owner.ids.farm, calendar, b_id })),
+    )
+    expect(status).toBe(200)
+    const { drainage } = data as { drainage: { subpolder: boolean | null; subpolderSince: string } }
+    // Not "Ja": the status changed to "Nee" during the year
+    expect(drainage.subpolder).toBe(false)
+    expect(new Date(drainage.subpolderSince)).toEqual(new Date(year, 8, 1))
+  })
 })
 
 describe("cultivation page action", () => {
@@ -234,6 +253,29 @@ describe("cultivation page action", () => {
       cultivationAction(actionArgs(page, { b_id_farm: owner.ids.farm, calendar, b_id }, form())),
     )
     expect(status).toBe(200)
+    expect(await getCultivations(fdm, owner.user.id, b_id)).toHaveLength(1)
+  })
+
+  it("returns an error for the crop field when the cultivation already exists", async () => {
+    signInAs(owner.user)
+    const b_id = await addBareField()
+    const page = `/farm/${owner.ids.farm}/${calendar}/field/${b_id}/cultivation`
+    const submit = () =>
+      runRoute(() =>
+        cultivationAction(actionArgs(page, { b_id_farm: owner.ids.farm, calendar, b_id }, form())),
+      )
+    expect((await submit()).status).toBe(200)
+
+    const { status, data } = await submit()
+    expect(status).toBe(400)
+    expect(data).toEqual({
+      errors: {
+        b_lu_catalogue: {
+          type: "server",
+          message: "Dit gewas is al toegevoegd met deze zaaidatum.",
+        },
+      },
+    })
     expect(await getCultivations(fdm, owner.user.id, b_id)).toHaveLength(1)
   })
 })

@@ -30,7 +30,7 @@ import { getSession } from "~/lib/auth.server"
 import { getCalendar, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { findActiveCultivationForDate } from "~/lib/cultivation-for-date"
-import { handleActionError, handleLoaderError, isToastResponse } from "~/lib/error"
+import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import {
   FieldEventSchema,
@@ -174,8 +174,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
       calendar,
     })
   } catch (error) {
-    // extractFormValuesFromRequest already turned validation errors into a toast response
-    if (isToastResponse(error)) return error
     return handleActionError(error)
   }
 }
@@ -274,7 +272,7 @@ export default function BeweidingskalenderPage() {
       <div>
         <FarmTitle
           title={`Beweiding ${calendar}`}
-          description="Plan en registreer de beweiding en het graslandgebruik van je percelen."
+          description="Plan en registreer de beweiding en het graslandgebruik van uw percelen."
         />
 
         <FarmContent>
@@ -284,7 +282,7 @@ export default function BeweidingskalenderPage() {
                 <Warehouse className="text-muted-foreground mx-auto h-12 w-12" />
                 <h3 className="mt-4 text-lg font-semibold">Nog geen melkvee aanwezig</h3>
                 <p className="text-muted-foreground mt-2 text-sm">
-                  Voeg je eerste koppel toe om te starten met de beweidingskalender.
+                  Voeg uw eerste koppel toe om te starten met de beweidingskalender.
                 </p>
                 {farmWritePermission && (
                   <Button

@@ -347,7 +347,7 @@ export function HeatmapTable({
                             "bg-muted/60 ring-primary/50 ring-2 ring-inset",
                         )}
                         aria-pressed={selectedIndicatorId === header.column.id}
-                        aria-label={`${selectedIndicatorId === header.column.id ? "Unpin" : "Pin"} indicator ${header.column.id}`}
+                        aria-label={`Indicator ${INDICATORS.find((i) => i.id === header.column.id)?.name ?? header.column.id} ${selectedIndicatorId === header.column.id ? "losmaken" : "vastzetten"}`}
                         onClick={() =>
                           onIndicatorClick(
                             selectedIndicatorId === header.column.id ? null : header.column.id,

@@ -11,12 +11,12 @@ FDM knowledge is split into narrowly-scoped skills, each owning exactly one doma
 | `fdm-schema` | Database schema and data model: the Asset–Action model, column/table naming, schema-change workflow, schema-level authorization, schema anti-patterns | available |
 | `fdm-api` | The REST layer in `fdm-api`: Hono + zod-openapi route definitions, the operations layer, the injectable services pattern, RFC 9457 problem details, pagination, API-key auth, API tests | available |
 | `fdm-mcp` | The MCP server in `fdm-mcp`: tools on top of the fdm-api operations, the rule that every operation is a tool or a reasoned exclusion, tool descriptions and annotations, errors, rate limits, PostHog MCP analytics, MCP tests | available |
+| `fdm-portal-import` | The legacy portal farm import in `fdm-portal-import`: lookup and export of a legacy farm as fdm-core steps, validation against the FDM catalogues, the single-transaction runner, step and warning schemas, error codes, and the rule that legacy farm ids and other unnecessary data never reach fdm-app except in the helpdesk | available |
 | `fdm-app-conventions` | `fdm-app` mechanics: React Router v8 framework mode, flat file routing, loaders and actions, the `.server.ts`/`.client.ts` boundary, error helpers, Zustand stores, component placement, and the app-wide UI consistency rules | available |
 | `fdm-user-guide-sync` | Keeping the fdm-app user guide (`/manual`) in step with code changes: affected chapters from the drift script, label updates, the weekly sync routine, preparing the background-page review for a release | available |
 | `fdm-issue-workflow` | Drafting issues and PR descriptions in `.drafts/`, starting work on an `FDM-NNN` issue, branch and base choice (feature, `release/*`, `hotfix/*`), PR size and stacked PRs | available |
 | `fdm-core-api` | `fdm-core` function patterns: `fn(fdm, principal_id, …)` signatures, transactions, `handleError`, colocated types and tests (the essentials are in `AGENTS.md` for now) | not available yet |
-| `fdm-norms` | Year-versioned Dutch fertilizer application norms in `fdm-calculator/src/norms/`: copy-forward per year, the `filling`/`value` split, legal sourcing | not available yet |
-| `fdm-calculator` | Agronomic calculation conventions, nutrient balances, `nmi-api` usage | not available yet |
+| `fdm-calculator` | Calculations in `fdm-calculator`: the collect → calculate → cached-get pattern, explainable code, `Decimal` arithmetic, units and public sources, parameter names, method keys, nutrient balances, advice, and the year-versioned application norms (`norms/`) | available |
 
 Skills marked "not available yet" don't exist; don't look for them.
 

@@ -60,8 +60,10 @@ console.log(baatCatalogue[0]) // Logs the first entry of the baat fertilizer cat
 import { getAnimalCategoriesCatalogue } from "@nmi-agro/fdm-data"
 
 const rvoCatalogue = await getAnimalCategoriesCatalogue("rvo")
-console.log(rvoCatalogue[0].l_id_category, rvoCatalogue[0].l_lsu)
+console.log(rvoCatalogue[0].l_id_category, rvoCatalogue[0].l_sex_options)
 ```
 
-Animal-category rows include the RVO identifier and label, species, allowed
-sex codes, and livestock units per animal.
+Animal-category rows include the RVO identifier and label, species and allowed
+sex codes. Livestock units (GVE) are not part of the catalogue: they depend on
+the animal's age and the counting period, so `@nmi-agro/fdm-calculator`
+computes them.

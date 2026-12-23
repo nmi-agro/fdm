@@ -1,11 +1,11 @@
-import type { FdmType, PrincipalId, Timeframe } from "@nmi-agro/fdm-core"
+import type { FdmType, PrincipalId } from "@nmi-agro/fdm-core"
 import {
   getEnabledMeasureCatalogues,
   getField,
   getMeasures,
   getMeasuresFromCatalogue,
-  startOfDayInFdmTimeZone,
 } from "@nmi-agro/fdm-core"
+import type { SoilStatus } from "../shared/soil-source"
 import type { Bln3ExclusionReason } from "./exclusion"
 import type { Bln3Score, Bln3ScoreCollectedInputs } from "./types"
 import {
@@ -19,6 +19,8 @@ import {
   collectInputForBln3MeasureApplicability,
   collectInputForBln3Score,
   collectInputForBln3ScoreForFarm,
+  getYearTimeframe,
+  hasBcsInput,
 } from "./input"
 import { buildMeasureOptions, type MeasureOption } from "./recommendations"
 import { aggregateFarmScores, type FarmScores } from "./scoring"
@@ -28,6 +30,7 @@ export {
   collectInputForBln3MeasureApplicabilityForFarm,
   collectInputForBln3Score,
   collectInputForBln3ScoreForFarm,
+  getYearTimeframe,
 } from "./input"
 export {
   getBln3MeasureAdvice,
@@ -41,20 +44,6 @@ export {
 
 /** Maximum number of NMI API requests at the same time when scoring a whole farm. */
 const FARM_BATCH_SIZE = 5
-
-/**
- * Builds the timeframe of a calendar year, from 1 January 00:00 up to and including
- * 31 December 23:59:59.999 in Europe/Amsterdam, matching how fdm-core interprets calendar dates.
- *
- * @param year - Four-digit calendar year.
- * @returns The timeframe covering the full year.
- */
-export function getYearTimeframe(year: number): Timeframe {
-  return {
-    start: startOfDayInFdmTimeZone(year, 1, 1),
-    end: new Date(startOfDayInFdmTimeZone(year + 1, 1, 1).getTime() - 1),
-  }
-}
 
 function requireKey(nmiApiKey: string | undefined): string {
   if (!nmiApiKey) {
@@ -133,9 +122,22 @@ export async function getFieldIndicators(
 export type FarmIndicators = {
   b_id_farm: string
   year: number
-  fields: { b_id: string; b_area: number | null; score: Bln3Score }[]
+  fields: {
+    b_id: string
+    b_area: number | null
+    score: Bln3Score
+    /** Whether the soil data of the field is measured or only estimated, see `getSoilStatus` */
+    soil_status: SoilStatus
+    /** Whether the score could use a BodemConditieScore of the field */
+    has_bcs: boolean
+  }[]
+  /** Fields without a score in the year, with the reason they are left out */
+  excluded: { b_id: string; b_area: number | null; exclusion_reason: Bln3ExclusionReason }[]
   farm: FarmScores
 }
+
+/** The collected input of {@link getFarmIndicatorsFromInput}, from `collectInputForBln3ScoreForFarm`. */
+export type FarmIndicatorsInput = Awaited<ReturnType<typeof collectInputForBln3ScoreForFarm>>
 
 /**
  * Retrieves indicator scores for all eligible fields of a farm and the area-weighted farm scores.
@@ -160,19 +162,52 @@ export async function getFarmIndicators(
   year: number,
   nmiApiKey: string | undefined,
 ): Promise<FarmIndicators> {
-  const timeframe = getYearTimeframe(year)
   // The collector reads the fields too, so they are read once
-  const { fields, inputs: inputsByField } = await collectInputForBln3ScoreForFarm(
+  const input = await collectInputForBln3ScoreForFarm(
     fdm,
     principal_id,
     b_id_farm,
-    timeframe,
+    getYearTimeframe(year),
   )
+  return getFarmIndicatorsFromInput(fdm, b_id_farm, year, input, nmiApiKey)
+}
+
+/**
+ * Scores the fields of a farm from input that was collected before, as {@link getFarmIndicators}
+ * does after collecting it. Use it when the input is needed on its own too, for example to hash
+ * it before the scores are requested from the NMI API.
+ *
+ * @param fdm - The FDM instance, used for the calculation cache.
+ * @param b_id_farm - Farm identifier.
+ * @param year - Four-digit calendar year the input was collected for.
+ * @param input - Fields and inputs from `collectInputForBln3ScoreForFarm` for that year.
+ * @param nmiApiKey - NMI API key resolved server-side.
+ * @returns Per-field scores, the excluded fields and the farm-level aggregates.
+ * @throws {IndicatorsUnavailableError} When the key is missing or an eligible field cannot be scored.
+ */
+export async function getFarmIndicatorsFromInput(
+  fdm: FdmType,
+  b_id_farm: string,
+  year: number,
+  input: FarmIndicatorsInput,
+  nmiApiKey: string | undefined,
+): Promise<FarmIndicators> {
+  const { fields, inputs: inputsByField } = input
 
   const eligible: { field: (typeof fields)[number]; inputs: Bln3ScoreCollectedInputs }[] = []
+  const excluded: FarmIndicators["excluded"] = []
   for (const field of fields) {
     const inputs = inputsByField.get(field.b_id)
-    if (inputs && !inputs.isExcluded) eligible.push({ field, inputs })
+    if (!inputs) continue
+    if (inputs.isExcluded && inputs.exclusionReason) {
+      excluded.push({
+        b_id: field.b_id,
+        b_area: field.b_area,
+        exclusion_reason: inputs.exclusionReason,
+      })
+    } else if (!inputs.isExcluded) {
+      eligible.push({ field, inputs })
+    }
   }
 
   const scored: FarmIndicators["fields"] = []
@@ -192,8 +227,14 @@ export async function getFarmIndicators(
       if (!result.value) {
         throw new IndicatorsUnavailableError("indicator score is unavailable")
       }
-      const { field } = eligible[index]
-      scored.push({ b_id: field.b_id, b_area: field.b_area, score: result.value })
+      const { field, inputs } = eligible[index]
+      scored.push({
+        b_id: field.b_id,
+        b_area: field.b_area,
+        score: result.value,
+        soil_status: inputs.soilStatus ?? "missing",
+        has_bcs: hasBcsInput(inputs),
+      })
     }
   }
 
@@ -201,6 +242,7 @@ export async function getFarmIndicators(
     b_id_farm,
     year,
     fields: scored,
+    excluded,
     farm: aggregateFarmScores(scored),
   }
 }
@@ -258,7 +300,8 @@ export async function getFieldMeasureOptions(
   const key = requireKey(nmiApiKey)
 
   const [catalogue, enabledSources, measures] = await Promise.all([
-    getMeasuresFromCatalogue(fdm),
+    // Only the measures available in the year are options
+    getMeasuresFromCatalogue(fdm, year),
     getEnabledMeasureCatalogues(fdm, principal_id, field.b_id_farm),
     getMeasures(fdm, principal_id, b_id, timeframe),
   ])

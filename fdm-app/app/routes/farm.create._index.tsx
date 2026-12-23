@@ -29,12 +29,15 @@ import { z } from "zod"
 import type { HelpHandle } from "~/lib/manual/help-targets"
 import {
   isValidKvkNumber,
+  KVK_NUMBER_ERROR,
   KvkLookupButton,
   KvkLookupStatus,
   useKvkLookup,
 } from "~/components/blocks/farm/kvk-lookup"
 import { Header } from "~/components/blocks/header/base"
 import { HeaderFarmCreate } from "~/components/blocks/header/create-farm"
+import { AdvisedFarmersNotice } from "~/components/blocks/portal-import/advised-farmers-notice"
+import { PortalImportBanner } from "~/components/blocks/portal-import/offer"
 import { DatePicker } from "~/components/custom/date-picker-v2"
 import { PageContainer } from "~/components/custom/page-container"
 import { Button } from "~/components/ui/button"
@@ -58,6 +61,8 @@ import {
 } from "~/components/ui/select"
 import { Spinner } from "~/components/ui/spinner"
 import { Textarea } from "~/components/ui/textarea"
+import { useAdvisedFarmers } from "~/hooks/use-advised-farmers"
+import { usePortalImportOffer } from "~/hooks/use-portal-import-offer"
 import { isKvkConfigured } from "~/integrations/kvk.server"
 import { captureEvent } from "~/lib/analytics.server"
 import { getSession } from "~/lib/auth.server"
@@ -65,6 +70,7 @@ import { clientConfig } from "~/lib/config"
 import { handleActionError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
+import { isPortalImportConfigured } from "~/lib/portal-import.server"
 import { getCalendarSelection } from "../lib/calendar"
 
 const { isPostalCode } = validator
@@ -166,6 +172,7 @@ export async function loader() {
     year: new Date().getFullYear(),
     yearSelection: yearSelection,
     isKvkConfigured: isKvkConfigured(),
+    isPortalImportConfigured: isPortalImportConfigured(),
   }
 }
 
@@ -175,7 +182,10 @@ export async function loader() {
  * @returns The JSX element representing the add farm page.
  */
 export default function AddFarmPage() {
-  const { year, yearSelection, isKvkConfigured } = useLoaderData<typeof loader>()
+  const { year, yearSelection, isKvkConfigured, isPortalImportConfigured } =
+    useLoaderData<typeof loader>()
+  const portalFarm = usePortalImportOffer(isPortalImportConfigured)
+  const advised = useAdvisedFarmers(isPortalImportConfigured)
 
   // Without KvK the whole form is shown at once; with KvK the user starts by looking up the KvK number
   const [step, setStep] = useState<"kvk" | "details">(isKvkConfigured ? "kvk" : "details")
@@ -240,7 +250,12 @@ export default function AddFarmPage() {
   })
 
   const lookupKvk = () => {
-    if (kvkNumber) kvkLookup.lookup(kvkNumber)
+    if (!isValidKvkNumber(kvkNumber)) {
+      form.setError("b_businessid_farm", { message: KVK_NUMBER_ERROR }, { shouldFocus: true })
+      return
+    }
+    form.clearErrors("b_businessid_farm")
+    kvkLookup.lookup(kvkNumber ?? "")
   }
 
   const skipKvk = () => {
@@ -283,6 +298,17 @@ export default function AddFarmPage() {
       </Header>
       <div className="bg-muted/20 flex-1 overflow-y-auto">
         <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 p-4 lg:grid-cols-3 lg:p-8">
+          {/* Above the form, so it is seen before anything is entered by hand. */}
+          {portalFarm && (
+            <div className="lg:col-span-3">
+              <PortalImportBanner farm={portalFarm} calendar={String(selectedYear ?? year)} />
+            </div>
+          )}
+          {advised.farmers.length > 0 && (
+            <div className="lg:col-span-3">
+              <AdvisedFarmersNotice source="farm_create" openCount={advised.openCount} />
+            </div>
+          )}
           {/* Left Column: Form */}
           <div className="lg:col-span-2">
             <Card className="w-full">
@@ -316,7 +342,18 @@ export default function AddFarmPage() {
                                   maxLength={8}
                                   autoFocus
                                   className="sm:max-w-48"
+                                  aria-invalid={fieldState.invalid}
                                   {...field}
+                                  onChange={(event) => {
+                                    field.onChange(event)
+                                    // Drop the error of an incomplete number as soon as it is complete
+                                    if (
+                                      fieldState.invalid &&
+                                      isValidKvkNumber(event.target.value)
+                                    ) {
+                                      form.clearErrors("b_businessid_farm")
+                                    }
+                                  }}
                                   onKeyDown={(event) => {
                                     // Enter looks up the KvK number instead of submitting the form
                                     if (event.key === "Enter") {
@@ -327,7 +364,6 @@ export default function AddFarmPage() {
                                 />
                                 <KvkLookupButton
                                   variant="default"
-                                  kvkNumber={field.value}
                                   isLoading={kvkLookup.isLoading}
                                   onLookup={lookupKvk}
                                 />

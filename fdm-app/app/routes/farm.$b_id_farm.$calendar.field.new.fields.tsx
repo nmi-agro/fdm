@@ -1,3 +1,4 @@
+import { getSoilStatus, type SoilStatus } from "@nmi-agro/fdm-calculator"
 import {
   getCurrentSoilData,
   getCurrentSoilDataForFarm,
@@ -24,7 +25,6 @@ import { getCalendar, getTimeframe } from "~/lib/calendar"
 import { clientConfig } from "~/lib/config"
 import { handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
-import { getSoilStatus, type SoilStatus } from "~/lib/soil-status"
 
 // Meta
 export const meta: MetaFunction = () => {

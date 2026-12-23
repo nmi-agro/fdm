@@ -1,6 +1,6 @@
 import type { Timeframe } from "@nmi-agro/fdm-core"
-import type { Params } from "react-router"
 import { TZDate } from "@date-fns/tz"
+import { data, type Params } from "react-router"
 
 /** Time zone in which calendar years are interpreted, matching how fdm-core interprets dates. */
 const calendarTimeZone = "Europe/Amsterdam"
@@ -19,6 +19,22 @@ export function getCalendar(params: Params): string {
 
 export function isSupportedYear(year: number) {
   return Number.isInteger(year) && year >= yearStart && year <= yearEnd
+}
+
+/**
+ * Returns the path of the farm dashboard in the given year. The dashboard has no year in its
+ * path, so a year other than the current one goes in the `calendar` search parameter; without
+ * it, the page would first open in the current year and then switch.
+ *
+ * @param b_id_farm - ID of the farm.
+ * @param calendar - The selected calendar, e.g. `2025`; "all" or nothing means the current year.
+ * @returns The path, e.g. `/farm/abc?calendar=2025`.
+ */
+export function getFarmDashboardPath(b_id_farm: string, calendar?: string): string {
+  const path = `/farm/${b_id_farm}`
+  if (!calendar || !isSupportedYear(Number(calendar))) return path
+  if (calendar === new Date().getFullYear().toString()) return path
+  return `${path}?calendar=${calendar}`
 }
 
 /**
@@ -49,6 +65,10 @@ export function adjustEndDateAtYearStart(end: Date): Date {
 /**
  * Returns the timeframe of the calendar year in the route params (Europe/Amsterdam), or of all
  * supported years when the calendar is not a year (e.g. `all`).
+ *
+ * @throws A `data` response with status 404 when the calendar is a year outside the supported
+ *   range, such as one typed into the URL by hand, so the page shows "page unavailable" instead
+ *   of an unexpected error.
  */
 export function getTimeframe(params: Params): Timeframe {
   const calendar = getCalendar(params)
@@ -62,7 +82,7 @@ export function getTimeframe(params: Params): Timeframe {
     if (!Number.isNaN(year)) {
       // Check if year is supported
       if (!isSupportedYear(year)) {
-        throw new Error(`Unsupported year: ${calendar}`)
+        throw data(`Unsupported year: ${calendar}`, { status: 404 })
       }
       // Set start and end date
       timeframe = getCalendarYearsTimeframe(year, year)
@@ -110,6 +130,21 @@ export function getContextualDate(
   }
 
   return new Date(calendarYear, defaultMonth - 1, defaultDay)
+}
+
+/**
+ * Returns the month a date picker shows when its field has no date yet: the current month,
+ * moved into the given calendar year.
+ *
+ * Opening on the current month keeps the picker close to the dates people usually enter, also
+ * for an earlier year, instead of on January where they have to page forward month by month.
+ *
+ * @param calendarYear - The active calendar year.
+ * @param today - The current moment. Defaults to now.
+ * @returns The first day of that month, at local midnight.
+ */
+export function getDefaultPickerMonth(calendarYear: number, today: Date = new Date()): Date {
+  return new Date(calendarYear, today.getMonth(), 1)
 }
 
 export function getCalendarSelection(): string[] {

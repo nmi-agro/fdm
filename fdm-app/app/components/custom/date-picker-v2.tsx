@@ -8,7 +8,7 @@ import { cn } from "cn"
 import { format, parseISO } from "date-fns"
 import { nl } from "date-fns/locale"
 import { CalendarIcon } from "lucide-react"
-import { type ChangeEvent, useEffect, useState } from "react"
+import { type ChangeEvent, useEffect, useId, useState } from "react"
 import { flushSync } from "react-dom"
 import { Button } from "~/components/ui/button"
 import { Calendar } from "~/components/ui/calendar"
@@ -16,7 +16,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "~/components/ui
 import { Input } from "~/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover"
 import { useKeyedState } from "~/hooks/use-keyed-state"
-import { endMonth } from "~/lib/calendar"
+import { endMonth, getDefaultPickerMonth } from "~/lib/calendar"
 import { useCalendarStore } from "~/store/calendar"
 
 type DatePickerProps = {
@@ -44,9 +44,13 @@ export function DatePicker({
   // Computed once, not on every render: only used as a fallback when the store has no calendar yet.
   const [defaultYear] = useState(() => new Date().getFullYear())
   const calendarYear = calendar ? Number(calendar) : defaultYear
-  const referenceDate = new Date(calendarYear, 0, 1)
+  const referenceDate = getDefaultPickerMonth(calendarYear)
 
   const [open, setOpen] = useState(false)
+  // Links the label, hint and error to the input, and keeps ids unique when a page has several pickers
+  const inputId = useId()
+  const descriptionId = description ? `${inputId}-description` : undefined
+  const errorId = fieldState.invalid ? `${inputId}-error` : undefined
   const effectiveOpen = open && !field.disabled
 
   // `field.value` is already reactive (it's a Controller render prop), so the displayed date is
@@ -96,10 +100,12 @@ export function DatePicker({
 
   return (
     <Field data-invalid={fieldState.invalid} className={cn("gap-1", className)}>
-      {label ? <FieldLabel>{label}</FieldLabel> : null}
+      {label ? <FieldLabel htmlFor={inputId}>{label}</FieldLabel> : null}
       <div className="relative flex gap-2">
         <Input
           {...field}
+          id={inputId}
+          aria-describedby={[descriptionId, errorId].filter(Boolean).join(" ") || undefined}
           value={inputValue}
           aria-required={required ? "true" : "false"}
           aria-invalid={fieldState.invalid}
@@ -112,16 +118,19 @@ export function DatePicker({
               e.preventDefault()
               setOpen(true)
             }
-            // Enter can submit the form before the field loses focus: commit the typed date
-            // first, synchronously, so the form reads the date that is shown
+            // Enter can submit the form before the field loses focus: commit the text first,
+            // synchronously and as on blur, so the form reads what is shown. Empty or unreadable
+            // text is committed as `null`, so the form never submits the previous date unnoticed
             if (e.key === "Enter") {
               const date = parseDateText(inputValue, calendarYear)
-              if (date) {
-                flushSync(() => {
+              flushSync(() => {
+                if (date) {
                   setMonth(date)
                   field.onChange(date.toISOString())
-                })
-              }
+                } else {
+                  field.onChange(null)
+                }
+              })
             }
           }}
           required={required}
@@ -130,7 +139,6 @@ export function DatePicker({
           <PopoverTrigger
             render={
               <Button
-                id="date-picker"
                 variant="ghost"
                 className="absolute top-1/2 right-2 size-6 -translate-y-1/2"
                 disabled={field.disabled}
@@ -156,8 +164,8 @@ export function DatePicker({
           </PopoverContent>
         </Popover>
       </div>
-      {description && <FieldDescription>{description}</FieldDescription>}
-      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+      {description && <FieldDescription id={descriptionId}>{description}</FieldDescription>}
+      {fieldState.invalid && <FieldError id={errorId} errors={[fieldState.error]} />}
     </Field>
   )
 }

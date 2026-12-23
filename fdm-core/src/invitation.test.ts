@@ -1015,18 +1015,20 @@ describe("createInvitation spam prevention", () => {
   it("should reject when target already has too many pending invitations", async () => {
     const targetEmail = "pending_flood@example.com"
 
-    // Create MAX farms and invite the same target to each
-    for (let i = 0; i < MAX_INVITATIONS_PENDING_PER_TARGET; i++) {
-      const farmId = await addFarm(
-        fdm,
-        pendingCapOwnerPrincipalId,
-        `Flood Farm ${i}`,
-        `FLD${String(i).padStart(3, "0")}`,
-        "Flood Street",
-        "66666",
+    // Inserted directly, because one inviter can't send this many invitations in an hour
+    const fillPendingCap = () =>
+      fdm.insert(authZSchema.invitation).values(
+        Array.from({ length: MAX_INVITATIONS_PENDING_PER_TARGET }, () => ({
+          invitation_id: createId(),
+          resource: "farm" as const,
+          resource_id: createId(),
+          target_email: targetEmail,
+          role: "advisor" as const,
+          inviter_id: rateLimitOwnerPrincipalId,
+          expires: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        })),
       )
-      await grantRoleToFarm(fdm, pendingCapOwnerPrincipalId, targetEmail, farmId, "advisor")
-    }
+    await fillPendingCap()
 
     // The next invitation to the same target should be rejected
     const overflowFarmId = await addFarm(
@@ -1040,5 +1042,32 @@ describe("createInvitation spam prevention", () => {
     await expect(
       grantRoleToFarm(fdm, pendingCapOwnerPrincipalId, targetEmail, overflowFarmId, "advisor"),
     ).rejects.toThrowError("Exception for grantRoleToFarm")
+
+    // Expired invitations keep the status "pending", but don't count
+    const expireAll = () =>
+      fdm
+        .update(authZSchema.invitation)
+        .set({ expires: new Date("2000-01-01") })
+        .where(eq(authZSchema.invitation.target_email, targetEmail))
+    await expireAll()
+    await expect(
+      grantRoleToFarm(fdm, pendingCapOwnerPrincipalId, targetEmail, overflowFarmId, "advisor"),
+    ).resolves.toBeUndefined()
+
+    // An expired invitation counts again when it is renewed, so it is rejected as well
+    await expireAll()
+    await fillPendingCap()
+    await expect(
+      grantRoleToFarm(fdm, pendingCapOwnerPrincipalId, targetEmail, overflowFarmId, "advisor"),
+    ).rejects.toThrowError("Exception for grantRoleToFarm")
+
+    // One that has not expired is already counted, so it can still be renewed
+    await fdm
+      .update(authZSchema.invitation)
+      .set({ expires: new Date(Date.now() + 24 * 60 * 60 * 1000) })
+      .where(eq(authZSchema.invitation.resource_id, overflowFarmId))
+    await expect(
+      grantRoleToFarm(fdm, pendingCapOwnerPrincipalId, targetEmail, overflowFarmId, "advisor"),
+    ).resolves.toBeUndefined()
   })
 })

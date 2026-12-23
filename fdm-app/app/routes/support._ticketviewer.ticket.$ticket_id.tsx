@@ -40,7 +40,7 @@ import {
   TicketSubjectSchema,
 } from "~/components/blocks/helpdesk/ticket-schema"
 import { getSession } from "~/lib/auth.server"
-import { handleActionError, handleLoaderError, isToastResponse } from "~/lib/error"
+import { handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { checkRateLimit } from "~/lib/rate-limit.server"
 import {
@@ -554,8 +554,6 @@ export async function action({ params, request }: Args) {
       )
     }
   } catch (err) {
-    // extractFormValuesFromRequest already turned validation errors into a toast response
-    if (isToastResponse(err)) return err
     return handleActionError(err)
   }
 }

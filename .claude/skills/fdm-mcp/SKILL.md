@@ -1,7 +1,7 @@
 ---
 name: fdm-mcp
 description: Use when working on the MCP server in the fdm-mcp package — adding or changing MCP tools or resources, writing tool descriptions and annotations, mapping fdm-api operations to tools, keeping every fdm-api operation available as a tool, rate limits and errors of tool calls, the server instructions, PostHog MCP analytics, or writing fdm-mcp tests. Covers the stateless Streamable HTTP server, API-key auth with audit channel mcp, the tool model on top of the fdm-api operations layer, and the parity rule with its exclusion list. Not for REST endpoints or the operations themselves (see the fdm-api skill), the data model (fdm-schema), or fdm-app (fdm-app-conventions).
-version: 1.0.0
+version: 1.1.1
 user-invocable: true
 argument-hint: "[explain|add-tool|review|test] [target]"
 license: MIT
@@ -13,7 +13,7 @@ license: MIT
 
 ## The rule: every fdm-api operation is available as a tool
 
-Every `operationId` in the fdm-api OpenAPI document is covered by an MCP tool, **or** listed in `EXCLUDED_OPERATIONS` (`src/tools/excluded.ts`) with a reason, for example `"downloadFertilizerPlanPdf": "binary PDF download; not useful as a tool"`. A test reads the OpenAPI document and fails on an uncovered operation and on a stale exclusion. So a new REST endpoint needs a decision here in the same PR.
+Every `operationId` in the fdm-api OpenAPI document is covered by an MCP tool, **or** listed in `EXCLUDED_OPERATIONS` (`src/tools/excluded.ts`) with a reason, for example `"downloadReportPdf": "binary PDF download"`. A test reads the OpenAPI document and fails on an uncovered operation and on a stale exclusion. So a new REST endpoint needs a decision here in the same PR.
 
 Keep the tool list short (about 60): long lists make models, especially small local ones, pick the wrong tool. Cover related operations with **one tool and a scope argument** instead of one tool each, for example `list_cultivations` with `b_id_field` or `b_id_farm`.
 
@@ -67,7 +67,7 @@ operationTool(getFarm, {
 - **Rate limit** comes from the operation's `bucket`, shared with REST per API key.
 - **Errors** are results with `isError: true` and the operation's `ApiError` message (via `classifyError`): "Farm 'x' not found.", "Rate limit exceeded … Retry after 30 s.". Unexpected errors only give an error id. Never a protocol error for a domain failure.
 - **Output** is validated against the output schema before it is sent (extra properties are dropped). A mismatch is a schema bug: fix the schema in fdm-api.
-- **Never log or send arguments, results or error messages** to logs, Sentry or analytics: they contain farm data. `call-tool.ts` logs only the tool name, outcome and duration.
+- **Never log or send arguments, results or error messages** to logs, Sentry or analytics: they contain farm data. `call-tool.ts` logs only the tool name, outcome and duration, runs each tool in a `tool <name>` span with the same fields, and records them in the metric `fdm.tool.duration`. Span attributes outside `ALLOWED_ATTRIBUTES` of `@nmi-agro/fdm-otel` are dropped before export.
 
 ## Analytics
 

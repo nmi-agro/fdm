@@ -1,5 +1,24 @@
 # fdm-data
 
+## 0.27.0
+
+### Minor Changes
+
+- [#1007](https://github.com/nmi-agro/fdm/pull/1007) [`7a16102`](https://github.com/nmi-agro/fdm/commit/7a161025a7726bf0c83897ee9c744573e283f1a4) Thanks [@SvenVw](https://github.com/SvenVw)! - Remove `l_lsu` from the animal-category catalogue. Livestock units depend on the animal's age and the counting period, so `@nmi-agro/fdm-calculator` now computes them.
+
+- [#1077](https://github.com/nmi-agro/fdm/pull/1077) [`48dd05e`](https://github.com/nmi-agro/fdm/commit/48dd05e9a90dcb79db2b1f3fe12f388d1158622c) Thanks [@SvenVw](https://github.com/SvenVw)! - Add `getDefaultHerdName`, which gives a short Dutch name for a herd of an animal category, such as "Melkkoeien" for `rvo_100` or "Jongvee < 1 jaar" for `rvo_101`. Categories without a short name get their label without the leading RVO code.
+
+- [#1075](https://github.com/nmi-agro/fdm/pull/1075) [`e7fed75`](https://github.com/nmi-agro/fdm/commit/e7fed755f2ecfe21379dd1439fcebf47d276adad) Thanks [@SvenVw](https://github.com/SvenVw)! - Measures from the BLN catalogue now carry the period in which they are available: `m_available_start` (first day) and `m_available_end` (last day, inclusive), as calendar dates (`YYYY-MM-DD`). A missing or invalid date becomes `null`, which means no limit on that side.
+
+### Patch Changes
+
+- [#1079](https://github.com/nmi-agro/fdm/pull/1079) [`ad0c7e7`](https://github.com/nmi-agro/fdm/commit/ad0c7e73d769f8cfb0233bb8c2aa8bb590869de6) Thanks [@octavianchiriac-agro](https://github.com/octavianchiriac-agro)! - Update the BRP cultivation catalogue:
+
+  - Restore a single harvest (`b_lu_harvestable: "once"`) for the 21 grass seed cultivations, which a regeneration of the catalogue had set back to `"multiple"`.
+  - Update the yield (`b_lu_yield`), dry matter content (`b_lu_dm`), nitrogen and phosphate contents of the harvested product and the crop residue (`b_lu_n_harvestable`, `b_lu_n_residue`, `b_lu_p_harvestable`, `b_lu_p_residue`) and nitrogen fixation (`b_n_fixation`) with values from literature.
+  - Set the harvest index (`b_lu_hi`) of "erwten, groene, droog te oogsten" (`nl_239`) to 0.62.
+  - Set `b_lu_harvestable` to `"once"` for "kruiden, zaden en opkweekmateriaal" (`nl_2744`) and "overige niet genoemde bladgewassen, zaden en opkweekmateriaal" (`nl_2792`).
+
 ## 0.26.1
 
 ### Patch Changes

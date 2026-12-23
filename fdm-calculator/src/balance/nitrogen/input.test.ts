@@ -11,6 +11,7 @@ import type {
   CurrentSoilData,
 } from "@nmi-agro/fdm-core"
 import {
+  getAnimalAssignmentsForFarm,
   getCultivations,
   getCultivationsForFarm,
   getCultivationsFromCatalogue,
@@ -23,10 +24,18 @@ import {
   getFertilizersFromCatalogues,
   getField,
   getFields,
+  getGrazingForFarm,
   getHarvests,
   getHarvestsForFarm,
+  getHerdsForFarmInPeriod,
   getCurrentSoilData,
   getCurrentSoilDataForFarm,
+  getCultivationsForFarms,
+  getCurrentSoilDataForFarms,
+  getFertilizerApplicationsForFarms,
+  getFieldsForFarms,
+  getGrazingForFarms,
+  getHarvestsForFarms,
 } from "@nmi-agro/fdm-core"
 import Decimal from "decimal.js"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -56,6 +65,17 @@ vi.mock("@nmi-agro/fdm-core", async () => {
     getEnabledFertilizerCataloguesForFarms: vi.fn(),
     getCultivationsFromCatalogues: vi.fn(),
     getFertilizersFromCatalogues: vi.fn(),
+    getGrazingForFarm: vi.fn(),
+    getHerdsForFarmInPeriod: vi.fn(),
+    getAnimalAssignmentsForFarm: vi.fn(),
+    getFieldsForFarms: vi.fn(),
+    getCultivationsForFarms: vi.fn(),
+    getHarvestsForFarms: vi.fn(),
+    getCurrentSoilDataForFarms: vi.fn(),
+    getFertilizerApplicationsForFarms: vi.fn(),
+    getGrazingForFarms: vi.fn(),
+    getHerdsForFarmsInPeriod: vi.fn(),
+    getAnimalAssignmentsForFarms: vi.fn(),
   }
 })
 
@@ -85,9 +105,24 @@ const mockedGetEnabledFertilizerCataloguesForFarms = vi.mocked(
 )
 const mockedgetCultivationsFromCatalogues = vi.mocked(getCultivationsFromCatalogues)
 const mockedgetFertilizersFromCatalogues = vi.mocked(getFertilizersFromCatalogues)
+const mockedGetGrazingForFarm = vi.mocked(getGrazingForFarm)
+const mockedGetHerdsForFarmInPeriod = vi.mocked(getHerdsForFarmInPeriod)
+const mockedGetAnimalAssignmentsForFarm = vi.mocked(getAnimalAssignmentsForFarm)
 const mockedCalculateAllFieldsNitrogenSupplyByDeposition = vi.mocked(
   calculateAllFieldsNitrogenSupplyByDeposition,
 )
+const mockedGetFieldsForFarms = vi.mocked(getFieldsForFarms)
+const mockedGetCultivationsForFarms = vi.mocked(getCultivationsForFarms)
+const mockedGetHarvestsForFarms = vi.mocked(getHarvestsForFarms)
+const mockedGetCurrentSoilDataForFarms = vi.mocked(getCurrentSoilDataForFarms)
+const mockedGetFertilizerApplicationsForFarms = vi.mocked(getFertilizerApplicationsForFarms)
+const mockedGetGrazingForFarms = vi.mocked(getGrazingForFarms)
+
+/** A mock of a multi-farm getter that returns `perFarm(b_id_farm)` for each requested farm. */
+const forFarms =
+  <T>(perFarm: (b_id_farm: string) => T) =>
+  async (_fdm: unknown, _principal: unknown, b_id_farms: string[]) =>
+    new Map(b_id_farms.map((b_id_farm) => [b_id_farm, perFarm(b_id_farm)]))
 
 const mockCurrentSoilData = currentSoilDataFixture(
   {
@@ -484,7 +519,13 @@ describe("collectInputForNitrogenBalance", () => {
 
     mockedGetField.mockResolvedValue(singleField)
     mockedGetCultivations.mockResolvedValue(mockCultivationsData)
-    mockedGetHarvests.mockResolvedValue(mockHarvestsData)
+    // Harvests of another field's cultivation on the same farm must be left out
+    mockedGetHarvestsForFarm.mockResolvedValue(
+      new Map([
+        ["cult-1", mockHarvestsData],
+        ["cult-of-another-field", mockHarvestsData],
+      ]),
+    )
     mockedGetCurrentSoilData.mockResolvedValue(mockCurrentSoilData)
     mockedGetFertilizerApplications.mockResolvedValue(mockFertilizerApplicationsData)
     mockedGetFertilizersFromCatalogue.mockResolvedValue(mockFertilizerDetailsData as any)
@@ -502,15 +543,222 @@ describe("collectInputForNitrogenBalance", () => {
     expect(result.fields).toHaveLength(1)
     expect(result.fields[0].field).toBe(singleField)
     expect(result.fields[0].currentSoilData).toEqual(mockCurrentSoilData)
+    expect(result.fields[0].harvests).toEqual(mockHarvestsData)
     expect(mockedGetCultivations).toHaveBeenCalled()
-    expect(mockedGetHarvests).toHaveBeenCalled()
+    // One read for the harvests of all cultivations of the field
+    expect(mockedGetHarvestsForFarm).toHaveBeenCalledTimes(1)
+    expect(mockedGetHarvestsForFarm).toHaveBeenCalledWith(
+      mockFdm,
+      principal_id,
+      singleField.b_id_farm,
+      timeframe,
+    )
+    expect(mockedGetHarvests).not.toHaveBeenCalled()
     expect(mockedGetCurrentSoilData).toHaveBeenCalled()
     expect(mockedGetFertilizerApplications).toHaveBeenCalled()
     // Farm-level batch functions must not be called
     expect(mockedGetCultivationsForFarm).not.toHaveBeenCalled()
-    expect(mockedGetHarvestsForFarm).not.toHaveBeenCalled()
     expect(mockedGetCurrentSoilDataForFarm).not.toHaveBeenCalled()
     expect(mockedGetFertilizerApplicationsForFarm).not.toHaveBeenCalled()
+  })
+
+  it("should add the grazings of a field with their herds and animal counts", async () => {
+    const {
+      mockFieldsData,
+      mockCultivationsData,
+      mockHarvestsData,
+      mockFertilizerApplicationsData,
+      mockFertilizerDetailsData,
+      mockCultivationDetailsData,
+      mockDepositionSupplyMap,
+    } = createMockData()
+    mockedGetFields.mockResolvedValue(mockFieldsData)
+    mockedGetCultivationsForFarm.mockResolvedValue(
+      new Map(mockFieldsData.map((f) => [f.b_id, mockCultivationsData])),
+    )
+    mockedGetHarvestsForFarm.mockResolvedValue(new Map([["cult-1", mockHarvestsData]]))
+    mockedGetCurrentSoilDataForFarm.mockResolvedValue(
+      new Map(mockFieldsData.map((f) => [f.b_id, mockCurrentSoilData])),
+    )
+    mockedGetFertilizerApplicationsForFarm.mockResolvedValue(
+      new Map(mockFieldsData.map((f) => [f.b_id, mockFertilizerApplicationsData])),
+    )
+    mockedGetFertilizersFromCatalogue.mockResolvedValue(mockFertilizerDetailsData as any)
+    mockedGetCultivationsFromCatalogue.mockResolvedValue(mockCultivationDetailsData as any)
+    mockedCalculateAllFieldsNitrogenSupplyByDeposition.mockResolvedValue(mockDepositionSupplyMap)
+    mockedGetGrazingForFarm.mockResolvedValue([
+      {
+        l_id_grazing: "grazing-1",
+        l_id_herd: "herd-1",
+        b_id: "field-1",
+        l_grazing_start: new Date("2023-05-01"),
+        l_grazing_end: new Date("2023-05-10"),
+        l_grazing_hours: 8,
+        l_grazing_area_grazed: 5,
+        created: new Date("2023-05-01"),
+      },
+    ] as any)
+    mockedGetHerdsForFarmInPeriod.mockResolvedValue([
+      { l_id_herd: "herd-1", l_id_category: "rvo_100" },
+      { l_id_herd: "herd-2", l_id_category: "rvo_101" },
+    ] as any)
+    mockedGetAnimalAssignmentsForFarm.mockResolvedValue([
+      {
+        l_id_herd: "herd-1",
+        l_id_animal: "cow-1",
+        l_id_category: "rvo_100",
+        l_birth_date: null,
+        l_assigning_start: new Date("2023-01-01"),
+        l_assigning_end: null,
+      },
+      {
+        l_id_herd: "herd-2",
+        l_id_animal: "calf-1",
+        l_id_category: "rvo_101",
+        l_birth_date: null,
+        l_assigning_start: new Date("2023-01-01"),
+        l_assigning_end: null,
+      },
+    ])
+
+    const result = await collectInputForNitrogenBalance(mockFdm, principal_id, b_id_farm, timeframe)
+
+    const grazed = result.fields.find((f) => f.field.b_id === "field-1")
+    expect(grazed?.grazing?.grazings).toEqual([
+      {
+        l_id_grazing: "grazing-1",
+        l_id_herd: "herd-1",
+        b_id: "field-1",
+        l_grazing_start: new Date("2023-05-01"),
+        l_grazing_end: new Date("2023-05-10"),
+        l_grazing_hours: 8,
+        l_grazing_area_grazed: 5,
+      },
+    ])
+    // Only the herd that grazed the field, with one period per animal assignment
+    expect(grazed?.grazing?.herds).toEqual([
+      {
+        l_id_herd: "herd-1",
+        l_id_category: "rvo_100",
+        animalCounts: [{ start: new Date("2023-01-01"), end: null, count: 1 }],
+      },
+    ])
+    // A field without grazing gets no grazing input
+    expect(result.fields.find((f) => f.field.b_id === "field-2")).not.toHaveProperty("grazing")
+    // The queries read a day more on each side, to include the whole first and last day of the
+    // timeframe in the Netherlands
+    expect(mockedGetGrazingForFarm).toHaveBeenCalledWith(mockFdm, principal_id, b_id_farm, {
+      start: new Date("2022-12-31T00:00:00Z"),
+      end: new Date("2024-01-01T00:00:00Z"),
+    })
+  })
+
+  it("should collect the grazing of a single grazed field without reading the whole farm", async () => {
+    const { mockFieldsData, mockFertilizerDetailsData, mockCultivationDetailsData } =
+      createMockData()
+    const singleField = mockFieldsData[0]
+    const grass = {
+      b_lu: "grass-1",
+      b_lu_catalogue: "nl_265",
+      b_lu_croprotation: "grass",
+      b_lu_start: new Date("2018-01-01"),
+      b_lu_end: null,
+    }
+    mockedGetField.mockResolvedValue(singleField)
+    mockedGetCultivations.mockResolvedValue([grass] as any)
+    mockedGetHarvestsForFarm.mockResolvedValue(new Map())
+    mockedGetHarvests.mockResolvedValue([
+      {
+        b_id_harvesting: "harvest-2023",
+        b_lu: "grass-1",
+        b_lu_harvest_date: new Date("2023-06-01"),
+        harvestable: { harvestable_analyses: [{ b_lu_n_harvestable: 31, b_lu_p_harvestable: 7 }] },
+      },
+    ] as any)
+    mockedGetCurrentSoilData.mockResolvedValue(mockCurrentSoilData)
+    mockedGetFertilizerApplications.mockResolvedValue([])
+    mockedGetFertilizersFromCatalogue.mockResolvedValue(mockFertilizerDetailsData as any)
+    mockedGetCultivationsFromCatalogue.mockResolvedValue(mockCultivationDetailsData as any)
+    mockedCalculateAllFieldsNitrogenSupplyByDeposition.mockResolvedValue(new Map())
+    mockedGetGrazingForFarm.mockResolvedValue([
+      {
+        l_id_grazing: "grazing-1",
+        l_id_herd: "herd-1",
+        b_id: singleField.b_id,
+        l_grazing_start: new Date("2023-05-01"),
+        l_grazing_end: new Date("2023-05-10"),
+        l_grazing_hours: 8,
+        l_grazing_area_grazed: null,
+      },
+    ] as any)
+    mockedGetHerdsForFarmInPeriod.mockResolvedValue([
+      { l_id_herd: "herd-1", l_id_category: "rvo_100" },
+    ] as any)
+    mockedGetAnimalAssignmentsForFarm.mockResolvedValue([])
+
+    const result = await collectInputForNitrogenBalance(
+      mockFdm,
+      principal_id,
+      b_id_farm,
+      timeframe,
+      singleField.b_id,
+    )
+
+    expect(result.fields[0].grazing?.grazings.map((g) => g.l_id_grazing)).toEqual(["grazing-1"])
+    expect(result.fields[0].grazing).not.toHaveProperty("grassCutDates")
+    expect(mockedGetCultivationsForFarm).not.toHaveBeenCalled()
+  })
+
+  it("should take the grazing from a shared grazing input without reading it again", async () => {
+    const { mockFieldsData, mockFertilizerDetailsData, mockCultivationDetailsData } =
+      createMockData()
+    const singleField = mockFieldsData[0]
+    mockedGetField.mockResolvedValue(singleField)
+    mockedGetCultivations.mockResolvedValue([])
+    mockedGetHarvestsForFarm.mockResolvedValue(new Map())
+    mockedGetCurrentSoilData.mockResolvedValue(mockCurrentSoilData)
+    mockedGetFertilizerApplications.mockResolvedValue([])
+    mockedGetFertilizersFromCatalogue.mockResolvedValue(mockFertilizerDetailsData as any)
+    mockedGetCultivationsFromCatalogue.mockResolvedValue(mockCultivationDetailsData as any)
+    mockedCalculateAllFieldsNitrogenSupplyByDeposition.mockResolvedValue(new Map())
+    const grazing = (l_id_grazing: string, start: string, end: string) => ({
+      l_id_grazing,
+      l_id_herd: "herd-1",
+      b_id: singleField.b_id,
+      l_grazing_start: new Date(start),
+      l_grazing_end: new Date(end),
+      l_grazing_hours: 8,
+      l_grazing_area_grazed: null,
+    })
+    // Collected for the timeframe and the earlier years of the long-term phosphate balance
+    const shared = {
+      grazings: [
+        grazing("grazing-2022", "2022-05-01", "2022-05-10"),
+        grazing("grazing-2023", "2023-05-01", "2023-05-10"),
+      ],
+      herds: [
+        {
+          l_id_herd: "herd-1",
+          l_id_category: "rvo_100",
+          animalCounts: [{ start: new Date("2021-01-01"), end: null, count: 1 }],
+        },
+      ],
+    }
+
+    const result = await collectInputForNitrogenBalance(
+      mockFdm,
+      principal_id,
+      b_id_farm,
+      timeframe,
+      singleField.b_id,
+      { grazing: shared },
+    )
+
+    // Only the grazing of the timeframe of the balance
+    expect(result.fields[0].grazing?.grazings.map((g) => g.l_id_grazing)).toEqual(["grazing-2023"])
+    expect(mockedGetGrazingForFarm).not.toHaveBeenCalled()
+    expect(mockedGetHerdsForFarmInPeriod).not.toHaveBeenCalled()
+    expect(mockedGetAnimalAssignmentsForFarm).not.toHaveBeenCalled()
   })
 })
 
@@ -552,31 +800,43 @@ describe("collectInputForNitrogenBalanceForFarms", () => {
       b_id_farm: "test-farm-id-2",
     }))
 
-    // Setup mocks
-    mockedGetFields.mockImplementation(async (_1, _2, b_id_farm) =>
-      b_id_farm === "test-farm-id-2" ? mockFieldsData2 : mockFieldsData,
+    // Setup mocks: the multi-farm getters return the records per farm
+    const isFarm2 = (b_id_farm: string) => b_id_farm === "test-farm-id-2"
+    mockedGetFieldsForFarms.mockImplementation(
+      forFarms((b_id_farm) => (isFarm2(b_id_farm) ? mockFieldsData2 : mockFieldsData)),
     )
-    mockedGetCultivationsForFarm.mockImplementation(async (_1, _2, b_id_farm) =>
-      b_id_farm === "test-farm-id-2"
-        ? new Map(mockFieldsData2.map((f) => [f.b_id, mockCultivationsData2]))
-        : new Map(mockFieldsData.map((f) => [f.b_id, mockCultivationsData])),
+    mockedGetCultivationsForFarms.mockImplementation(
+      forFarms((b_id_farm) =>
+        isFarm2(b_id_farm)
+          ? new Map(mockFieldsData2.map((f) => [f.b_id, mockCultivationsData2]))
+          : new Map(mockFieldsData.map((f) => [f.b_id, mockCultivationsData])),
+      ),
     )
-    mockedGetHarvestsForFarm.mockImplementation(async (_1, _2, b_id_farm) =>
-      b_id_farm === "test-farm-id-2"
-        ? new Map([["cult-2", mockHarvestsData]])
-        : new Map([["cult-1", mockHarvestsData]]),
+    mockedGetHarvestsForFarms.mockImplementation(
+      forFarms((b_id_farm) =>
+        isFarm2(b_id_farm)
+          ? new Map([["cult-2", mockHarvestsData]])
+          : new Map([["cult-1", mockHarvestsData]]),
+      ),
     )
-    mockedGetCurrentSoilDataForFarm.mockResolvedValue(
-      new Map([
-        ...mockFieldsData.map((f) => [f.b_id, mockCurrentSoilData] as [string, CurrentSoilData]),
-        ...mockFieldsData2.map((f) => [f.b_id, mockCurrentSoilData] as [string, CurrentSoilData]),
-      ]),
+    mockedGetCurrentSoilDataForFarms.mockImplementation(
+      forFarms(
+        (b_id_farm) =>
+          new Map(
+            (isFarm2(b_id_farm) ? mockFieldsData2 : mockFieldsData).map(
+              (f) => [f.b_id, mockCurrentSoilData] as [string, CurrentSoilData],
+            ),
+          ),
+      ),
     )
-    mockedGetFertilizerApplicationsForFarm.mockImplementation(async (_1, _2, b_id_farm) =>
-      b_id_farm === "test-farm-id-2"
-        ? new Map(mockFieldsData2.map((f) => [f.b_id, mockFertilizerApplicationsData2]))
-        : new Map(mockFieldsData.map((f) => [f.b_id, mockFertilizerApplicationsData])),
+    mockedGetFertilizerApplicationsForFarms.mockImplementation(
+      forFarms((b_id_farm) =>
+        isFarm2(b_id_farm)
+          ? new Map(mockFieldsData2.map((f) => [f.b_id, mockFertilizerApplicationsData2]))
+          : new Map(mockFieldsData.map((f) => [f.b_id, mockFertilizerApplicationsData])),
+      ),
     )
+    mockedGetGrazingForFarms.mockImplementation(forFarms(() => []))
     const cultDetailsWithSource1 = mockCultivationDetailsData.map((c) => ({
       ...c,
       b_lu_source: "brp",
@@ -676,5 +936,69 @@ describe("collectInputForNitrogenBalanceForFarms", () => {
       expect.arrayContaining(["test-farm-id", "test-farm-id-2"]),
     )
     expect(mockedgetFertilizersFromCatalogues).toHaveBeenCalledTimes(1)
+
+    // Each kind of record is read once for all farms, not per farm
+    for (const getter of [
+      mockedGetFieldsForFarms,
+      mockedGetCultivationsForFarms,
+      mockedGetHarvestsForFarms,
+      mockedGetCurrentSoilDataForFarms,
+      mockedGetFertilizerApplicationsForFarms,
+      mockedGetGrazingForFarms,
+    ]) {
+      expect(getter).toHaveBeenCalledTimes(1)
+      expect(getter).toHaveBeenCalledWith(
+        mockFdm,
+        principal_id,
+        ["test-farm-id", "test-farm-id-2"],
+        expect.anything(),
+      )
+    }
+    expect(mockedGetFields).not.toHaveBeenCalled()
+    expect(mockedGetCultivationsForFarm).not.toHaveBeenCalled()
+    expect(mockedGetGrazingForFarm).not.toHaveBeenCalled()
+  })
+
+  it("should leave out a farm whose deposition cannot be calculated", async () => {
+    const { mockFieldsData, mockDepositionSupplyMap } = createMockData()
+    const mockFieldsData2 = mockFieldsData.map((field) => ({
+      ...field,
+      b_id: `2-${field.b_id}`,
+      b_id_farm: "test-farm-id-2",
+    }))
+    mockedGetFieldsForFarms.mockImplementation(
+      forFarms((b_id_farm) => (b_id_farm === "test-farm-id-2" ? mockFieldsData2 : mockFieldsData)),
+    )
+    for (const getter of [
+      mockedGetCultivationsForFarms,
+      mockedGetHarvestsForFarms,
+      mockedGetCurrentSoilDataForFarms,
+      mockedGetFertilizerApplicationsForFarms,
+    ]) {
+      getter.mockImplementation(forFarms(() => new Map()) as never)
+    }
+    mockedGetGrazingForFarms.mockImplementation(forFarms(() => []))
+    mockedGetEnabledCultivationCataloguesForFarms.mockResolvedValue({})
+    mockedGetEnabledFertilizerCataloguesForFarms.mockResolvedValue({})
+    mockedgetCultivationsFromCatalogues.mockResolvedValue([])
+    mockedgetFertilizersFromCatalogues.mockResolvedValue([])
+    mockedCalculateAllFieldsNitrogenSupplyByDeposition.mockImplementation(async (fields) => {
+      if (fields.some((field) => field.b_id_farm === "test-farm-id-2")) {
+        throw new Error("raster unavailable")
+      }
+      return mockDepositionSupplyMap
+    })
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {})
+
+    const result = await collectInputForNitrogenBalanceForFarms(
+      mockFdm,
+      principal_id,
+      ["test-farm-id", "test-farm-id-2"],
+      timeframe,
+    )
+
+    expect(result.map((input) => input.b_id_farm)).toEqual(["test-farm-id"])
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining("test-farm-id-2: raster unavailable"))
+    spy.mockRestore()
   })
 })

@@ -1,5 +1,10 @@
 import { useLocation, useSearchParams } from "react-router"
-import { BreadcrumbItem, BreadcrumbLink, BreadcrumbSeparator } from "~/components/ui/breadcrumb"
+import {
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "~/components/ui/breadcrumb"
 
 export function HeaderFarmCreate({ b_name_farm }: { b_name_farm: string | undefined | null }) {
   const location = useLocation()
@@ -33,6 +38,19 @@ export function HeaderFarmCreate({ b_name_farm }: { b_name_farm: string | undefi
         <BreadcrumbItem>
           <BreadcrumbLink>Shapefile uploaden</BreadcrumbLink>
         </BreadcrumbItem>
+      ) : null}
+      {currentPath.match(/\/import-(overview|advisors)/) ? (
+        <>
+          <BreadcrumbItem className="hidden xl:block">
+            <BreadcrumbLink>Importeren uit NMI Portal</BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator className="hidden xl:block" />
+          <BreadcrumbItem>
+            <BreadcrumbPage>
+              {currentPath.match(/\/import-overview/) ? "Overzicht" : "Adviseurs"}
+            </BreadcrumbPage>
+          </BreadcrumbItem>
+        </>
       ) : null}
       {currentPath.match(/fields/) ? (
         <BreadcrumbItem>

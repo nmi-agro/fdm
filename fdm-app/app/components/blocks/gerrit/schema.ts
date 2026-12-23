@@ -22,7 +22,6 @@ export const GerritFormSchema = z
       .max(1000, "Maximaal 1000 karakters toegestaan.")
       .optional()
       .default(""),
-    geminiModel: z.string().optional().default("gemini-3.7-flash"),
   })
   .superRefine((data, ctx) => {
     if (Array.isArray(data.selectedFertilizerIds) && data.selectedFertilizerIds.length === 0) {
@@ -45,10 +44,3 @@ export const STRATEGY_LABELS: Record<string, string> = {
   isDerogation: "Derogatie",
   includeRenure: "Renure-producten overwegen",
 }
-
-export const GEMINI_MODELS = [
-  { value: "gemini-3.7-flash", label: "Gemini 3.7 Flash (Standaard)" },
-  { value: "gemini-3.6-flash", label: "Gemini 3.6 Flash" },
-  { value: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro" },
-  { value: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite" },
-]

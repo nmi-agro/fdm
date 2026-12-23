@@ -157,7 +157,10 @@ export async function loader({ params, request, url }: Route.LoaderArgs) {
       groups: farmGroups.map((group) => ({
         b_id_group: group.b_id_group,
         b_name_group: group.b_name_group,
-        farmCount: group.b_id_farms.length,
+        // Farms that only shared a report are not part of this overview
+        farmCount: group.b_id_farms.filter((b_id_farm) =>
+          farms.some((farm) => farm.b_id_farm === b_id_farm),
+        ).length,
       })),
       totalArea: totalArea,
       calendar: calendar,

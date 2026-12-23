@@ -6,7 +6,9 @@ import {
   ChevronRight,
   ClipboardList,
   Cog,
+  FileText,
   House,
+  Inbox,
   LayoutGrid,
   UserGroup,
   Users,
@@ -15,6 +17,7 @@ import { useState } from "react"
 import { NavLink, useLocation } from "react-router"
 import { getCalendarSelection } from "@/app/lib/calendar"
 import { useCalendarStore } from "@/app/store/calendar"
+import { VerifiedMark } from "~/components/blocks/organization/organization-name"
 import { Badge } from "~/components/ui/badge"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible"
 import {
@@ -34,7 +37,7 @@ export function SidebarOrganization({
   organization,
   roles,
 }: {
-  organization?: Organization
+  organization?: Organization & { isVerified?: boolean | null }
   roles?: ("owner" | "admin" | "member" | "viewer")[]
 }) {
   function getSuperiorRole(allRoles: ("owner" | "admin" | "member" | "viewer")[]) {
@@ -76,6 +79,8 @@ export function SidebarOrganization({
       if (subPath.includes("farms")) activeTab = "farms"
       if (subPath.includes("measures")) activeTab = "measures"
       if (subPath.includes("groups")) activeTab = "groups"
+      if (subPath.startsWith("reports")) activeTab = "reports"
+      if (subPath.startsWith("requests")) activeTab = "requests"
     }
   }
 
@@ -120,9 +125,12 @@ export function SidebarOrganization({
                 render={
                   <NavLink to={organizationLink}>
                     <Building />
-                    <span className="truncate">{organizationLinkDisplay}</span>
+                    <span className="min-w-0 truncate" title={organizationLinkDisplay}>
+                      {organizationLinkDisplay}
+                    </span>
+                    {organization.isVerified ? <VerifiedMark /> : null}
                     {organizationRole && (
-                      <Badge key={organizationRole} variant="outline" className="ml-auto">
+                      <Badge key={organizationRole} variant="outline" className="ml-auto shrink-0">
                         {
                           {
                             owner: "Eigenaar",
@@ -263,6 +271,66 @@ export function SidebarOrganization({
                 />
                 <TooltipContent side="right">
                   Selecteer een organisatie om de groepen te beheren
+                </TooltipContent>
+              </Tooltip>
+            )}
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            {organization ? (
+              <SidebarMenuButton
+                isActive={activeTab === "reports"}
+                render={
+                  <NavLink to={`/organization/${organization.slug}/reports`}>
+                    <FileText />
+                    <span>Rapporten</span>
+                  </NavLink>
+                }
+              />
+            ) : (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <SidebarMenuButton
+                      aria-disabled="true"
+                      className="cursor-not-allowed opacity-50 hover:bg-transparent"
+                    >
+                      <FileText />
+                      <span>Rapporten</span>
+                    </SidebarMenuButton>
+                  }
+                />
+                <TooltipContent side="right">
+                  Selecteer een organisatie om de gedeelde rapporten te bekijken
+                </TooltipContent>
+              </Tooltip>
+            )}
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            {organization ? (
+              <SidebarMenuButton
+                isActive={activeTab === "requests"}
+                render={
+                  <NavLink to={`/organization/${organization.slug}/requests`}>
+                    <Inbox />
+                    <span>Uitvragen</span>
+                  </NavLink>
+                }
+              />
+            ) : (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <SidebarMenuButton
+                      aria-disabled="true"
+                      className="cursor-not-allowed opacity-50 hover:bg-transparent"
+                    >
+                      <Inbox />
+                      <span>Uitvragen</span>
+                    </SidebarMenuButton>
+                  }
+                />
+                <TooltipContent side="right">
+                  Selecteer een organisatie om haar uitvragen te bekijken
                 </TooltipContent>
               </Tooltip>
             )}

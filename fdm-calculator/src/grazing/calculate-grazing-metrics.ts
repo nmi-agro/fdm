@@ -1,3 +1,5 @@
+import { tz } from "@date-fns/tz"
+import { eachDayOfInterval, endOfDay, format, startOfDay } from "date-fns"
 import type {
   FieldInput,
   GrazingMetricsInput,
@@ -6,6 +8,7 @@ import type {
   MonthlyDistributionEntry,
   RestPeriodDetail,
 } from "./types"
+import { calculateAverageLivestockUnits, getLivestockUnitPeriod } from "../livestock-units/average"
 import {
   STOCKING_DENSITY_BENCHMARKS,
   WEIDEMELK_CATEGORY_CODE,
@@ -14,33 +17,28 @@ import {
 } from "./constants"
 import { calculateRestBeforeUses, type FieldUse } from "./rest-periods"
 
+/**
+ * The dates of the input are the UTC midnights of their calendar day, so days are counted in UTC.
+ */
+const UTC = { in: tz("UTC") }
+
 function toDateKey(date: Date): string {
-  const y = date.getUTCFullYear()
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0")
-  const d = String(date.getUTCDate()).padStart(2, "0")
-  return `${y}-${m}-${d}`
+  return format(date, "yyyy-MM-dd", UTC)
 }
 
 /** Most grazing hours a herd can have on one day, also when its grazings add up to more. */
 const MAX_HOURS_PER_DAY = 24
 
-/** Midnight (UTC) at the start of the calendar day of a date. */
+/** Midnight (UTC) at the start of the calendar day of a date, as a plain `Date` for the result. */
 function startOfUtcDay(date: Date): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
+  return new Date(startOfDay(date, UTC).getTime())
 }
 
+/** The calendar days (`YYYY-MM-DD`) from the day of `start` up to and including that of `end`. */
 function getDaysBetween(start: Date, end: Date): string[] {
-  const days: string[] = []
-  const current = new Date(
-    Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()),
-  )
-  const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()))
-
-  while (current <= last) {
-    days.push(toDateKey(current))
-    current.setUTCDate(current.getUTCDate() + 1)
-  }
-  return days
+  // eachDayOfInterval counts backwards when the end comes first; such a period has no days
+  if (toDateKey(start) > toDateKey(end)) return []
+  return eachDayOfInterval({ start, end }, UTC).map(toDateKey)
 }
 
 /**
@@ -52,7 +50,8 @@ function getDaysBetween(start: Date, end: Date): string[] {
  *   - §3.9.2 Groei overige sneden (growth days counted from the day after the cows leave a field).
  *   - §3.10 Graslandgebruik (grazing systems: omweiden moves to a new field every four days).
  * - Stichting Weidegang & ZuivelNL Weidemelk criteria (minimum 120 days x 6 hours for category RVO 100).
- * - Statutory GVE conversion factors (Tabel 4 & Tabel 6).
+ * - Livestock units (GVE) from RVO's "Omrekentabel grootvee-eenheid", by age for cattle and
+ *   averaged over the year (see {@link calculateAverageLivestockUnits}).
  *
  * Core computation rules:
  * 1. **Weidedagen (Distinct Days)**:
@@ -73,6 +72,9 @@ function getDaysBetween(start: Date, end: Date): string[] {
  *    Computes unique grassland area with started grazing (the grazed area per field, with grazing zones
  *    combined when `fields[].b_area_grazed` is given) and derives
  *    stocking density in GVE/ha with qualitative classification (extensief, gemiddeld, intensief).
+ *    The GVE is the average over the year of the animals in `assignments`: over 1 January to
+ *    31 December for a past year, up to `today` for the current year, and today only for a future
+ *    year. The platform GVE is that of the herds that grazed the platform.
  * 6. **Rustperiodes**:
  *    Calculates the rest before each use (grazing and mowing/harvests) of a parcel, counted from the
  *    most recent earlier use of the same part of the parcel (see {@link calculateRestBeforeUses}), so
@@ -93,7 +95,17 @@ function getDaysBetween(start: Date, end: Date): string[] {
  *   year: 2026,
  *   today: new Date("2026-08-01"),
  *   herds: [
- *     { l_id_herd: "h1", l_herd_name: "Melkkoeien", l_id_category: "rvo_100", l_lsu: 1.0, count: 96 }
+ *     { l_id_herd: "h1", l_herd_name: "Melkkoeien", l_id_category: "rvo_100" }
+ *   ],
+ *   // From fdm-core's getAnimalAssignmentsForFarm
+ *   assignments: [
+ *     {
+ *       l_id_herd: "h1",
+ *       l_id_category: "rvo_100",
+ *       l_birth_date: new Date("2021-03-01"),
+ *       l_assigning_start: new Date("2023-02-01"),
+ *       l_assigning_end: null,
+ *     }
  *   ],
  *   fields: [
  *     { b_id: "f1", b_name: "De Hoek", b_area: 4.2, isGrassland: true }
@@ -119,7 +131,7 @@ export function calculateGrazingMetrics(input: GrazingMetricsInput): GrazingMetr
   const year = input.year
   const today = input.today ?? new Date()
   const todayKey = toDateKey(today)
-  const todayTime = new Date(todayKey + "T23:59:59.999Z").getTime()
+  const todayTime = endOfDay(today, UTC).getTime()
 
   const yearStart = new Date(Date.UTC(year, 0, 1))
   const yearEnd = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999))
@@ -364,16 +376,19 @@ export function calculateGrazingMetrics(input: GrazingMetricsInput): GrazingMetr
   }
   totalGrasslandArea = Number(totalGrasslandArea.toFixed(2))
 
-  let totalGve = 0
+  // Livestock units: the average over the year, up to today for the current year. `todayKey` is the
+  // farm's calendar day, as `today` is a date-only value like the grazing dates; the livestock-unit
+  // module maps the animals' moments to calendar days in the method's time zone itself.
+  const livestockUnits = calculateAverageLivestockUnits({
+    method: input.livestockUnitMethod,
+    assignments: input.assignments,
+    period: getLivestockUnitPeriod(year, todayKey),
+  })
+  let totalGve = livestockUnits.total
   let platformGve = 0
-
-  for (const herd of input.herds) {
-    const factor = herd.l_lsu ?? 1.0
-    const herdGve = herd.count * factor
-    totalGve += herdGve
-
-    if (platformHerds.has(herd.l_id_herd)) {
-      platformGve += herdGve
+  for (const [l_id_herd, herdLsu] of Object.entries(livestockUnits.byHerd)) {
+    if (platformHerds.has(l_id_herd)) {
+      platformGve += herdLsu
     }
   }
   totalGve = Number(totalGve.toFixed(1))
@@ -472,6 +487,7 @@ export function calculateGrazingMetrics(input: GrazingMetricsInput): GrazingMetr
       minHours: WEIDEMELK_MIN_HOURS_PER_DAY,
       qualifyingDays: weidemelkQualifyingDays,
       plannedQualifyingDays: weidemelkPlannedQualifyingDays,
+      todayQualifies: (weidemelkDailyHours.get(todayKey) ?? 0) >= WEIDEMELK_MIN_HOURS_PER_DAY,
       isMet: weidemelkIsMet,
       marginDays: weidemelkMargin,
       ruleDescription: "120 dagen x 6 uur (categorie 100 Melk- en kalfkoeien)",

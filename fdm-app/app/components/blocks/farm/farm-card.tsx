@@ -1,7 +1,10 @@
 import { ArrowRight, Building, House, UserGroup } from "lucide-react"
 import { NavLink } from "react-router"
+import { OrganizationName } from "~/components/blocks/organization/organization-name"
 import { Badge } from "~/components/ui/badge"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "~/components/ui/card"
+import { getFarmDashboardPath } from "~/lib/calendar"
+import { useCalendarStore } from "~/store/calendar"
 
 type Role = "owner" | "advisor" | "researcher"
 export interface FarmWithRoles {
@@ -18,13 +21,15 @@ export interface FarmWithRoles {
     id?: string
     slug: string
     name: string
+    isVerified?: boolean | null
   }
 }
 
 export function FarmCard({ farm }: { farm: FarmWithRoles }) {
+  const calendar = useCalendarStore((state) => state.calendar)
   return (
     <Card className="group hover:border-primary/50 relative flex flex-col py-0 transition-all hover:shadow-md">
-      <NavLink to={`/farm/${farm.b_id_farm}`} className="flex h-full flex-col">
+      <NavLink to={getFarmDashboardPath(farm.b_id_farm, calendar)} className="flex h-full flex-col">
         <CardHeader className="pt-6 pb-2">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
@@ -39,7 +44,12 @@ export function FarmCard({ farm }: { farm: FarmWithRoles }) {
                       variant="secondary"
                       className="gap-1 text-[10px] tracking-wider uppercase"
                     >
-                      <Building className="h-4 w-4" /> {farm.organization.name}
+                      <Building className="h-4 w-4" aria-hidden="true" />
+                      <OrganizationName
+                        name={farm.organization.name}
+                        isVerified={farm.organization.isVerified}
+                        className="gap-1 [&_svg]:size-3"
+                      />
                     </Badge>
                   )}
                   {(farm.organization ? (farm.organizationRoles ?? []) : farm.userRoles).map(

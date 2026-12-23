@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs"
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import postgres from "postgres"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { runMigration } from "./migrate"
@@ -90,6 +92,58 @@ describe("runMigration", () => {
       expect(byId["ms-test-notoken"]).toBe("sub-n")
       expect(byId["ms-test-oidless"]).toBe("sub-o")
     })
+  })
+
+  describe("0055_v0-42-0-10", () => {
+    const database = `fdm_migration_${process.pid}`
+    let previousMigrationsFolderPath: string
+    let migrationClient: ReturnType<typeof postgres>
+
+    beforeAll(async () => {
+      // Copy of the migrations with a journal that stops before 0055
+      previousMigrationsFolderPath = mkdtempSync(join(tmpdir(), "fdm-migrations-"))
+      cpSync(migrationsFolderPath, previousMigrationsFolderPath, { recursive: true })
+      const journalPath = join(previousMigrationsFolderPath, "meta", "_journal.json")
+      const journal = JSON.parse(readFileSync(journalPath, "utf8"))
+      journal.entries = journal.entries.filter((entry: { idx: number }) => entry.idx < 55)
+      writeFileSync(journalPath, JSON.stringify(journal))
+
+      await client.unsafe(`DROP DATABASE IF EXISTS "${database}"`)
+      await client.unsafe(`CREATE DATABASE "${database}"`)
+      migrationClient = postgres({
+        host: String(process.env.POSTGRES_HOST),
+        port: Number(process.env.POSTGRES_PORT),
+        user: String(process.env.POSTGRES_USER),
+        password: String(process.env.POSTGRES_PASSWORD),
+        database,
+        max: 1,
+      })
+      await migrationClient`CREATE EXTENSION IF NOT EXISTS postgis`
+    })
+
+    afterAll(async () => {
+      await migrationClient.end()
+      await client.unsafe(`DROP DATABASE IF EXISTS "${database}"`)
+      rmSync(previousMigrationsFolderPath, { recursive: true, force: true })
+    })
+
+    it("converts purchased and sold animal records to transferred", async () => {
+      await runMigration(migrationClient, previousMigrationsFolderPath)
+      await migrationClient`INSERT INTO "fdm"."farms" (b_id_farm) VALUES ('test-farm')`
+      await migrationClient`INSERT INTO "fdm"."animals" (l_id_animal, l_specie) VALUES ('test-animal', 'cattle')`
+      await migrationClient`INSERT INTO "fdm"."animal_arriving" (l_id_animal, b_id_farm, l_arriving_method)
+        VALUES ('test-animal', 'test-farm', 'purchased')`
+      await migrationClient`INSERT INTO "fdm"."animal_leaving" (l_id_animal, l_leaving_method)
+        VALUES ('test-animal', 'sold')`
+
+      await runMigration(migrationClient, migrationsFolderPath)
+
+      const [arriving] =
+        await migrationClient`SELECT l_arriving_method FROM "fdm"."animal_arriving"`
+      const [leaving] = await migrationClient`SELECT l_leaving_method FROM "fdm"."animal_leaving"`
+      expect(arriving.l_arriving_method).toBe("transferred")
+      expect(leaving.l_leaving_method).toBe("transferred")
+    }, 60000)
   })
 
   it("should handle migration failure", async () => {

@@ -8,22 +8,23 @@
  * usually find their results in the cache.
  */
 import { getFields } from "@nmi-agro/fdm-core"
+import { ATTR, type Span, withSpan } from "@nmi-agro/fdm-otel"
 import { getTimeframe } from "~/lib/calendar"
 import { reportError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { startFarmNutrientAdviceCalculation } from "~/lib/nutrient-advice.server"
-import { withTiming } from "~/lib/timing.server"
 import {
   collectFarmMeasureInputs,
   getIndicatorsForFarm,
   getMeasureAdviceForFields,
   getMeasureApplicabilityForFields,
 } from "./bln3.server"
-import { getNitrogenBalanceForFarm, getOrganicMatterBalanceForFarm } from "./calculator"
+import {
+  getNitrogenBalanceForFarm,
+  getOrganicMatterBalanceForFarm,
+  getPhosphateBalanceForFarm,
+} from "./calculator"
 import { calculateFarmNorms, collectFarmNormsContext, isNormsCalendar } from "./farm-norms.server"
-
-/** Name of the PostHog event that records how long a warm-up took. */
-const TIMING_EVENT = "farm_calculations_warmup"
 
 /** The arguments of {@link warmFarmCalculations}. */
 export interface WarmFarmCalculationsArgs {
@@ -40,8 +41,8 @@ const running = new Map<string, Promise<void>>()
 
 /**
  * Runs the farm-level calculations of the indicators, measures, nutrient advice, usage norms,
- * nitrogen balance and organic matter balance pages, so their results are in the calculation
- * cache when the user opens these pages.
+ * nitrogen, organic matter and phosphate balance pages, so their results are in the calculation
+ * cache when the user opens these pages or the farm dashboard.
  *
  * The calculations use the same input collectors and helpers as the pages, because a cached
  * result is only found when the inputs are exactly the same. The groups run one after another,
@@ -49,8 +50,9 @@ const running = new Map<string, Promise<void>>()
  *
  * 1. Nutrient advice, usage norms (only for the years that have them), and the nitrogen (total
  *    nitrogen, the page's default) and organic matter balances.
- * 2. BLN3 scores.
- * 3. BLN3 measure applicability and advice.
+ * 2. The phosphate balance, with the soil estimates of its fields.
+ * 3. BLN3 scores.
+ * 4. BLN3 measure applicability and advice.
  *
  * A warm-up only fills the cache. A failing step is reported and the next step still runs; the
  * returned promise never rejects. When a warm-up of the same farm and year is already running
@@ -70,11 +72,10 @@ export function warmFarmCalculations(args: WarmFarmCalculationsArgs): Promise<vo
   const existing = running.get(key)
   if (existing) return existing
 
-  const warmup = withTiming(
-    args.principal_id,
-    TIMING_EVENT,
-    { b_id_farm: args.b_id_farm, calendar: args.calendar },
-    () => runWarmup(args),
+  const warmup = withSpan(
+    "farm calculations warm-up",
+    { [ATTR.FARM_ID]: args.b_id_farm, [ATTR.CALENDAR]: args.calendar },
+    (span) => runWarmup(args, span),
   )
     .catch((error: unknown) => {
       reportError(error, { scope: "farm-warmup" }, { b_id_farm: args.b_id_farm })
@@ -84,9 +85,13 @@ export function warmFarmCalculations(args: WarmFarmCalculationsArgs): Promise<vo
   return warmup
 }
 
-async function runWarmup({ principal_id, b_id_farm, calendar }: WarmFarmCalculationsArgs) {
+async function runWarmup(
+  { principal_id, b_id_farm, calendar }: WarmFarmCalculationsArgs,
+  span: Span,
+) {
   const timeframe = getTimeframe({ calendar })
   const fields = await getFields(fdm, principal_id, b_id_farm, timeframe)
+  span.setAttribute(ATTR.FIELD_COUNT, fields.length)
   if (fields.length === 0) return
 
   const step = async (name: string, run: () => Promise<unknown>) => {
@@ -132,6 +137,12 @@ async function runWarmup({ principal_id, b_id_farm, calendar }: WarmFarmCalculat
       await calculateFarmNorms(fdm, context)
     }),
   ])
+
+  // As on the phosphate balance page; it asks the NMI API for soil estimates per field, so it runs
+  // in its own group. The farm dashboard shows it in its balances
+  await step("phosphate-balance", () =>
+    getPhosphateBalanceForFarm({ fdm, principal_id, b_id_farm, timeframe }),
+  )
 
   // As on the indicators page; the measures page reads the same scores
   await step("bln3-scores", () =>

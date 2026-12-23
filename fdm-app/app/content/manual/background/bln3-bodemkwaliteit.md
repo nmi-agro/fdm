@@ -5,7 +5,7 @@ section: Bodem
 order: 3
 inApp:
   - Indicatoren
-updated: 2026-11-18
+updated: 2026-12-15
 lastReviewed: 2026-11-05
 routes: []
 watch:
@@ -43,7 +43,8 @@ Elke indicator en elk thema krijgt een score van 0 tot 100.
 
 - De locatie van het perceel.
 - Het bodemtype en de grondwatertrap.
-- Bodemwaarden uit je analyses, waaronder organische stof, de C/N-ratio, totaal stikstof, P-Al, P-plantbeschikbaar, het Pw-getal, kalium, magnesium, calcium, zwavel, pH, CEC en de verdeling over klei, silt en zand. Per parameter telt de meest recente labwaarde tot en met het gekozen jaar. Alleen als er geen labwaarde is, wordt een schatting van NMI BodemSchat gebruikt. Heeft een perceel analyses voor zones, dan worden de zone-analyses gecombineerd die tot een maand vóór de nieuwste zijn genomen: voor getallen het oppervlaktegewogen gemiddelde, voor het bodemtype en de grondwatertrap de waarde met de grootste oppervlakte. Dat is dezelfde regel als op de bodempagina; zie [De actuele waarde per parameter](/manual/background/bodemanalyse#actuele-waarde).
+- Of het perceel in dat jaar gedraineerd is, zoals je dat onder [Drainage](/manual/percelen#drainage) vastlegt. Staat daar niets, dan rekent de dienst met een perceel zonder drainage.
+- Bodemwaarden uit je analyses, waaronder organische stof, de C/N-ratio, totaal stikstof, P-Al, P-plantbeschikbaar, het Pw-getal, kalium, magnesium, calcium, zwavel, pH, CEC en de verdeling over klei, silt en zand. Per parameter telt de meest recente labwaarde tot en met het gekozen jaar. Alleen als er geen labwaarde is, wordt een schatting van NMI BodemSchat gebruikt. Heeft een perceel analyses voor zones, dan worden de zone-analyses gecombineerd die tot vier jaar vóór de nieuwste zijn genomen: voor getallen het oppervlaktegewogen gemiddelde, voor het bodemtype en de grondwatertrap de waarde met de grootste oppervlakte. Dat is dezelfde regel als op de bodempagina; zie [De actuele waarde per parameter](/manual/background/bodemanalyse#actuele-waarde).
 - De BodemConditieScore, als je die hebt ingevuld: beoordelingen van onder meer bodemstructuur, beworteling, regenwormen, verdichting en plasvorming.
 - De teeltgeschiedenis van het perceel: de hoofdteelt per jaar, vanaf het eerste jaar met een bekende teelt tot en met het gekozen jaar. Een jaar zonder hoofdteelt telt als groene braak. Teelten na het gekozen jaar tellen niet mee.
 - De maatregelen die je hebt vastgelegd en die in het gekozen jaar lopen.
@@ -56,7 +57,7 @@ Op bedrijfsniveau is elke score het oppervlaktegewogen gemiddelde van de percele
 
 ### Maatregelen {#maatregelen}
 
-Voor elk perceel bepaalt een tweede berekening welke maatregelen toepasbaar zijn en welk effect ze naar verwachting hebben. Daarvoor gebruikt de dienst ook gegevens over grondwaterstanden, drainage, de toedieningsmethode van je mest en het potentiële organischestofgehalte. Alleen maatregelen die op het perceel toepasbaar zijn en nog niet lopen, worden aanbevolen. De verwachte impact is een relatieve maat van 0 tot 1 ten opzichte van andere maatregelen, geen score.
+Voor elk perceel bepaalt een tweede berekening welke maatregelen toepasbaar zijn en welk effect ze naar verwachting hebben. Daarvoor gebruikt de dienst ook gegevens over grondwaterstanden, drainage, de toedieningsmethode van je mest en het potentiële organischestofgehalte. Of een perceel gedraineerd is, haalt {{appName}} uit wat je onder [Drainage](/manual/percelen#drainage) bij het perceel vastlegt; staat daar niets, dan blijven de maatregelen die drainage vereisen buiten beeld. Alleen maatregelen die op het perceel toepasbaar zijn en nog niet lopen, worden aanbevolen. De verwachte impact is een relatieve maat van 0 tot 1 ten opzichte van andere maatregelen, geen score.
 
 Met de schakelaar met of zonder maatregelen zie je hoe de scores zouden veranderen als je de aanbevolen maatregelen neemt.
 
