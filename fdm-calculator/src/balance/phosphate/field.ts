@@ -10,7 +10,6 @@ import type {
 import { type FieldExclusionReason, getFieldExclusionReason } from "../../shared/field-exclusion"
 import { convertDecimalToNumberRecursive } from "../shared/conversion"
 import { getPhosphateSoilTypeParameters } from "./alpha-max"
-import { getDrainageBase } from "./drainage-base"
 import { emptyPhosphateLeaching, preparePhosphateLeaching } from "./leaching"
 import { calculatePhosphateLongTermBalance } from "./long-term"
 import { calculatePhosphateProjection } from "./projection"
@@ -134,14 +133,12 @@ export function calculatePhosphateBalanceField(
     fieldInput.groundwater?.b_gwl_ghg,
   )
 
-  // The leaching (PLEASE) per precipitation surplus: the soil, groundwater and drains are the same
-  // for every year (the groundwater levels and the drains of the selected year), so the soil profile
-  // is calculated once and each year only scales the water flux to the surplus of its crop
+  // The leaching (PLEASE) per precipitation surplus: the soil and groundwater are the same for every
+  // year (the groundwater levels of the selected year), so the soil profile is calculated once and each year only scales the water flux to the surplus of its crop
   const leachingContext = preparePhosphateLeaching({
     saturation,
     soilAnalyses: fieldInput.soilAnalyses,
     groundwater: fieldInput.groundwater,
-    drainage: getDrainageBase(fieldInput.drainages, timeFrame),
   })
 
   // 1. Supply, removal, leaching and balance of the selected year

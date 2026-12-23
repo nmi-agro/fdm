@@ -1,4 +1,4 @@
-import type { Drainage, FdmType, Harvest } from "@nmi-agro/fdm-core"
+import type { FdmType, Harvest } from "@nmi-agro/fdm-core"
 import { describe, expect, it } from "vitest"
 import type { PhosphateBalanceInput } from "./types"
 import { calculateGrazingActivity } from "../shared/grazing/index"
@@ -85,7 +85,7 @@ const input: PhosphateBalanceInput = {
  * PLEASE leaching of the test field (potatoes, kg P2O5 / ha / year; 430 mm precipitation surplus,
  * GHG 40, GLG 130 cm), part of the balance of every year
  */
-const LEACHING = -1.443
+const LEACHING = -1.39
 
 describe("calculatePhosphateBalanceField", () => {
   it("should calculate supply, removal and balance in kg P2O5 / ha", () => {
@@ -115,17 +115,18 @@ describe("calculatePhosphateBalanceField", () => {
     expect(result.balance).toBeCloseTo(65.2 - 45 + LEACHING, 2)
     expect(result.saturation.source).toBe("oxalate")
     expect(result.projection?.depth.source).toBe("default_arable")
-    // PLEASE on potatoes (430 mm precipitation surplus, GHG 40, GLG 130, no drains): 0.63 kg P,
-    // −1.44 kg P2O5 / ha / year, of which 0.50 kg P below 50 cm
-    expect(result.leaching.total).toBe(-1.44)
-    expect(result.leaching.total_p).toBe(0.63)
-    expect(result.leaching.routes).toEqual({ layer_1: 0.08, layer_2: 0.05, deeper: 0.5 })
+    // PLEASE on potatoes (430 mm precipitation surplus, GHG 40, GLG 130, no drains): 0.61 kg P,
+    // −1.39 kg P2O5 / ha / year, of which 0.16 kg P from the topsoil (with the wettest half month)
+    // and 0.44 kg P below 50 cm
+    expect(result.leaching.total).toBe(-1.39)
+    expect(result.leaching.total_p).toBe(0.61)
+    expect(result.leaching.routes).toEqual({ layer_1: 0.16, layer_2: 0.01, deeper: 0.44 })
     expect(result.leaching.water_discharge).toBeCloseTo(430.45, 2)
     expect(result.leaching.inputs?.d_psp).toBeCloseTo(430.45, 2)
     expect(result.leaching.warnings).toEqual([])
     expect(result.long_term.leaching).toBeCloseTo(result.leaching.total, 2)
     // Leaching is not part of the balance, but it is in the projection (minus fixation 20)
-    expect(result.projection?.balance_effective_per_year).toBeCloseTo(20.2 - 1.443 - 20, 2)
+    expect(result.projection?.balance_effective_per_year).toBeCloseTo(20.2 + LEACHING - 20, 2)
   })
 
   describe("land use for the sampling depth", () => {
@@ -596,7 +597,7 @@ describe("calculatePhosphateBalanceField", () => {
       timeFrame: input.timeFrame,
     })
     expect(result.balance).toBeLessThan(0)
-    expect(result.leaching.total).toBe(-1.44)
+    expect(result.leaching.total).toBe(-1.39)
   })
 
   it("should not calculate the leaching without the groundwater levels", () => {
@@ -683,35 +684,6 @@ describe("calculatePhosphateBalanceField", () => {
       LEACHING / kgPerPoint,
       4,
     )
-  })
-
-  it("should take the drains of the field as the deep drainage base", () => {
-    const drainage: Drainage = {
-      b_id_drain: "d1",
-      b_id: "f1",
-      b_drain_type: "conventional",
-      b_drain_depth: 90,
-      b_drain_spacing: null,
-      b_drain_envelope: null,
-      b_drain_layout: null,
-      b_drain_diameter: null,
-      b_drain_slope: null,
-      b_drain_komo: null,
-      b_drain_start: null,
-      b_drain_end: null,
-      levels: [],
-      flushings: [],
-      created: new Date("2024-01-01"),
-      updated: null,
-    }
-    const result = calculatePhosphateBalanceField({
-      fieldInput: { ...input.fields[0], drainages: [drainage] },
-      fertilizerDetails: input.fertilizerDetails,
-      cultivationDetails: input.cultivationDetails,
-      timeFrame: input.timeFrame,
-    })
-    expect(result.leaching.inputs?.b_drain_depth).toBe(90)
-    expect(result.leaching.inputs?.sources.drainage).toBe("drainage")
   })
 
   it("should return zeros for a buffer strip", () => {
@@ -960,7 +932,7 @@ describe("calculatePhosphateBalance", () => {
     expect(result.fields).toHaveLength(2)
     expect(result.balance).toBeCloseTo(20.2 + LEACHING, 2)
     // Only the field of 10 ha counts; the buffer strip is left out
-    expect(result.leaching).toBe(-1.44)
+    expect(result.leaching).toBe(-1.39)
     expect(result.terms.supply.manure).toBeCloseTo(42)
     expect(result.terms.supply.deposition).toBeCloseTo(0.7)
     expect(result.terms.removal.harvests).toBeCloseTo(-40)

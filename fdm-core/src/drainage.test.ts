@@ -13,7 +13,6 @@ import {
   getDrainageLevel,
   getDrainages,
   getDrainagesForFarm,
-  getDrainagesForFarms,
   getSubpolderStatus,
   getSubpolderStatuses,
   isDrained,
@@ -163,58 +162,6 @@ describe("Drainage Data Model", () => {
     it("returns nothing for a field without records (unknown)", async () => {
       expect(await getDrainages(fdm, principal_id, b_id)).toEqual([])
       expect((await getDrainagesForFarm(fdm, principal_id, b_id_farm)).size).toBe(0)
-    })
-
-    it("reads the drainages of several farms at once, per farm and field", async () => {
-      const otherFarm = await addFarm(fdm, principal_id, "Other", createId(), "Address", "1234AB")
-      const otherField = await addField(
-        fdm,
-        principal_id,
-        otherFarm,
-        "Other field",
-        createId(),
-        GEOMETRY,
-        new Date("2020-01-01"),
-        "nl_01",
-      )
-      const emptyFarm = await addFarm(fdm, principal_id, "Empty", createId(), "Address", "1234AB")
-      const drain = await addDrainage(fdm, principal_id, b_id, "conventional", {
-        b_drain_start: new Date("2024-01-01"),
-        b_drain_depth: 90,
-      })
-      const otherDrain = await addDrainage(fdm, principal_id, otherField, "controlled", {
-        b_drain_start: new Date("2024-01-01"),
-        b_drain_depth: 110,
-      })
-      await addDrainageLevel(fdm, principal_id, otherDrain, new Date("2025-04-01"), 60)
-      // Ended before 2025: outside the timeframe
-      await addDrainage(fdm, principal_id, otherField, "conventional", {
-        b_drain_start: new Date("2010-01-01"),
-        b_drain_end: new Date("2023-12-31"),
-      })
-
-      const byFarm = await getDrainagesForFarms(
-        fdm,
-        principal_id,
-        [b_id_farm, otherFarm, emptyFarm, b_id_farm],
-        YEAR_2025,
-      )
-      expect([...byFarm.keys()].sort()).toEqual([b_id_farm, otherFarm, emptyFarm].sort())
-      expect(
-        byFarm
-          .get(b_id_farm)
-          ?.get(b_id)
-          ?.map((d) => d.b_id_drain),
-      ).toEqual([drain])
-      const ofOtherField = byFarm.get(otherFarm)?.get(otherField) ?? []
-      expect(ofOtherField.map((d) => d.b_id_drain)).toEqual([otherDrain])
-      expect(ofOtherField[0].levels.map((l) => l.b_drain_level)).toEqual([60])
-      expect(byFarm.get(emptyFarm)?.size).toBe(0)
-      // The same drainages as the single-farm read
-      expect(byFarm.get(otherFarm)).toEqual(
-        await getDrainagesForFarm(fdm, principal_id, otherFarm, YEAR_2025),
-      )
-      expect((await getDrainagesForFarms(fdm, principal_id, [])).size).toBe(0)
     })
 
     it("reports a missing record with a DrainageNotFoundError", async () => {
@@ -705,7 +652,6 @@ describe("Drainage Data Model", () => {
         () => getDrainage(fdm, other, b_id_drain),
         () => getDrainages(fdm, other, b_id),
         () => getDrainagesForFarm(fdm, other, b_id_farm),
-        () => getDrainagesForFarms(fdm, other, [b_id_farm]),
         () => updateDrainage(fdm, other, b_id_drain, { b_drain_depth: 100 }),
         () => replaceDrainage(fdm, other, b_id_drain, "conventional", new Date("2026-01-01")),
         () => removeDrainage(fdm, other, b_id_drain),

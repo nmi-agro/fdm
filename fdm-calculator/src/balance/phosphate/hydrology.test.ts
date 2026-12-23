@@ -1,6 +1,12 @@
 import Decimal from "decimal.js"
 import { describe, expect, it } from "vitest"
-import { DZ, calculateDischargeProfile, groundwaterDepthAtPercentile } from "./hydrology"
+import {
+  DZ,
+  LAYER_1,
+  calculateDischargeShape,
+  groundwaterDepthAtPercentile,
+  scaleDischarge,
+} from "./hydrology"
 
 const d = (x: number) => new Decimal(x)
 const sum = (values: Decimal[]) => values.reduce((a, v) => a.add(v), d(0)).toNumber()
@@ -26,84 +32,40 @@ describe("groundwaterDepthAtPercentile", () => {
   })
 })
 
-describe("calculateDischargeProfile", () => {
+describe("calculateDischargeShape and scaleDischarge", () => {
+  const discharge = (ghg: number, glg: number, psp: number) =>
+    scaleDischarge(calculateDischargeShape({ b_gwl_ghg: d(ghg), b_gwl_glg: d(glg) }), d(psp))
+
   it.each([
-    { ghg: 20, glg: 130, drain: null, psp: 209.5 },
-    { ghg: 40, glg: 120, drain: 100, psp: 430.5 },
-    { ghg: 80, glg: 180, drain: null, psp: 375.5 },
-  ])("should discharge the whole precipitation surplus: GHG $ghg, GLG $glg, drains $drain", (c) => {
-    const { flux } = calculateDischargeProfile({
-      b_gwl_ghg: d(c.ghg),
-      b_gwl_glg: d(c.glg),
-      b_drain_depth: c.drain === null ? null : d(c.drain),
-      d_psp: d(c.psp),
-    })
-    expect(sum(flux)).toBeCloseTo(c.psp, 8)
+    { ghg: 20, glg: 130, psp: 209.5 },
+    { ghg: 40, glg: 120, psp: 430.5 },
+    { ghg: 80, glg: 180, psp: 375.5 },
+  ])("should discharge the whole precipitation surplus: GHG $ghg, GLG $glg", (c) => {
+    expect(sum(discharge(c.ghg, c.glg, c.psp).flux)).toBeCloseTo(c.psp, 8)
   })
 
-  it("should end 1 m below the deepest drainage base", () => {
-    const ditch = calculateDischargeProfile({
-      b_gwl_ghg: d(40),
-      b_gwl_glg: d(122),
-      b_drain_depth: null,
-      d_psp: d(300),
-    })
-    expect(ditch.z_bottom).toBe(225)
-    expect(ditch.flux).toHaveLength(225 / DZ)
-    const drains = calculateDischargeProfile({
-      b_gwl_ghg: d(40),
-      b_gwl_glg: d(122),
-      b_drain_depth: d(140),
-      d_psp: d(300),
-    })
-    expect(drains.z_bottom).toBe(240)
+  it("should end 1 m below GLG, the ditches", () => {
+    const { z_bottom, flux } = discharge(40, 122, 300)
+    expect(z_bottom).toBe(225)
+    expect(flux).toHaveLength(225 / DZ)
   })
 
-  it("should take a drain level above GHG as the shallow system", () => {
-    // A raised outlet at 20 cm under a GHG of 40 cm: GHG is the deep base, so the profile ends 1 m
-    // below GHG, and the water still sums to the surplus
-    const raised = calculateDischargeProfile({
-      b_gwl_ghg: d(40),
-      b_gwl_glg: d(122),
-      b_drain_depth: d(20),
-      d_psp: d(300),
-    })
-    expect(raised.z_bottom).toBe(140)
-    expect(sum(raised.flux)).toBeCloseTo(300, 8)
-  })
-
-  it("should take the drains, not the ditches at GLG, as the deep drainage base", () => {
-    // Drains at 80 cm on a field with a GLG of 122 cm: the profile ends 1 m below the drains
-    const drains = calculateDischargeProfile({
-      b_gwl_ghg: d(40),
-      b_gwl_glg: d(122),
-      b_drain_depth: d(80),
-      d_psp: d(300),
-    })
-    expect(drains.z_bottom).toBe(180)
-    expect(sum(drains.flux)).toBeCloseTo(300, 8)
-  })
-
-  it("should put the wettest half month only above GHG", () => {
+  it("should put the wettest half month only in the topsoil (0–20 cm)", () => {
     // A surplus below the wettest half month (5 + 45 · e^(−0.6) = 29.7 mm at a GHG of 40 cm)
-    const { flux } = calculateDischargeProfile({
-      b_gwl_ghg: d(40),
-      b_gwl_glg: d(130),
-      b_drain_depth: null,
-      d_psp: d(20),
-    })
-    const aboveGhg = 40 / DZ
-    expect(sum(flux.slice(0, aboveGhg))).toBeCloseTo(20, 8)
-    expect(sum(flux.slice(aboveGhg))).toBe(0)
+    const { flux } = discharge(40, 130, 20)
+    const topsoil = LAYER_1 / DZ
+    expect(sum(flux.slice(0, topsoil))).toBeCloseTo(20, 8)
+    expect(sum(flux.slice(topsoil))).toBe(0)
+  })
+
+  it("should give no water to 20–45 cm when the groundwater stays below it (GHG 60 cm)", () => {
+    // 0–20 cm only gets the wettest half month (5 + 45 · e^(−0.9) = 23.3 mm)
+    const { flux } = discharge(60, 115, 300)
+    expect(sum(flux.slice(0, LAYER_1 / DZ))).toBeCloseTo(23.3, 1)
+    for (const v of flux.slice(LAYER_1 / DZ, 45 / DZ)) expect(v.toNumber()).toBe(0)
   })
 
   it("should count a negative precipitation surplus as no discharge", () => {
-    const { flux } = calculateDischargeProfile({
-      b_gwl_ghg: d(40),
-      b_gwl_glg: d(130),
-      b_drain_depth: null,
-      d_psp: d(-50),
-    })
-    expect(sum(flux)).toBe(0)
+    expect(sum(discharge(40, 130, -50).flux)).toBe(0)
   })
 })

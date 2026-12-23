@@ -4,7 +4,7 @@ import type { PhosphateLeachingInput, PhosphateSaturation, PhosphateSoilAnalysis
 import {
   buildPhosphateLeachingInput,
   calculatePhosphateLeaching,
-  calculatePhosphateLeachingProfile,
+  prepareProfile,
   preparePhosphateLeaching,
 } from "./leaching"
 import { P_TO_P2O5 } from "./projection"
@@ -21,7 +21,6 @@ const fieldInput = (f: {
   soil: Soil
   ghg: number
   glg: number
-  drain?: number | null
   psp: number
   layer_2?: PhosphateLeachingInput["layer_2"]
 }): PhosphateLeachingInput => {
@@ -34,18 +33,19 @@ const fieldInput = (f: {
     b_soiltype_agr: f.soil,
     b_gwl_ghg: f.ghg,
     b_gwl_glg: f.glg,
-    b_drain_depth: f.drain ?? null,
     d_psp: f.psp,
     sources: {
       a_p_cc: "measured",
       saturation: "measured",
       layer_2: "default",
       groundwater: "nmi-estimate",
-      drainage: "default",
     },
   }
 }
 const leach = (input: PhosphateLeachingInput) => calculatePhosphateLeaching({ input, warnings: [] })
+/** Ortho-P (mg P / L) per 5 cm slice of the PLEASE profile, by depth (cm below surface). */
+const orthoProfile = (input: PhosphateLeachingInput) =>
+  prepareProfile(input).slices.map((s) => ({ depth: s.depth, ortho: s.ortho.toNumber() }))
 
 // Sandy grassland with shallow groundwater: P-ox 16.58, Fe-ox 10.2, Al-ox 66.0 mmol / kg
 const sandyGrass = {
@@ -59,12 +59,12 @@ const sandyGrass = {
 }
 
 describe("calculatePhosphateLeaching", () => {
-  it("should give 0.43 kg P / ha on sandy grassland with shallow groundwater", () => {
+  it("should give 0.41 kg P / ha on sandy grassland with shallow groundwater", () => {
     const result = leach(fieldInput({ ...sandyGrass, psp: 209.5 }))
-    expect(result.total_p.toNumber()).toBeCloseTo(0.43, 2)
+    expect(result.total_p.toNumber()).toBeCloseTo(0.41, 2)
     expect(result.routes.layer_1.toNumber()).toBeCloseTo(0.21, 2)
     expect(result.routes.layer_2.toNumber()).toBeCloseTo(0.02, 2)
-    expect(result.routes.deeper.toNumber()).toBeCloseTo(0.2, 2)
+    expect(result.routes.deeper.toNumber()).toBeCloseTo(0.18, 2)
     expect(result.k_l.toNumber()).toBeCloseTo(18.59, 2)
     expect(result.concentration_ortho_p_topsoil.toNumber()).toBeCloseTo(0.429, 3)
     expect(result.water_discharge.toNumber()).toBeCloseTo(209.5, 8)
@@ -74,7 +74,7 @@ describe("calculatePhosphateLeaching", () => {
     {
       name: "the same field with a precipitation surplus of 353 mm",
       f: { ...sandyGrass, psp: 353 },
-      total_p: 0.62,
+      total_p: 0.57,
     },
     {
       name: "sand with a low sorption capacity (van Doorn et al. 2026, field 1)",
@@ -88,10 +88,10 @@ describe("calculatePhosphateLeaching", () => {
         glg: 140,
         psp: 209.5,
       },
-      total_p: 0.63,
+      total_p: 0.61,
     },
     {
-      name: "clay with drains at 100 cm",
+      name: "clay",
       f: {
         fe: 100,
         al: 50,
@@ -100,10 +100,9 @@ describe("calculatePhosphateLeaching", () => {
         soil: "zeeklei" as Soil,
         ghg: 40,
         glg: 120,
-        drain: 100,
         psp: 430.5,
       },
-      total_p: 0.65,
+      total_p: 0.64,
     },
     {
       name: "dry sand (Gt VII)",
@@ -117,7 +116,7 @@ describe("calculatePhosphateLeaching", () => {
         glg: 180,
         psp: 375.5,
       },
-      total_p: 0.51,
+      total_p: 0.49,
     },
     {
       name: "peat grassland",
@@ -131,7 +130,7 @@ describe("calculatePhosphateLeaching", () => {
         glg: 70,
         psp: 209.5,
       },
-      total_p: 0.53,
+      total_p: 0.51,
     },
   ])("should give $total_p kg P / ha for $name", ({ f, total_p }) => {
     expect(leach(fieldInput(f)).total_p.toNumber()).toBeCloseTo(total_p, 2)
@@ -174,34 +173,11 @@ describe("calculatePhosphateLeaching", () => {
       new Decimal(0.5),
       new Decimal(0.167),
     ).toNumber()
-    const layer2 = calculatePhosphateLeachingProfile(input).filter(
-      (r) => r.depth > 20 && r.depth < 50,
-    )
+    const layer2 = orthoProfile(input).filter((r) => r.depth > 20 && r.depth < 50)
     for (const r of layer2) {
-      expect(r.concentration_ortho_p).toBeLessThanOrEqual(ownConcentration * (1 + 1e-9))
+      expect(r.ortho).toBeLessThanOrEqual(ownConcentration * (1 + 1e-9))
     }
-    expect(layer2.at(-1)?.concentration_ortho_p).toBeCloseTo(ownConcentration, 6)
-  })
-
-  it("should change the load little with the level of the drains (PLEASE)", () => {
-    const clay = {
-      fe: 100,
-      al: 50,
-      p_ox: 30,
-      p_cc: 2,
-      soil: "zeeklei" as Soil,
-      ghg: 40,
-      glg: 120,
-      psp: 430.5,
-    }
-    const deep = leach(fieldInput({ ...clay, drain: 100 }))
-    const shallow = leach(fieldInput({ ...clay, drain: 60 }))
-    // Shallower drains, as the deep drainage base, move water from below 50 cm to 20–50 cm. The
-    // total barely changes: below the topsoil the total dissolved P is close to the 0.1 mg P / L of
-    // the organic part at every depth
-    expect(shallow.routes.layer_2.gt(deep.routes.layer_2)).toBe(true)
-    expect(shallow.routes.deeper.lt(deep.routes.deeper)).toBe(true)
-    expect(Math.abs(shallow.total_p.sub(deep.total_p).toNumber())).toBeLessThan(0.01)
+    expect(layer2.at(-1)?.ortho).toBeCloseTo(ownConcentration, 6)
   })
 
   it("should give no leaching without a precipitation surplus", () => {
@@ -218,38 +194,43 @@ describe("calculatePhosphateLeaching", () => {
   })
 })
 
-describe("calculatePhosphateLeachingProfile", () => {
-  const profile = calculatePhosphateLeachingProfile(fieldInput({ ...sandyGrass, psp: 209.5 }))
-
-  it("should sum to the leaching of the field", () => {
-    const total = profile.reduce((a, r) => a + r.load, 0)
-    expect(total).toBeCloseTo(
-      leach(fieldInput({ ...sandyGrass, psp: 209.5 })).total_p.toNumber(),
-      10,
-    )
-  })
+describe("the PLEASE profile of ortho-P", () => {
+  const profile = orthoProfile(fieldInput({ ...sandyGrass, psp: 209.5 }))
 
   it("should keep the topsoil concentration in 0–20 cm and decline over 20–50 cm", () => {
     const topsoil = profile.filter((r) => r.depth < 20)
-    for (const r of topsoil) expect(r.concentration_ortho_p).toBeCloseTo(0.429, 3)
+    for (const r of topsoil) expect(r.ortho).toBeCloseTo(0.429, 3)
     const layer2 = profile.filter((r) => r.depth > 20 && r.depth < 50)
-    expect(layer2[0].concentration_ortho_p).toBeLessThan(0.429)
+    expect(layer2[0].ortho).toBeLessThan(0.429)
     for (let i = 1; i < layer2.length; i++) {
-      expect(layer2[i].concentration_ortho_p).toBeLessThan(layer2[i - 1].concentration_ortho_p)
+      expect(layer2[i].ortho).toBeLessThan(layer2[i - 1].ortho)
     }
   })
 
-  it("should move from the bottom of layer 2 towards the background below 50 cm", () => {
+  it("should stay at the bottom of layer 2 below 50 cm when that is below the background", () => {
     // With the default ratio of 0.28 the bottom of layer 2 (≈ 0.011 mg P / L) lies below the
-    // background of 0.05 mg P / L, so the concentration rises again with depth
-    const deeper = profile.filter((r) => r.depth > 50)
-    for (let i = 1; i < deeper.length; i++) {
-      expect(deeper[i].concentration_ortho_p).toBeGreaterThan(deeper[i - 1].concentration_ortho_p)
+    // background of 0.05 mg P / L: the concentration stays there instead of rising with depth
+    const bottomOfLayer2 = profile.filter((r) => r.depth < 50).at(-1)?.ortho ?? 0
+    for (const r of profile.filter((r) => r.depth > 50)) {
+      expect(r.ortho).toBeLessThanOrEqual(bottomOfLayer2)
     }
+    expect(profile.at(-1)?.ortho).toBeCloseTo(0.011, 3)
   })
 
-  it("should end near the background concentration of 0.05 mg P / L", () => {
-    expect(profile.at(-1)?.concentration_ortho_p).toBeCloseTo(0.05, 2)
+  it("should decline from the bottom of layer 2 to the background below 50 cm", () => {
+    // A measured 20–50 cm layer as rich as the topsoil keeps 50 cm above the background
+    const rich = orthoProfile(
+      fieldInput({
+        ...sandyGrass,
+        psp: 209.5,
+        layer_2: { a_p_ox: 12, a_fe_ox: 10.2, a_al_ox: 66 },
+      }),
+    )
+    const deeper = rich.filter((r) => r.depth > 50)
+    for (let i = 1; i < deeper.length; i++) {
+      expect(deeper[i].ortho).toBeLessThan(deeper[i - 1].ortho)
+    }
+    expect(rich.at(-1)?.ortho).toBeCloseTo(0.05, 2)
   })
 })
 
@@ -270,14 +251,12 @@ describe("buildPhosphateLeachingInput", () => {
     b_sampling_date: new Date("2024-03-01"),
   }
   const groundwater = { b_gwl_ghg: 20, b_gwl_glg: 130, a_source: "nl-other-nmi" }
-  const noDrainage = { b_drain_depth: null, b_drain_type: null }
   const build = (over: Partial<Parameters<typeof buildPhosphateLeachingInput>[0]> = {}) =>
     buildPhosphateLeachingInput({
       saturation: saturation(),
       soilAnalyses: [topsoil],
       groundwater,
       d_psp: new Decimal(209.5),
-      drainage: noDrainage,
       ...over,
     })
 
@@ -290,13 +269,11 @@ describe("buildPhosphateLeachingInput", () => {
       layer_2: null,
       b_gwl_ghg: 20,
       b_gwl_glg: 130,
-      b_drain_depth: null,
       d_psp: 209.5,
       sources: {
         a_p_cc: "measured",
         saturation: "measured",
         layer_2: "default",
-        drainage: "default",
       },
     })
     expect(warnings).toEqual([])
@@ -357,30 +334,14 @@ describe("buildPhosphateLeachingInput", () => {
     expect(warnings[0]).toContain("geen fosfaatverzadiging tussen 0 en 100%")
   })
 
-  it("should take the drain level and warn about drains without a level", () => {
-    expect(
-      build({ drainage: { b_drain_depth: new Decimal(90), b_drain_type: "conventional" } }).input
-        ?.b_drain_depth,
-    ).toBe(90)
-    const { input, warnings } = build({
-      drainage: { b_drain_depth: null, b_drain_type: "conventional" },
-    })
-    expect(input?.b_drain_depth).toBeNull()
-    expect(warnings).toContain(
-      "Drainage zonder diepte of peil; voor de uitspoeling is de sloot op GLG als drainagebasis aangenomen.",
-    )
-  })
-
   it("should record estimated soil data in the sources, without a warning", () => {
     const { input, warnings } = build({
       saturation: saturation({ b_soiltype_agr: "veen", analysis_sources: ["nl-other-nmi"] }),
       soilAnalyses: [{ ...topsoil, a_source: "nl-other-nmi" }],
-      drainage: { b_drain_depth: new Decimal(60), b_drain_type: "mole" },
     })
     expect(input?.sources).toMatchObject({
       a_p_cc: "nmi-estimate",
       saturation: "nmi-estimate",
-      drainage: "drainage",
     })
     expect(warnings).toEqual([])
   })
@@ -419,7 +380,6 @@ describe("preparePhosphateLeaching", () => {
     } as PhosphateSaturation,
     soilAnalyses: [{ a_p_cc: 1.65, a_source: "nl-lab", a_depth_upper: 0 }],
     groundwater: { b_gwl_ghg: 20, b_gwl_glg: 130, a_source: "nl-other-nmi" },
-    drainage: { b_drain_depth: null, b_drain_type: null },
   }
 
   it("should give the same leaching as calculatePhosphateLeaching for every surplus", () => {

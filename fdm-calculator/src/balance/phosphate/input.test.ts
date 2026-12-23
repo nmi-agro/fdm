@@ -37,9 +37,6 @@ vi.mock("@nmi-agro/fdm-core", async () => {
     getSoilAnalysesForFarm: vi.fn(),
     getFertilizerApplications: vi.fn(),
     getFertilizerApplicationsForFarm: vi.fn(),
-    getDrainages: vi.fn(),
-    getDrainagesForFarm: vi.fn(),
-    getDrainagesForFarms: vi.fn(),
     getCultivationsFromCatalogue: vi.fn(),
     getFertilizersFromCatalogue: vi.fn(),
     getEnabledCultivationCataloguesForFarms: vi.fn(),
@@ -100,8 +97,6 @@ describe("collectInputForPhosphateBalance", () => {
     vi.mocked(fdmCore.getGrazingForFarm).mockResolvedValue([] as never)
     vi.mocked(fdmCore.getHerdsForFarmInPeriod).mockResolvedValue([] as never)
     vi.mocked(fdmCore.getAnimalAssignmentsForFarm).mockResolvedValue([] as never)
-    vi.mocked(fdmCore.getDrainages).mockResolvedValue([] as never)
-    vi.mocked(fdmCore.getDrainagesForFarm).mockResolvedValue(new Map() as never)
   })
 
   it("should add the grazings of each year to the fields, collected once with the earlier years", async () => {
@@ -356,30 +351,6 @@ describe("collectInputForPhosphateBalance", () => {
     // The groundwater also for fields with measured data
     expect(input.fields[1].groundwater?.b_gwl_glg).toBe(150)
   })
-
-  it("should add the drainages of the timeframe to the fields, not to the earlier years", async () => {
-    const drainage = { b_id_drain: "d1", b_id: "f1", b_drain_type: "conventional" }
-    vi.mocked(fdmCore.getDrainagesForFarm).mockResolvedValue(new Map([["f1", [drainage]]]) as never)
-    const input = await collectInputForPhosphateBalance(fdm, principal, "farm", timeframe)
-    expect(fdmCore.getDrainagesForFarm).toHaveBeenCalledTimes(1)
-    expect(fdmCore.getDrainagesForFarm).toHaveBeenCalledWith(fdm, principal, "farm", timeframe)
-    expect(input.fields[0].drainages).toEqual([drainage])
-    expect(input.fields[1].drainages).toEqual([])
-    expect(input.history?.[0].fields[0].drainages).toBeUndefined()
-  })
-
-  it("should read the drainages of one field with the per-field query", async () => {
-    vi.mocked(fdmCore.getField).mockResolvedValue({ ...fields[0], b_id_farm: "farm" } as never)
-    vi.mocked(fdmCore.getCultivations).mockResolvedValue([] as never)
-    vi.mocked(fdmCore.getSoilAnalyses).mockResolvedValue([] as never)
-    vi.mocked(fdmCore.getFertilizerApplications).mockResolvedValue([] as never)
-    const drainage = { b_id_drain: "d1", b_id: "f1", b_drain_type: "mole" }
-    vi.mocked(fdmCore.getDrainages).mockResolvedValue([drainage] as never)
-    const input = await collectInputForPhosphateBalance(fdm, principal, "farm", timeframe, "f1")
-    expect(fdmCore.getDrainagesForFarm).not.toHaveBeenCalled()
-    expect(fdmCore.getDrainages).toHaveBeenCalledWith(fdm, principal, "f1", timeframe)
-    expect(input.fields[0].drainages).toEqual([drainage])
-  })
 })
 
 describe("collectInputForPhosphateBalanceForFarms", () => {
@@ -406,7 +377,6 @@ describe("collectInputForPhosphateBalanceForFarms", () => {
       forFarms(() => new Map()) as never,
     )
     vi.mocked(fdmCore.getGrazingForFarms).mockImplementation(forFarms(() => []) as never)
-    vi.mocked(fdmCore.getDrainagesForFarms).mockImplementation(forFarms(() => new Map()) as never)
     vi.mocked(fdmCore.getEnabledCultivationCataloguesForFarms).mockResolvedValue({
       farm1: ["brp"],
       farm2: ["brp"],
@@ -436,25 +406,6 @@ describe("collectInputForPhosphateBalanceForFarms", () => {
     expect(inputs[1].fields[0].cultivations.map((c) => c.b_lu)).toEqual(["farm2-c1"])
   })
 
-  it("should add the drainages of each farm to its fields", async () => {
-    vi.mocked(fdmCore.getDrainagesForFarms).mockImplementation(
-      forFarms(
-        (b_id_farm) =>
-          new Map([
-            [`${b_id_farm}-f2`, [{ b_id_drain: `${b_id_farm}-d`, b_id: `${b_id_farm}-f2` }]],
-          ]),
-      ) as never,
-    )
-    const inputs = await collectInputForPhosphateBalanceForFarms(
-      fdm,
-      principal,
-      ["farm1", "farm2"],
-      timeframe,
-    )
-    expect(inputs[0].fields[0].drainages).toEqual([])
-    expect(inputs[1].fields[1].drainages?.map((d) => d.b_id_drain)).toEqual(["farm2-d"])
-  })
-
   it("should read each kind of record once for all farms, for the timeframe and the history", async () => {
     await collectInputForPhosphateBalanceForFarms(fdm, principal, ["farm1", "farm2"], timeframe)
     for (const getter of [
@@ -473,15 +424,6 @@ describe("collectInputForPhosphateBalanceForFarms", () => {
       )
     }
     expect(fdmCore.getGrazingForFarms).toHaveBeenCalledTimes(1)
-    // The drainages only for the timeframe: the leaching is not calculated for earlier years
-    expect(fdmCore.getDrainagesForFarms).toHaveBeenCalledTimes(1)
-    expect(fdmCore.getDrainagesForFarms).toHaveBeenCalledWith(
-      fdm,
-      principal,
-      ["farm1", "farm2"],
-      timeframe,
-    )
-    expect(fdmCore.getDrainagesForFarm).not.toHaveBeenCalled()
     expect(fdmCore.getFields).not.toHaveBeenCalled()
     expect(fdmCore.getCultivationsForFarm).not.toHaveBeenCalled()
     expect(fdmCore.getGrazingForFarm).not.toHaveBeenCalled()

@@ -59,9 +59,9 @@ export function isGrasslandInYear(
 }
 
 /**
- * The PLEASE leaching of a field for a precipitation surplus (`preparePhosphateLeaching`): its soil,
- * groundwater and drains are the same for every year of the long-term balance. The soil P status is
- * the current one, and the groundwater levels and the drains are those of the selected year.
+ * The PLEASE leaching of a field for a precipitation surplus (`preparePhosphateLeaching`): its soil
+ * and groundwater are the same for every year of the long-term balance. The soil P status is the
+ * current one, and the groundwater levels are those of the selected year.
  */
 export type PhosphateLeachingContext = ReturnType<typeof preparePhosphateLeaching>
 

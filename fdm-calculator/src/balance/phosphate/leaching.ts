@@ -1,10 +1,8 @@
 import Decimal from "decimal.js"
-import type { DrainageBase } from "./drainage-base"
 import type {
   PhosphateFieldInput,
   PhosphateLeaching,
   PhosphateLeachingInput,
-  PhosphateLeachingProfileRow,
   PhosphateLeachingSource,
   PhosphateLeachingValues,
   PhosphateSaturation,
@@ -12,7 +10,7 @@ import type {
 } from "./types"
 import { NMI_ESTIMATE_SOURCE } from "../../shared/soil-source"
 import { getPhosphateSoilTypeParameters } from "./alpha-max"
-import { DZ, calculateDischargeShape, scaleDischarge } from "./hydrology"
+import { DZ, LAYER_1, LAYER_2, calculateDischargeShape, scaleDischarge } from "./hydrology"
 import { P_TO_P2O5 } from "./projection"
 import {
   MOLAR_MASS_P,
@@ -29,11 +27,6 @@ import {
   sorbedAt,
 } from "./sorption"
 
-/** Bottom of PLEASE layer 1, the tilled topsoil (cm below surface; Schoumans et al. 2013). */
-const LAYER_1 = 20
-/** Bottom of PLEASE layer 2 (cm below surface; Schoumans et al. 2013). */
-const LAYER_2 = 50
-
 /**
  * Mean labile sorbed P of 20–50 cm relative to 0–20 cm, when no 20–50 cm analysis is recorded: the
  * median ratio of the P-water of both layers (Schoumans et al. 2013, Alterra-rapport 1968.2).
@@ -42,7 +35,7 @@ const LAYER_2_RATIO = new Decimal(0.28)
 
 /**
  * Ortho-P at the bottom of the profile (mg P / L): the natural background in the groundwater 1 m
- * below the deepest drainage base. PLEASE takes it per site or region; 0.05 is the value of the
+ * below GLG. PLEASE takes it per site or region; 0.05 is the value of the
  * worked example in Schoumans et al. (2013, Table 1). On sand, 0.023 (Schuitenbeek) and
  * 0.006–0.046 (25–75 %, Rozemeijer et al. 2005) change the load by ±4 % (Schoumans et al. 2013,
  * Table 2). Assumption: used for every soil type until a value per soil type is agreed.
@@ -90,7 +83,6 @@ const sourceOf = (a_source: string | null | undefined): PhosphateLeachingSource 
  * @param args.soilAnalyses - The soil analyses of the field (for P-CaCl2 and the 20–50 cm layer).
  * @param args.groundwater - GHG and GLG of the field from the NMI estimate.
  * @param args.d_psp - Precipitation surplus (mm / year).
- * @param args.drainage - The drains of the field (see `getDrainageBase`).
  * @returns The inputs, or `null` with a warning when P-CaCl2, the PSD, the PSC or the groundwater
  *   levels are missing.
  * @alpha
@@ -100,7 +92,6 @@ export function buildPhosphateLeachingInput(args: {
   soilAnalyses: Soil[]
   groundwater: PhosphateFieldInput["groundwater"]
   d_psp: Decimal
-  drainage: DrainageBase
 }): PhosphateLeachingInputResult {
   const sorted = sortSoilAnalyses(args.soilAnalyses)
   // P-CaCl2 of the topsoil, as the threshold takes it; layer 2 comes from the deeper samples
@@ -143,12 +134,6 @@ export function buildPhosphateLeachingInput(args: {
       "De bodemanalyse op 20–50 cm geeft geen fosfaatverzadiging tussen 0 en 100%; voor de uitspoeling is de standaardverhouding gebruikt.",
     )
   }
-  const { b_drain_type, b_drain_depth } = args.drainage
-  if (b_drain_type && b_drain_type !== "none" && b_drain_depth === null) {
-    warnings.push(
-      "Drainage zonder diepte of peil; voor de uitspoeling is de sloot op GLG als drainagebasis aangenomen.",
-    )
-  }
   const saturationEstimated =
     args.saturation.analysis_sources.length > 0 &&
     args.saturation.analysis_sources.every((s) => s === NMI_ESTIMATE_SOURCE)
@@ -168,14 +153,12 @@ export function buildPhosphateLeachingInput(args: {
       b_soiltype_agr: args.saturation.b_soiltype_agr,
       b_gwl_ghg: gw.b_gwl_ghg,
       b_gwl_glg: gw.b_gwl_glg,
-      b_drain_depth: b_drain_depth?.toNumber() ?? null,
       d_psp: args.d_psp.toNumber(),
       sources: {
         a_p_cc: sourceOf(pcc.analysis.a_source),
         saturation: saturationEstimated ? "nmi-estimate" : "measured",
         layer_2: layer2 ? sourceOf(layer2.a_source) : "default",
         groundwater: "nmi-estimate",
-        drainage: b_drain_depth !== null ? "drainage" : "default",
       },
     },
     warnings,
@@ -217,8 +200,12 @@ function fitDecline(top: Decimal, mean: Decimal, d: Decimal, upper: Decimal): De
  *   (PLEASE Eq. 4), and declines exponentially so that its mean equals the 20–50 cm analysis, or
  *   0.28 × the topsoil. A layer richer than the topsoil rises instead, up to the sorbed P of its
  *   own analysis and no higher.
- * - Below 50 cm: declines exponentially to the background concentration at the bottom of the
- *   profile.
+ * - Below 50 cm: starts at the sorbed P at 50 cm, the end of the decline in layer 2, and declines
+ *   exponentially to the background concentration at the bottom of the profile (Schoumans et al.
+ *   2013, Eq. 7; Dupas & van der Salm 2010, Alterra-rapport 1968.2). Where the concentration at
+ *   50 cm is already below the background, it stays at that value down to the bottom. PLEASE assumes
+ *   a decline and does not describe this case; a rise with depth would let the deep water, which
+ *   carries most of the discharge, leach more P than the layer above it holds.
  *
  * The sorption maximum is β_max · (Fe-ox + Al-ox), with Fe-ox + Al-ox of the topsoil from its PSC
  * (PSC = α_max · (Fe-ox + Al-ox)), and below 20 cm that of the 20–50 cm analysis when recorded.
@@ -262,6 +249,7 @@ function buildSorbedProfile(input: PhosphateLeachingInput, z_bottom: number) {
     new Decimal(LAYER_2 - LAYER_1).dividedBy(100),
     upper,
   )
+  // Layer 3 starts at the sorbed P at 50 cm, the end of the decline in layer 2 (Eq. 7)
   const q_50 = Decimal.min(
     q_2_top.times(
       k_2
@@ -271,7 +259,9 @@ function buildSorbedProfile(input: PhosphateLeachingInput, z_bottom: number) {
     ),
     upper,
   )
-  const q_bottom = sorbedAt(qm_2, k_l, BACKGROUND_CONCENTRATION)
+  // PLEASE assumes a decline to the background; where 50 cm is already below it, the profile stays
+  // at its 50 cm value instead of rising (an assumption: PLEASE does not describe this case)
+  const q_bottom = Decimal.min(sorbedAt(qm_2, k_l, BACKGROUND_CONCENTRATION), q_50)
   const k_3 = q_50
     .dividedBy(q_bottom)
     .ln()
@@ -287,8 +277,8 @@ function buildSorbedProfile(input: PhosphateLeachingInput, z_bottom: number) {
       const x = new Decimal(z - (inLayer2 ? LAYER_1 : LAYER_2)).dividedBy(100)
       const start = inLayer2 ? q_2_top : q_50
       const k = inLayer2 ? k_2 : k_3
-      // Below 50 cm the profile runs from q_50 to the background, so it stays within both
-      const limit = inLayer2 ? upper : Decimal.max(q_50, q_bottom)
+      // Below 50 cm the profile runs from q_50 down to the background, never above q_50
+      const limit = inLayer2 ? upper : q_50
       return { q: Decimal.min(start.times(k.times(x).negated().exp()), limit), qm: qm_2 }
     },
   }
@@ -300,12 +290,14 @@ function buildSorbedProfile(input: PhosphateLeachingInput, z_bottom: number) {
  */
 type PreparedProfile = ReturnType<typeof prepareProfile>
 
-/** PLEASE steps 3–5 for every 5 cm slice, without the precipitation surplus. */
-function prepareProfile(input: PhosphateLeachingInput) {
+/**
+ * PLEASE steps 3–5 for every 5 cm slice, without the precipitation surplus. Exported for the tests
+ * of the profile; not part of the package API.
+ */
+export function prepareProfile(input: PhosphateLeachingInput) {
   const shape = calculateDischargeShape({
     b_gwl_ghg: new Decimal(input.b_gwl_ghg),
     b_gwl_glg: new Decimal(input.b_gwl_glg),
-    b_drain_depth: input.b_drain_depth === null ? null : new Decimal(input.b_drain_depth),
   })
   const sorbed = buildSorbedProfile(input, shape.z_bottom)
   const slices = shape.rate.map((_, i) => {
@@ -358,40 +350,21 @@ export function emptyPhosphateLeaching(warnings: string[] = []): PhosphateLeachi
 }
 
 /**
- * Depth profile of the PLEASE leaching per 5 cm slice, for a chart of the field.
- *
- * @param input - The inputs of the profile, as `calculatePhosphateLeaching` returns them.
- * @returns Per slice the concentrations, the water flux and the load.
- * @alpha
- */
-export function calculatePhosphateLeachingProfile(
-  input: PhosphateLeachingInput,
-): PhosphateLeachingProfileRow[] {
-  return computeProfile(input, prepareProfile(input)).rows.map((r) => ({
-    depth: r.depth,
-    concentration_ortho_p: r.ortho.toNumber(),
-    concentration_total_p: r.total.toNumber(),
-    water_flux: r.water.toNumber(),
-    load: r.load.toNumber(),
-  }))
-}
-
-/**
  * Phosphate leaching of a field in a year with PLEASE (Schoumans et al. 2013): the dissolved P that
- * the lateral water discharge carries to ditches, trenches and drains.
+ * the precipitation surplus carries through the groundwater to ditches and trenches.
  *
  * leaching (kg P / ha / year) = Σ over 5 cm slices of q (mm / year) · TP (mg P / L) ÷ 100
  *
- * - q: the lateral discharge of the slice (`calculateDischargeProfile`), from the precipitation
- *   surplus, GHG, GLG and the drainage.
+ * - q: the lateral discharge of the slice (`calculateDischargeShape`, `scaleDischarge`): the
+ *   precipitation surplus, spread over depth by GHG and GLG.
  * - TP: total dissolved P (`calculateTotalDissolvedP`) of the ortho-P in equilibrium with the
  *   labile sorbed P of the slice, by the Langmuir isotherm of the field. The topsoil ortho-P is
  *   0.26 × P-CaCl2 (Koopmans et al. 2006); K_L comes from the topsoil PSD (van Doorn et al. 2025,
  *   Eq. 6).
  *
  * The leaching follows from the P status of the soil, not from the balance: it also occurs at a
- * negative balance. Surface runoff, erosion, seepage and flow
- * deeper than 1 m below the deepest drainage base are not included.
+ * negative balance. Surface runoff, erosion, seepage, tile drains and
+ * flow deeper than 1 m below GLG are not included.
  *
  * @param built - The inputs, as `buildPhosphateLeachingInput` returns them.
  * @returns The leaching as P2O5 (negative) and as P, per layer, with its concentrations and inputs.
@@ -407,7 +380,7 @@ export function calculatePhosphateLeaching(
 
 /**
  * The PLEASE leaching of a field as a function of the precipitation surplus, for a field whose
- * soil, groundwater and drains stay the same while the surplus differs, such as the years of the
+ * soil and groundwater stay the same while the surplus differs, such as the years of the
  * long-term balance. The soil profile and the shape of the discharge are calculated once; each
  * call only scales the water flux to its surplus (see `calculatePhosphateLeaching`).
  *
@@ -450,7 +423,7 @@ function summarizeLeaching(
     warnings.push("Geen waterafvoer: het neerslagoverschot is nul.")
   } else if (onlyWettest) {
     warnings.push(
-      "Het grondwater staat het hele jaar onder de drainagebasis; alleen de natste periode is meegenomen.",
+      "Het grondwater staat het hele jaar onder de GLG; alleen de natste periode is meegenomen.",
     )
   }
   return {

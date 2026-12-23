@@ -72,13 +72,11 @@ export type { PhosphateInputOptions } from "./balance/phosphate/input"
 export {
   buildPhosphateLeachingInput,
   calculatePhosphateLeaching,
-  calculatePhosphateLeachingProfile,
 } from "./balance/phosphate/leaching"
 export type {
   PhosphateLeachingDecimal,
   PhosphateLeachingInputResult,
 } from "./balance/phosphate/leaching"
-export type { DrainageBase } from "./balance/phosphate/drainage-base"
 export { calculatePrecipitationSurplus } from "./balance/phosphate/precipitation-surplus"
 export type { PrecipitationSurplusYear } from "./balance/phosphate/precipitation-surplus"
 export { calculateLangmuirAffinity } from "./balance/phosphate/saturation"
@@ -98,7 +96,6 @@ export type {
   PhosphateFrame,
   PhosphateLeaching,
   PhosphateLeachingInput,
-  PhosphateLeachingProfileRow,
   PhosphateLeachingSource,
   PhosphateLongTermBalance,
   PhosphateProjection,
