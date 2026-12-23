@@ -106,96 +106,57 @@ export async function createInvitation(
 
       const expiresDate = expires ?? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
 
-      if (targetEmail) {
-        const existing = await tx
-          .select()
+      const ofTarget = targetEmail
+        ? eq(authZSchema.invitation.target_email, targetEmail)
+        : eq(authZSchema.invitation.target_principal_id, targetPrincipalId!)
+      const [existing] = await tx
+        .select()
+        .from(authZSchema.invitation)
+        .where(
+          and(
+            eq(authZSchema.invitation.resource, resource),
+            eq(authZSchema.invitation.resource_id, resource_id),
+            ofTarget,
+            eq(authZSchema.invitation.status, "pending"),
+          ),
+        )
+        .limit(1)
+
+      // Pending cap: prevent flooding a target's inbox across resources. Renewing an invitation
+      // that has not expired is always allowed, because it is already counted.
+      const now = new Date()
+      if (!existing || existing.expires <= now) {
+        const [pendingRow] = await tx
+          .select({ value: count() })
           .from(authZSchema.invitation)
           .where(
             and(
-              eq(authZSchema.invitation.resource, resource),
-              eq(authZSchema.invitation.resource_id, resource_id),
-              eq(authZSchema.invitation.target_email, targetEmail),
+              ofTarget,
               eq(authZSchema.invitation.status, "pending"),
+              gt(authZSchema.invitation.expires, now),
             ),
           )
-          .limit(1)
-
-        if (existing.length > 0) {
-          await tx
-            .update(authZSchema.invitation)
-            .set({ role, inviter_id, expires: expiresDate })
-            .where(eq(authZSchema.invitation.invitation_id, existing[0].invitation_id))
-        } else {
-          // Pending cap: prevent flooding a target's inbox across resources
-          const [pendingRow] = await tx
-            .select({ value: count() })
-            .from(authZSchema.invitation)
-            .where(
-              and(
-                eq(authZSchema.invitation.target_email, targetEmail),
-                eq(authZSchema.invitation.status, "pending"),
-                gt(authZSchema.invitation.expires, new Date()),
-              ),
-            )
-          if (pendingRow.value >= MAX_INVITATIONS_PENDING_PER_TARGET) {
-            throw new Error("Target has too many pending invitations. Please try again later.")
-          }
-
-          await tx.insert(authZSchema.invitation).values({
-            invitation_id: createId(),
-            resource,
-            resource_id,
-            target_email: targetEmail,
-            role,
-            inviter_id,
-            expires: expiresDate,
-          })
+        if (pendingRow.value >= MAX_INVITATIONS_PENDING_PER_TARGET) {
+          throw new Error("Target has too many pending invitations. Please try again later.")
         }
+      }
+
+      if (existing) {
+        await tx
+          .update(authZSchema.invitation)
+          .set({ role, inviter_id, expires: expiresDate })
+          .where(eq(authZSchema.invitation.invitation_id, existing.invitation_id))
       } else {
-        const existing = await tx
-          .select()
-          .from(authZSchema.invitation)
-          .where(
-            and(
-              eq(authZSchema.invitation.resource, resource),
-              eq(authZSchema.invitation.resource_id, resource_id),
-              eq(authZSchema.invitation.target_principal_id, targetPrincipalId!),
-              eq(authZSchema.invitation.status, "pending"),
-            ),
-          )
-          .limit(1)
-
-        if (existing.length > 0) {
-          await tx
-            .update(authZSchema.invitation)
-            .set({ role, inviter_id, expires: expiresDate })
-            .where(eq(authZSchema.invitation.invitation_id, existing[0].invitation_id))
-        } else {
-          // Pending cap: prevent flooding a target's inbox across resources
-          const [pendingRow] = await tx
-            .select({ value: count() })
-            .from(authZSchema.invitation)
-            .where(
-              and(
-                eq(authZSchema.invitation.target_principal_id, targetPrincipalId!),
-                eq(authZSchema.invitation.status, "pending"),
-                gt(authZSchema.invitation.expires, new Date()),
-              ),
-            )
-          if (pendingRow.value >= MAX_INVITATIONS_PENDING_PER_TARGET) {
-            throw new Error("Target has too many pending invitations. Please try again later.")
-          }
-
-          await tx.insert(authZSchema.invitation).values({
-            invitation_id: createId(),
-            resource,
-            resource_id,
-            target_principal_id: targetPrincipalId,
-            role,
-            inviter_id,
-            expires: expiresDate,
-          })
-        }
+        await tx.insert(authZSchema.invitation).values({
+          invitation_id: createId(),
+          resource,
+          resource_id,
+          target_email: targetEmail,
+          target_principal_id: targetPrincipalId,
+          role,
+          inviter_id,
+          expires: expiresDate,
+        })
       }
     })
   } catch (err) {
