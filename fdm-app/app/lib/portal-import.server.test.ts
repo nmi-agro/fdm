@@ -27,6 +27,8 @@ vi.mock("@nmi-agro/fdm-portal-import", () => ({
   ClaimConflictError: class ClaimConflictError extends Error {},
   claimLegacyFarmOfUser: vi.fn(),
   importLegacyFarmOfUser: vi.fn(),
+  lacksOnlyGrazingCount: (step: { warnings: string[] }) =>
+    step.warnings.includes("missing_grazing_count"),
   lookupLegacyFarmOfUser: vi.fn(),
   revalidateImportSteps: vi.fn(),
   runImportSteps: vi.fn(),
@@ -309,6 +311,17 @@ describe("countImportItems and summarizePortalImport", () => {
     })
   })
 
+  it("counts a grazing without a herd as left out", () => {
+    const steps = [
+      ...exportSteps,
+      step("addGrazing", { b_id_source: "f1", l_id_herd_source: null }, "invalid"),
+      step("addGrazing", { b_id_source: "f3", l_id_herd_source: null }, "invalid"),
+    ]
+    const imported = { ...importedOfFarm, grazings: 1 }
+
+    expect(summarizePortalImport("farm1", steps, imported).skipped.grazings).toBe(1)
+  })
+
   it("counts as left out the items of the farm that were not imported, not those of other farms", () => {
     const imported = {
       fields: 1,
@@ -368,7 +381,12 @@ describe("prepareImportSteps", () => {
       onProgress,
     })
 
-    expect(prepared).toEqual({ steps: ofFarm, conflicts: [], failedFields: 1 })
+    expect(prepared).toEqual({
+      steps: ofFarm,
+      conflicts: [],
+      failedFields: 1,
+      grazingsWithoutCount: { count: 0, years: [] },
+    })
     expect(service.applyBrpCultivations).toHaveBeenCalledWith(
       expect.objectContaining({
         steps: ofFarm,

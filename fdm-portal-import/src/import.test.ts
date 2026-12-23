@@ -17,12 +17,14 @@ import {
   getHerdsForFarm,
   getMeasures,
   getSoilAnalyses,
+  isMeasureAvailableInYear,
   listDerogations,
 } from "@nmi-agro/fdm-core"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 import type { ImportFarmStep } from "./schemas"
 import { runImportSteps } from "./import"
 import { createTestFdm, createTestUser, seedCatalogues, TEST_MEASURES } from "./test-utils"
+import { CATALOGUE_STEPS, revalidateImportSteps } from "./validation"
 
 let fdm: FdmType
 let principal_id: string
@@ -518,6 +520,52 @@ describe("runImportSteps", () => {
       m_end: new Date("2023-12-31"),
     })
     expect(measures.find((m) => m.m_id === TEST_MEASURES[2].m_id)?.m_end).toBeNull()
+  })
+
+  it("should import a field of several parts with its largest part", async () => {
+    const small = [
+      [
+        [5.2, 52],
+        [5.21, 52],
+        [5.21, 52.01],
+        [5.2, 52],
+      ],
+    ]
+    const steps = await revalidateImportSteps(fdm, principal_id, [
+      ...CATALOGUE_STEPS.map((name) => step(name, null)),
+      farm(),
+      step("addField", {
+        ...field().arguments,
+        b_geometry: { type: "MultiPolygon", coordinates: [small, geometry.coordinates] },
+      }),
+    ])
+
+    const result = await runImportSteps(fdm, principal_id, steps)
+
+    const [f] = await getFields(fdm, principal_id, result.b_id_farms[0])
+    expect(f.b_geometry).toEqual(geometry)
+  })
+
+  it("should import a withdrawn measure as history", async () => {
+    const steps = await revalidateImportSteps(fdm, principal_id, [
+      ...CATALOGUE_STEPS.map((name) => step(name, null)),
+      farm(),
+      field(),
+      step("addMeasure", {
+        m_id_source: "m1",
+        b_id_source: "field1",
+        m_id_catalogue: TEST_MEASURES[3].m_id,
+        m_start: "2023-01-01",
+        m_end: "2023-12-31",
+      }),
+    ])
+
+    const result = await runImportSteps(fdm, principal_id, steps)
+
+    const [f] = await getFields(fdm, principal_id, result.b_id_farms[0])
+    const measures = await getMeasures(fdm, principal_id, f.b_id)
+    expect(measures.map((m) => m.m_id)).toEqual([TEST_MEASURES[3].m_id])
+    expect(isMeasureAvailableInYear(measures[0], 2023)).toBe(false)
   })
 
   it("should abort on a measure without start date", async () => {

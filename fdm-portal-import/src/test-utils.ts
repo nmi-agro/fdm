@@ -28,6 +28,9 @@ export const TEST_MEASURES = [
     m_summary: null,
     m_source_url: null,
     m_conflicts: ["bln_TEST1"],
+    m_effect_size: [
+      { comment: "Base effects", conditions: [], impacts: [{ key: "S_NUT_N", value: 1 }] },
+    ],
   },
   {
     m_id: "bln_TEST3",
@@ -37,6 +40,17 @@ export const TEST_MEASURES = [
     m_summary: null,
     m_source_url: null,
     m_conflicts: null,
+  },
+  {
+    m_id: "bln_TEST4",
+    m_source: "bln",
+    m_name: "Withdrawn test measure",
+    m_description: null,
+    m_summary: null,
+    m_source_url: null,
+    m_conflicts: null,
+    m_available_start: "1970-01-01",
+    m_available_end: "1970-01-02",
   },
 ]
 

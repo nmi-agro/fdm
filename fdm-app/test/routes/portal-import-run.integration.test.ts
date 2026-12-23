@@ -684,6 +684,7 @@ describe("NMI Portal import route, main cultivations", () => {
     expect(checked).toEqual({
       result: "checked",
       failedFields: 0,
+      grazingsWithoutCount: { count: 0, years: [] },
       conflicts: [
         {
           key: expect.any(String),
@@ -719,12 +720,54 @@ describe("NMI Portal import route, main cultivations", () => {
     ])
   })
 
+  it("asks for the number of animals and about the grassland of a grazing without a number", async () => {
+    brpOf2023 = 259
+    const exported = grassExport()
+    const steps = exported.steps.map((s: ImportFarmStep): ImportFarmStep =>
+      s.functionName === "addGrazing"
+        ? {
+            ...s,
+            status: "invalid",
+            warnings: ["missing_grazing_count"],
+            arguments: { ...s.arguments, l_id_herd_source: null },
+          }
+        : s,
+    )
+    portal.importLegacyFarmOfUser.mockResolvedValue(exportOf(steps))
+
+    expect(await checkFarm()).toMatchObject({
+      result: "checked",
+      grazingsWithoutCount: { count: 1, years: [2023] },
+      conflicts: [{ year: 2023, mowings: 1, grazings: 1 }],
+    })
+
+    // Without a number, the grazing is left out and the import goes on
+    const last = (await runImport({ details, calendar, grassland: [] })).at(-1)
+    expect(last).toMatchObject({ type: "done", summary: { skipped: { grazings: 1 } } })
+  })
+
+  it("passes the number of animals on to the export and refuses an invalid one", async () => {
+    portal.importLegacyFarmOfUser.mockResolvedValue(grassExport())
+
+    const refused = await runImport({ details, calendar, grassland: [], grazingCount: 0 })
+    expect(refused.at(-1)).toMatchObject({ type: "error" })
+    expect(portal.importLegacyFarmOfUser).not.toHaveBeenCalled()
+
+    await runImport({ details, calendar, grassland: [], grazingCount: 80 })
+    expect(portal.importLegacyFarmOfUser).toHaveBeenCalledWith(
+      fdm,
+      user.user.id,
+      expect.objectContaining({ default_grazing_count: 80 }),
+    )
+  })
+
   it("has nothing to ask when the BRP has grassland, and says why a farm can't be checked", async () => {
     portal.importLegacyFarmOfUser.mockResolvedValue(grassExport())
     expect(await checkFarm()).toEqual({
       result: "checked",
       conflicts: [],
       failedFields: 0,
+      grazingsWithoutCount: { count: 0, years: [] },
     })
     expect(await checkFarm("1800")).toEqual({ result: "error", error: "Ongeldig jaar" })
 

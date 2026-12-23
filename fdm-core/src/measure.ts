@@ -210,6 +210,7 @@ async function assertNoMeasureOverlap(
  * @param m_id The catalogue ID of the measure (e.g. "bln_BM1").
  * @param m_start The start date of the measure.
  * @param m_end The optional last day the measure is applied (inclusive, Europe/Amsterdam). A date on 1 January is treated as 31 December of the previous year. Omit or pass undefined for doorlopend (ongoing).
+ * @param allowUnavailable Whether to accept a measure that is not available in the catalogue on `m_start`. Only for importing measures that were recorded elsewhere, so the history of the field is complete. Defaults to `false`.
  * @returns A Promise resolving to the new `b_id_measure`.
  */
 export async function addMeasure(
@@ -219,6 +220,7 @@ export async function addMeasure(
   m_id: schema.measuresCatalogueTypeSelect["m_id"],
   m_start: Date,
   m_end?: Date,
+  allowUnavailable = false,
 ): Promise<string> {
   if (m_end !== undefined && adjustEndDateAtYearStart(m_end).getTime() < m_start.getTime()) {
     throw new Error("m_end cannot be earlier than m_start")
@@ -244,7 +246,7 @@ export async function addMeasure(
     if (catalogueSource.length === 0) {
       throw new Error(`Measure catalogue item not found: ${m_id}`)
     }
-    assertMeasureAvailableOn(m_id, catalogueSource[0], m_start)
+    if (!allowUnavailable) assertMeasureAvailableOn(m_id, catalogueSource[0], m_start)
     if (fieldFarm.length > 0) {
       const enabled = await fdm
         .select()

@@ -16,7 +16,7 @@ import {
   Mountain,
   Plus,
 } from "lucide-react"
-import { useMemo } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import {
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -346,6 +346,19 @@ export default function AppIndex() {
   const dismissPortalImport = usePortalImportDismissedStore((state) => state.dismiss)
   const advisedDismissed = usePortalImportDismissedStore((state) => state.advisedFarmersDismissed)
   const dismissAdvised = usePortalImportDismissedStore((state) => state.dismissAdvisedFarmers)
+
+  // An accepted invitation can give access to the new farm of an advised farmer
+  const farmCount = loaderData.farms.length
+  const lastFarmCount = useRef(farmCount)
+  const { refresh: refreshAdvised } = advised
+  const hasFarmWithoutAccess = advised.farmers.some(
+    ({ farmer }) => farmer.blocked === "imported" && !farmer.farm,
+  )
+  useEffect(() => {
+    if (farmCount === lastFarmCount.current) return
+    lastFarmCount.current = farmCount
+    if (hasFarmWithoutAccess) refreshAdvised()
+  }, [farmCount, hasFarmWithoutAccess, refreshAdvised])
 
   const [userFarms, organizationFarms] = useMemo(() => {
     const userFarms = loaderData.farms

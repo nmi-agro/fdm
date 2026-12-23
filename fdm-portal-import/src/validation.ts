@@ -7,6 +7,7 @@ import {
   getMeasuresFromCatalogue,
   P_APP_AMOUNT_MAX,
 } from "@nmi-agro/fdm-core"
+import { area } from "@turf/area"
 import z from "zod"
 import type { ImportFarmStep } from "./schemas"
 import { handleError, makeError } from "./error"
@@ -94,6 +95,8 @@ export type ImportCatalogues = {
   measures: {
     m_id: string
     m_conflicts: string[] | null
+    /** Effects per score, to choose between conflicting measures; missing or `null` for none. */
+    m_effect_size?: { conditions: unknown[]; impacts: { value: number }[] }[] | null
     /** First day the measure is available (`YYYY-MM-DD`); missing or `null` for no limit. */
     m_available_start?: string | null
     /** Last day the measure is available (`YYYY-MM-DD`, inclusive); missing or `null` for no limit. */
@@ -342,6 +345,24 @@ export function validateImportedFarms(steps: ImportFarmStep[]): ImportFarmStep[]
     }
 
     return step
+  })
+}
+
+/**
+ * Keeps the largest part of each field that consists of several separate parts (a MultiPolygon),
+ * because fdm-core stores one polygon per field. The step is marked `corrected`, with
+ * `field_parts_dropped` when parts were left out. Other fields are kept.
+ */
+export function validateImportedFields(steps: ImportFarmStep[]): ImportFarmStep[] {
+  return mapSteps(steps, "addField", (step) => {
+    const { b_geometry } = step.arguments
+    if (b_geometry?.type !== "MultiPolygon" || b_geometry.coordinates.length === 0) return step
+
+    const [largest, ...others] = b_geometry.coordinates
+      .map((coordinates) => ({ type: "Polygon" as const, coordinates }))
+      .sort((x, y) => area(y) - area(x))
+    const next = { ...step, arguments: { ...step.arguments, b_geometry: largest } }
+    return others.length > 0 ? withIssue(next, "corrected", "field_parts_dropped") : next
   })
 }
 
@@ -599,12 +620,6 @@ function measureEnd(m_end: string): string {
   return `${String(yearOf(m_end) - 1).padStart(4, "0")}-12-31`
 }
 
-/**
- * Measures whose availability in the catalogue ends before this day were withdrawn: the import
- * treats them as unknown.
- */
-const MEASURE_WITHDRAWN_BEFORE = "1980-01-01"
-
 /** Outcome of {@link clipToAvailability}. */
 type MeasureAvailabilityCheck =
   | { kind: "available" }
@@ -651,26 +666,27 @@ function clipToAvailability(
 
 /**
  * Validates that each measure exists in the catalogue, that it has a start date that is not after
- * its end date, that it is available in its period, and that it doesn't conflict with measures on
- * the same field.
+ * its end date, and that it doesn't conflict with measures on the same field.
  *
  * Entries that have an unknown measure become invalid and "unknown_measure" is added to their
- * warnings. So do entries of a measure whose availability in the catalogue ends before 1 January
- * 1980, whatever their period. Entries without a start date become invalid and
- * "missing_start_date" is added. Entries that end before they start become invalid and
- * "invalid_end_date" is added.
+ * warnings. Entries without a start date become invalid and "missing_start_date" is added. Entries
+ * that end before they start become invalid and "invalid_end_date" is added.
  *
- * Entries whose period doesn't overlap the availability period of the measure in the catalogue
- * become invalid and "measure_not_valid_in_time_period" is added. Entries whose period overlaps it
- * only in part become corrected: their start and end dates are clipped to the availability period
- * and "measure_time_period_clipped" is added. An entry without end date is clipped to the last day
- * of availability when the measure has one.
+ * Entries whose period doesn't overlap the availability period of the measure in the catalogue,
+ * such as those of a withdrawn measure, are left as they are: they are imported as history and
+ * don't count in the scores. Entries whose period overlaps it only in part become corrected: their
+ * start and end dates are clipped to the availability period and "measure_time_period_clipped" is
+ * added. An entry without end date is clipped to the last day of availability when the measure has
+ * one.
  *
- * Entries that conflict with each other (one lists the other in `m_conflicts`, or both are the same
- * measure) while both are applied on a common day are both marked invalid and the warning
- * "conflicting_measure" is added to their warnings. An entry without end date is applied until the
- * end of time. As in fdm-core, an end date on 1 January counts as 31 December of the year before.
- * Measures that are already invalid, or that have no field, don't take part, so run
+ * Of entries that conflict with each other (one lists the other in `m_conflicts`, or both are the
+ * same measure) while both are applied on a common day, the one with the most effect is kept: the
+ * largest sum of its base effects on the scores in the catalogue (see {@link getBaseEffect}). With
+ * the same effect, the first one is kept, so of a measure that was recorded twice one remains. The
+ * others are marked invalid and "conflicting_measure" is added to their warnings. An entry that is not available in its period
+ * conflicts only with the same measure, because it doesn't count. An entry without end date is
+ * applied until the end of time. As in fdm-core, an end date on 1 January counts as 31 December of
+ * the year before. Measures that are already invalid, or that have no field, don't take part, so run
  * {@link validateImportStepLinkage} first to leave out the measures of a missing or invalid field.
  *
  * @param steps - Steps to validate.
@@ -687,11 +703,8 @@ export function validateImportedMeasures(
   const checked = mapSteps(steps, "addMeasure", (step) => {
     const { m_id_catalogue, m_start, m_end } = step.arguments
     const entry = m_id_catalogue === null ? undefined : byId.get(m_id_catalogue)
-    const known =
-      entry !== undefined &&
-      (entry.m_available_end == null || entry.m_available_end >= MEASURE_WITHDRAWN_BEFORE)
     let next = step
-    if (!known) {
+    if (entry === undefined) {
       next = withIssue(next, "invalid", "unknown_measure")
     }
     if (m_start === null) {
@@ -700,12 +713,11 @@ export function validateImportedMeasures(
       next = withIssue(next, "invalid", "invalid_end_date")
     }
     // The period can only be compared with the availability when both are sound.
-    if (!known || m_start === null || next.warnings.includes("invalid_end_date")) return next
+    if (entry === undefined || m_start === null || next.warnings.includes("invalid_end_date")) {
+      return next
+    }
 
     const availability = clipToAvailability(m_start, m_end, entry)
-    if (availability.kind === "not_available") {
-      return withIssue(next, "invalid", "measure_not_valid_in_time_period")
-    }
     if (availability.kind === "clipped") {
       return withIssue(
         {
@@ -724,7 +736,13 @@ export function validateImportedMeasures(
   })
 
   /** A measure that can still conflict; `end` is already adjusted with {@link measureEnd}. */
-  type Candidate = { id: string; start: string; end: string | null }
+  type Candidate = {
+    id: string
+    start: string
+    end: string | null
+    available: boolean
+    effect: number
+  }
 
   // The measures per field that can still conflict, by position in the steps.
   const perField = new Map<string, Map<number, Candidate>>()
@@ -732,11 +750,15 @@ export function validateImportedMeasures(
     if (step.functionName !== "addMeasure" || step.status === "invalid") continue
     const { b_id_source, m_id_catalogue, m_start, m_end } = step.arguments
     if (b_id_source === null || m_id_catalogue === null || m_start === null) continue
+    const entry = byId.get(m_id_catalogue)
+    if (entry === undefined) continue
     const candidates = perField.get(b_id_source) ?? new Map<number, Candidate>()
     candidates.set(index, {
       id: m_id_catalogue,
       start: m_start,
       end: m_end === null ? null : measureEnd(m_end),
+      available: clipToAvailability(m_start, m_end, entry).kind !== "not_available",
+      effect: getBaseEffect(entry),
     })
     perField.set(b_id_source, candidates)
   }
@@ -744,30 +766,46 @@ export function validateImportedMeasures(
   /**
    * Whether two candidates conflict and are applied on a common day. The same measure conflicts
    * with itself, because fdm-core refuses the same measure twice on a field in overlapping periods.
+   * Different measures conflict only when both are available, because only then both count.
    */
   function conflict(x: Candidate, y: Candidate): boolean {
     const listed =
       x.id === y.id ||
-      (byId.get(x.id)?.m_conflicts ?? []).includes(y.id) ||
-      (byId.get(y.id)?.m_conflicts ?? []).includes(x.id)
+      (x.available &&
+        y.available &&
+        ((byId.get(x.id)?.m_conflicts ?? []).includes(y.id) ||
+          (byId.get(y.id)?.m_conflicts ?? []).includes(x.id)))
     if (!listed) return false
     // Dates are YYYY-MM-DD, so they compare as strings. Both ends are inclusive.
     return (x.end === null || y.start <= x.end) && (y.end === null || x.start <= y.end)
   }
 
-  return checked.map((step, index) => {
-    if (step.functionName !== "addMeasure" || step.status === "invalid") return step
-    const { b_id_source } = step.arguments
-    const own = b_id_source === null ? undefined : perField.get(b_id_source)?.get(index)
-    if (!own || b_id_source === null) return step
-
-    for (const [otherIndex, other] of perField.get(b_id_source) ?? []) {
-      if (otherIndex !== index && conflict(own, other)) {
-        return withIssue(step, "invalid", "conflicting_measure")
-      }
+  // Per field, the measures with the most effect go first (the sort keeps the order of the steps for
+  // the same effect); a measure that conflicts with one that is kept already is dropped.
+  const dropped = new Set<number>()
+  for (const candidates of perField.values()) {
+    const kept: Candidate[] = []
+    for (const [index, candidate] of [...candidates].sort(([, x], [, y]) => y.effect - x.effect)) {
+      if (kept.some((other) => conflict(candidate, other))) dropped.add(index)
+      else kept.push(candidate)
     }
-    return step
-  })
+  }
+
+  return checked.map((step, index) =>
+    dropped.has(index) ? withIssue(step, "invalid", "conflicting_measure") : step,
+  )
+}
+
+/**
+ * Sums the base effects of a measure on all scores in the catalogue. The effects that only apply
+ * under conditions, such as a soil type or phosphate status, are left out, because these are not
+ * known yet during the import.
+ */
+function getBaseEffect(entry: ImportCatalogues["measures"][number]): number {
+  return (entry.m_effect_size ?? [])
+    .filter((block) => block.conditions.length === 0)
+    .flatMap((block) => block.impacts)
+    .reduce((sum, impact) => sum + impact.value, 0)
 }
 
 /**
@@ -853,6 +891,7 @@ export async function revalidateImportSteps(
 
     // Independent of the other checks.
     let result = validateImportedFarms(steps)
+    result = validateImportedFields(result)
     // Before the cultivations, so the cultivation check sees the end date that the harvests give.
     result = validateImportedHarvests(result, cultivations)
     result = validateImportedCultivations(result, cultivations)

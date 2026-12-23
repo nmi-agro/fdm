@@ -74,6 +74,8 @@ The cultivations of the legacy portal are not meant to be imported. Before `reva
 
 It also returns `conflicts`: the fields and years with mowings or grazings but no grassland. Ask the user about them and call the function again with `isGrassland`, which says whether the field was grassland in that year after all. Otherwise these mowings and grazings become `invalid`.
 
+The legacy portal often has no number of animals for a grazing. `lacksOnlyGrazingCount(step)` finds the grazings that are `invalid` only for that reason. Ask the user for the approximate number and request the export again with `importLegacyFarmOfUser(fdm, principal_id, { default_grazing_count })`, so they are imported with that number.
+
 #### 6. Running the Import
 
 After the user has reviewed the steps, `runImportSteps(fdm, principal_id, steps)` runs the `valid` and `corrected` steps in one database transaction: either the whole import is committed or nothing is. It returns the ids of the new farms (`b_id_farms`, in the order of their `addFarm` steps) and the outcome of each step. It checks the catalogue steps again, with the same error, before running anything. The catalogues are enabled on every farm of the import, and each farm gets every fertilizer of its enabled fertilizer catalogues, as a farm created in fdm-app does. A fertilizer application whose fertilizer the farm doesn't have is skipped.

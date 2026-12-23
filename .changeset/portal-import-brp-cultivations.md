@@ -9,3 +9,5 @@ Added `applyBrpCultivations`, which replaces the cultivations of the legacy port
 - Mowings and grazings on days without grassland are returned as `conflicts` per field and year. With `isGrassland` the caller can say that the field was grassland after all; otherwise they become invalid (a grazing with `no_grassland`).
 
 `m_cropresidue` of an `addCultivation` step can be `null`.
+
+Added `lacksOnlyGrazingCount`, which finds the grazings that can't be imported only because the legacy portal has no number of animals for them, and the option `default_grazing_count` of `importLegacyFarmOfUser` to export them with the number that the user gives. These grazings count for the `conflicts` too.

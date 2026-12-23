@@ -745,6 +745,22 @@ describe("Measure Data Model", () => {
       ).rejects.toMatchObject({ cause: { name: "MeasureNotAvailableError" } })
     })
 
+    it("should accept a measure that is not available when that is allowed", async () => {
+      const b_id_measure = await addMeasure(
+        fdm,
+        principal_id,
+        b_id,
+        inactive.m_id,
+        new Date("2023-01-01"),
+        new Date("2023-12-31"),
+        true,
+      )
+
+      const measure = await getMeasure(fdm, principal_id, b_id_measure)
+      expect(measure.m_id).toBe(inactive.m_id)
+      expect(isMeasureAvailableInYear(measure, 2023)).toBe(false)
+    })
+
     it("should accept a start date on the first or last day of the availability", async () => {
       await expect(
         addMeasure(fdm, principal_id, b_id, ending.m_id, new Date("2023-06-30")),

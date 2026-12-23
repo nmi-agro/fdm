@@ -147,6 +147,17 @@ describe("importLegacyFarmOfUser", () => {
     })
   })
 
+  it("should send the number of animals that the user gave", async () => {
+    vi.mocked(legacyExportServiceClient.request).mockResolvedValueOnce(
+      Response.json(mockExportData),
+    )
+
+    await importLegacyFarmOfUser(fdm, user.principal_id, { default_grazing_count: 80 })
+
+    const body = vi.mocked(legacyExportServiceClient.request).mock.calls[0][1]?.body as string
+    expect(JSON.parse(body)).toMatchObject({ default_grazing_count: 80 })
+  })
+
   it("should throw principal_not_found and not call the endpoint for an unknown principal", async () => {
     await expect(importLegacyFarmOfUser(fdm, "unknown-principal")).rejects.toMatchObject({
       code: "principal_not_found",

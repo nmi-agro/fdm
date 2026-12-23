@@ -316,6 +316,8 @@ async function runImportStepsInTransaction(
           required(a.m_id_catalogue, "m_id_catalogue"),
           new Date(required(a.m_start, "m_start")),
           a.m_end === null ? undefined : new Date(a.m_end),
+          // A measure that is no longer available is kept as history; it doesn't count in the scores.
+          true,
         )
       }
       case "addSoilAnalysis": {

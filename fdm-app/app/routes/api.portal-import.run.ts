@@ -2,6 +2,7 @@ import type { ActionFunctionArgs } from "react-router"
 import { z } from "zod"
 import { PortalImportFarmDetailsSchema } from "~/components/blocks/portal-import/farm-details"
 import {
+  MAX_GRAZING_COUNT,
   PORTAL_IMPORT_KINDS,
   type PortalImportEvent,
 } from "~/components/blocks/portal-import/run-import"
@@ -35,6 +36,7 @@ const RequestSchema = z.object({
   details: PortalImportFarmDetailsSchema,
   calendar: z.coerce.number().refine(isSupportedYear),
   grassland: z.array(z.string()).default([]),
+  grazingCount: z.int().min(1).max(MAX_GRAZING_COUNT).optional(),
 })
 
 /**
@@ -62,7 +64,8 @@ type FailedStage = "invalid_request" | "refused" | "export" | "no_farm" | "impor
  * that year, not those of NMI Portal; a failed lookup is reported and leaves the field without
  * crops, but does not fail the import. The `grassland` keys come from `/api/portal-import/check`:
  * the fields and years that were grassland after all. In the others, the mowings and grazings
- * without grassland are left out.
+ * without grassland are left out. The grazings without a number of animals get the `grazingCount` of
+ * the user, or are left out.
  *
  * When the user leaves the page, the stream closes but the import still runs to its end. While it
  * runs, a second request of the same user is refused, so a reload doesn't import the farm twice.
@@ -117,7 +120,7 @@ export async function action({ request }: ActionFunctionArgs) {
           )
           return
         }
-        const { details, calendar, grassland } = body.data
+        const { details, calendar, grassland, grazingCount } = body.data
 
         // Also checked here, not only on the review page: a farm is imported only once.
         const lookup = await lookupLegacyFarmOfUser(fdm, principal_id)
@@ -141,7 +144,7 @@ export async function action({ request }: ActionFunctionArgs) {
           has_postalcode: details.b_postalcode_farm !== null,
         })
 
-        const importResult = await importLegacyFarmOfUser(fdm, principal_id)
+        const importResult = await importLegacyFarmOfUser(fdm, principal_id, grazingCount)
         if (importResult.result === "error") {
           fail("export", importResult.code, importResult.error || GENERIC_ERROR)
           return
