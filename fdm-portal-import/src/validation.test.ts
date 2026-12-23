@@ -19,6 +19,7 @@ import {
   REQUIRED_ESTIMATE_SOIL_PARAMETERS,
   revalidateImportSteps,
   validateImportedCultivations,
+  validateImportedFarms,
   validateImportedFertilizerApplications,
   validateImportedHarvests,
   validateImportedHerds,
@@ -45,7 +46,8 @@ function step<N extends Name>(
   } as unknown as StepOf<N>
 }
 
-const farm = () => step("addFarm", { b_id_farm_source: "farm1" })
+const farm = (args?: Partial<StepOf<"addFarm">["arguments"]>) =>
+  step("addFarm", { b_id_farm_source: "farm1", ...args })
 const field = (id = "field1", extra: Partial<Pick<ImportFarmStep, "status">> = {}) =>
   step("addField", { b_id_farm_source: "farm1", b_id_source: id }, extra)
 const cultivation = (args: Partial<StepOf<"addCultivation">["arguments"]> = {}) =>
@@ -141,6 +143,17 @@ describe("validateImportStepLinkage", () => {
     validateImportStepLinkage(steps)
 
     expect(steps).toEqual(copy)
+  })
+
+  it("should invalidate a derogation whose farm comes later and keep its farm id", () => {
+    const derogation = step("addDerogation", { b_id_farm_source: "farm1", b_derogation_year: 2025 })
+
+    const [result] = validateImportStepLinkage([derogation, farm()])
+
+    expect(result.status).toBe("invalid")
+    expect(result.warnings).toEqual(["unknown_farm"])
+    expect(result.arguments).toEqual(derogation.arguments)
+    expect(validateImportStepLinkage([farm(), derogation])[1]).toEqual(derogation)
   })
 
   it("should invalidate a field without a farm and keep its farm id", () => {
@@ -303,12 +316,49 @@ describe("validateImportStepLinkage", () => {
   })
 
   it("should not touch the steps without parents", () => {
-    const steps = [
-      step("enableCultivationCatalogue", null as never),
-      step("addDerogation", { b_id_farm_source: "farm1", b_derogation_year: 2024 }),
-    ]
+    const steps = [step("enableCultivationCatalogue", null as never)]
 
     expect(validateImportStepLinkage(steps)).toEqual(steps)
+  })
+})
+
+describe("validateImportedFarms", () => {
+  it("should keep custom farm names", () => {
+    const step = farm({ b_name_farm: "Melkveebedrijf" })
+
+    expect(validateImportedFarms([step])).toEqual([step])
+  })
+
+  it("should override the default farm name found on the portal, to be friendlier", () => {
+    const step: ImportFarmStep = farm({ b_name_farm: "Farm 1" })
+
+    expect(validateImportedFarms([step])).toEqual([
+      {
+        functionName: "addFarm",
+        status: "corrected",
+        warnings: ["default_name_overridden"],
+        arguments: { ...step.arguments, b_name_farm: "Mijn Bedrijf" },
+      },
+    ])
+  })
+
+  it("should also trim and match default name, ignoring case", () => {
+    const step: ImportFarmStep = farm({ b_name_farm: "  fARM 1 " })
+
+    expect(validateImportedFarms([step])).toEqual([
+      {
+        functionName: "addFarm",
+        status: "corrected",
+        warnings: ["default_name_overridden"],
+        arguments: { ...step.arguments, b_name_farm: "Mijn Bedrijf" },
+      },
+    ])
+  })
+
+  it("should not change null farm name", () => {
+    const step: ImportFarmStep = farm({ b_name_farm: null })
+
+    expect(validateImportedFarms([step])).toEqual([step])
   })
 })
 
@@ -1309,6 +1359,12 @@ describe("validators: shared guarantees", () => {
     ImportFarmStep,
     string | null,
   ][] = [
+    [
+      "validateImportedFarms",
+      (steps) => validateImportedFarms(steps),
+      farm({ b_name_farm: "farm 1" }),
+      "default_name_overridden",
+    ],
     [
       "validateImportedCultivations",
       (steps) =>

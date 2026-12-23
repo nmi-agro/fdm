@@ -24,6 +24,8 @@ import { getMainCultivation } from "~/lib/hoofdteelt.server"
 import { action, loader } from "~/routes/farm.$b_id_farm._index"
 import {
   loaderArgs,
+  nmiEstimatesBody,
+  randomSquare,
   runRoute,
   type SeededUser,
   seedUserWithFarm,
@@ -45,55 +47,6 @@ let estimatesRequests = 0
 /** Holds the answers of the NMI API back until it resolves. */
 let gate: Promise<void> = Promise.resolve()
 
-const estimatesBody = (year: number, b_lu_brp: number | undefined) => ({
-  data: {
-    ...Object.fromEntries(
-      [
-        "a_al_ox",
-        "a_ca_co",
-        "a_ca_co_po",
-        "a_caco3_if",
-        "a_cec_co",
-        "a_clay_mi",
-        "a_cn_fr",
-        "a_com_fr",
-        "a_cu_cc",
-        "a_fe_ox",
-        "a_k_cc",
-        "a_k_co",
-        "a_k_co_po",
-        "a_mg_cc",
-        "a_mg_co",
-        "a_mg_co_po",
-        "a_n_pmn",
-        "a_n_rt",
-        "a_p_al",
-        "a_p_cc",
-        "a_p_ox",
-        "a_p_rt",
-        "a_p_sg",
-        "a_p_wa",
-        "a_ph_cc",
-        "a_s_rt",
-        "a_sand_mi",
-        "a_silt_mi",
-        "a_som_loi",
-        "a_zn_cc",
-        "b_gwl_ghg",
-        "b_gwl_glg",
-        "b_c_st03",
-        "b_som_potential",
-        "b_c_st03_potential",
-        "b_c_delta",
-      ].map((key) => [key, 1]),
-    ),
-    b_soiltype_agr: "dekzand",
-    b_gwl_class: "IIb",
-    cultivations: b_lu_brp === undefined ? [] : [{ year, b_lu_brp }],
-    cultivations_advanced: [],
-  },
-})
-
 const fetchStub: typeof fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input))
   if (url.origin !== NMI_ORIGIN) return realFetch(input, init)
@@ -106,7 +59,9 @@ const fetchStub: typeof fetch = async (input, init) => {
     `${url.searchParams.get("a_lat")},${url.searchParams.get("a_lon")}`,
   )
   if (crop === undefined) return new Response("Unknown location", { status: 400 })
-  return Response.json(estimatesBody(owner.ids.year, crop === "none" ? undefined : crop))
+  return Response.json(
+    nmiEstimatesBody(crop === "none" ? [] : [{ year: owner.ids.year, b_lu_brp: crop }]),
+  )
 }
 
 let owner: SeededUser
@@ -114,25 +69,6 @@ let owner: SeededUser
 let grassField: string
 /** A field without a main cultivation for which the NMI API knows no crop in the year. */
 let noCropField: string
-
-/** A small square at a location that no earlier run used. */
-const square = () => {
-  const lon = 5 + Math.random()
-  const lat = 52 + Math.random()
-  const d = 0.001
-  return {
-    type: "Polygon" as const,
-    coordinates: [
-      [
-        [lon, lat],
-        [lon + d, lat],
-        [lon + d, lat + d],
-        [lon, lat + d],
-        [lon, lat],
-      ],
-    ],
-  }
-}
 
 beforeAll(async () => {
   vi.stubGlobal("fetch", fetchStub)
@@ -144,7 +80,7 @@ beforeAll(async () => {
     owner.ids.farm,
     "Grasland zonder gewas",
     null,
-    square(),
+    randomSquare(),
     start,
     "nl_01",
   )
@@ -154,7 +90,7 @@ beforeAll(async () => {
     owner.ids.farm,
     "Perceel zonder BRP-gewas",
     null,
-    square(),
+    randomSquare(),
     start,
     "nl_01",
   )
@@ -255,7 +191,7 @@ describe("farm dashboard", () => {
       farmer.ids.farm,
       "Bufferstrook langs de sloot",
       null,
-      square(),
+      randomSquare(),
       start,
       "nl_01",
       undefined,
@@ -344,7 +280,7 @@ describe("farm dashboard", () => {
       } as unknown as Parameters<typeof action>[0]),
     )
     expect(status).toBe(200)
-    expect(data).toEqual({ acceptedCount: 1, failedCount: 0 })
+    expect(data).toEqual({ acceptedCount: 1, failedCount: 0, acceptedBIds: [grassField] })
 
     const cultivations = await getCultivationsForFarm(fdm, owner.user.id, owner.ids.farm)
     expect(

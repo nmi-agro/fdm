@@ -1,8 +1,8 @@
 import {
   type FdmType,
-  fdmSchema,
   getAnimalCategoriesFromCatalogues,
   getCultivationsFromCatalogues,
+  getFertilizersFromPublicCatalogues,
   getDefaultsForHarvestParameters,
   getMeasuresFromCatalogue,
   P_APP_AMOUNT_MAX,
@@ -10,6 +10,7 @@ import {
 import z from "zod"
 import type { ImportFarmStep } from "./schemas"
 import { handleError, makeError } from "./error"
+import { overrideFarmName } from "./util"
 
 /** Thrown when the backend returns something unexpected. */
 const InvalidBackendResponseError = makeError(
@@ -30,7 +31,12 @@ export async function parseResponseBody<T>(schema: z.ZodType<T>, response: Respo
   try {
     parsedBody = await response.json()
   } catch (err) {
-    throw new InvalidBackendResponseError(undefined, { cause: err })
+    if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+      // This can happen if the body had started arriving and then the request was aborted.
+      throw err
+    }
+    // No cause: the parser error can quote part of the response body.
+    throw new InvalidBackendResponseError()
   }
 
   const body = schema.safeParse(parsedBody)
@@ -116,7 +122,7 @@ const ESTIMATE_SOIL_SOURCE = "nl-other-nmi"
  * Returns a copy of the step with the status and warning applied. `invalid` outranks `corrected`,
  * which outranks `valid`; a warning is never added twice.
  */
-function withIssue<T extends ImportFarmStep>(
+export function withIssue<T extends ImportFarmStep>(
   step: T,
   status: Exclude<StepStatus, "valid">,
   warning: string,
@@ -214,6 +220,12 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
       case "addFarm":
         farms.set(step.arguments.b_id_farm_source, step.status)
         break
+      case "addDerogation": {
+        // Like a field, a derogation has no nullable farm id, so it only becomes invalid.
+        const warning = check(step, farms, step.arguments.b_id_farm_source, "farm")
+        if (warning) next = withIssue(step, "invalid", warning)
+        break
+      }
       case "addField": {
         const warning = check(step, farms, step.arguments.b_id_farm_source, "farm")
         if (warning) next = withIssue(step, "invalid", warning)
@@ -309,8 +321,28 @@ export function validateImportStepLinkage(steps: ImportFarmStep[]): ImportFarmSt
 }
 
 /** Calendar year of a `YYYY-MM-DD` date. */
-function yearOf(date: string): number {
+export function yearOf(date: string): number {
   return Number.parseInt(date.slice(0, 4), 10)
+}
+
+/**
+ * Replaces the default farm name of the legacy portal ("Farm 1", ignoring case and surrounding
+ * whitespace) with the default farm name of FDM. The step is marked `corrected` with
+ * `default_name_overridden`. Other names are kept.
+ */
+export function validateImportedFarms(steps: ImportFarmStep[]): ImportFarmStep[] {
+  return mapSteps(steps, "addFarm" as const, (step) => {
+    const overriddenName = overrideFarmName(step.arguments.b_name_farm)
+    if (overriddenName !== step.arguments.b_name_farm) {
+      return withIssue(
+        { ...step, arguments: { ...step.arguments, b_name_farm: overriddenName } },
+        "corrected",
+        "default_name_overridden",
+      )
+    }
+
+    return step
+  })
 }
 
 /**
@@ -784,30 +816,6 @@ export function validateImportedSoilAnalyses(steps: ImportFarmStep[]): ImportFar
   })
 }
 
-/** Fertilizer catalogue that the import enables on the new farm. */
-const IMPORT_FERTILIZER_CATALOGUE = "baat"
-
-/**
- * Reads the fertilizers of the catalogue that the import enables on the new farm, with only the
- * fields that {@link validateImportedFertilizerApplications} needs. The getters of fdm-core only
- * return catalogues that are enabled on an existing farm of the principal, and the farm of the
- * import doesn't exist yet.
- */
-async function getImportFertilizerCatalogue(
-  fdm: FdmType,
-): Promise<ImportCatalogues["fertilizers"]> {
-  const { fertilizersCatalogue } = fdmSchema
-  const rows = await fdm
-    .select({
-      p_id_catalogue: fertilizersCatalogue.p_id_catalogue,
-      p_source: fertilizersCatalogue.p_source,
-    })
-    .from(fertilizersCatalogue)
-  return rows
-    .filter((row) => row.p_source === IMPORT_FERTILIZER_CATALOGUE)
-    .map(({ p_id_catalogue }) => ({ p_id_catalogue }))
-}
-
 /**
  * Validates the steps of an export against the FDM catalogues, and the links between the steps.
  * Nothing is thrown for invalid data: the steps are marked `invalid` or `corrected`, with a
@@ -816,8 +824,7 @@ async function getImportFertilizerCatalogue(
  * default of its cultivation in the `brp` catalogue (see {@link fillImportedHarvestDefaults}).
  *
  * The fertilizers are checked against the whole `baat` catalogue, which the import enables on the
- * new farm, also when the principal has no farm with that catalogue yet. Only the fields that the
- * check needs are read from it.
+ * new farm, also when the principal has no farm with that catalogue yet.
  *
  * @param fdm - The FDM instance providing the connection to the database. The instance can be created with
  * {@link createFdmServer} of fdm-core.
@@ -838,13 +845,16 @@ export async function revalidateImportSteps(
 
     const [cultivations, fertilizers, measures, animalCategories] = await Promise.all([
       getCultivationsFromCatalogues(fdm, ["brp"]),
-      getImportFertilizerCatalogue(fdm),
+      // The import enables this catalogue on the new farm, which doesn't exist yet.
+      getFertilizersFromPublicCatalogues(fdm, ["baat"]),
       getMeasuresFromCatalogue(fdm),
       getAnimalCategoriesFromCatalogues(fdm, ["rvo"]),
     ])
 
-    // First, so the cultivation check sees the end date that the harvests give.
-    let result = validateImportedHarvests(steps, cultivations)
+    // Independent of the other checks.
+    let result = validateImportedFarms(steps)
+    // Before the cultivations, so the cultivation check sees the end date that the harvests give.
+    result = validateImportedHarvests(result, cultivations)
     result = validateImportedCultivations(result, cultivations)
     result = validateImportedFertilizerApplications(result, fertilizers)
     // Before the measures, so a measure of a missing, later or invalid field can't conflict.

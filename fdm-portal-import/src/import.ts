@@ -261,7 +261,7 @@ async function runImportStepsInTransaction(
           field.b_id,
           new Date(required(a.b_lu_start, "b_lu_start")),
           a.b_lu_end === null ? undefined : new Date(a.b_lu_end),
-          a.m_cropresidue,
+          a.m_cropresidue ?? undefined,
           a.b_lu_variety ?? undefined,
         )
         cultivations.set(a.b_lu_id_source, b_lu)

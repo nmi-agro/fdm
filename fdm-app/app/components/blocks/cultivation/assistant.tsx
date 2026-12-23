@@ -1,8 +1,8 @@
 import { cn } from "cn"
 import { format } from "date-fns"
-import { Sparkles } from "lucide-react"
+import { ChevronDown, ChevronUp, Loader2, Sparkles } from "lucide-react"
 import { useState } from "react"
-import { useFetcher } from "react-router"
+import { NavLink, useFetcher } from "react-router"
 import type { CultivationSuggestionResult } from "~/lib/cultivation-suggestion.server"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog"
+import { CultivationSuggestionStatusBanner } from "./suggestion"
 
 /** A field without a main cultivation, with its BRP-based cultivation suggestion. */
 export type FieldCultivationSuggestion = {
@@ -23,33 +24,184 @@ export type FieldCultivationSuggestion = {
   result: CultivationSuggestionResult
 }
 
+/** The fetcher key of accepting the suggestions of a year, shared by the panel and its dialog. */
+function acceptSuggestionsFetcherKey(cultivationYear: string) {
+  return `accept-cultivation-suggestions:${cultivationYear}`
+}
+
 /**
- * The review of the BRP-based main cultivation suggestions on the farm dashboard: the user checks
+ * The "Teeltassistent" panel: tells how many fields have no main cultivation in the year and lets
+ * the user review and accept the BRP-based suggestions for them in one step, in the
+ * {@link CultivationReviewDialog}.
+ *
+ * The suggestions come from the NMI API and may arrive after the page has rendered. While
+ * `fields` is `undefined`, the panel shows the number of fields and that the suggestions are
+ * being loaded.
+ */
+export function CultivationAssistant({
+  b_id_farm,
+  cultivationYear,
+  fieldsMissingCultivation,
+  fields,
+  canWrite,
+  manualCultivationPath = (b_id) => `${cultivationYear}/field/${b_id}/cultivation`,
+}: {
+  b_id_farm: string
+  cultivationYear: string
+  /** Link to add the main cultivation of a field by hand; by default relative to the farm page. */
+  manualCultivationPath?: (b_id: string) => string
+  /** Number of fields without a main cultivation in the year. */
+  fieldsMissingCultivation: number
+  /** The suggestion per field, or `undefined` while they are being loaded. */
+  fields: FieldCultivationSuggestion[] | undefined
+  canWrite: boolean
+}) {
+  const fetcher = useFetcher({ key: acceptSuggestionsFetcherKey(cultivationYear) })
+  const isAccepting = fetcher.state !== "idle"
+  const [showDetails, setShowDetails] = useState(false)
+  // Each opening mounts a new dialog, so its selection starts fresh
+  const [review, setReview] = useState<{ key: number; selected?: string[] } | null>(null)
+
+  const suggestedFieldsCount = (fields ?? []).filter(
+    (field) => field.result.status === "suggested",
+  ).length
+
+  const openReview = (selected?: string[]) =>
+    setReview((prev) => ({ key: (prev?.key ?? 0) + 1, selected }))
+
+  return (
+    <>
+      <div className="space-y-3 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3.5 transition-all">
+        <div className="flex items-start gap-2.5">
+          <div className="mt-0.5 shrink-0 rounded-md bg-amber-500/15 p-1.5 text-amber-700">
+            <Sparkles className="h-4 w-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-amber-950">Teeltassistent</p>
+            <p className="mt-0.5 text-xs text-amber-800/90">
+              {fieldsMissingCultivation}{" "}
+              {fieldsMissingCultivation === 1 ? "perceel heeft" : "percelen hebben"} nog geen
+              hoofdteelt voor dit jaar.
+            </p>
+          </div>
+        </div>
+
+        {fields === undefined ? (
+          <div
+            role="status"
+            className="flex items-center gap-1.5 border-t border-amber-500/15 pt-2 text-xs text-amber-800/90"
+          >
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <span>BRP-voorstellen ophalen...</span>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/15 pt-1">
+            {suggestedFieldsCount > 0 && canWrite ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => openReview()}
+                disabled={isAccepting}
+                className="h-8 cursor-pointer gap-1.5 bg-amber-600 text-xs font-medium text-white shadow-xs transition-all hover:bg-amber-700"
+              >
+                Controleer & accepteer ({suggestedFieldsCount})
+              </Button>
+            ) : (
+              <div />
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowDetails((prev) => !prev)}
+              className="ml-auto flex cursor-pointer items-center gap-1 text-xs font-medium text-amber-800 underline underline-offset-2 hover:text-amber-950"
+            >
+              {showDetails ? (
+                <>
+                  <ChevronUp className="h-3.5 w-3.5" />
+                  <span key="hide">Verberg details</span>
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="h-3.5 w-3.5" />
+                  <span key="show">Details per perceel</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
+
+        {fields !== undefined && showDetails && (
+          <div className="max-h-80 space-y-2.5 overflow-y-auto border-t border-amber-500/20 pt-3">
+            {fields.map((field) => (
+              <div key={field.b_id} className="space-y-1">
+                <CultivationSuggestionStatusBanner
+                  b_id_farm={b_id_farm}
+                  calendar={cultivationYear}
+                  b_id={field.b_id}
+                  b_name={field.b_name}
+                  result={field.result}
+                  onAccept={canWrite ? () => openReview([field.b_id]) : undefined}
+                  canWrite={canWrite}
+                />
+                {field.result.status !== "suggested" && (
+                  <NavLink
+                    to={manualCultivationPath(field.b_id)}
+                    className="block text-xs text-amber-800/80 underline underline-offset-2 hover:text-amber-950"
+                  >
+                    {field.b_name}: hoofdteelt handmatig toevoegen →
+                  </NavLink>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      {fields !== undefined && review !== null && (
+        <CultivationReviewDialog
+          key={review.key}
+          open
+          onOpenChange={(open) => {
+            if (!open) setReview(null)
+          }}
+          cultivationYear={cultivationYear}
+          fields={fields}
+          initialSelectedFieldIds={review.selected}
+        />
+      )}
+    </>
+  )
+}
+
+/**
+ * The review of the BRP-based main cultivation suggestions of a year: the user checks
  * the suggested crops, unticks fields and adds the rest in one step. The form posts the
  * `accept_all_suggestions` intent to the route that renders the dialog.
  *
- * Mount it again (with a new `key`) each time it opens, so all suggested fields start selected.
+ * Mount it again (with a new `key`) each time it opens, so the selection starts fresh.
  */
 export function CultivationReviewDialog({
   open,
   onOpenChange,
   cultivationYear,
   fields,
+  initialSelectedFieldIds,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   cultivationYear: string
   fields: FieldCultivationSuggestion[]
+  /** The fields selected when the dialog opens; by default all fields with a suggestion. */
+  initialSelectedFieldIds?: string[]
 }) {
   // Keyed, so a dialog mounted again while an earlier acceptance still runs sees it as busy
-  const fetcher = useFetcher({ key: `accept-cultivation-suggestions:${cultivationYear}` })
+  const fetcher = useFetcher({ key: acceptSuggestionsFetcherKey(cultivationYear) })
   const isAccepting = fetcher.state !== "idle"
   const suggestedFields = fields.filter((field) => field.result.status === "suggested")
 
   // Pruned against the current suggestions during render, so a field that drops out of the list
   // (e.g. after a revalidation) can't linger as "selected"
-  const [rawSelectedFieldIds, setSelectedFieldIds] = useState<string[]>(() =>
-    suggestedFields.map((field) => field.b_id),
+  const [rawSelectedFieldIds, setSelectedFieldIds] = useState<string[]>(
+    () => initialSelectedFieldIds ?? suggestedFields.map((field) => field.b_id),
   )
   const selectedFieldIds = rawSelectedFieldIds.filter((id) =>
     suggestedFields.some((field) => field.b_id === id),

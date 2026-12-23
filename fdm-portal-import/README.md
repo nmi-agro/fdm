@@ -68,7 +68,13 @@ try {
 
 `revalidateImportSteps` checks the steps against the FDM catalogues of this environment and the links between the steps. It does not throw for bad data: it marks steps `invalid` or `corrected` with a warning code, so the user can review them. The one exception is a missing catalogue step: every import must contain `enableCultivationCatalogue`, `enableFertilizerCatalogue`, `enableMeasureCatalogue` and `enableAnimalCategoryCatalogue`, not `invalid`, or an `invalid_backend_response` error is thrown. Fertilizers are checked against the whole `baat` catalogue, also for a user who has no farm yet.
 
-#### 5. Running the Import
+#### 5. Using the BRP Crops
+
+The cultivations of the legacy portal are not meant to be imported. Before `revalidateImportSteps`, `applyBrpCultivations({ steps, crops, catalogue, calendar, isGrassland })` replaces them by the main cultivation per field and year of the Dutch crop registration (BRP), which the caller looks up. A crop of several years, such as grassland, becomes one cultivation, a winter crop is sown in the year before, and the cultivations of a field never overlap. Harvests move to the BRP crop with the same code, and mowings to the grassland on that day.
+
+It also returns `conflicts`: the fields and years with mowings or grazings but no grassland. Ask the user about them and call the function again with `isGrassland`, which says whether the field was grassland in that year after all. Otherwise these mowings and grazings become `invalid`.
+
+#### 6. Running the Import
 
 After the user has reviewed the steps, `runImportSteps(fdm, principal_id, steps)` runs the `valid` and `corrected` steps in one database transaction: either the whole import is committed or nothing is. It returns the ids of the new farms (`b_id_farms`, in the order of their `addFarm` steps) and the outcome of each step. It checks the catalogue steps again, with the same error, before running anything. The catalogues are enabled on every farm of the import, and each farm gets every fertilizer of its enabled fertilizer catalogues, as a farm created in fdm-app does. A fertilizer application whose fertilizer the farm doesn't have is skipped.
 

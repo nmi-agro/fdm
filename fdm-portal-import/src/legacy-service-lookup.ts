@@ -4,6 +4,7 @@ import { handleError, handleErrorResponse } from "./error"
 import { authorized, endpoint, legacyExportServiceClient } from "./legacy-service-client"
 import { LegacyFarmNotFoundError, resolveUserEmailAddress } from "./legacy-service-util"
 import { FdmFarmIdSchema } from "./schemas"
+import { overrideFarmName } from "./util"
 import { parseResponseBody } from "./validation"
 
 /** Summary of a legacy farm, shown to the user before they confirm the import. */
@@ -80,7 +81,7 @@ export async function lookupLegacyFarmByEmail(email: string, options?: LookupOpt
 async function lookupLegacyFarm(email: string, options: LookupOptions) {
   const response = await legacyExportServiceClient.request(
     endpoint("/lookups"),
-    authorized({
+    await authorized({
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -98,5 +99,14 @@ async function lookupLegacyFarm(email: string, options: LookupOptions) {
     throw handleErrorResponse(response)
   }
 
-  return await parseResponseBody(LookupResultSchema, response)
+  const result = await parseResponseBody(LookupResultSchema, response)
+
+  if (result.result !== "found") {
+    return result
+  }
+
+  return {
+    ...result,
+    farm: { ...result.farm, b_name_farm: overrideFarmName(result.farm.b_name_farm) },
+  }
 }

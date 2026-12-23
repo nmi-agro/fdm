@@ -53,6 +53,12 @@ describe("maskUrlSecrets", () => {
       "/invitations/:token.data",
     )
   })
+
+  it("masks a pre-filled message body and keeps the other parameters", () => {
+    expect(
+      maskUrlSecrets("/support/new?message=Mijn+bedrijf+De+Hoeve%0A&context_farm_id=abc123"),
+    ).toBe("/support/new?message=:token&context_farm_id=abc123")
+  })
 })
 
 describe("maskSecretsDeep", () => {

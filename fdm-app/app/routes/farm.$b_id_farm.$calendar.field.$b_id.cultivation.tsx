@@ -31,6 +31,7 @@ import { clientConfig } from "~/lib/config"
 import { getDuplicateCultivationResponse, handleActionError, handleLoaderError } from "~/lib/error"
 import { fdm } from "~/lib/fdm.server"
 import { extractFormValuesFromRequest } from "~/lib/form"
+import { isOfOrigin, stripDataSuffixFromAddress } from "~/lib/url-utils"
 
 /** Parses a date string, returning `undefined` for missing or unparsable input rather than an Invalid Date. */
 function parseValidDate(value: string | null): Date | undefined {
@@ -295,6 +296,13 @@ export async function action({ request, params, url }: ActionFunctionArgs) {
         b_lu_catalogue,
         calendar: String(calendar),
       })
+
+      const returnUrl = url.searchParams.get("returnUrl")
+      if (returnUrl?.startsWith("/") && isOfOrigin(returnUrl, url.origin)) {
+        return redirectWithSuccess(stripDataSuffixFromAddress(returnUrl), {
+          message: "Gewas is toegevoegd! 🎉",
+        })
+      }
 
       // A confirmed suggestion is done: leave its query params behind. Otherwise the page, which
       // now shows the add dialog in another place, would open it again with the suggestion.

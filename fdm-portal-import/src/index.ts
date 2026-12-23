@@ -1,4 +1,12 @@
+export {
+  applyBrpCultivations,
+  type ApplyBrpCultivationsInput,
+  type BrpCatalogueEntry,
+  type BrpCrop,
+  type GrasslandConflict,
+} from "./brp-cultivations"
 export * from "./error"
+export * from "./legacy-service-claim"
 export * from "./legacy-service-import"
 export * from "./legacy-service-lookup"
 export * from "./legacy-service-util"
