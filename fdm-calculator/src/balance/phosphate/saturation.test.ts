@@ -59,6 +59,37 @@ describe("calculatePhosphateSaturation", () => {
     expect(result.a_p_ox).toBe(10)
   })
 
+  it("should not take the topsoil P status from a more recent 20–50 cm sample", () => {
+    const soilAnalyses = [
+      {
+        b_sampling_date: new Date("2022-01-01"),
+        a_depth_upper: 0,
+        a_depth_lower: 25,
+        a_p_ox: 10,
+        a_fe_ox: 50,
+        a_al_ox: 50,
+        a_p_cc: 2,
+      },
+      {
+        b_sampling_date: new Date("2024-01-01"),
+        a_depth_upper: 20,
+        a_depth_lower: 50,
+        a_p_ox: 4,
+        a_fe_ox: 40,
+        a_al_ox: 40,
+        a_p_cc: 0.5,
+      },
+    ]
+    const saturation = calculatePhosphateSaturation(soilAnalyses)
+    expect(saturation.a_p_ox).toBe(10)
+    const threshold = calculatePhosphateSaturationThreshold(saturation, soilAnalyses, 40)
+    // K_L from the P-CaCl2 of the topsoil (2), not that of the 20–50 cm sample
+    expect(threshold.k_l).toBeCloseTo(
+      calculateLangmuirAffinity(20, (2 * P_CACL2_EXTRACT_RATIO) / 31, 0.5, 0.167),
+      8,
+    )
+  })
+
   it("should use a_p_sg when the oxalate triplet is incomplete", () => {
     const result = calculatePhosphateSaturation([
       { a_p_sg: 30, a_fe_ox: 40, a_al_ox: 40, b_soiltype_agr: "rivierklei" },

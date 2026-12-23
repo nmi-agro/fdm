@@ -10,6 +10,21 @@ const PSD_THRESHOLD_DEFAULT = 25
 
 type SoilInput = Partial<PhosphateSoilAnalysis>
 
+/**
+ * Upper depth (cm below surface) from which a sample no longer describes the topsoil: the bottom
+ * of the tilled layer, PLEASE layer 1 (Schoumans et al. 2013).
+ */
+export const TOPSOIL_BOTTOM = 20
+
+/**
+ * The analyses of the topsoil: samples that start above 20 cm, or without a recorded depth (such
+ * as the NMI estimate). A deeper sample, such as 20–50 cm, describes the subsoil and is not used
+ * for the topsoil P status, its threshold or its projection.
+ */
+export function topsoilAnalyses(soilAnalyses: SoilInput[]): SoilInput[] {
+  return soilAnalyses.filter((a) => a.a_depth_upper == null || a.a_depth_upper < TOPSOIL_BOTTOM)
+}
+
 /** Sorts soil analyses with the most recent first. */
 export function sortSoilAnalyses(soilAnalyses: SoilInput[]): SoilInput[] {
   return [...soilAnalyses].sort(
@@ -42,12 +57,13 @@ export function latestSoilValue<K extends keyof SoilInput>(soilAnalyses: SoilInp
  * Without either, the PSD is missing: it is not estimated from P-AL, and there are no soil-type
  * defaults for Fe-ox and Al-ox (NMI BodemSchat supplies them for every location).
  *
- * @param soilAnalyses - The soil analyses of the field.
+ * @param soilAnalyses - The soil analyses of the field; only those of the topsoil are used (see
+ *   `topsoilAnalyses`).
  * @returns The phosphorus saturation with its source.
  * @alpha
  */
 export function calculatePhosphateSaturation(soilAnalyses: SoilInput[]): PhosphateSaturation {
-  const sorted = sortSoilAnalyses(soilAnalyses)
+  const sorted = sortSoilAnalyses(topsoilAnalyses(soilAnalyses))
   const soiltype = latestSoilValue(sorted, "b_soiltype_agr")
   const params = getPhosphateSoilTypeParameters(soiltype?.value)
   const p_al = latestSoilValue(sorted, "a_p_al")
@@ -173,7 +189,7 @@ export function calculateLangmuirAffinity(
  * When P-CaCl2 or the PSD is missing, 25% is used (protocol for phosphate-saturated soils).
  *
  * @param saturation - The phosphorus saturation of the field.
- * @param soilAnalyses - The soil analyses (for P-CaCl2 and the groundwater class).
+ * @param soilAnalyses - The soil analyses (for P-CaCl2 of the topsoil and the groundwater class).
  * @param b_gwl_ghg - Optional mean highest groundwater level of the field (cm below surface), from
  *   the NMI estimate; it is used before the groundwater class.
  * @returns The threshold and its components.
@@ -199,7 +215,8 @@ export function calculatePhosphateSaturationThreshold(
   }
   const c_p_env = criticalConcentration(ghg ?? 0)
 
-  const p_cc = latestSoilValue(sorted, "a_p_cc")
+  // P-CaCl2 of the topsoil, the layer the PSD describes
+  const p_cc = latestSoilValue(sortSoilAnalyses(topsoilAnalyses(soilAnalyses)), "a_p_cc")
   const psd = saturation.psd?.value
   if (!p_cc || p_cc.value <= 0 || psd === undefined || psd <= 0 || psd >= 100) {
     warnings.push(

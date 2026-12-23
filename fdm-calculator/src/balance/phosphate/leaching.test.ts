@@ -44,8 +44,7 @@ const fieldInput = (f: {
     },
   }
 }
-const leach = (input: PhosphateLeachingInput) =>
-  calculatePhosphateLeaching({ input, indicative: false, warnings: [] })
+const leach = (input: PhosphateLeachingInput) => calculatePhosphateLeaching({ input, warnings: [] })
 
 // Sandy grassland with shallow groundwater: P-ox 16.58, Fe-ox 10.2, Al-ox 66.0 mmol / kg
 const sandyGrass = {
@@ -211,7 +210,7 @@ describe("calculatePhosphateLeaching", () => {
   })
 
   it("should return no leaching without inputs, with the warning", () => {
-    const result = calculatePhosphateLeaching({ input: null, indicative: true, warnings: ["x"] })
+    const result = calculatePhosphateLeaching({ input: null, warnings: ["x"] })
     expect(result.total.toNumber()).toBe(0)
     expect(result.inputs).toBeNull()
     expect(result.warnings).toEqual(["x"])
@@ -282,7 +281,7 @@ describe("buildPhosphateLeachingInput", () => {
     })
 
   it("should collect the topsoil, groundwater and precipitation surplus", () => {
-    const { input, indicative, warnings } = build()
+    const { input, warnings } = build()
     expect(input).toMatchObject({
       a_p_cc: 1.65,
       psd: 43.5,
@@ -299,29 +298,59 @@ describe("buildPhosphateLeachingInput", () => {
         drainage: "default",
       },
     })
-    // Without a 20–50 cm analysis the result is indicative
-    expect(indicative).toBe(true)
-    expect(warnings).toEqual([
-      "Uitspoeling is indicatief: de fosfaattoestand op 20–50 cm is geschat.",
-    ])
-  })
-
-  it("should use a 20–50 cm analysis as layer 2", () => {
-    const layer2 = { a_p_ox: 4.25, a_fe_ox: 12, a_al_ox: 50, a_depth_upper: 20, a_source: "nl-lab" }
-    const { input, indicative, warnings } = build({ soilAnalyses: [topsoil, layer2] })
-    expect(input?.layer_2).toEqual({ a_p_ox: 4.25, a_fe_ox: 12, a_al_ox: 50 })
-    expect(input?.sources.layer_2).toBe("measured")
-    expect(indicative).toBe(false)
     expect(warnings).toEqual([])
   })
 
-  it("should not use a sample that starts above 20 cm as layer 2", () => {
-    const upper10 = { a_p_ox: 4, a_fe_ox: 12, a_al_ox: 50, a_depth_upper: 10 }
-    expect(build({ soilAnalyses: [topsoil, upper10] }).input?.layer_2).toBeNull()
+  it("should use a 20–50 cm analysis as layer 2", () => {
+    const layer2 = {
+      a_p_ox: 4.25,
+      a_fe_ox: 12,
+      a_al_ox: 50,
+      a_depth_upper: 20,
+      a_depth_lower: 50,
+      a_source: "nl-lab",
+    }
+    const { input, warnings } = build({ soilAnalyses: [topsoil, layer2] })
+    expect(input?.layer_2).toEqual({ a_p_ox: 4.25, a_fe_ox: 12, a_al_ox: 50 })
+    expect(input?.sources.layer_2).toBe("measured")
+    expect(warnings).toEqual([])
+    const layer25 = { ...layer2, a_depth_upper: 25 }
+    expect(build({ soilAnalyses: [topsoil, layer25] }).input?.layer_2).not.toBeNull()
+  })
+
+  it("should not use a sample outside 20–50 cm as layer 2", () => {
+    const base = { a_p_ox: 4, a_fe_ox: 12, a_al_ox: 50 }
+    for (const depth of [
+      { a_depth_upper: 10, a_depth_lower: 50 }, // starts in the topsoil
+      { a_depth_upper: 20, a_depth_lower: 100 }, // reaches below 50 cm
+      { a_depth_upper: 20 }, // no lower depth
+    ]) {
+      expect(build({ soilAnalyses: [topsoil, { ...base, ...depth }] }).input?.layer_2).toBeNull()
+    }
+  })
+
+  it("should record an estimated 20–50 cm analysis as such", () => {
+    const estimate = {
+      a_p_ox: 4.25,
+      a_fe_ox: 12,
+      a_al_ox: 50,
+      a_depth_upper: 20,
+      a_depth_lower: 50,
+      a_source: "nl-other-nmi",
+    }
+    const { input } = build({ soilAnalyses: [topsoil, estimate] })
+    expect(input?.layer_2).not.toBeNull()
+    expect(input?.sources.layer_2).toBe("nmi-estimate")
   })
 
   it("should not use a 20–50 cm analysis with a saturation of 100% or more", () => {
-    const saturated = { a_p_ox: 39, a_fe_ox: 20, a_al_ox: 20, a_depth_upper: 20 }
+    const saturated = {
+      a_p_ox: 39,
+      a_fe_ox: 20,
+      a_al_ox: 20,
+      a_depth_upper: 20,
+      a_depth_lower: 50,
+    }
     const { input, warnings } = build({ soilAnalyses: [topsoil, saturated] })
     expect(input?.layer_2).toBeNull()
     expect(warnings[0]).toContain("geen fosfaatverzadiging tussen 0 en 100%")
@@ -341,15 +370,18 @@ describe("buildPhosphateLeachingInput", () => {
     )
   })
 
-  it("should mark peat, simplified drainage and estimated soil data as indicative", () => {
-    const { warnings } = build({
+  it("should record estimated soil data in the sources, without a warning", () => {
+    const { input, warnings } = build({
       saturation: saturation({ b_soiltype_agr: "veen", analysis_sources: ["nl-other-nmi"] }),
       soilAnalyses: [{ ...topsoil, a_source: "nl-other-nmi" }],
       drainage: { b_drain_depth: new Decimal(60), b_drain_type: "mole" },
     })
-    expect(warnings).toEqual([
-      "Uitspoeling is indicatief: de fosfaattoestand op 20–50 cm is geschat; het vrijkomen van fosfaat uit veen is niet meegenomen; dit type drainage is vereenvoudigd meegenomen; de bodemgegevens zijn geschat.",
-    ])
+    expect(input?.sources).toMatchObject({
+      a_p_cc: "nmi-estimate",
+      saturation: "nmi-estimate",
+      drainage: "drainage",
+    })
+    expect(warnings).toEqual([])
   })
 
   it.each([

@@ -59,6 +59,19 @@ describe("calculateDischargeProfile", () => {
     expect(drains.z_bottom).toBe(240)
   })
 
+  it("should take a drain level above GHG as the shallow system", () => {
+    // A raised outlet at 20 cm under a GHG of 40 cm: GHG is the deep base, so the profile ends 1 m
+    // below GHG, and the water still sums to the surplus
+    const raised = calculateDischargeProfile({
+      b_gwl_ghg: d(40),
+      b_gwl_glg: d(122),
+      b_drain_depth: d(20),
+      d_psp: d(300),
+    })
+    expect(raised.z_bottom).toBe(140)
+    expect(sum(raised.flux)).toBeCloseTo(300, 8)
+  })
+
   it("should take the drains, not the ditches at GLG, as the deep drainage base", () => {
     // Drains at 80 cm on a field with a GLG of 122 cm: the profile ends 1 m below the drains
     const drains = calculateDischargeProfile({

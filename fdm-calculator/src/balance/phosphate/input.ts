@@ -48,6 +48,7 @@ import {
 } from "../shared/grazing/input"
 import { tryCollectPerFarm } from "../shared/per-farm"
 import { PHOSPHATE_HISTORY_YEARS } from "./long-term"
+import { topsoilAnalyses } from "./saturation"
 
 /** Maximum number of simultaneous requests to the NMI API for the soil estimates. */
 const NMI_ESTIMATES_CONCURRENCY = 10
@@ -109,10 +110,12 @@ async function addSoilEstimates(
     const cultivation_history = estimate.cultivations
       .filter((c) => c.year < year && c.year >= year - historyYears)
       .map((c) => ({ year: c.year, b_lu_catalogue: `nl_${c.b_lu_brp}` }))
-    const hasOxalate = fieldInput.soilAnalyses.some(
+    // Only topsoil samples count: a 20–50 cm sample does not give the topsoil P status
+    const topsoil = topsoilAnalyses(fieldInput.soilAnalyses)
+    const hasOxalate = topsoil.some(
       (a) => a.a_p_ox != null && a.a_fe_ox != null && a.a_al_ox != null,
     )
-    const hasPcc = fieldInput.soilAnalyses.some((a) => a.a_p_cc != null)
+    const hasPcc = topsoil.some((a) => a.a_p_cc != null)
     // Only the values the field lacks: estimated oxalate data without measured oxalate data, and
     // the estimated P-CaCl2 also when only the P-CaCl2 is missing
     const estimateAnalysis = {

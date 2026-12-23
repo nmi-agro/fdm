@@ -69,7 +69,8 @@ export function groundwaterDepthAtPercentile(f: Decimal, ghg: Decimal, glg: Deci
  *   `groundwaterDepthAtPercentile`).
  * - At each level h the drainage rate is its height above the deep system plus its height above the
  *   shallow system ÷ 0.35 (Schoumans et al. 2013, Eq. 11). The deep system is the drains when
- *   recorded, otherwise the ditches at GLG; the shallow system is trenches at GHG.
+ *   recorded, otherwise the ditches at GLG; the shallow system is trenches at GHG. A drain level
+ *   above GHG swaps the two, so the deep system is always the deeper one.
  * - The water of each level spreads evenly over the depth from h to the bottom of the profile
  *   (Schoumans et al. 2013, Eq. 10), whichever system drains it.
  * - The rates are scaled so that the discharge sums to the precipitation surplus minus the wettest
@@ -95,11 +96,13 @@ export function calculateDischargeProfile(args: {
 }): { z_bottom: number; flux: Decimal[]; onlyWettest: boolean } {
   const { b_gwl_ghg: ghg, b_gwl_glg: glg } = args
   const d_psp = Decimal.max(args.d_psp, 0)
-  // Drains replace the ditches as the deep drainage base; trenches at GHG drain the wet periods
-  const deep = args.b_drain_depth ?? glg
-  const shallow = ghg
-  const z_bottom =
-    Math.ceil(Decimal.max(deep, shallow).add(PROFILE_BELOW_BASE).dividedBy(DZ).toNumber()) * DZ
+  // Drains replace the ditches as the deep drainage base; trenches at GHG drain the wet periods.
+  // PLEASE Eq. 11 takes hd1 as the deeper and hd2 as the shallower system, so a drain level above
+  // GHG (a raised outlet of controlled drainage) becomes the shallow system, and GHG the deep one
+  const base = args.b_drain_depth ?? glg
+  const deep = Decimal.max(base, ghg)
+  const shallow = Decimal.min(base, ghg)
+  const z_bottom = Math.ceil(deep.add(PROFILE_BELOW_BASE).dividedBy(DZ).toNumber()) * DZ
   const n = z_bottom / DZ
   const flux = Array.from({ length: n }, () => new Decimal(0))
 

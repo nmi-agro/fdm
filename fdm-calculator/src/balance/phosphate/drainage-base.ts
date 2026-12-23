@@ -1,4 +1,10 @@
-import { type Drainage, hasLevelControl } from "@nmi-agro/fdm-core"
+import {
+  type Drainage,
+  adjustEndDateAtYearStart,
+  hasLevelControl,
+  startOfDayInFdmTimeZone,
+  toFdmDateString,
+} from "@nmi-agro/fdm-core"
 import Decimal from "decimal.js"
 
 /** The timeframe of the balance, with both bounds (fdm-core's `Timeframe` has nullable bounds). */
@@ -53,27 +59,49 @@ export function getDrainageBase(
   }
 }
 
-/** Whether a drainage exists during part of the timeframe (`b_drain_end` is inclusive). */
+/** Start (ms) of the calendar day of a date in Europe/Amsterdam, `offset` days later. */
+function startOfDay(date: Date, offset = 0): number {
+  const [year, month, day] = toFdmDateString(date).split("-").map(Number)
+  return startOfDayInFdmTimeZone(year, month, day + offset).getTime()
+}
+
+/**
+ * The period of a drainage in milliseconds, from the start of its first day to the start of the
+ * day after its last day. Both are calendar days in Europe/Amsterdam and `b_drain_end` is
+ * inclusive, as fdm-core records them; an end on 1 January means the drainage ended with the
+ * previous year (`adjustEndDateAtYearStart`).
+ */
+function drainagePeriod(drainage: Drainage): { from: number; to: number } {
+  return {
+    from: drainage.b_drain_start ? startOfDay(drainage.b_drain_start) : Number.NEGATIVE_INFINITY,
+    to: drainage.b_drain_end
+      ? startOfDay(adjustEndDateAtYearStart(drainage.b_drain_end), 1)
+      : Number.POSITIVE_INFINITY,
+  }
+}
+
+/** Whether a drainage exists during part of the timeframe. */
 function isInTimeframe(drainage: Drainage, { start, end }: Timeframe): boolean {
-  return (
-    (!drainage.b_drain_start || drainage.b_drain_start <= end) &&
-    (!drainage.b_drain_end || drainage.b_drain_end >= start)
-  )
+  const { from, to } = drainagePeriod(drainage)
+  return from <= end.getTime() && to > start.getTime()
 }
 
 /**
  * Mean outlet level (cm below surface) of controlled drainage over the part of the timeframe in
  * which the drainage exists and a level setting applies, weighted by time. A setting applies from
- * its date until the next setting (levels are oldest first). `null` when no setting applies.
+ * the start of its day until the next setting (levels are oldest first), and the last day of the
+ * drainage counts in full. `null` when no setting applies.
  */
 function getTimeWeightedLevel(drainage: Drainage, { start, end }: Timeframe): Decimal | null {
-  const from = Math.max(start.getTime(), drainage.b_drain_start?.getTime() ?? start.getTime())
-  const to = Math.min(end.getTime(), drainage.b_drain_end?.getTime() ?? end.getTime())
+  const period = drainagePeriod(drainage)
+  const from = Math.max(start.getTime(), period.from)
+  const to = Math.min(end.getTime(), period.to)
   let sum = new Decimal(0)
   let duration = new Decimal(0)
   drainage.levels.forEach((level, i) => {
-    const next = drainage.levels[i + 1]?.b_drain_level_date.getTime() ?? to
-    const a = Math.max(from, level.b_drain_level_date.getTime())
+    const following = drainage.levels[i + 1]
+    const next = following ? startOfDay(following.b_drain_level_date) : to
+    const a = Math.max(from, startOfDay(level.b_drain_level_date))
     const b = Math.min(to, next)
     if (b > a) {
       sum = sum.add(new Decimal(level.b_drain_level).times(b - a))

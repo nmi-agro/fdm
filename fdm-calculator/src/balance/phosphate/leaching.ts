@@ -1,4 +1,3 @@
-import type { SoilAnalysis } from "@nmi-agro/fdm-core"
 import Decimal from "decimal.js"
 import type { DrainageBase } from "./drainage-base"
 import type {
@@ -20,6 +19,7 @@ import {
   calculateLangmuirAffinity,
   latestSoilValue,
   sortSoilAnalyses,
+  topsoilAnalyses,
 } from "./saturation"
 import {
   P_CACL2_TO_SOIL_SOLUTION,
@@ -52,42 +52,29 @@ const BACKGROUND_CONCENTRATION = new Decimal(0.05)
 /** Upper limit of the labile sorbed P, relative to the sorption maximum of the layer. */
 const SORBED_CAP = new Decimal(0.999)
 
-/** Soil types outside the range of PLEASE, with the process the result leaves out (Dutch). */
-const INDICATIVE_SOIL: Partial<Record<NonNullable<SoilAnalysis["b_soiltype_agr"]>, string>> = {
-  veen: "het vrijkomen van fosfaat uit veen is niet meegenomen",
-  moerige_klei: "het vrijkomen van fosfaat uit veen is niet meegenomen",
-  dalgrond: "de fosfaatverzadiging van dalgrond is onzeker",
-  zeeklei: "stroming door krimpscheuren in klei is niet meegenomen",
-  rivierklei: "stroming door krimpscheuren in klei is niet meegenomen",
-  maasklei: "stroming door krimpscheuren in klei is niet meegenomen",
-  loess: "afspoeling over het oppervlak is niet meegenomen",
-  duinzand: "kalkrijk zand valt buiten het bereik van de methode",
-}
-
-/** Drainage types that PLEASE describes only roughly, as a drainage base at the drain level. */
-const SIMPLIFIED_DRAINAGE = new Set<DrainageBase["b_drain_type"]>([
-  "mole",
-  "other",
-  "controlled_subirrigation",
-  "submerged",
-])
-
 /** The phosphate leaching while it is calculated: `Decimal` values, rounded once in `field.ts`. */
 export type PhosphateLeachingDecimal = PhosphateLeachingValues<Decimal> &
   Omit<PhosphateLeaching, keyof PhosphateLeachingValues<number>>
 
-/** The PLEASE inputs of a field, or `null`, with whether the result is indicative and why. */
+/** The PLEASE inputs of a field, or `null`, with the warnings about them. */
 export type PhosphateLeachingInputResult = {
   input: PhosphateLeachingInput | null
-  indicative: boolean
   warnings: string[]
 }
 
 type Soil = Partial<PhosphateSoilAnalysis>
 
-/** A layer-2 sample starts at 20 cm or deeper and above 50 cm (for example 20–50 or 25–50 cm). */
+/**
+ * A layer-2 sample lies within 20–50 cm: it starts at 20 cm or deeper and ends at 50 cm or higher
+ * (for example 20–50 or 25–50 cm). A sample that reaches below 50 cm (such as 20–100 cm) also holds
+ * soil of the deeper layer, and one without a lower depth cannot be placed, so neither is used.
+ */
 const isLayer2 = (a: Soil) =>
-  a.a_depth_upper != null && a.a_depth_upper >= LAYER_1 && a.a_depth_upper < LAYER_2
+  a.a_depth_upper != null &&
+  a.a_depth_lower != null &&
+  a.a_depth_upper >= LAYER_1 &&
+  a.a_depth_lower > a.a_depth_upper &&
+  a.a_depth_lower <= LAYER_2
 const hasOxalate = (a: Soil) => a.a_p_ox != null && a.a_fe_ox != null && a.a_al_ox != null
 const sourceOf = (a_source: string | null | undefined): PhosphateLeachingSource =>
   a_source === NMI_ESTIMATE_SOURCE ? "nmi-estimate" : "measured"
@@ -97,9 +84,7 @@ const sourceOf = (a_source: string | null | undefined): PhosphateLeachingSource 
  * describe: the PSD and PSC of `saturation`, and P-CaCl2 of the most recent analysis that has it, as
  * `calculatePhosphateSaturationThreshold` takes it. So the leaching is calculated exactly when the
  * threshold has a Langmuir affinity.
- *
- * The result is marked indicative when the 20–50 cm layer is not measured, the soil type lies
- * outside the range of PLEASE, the drainage type is simplified, or all soil data are estimated.
+ * `sources` records where each input comes from.
  *
  * @param args.saturation - The phosphate saturation of the field.
  * @param args.soilAnalyses - The soil analyses of the field (for P-CaCl2 and the 20–50 cm layer).
@@ -118,7 +103,8 @@ export function buildPhosphateLeachingInput(args: {
   drainage: DrainageBase
 }): PhosphateLeachingInputResult {
   const sorted = sortSoilAnalyses(args.soilAnalyses)
-  const pcc = latestSoilValue(sorted, "a_p_cc")
+  // P-CaCl2 of the topsoil, as the threshold takes it; layer 2 comes from the deeper samples
+  const pcc = latestSoilValue(topsoilAnalyses(sorted), "a_p_cc")
   const psd = args.saturation.psd?.value
   const psc = args.saturation.psc
   if (
@@ -130,7 +116,6 @@ export function buildPhosphateLeachingInput(args: {
   ) {
     return {
       input: null,
-      indicative: true,
       warnings: ["Uitspoeling niet berekend: P-CaCl2 of fosfaatverzadiging ontbreekt."],
     }
   }
@@ -138,12 +123,10 @@ export function buildPhosphateLeachingInput(args: {
   if (!gw || !(gw.b_gwl_glg > gw.b_gwl_ghg)) {
     return {
       input: null,
-      indicative: true,
       warnings: ["Uitspoeling niet berekend: de grondwaterstand (GHG en GLG) is niet beschikbaar."],
     }
   }
 
-  const reasons: string[] = []
   const warnings: string[] = []
   const sampled = sorted.find((a) => isLayer2(a) && hasOxalate(a))
   // As for the topsoil, the PSD of the layer must lie between 0 and 100 %: at or above its sorption
@@ -160,27 +143,15 @@ export function buildPhosphateLeachingInput(args: {
       "De bodemanalyse op 20–50 cm geeft geen fosfaatverzadiging tussen 0 en 100%; voor de uitspoeling is de standaardverhouding gebruikt.",
     )
   }
-  if (!layer2) reasons.push("de fosfaattoestand op 20–50 cm is geschat")
-  const soilReason = args.saturation.b_soiltype_agr
-    ? INDICATIVE_SOIL[args.saturation.b_soiltype_agr]
-    : undefined
-  if (soilReason) reasons.push(soilReason)
   const { b_drain_type, b_drain_depth } = args.drainage
   if (b_drain_type && b_drain_type !== "none" && b_drain_depth === null) {
     warnings.push(
       "Drainage zonder diepte of peil; voor de uitspoeling is de sloot op GLG als drainagebasis aangenomen.",
     )
   }
-  if (SIMPLIFIED_DRAINAGE.has(b_drain_type)) {
-    reasons.push("dit type drainage is vereenvoudigd meegenomen")
-  }
   const saturationEstimated =
     args.saturation.analysis_sources.length > 0 &&
     args.saturation.analysis_sources.every((s) => s === NMI_ESTIMATE_SOURCE)
-  if (sourceOf(pcc.analysis.a_source) === "nmi-estimate" && saturationEstimated) {
-    reasons.push("de bodemgegevens zijn geschat")
-  }
-  if (reasons.length > 0) warnings.push(`Uitspoeling is indicatief: ${reasons.join("; ")}.`)
 
   return {
     input: {
@@ -207,7 +178,6 @@ export function buildPhosphateLeachingInput(args: {
         drainage: b_drain_depth !== null ? "drainage" : "default",
       },
     },
-    indicative: reasons.length > 0,
     warnings,
   }
 }
@@ -371,7 +341,6 @@ export function emptyPhosphateLeaching(warnings: string[] = []): PhosphateLeachi
     concentration_ortho_p_topsoil: zero,
     water_discharge: zero,
     inputs: null,
-    indicative: true,
     warnings,
   }
 }
@@ -457,7 +426,6 @@ export function calculatePhosphateLeaching(
     concentration_ortho_p_topsoil: concentration_1,
     water_discharge: water,
     inputs: input,
-    indicative: built.indicative,
     warnings,
   }
 }

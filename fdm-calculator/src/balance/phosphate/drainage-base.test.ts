@@ -1,8 +1,18 @@
-import type { Drainage, DrainageLevel } from "@nmi-agro/fdm-core"
+import { type Drainage, type DrainageLevel, startOfDayInFdmTimeZone } from "@nmi-agro/fdm-core"
 import { describe, expect, it } from "vitest"
 import { getDrainageBase } from "./drainage-base"
 
-const day = (iso: string) => new Date(`${iso}T00:00:00Z`)
+/** Start of a calendar day in Europe/Amsterdam, as fdm-core records dates. */
+const day = (iso: string) => {
+  const [year, month, date] = iso.split("-").map(Number)
+  return startOfDayInFdmTimeZone(year, month, date)
+}
+/** Level weighted by the duration of each period `[level, from, to)` (days as ISO dates). */
+const weighted = (periods: [number, string, string][]) => {
+  const ms = periods.map(([, from, to]) => day(to).getTime() - day(from).getTime())
+  const total = ms.reduce((a, b) => a + b, 0)
+  return periods.reduce((a, [level], i) => a + (level * ms[i]) / total, 0)
+}
 const timeframe = { start: day("2025-01-01"), end: day("2026-01-01") }
 
 function makeDrainage(overrides: Partial<Drainage> = {}): Drainage {
@@ -69,8 +79,11 @@ describe("getDrainageBase", () => {
       b_drain_depth: 100,
       levels: [level("2025-01-01", 40), level("2025-07-01", 80)],
     })
-    // 181 days at 40 cm and 184 days at 80 cm
-    const expected = (40 * 181 + 80 * 184) / 365
+    // January–June at 40 cm, July–December at 80 cm
+    const expected = weighted([
+      [40, "2025-01-01", "2025-07-01"],
+      [80, "2025-07-01", "2026-01-01"],
+    ])
     expect(getDrainageBase([drainage], timeframe).b_drain_depth?.toNumber()).toBeCloseTo(
       expected,
       6,
@@ -82,7 +95,10 @@ describe("getDrainageBase", () => {
       b_drain_type: "controlled",
       levels: [level("2024-06-01", 30), level("2025-07-01", 50)],
     })
-    const expected = (30 * 181 + 50 * 184) / 365
+    const expected = weighted([
+      [30, "2025-01-01", "2025-07-01"],
+      [50, "2025-07-01", "2026-01-01"],
+    ])
     expect(getDrainageBase([drainage], timeframe).b_drain_depth?.toNumber()).toBeCloseTo(
       expected,
       6,
@@ -95,8 +111,11 @@ describe("getDrainageBase", () => {
       b_drain_end: day("2025-07-01"),
       levels: [level("2024-01-01", 40), level("2025-04-01", 80)],
     })
-    // January–March at 40 cm (90 days), April–June at 80 cm (91 days)
-    const expected = (40 * 90 + 80 * 91) / 181
+    // January–March at 40 cm, April up to and including 1 July (the last day) at 80 cm
+    const expected = weighted([
+      [40, "2025-01-01", "2025-04-01"],
+      [80, "2025-04-01", "2025-07-02"],
+    ])
     expect(getDrainageBase([drainage], timeframe).b_drain_depth?.toNumber()).toBeCloseTo(
       expected,
       6,
@@ -128,6 +147,25 @@ describe("getDrainageBase", () => {
     const result = getDrainageBase([old, recent], timeframe)
     expect(result.b_drain_depth?.toNumber()).toBe(60)
     expect(result.b_drain_type).toBe("mole")
+  })
+
+  it("counts the last day of a drainage in full", () => {
+    // Removed on 1 July, the day its first setting of 40 cm applies: 40 cm for that one day
+    const drainage = makeDrainage({
+      b_drain_type: "controlled",
+      b_drain_depth: 100,
+      b_drain_end: day("2025-07-01"),
+      levels: [level("2025-07-01", 40)],
+    })
+    expect(getDrainageBase([drainage], timeframe).b_drain_depth?.toNumber()).toBe(40)
+  })
+
+  it("treats an end on 1 January as the end of the previous year", () => {
+    const drainage = makeDrainage({ b_drain_end: day("2025-01-01"), b_drain_depth: 80 })
+    expect(getDrainageBase([drainage], timeframe)).toEqual({
+      b_drain_depth: null,
+      b_drain_type: null,
+    })
   })
 
   it("ignores drainages outside the timeframe", () => {

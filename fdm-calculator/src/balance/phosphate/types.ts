@@ -436,9 +436,7 @@ export type PhosphateLeachingValues<N> = {
 export type PhosphateLeaching = PhosphateLeachingValues<number> & {
   /** The inputs of the profile, or `null` when the leaching could not be calculated */
   inputs: PhosphateLeachingInput | null
-  /** Whether the result is only indicative (estimated soil data, or a soil type outside the method) */
-  indicative: boolean
-  /** Missing data and limits of the result (Dutch, for display) */
+  /** Missing data and assumptions of the result (Dutch, for display) */
   warnings: string[]
 }
 

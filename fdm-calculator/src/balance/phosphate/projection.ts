@@ -7,7 +7,7 @@ import type {
   YearsClass,
 } from "./types"
 import { getPhosphateSoilTypeParameters } from "./alpha-max"
-import { sortSoilAnalyses } from "./saturation"
+import { sortSoilAnalyses, topsoilAnalyses } from "./saturation"
 
 /** kg P2O5 per kg P */
 export const P_TO_P2O5 = 2.2914
@@ -81,7 +81,8 @@ export function kgP2O5PerPsdPoint(psc: number, a_density_sa: number, depth: numb
  * @param balancePerYear - Phosphate balance (kg P2O5 / ha / year).
  * @param saturation - Phosphorus saturation of the topsoil.
  * @param threshold - PSD threshold of the field.
- * @param soilAnalyses - The soil analyses (for sampling depth and bulk density).
+ * @param soilAnalyses - The soil analyses (for sampling depth and bulk density); only those of the
+ *   topsoil are used.
  * @param isGrassland - Whether the field is grassland (default depth 0.10 m) or arable land (0.25 m).
  * @returns The projection.
  * @alpha
@@ -94,7 +95,7 @@ export function calculatePhosphateProjection(
   isGrassland: boolean,
 ): PhosphateProjection {
   const params = getPhosphateSoilTypeParameters(saturation.b_soiltype_agr)
-  const sorted = sortSoilAnalyses(soilAnalyses)
+  const sorted = sortSoilAnalyses(topsoilAnalyses(soilAnalyses))
 
   // The sampling layer of the most recent analysis with a phosphorus value (P-AL, P-ox or PSD), so
   // the depth belongs to the measurement that is projected, not to e.g. an organic-matter-only sample
