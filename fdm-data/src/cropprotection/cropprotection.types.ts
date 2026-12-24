@@ -5,8 +5,9 @@
  * Protection Products and Biocides (https://public.mst.ctgb.nl/public-api/1.0). Texts and units are
  * kept in Dutch, exactly as Ctgb publishes them.
  *
- * `null` always means that the source gives no value. It never means zero: 0 is a real value for
- * the growth stage, the pre-harvest interval and the water volume.
+ * `null` means that the source gives no value, unless the field says otherwise, as for
+ * `g_auth_expiry`, `g_organic` and `g_rule_substances`. It never means zero: 0 is a real value for the
+ * growth stage, the pre-harvest interval and the water volume.
  */
 
 /** Name of a crop protection catalogue. */
@@ -122,6 +123,7 @@ export interface CatalogueCropProtectionUse {
   /**
    * Maximum amount of active substance per 12 months (kg/ha), for all products with the same
    * substance together. Read by hand from the labels; `null` when the label has no such maximum.
+   * Only given for products with one active substance, so it is clear which substance it is about.
    */
   g_use_substance_max: number | null
   /** Start date of the label the use comes from, as `YYYY-MM-DD` */
