@@ -79,7 +79,7 @@ export const fixtureProducts: FixtureProduct[] = [
   {
     id: "14972",
     file: "dutchtrig",
-    reason: "content is not a number; substance without CAS number",
+    reason: "micro-organism: content as a power, no CAS number",
   },
   { id: "15538", file: "daiko", reason: "contains a safener, which is not an active substance" },
   {

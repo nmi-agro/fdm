@@ -1,0 +1,141 @@
+import type { CatalogueCropProtectionUseRestriction } from "../cropprotection.types"
+import type { CtgbRestriction } from "./ctgb-api.types"
+
+/** Location that Ctgb uses for groundwater protection areas */
+const GROUNDWATER_PROTECTION_AREAS = "in grondwaterbeschermingsgebieden"
+
+const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"]
+
+/**
+ * Sentences that forbid the use in groundwater protection areas without any exception, after
+ * `simplify`. "In de onbedekte teelt" is no exception, because the catalogue has only open-field uses.
+ */
+const BAN_SENTENCE = new RegExp(
+  [
+    "^om het grondwater te beschermen mag dit (middel|product) ",
+    "(in (de )?onbedekte teelt(en)? )?",
+    "(niet worden (gebruikt|toegepast)|niet (gebruikt|toegepast) worden) ",
+    "in grondwaterbeschermingsgebieden",
+    "( in (de )?onbedekte teelt(en)?( en walkin tunnels)?)?$",
+  ].join(""),
+)
+
+/** One place, period and sentence, as Ctgb gives them. */
+interface RestrictionParts {
+  "{locatie}"?: string
+  "{start}"?: string
+  "{eind}"?: string
+  "{zin}"?: string
+}
+
+/**
+ * Translates the restrictions of a use.
+ *
+ * Every restriction has a place, a period and a sentence. The sentence is the text on the label, so
+ * it wins when the other parts do not agree with it:
+ * - a sentence about groundwater protection areas gets that location;
+ * - when Ctgb mixed up the parts of several restrictions, or when the sentence names another period,
+ *   the period is left out and the case is reported.
+ *
+ * @param restrictions - Restrictions of one use from the Ctgb API
+ * @returns The restrictions, and a warning for each one that needs a check
+ */
+export function mapRestrictions(restrictions: CtgbRestriction[] = []): {
+  restrictions: CatalogueCropProtectionUseRestriction[]
+  warnings: string[]
+} {
+  const warnings: string[] = []
+  const mapped = restrictions.flatMap((restriction) => {
+    const { sets, mixed } = splitParameters(restriction)
+    return sets.flatMap((parts) => {
+      const sentence = parts["{zin}"]?.replace(/\s+/g, " ").trim()
+      if (!sentence) {
+        warnings.push("restriction without a sentence")
+        return []
+      }
+
+      const text = simplify(sentence)
+      let location = parts["{locatie}"]?.trim() ?? ""
+      if (text.includes(GROUNDWATER_PROTECTION_AREAS)) {
+        if (location !== GROUNDWATER_PROTECTION_AREAS) {
+          warnings.push(`restriction with location "${location}" is about groundwater areas`)
+        }
+        location = GROUNDWATER_PROTECTION_AREAS
+      } else if (mixed) {
+        location = "in Nederland"
+      }
+
+      let start = toMonthDay(parts["{start}"])
+      let end = toMonthDay(parts["{eind}"])
+      const sentenceStart = getSentenceStart(text)
+      if (mixed || !start || !end || (sentenceStart && sentenceStart !== start)) {
+        warnings.push(`restriction with an unclear period: ${sentence}`)
+        start = null
+        end = null
+      }
+
+      // Without a clear period the sentence decides: a ban sentence names no period
+      const wholeYear = start === null || (start === "01-01" && end === "12-31")
+      const type = wholeYear && BAN_SENTENCE.test(text) ? ("ban" as const) : ("condition" as const)
+      return [{ category: restriction.category ?? "", location, type, start, end, sentence }]
+    })
+  })
+  return { restrictions: mapped, warnings }
+}
+
+/**
+ * Splits the parameters into one set per restriction: the first of each code belong together, then
+ * the second of each code.
+ *
+ * With several restrictions this only works when Ctgb gives the parts of each one together. `mixed`
+ * is true when it did not: the codes come in another order each time, or a sentence does not agree
+ * with its own location or period. The parts may then belong to another sentence.
+ */
+function splitParameters({ parameters = [] }: CtgbRestriction): {
+  sets: RestrictionParts[]
+  mixed: boolean
+} {
+  const sets: RestrictionParts[] = []
+  const counts = new Map<string, number>()
+  for (const { code, value } of parameters) {
+    const index = counts.get(code) ?? 0
+    counts.set(code, index + 1)
+    sets[index] = { ...sets[index], [code]: value }
+  }
+
+  const size = parameters.length / sets.length
+  const mixed =
+    parameters.some(({ code }, index) => code !== parameters[index % size]?.code) ||
+    sets.some((parts) => {
+      const text = simplify(parts["{zin}"] ?? "")
+      const start = getSentenceStart(text)
+      return (
+        (text.includes(GROUNDWATER_PROTECTION_AREAS) &&
+          parts["{locatie}"]?.trim() !== GROUNDWATER_PROTECTION_AREAS) ||
+        (start !== null && start !== toMonthDay(parts["{start}"]))
+      )
+    })
+  return { sets, mixed: sets.length > 1 && mixed }
+}
+
+/** Lower case, without hyphens and without the full stop at the end. */
+function simplify(sentence: string): string {
+  return sentence
+    .toLowerCase()
+    .replace(/-\s*/g, "")
+    .replace(/[\s.]+$/, "")
+}
+
+/** Gives the first day of the period in a sentence such as "in de periode van 1 september tot 1 maart". */
+function getSentenceStart(text: string): string | null {
+  const [, day, month] = /periode van (\d{1,2}) ([a-z]+)/.exec(text) ?? []
+  // "maart" is the only month whose first three letters differ from the abbreviation
+  return day ? toMonthDay(`${day}/${month === "maart" ? "mrt" : month.slice(0, 3)}`) : null
+}
+
+/** Converts "01/sep." to "09-01"; `null` when it is not a day and a Dutch month. */
+function toMonthDay(text: string | undefined): string | null {
+  const [, day, name] = /^(\d{1,2})\/([a-z]{3})\.?$/.exec(text?.trim() ?? "") ?? []
+  const month = MONTHS.indexOf(name) + 1
+  return month ? `${String(month).padStart(2, "0")}-${day.padStart(2, "0")}` : null
+}

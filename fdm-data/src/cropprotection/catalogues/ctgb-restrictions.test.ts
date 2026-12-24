@@ -1,0 +1,173 @@
+import { describe, expect, it } from "vitest"
+import type { CtgbRestriction } from "./ctgb-api.types"
+import { mapRestrictions } from "./ctgb-restrictions"
+
+const AREAS = "in grondwaterbeschermingsgebieden"
+const NETHERLANDS = "in Nederland"
+const BAN = `Om het grondwater te beschermen mag dit middel niet worden gebruikt ${AREAS}.`
+const AUTUMN =
+  "Om het grondwater te beschermen mag dit middel niet worden gebruikt in de periode van 1 september tot 1 maart."
+
+const place = (value: string) => ({ code: "{locatie}", value })
+const start = (value: string) => ({ code: "{start}", value })
+const end = (value: string) => ({ code: "{eind}", value })
+const sentence = (value: string) => ({ code: "{zin}", value })
+
+const map = (...parameters: NonNullable<CtgbRestriction["parameters"]>) =>
+  mapRestrictions([{ category: "Grondwater", parameters }])
+
+describe("mapRestrictions", () => {
+  it("gives an empty list without restrictions", () => {
+    expect(mapRestrictions(undefined)).toEqual({ restrictions: [], warnings: [] })
+  })
+
+  it("translates a ban for the whole year", () => {
+    expect(map(place(AREAS), start("01/jan."), end("31/dec."), sentence(` ${BAN}\n`))).toEqual({
+      restrictions: [
+        {
+          category: "Grondwater",
+          location: AREAS,
+          type: "ban",
+          start: "01-01",
+          end: "12-31",
+          sentence: BAN,
+        },
+      ],
+      warnings: [],
+    })
+  })
+
+  it.each([
+    `Om het grondwater te beschermen mag dit product niet toegepast worden ${AREAS}`,
+    `Om het grondwater te beschermen mag dit middel in de onbedekte teelt niet worden gebruikt ${AREAS}.`,
+    `Om het grondwater te beschermen mag dit middel niet worden gebruikt ${AREAS} in onbedekte teelten en walk-in tunnels.`,
+    "Om het grondwater te beschermen mag dit middel niet worden gebruikt in grondwater- beschermingsgebieden.",
+  ])("sees a ban in: %s", (text) => {
+    const { restrictions } = map(place(AREAS), start("01/jan."), end("31/dec."), sentence(text))
+    expect(restrictions[0].type).toBe("ban")
+  })
+
+  it.each([
+    `Om het grondwater te beschermen mag dit middel in de teelt van bloembollen niet worden gebruikt ${AREAS}.`,
+    `Om het grondwater te beschermen mag dit middel niet worden gebruikt ${AREAS}, tenzij de grond veel organische stof bevat.`,
+    `Om het grondwater te beschermen mag dit middel slechts eens per 2 jaar worden toegepast ${AREAS}.`,
+    `Om het grondwater te beschermen mag dit middel in grondgebonden, bedekte teelten niet worden gebruikt ${AREAS}.`,
+  ])("sees a condition in: %s", (text) => {
+    const { restrictions } = map(place(AREAS), start("01/jan."), end("31/dec."), sentence(text))
+    expect(restrictions[0].type).toBe("condition")
+  })
+
+  it("sees a ban for a part of the year as a condition", () => {
+    const { restrictions, warnings } = map(
+      place(AREAS),
+      start("01/sep."),
+      end("01/mrt."),
+      sentence(BAN),
+    )
+    expect(restrictions[0]).toMatchObject({ type: "condition", start: "09-01", end: "03-01" })
+    expect(warnings).toEqual([])
+  })
+
+  it("reads a month without a full stop", () => {
+    const { restrictions } = map(
+      place(NETHERLANDS),
+      start("01/mei"),
+      end("31/jul."),
+      sentence("Niet spuiten."),
+    )
+    expect(restrictions[0]).toMatchObject({ start: "05-01", end: "07-31" })
+  })
+
+  it("splits several restrictions in one item", () => {
+    const { restrictions, warnings } = map(
+      place(NETHERLANDS),
+      start("01/sep."),
+      end("01/mrt."),
+      sentence(AUTUMN),
+      place(AREAS),
+      start("01/jan."),
+      end("31/dec."),
+      sentence(BAN),
+    )
+    expect(restrictions).toMatchObject([
+      { location: NETHERLANDS, type: "condition", start: "09-01", end: "03-01", sentence: AUTUMN },
+      { location: AREAS, type: "ban", start: "01-01", end: "12-31", sentence: BAN },
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  it.each([
+    [
+      "the codes come in another order",
+      [
+        start("01/jan."),
+        end("31/dec."),
+        place(NETHERLANDS),
+        start("01/sep."),
+        end("01/mrt."),
+        sentence(AUTUMN),
+        place(AREAS),
+        sentence(BAN),
+      ],
+    ],
+    [
+      "the parts do not agree with their sentence",
+      [
+        end("01/mrt."),
+        sentence(AUTUMN),
+        place(AREAS),
+        start("01/jan."),
+        end("31/dec."),
+        sentence(BAN),
+        place(NETHERLANDS),
+        start("01/sep."),
+      ],
+    ],
+  ])("follows the sentences when %s", (_, parameters) => {
+    const { restrictions, warnings } = map(...parameters)
+    expect(restrictions).toMatchObject([
+      { location: NETHERLANDS, type: "condition", start: null, end: null, sentence: AUTUMN },
+      { location: AREAS, type: "ban", start: null, end: null, sentence: BAN },
+    ])
+    expect(warnings.filter((warning) => warning.includes("unclear period"))).toHaveLength(2)
+  })
+
+  it("follows a sentence about groundwater areas when the location is the Netherlands", () => {
+    const { restrictions, warnings } = map(
+      place(NETHERLANDS),
+      start("01/jan."),
+      end("31/dec."),
+      sentence(BAN),
+    )
+    expect(restrictions[0]).toMatchObject({ location: AREAS, type: "ban", start: "01-01" })
+    expect(warnings).toHaveLength(1)
+  })
+
+  it("leaves out a period that differs from the one in the sentence", () => {
+    const { restrictions, warnings } = map(
+      place(NETHERLANDS),
+      start("01/mrt."),
+      end("01/sep."),
+      sentence(AUTUMN),
+    )
+    expect(restrictions[0]).toMatchObject({ type: "condition", start: null, end: null })
+    expect(warnings).toHaveLength(1)
+  })
+
+  it("reports an unknown month", () => {
+    const { restrictions, warnings } = map(
+      place(NETHERLANDS),
+      start("01/xyz"),
+      end("31/dec."),
+      sentence("Niet spuiten."),
+    )
+    expect(restrictions[0]).toMatchObject({ type: "condition", start: null, end: null })
+    expect(warnings).toHaveLength(1)
+  })
+
+  it("reports a restriction without a sentence", () => {
+    const { restrictions, warnings } = map(place(AREAS), start("01/jan."), end("31/dec."))
+    expect(restrictions).toEqual([])
+    expect(warnings).toEqual(["restriction without a sentence"])
+  })
+})

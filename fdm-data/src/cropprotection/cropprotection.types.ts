@@ -40,9 +40,12 @@ export interface CatalogueCropProtectionUseRestriction {
    * restriction, to be read in `sentence`. Derived from the period and the sentence.
    */
   type: "ban" | "condition"
-  /** First day of the period in each year, as `MM-DD` */
+  /**
+   * First day of the period in each year, as `MM-DD`; `null` when the period from Ctgb does not agree
+   * with the sentence, which then has to be read. A `ban` without a period applies all year.
+   */
   start: string | null
-  /** Last day of the period in each year, as `MM-DD`; before `start` when it runs over New Year */
+  /** Last day of the period in each year, as `MM-DD`; before `start` when it runs over New Year. `null`: see `start` */
   end: string | null
   /** The full sentence on the label */
   sentence: string
@@ -56,9 +59,21 @@ export interface CatalogueCropProtectionSubstance {
   g_substance_name: string
   /** CAS number, e.g. "119446-68-3". Source: `substance.casNumber`. */
   g_substance_cas: string | null
-  /** Content in the product, in `g_substance_content_unit`. Source: `concentration`. */
+  /**
+   * Content in the product, in `g_substance_content_unit`; `null` when Ctgb gives a range,
+   * which is then in `g_substance_content_text`. Source: `concentration`.
+   */
   g_substance_content: number | null
-  /** Unit of the content, e.g. "G/L", "G/KG" or "%w/w". Source: `concentrationUnit.unitNL`. */
+  /**
+   * Content as Ctgb writes it when it is not one number, e.g. the range "1x10^9-1x10^10", which is
+   * common for micro-organisms; `null` when `g_substance_content` has the number.
+   * Source: `concentration`.
+   */
+  g_substance_content_text: string | null
+  /**
+   * Unit of the content, e.g. "G/L", "G/KG" or "%w/w". Micro-organisms have a number of living units,
+   * e.g. "CFU/G", which cannot be converted to kg. Source: `concentrationUnit.unitNL`.
+   */
   g_substance_content_unit: string | null
   /** Whether it is a priority hazardous substance under Directive 2008/105/EC, Annex I, Part A */
   g_substance_priority_hazardous: boolean
