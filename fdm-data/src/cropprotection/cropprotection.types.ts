@@ -285,9 +285,9 @@ export interface CropProtectionAreaRuleItem {
    * `ban_substances` rule on all substances with `g_substance_priority_hazardous`.
    */
   g_rule_substances: string[] | null
-  /** Link to the text of the rule */
+  /** Link to the text of the rule, or for a `notice` to an explanation */
   g_rule_url: string
-  /** First day of the rule, as `YYYY-MM-DD` */
+  /** First day on which the current text of the rule applies, as `YYYY-MM-DD` */
   g_rule_valid_from: string
   /** Last day of the rule, as `YYYY-MM-DD`; `null` when it still applies */
   g_rule_valid_to: string | null

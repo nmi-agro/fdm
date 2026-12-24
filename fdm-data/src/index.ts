@@ -33,6 +33,7 @@ export {
 export { parseCattleEartag } from "./animal-identification/cattle-eartag"
 export type { CattleEartagResult } from "./animal-identification/cattle-eartag"
 export {
+  getCropProtectionAreaRules,
   getCropProtectionCatalogue,
   getCropProtectionCatalogueDate,
   getCropProtectionCropLinks,
@@ -46,6 +47,8 @@ export type {
   CatalogueCropProtectionUseCrop,
   CatalogueCropProtectionUseRestriction,
   CatalogueCropProtectionUseTarget,
+  CropProtectionAreaRuleItem,
+  CropProtectionAreaType,
   CropProtectionCropLinkItem,
   CropProtectionCropPurpose,
 } from "./cropprotection/cropprotection.types"

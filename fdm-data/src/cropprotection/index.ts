@@ -4,8 +4,10 @@ import type {
   CatalogueCropProtection,
   CatalogueCropProtectionItem,
   CatalogueCropProtectionName,
+  CropProtectionAreaRuleItem,
   CropProtectionCropLinkItem,
 } from "./cropprotection.types"
+import areaRules from "./area-rules.json"
 import { unpackCatalogue } from "./catalogues/ctgb-file"
 import cropLinks from "./crops.json"
 import { hashContent } from "./hash"
@@ -67,6 +69,26 @@ export async function getCropProtectionCatalogueDate(
  */
 export function getCropProtectionCropLinks(): CropProtectionCropLinkItem[] {
   return cropLinks as CropProtectionCropLinkItem[]
+}
+
+/**
+ * Gives the national rules on crop protection in the zones around drinking water wells:
+ *
+ * - Groundwater protection areas: no products with a priority hazardous substance (article 27a of
+ *   the Besluit gewasbeschermingsmiddelen en biociden). The article also bans these products near
+ *   surface water, which is not a zone and therefore not in this list.
+ * - Water extraction areas: a notice that the province can have its own rules, up to a ban on all
+ *   products. Article 27a does not name these areas.
+ *
+ * The rules of the provinces are not included. The restrictions on the label of a product are in
+ * `g_use_restrictions` of its uses. This is not legal advice: the text at `g_rule_url` is binding.
+ *
+ * All callers get the same list, so do not change it.
+ *
+ * @returns The rules
+ */
+export function getCropProtectionAreaRules(): CropProtectionAreaRuleItem[] {
+  return areaRules as CropProtectionAreaRuleItem[]
 }
 
 /** Loads the file only when it is needed, because it is large. */
