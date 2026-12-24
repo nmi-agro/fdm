@@ -1,5 +1,11 @@
 # Changelog fdm-app
 
+## 0.43.1
+
+### Patch Changes
+
+- [#1098](https://github.com/nmi-agro/fdm/pull/1098) [`bc939f8`](https://github.com/nmi-agro/fdm/commit/bc939f8bed543b535ca4404f9327b0b22d47aa1c) Thanks [@SvenVw](https://github.com/SvenVw)! - The farm dashboard stays open when one of its calculations can't be fetched, for example because the server is briefly unavailable or the connection drops. Only that tile now shows a message with "Opnieuw proberen"; before, the whole dashboard was replaced by the error page.
+
 ## 0.43.0
 
 ### Minor Changes
