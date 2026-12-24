@@ -47,7 +47,10 @@ export type CtgbItemSubstance = Omit<
 >
 
 /** A use with only the data from Ctgb. */
-export type CtgbItemUse = Omit<CatalogueCropProtectionUse, "g_use_substance_max" | "hash">
+export type CtgbItemUse = Omit<
+  CatalogueCropProtectionUse,
+  "g_use_crop_purpose" | "g_use_substance_max" | "hash"
+>
 
 /**
  * A product with only the data from Ctgb. The data from the reference files and the hashes are added
@@ -347,7 +350,7 @@ function mapUse(use: CtgbUse): { content: CtgbUseContent; warnings: string[] } {
   }
 
   const content: CtgbUseContent = {
-    g_use_crops: sortUnique(getSelected(use.targetCrops).map(mapCrop)),
+    g_use_crops: sortUnique(mapCrops(use.targetCrops)),
     g_use_targets: sortUnique(getSelected(use.targetOrganisms).map(mapTarget)),
     g_use_bbch_min: growthStage(from),
     g_use_bbch_max: growthStage(to),
@@ -368,8 +371,23 @@ function mapUse(use: CtgbUse): { content: CtgbUseContent; warnings: string[] } {
   return { content, warnings }
 }
 
-function mapCrop({ cropNL, groupNL, eppo }: CtgbCropNode): CatalogueCropProtectionUseCrop {
-  return { name: (cropNL ?? groupNL ?? "").trim(), eppo: [...(eppo ?? [])].sort() }
+/**
+ * Gives the crops at all levels of the tree that the use applies to, with the groups above them.
+ *
+ * A group is included when the label names the group. Some crops are only in the data as a group:
+ * "Framboos" is a group with the items "Japanse wijnbes" and "Taybes".
+ */
+function mapCrops(
+  nodes: CtgbCropNode[] = [],
+  groups: string[] = [],
+): CatalogueCropProtectionUseCrop[] {
+  return nodes.flatMap(({ cropNL, groupNL, eppo, selected, complete, items }) => {
+    const name = (cropNL ?? groupNL ?? "").trim()
+    return [
+      ...(selected || complete ? [{ name, groups, eppo: [...(eppo ?? [])].sort() }] : []),
+      ...mapCrops(items, [...groups, name]),
+    ]
+  })
 }
 
 /** Uses the Dutch name; many organisms only have a scientific name. */

@@ -94,18 +94,22 @@
         {
           "groupNL": "Fruitgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Kleinfruit",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Bessen",
                   "eppo": [],
+                  "complete": false,
                   "items": [
                     {
                       "groupNL": "Aalbes",
                       "eppo": [],
+                      "complete": true,
                       "items": [
                         { "cropNL": "Rode en witte bes", "eppo": ["RIBRU"], "selected": true },
                         { "cropNL": "Zwarte bes", "eppo": ["RIBNI"], "selected": true }
@@ -115,6 +119,7 @@
                     {
                       "groupNL": "Blauwe bes",
                       "eppo": [],
+                      "complete": true,
                       "items": [
                         { "cropNL": "(Blauwe) bosbes", "eppo": ["VACMY"], "selected": true },
                         { "cropNL": "Rode bosbes (vossebes)", "eppo": ["VACVI"], "selected": true }

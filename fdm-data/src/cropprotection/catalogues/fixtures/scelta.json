@@ -109,14 +109,17 @@
         {
           "groupNL": "Sierteeltgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Bloemisterijgewassen",
               "eppo": [],
+              "complete": true,
               "items": [
                 {
                   "groupNL": "Potplanten",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Phalaenopsis", "eppo": ["PQASS"], "selected": true },
                     { "cropNL": "Ficus", "eppo": ["FIUSS"], "selected": true },
@@ -524,6 +527,7 @@
                 {
                   "groupNL": "Trekheesters",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Skimmia", "eppo": ["SKMSS"], "selected": true },
                     { "cropNL": "Prunus", "eppo": ["PRNSS"], "selected": true },
@@ -535,6 +539,7 @@
                 {
                   "groupNL": "Snijbloemen",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Freesia", "eppo": ["FRESS"], "selected": true },
                     { "cropNL": "Eustoma", "eppo": ["EVMSS"], "selected": true },
@@ -696,6 +701,7 @@
                 {
                   "groupNL": "Snijgroen",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Asparagus", "eppo": ["ASPSS"], "selected": true },
                     { "cropNL": "Ruscus", "eppo": ["RUCSS"], "selected": true },
@@ -770,14 +776,17 @@
         {
           "groupNL": "Fruitgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Groot fruit",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Pitvruchten",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Appel", "eppo": ["MABSD"], "selected": true }]
                 }
               ]

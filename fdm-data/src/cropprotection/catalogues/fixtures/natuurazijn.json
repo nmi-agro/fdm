@@ -51,14 +51,17 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Granen",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Wintergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [
                     { "cropNL": "Spelt", "eppo": ["TRZSP"], "selected": true },
                     { "cropNL": "Wintertarwe", "eppo": ["TRZAW"], "selected": true }
@@ -67,6 +70,7 @@
                 {
                   "groupNL": "Zomergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Zomertarwe", "eppo": ["TRZAS"], "selected": true }]
                 }
               ]
@@ -121,19 +125,23 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Granen",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Wintergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Wintergerst", "eppo": ["HORVW"], "selected": true }]
                 },
                 {
                   "groupNL": "Zomergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Zomergerst", "eppo": ["HORVS"], "selected": true }]
                 }
               ]
@@ -180,17 +188,25 @@
         {
           "groupNL": "Openbaar groen en particuliere tuinen",
           "eppo": [],
+          "complete": true,
           "items": [
             {
               "groupNL": "Grasvegetatie",
               "eppo": [],
+              "complete": true,
               "items": [
-                { "groupNL": "Gazon (incl. graszodenteelt)", "eppo": [], "selected": true },
+                {
+                  "groupNL": "Gazon (incl. graszodenteelt)",
+                  "eppo": [],
+                  "selected": true,
+                  "complete": true
+                },
                 { "cropNL": "Grasbermen", "eppo": [], "selected": true },
                 { "cropNL": "Speelweide (incl. graszodenteelt)", "eppo": [], "selected": true },
                 {
                   "groupNL": "Sportveld (incl. graszodenteelt)",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Sportveld (incl. graszodenteelt)", "eppo": [], "selected": true },
                     { "cropNL": "Golfterrein", "eppo": [], "selected": true }
@@ -201,8 +217,9 @@
             {
               "groupNL": "Houtige beplanting",
               "eppo": [],
+              "complete": true,
               "items": [
-                { "groupNL": "Laan- en perkbomen", "eppo": [], "selected": true },
+                { "groupNL": "Laan- en perkbomen", "eppo": [], "selected": true, "complete": true },
                 { "cropNL": "Windsingels en -schermen en -hagen", "eppo": [], "selected": true },
                 { "cropNL": "Overige houtige beplantingen", "eppo": [], "selected": true }
               ]

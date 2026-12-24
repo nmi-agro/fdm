@@ -23,5 +23,9 @@
     "preserveWhitespace": true
   },
   "sortPackageJson": true,
-  "ignorePatterns": [".claude/skills/**", "fdm-data/src/cropprotection/catalogues/ctgb.json"]
+  "ignorePatterns": [
+    ".claude/skills/**",
+    "fdm-data/src/cropprotection/catalogues/ctgb.json",
+    "fdm-data/src/cropprotection/crops.json"
+  ]
 }

@@ -70,14 +70,17 @@
         {
           "groupNL": "Fruitgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Groot fruit",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Pitvruchten",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Appel", "eppo": ["MABSD"], "selected": true }]
                 }
               ]
@@ -111,18 +114,22 @@
         {
           "groupNL": "Fruitgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Groot fruit",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Pitvruchten",
                   "eppo": [],
+                  "complete": false,
                   "items": [
                     {
                       "groupNL": "Peer",
                       "eppo": [],
+                      "complete": true,
                       "items": [
                         { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
                         { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }

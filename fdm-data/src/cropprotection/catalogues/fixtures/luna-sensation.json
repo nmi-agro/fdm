@@ -59,14 +59,17 @@
         {
           "groupNL": "Groenteteelt",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Wortel- en knolgewassen",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Overige wortel- en knolgewassen",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Knolselderij", "eppo": ["APUGR"], "selected": true }]
                 }
               ]
@@ -146,14 +149,17 @@
         {
           "groupNL": "Groenteteelt",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Stengelgroenten",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Asperge",
                   "eppo": ["ASPOF"],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Groene asperge", "eppo": ["ASPOF"], "selected": true },
                     { "cropNL": "Witte asperge", "eppo": ["ASPOF"], "selected": true }

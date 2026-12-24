@@ -1,9 +1,11 @@
 import type { CtgbItem, CtgbItemUse } from "./ctgb-map"
 import { hashContent } from "../hash"
 
+const CROPS = "g_use_crops" satisfies keyof CtgbItemUse
+
 /** Fields of a use that often have the same value in many uses */
 const SHARED_FIELDS: ReadonlySet<string> = new Set<keyof CtgbItemUse>([
-  "g_use_crops",
+  CROPS,
   "g_use_targets",
   "g_use_remarks",
   "g_use_restrictions",
@@ -11,14 +13,17 @@ const SHARED_FIELDS: ReadonlySet<string> = new Set<keyof CtgbItemUse>([
 
 /**
  * The content of `ctgb.json`: the products from Ctgb, written in a short way. Without it the file
- * would be six times as large.
+ * would be many times as large.
  */
 export interface CtgbFile {
   /** Day the data was downloaded from Ctgb, as `YYYY-MM-DD` */
   downloaded: string
   /** Names of the fields of a use, in the order of the values in `uses` */
   useFields: string[]
-  /** Values of the shared fields, by the code that is used for them in `uses` */
+  /**
+   * Values of the shared fields, by the code that is used for them in `uses`. A list of crops has
+   * the codes of its crops, because the same crops are in many lists.
+   */
   shared: Record<string, unknown>
   /** Products, with the values of every use in the order of `useFields` */
   products: (Omit<CtgbItem, "uses"> & { uses: unknown[][] })[]
@@ -46,6 +51,11 @@ export async function packCatalogue(items: CtgbItem[], downloaded: string): Prom
     return code
   }
 
+  const shareField = async (field: string, value: unknown): Promise<unknown> => {
+    if (!SHARED_FIELDS.has(field) || value === null) return value
+    return await share(field === CROPS ? await Promise.all((value as unknown[]).map(share)) : value)
+  }
+
   const products: CtgbFile["products"] = []
   for (const item of items) {
     const uses: unknown[][] = []
@@ -54,13 +64,7 @@ export async function packCatalogue(items: CtgbItem[], downloaded: string): Prom
       if (values.map(([field]) => field).join() !== useFields.join()) {
         throw new Error(`${use.g_use_key} has other fields than the first use`)
       }
-      uses.push(
-        await Promise.all(
-          values.map(async ([field, value]) =>
-            SHARED_FIELDS.has(field) && value !== null ? await share(value) : value,
-          ),
-        ),
-      )
+      uses.push(await Promise.all(values.map(([field, value]) => shareField(field, value))))
     }
     products.push({ ...item, uses })
   }
@@ -78,12 +82,21 @@ export async function packCatalogue(items: CtgbItem[], downloaded: string): Prom
  * @param file - Content of `ctgb.json`
  */
 export function unpackCatalogue({ useFields, shared, products }: CtgbFile): CtgbItem[] {
+  const getShared = (code: unknown): unknown => {
+    if (typeof code !== "string" || !(code in shared)) {
+      throw new Error(`No value with the code ${JSON.stringify(code)}`)
+    }
+    return shared[code]
+  }
+  const cropLists = new Map<unknown, unknown[]>()
+  const getCrops = (code: unknown): unknown[] => {
+    const crops = cropLists.get(code) ?? (getShared(code) as unknown[]).map(getShared)
+    cropLists.set(code, crops)
+    return crops
+  }
   const getValue = (field: string, value: unknown) => {
     if (!SHARED_FIELDS.has(field) || value === null) return value
-    if (typeof value !== "string" || !(value in shared)) {
-      throw new Error(`No value with the code ${JSON.stringify(value)}`)
-    }
-    return shared[value]
+    return field === CROPS ? getCrops(value) : getShared(value)
   }
   return products.map((product) => ({
     ...product,

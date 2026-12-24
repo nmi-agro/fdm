@@ -43,10 +43,12 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Maïs",
               "eppo": [],
+              "complete": true,
               "items": [
                 { "cropNL": "Corn cob mix", "eppo": ["ZEAMX"], "selected": true },
                 { "cropNL": "Korrelmaïs", "eppo": ["ZEAMX"], "selected": true },
@@ -105,10 +107,12 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Aardappelen",
               "eppo": [],
+              "complete": true,
               "items": [
                 { "cropNL": "Pootaardappel", "eppo": ["SOLTU"], "selected": true },
                 { "cropNL": "Consumptieaardappel", "eppo": ["SOLTU"], "selected": true },
@@ -170,14 +174,17 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Granen",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Wintergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [
                     { "cropNL": "Spelt", "eppo": ["TRZSP"], "selected": true },
                     { "cropNL": "Triticale", "eppo": ["TTLWI"], "selected": true },
@@ -189,6 +196,7 @@
                 {
                   "groupNL": "Zomergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [
                     { "cropNL": "Zomergerst", "eppo": ["HORVS"], "selected": true },
                     { "cropNL": "Zomerrogge", "eppo": ["SECCS"], "selected": true },
@@ -257,14 +265,17 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Granen",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Wintergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [
                     { "cropNL": "Spelt", "eppo": ["TRZSP"], "selected": true },
                     { "cropNL": "Triticale", "eppo": ["TTLWI"], "selected": true },
@@ -276,6 +287,7 @@
                 {
                   "groupNL": "Zomergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [
                     { "cropNL": "Zomergerst", "eppo": ["HORVS"], "selected": true },
                     { "cropNL": "Zomerrogge", "eppo": ["SECCS"], "selected": true },
@@ -341,14 +353,17 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Oliehoudende zaden",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Koolzaad",
                   "eppo": ["BRSNN"],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Raapzaad", "eppo": ["BRSRO"], "selected": true },
                     { "cropNL": "Winterkoolzaad", "eppo": ["BRSNW"], "selected": true },
@@ -360,14 +375,17 @@
             {
               "groupNL": "Groenbemesters",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Kruisbloemige groenbemesters",
                   "eppo": [],
+                  "complete": false,
                   "items": [
                     {
                       "groupNL": "Koolzaad",
                       "eppo": ["BRSNN"],
+                      "complete": true,
                       "items": [
                         { "cropNL": "Winterkoolzaad", "eppo": [], "selected": true },
                         { "cropNL": "Zomerkoolzaad", "eppo": [], "selected": true }
@@ -440,18 +458,22 @@
         {
           "groupNL": "Fruitgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Groot fruit",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Pitvruchten",
                   "eppo": [],
+                  "complete": false,
                   "items": [
                     {
                       "groupNL": "Peer",
                       "eppo": [],
+                      "complete": true,
                       "items": [
                         { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
                         { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }
@@ -513,18 +535,22 @@
         {
           "groupNL": "Fruitgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Groot fruit",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Pitvruchten",
                   "eppo": [],
+                  "complete": false,
                   "items": [
                     {
                       "groupNL": "Peer",
                       "eppo": [],
+                      "complete": true,
                       "items": [
                         { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
                         { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }

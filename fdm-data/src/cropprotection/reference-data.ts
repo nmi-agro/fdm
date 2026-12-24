@@ -1,5 +1,6 @@
 import type { CtgbItem } from "./catalogues/ctgb-map"
 import type { CatalogueCropProtectionItem } from "./cropprotection.types"
+import { getCropPurpose } from "./crop-link"
 import organicSubstances from "./organic-substances.json"
 import prioritySubstances from "./priority-substances.json"
 import substanceCaps from "./substance-caps.json"
@@ -19,7 +20,8 @@ const priorityCas = new Set(prioritySubstances.substances.flatMap(({ cas }) => c
 
 /**
  * Adds the data that Ctgb does not give: whether the substances are allowed in organic farming,
- * whether they are priority hazardous substances, and the maximum amount per 12 months.
+ * whether they are priority hazardous substances, the maximum amount per 12 months, and whether a use
+ * is only for a crop grown for seed or young plants.
  *
  * @param item - Product with only the data from Ctgb
  * @returns The product with all fields of the catalogue, except the hashes
@@ -41,7 +43,11 @@ export function addReferenceData(item: CtgbItem): CatalogueCropProtectionItem {
     ...item,
     g_organic: combineOrganic(substances.map((substance) => substance.g_substance_organic)),
     substances,
-    uses: item.uses.map((use) => ({ ...use, g_use_substance_max: substanceMax })),
+    uses: item.uses.map((use) => ({
+      ...use,
+      g_use_crop_purpose: getCropPurpose(use),
+      g_use_substance_max: substanceMax,
+    })),
   }
 }
 

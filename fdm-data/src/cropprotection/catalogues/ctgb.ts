@@ -199,8 +199,8 @@ function reduceCrops(nodes: CtgbCropNode[] | undefined): CtgbCropNode[] | undefi
   return nodes?.flatMap((node) => {
     const items = reduceCrops(node.items)
     if (!node.selected && !items?.length) return []
-    const { cropNL, groupNL, eppo, selected } = node
-    return [{ cropNL, groupNL, eppo, selected, items: items?.length ? items : undefined }]
+    const { cropNL, groupNL, eppo, selected, complete } = node
+    return [{ cropNL, groupNL, eppo, selected, complete, items: items?.length ? items : undefined }]
   })
 }
 

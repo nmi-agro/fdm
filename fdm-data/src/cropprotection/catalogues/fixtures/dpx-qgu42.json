@@ -58,10 +58,12 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Aardappelen",
               "eppo": [],
+              "complete": true,
               "items": [
                 { "cropNL": "Pootaardappel", "eppo": ["SOLTU"], "selected": true },
                 { "cropNL": "Consumptieaardappel", "eppo": ["SOLTU"], "selected": true },
@@ -117,14 +119,17 @@
         {
           "groupNL": "Groenteteelt",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Bladgroenten",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Sla; Lactuca spp",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Batavia", "eppo": ["LACSS"], "selected": true },
                     { "cropNL": "Bindsla", "eppo": ["LACSS"], "selected": true },
@@ -185,14 +190,17 @@
         {
           "groupNL": "Groenteteelt",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Ui-achtigen",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Uien",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Zaaiui", "eppo": ["ALLCE"], "selected": true },
                     { "cropNL": "Eerstejaars plantui", "eppo": ["ALLCE"], "selected": true },
@@ -252,14 +260,17 @@
         {
           "groupNL": "Groenteteelt",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Ui-achtigen",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Sjalotten",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Zaaisjalot", "eppo": ["ALLAS"], "selected": true },
                     { "cropNL": "Plantsjalot", "eppo": ["ALLAS"], "selected": true }
@@ -316,11 +327,13 @@
         {
           "groupNL": "Groenteteelt",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Ui-achtigen",
               "eppo": [],
-              "items": [{ "groupNL": "Knoflook", "eppo": [], "selected": true }]
+              "complete": false,
+              "items": [{ "groupNL": "Knoflook", "eppo": [], "selected": true, "complete": true }]
             }
           ]
         }

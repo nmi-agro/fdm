@@ -13,10 +13,21 @@
 /** Name of a crop protection catalogue. */
 export type CatalogueCropProtectionName = "ctgb"
 
-/** A crop on the label. */
+/**
+ * A crop on the label, or a crop group.
+ *
+ * The name of a group does not mean that every crop in it is allowed: for "Ui-achtigen m.u.v.
+ * zaaiui" the list has the group and its crops, except "Zaaiui". So look for the crop itself.
+ */
 export interface CatalogueCropProtectionUseCrop {
   /** Dutch name of the crop, e.g. "Consumptieaardappel" */
   name: string
+  /**
+   * Groups the crop belongs to on the label, from large to small, e.g. ["Akkerbouwgewassen",
+   * "Aardappelen"]. Needed to know what the name means: "Appel" is a crop in the group
+   * "Fruitgewassen" and a tree in a nursery in the group "Boomkwekerijgewassen".
+   */
+  groups: string[]
   /** EPPO codes of the crop, e.g. ["SOLTU"]; empty when Ctgb gives none, several for a crop group */
   eppo: string[]
 }
@@ -85,12 +96,25 @@ export interface CatalogueCropProtectionSubstance {
   g_substance_organic: boolean | null
 }
 
+/**
+ * What the crop on the label is grown for, when that is not the normal product: seed for sowing, or
+ * young plants (propagation).
+ */
+export type CropProtectionCropPurpose = "seed" | "propagation"
+
 /** One legal use of a product: on which crops, against what, how much and when. */
 export interface CatalogueCropProtectionUse {
   /** Unique key of the use, e.g. "ctgb_14709_WG 01" */
   g_use_key: string
-  /** Crops the product may be used on. Source: selected `targetCrops`. */
+  /** Crops the product may be used on. Source: selected and complete `targetCrops`. */
   g_use_crops: CatalogueCropProtectionUseCrop[]
+  /**
+   * Set when the remarks limit the use to the crop grown for seed or for young plants, e.g.
+   * "pastinaak voor zaadteelt". The use is then not allowed on the normal crop. `null` when there is
+   * no such limit, or when the names in `g_use_crops` already show it, e.g. "Groentenzaadteelt".
+   * Derived from `remarks`, because Ctgb has no field for it.
+   */
+  g_use_crop_purpose: CropProtectionCropPurpose | null
   /** Targets the product may be used against. Source: selected `targetOrganisms`. */
   g_use_targets: CatalogueCropProtectionUseTarget[]
   /** First growth stage of the crop (BBCH, 0-99). Source: `growthStage.from`. */
@@ -201,15 +225,34 @@ export interface CatalogueCropProtectionItem {
 export type CatalogueCropProtection = CatalogueCropProtectionItem[]
 
 /**
- * Link between a cultivation in FDM and a crop on the labels. A cultivation can have several links:
- * permanent grassland is both "Weiland" and "Maaigrasland".
+ * Link between a cultivation in FDM and a crop on the labels.
+ *
+ * A use applies to the cultivation when one of its `g_use_crops` has the name `g_crop_label_term`
+ * and has `g_crop_label_group` in its `groups`, and when `g_use_crop_purpose` is the same as
+ * `g_crop_label_purpose`. A cultivation can have several links: "Asperges" is both "Groene
+ * asperge" and "Witte asperge" on the labels.
+ *
+ * A cultivation that stands for many crops, such as "bos- en haagplanten", has no link: a label can
+ * exclude some of those crops, so the user has to read the label. Exceptions are other pome and stone
+ * fruit and other small fruit, linked to the group: Ctgb leaves out these groups when a label
+ * excludes one of the fruits.
  */
 export interface CropProtectionCropLinkItem {
-  /** Cultivation in the BRP catalogue, e.g. "nl_233" */
+  /** Code of the cultivation in FDM, e.g. "nl_233" */
   b_lu_catalogue: string
-  /** Name of the crop on the Ctgb labels, e.g. "Wintertarwe" */
-  g_crop_label_term: string
-  /** EPPO code of the cultivation, e.g. "TRZAW" */
+  /**
+   * Name of the crop on the labels, e.g. "Wintertarwe". Null when no label has the
+   * crop: then no use applies, and the link only gives the EPPO code.
+   */
+  g_crop_label_term: string | null
+  /**
+   * Group on the labels in which the name has the right meaning, e.g. "Wintergraan". Null when
+   * `g_crop_label_term` is null.
+   */
+  g_crop_label_group: string | null
+  /** Purpose of the crop, for a cultivation for seed or young plants; null for the normal product */
+  g_crop_label_purpose: CropProtectionCropPurpose | null
+  /** EPPO code of the crop, e.g. "TRZAW"; null when there is none */
   g_crop_eppo: string | null
   /** Whether a person has checked the link */
   checked: boolean

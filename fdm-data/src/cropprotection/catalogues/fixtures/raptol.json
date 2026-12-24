@@ -105,14 +105,17 @@
         {
           "groupNL": "Sierteeltgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Bloemisterijgewassen",
               "eppo": [],
+              "complete": true,
               "items": [
                 {
                   "groupNL": "Potplanten",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Phalaenopsis", "eppo": ["PQASS"], "selected": true },
                     { "cropNL": "Ficus", "eppo": ["FIUSS"], "selected": true },
@@ -520,6 +523,7 @@
                 {
                   "groupNL": "Trekheesters",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Skimmia", "eppo": ["SKMSS"], "selected": true },
                     { "cropNL": "Prunus", "eppo": ["PRNSS"], "selected": true },
@@ -531,6 +535,7 @@
                 {
                   "groupNL": "Snijbloemen",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Freesia", "eppo": ["FRESS"], "selected": true },
                     { "cropNL": "Eustoma", "eppo": ["EVMSS"], "selected": true },
@@ -692,6 +697,7 @@
                 {
                   "groupNL": "Snijgroen",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Asparagus", "eppo": ["ASPSS"], "selected": true },
                     { "cropNL": "Ruscus", "eppo": ["RUCSS"], "selected": true },
@@ -705,10 +711,12 @@
             {
               "groupNL": "Boomkwekerijgewassen",
               "eppo": [],
+              "complete": true,
               "items": [
                 {
                   "groupNL": "Laanbomen",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Magnolia", "eppo": ["MAGSS"], "selected": true },
                     { "cropNL": "Prunus", "eppo": ["PRNSS"], "selected": true },
@@ -795,6 +803,7 @@
                 {
                   "groupNL": "Sierheesters",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Hibiscus", "eppo": ["HIBSS"], "selected": true },
                     { "cropNL": "Hebe", "eppo": ["HBESS"], "selected": true },
@@ -989,6 +998,7 @@
                 {
                   "groupNL": "Coniferen",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Taxus", "eppo": ["TAXSS"], "selected": true },
                     {
@@ -1033,6 +1043,7 @@
                 {
                   "groupNL": "Heide soorten",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     {
                       "cropNL": "Overige heide soorten",
@@ -1082,6 +1093,7 @@
                 {
                   "groupNL": "Bos- en haagplantsoen",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Taxus", "eppo": ["TAXSS"], "selected": true },
                     {
@@ -1143,6 +1155,7 @@
                 {
                   "groupNL": "Vruchtbomen en -struiken",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Corylus avellana", "eppo": ["CYLAV"], "selected": true },
                     {
@@ -1186,6 +1199,7 @@
                 {
                   "groupNL": "Klimplanten",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Actinidia", "eppo": ["ATISS"], "selected": true },
                     {
@@ -1215,6 +1229,7 @@
                 {
                   "groupNL": "Rozen",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Roos", "eppo": ["ROSSS"], "selected": true },
                     { "cropNL": "Buitenrozen", "eppo": [], "selected": true },
@@ -1224,6 +1239,7 @@
                 {
                   "groupNL": "Kerstbomen",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Zilverspar", "eppo": ["ABISS"], "selected": true },
                     { "cropNL": "Spar", "eppo": ["PIESS"], "selected": true }
@@ -1234,6 +1250,7 @@
             {
               "groupNL": "Vaste plantenteelt",
               "eppo": [],
+              "complete": true,
               "items": [
                 { "cropNL": "Geranium", "eppo": ["GERSS"], "selected": true },
                 { "cropNL": "Begonia", "eppo": ["BEGSS"], "selected": true },
@@ -1665,7 +1682,8 @@
         {
           "groupNL": "In en om het huis binnen de prive-sfeer (amateur)",
           "eppo": [],
-          "items": [{ "groupNL": "Kamerplanten", "eppo": [], "selected": true }]
+          "complete": false,
+          "items": [{ "groupNL": "Kamerplanten", "eppo": [], "selected": true, "complete": true }]
         }
       ],
       "targetOrganisms": [

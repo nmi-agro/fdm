@@ -57,10 +57,12 @@
         {
           "groupNL": "Openbaar groen en particuliere tuinen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Houtige beplanting",
               "eppo": [],
+              "complete": false,
               "items": [{ "cropNL": "Overige houtige beplantingen", "eppo": [], "selected": true }]
             }
           ]

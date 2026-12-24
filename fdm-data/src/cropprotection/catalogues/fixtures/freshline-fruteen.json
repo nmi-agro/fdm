@@ -43,7 +43,15 @@
         {
           "groupNL": "Voorraadbescherming opgeslagen producten",
           "eppo": [],
-          "items": [{ "groupNL": "Eetbare producten in opslag", "eppo": [], "selected": true }]
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Eetbare producten in opslag",
+              "eppo": [],
+              "selected": true,
+              "complete": true
+            }
+          ]
         }
       ],
       "targetOrganisms": [

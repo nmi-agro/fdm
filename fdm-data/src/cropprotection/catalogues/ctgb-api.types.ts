@@ -37,12 +37,14 @@ export interface CtgbSubstance {
   concentrationUnit?: { unitNL?: string }
 }
 
-/** A crop or crop group. The use applies to the nodes with `selected`. */
+/** A crop or crop group. The use applies to the nodes with `selected` or `complete`. */
 export interface CtgbCropNode {
   cropNL?: string
   groupNL?: string
   eppo?: string[]
   selected?: boolean
+  /** Whether the label names the group; crops that the label excludes are not in `items` */
+  complete?: boolean
   items?: CtgbCropNode[]
 }
 

@@ -91,14 +91,17 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Granen",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Wintergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Wintertarwe", "eppo": ["TRZAW"], "selected": true }]
                 }
               ]
@@ -151,14 +154,17 @@
         {
           "groupNL": "Fruitgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Groot fruit",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Steenvruchten",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Perzik", "eppo": ["PRNPS"], "selected": true }]
                 }
               ]
@@ -233,11 +239,13 @@
         {
           "groupNL": "In en om het huis binnen de prive-sfeer (amateur)",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Moestuin (eetbare gewassen in open lucht en/of kas)",
               "eppo": [],
-              "selected": true
+              "selected": true,
+              "complete": true
             }
           ]
         }

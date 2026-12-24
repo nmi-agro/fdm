@@ -85,10 +85,12 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Bieten",
               "eppo": [],
+              "complete": true,
               "items": [
                 { "cropNL": "Suikerbiet", "eppo": ["BEAVA"], "selected": true },
                 { "cropNL": "Voederbiet", "eppo": ["BEAVC"], "selected": true }

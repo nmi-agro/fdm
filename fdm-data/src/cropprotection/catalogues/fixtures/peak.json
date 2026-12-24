@@ -66,10 +66,12 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Maïs",
               "eppo": [],
+              "complete": false,
               "items": [{ "cropNL": "Snijmaïs", "eppo": ["ZEAMX"], "selected": true }]
             }
           ]

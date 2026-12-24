@@ -65,18 +65,22 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Groenbemesters",
               "eppo": [],
+              "complete": true,
               "items": [
                 {
                   "groupNL": "Vlinderbloemige groenbemesters",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     {
                       "groupNL": "Klaver",
                       "eppo": [],
+                      "complete": true,
                       "items": [
                         { "cropNL": "Alexandrijnse klaver", "eppo": ["TRFAL"], "selected": true },
                         { "cropNL": "Bastaardklaver", "eppo": ["TRFHY"], "selected": true },
@@ -106,11 +110,13 @@
                 {
                   "groupNL": "Grasachtige groenbemesters",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Rogge", "eppo": ["SECCE"], "selected": true },
                     {
                       "groupNL": "Raaigras",
                       "eppo": ["LOLSS"],
+                      "complete": true,
                       "items": [
                         { "cropNL": "Engels raaigras", "eppo": ["LOLSS"], "selected": true },
                         { "cropNL": "Italiaans raaigras", "eppo": ["LOLSS"], "selected": true },
@@ -123,11 +129,13 @@
                 {
                   "groupNL": "Kruisbloemige groenbemesters",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Bladrammenas", "eppo": ["RAPSA"], "selected": true },
                     {
                       "groupNL": "Koolzaad",
                       "eppo": ["BRSNN"],
+                      "complete": true,
                       "items": [
                         { "cropNL": "Winterkoolzaad", "eppo": ["BRSNN"], "selected": true },
                         { "cropNL": "Zomerkoolzaad", "eppo": ["BRSNN"], "selected": true }
@@ -140,6 +148,7 @@
                 {
                   "groupNL": "Overige groenbemesters",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Facelia", "eppo": ["PHCTA"], "selected": true },
                     { "cropNL": "Spurrie", "eppo": ["SPRAR"], "selected": true },
@@ -150,6 +159,7 @@
                     {
                       "groupNL": "Bladraap",
                       "eppo": ["BRSRR"],
+                      "complete": true,
                       "items": [
                         { "cropNL": "Meiraap", "eppo": ["BRSRR"], "selected": true },
                         { "cropNL": "Raapzaad", "eppo": ["BRSRR"], "selected": true },
@@ -2104,18 +2114,22 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Groenbemesters",
               "eppo": [],
+              "complete": true,
               "items": [
                 {
                   "groupNL": "Vlinderbloemige groenbemesters",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     {
                       "groupNL": "Klaver",
                       "eppo": [],
+                      "complete": true,
                       "items": [
                         { "cropNL": "Alexandrijnse klaver", "eppo": ["TRFAL"], "selected": true },
                         { "cropNL": "Bastaardklaver", "eppo": ["TRFHY"], "selected": true },
@@ -2145,11 +2159,13 @@
                 {
                   "groupNL": "Grasachtige groenbemesters",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Rogge", "eppo": ["SECCE"], "selected": true },
                     {
                       "groupNL": "Raaigras",
                       "eppo": ["LOLSS"],
+                      "complete": true,
                       "items": [
                         { "cropNL": "Engels raaigras", "eppo": ["LOLSS"], "selected": true },
                         { "cropNL": "Italiaans raaigras", "eppo": ["LOLSS"], "selected": true },
@@ -2162,11 +2178,13 @@
                 {
                   "groupNL": "Kruisbloemige groenbemesters",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Bladrammenas", "eppo": ["RAPSA"], "selected": true },
                     {
                       "groupNL": "Koolzaad",
                       "eppo": ["BRSNN"],
+                      "complete": true,
                       "items": [
                         { "cropNL": "Winterkoolzaad", "eppo": ["BRSNN"], "selected": true },
                         { "cropNL": "Zomerkoolzaad", "eppo": ["BRSNN"], "selected": true }
@@ -2179,6 +2197,7 @@
                 {
                   "groupNL": "Overige groenbemesters",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Facelia", "eppo": ["PHCTA"], "selected": true },
                     { "cropNL": "Spurrie", "eppo": ["SPRAR"], "selected": true },
@@ -2189,6 +2208,7 @@
                     {
                       "groupNL": "Bladraap",
                       "eppo": ["BRSRR"],
+                      "complete": true,
                       "items": [
                         { "cropNL": "Meiraap", "eppo": ["BRSRR"], "selected": true },
                         { "cropNL": "Raapzaad", "eppo": ["BRSRR"], "selected": true },

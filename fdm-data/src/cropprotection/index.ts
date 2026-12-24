@@ -4,8 +4,10 @@ import type {
   CatalogueCropProtection,
   CatalogueCropProtectionItem,
   CatalogueCropProtectionName,
+  CropProtectionCropLinkItem,
 } from "./cropprotection.types"
 import { unpackCatalogue } from "./catalogues/ctgb-file"
+import cropLinks from "./crops.json"
 import { hashContent } from "./hash"
 import { addReferenceData } from "./reference-data"
 
@@ -49,6 +51,20 @@ export async function getCropProtectionCatalogueDate(
   catalogueName: CatalogueCropProtectionName,
 ): Promise<string> {
   return (await loadCatalogue(catalogueName)).downloaded
+}
+
+/**
+ * Gives the links between the cultivations in FDM and the crops on the labels. Use them to find the
+ * uses that apply to a cultivation; {@link CropProtectionCropLinkItem} describes the rule.
+ *
+ * Cultivations without a crop on the labels, such as a pond, have no link. Neither have those that
+ * stand for many crops, such as "bos- en haagplanten". The links with `checked: false` are a draft
+ * that nobody has checked yet.
+ *
+ * @returns The links, sorted by the code of the cultivation
+ */
+export function getCropProtectionCropLinks(): CropProtectionCropLinkItem[] {
+  return cropLinks as CropProtectionCropLinkItem[]
 }
 
 /** Loads the file only when it is needed, because it is large. */

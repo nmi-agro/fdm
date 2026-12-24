@@ -49,14 +49,17 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Granen",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Wintergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [
                     { "cropNL": "Spelt", "eppo": ["TRZSP"], "selected": true },
                     { "cropNL": "Wintertarwe", "eppo": ["TRZAW"], "selected": true }
@@ -65,6 +68,7 @@
                 {
                   "groupNL": "Zomergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Zomertarwe", "eppo": ["TRZAS"], "selected": true }]
                 }
               ]
@@ -160,19 +164,23 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Granen",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Wintergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Wintergerst", "eppo": ["HORVW"], "selected": true }]
                 },
                 {
                   "groupNL": "Zomergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Zomergerst", "eppo": ["HORVS"], "selected": true }]
                 }
               ]
@@ -243,14 +251,17 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Granen",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Wintergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Triticale", "eppo": ["TTLWI"], "selected": true }]
                 }
               ]

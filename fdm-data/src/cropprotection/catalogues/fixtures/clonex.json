@@ -46,11 +46,13 @@
         {
           "groupNL": "In en om het huis binnen de prive-sfeer (amateur)",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Sierbeplanting (planten in de vollegrond)",
               "eppo": [],
-              "selected": true
+              "selected": true,
+              "complete": true
             }
           ]
         }

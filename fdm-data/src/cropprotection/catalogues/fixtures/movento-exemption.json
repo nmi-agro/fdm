@@ -43,10 +43,12 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Overige akkerbouwgewassen",
               "eppo": [],
+              "complete": false,
               "items": [{ "cropNL": "Witlof (pennenteelt)", "eppo": ["CICIF"], "selected": true }]
             }
           ]

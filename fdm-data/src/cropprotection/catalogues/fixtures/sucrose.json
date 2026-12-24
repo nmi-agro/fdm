@@ -43,14 +43,17 @@
         {
           "groupNL": "Fruitgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Groot fruit",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Pitvruchten",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Appel", "eppo": ["MABSD"], "selected": true }]
                 }
               ]
@@ -105,10 +108,12 @@
         {
           "groupNL": "Groenteteelt",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Overige groentegewassen",
               "eppo": [],
+              "complete": true,
               "items": [{ "cropNL": "Suikermaïs", "eppo": ["ZEAMS"], "selected": true }]
             }
           ]
@@ -161,10 +166,12 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Maïs",
               "eppo": [],
+              "complete": true,
               "items": [
                 { "cropNL": "Corn cob mix", "eppo": ["ZEAMX"], "selected": true },
                 { "cropNL": "Korrelmaïs", "eppo": ["ZEAMX"], "selected": true },
@@ -222,14 +229,17 @@
         {
           "groupNL": "Fruitgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Kleinfruit (houtig kleinfruit is 3.2.2, 3.2.3 en 3.2.4 samen)",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Druif",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Tafeldruif", "eppo": ["VITVI"], "selected": true },
                     { "cropNL": "Wijndruif", "eppo": ["VITVI"], "selected": true }
@@ -280,14 +290,17 @@
         {
           "groupNL": "Fruitgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Kleinfruit (houtig kleinfruit is 3.2.2, 3.2.3 en 3.2.4 samen)",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Druif",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Tafeldruif", "eppo": ["VITVI"], "selected": true },
                     { "cropNL": "Wijndruif", "eppo": ["VITVI"], "selected": true }

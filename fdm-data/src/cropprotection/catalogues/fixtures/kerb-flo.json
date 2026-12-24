@@ -66,14 +66,17 @@
         {
           "groupNL": "Groenteteelt",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Bladgroenten",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Sla; lactuca spp",
                   "eppo": [],
+                  "complete": true,
                   "items": [
                     { "cropNL": "Batavia", "eppo": ["LACSS"], "selected": true },
                     { "cropNL": "Bindsla", "eppo": ["LACSS"], "selected": true },

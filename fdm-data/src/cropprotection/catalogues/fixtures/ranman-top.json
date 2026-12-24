@@ -79,10 +79,12 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Aardappelen",
               "eppo": [],
+              "complete": false,
               "items": [{ "cropNL": "Pootaardappel", "eppo": ["SOLTU"], "selected": true }]
             }
           ]

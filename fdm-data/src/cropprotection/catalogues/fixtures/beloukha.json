@@ -65,10 +65,12 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Aardappelen",
               "eppo": [],
+              "complete": true,
               "items": [
                 { "cropNL": "Pootaardappel", "eppo": ["SOLTU"], "selected": true },
                 { "cropNL": "Consumptieaardappel", "eppo": ["SOLTU"], "selected": true },
@@ -117,10 +119,12 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Aardappelen",
               "eppo": [],
+              "complete": true,
               "items": [
                 { "cropNL": "Pootaardappel", "eppo": ["SOLTU"], "selected": true },
                 { "cropNL": "Consumptieaardappel", "eppo": ["SOLTU"], "selected": true },

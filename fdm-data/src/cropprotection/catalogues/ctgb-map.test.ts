@@ -230,9 +230,12 @@ describe("mapAuthorisation", () => {
     expect(use).toEqual({
       g_use_key: "ctgb_14709_WG 01",
       g_use_crops: [
-        { name: "Consumptieaardappel", eppo: ["SOLTU"] },
-        { name: "Pootaardappel", eppo: ["SOLTU"] },
-        { name: "Zetmeelaardappel", eppo: ["SOLTU"] },
+        { name: "Aardappelen", groups: ["Akkerbouwgewassen"], eppo: [] },
+        ...["Consumptieaardappel", "Pootaardappel", "Zetmeelaardappel"].map((name) => ({
+          name,
+          groups: ["Akkerbouwgewassen", "Aardappelen"],
+          eppo: ["SOLTU"],
+        })),
       ],
       g_use_targets: [
         { name: "Alternaria alternata", eppo: "ALTEAL" },
@@ -494,7 +497,7 @@ describe("mapAuthorisation", () => {
       expect(uses).toEqual([
         {
           g_use_key: "ctgb_1_WG 01",
-          g_use_crops: [{ name: "Ui", eppo: ["ALLCE"] }],
+          g_use_crops: [{ name: "Ui", groups: [], eppo: ["ALLCE"] }],
           g_use_targets: [],
           g_use_bbch_min: null,
           g_use_bbch_max: null,
@@ -531,11 +534,23 @@ describe("mapAuthorisation", () => {
       expect(warnings).toContain("WG 02: left out, because it has no crop")
     })
 
+    it("includes a crop group when the label names the group", async () => {
+      const items = [{ cropNL: "Taybes", eppo: ["RUBTY"], selected: true }]
+      const framboos = { groupNL: "Framboos", eppo: ["RUBID"], items }
+      const getCropNames = async (complete: boolean) => {
+        const { uses } = await mapSyntheticUses({ targetCrops: [{ ...framboos, complete }] })
+        return uses[0].g_use_crops.map(({ name }) => name)
+      }
+      expect(await getCropNames(true)).toEqual(["Framboos", "Taybes"])
+      expect(await getCropNames(false)).toEqual(["Taybes"])
+    })
+
     it("gives groups and the selected items in them, each once", async () => {
       const { uses } = await mapSyntheticUses({
         targetCrops: [
           { groupNL: "Uien", items: [{ cropNL: "Ui ", eppo: ["B", "A"], selected: true }] },
-          { groupNL: "Overig", items: [{ cropNL: "Ui", eppo: ["A", "B"], selected: true }] },
+          { groupNL: "Uien", items: [{ cropNL: "Ui", eppo: ["A", "B"], selected: true }] },
+          { groupNL: "Zaadteelt", items: [{ cropNL: "Ui", eppo: ["A", "B"], selected: true }] },
         ],
         targetOrganisms: [
           {
@@ -550,7 +565,10 @@ describe("mapAuthorisation", () => {
           },
         ],
       })
-      expect(uses[0].g_use_crops).toEqual([{ name: "Ui", eppo: ["A", "B"] }])
+      expect(uses[0].g_use_crops).toEqual([
+        { name: "Ui", groups: ["Uien"], eppo: ["A", "B"] },
+        { name: "Ui", groups: ["Zaadteelt"], eppo: ["A", "B"] },
+      ])
       expect(uses[0].g_use_targets).toEqual([
         { name: "Deroceras", eppo: null },
         { name: "Naaktslakken", eppo: "1AGRIF" },

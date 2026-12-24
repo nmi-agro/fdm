@@ -43,14 +43,17 @@
         {
           "groupNL": "Akkerbouwgewassen",
           "eppo": [],
+          "complete": false,
           "items": [
             {
               "groupNL": "Granen",
               "eppo": [],
+              "complete": false,
               "items": [
                 {
                   "groupNL": "Wintergraan",
                   "eppo": [],
+                  "complete": false,
                   "items": [{ "cropNL": "Wintertarwe", "eppo": ["TRZAW"], "selected": true }]
                 }
               ]
