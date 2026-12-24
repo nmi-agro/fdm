@@ -1,9 +1,18 @@
 import { checkPermission } from "@nmi-agro/fdm-core"
-import { data, type LoaderFunctionArgs } from "react-router"
+import {
+  type ClientLoaderFunctionArgs,
+  data,
+  isRouteErrorResponse,
+  type LoaderFunctionArgs,
+} from "react-router"
 import { getSession } from "~/lib/auth.server"
 import { getCalendar, getCalendarSelection, getTimeframe } from "~/lib/calendar"
 import { handleLoaderError } from "~/lib/error"
-import { getDashboardBlock, isDashboardBlock } from "~/lib/farm-dashboard-blocks.server"
+import {
+  type DashboardBlockResult,
+  getDashboardBlock,
+  isDashboardBlock,
+} from "~/lib/farm-dashboard-blocks.server"
 import { fdm } from "~/lib/fdm.server"
 
 /**
@@ -47,5 +56,22 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     })
   } catch (error) {
     throw handleLoaderError(error)
+  }
+}
+
+/**
+ * Turns a failed request into the `error` result of the block: a server that is down or
+ * overloaded (5xx), or a dropped connection. Without this, one failed block would replace the
+ * whole dashboard with the error page. A redirect, such as to sign in, and a 4xx still work.
+ */
+export async function clientLoader({
+  serverLoader,
+}: ClientLoaderFunctionArgs): Promise<DashboardBlockResult<unknown>> {
+  try {
+    return await serverLoader<typeof loader>()
+  } catch (error) {
+    if (error instanceof Response) throw error
+    if (isRouteErrorResponse(error) && error.status < 500) throw error
+    return { status: "error", message: "Deze berekening kon niet worden opgehaald." }
   }
 }

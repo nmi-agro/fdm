@@ -5,8 +5,9 @@
  *
  * Without a key no request leaves for the NMI API; a fetch stub fails the test if one does.
  */
+import { type ClientLoaderFunctionArgs, isRouteErrorResponse, redirect } from "react-router"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
-import { loader } from "~/routes/farm.$b_id_farm.$calendar.dashboard.$block"
+import { clientLoader, loader } from "~/routes/farm.$b_id_farm.$calendar.dashboard.$block"
 import {
   loaderArgs,
   runRoute,
@@ -117,5 +118,35 @@ describe("loader", () => {
     signInAs(owner.user)
     const { data } = await loadBlock(owner.ids.farm, "2020", "norms")
     expect(data).toMatchObject({ status: "unavailable" })
+  })
+})
+
+describe("clientLoader", () => {
+  /** Runs the client loader with a request to the server that ends in the given way. */
+  const load = (serverLoader: () => Promise<unknown>) =>
+    clientLoader({ serverLoader } as unknown as ClientLoaderFunctionArgs)
+
+  /** The error React Router throws for a 4xx or 5xx response. */
+  const errorResponse = (status: number) => ({ status, statusText: "", internal: false, data: "" })
+
+  it("passes the result of the server on", async () => {
+    const result = { status: "empty", message: "Niets te tonen" }
+    await expect(load(() => Promise.resolve(result))).resolves.toBe(result)
+  })
+
+  it("turns a server that is down or a dropped connection into an error block", async () => {
+    const failures = [errorResponse(503), errorResponse(500), new TypeError("Failed to fetch")]
+    for (const failure of failures) {
+      await expect(load(() => Promise.reject(failure))).resolves.toMatchObject({ status: "error" })
+    }
+  })
+
+  it("keeps a redirect and a client error, such as no access", async () => {
+    const signIn = redirect("/signin")
+    await expect(load(() => Promise.reject(signIn))).rejects.toBe(signIn)
+
+    const forbidden = errorResponse(403)
+    expect(isRouteErrorResponse(forbidden)).toBe(true)
+    await expect(load(() => Promise.reject(forbidden))).rejects.toBe(forbidden)
   })
 })
