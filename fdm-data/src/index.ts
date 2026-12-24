@@ -32,6 +32,17 @@ export {
 } from "./animal-categories/transitions"
 export { parseCattleEartag } from "./animal-identification/cattle-eartag"
 export type { CattleEartagResult } from "./animal-identification/cattle-eartag"
+export { getCropProtectionCatalogue, getCropProtectionCatalogueDate } from "./cropprotection"
+export type {
+  CatalogueCropProtection,
+  CatalogueCropProtectionItem,
+  CatalogueCropProtectionName,
+  CatalogueCropProtectionSubstance,
+  CatalogueCropProtectionUse,
+  CatalogueCropProtectionUseCrop,
+  CatalogueCropProtectionUseRestriction,
+  CatalogueCropProtectionUseTarget,
+} from "./cropprotection/cropprotection.types"
 export { getCultivationCatalogue, getLastCultivationAvailabilityYear } from "./cultivations"
 export type {
   CatalogueCultivation,
