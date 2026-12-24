@@ -7,9 +7,11 @@ import type {
   YearsClass,
 } from "./types"
 import { getPhosphateSoilTypeParameters } from "./alpha-max"
-import { sortSoilAnalyses } from "./saturation"
+import { sortSoilAnalyses, topsoilAnalyses } from "./saturation"
 
-/** kg P2O5 per kg P */
+/**
+ * kg P2O5 per kg P: the molar mass of P2O5 (141.94 g / mol) over that of its 2 P (2 × 30.97 g / mol).
+ */
 export const P_TO_P2O5 = 2.2914
 /** Depth (m) the P-AL buffer values refer to: the arable layer. */
 const BUFFER_REFERENCE_DEPTH = 0.25
@@ -71,17 +73,34 @@ export function kgP2O5PerPsdPoint(psc: number, a_density_sa: number, depth: numb
 /**
  * Projects the soil P status at the current balance.
  *
- * DRAFT for discussion. Two tracks, both with the balance minus fixation:
+ * Two tracks, both with the balance minus fixation:
  * - P-AL: ΔP-AL = (balance − fixation) / buffer, with the soil-type buffer
  *   scaled from 0–25 cm to the sampling depth. Years until P-AL declines to 45 (afbouwen) or 35
  *   (onderhouden), the bounds of the class "Goed".
  * - PSD (van Doorn 2026, Eq. 5.7): ΔP-ox = (balance − fixation) / (ρ · d · 0.31). Years until the PSD
  *   reaches the field-specific threshold.
  *
- * @param balancePerYear - Phosphate balance (kg P2O5 / ha / year).
+ * The balance is the long-term balance, so it already includes the PLEASE leaching of the field
+ * (see `calculatePhosphateFieldTerms`). The fixation is one constant from long-term field trials
+ * (the surplus that kept the P status level) and also contains the leaching of those trials (see
+ * `getPhosphateSoilTypeParameters`): 1.0–11.4 kg P2O5 / ha / year from the root zone of the
+ * grassland trials. The two overlap by at most the PLEASE value, about 1–1.5 kg P2O5 / ha / year on
+ * sandy test fields. The PLEASE leaching of this package, however, stays below the losses
+ * observed in the field: 0.62 kg P / ha / year at Den Pol, where measured concentrations times
+ * simulated water fluxes gave 1.80 and the original PLEASE run with measured soil P and lab
+ * sorption 1.77 (Dupas & van der Salm 2010, Table 20). On two sandy grassland fields it gives 0.63
+ * kg P / ha / year, where the open trenches alone carried an estimated 0.81 and 2.1 kg P / ha in
+ * 2024 (van Doorn et al. 2026, §3.3). The gap comes from the estimated inputs (the soil-solution P
+ * from P-CaCl2, the sorption from the PSD, the decline with depth), and at the trenches also from
+ * particulate P and fast flow, which PLEASE leaves out. The double counting and this
+ * underestimate work in opposite directions, so the trend is not systematically too low. The
+ * overlap is accepted, so that the leaching of the field itself stays visible.
+ *
+ * @param balancePerYear - Long-term phosphate balance, leaching included (kg P2O5 / ha / year).
  * @param saturation - Phosphorus saturation of the topsoil.
  * @param threshold - PSD threshold of the field.
- * @param soilAnalyses - The soil analyses (for sampling depth and bulk density).
+ * @param soilAnalyses - The soil analyses (for sampling depth and bulk density); only those of the
+ *   topsoil are used.
  * @param isGrassland - Whether the field is grassland (default depth 0.10 m) or arable land (0.25 m).
  * @returns The projection.
  * @alpha
@@ -94,7 +113,7 @@ export function calculatePhosphateProjection(
   isGrassland: boolean,
 ): PhosphateProjection {
   const params = getPhosphateSoilTypeParameters(saturation.b_soiltype_agr)
-  const sorted = sortSoilAnalyses(soilAnalyses)
+  const sorted = sortSoilAnalyses(topsoilAnalyses(soilAnalyses))
 
   // The sampling layer of the most recent analysis with a phosphorus value (P-AL, P-ox or PSD), so
   // the depth belongs to the measurement that is projected, not to e.g. an organic-matter-only sample

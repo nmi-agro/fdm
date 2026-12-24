@@ -377,8 +377,10 @@ export function PhosphateStockCard({
                 {formatNumberNl(projection.depth.value * 100)} cm.
               </Detail>
               <Detail title="Berekening">
-                Verandering P-AL per jaar = ({formatTrendBalanceName(balance)} + uitspoeling −
-                vastlegging) ÷ buffer. Vastlegging: {formatNumberNl(projection.fixation)} kg
+                Verandering P-AL per jaar = netto balans na vastlegging (
+                {formatTrendBalanceName(balance)} − vastlegging ={" "}
+                {formatNumberNl(projection.balance_effective_per_year)}) ÷ buffer; de balans telt de
+                uitspoeling al mee. Vastlegging: {formatNumberNl(projection.fixation)} kg
                 P₂O₅/ha/jaar. Buffer: {formatNumberNl(pAl.buffer.value)} kg P₂O₅/ha per eenheid P-AL
                 voor deze grondsoort en laagdikte
                 {pAl.buffer.min !== pAl.buffer.max
@@ -523,14 +525,15 @@ export function PhosphateSaturationCard({
                 Fosfaatbindingscapaciteit (PSC): {formatNumberNl(balance.saturation.psc)} mmol/kg.
               </Detail>
               <Detail title="Berekening">
-                PSC = 0,5 × (Fe-ox + Al-ox); PSD = P-ox ÷ PSC × 100. Verandering per jaar uit (
-                {formatTrendBalanceName(balance)} − uitspoeling − vastlegging) verdeeld over de laag
-                van {formatNumberNl(projection.depth.value * 100)} cm met dichtheid{" "}
+                PSC = 0,5 × (Fe-ox + Al-ox); PSD = P-ox ÷ PSC × 100. Verandering per jaar uit de
+                netto balans na vastlegging ({formatTrendBalanceName(balance)} − vastlegging ={" "}
+                {formatNumberNl(projection.balance_effective_per_year)}) verdeeld over de laag van{" "}
+                {formatNumberNl(projection.depth.value * 100)} cm met dichtheid{" "}
                 {formatNumberNl(projection.a_density_sa.value, 2)} g/cm³.
               </Detail>
               <Detail title="Grenswaarde">
                 {psd.threshold.source === "field"
-                  ? `Per perceel berekend uit P-CaCl₂ en de grondwatertrap (gemiddeld hoogste grondwaterstand ${formatNumberNl(psd.threshold.ghg)} cm): milieugrens ${formatNumberNl(psd.threshold.psd_env)} %.`
+                  ? `Per perceel berekend uit P-CaCl₂ en de gemiddeld hoogste grondwaterstand (${formatNumberNl(psd.threshold.ghg)} cm): milieugrens ${formatNumberNl(psd.threshold.psd_env)} %.`
                   : "Geen P-CaCl₂ bekend: de algemene grens van 25 % is gebruikt."}
               </Detail>
               <Detail title="Bronnen">

@@ -4,6 +4,7 @@ import type { PhosphateBalanceInput } from "./types"
 import { calculateGrazingActivity } from "../shared/grazing/index"
 import { calculatePhosphateBalanceField, calculatePhosphateBalancesFieldToFarm } from "./field"
 import { calculatePhosphateBalance } from "./index"
+import { kgP2O5PerPsdPoint } from "./projection"
 import { determinePhosphateFrame } from "./target"
 
 // Minimal FDM mock: every cache lookup misses and cache writes are ignored
@@ -22,7 +23,7 @@ const harvest = (b_lu: string, b_lu_yield: number | null, b_lu_p_harvestable: nu
   ({
     b_id_harvesting: `h-${b_lu}`,
     b_lu,
-    b_lu_harvest_date: new Date("2025-08-01"),
+    b_lu_harvest_date: new Date(2025, 7, 1),
     harvestable: {
       b_id_harvestable: "hb",
       harvestable_analyses: [{ b_lu_yield, b_lu_p_harvestable }],
@@ -30,7 +31,7 @@ const harvest = (b_lu: string, b_lu_yield: number | null, b_lu_p_harvestable: nu
   }) as unknown as Harvest
 
 const input: PhosphateBalanceInput = {
-  timeFrame: { start: new Date("2025-01-01"), end: new Date("2025-12-31") },
+  timeFrame: { start: new Date(2025, 0, 1), end: new Date(2025, 11, 31, 23, 59, 59, 999) },
   fertilizerDetails: [
     { p_id_catalogue: "manure", p_p_rt: 1.4, p_type: "manure" },
     { p_id_catalogue: "tsp", p_p_rt: 450, p_type: "mineral" },
@@ -56,12 +57,15 @@ const input: PhosphateBalanceInput = {
           b_lu_name: "Aardappelen",
           b_lu_croprotation: "potato",
           m_cropresidue: false,
-          b_lu_start: new Date("2025-04-01"),
-          b_lu_end: new Date("2025-09-01"),
+          b_lu_start: new Date(2025, 3, 1),
+          b_lu_end: new Date(2025, 8, 1),
         },
       ],
       harvests: [harvest("c1", 10000, null)],
-      soilAnalyses: [{ a_p_ox: 12, a_fe_ox: 29, a_al_ox: 36, b_soiltype_agr: "dekzand" }],
+      soilAnalyses: [
+        { a_p_ox: 12, a_fe_ox: 29, a_al_ox: 36, a_p_cc: 1.65, b_soiltype_agr: "dekzand" },
+      ],
+      groundwater: { b_gwl_ghg: 40, b_gwl_glg: 130, a_source: "nl-other-nmi" },
       fertilizerApplications: [
         { p_app_id: "a1", p_id_catalogue: "manure", p_app_amount: 30000 },
         { p_app_id: "a2", p_id_catalogue: "tsp", p_app_amount: 50 },
@@ -76,6 +80,12 @@ const input: PhosphateBalanceInput = {
     },
   ],
 }
+
+/**
+ * PLEASE leaching of the test field (potatoes, kg P2O5 / ha / year; 430 mm precipitation surplus,
+ * GHG 40, GLG 130 cm), part of the balance of every year
+ */
+const LEACHING = -1.59
 
 describe("calculatePhosphateBalanceField", () => {
   it("should calculate supply, removal and balance in kg P2O5 / ha", () => {
@@ -102,15 +112,21 @@ describe("calculatePhosphateBalanceField", () => {
     })
     expect(result.supply.deposition.total).toBeCloseTo(0.7)
     expect(result.supply.total).toBeCloseTo(65.2)
-    expect(result.balance).toBeCloseTo(65.2 - 45)
+    expect(result.balance).toBeCloseTo(65.2 - 45 + LEACHING, 2)
     expect(result.saturation.source).toBe("oxalate")
     expect(result.projection?.depth.source).toBe("default_arable")
-    // PSD 12 / 32.5 = 37% > threshold 25% (≤ 2×): fraction 0.03; Gt unknown: factor 0.2 / 0.1 = 2
-    expect(result.leaching.risk).toBe("medium")
-    expect(result.leaching.factor).toBeCloseTo(0.06)
-    expect(result.leaching.total).toBeCloseTo(-20.2 * 0.06)
+    // PLEASE on potatoes (430 mm precipitation surplus, GHG 40, GLG 130): 0.69 kg P,
+    // −1.59 kg P2O5 / ha / year, of which 0.16 kg P from the topsoil (with the wettest half month)
+    // and 0.52 kg P below 50 cm
+    expect(result.leaching.total).toBe(LEACHING)
+    expect(result.leaching.total_p).toBe(0.69)
+    expect(result.leaching.routes).toEqual({ layer_1: 0.16, layer_2: 0.01, deeper: 0.52 })
+    expect(result.leaching.water_discharge).toBeCloseTo(430.45, 2)
+    expect(result.leaching.inputs?.d_psp).toBeCloseTo(430.45, 2)
+    expect(result.leaching.warnings).toEqual([])
+    expect(result.long_term.leaching).toBeCloseTo(result.leaching.total, 2)
     // Leaching is not part of the balance, but it is in the projection (minus fixation 20)
-    expect(result.projection?.balance_effective_per_year).toBeCloseTo(20.2 * 0.94 - 20)
+    expect(result.projection?.balance_effective_per_year).toBeCloseTo(20.2 + LEACHING - 20, 2)
   })
 
   describe("land use for the sampling depth", () => {
@@ -178,7 +194,7 @@ describe("calculatePhosphateBalanceField", () => {
           b_lu: "m1",
           b_lu_catalogue: "nl_259",
           b_lu_croprotation: "maize",
-          b_lu_start: new Date("2025-06-02"),
+          b_lu_start: new Date(2025, 5, 2),
           b_lu_end: null,
         },
       ])
@@ -188,15 +204,15 @@ describe("calculatePhosphateBalanceField", () => {
 
   it("should average the balance over the years with data, with default yields for missing harvests", () => {
     const pastYear = (year: number, tspAmount: number | null, harvested = false) => ({
-      timeFrame: { start: new Date(`${year}-01-01`), end: new Date(`${year}-12-31`) },
+      timeFrame: { start: new Date(year, 0, 1), end: new Date(year, 11, 31, 23, 59, 59, 999) },
       fieldInput: {
         ...input.fields[0],
         cultivations: [
           {
             ...input.fields[0].cultivations[0],
             b_lu: `c${year}`,
-            b_lu_start: new Date(`${year}-04-01`),
-            b_lu_end: new Date(`${year}-09-01`),
+            b_lu_start: new Date(year, 3, 1),
+            b_lu_end: new Date(year, 8, 1),
           },
         ],
         harvests: harvested ? [harvest(`c${year}`, 12000, null)] : [],
@@ -206,7 +222,7 @@ describe("calculatePhosphateBalanceField", () => {
       },
     })
     const noCrop = {
-      timeFrame: { start: new Date("2022-01-01"), end: new Date("2022-12-31") },
+      timeFrame: { start: new Date(2022, 0, 1), end: new Date(2022, 11, 31, 23, 59, 59, 999) },
       fieldInput: {
         ...input.fields[0],
         cultivations: [],
@@ -229,7 +245,7 @@ describe("calculatePhosphateBalanceField", () => {
     const fertilizers = (64.5 + (45 * 365) / 366) / 2
     // Rest: 2025 −45 + 0.7; 2024 default harvest −48, residues −6, deposition 0.7;
     // 2023 registered harvest 12 000 kg × 4 g/kg −48, residues −6, deposition 0.7
-    const rest = (-44.3 + (-53.3 * 365) / 366 - 53.3) / 3
+    const rest = (-44.3 + (-53.3 * 365) / 366 - 53.3) / 3 + LEACHING
     expect(result.long_term.balance).toBeCloseTo(fertilizers + rest, 1)
     // 2022 has no crop (the current crop is used) and 2021–2023 have no fertilisation: indicative
     expect(result.long_term.warnings[0]).toBe(
@@ -239,10 +255,10 @@ describe("calculatePhosphateBalanceField", () => {
       /Voor 2021 en 2022 zijn geen gegevens geregistreerd die meetellen in de balans \(bemesting, oogst of beweiding met berekende aanvoer\): deze jaren tellen niet mee/,
     )
     expect(result.long_term.warnings[2]).toMatch(/Voor 2023 is geen bemesting geregistreerd/)
-    expect(result.balance).toBeCloseTo(20.2)
-    expect(result.projection?.balance_effective_per_year).toBeCloseTo(
-      result.long_term.balance + result.long_term.leaching - 20,
-    )
+    expect(result.balance).toBeCloseTo(20.2 + LEACHING, 2)
+    // Every year has its own leaching; the average is part of the long-term balance
+    expect(result.long_term.leaching).toBeCloseTo(LEACHING, 2)
+    expect(result.projection?.balance_effective_per_year).toBeCloseTo(result.long_term.balance - 20)
   })
 
   it("should use only this year when no earlier year has registered data", () => {
@@ -277,7 +293,7 @@ describe("calculatePhosphateBalanceField", () => {
       timeFrame: input.timeFrame,
       history: [
         {
-          timeFrame: { start: new Date("2024-01-01"), end: new Date("2024-12-31") },
+          timeFrame: { start: new Date(2024, 0, 1), end: new Date(2024, 11, 31, 23, 59, 59, 999) },
           fieldInput: {
             ...input.fields[0],
             cultivations: [],
@@ -293,7 +309,7 @@ describe("calculatePhosphateBalanceField", () => {
     expect(result.long_term.years).toEqual([2024, 2025])
     expect(result.long_term.estimated_removal_years).toEqual([2024])
     const fertilizers = (64.5 + (45 * 365) / 366) / 2
-    const rest = (-44.3 + (-47.3 * 365) / 366) / 2
+    const rest = (-44.3 + (-47.3 * 365) / 366) / 2 + LEACHING
     expect(result.long_term.balance).toBeCloseTo(fertilizers + rest, 1)
     expect(result.long_term.warnings[0]).toBe(
       "De balans op lange termijn is alleen indicatief: voor 2021, 2022, 2023 en 2024 zijn geen gewassen of geen bemesting bekend.",
@@ -311,7 +327,7 @@ describe("calculatePhosphateBalanceField", () => {
       timeFrame: input.timeFrame,
       history: [
         {
-          timeFrame: { start: new Date("2024-01-01"), end: new Date("2024-12-31") },
+          timeFrame: { start: new Date(2024, 0, 1), end: new Date(2024, 11, 31, 23, 59, 59, 999) },
           fieldInput: {
             ...input.fields[0],
             cultivations: [],
@@ -334,7 +350,7 @@ describe("calculatePhosphateBalanceField", () => {
       timeFrame: input.timeFrame,
       history: [
         {
-          timeFrame: { start: new Date("2024-01-01"), end: new Date("2024-12-31") },
+          timeFrame: { start: new Date(2024, 0, 1), end: new Date(2024, 11, 31, 23, 59, 59, 999) },
           fieldInput: {
             ...input.fields[0],
             cultivations: [
@@ -343,8 +359,8 @@ describe("calculatePhosphateBalanceField", () => {
                 b_lu: "c2024",
                 b_lu_catalogue: "nl_9999",
                 b_lu_name: "Onbekend gewas",
-                b_lu_start: new Date("2024-04-01"),
-                b_lu_end: new Date("2024-09-01"),
+                b_lu_start: new Date(2024, 3, 1),
+                b_lu_end: new Date(2024, 8, 1),
               },
             ],
             harvests: [harvest("c2024", 8000, null)],
@@ -359,7 +375,7 @@ describe("calculatePhosphateBalanceField", () => {
   it("should use the land use of each earlier year for its mineralisation", () => {
     const soil = [{ ...input.fields[0].soilAnalyses[0], a_som_loi: 3, a_density_sa: 1.3 }]
     const arable2024 = {
-      timeFrame: { start: new Date("2024-01-01"), end: new Date("2024-12-31") },
+      timeFrame: { start: new Date(2024, 0, 1), end: new Date(2024, 11, 31, 23, 59, 59, 999) },
       fieldInput: {
         ...input.fields[0],
         soilAnalyses: soil,
@@ -367,8 +383,8 @@ describe("calculatePhosphateBalanceField", () => {
           {
             ...input.fields[0].cultivations[0],
             b_lu: "c2024",
-            b_lu_start: new Date("2024-04-01"),
-            b_lu_end: new Date("2024-09-01"),
+            b_lu_start: new Date(2024, 3, 1),
+            b_lu_end: new Date(2024, 8, 1),
           },
         ],
         harvests: [harvest("c2024", 12000, null)],
@@ -407,7 +423,7 @@ describe("calculatePhosphateBalanceField", () => {
       timeFrame: input.timeFrame,
       history: [
         {
-          timeFrame: { start: new Date("2024-01-01"), end: new Date("2024-12-31") },
+          timeFrame: { start: new Date(2024, 0, 1), end: new Date(2024, 11, 31, 23, 59, 59, 999) },
           fieldInput: {
             ...input.fields[0],
             cultivations: [],
@@ -424,7 +440,7 @@ describe("calculatePhosphateBalanceField", () => {
     expect(result.long_term.estimated_removal_years).toEqual([2024])
     expect(result.long_term.fertilizer_years).toEqual([2024, 2025])
     const fertilizers = (64.5 + (45 * 365) / 366) / 2
-    const rest = (-44.3 + (-47.3 * 365) / 366) / 2
+    const rest = (-44.3 + (-47.3 * 365) / 366) / 2 + LEACHING
     expect(result.long_term.balance).toBeCloseTo(fertilizers + rest, 1)
   })
 
@@ -436,14 +452,14 @@ describe("calculatePhosphateBalanceField", () => {
       timeFrame: input.timeFrame,
       history: [
         {
-          timeFrame: { start: new Date("2024-01-01"), end: new Date("2024-12-31") },
+          timeFrame: { start: new Date(2024, 0, 1), end: new Date(2024, 11, 31, 23, 59, 59, 999) },
           fieldInput: {
             ...input.fields[0],
             cultivations: [
               {
                 ...input.fields[0].cultivations[0],
-                b_lu_start: new Date("2024-04-01"),
-                b_lu_end: new Date("2024-09-01"),
+                b_lu_start: new Date(2024, 3, 1),
+                b_lu_end: new Date(2024, 8, 1),
               },
             ],
             harvests: [],
@@ -467,7 +483,10 @@ describe("calculatePhosphateBalanceField", () => {
     })
     expect(result.supply.mineralization.track).toBe("mineral")
     expect(result.supply.mineralization.total).toBeGreaterThan(0)
-    expect(result.balance).toBeCloseTo(65.2 + result.supply.mineralization.total - 45)
+    expect(result.balance).toBeCloseTo(
+      65.2 + result.supply.mineralization.total - 45 + result.leaching.total,
+      1,
+    )
   })
 
   it("should use the phosphate content of the harvest analysis when present", () => {
@@ -510,7 +529,7 @@ describe("calculatePhosphateBalanceField", () => {
     const fieldInput = {
       ...input.fields[0],
       harvests: [],
-      cultivations: [{ ...input.fields[0].cultivations[0], b_lu_end: new Date("2026-08-01") }],
+      cultivations: [{ ...input.fields[0].cultivations[0], b_lu_end: new Date(2026, 7, 1) }],
     }
     const result = calculatePhosphateBalanceField({
       fieldInput,
@@ -570,7 +589,7 @@ describe("calculatePhosphateBalanceField", () => {
     ).toThrow()
   })
 
-  it("should keep leaching at 0 when the balance is a deficit", () => {
+  it("should leach also at a deficit: the leaching follows the soil, not the balance", () => {
     const result = calculatePhosphateBalanceField({
       fieldInput: { ...input.fields[0], fertilizerApplications: [] },
       fertilizerDetails: input.fertilizerDetails,
@@ -578,7 +597,117 @@ describe("calculatePhosphateBalanceField", () => {
       timeFrame: input.timeFrame,
     })
     expect(result.balance).toBeLessThan(0)
+    expect(result.leaching.total).toBe(LEACHING)
+  })
+
+  it("should not calculate the leaching without the groundwater levels", () => {
+    const result = calculatePhosphateBalanceField({
+      fieldInput: { ...input.fields[0], groundwater: undefined },
+      fertilizerDetails: input.fertilizerDetails,
+      cultivationDetails: input.cultivationDetails,
+      timeFrame: input.timeFrame,
+    })
     expect(result.leaching.total).toBe(0)
+    expect(result.leaching.inputs).toBeNull()
+    expect(result.leaching.warnings).toEqual([
+      "Uitspoeling niet berekend: de grondwaterstand (GHG en GLG) is niet beschikbaar.",
+    ])
+    expect(result.long_term.leaching).toBe(0)
+  })
+
+  it("should sum the leaching of each calendar year over a timeframe of several years", () => {
+    // Maize in 2024 and potatoes in 2025: each year has its own precipitation surplus, and both
+    // years are ploughed land, so the default 20–50 cm P status is the same
+    const fieldInput = {
+      ...input.fields[0],
+      cultivations: [
+        {
+          b_lu: "c0",
+          b_lu_catalogue: "nl_259",
+          b_lu_name: "Mais, snij-",
+          b_lu_croprotation: "maize" as const,
+          m_cropresidue: false,
+          b_lu_start: new Date(2024, 0, 1),
+          b_lu_end: new Date(2024, 11, 31, 23, 59, 59, 999),
+        },
+        ...input.fields[0].cultivations,
+      ],
+    }
+    const run = (start: Date, end: Date) =>
+      calculatePhosphateBalanceField({
+        fieldInput,
+        fertilizerDetails: input.fertilizerDetails,
+        cultivationDetails: input.cultivationDetails,
+        timeFrame: { start, end },
+      })
+    const year2024 = run(new Date(2024, 0, 1), new Date(2024, 11, 31, 23, 59, 59, 999))
+    const year2025 = run(new Date(2025, 0, 1), new Date(2025, 11, 31, 23, 59, 59, 999))
+    const both = run(new Date(2024, 0, 1), new Date(2025, 11, 31, 23, 59, 59, 999))
+    expect(year2024.leaching.total).not.toBeCloseTo(year2025.leaching.total, 1)
+    // 2024 is a leap year: its leaching counts 366 / 365 times (leaching.total is rounded to 2
+    // decimals, so compare to 1 decimal)
+    expect(year2024.leaching_in_balance).toBeCloseTo((year2024.leaching.total * 366) / 365, 1)
+    expect(both.leaching_in_balance).toBeCloseTo(
+      year2024.leaching_in_balance + year2025.leaching_in_balance,
+      1,
+    )
+    expect(both.balance).toBeCloseTo(
+      both.supply.total + both.removal.total + both.leaching_in_balance,
+      1,
+    )
+  })
+
+  it("should not give a year without a main crop the crop of another year", () => {
+    // Only the potatoes of 2025: 2026 has no main crop, so no surplus and no leaching
+    const result = calculatePhosphateBalanceField({
+      fieldInput: input.fields[0],
+      fertilizerDetails: input.fertilizerDetails,
+      cultivationDetails: input.cultivationDetails,
+      timeFrame: { start: new Date(2025, 0, 1), end: new Date(2026, 11, 31, 23, 59, 59, 999) },
+    })
+    const year2025 = calculatePhosphateBalanceField({
+      fieldInput: input.fields[0],
+      fertilizerDetails: input.fertilizerDetails,
+      cultivationDetails: input.cultivationDetails,
+      timeFrame: { start: new Date(2025, 0, 1), end: new Date(2025, 11, 31, 23, 59, 59, 999) },
+    })
+    expect(result.leaching_in_balance).toBeCloseTo(year2025.leaching_in_balance, 2)
+    // The year without leaching stays visible next to the leaching of the timeframe
+    expect(result.leaching.warnings).toContain(
+      "2026: Uitspoeling niet berekend: zonder hoofdteelt is het neerslagoverschot onbekend.",
+    )
+  })
+
+  it("should lower the trend by the leaching, once, through the long-term balance", () => {
+    const run = (groundwater: (typeof input.fields)[number]["groundwater"]) =>
+      calculatePhosphateBalanceField({
+        fieldInput: { ...input.fields[0], groundwater },
+        fertilizerDetails: input.fertilizerDetails,
+        cultivationDetails: input.cultivationDetails,
+        timeFrame: input.timeFrame,
+      })
+    const withLeaching = run(input.fields[0].groundwater)
+    const without = run(undefined)
+    expect(withLeaching.long_term.leaching).toBeCloseTo(LEACHING, 2)
+    expect(withLeaching.long_term.balance - without.long_term.balance).toBeCloseTo(LEACHING, 2)
+    // effective balance = long-term balance − fixation, without a separate leaching term
+    expect(withLeaching.projection?.balance_effective_per_year).toBeCloseTo(
+      withLeaching.long_term.balance - 20,
+      2,
+    )
+    // PSD: Δ = effective balance ÷ kg P2O5 per PSD point, so the leaching lowers it by that share
+    const projection = withLeaching.projection
+    if (!projection?.psd || !without.projection?.psd) throw new Error("no PSD track")
+    const kgPerPoint = kgP2O5PerPsdPoint(
+      withLeaching.saturation.psc ?? 0,
+      projection.a_density_sa.value,
+      projection.depth.value,
+    )
+    // LEACHING is rounded to 2 decimals, so compare to 3 decimals
+    expect(projection.psd.delta_per_year - without.projection.psd.delta_per_year).toBeCloseTo(
+      LEACHING / kgPerPoint,
+      3,
+    )
   })
 
   it("should return zeros for a buffer strip", () => {
@@ -614,7 +743,7 @@ describe("calculatePhosphateBalanceField with grazing", () => {
       {
         l_id_herd: "herd1",
         l_id_category: "rvo_100",
-        animalCounts: [{ start: new Date("2020-01-01"), end: null, count: 50 }],
+        animalCounts: [{ start: new Date(2020, 0, 1), end: null, count: 50 }],
       },
     ],
   })
@@ -641,7 +770,7 @@ describe("calculatePhosphateBalanceField with grazing", () => {
         b_lu_name: "Grasland, blijvend",
         b_lu_croprotation: "grass",
         m_cropresidue: false,
-        b_lu_start: new Date("2020-01-01"),
+        b_lu_start: new Date(2020, 0, 1),
         b_lu_end: null,
       },
     ],
@@ -652,13 +781,13 @@ describe("calculatePhosphateBalanceField with grazing", () => {
     ] as PhosphateBalanceInput["fields"][number]["fertilizerApplications"],
     ...(grazing ? { grazing } : {}),
   })
-  const timeFrame = { start: new Date("2025-01-01"), end: new Date("2025-12-31") }
+  const timeFrame = { start: new Date(2025, 0, 1), end: new Date(2025, 11, 31, 23, 59, 59, 999) }
   // The P₂O₅ excreted and grass eaten of a grazing, from the shared grazing activity
   const activityTotals = (year: number) => {
     const { activity } = calculateGrazingActivity({
       field: { b_id: "g1", b_area: 2 },
       ...grazingInput(`grazing${year}`, `${year}-05-01`, `${year}-05-10`),
-      timeFrame: { start: new Date(`${year}-01-01`), end: new Date(`${year}-12-31`) },
+      timeFrame: { start: new Date(year, 0, 1), end: new Date(year, 11, 31, 23, 59, 59, 999) },
     })
     return {
       p2o5Excreted: activity.reduce((sum, a) => sum + a.p2o5Excreted.toNumber(), 0),
@@ -708,7 +837,7 @@ describe("calculatePhosphateBalanceField with grazing", () => {
     // An open grazing on a field that ends on the last day of the grazing above
     const result = calculate({
       ...endedField,
-      field: { ...endedField.field, b_end: new Date("2025-05-10") },
+      field: { ...endedField.field, b_end: new Date(2025, 4, 10) },
     })
     const supply = shared.p2o5Excreted
     const intake = shared.grassIntake
@@ -725,7 +854,7 @@ describe("calculatePhosphateBalanceField with grazing", () => {
 
   it("should not count the grass eaten when the default removal of grassland is used in an earlier year", () => {
     const past = (year: number, grazed: boolean) => ({
-      timeFrame: { start: new Date(`${year}-01-01`), end: new Date(`${year}-12-31`) },
+      timeFrame: { start: new Date(year, 0, 1), end: new Date(year, 11, 31, 23, 59, 59, 999) },
       fieldInput: grassField(
         year,
         grazed ? grazingInput(`grazing${year}`, `${year}-05-01`, `${year}-05-10`) : undefined,
@@ -744,7 +873,10 @@ describe("calculatePhosphateBalanceField with grazing", () => {
   })
 
   it("should count an earlier year with only registered grazing in the long-term average", () => {
-    const pastTimeFrame = { start: new Date("2023-01-01"), end: new Date("2023-12-31") }
+    const pastTimeFrame = {
+      start: new Date(2023, 0, 1),
+      end: new Date(2023, 11, 31, 23, 59, 59, 999),
+    }
     const onlyCrop = { ...grassField(2023), fertilizerApplications: [] }
     const onlyGrazing = {
       ...grassField(2023, grazingInput("grazing2023", "2023-05-01", "2023-05-10")),
@@ -761,7 +893,10 @@ describe("calculatePhosphateBalanceField with grazing", () => {
   })
 
   it("should not count an earlier year whose only grazing gets no terms", () => {
-    const pastTimeFrame = { start: new Date("2023-01-01"), end: new Date("2023-12-31") }
+    const pastTimeFrame = {
+      start: new Date(2023, 0, 1),
+      end: new Date(2023, 11, 31, 23, 59, 59, 999),
+    }
     // A goat herd: no grazing defaults, so the grazing is skipped and adds no data
     const goats = grazingInput("goats2023", "2023-05-01", "2023-05-10")
     const onlyGoats = {
@@ -825,8 +960,9 @@ describe("calculatePhosphateBalance", () => {
   it("should average the fields per ha and exclude buffer strips", async () => {
     const result = await calculatePhosphateBalance(mockFdm, input)
     expect(result.fields).toHaveLength(2)
-    expect(result.balance).toBeCloseTo(20.2)
-    expect(result.leaching).toBeCloseTo(-20.2 * 0.06)
+    expect(result.balance).toBeCloseTo(20.2 + LEACHING, 2)
+    // Only the field of 10 ha counts; the buffer strip is left out
+    expect(result.leaching).toBe(LEACHING)
     expect(result.terms.supply.manure).toBeCloseTo(42)
     expect(result.terms.supply.deposition).toBeCloseTo(0.7)
     expect(result.terms.removal.harvests).toBeCloseTo(-40)
@@ -851,7 +987,7 @@ describe("calculatePhosphateBalance", () => {
     expect(result.hasErrors).toBe(true)
     expect(result.fields[1].errorMessage).toMatch(/no fertilizerDetails/)
     // Only f1 counts in the farm average
-    expect(result.balance).toBeCloseTo(20.2)
+    expect(result.balance).toBeCloseTo(20.2 + LEACHING, 2)
   })
 
   it("should return an error when there are no fields", async () => {
@@ -872,7 +1008,7 @@ describe("calculatePhosphateBalance", () => {
       b_bufferstrip: true,
       exclusion: expect.any(String),
     })
-    expect(result.fields[1].balance?.balance).toBeCloseTo(20.2)
+    expect(result.fields[1].balance?.balance).toBeCloseTo(20.2 + LEACHING, 2)
   })
 })
 

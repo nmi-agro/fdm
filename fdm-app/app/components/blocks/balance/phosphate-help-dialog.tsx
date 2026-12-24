@@ -28,6 +28,10 @@ const references: { text: string; href: string }[] = [
     href: "https://doi.org/10.1002/jeq2.70180",
   },
   {
+    text: "Schoumans, O.F., van der Salm, C. & Groenendijk, P. (2013). PLEASE: a simple model to determine P losses by leaching. Soil Use and Management 29(S1), 138–146.",
+    href: "https://doi.org/10.1111/sum.12008",
+  },
+  {
     text: "van der Salm, C., van Middelkoop, J.C. & Ehlert, P.A.I. (2017). Changes in soil phosphorus pools of grasslands following 17 yrs of balanced application of manure and fertilizer. Soil Use and Management 33(1), 2–12.",
     href: "https://doi.org/10.1111/sum.12333",
   },
@@ -36,6 +40,9 @@ const references: { text: string; href: string }[] = [
     href: "https://www.handboekbodemenbemesting.nl/bemestingsadviezen/fosfaat/bodemgericht-advies-op-basis-van-p-al/",
   },
 ]
+
+/** The text with only its first letter in lower case, so P-AL and PSD keep their capitals. */
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
 /**
  * Help dialog explaining why the phosphate balance is read differently from the nitrogen balance:
@@ -61,11 +68,15 @@ export function PhosphateHelpDialog() {
           <div className="space-y-1.5">
             <p className="text-foreground font-medium">Fosfaat is een voorraad</p>
             <p>
-              Fosfaat verdwijnt nauwelijks naar de lucht of het grondwater. Wat niet met de oogst
-              wordt afgevoerd, blijft in de bodem. De balans van één jaar verandert de P-AL maar
-              weinig; over meerdere jaren bepaalt de balans de voorraad. Een deel van het fosfaat
-              (ongeveer 20 kg P₂O₅ per ha per jaar op minerale gronden) wordt vastgelegd. Ook bij
-              een balans van nul daalt de P-AL dus langzaam.
+              Fosfaat verdwijnt niet naar de lucht. Een klein deel spoelt met het grondwater uit
+              naar sloot en greppel; wat niet met de oogst wordt afgevoerd of uitspoelt, blijft in
+              de bodem. De balans van één jaar verandert de P-AL maar weinig; over meerdere jaren
+              bepaalt de balans de voorraad. Daarom telt de vastlegging alleen mee voor die lange
+              termijn: het overschot dat nodig is om de fosfaatvoorraad op peil te houden, omdat de
+              bodem een deel van het fosfaat vastlegt. Op minerale gronden is dat 20 kg P₂O₅ per ha
+              per jaar, afgeleid uit meerjarige proeven waarin de fosfaattoestand gelijk bleef; op
+              veen 0. Ook bij een balans van nul daalt de P-AL dus langzaam, en bij een kleine
+              positieve balans kan de trend nog dalen.
             </p>
           </div>
 
@@ -75,7 +86,7 @@ export function PhosphateHelpDialog() {
               Elk perceel wordt beoordeeld tegen een streefzone met twee grenzen. De ondergrens is
               landbouwkundig: P-AL {R.p_al_min}, genoeg voor de opbrengst. De bovengrens is de
               milieugrens voor de fosfaatverzadiging (PSD), per perceel berekend uit P-CaCl₂ en de
-              grondwatertrap (zonder P-CaCl₂ geldt 25%). Onder de zone is{" "}
+              gemiddeld hoogste grondwaterstand (zonder P-CaCl₂ geldt 25%). Onder de zone is{" "}
               <strong className="text-foreground">opbouwen</strong> nodig, in de zone{" "}
               <strong className="text-foreground">onderhouden</strong>, erboven{" "}
               <strong className="text-foreground">afbouwen</strong>. In de zone is een negatieve
@@ -93,10 +104,11 @@ export function PhosphateHelpDialog() {
             <p className="text-foreground font-medium">Waar, welke kant, hoe lang</p>
             <p>
               Het oordeel gebruikt de gemiddelde balans van de afgelopen jaren (tot 5 jaar, zodat
-              een vruchtwisseling meetelt), na vastlegging en uitspoeling. Alleen jaren met
-              geregistreerde bemesting of oogst tellen mee; zonder die gegevens gebruikt het oordeel
-              de balans van dit jaar. Precies op de grens komen is niet nodig: binnen {R.psd_margin}{" "}
-              procentpunt van de PSD-grens of {R.p_al_margin} eenheden P-AL telt als bereikt.
+              een vruchtwisseling meetelt), min de vastlegging: de netto balans na vastlegging.
+              Alleen jaren met geregistreerde bemesting of oogst tellen mee; zonder die gegevens
+              gebruikt het oordeel de balans van dit jaar. Precies op de grens komen is niet nodig:
+              binnen {R.psd_margin} procentpunt van de PSD-grens of {R.p_al_margin} eenheden P-AL
+              telt als bereikt.
             </p>
             <ul className="list-disc space-y-1 pl-5">
               {(["good", "attention", "adjust"] as const).map((verdict) => (
@@ -104,7 +116,7 @@ export function PhosphateHelpDialog() {
                   <span className="text-foreground font-medium">
                     {PHOSPHATE_VERDICT_TEXT[verdict].label}
                   </span>
-                  : {PHOSPHATE_VERDICT_TEXT[verdict].description.toLowerCase()}.
+                  : {lowerFirst(PHOSPHATE_VERDICT_TEXT[verdict].description)}.
                 </li>
               ))}
             </ul>
@@ -125,19 +137,21 @@ export function PhosphateHelpDialog() {
             <p>
               Bij de afbraak van organische stof komt fosfaat vrij. Op veen is dat veel meer en
               hangt het af van de grondwatertrap. Uit de lucht komt jaarlijks ongeveer 0,7 kg P₂O₅
-              per ha. Beide tellen mee als aanvoer. Uitspoeling wordt geschat uit het overschot, de
-              fosfaatverzadiging en de grondwatertrap en telt, net als bij stikstof, niet mee in de
-              balans. De berekening van fosfaatverliezen is een eerste benadering en wordt nog
-              verder ontwikkeld.
+              per ha. Beide tellen mee als aanvoer. Uitspoeling is fosfaat dat opgelost met het
+              grondwater naar sloot en greppel stroomt. Het wordt per perceel geschat: het
+              neerslagoverschot (mm) neemt fosfaat mee uit het bodemvocht. De concentratie volgt uit
+              P-CaCl₂ en de fosfaatverzadiging en neemt af met de diepte; de grondwaterstanden (GHG
+              en GLG) bepalen op welke diepte het water stroomt. Uitspoeling is een afvoerpost, net
+              als de oogst, en telt ook bij een tekort mee, want ze komt uit de voorraad in de
+              bodem. De berekening van fosfaatverliezen is een eerste benadering en wordt nog verder
+              ontwikkeld.
             </p>
           </div>
 
           <div className="space-y-1.5">
             <p className="text-foreground font-medium">Wat niet is meegenomen</p>
             <ul className="list-disc space-y-1 pl-5">
-              <li>Mest van weidende dieren.</li>
               <li>Het vrijkomen van fosfaat bij vernatting van veen (wel een melding).</li>
-              <li>Uitspoeling uit de bestaande voorraad bij een tekort.</li>
               <li>
                 Afspoeling en erosie: fosfaat dat met water en grond over het oppervlak wegspoelt.
               </li>

@@ -5,10 +5,12 @@ import type {
   PhosphateBalanceFieldInput,
   PhosphateBalanceFieldResult,
   PhosphateFieldInput,
+  PhosphateLeaching,
 } from "./types"
 import { type FieldExclusionReason, getFieldExclusionReason } from "../../shared/field-exclusion"
 import { convertDecimalToNumberRecursive } from "../shared/conversion"
 import { getPhosphateSoilTypeParameters } from "./alpha-max"
+import { emptyPhosphateLeaching, preparePhosphateLeaching } from "./leaching"
 import { calculatePhosphateLongTermBalance } from "./long-term"
 import { calculatePhosphateProjection } from "./projection"
 import { calculatePhosphateSaturation, calculatePhosphateSaturationThreshold } from "./saturation"
@@ -18,7 +20,8 @@ import { calculatePhosphateFieldTerms, getMainCultivationOfField, yearOfTimeFram
 
 /**
  * Number of decimals of the results. Fewer than the whole numbers of the nitrogen balance, because
- * terms such as deposition (0.7 kg P2O5 / ha) and leaching are small.
+ * terms such as deposition (0.7 kg P2O5 / ha) and leaching (about 1 kg P2O5 / ha / year) are small,
+ * and the leaching concentrations are in hundredths of mg P / L.
  */
 const PHOSPHATE_DECIMALS = 2
 
@@ -50,10 +53,15 @@ export function getPhosphateFieldExclusion(
  * saturation of the topsoil and the effect of the balance on the soil phosphorus stock.
  *
  * Balance = fertilizers + mineralisation + deposition + grazing excreta − harvest − removed crop
- * residues − grass eaten by grazing animals. Leaching is
- * estimated from the surplus and reported separately, not subtracted from the balance (as nitrate in
- * the nitrogen balance). The projection uses the long-term average balance (this year and the
- * earlier years in `history` that have data, see `long_term`) plus leaching minus fixation.
+ * residues − grass eaten by grazing animals − leaching (see `calculatePhosphateFieldTerms`).
+ *
+ * The leaching is
+ * estimated each year with PLEASE (`calculatePhosphateLeaching`) from the soil-solution P and the
+ * water flux, with the precipitation surplus of the crop of that year. Unlike nitrate in the
+ * nitrogen balance it is part of the balance: it follows from the P status of the soil and the
+ * water, not from the surplus. The trend of P-AL and the PSD uses effective balance = long-term
+ * balance (this year and the earlier years in `history` that have data, see `long_term`, each
+ * with its own leaching) − fixation, for both tracks.
  *
  * PROTOTYPE for discussion: parameters to be reviewed.
  *
@@ -96,7 +104,11 @@ export function calculatePhosphateBalanceField(
         residues: { total: 0, cultivations: [] },
         grazing: { total: 0, grazings: [] },
       },
-      leaching: { total: 0, risk: "unknown", fraction: 0, groundwater_factor: 0, factor: 0 },
+      leaching: convertDecimalToNumberRecursive(
+        emptyPhosphateLeaching(),
+        PHOSPHATE_DECIMALS,
+      ) as PhosphateLeaching,
+      leaching_in_balance: 0,
       long_term: {
         balance: 0,
         fertilizers: 0,
@@ -115,34 +127,45 @@ export function calculatePhosphateBalanceField(
 
   const fertilizerDetails = new Map(input.fertilizerDetails.map((d) => [d.p_id_catalogue, d]))
   const cultivationDetails = new Map(input.cultivationDetails.map((d) => [d.b_lu_catalogue, d]))
-  const threshold = calculatePhosphateSaturationThreshold(saturation, fieldInput.soilAnalyses)
+  const threshold = calculatePhosphateSaturationThreshold(
+    saturation,
+    fieldInput.soilAnalyses,
+    fieldInput.groundwater?.b_gwl_ghg,
+  )
 
-  // 1. Supply, removal, balance and leaching of the selected year
+  // The leaching (PLEASE) per precipitation surplus: the soil and groundwater are the same for every
+  // year (the groundwater levels of the selected year), so the soil profile is calculated once and each year only scales the water flux to the surplus of its crop
+  const leachingContext = preparePhosphateLeaching({
+    saturation,
+    soilAnalyses: fieldInput.soilAnalyses,
+    groundwater: fieldInput.groundwater,
+  })
+
+  // 1. Supply, removal, leaching and balance of the selected year
   const warnings: string[] = []
   const terms = calculatePhosphateFieldTerms(
     fieldInput,
     fertilizerDetails,
     cultivationDetails,
     timeFrame,
-    saturation,
-    threshold,
+    leachingContext,
     warnings,
   )
   const { supply, removal } = terms
 
-  // 2. Long-term average over this year and the earlier years with data (crop rotation)
+  // 2. Long-term average over this year and the earlier years with data (crop rotation), each
+  // year with its own leaching
   const long_term = calculatePhosphateLongTermBalance(
     input,
     terms,
     fertilizerDetails,
     cultivationDetails,
-    saturation,
-    threshold,
+    leachingContext,
   )
 
-  // 3. The effect of the long-term balance on the soil phosphorus stock
+  // 3. The effect of the long-term balance (leaching included) on the soil phosphorus stock
   const projection = calculatePhosphateProjection(
-    long_term.balance + long_term.leaching,
+    long_term.balance,
     saturation,
     threshold,
     fieldInput.soilAnalyses,
@@ -181,6 +204,7 @@ export function calculatePhosphateBalanceField(
         grazing: removal.grazing,
       },
       leaching: terms.leaching,
+      leaching_in_balance: terms.leachingInTimeframe,
       long_term,
       frame,
       saturation,
@@ -236,6 +260,7 @@ export function calculatePhosphateBalancesFieldToFarm(
       supply: weighted((f) => f.supply.total),
       removal: weighted((f) => f.removal.total),
       leaching: weighted((f) => f.leaching.total),
+      leaching_in_balance: weighted((f) => f.leaching_in_balance),
       long_term_balance: weighted((f) => f.long_term.balance),
       status_area,
       terms: {

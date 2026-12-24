@@ -26,6 +26,17 @@ export function formatNumberNl(value: number | null | undefined, decimals = 0): 
 }
 
 /**
+ * Formats a phosphate amount (kg P₂O₅ / ha) as the balance card, the chart and the terms show it:
+ * one decimal below 10, so small terms such as deposition and leaching stay visible, else none.
+ *
+ * @param value - The amount (kg P₂O₅ / ha).
+ * @returns The formatted amount.
+ */
+export function formatPhosphateAmount(value: number): string {
+  return formatNumberNl(value, Math.abs(value) < 10 ? 1 : 0)
+}
+
+/**
  * Formats a field area in Dutch notation, e.g. "9,49 ha".
  *
  * @param area - Area (ha).
@@ -407,13 +418,6 @@ export const PHOSPHATE_EXCLUSION_LABEL: Record<FieldExclusionReason, string> = {
   landscape_element: "landschapselement",
 }
 
-/** Dutch heading per exclusion reason (plural, for groups of fields). */
-export const PHOSPHATE_EXCLUSION_GROUP: Record<FieldExclusionReason, string> = {
-  bufferstrip: "Bufferstroken",
-  nature: "Natuurpercelen",
-  landscape_element: "Landschapselementen",
-}
-
 /** Dutch title of the message on an excluded field. */
 export const PHOSPHATE_EXCLUSION_TITLE: Record<FieldExclusionReason, string> = {
   bufferstrip: "Bufferstrook: geen fosfaatbalans",
@@ -478,8 +482,8 @@ function yearsWithoutFertilizers(
   if (!projection || projection.balance_effective_per_year === 0) return null
   // Units: for the PSD, `current` and `edge` are in % and `delta` in %-points per year; for P-AL
   // they are in mg P₂O₅/100 g and mg P₂O₅/100 g per year. `scale` is dimensionless: the share of
-  // the effective balance (balance + leaching − fixation, kg P₂O₅/ha/year) that remains without
-  // phosphate fertilisation (leaching is kept unchanged, a simplification).
+  // the effective balance (long-term balance, leaching included, − fixation, kg P₂O₅/ha/year) that
+  // remains without phosphate fertilisation (leaching is kept unchanged, a simplification).
   const scale =
     (projection.balance_effective_per_year - fertilizers) / projection.balance_effective_per_year
   let current: number

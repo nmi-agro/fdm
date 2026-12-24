@@ -13,13 +13,11 @@ import {
   useParams,
   useSearchParams,
 } from "react-router"
+import { BufferStripInfo } from "~/components/blocks/balance/buffer-strip-info"
 import { FieldCultivationsBadge } from "~/components/blocks/balance/field-cultivations-badge"
 import { PhosphateBalanceCard } from "~/components/blocks/balance/phosphate-balance-card"
 import { PhosphateBalanceChart } from "~/components/blocks/balance/phosphate-chart"
-import {
-  PhosphateExcludedFieldsCard,
-  PhosphateStatusDistributionCard,
-} from "~/components/blocks/balance/phosphate-farm-cards"
+import { PhosphateStatusDistributionCard } from "~/components/blocks/balance/phosphate-farm-cards"
 import {
   PhosphateFieldListItem,
   type PhosphateFieldRow,
@@ -249,6 +247,12 @@ function FarmBalancePhosphateOverview({
   const incompleteCount = rows.filter(
     (row) => (row.fieldResult.balance?.warnings ?? []).length > 0,
   ).length
+  // Fields whose leaching could not be calculated count as 0 in the farm average
+  const noLeachingCount = rows.filter(
+    (row) =>
+      row.fieldResult.balance !== undefined && row.fieldResult.balance.leaching.inputs === null,
+  ).length
+  const noLeachingMessage = `Bij ${noLeachingCount} ${noLeachingCount === 1 ? "perceel" : "percelen"} is de uitspoeling niet berekend; in het gemiddelde telt die als 0. Open het perceel voor de reden.`
   const failedCount = rows.filter((row) => row.fieldResult.errorMessage !== undefined).length
 
   const sortHeader = (
@@ -293,7 +297,11 @@ function FarmBalancePhosphateOverview({
       <Card className="@container/fields">
         <CardHeader className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <PhosphateCardHeading>Percelen</PhosphateCardHeading>
+            <div className="flex items-center gap-2">
+              <PhosphateCardHeading>Percelen</PhosphateCardHeading>
+              {/* As on the other balance pages: buffer strips and the like are left out of every balance */}
+              <BufferStripInfo />
+            </div>
             <fieldset className="flex flex-wrap gap-1.5">
               <legend className="sr-only">Toon percelen met oordeel</legend>
               {(["all", ...PHOSPHATE_VERDICT_ORDER] as const)
@@ -411,7 +419,7 @@ function FarmBalancePhosphateOverview({
           <PhosphateBalanceCard
             year={calendar}
             balance={phosphateBalanceResult.balance}
-            leaching={phosphateBalanceResult.leaching}
+            leaching={phosphateBalanceResult.leaching_in_balance}
             supply={phosphateBalanceResult.supply}
             removal={phosphateBalanceResult.removal}
             longTerm={
@@ -433,15 +441,14 @@ function FarmBalancePhosphateOverview({
                 de afvoer (oogst of fosfaatgehalte). Open het perceel voor details.
               </p>
             ) : null}
+            {noLeachingCount > 0 ? (
+              <p className="text-muted-foreground flex items-center gap-1.5 pt-2 pl-4 text-sm">
+                <TriangleAlert className="h-4 w-4 shrink-0 text-amber-700" aria-hidden />
+                {/* Keyed by the message, so React replaces a translated node when the text changes */}
+                <span key={noLeachingMessage}>{noLeachingMessage}</span>
+              </p>
+            ) : null}
           </PhosphateBalanceCard>
-          {excluded.length > 0 ? (
-            <PhosphateExcludedFieldsCard
-              excluded={excluded.map((fieldResult) => ({
-                name: fieldsMap.get(fieldResult.b_id)?.b_name ?? "Onbekend perceel",
-                reason: fieldResult.exclusion ?? "bufferstrip",
-              }))}
-            />
-          ) : null}
         </div>
       </div>
     </div>
