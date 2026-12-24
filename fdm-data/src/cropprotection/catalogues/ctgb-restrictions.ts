@@ -67,8 +67,7 @@ export function mapRestrictions(restrictions: CtgbRestriction[] = []): {
 
       let start = toMonthDay(parts["{start}"])
       let end = toMonthDay(parts["{eind}"])
-      const sentenceStart = getSentenceStart(text)
-      if (mixed || !start || !end || (sentenceStart && sentenceStart !== start)) {
+      if (mixed || !start || !end || hasOtherPeriod(text, start, end)) {
         warnings.push(`restriction with an unclear period: ${sentence}`)
         start = null
         end = null
@@ -108,11 +107,10 @@ function splitParameters({ parameters = [] }: CtgbRestriction): {
     parameters.some(({ code }, index) => code !== parameters[index % size]?.code) ||
     sets.some((parts) => {
       const text = simplify(parts["{zin}"] ?? "")
-      const start = getSentenceStart(text)
       return (
         (text.includes(GROUNDWATER_PROTECTION_AREAS) &&
           parts["{locatie}"]?.trim() !== GROUNDWATER_PROTECTION_AREAS) ||
-        (start !== null && start !== toMonthDay(parts["{start}"]))
+        hasOtherPeriod(text, toMonthDay(parts["{start}"]), toMonthDay(parts["{eind}"]))
       )
     })
   return { sets, mixed: sets.length > 1 && mixed }
@@ -126,16 +124,24 @@ function simplify(sentence: string): string {
     .replace(/[\s.]+$/, "")
 }
 
-/** Gives the first day of the period in a sentence such as "in de periode van 1 september tot 1 maart". */
-function getSentenceStart(text: string): string | null {
-  const [, day, month] = /periode van (\d{1,2}) ([a-z]+)/.exec(text) ?? []
-  // "maart" is the only month whose first three letters differ from the abbreviation
-  return day ? toMonthDay(`${day}/${month === "maart" ? "mrt" : month.slice(0, 3)}`) : null
+/** Whether a sentence such as "in de periode van 1 september tot 1 maart" names another period. */
+function hasOtherPeriod(text: string, start: string | null, end: string | null): boolean {
+  const period = /periode van (\d{1,2} [a-z]+) tot (?:en met )?(\d{1,2} [a-z]+)/.exec(text)
+  if (!period) return false
+  const [sentenceStart, sentenceEnd] = period.slice(1).map((date) => {
+    const [day, month] = date.split(" ")
+    // "maart" is the only month whose first three letters differ from the abbreviation
+    return toMonthDay(`${day}/${month === "maart" ? "mrt" : month.slice(0, 3)}`)
+  })
+  return sentenceStart !== start || sentenceEnd !== end
 }
 
 /** Converts "01/sep." to "09-01"; `null` when it is not a day and a Dutch month. */
 function toMonthDay(text: string | undefined): string | null {
   const [, day, name] = /^(\d{1,2})\/([a-z]{3})\.?$/.exec(text?.trim() ?? "") ?? []
   const month = MONTHS.indexOf(name) + 1
-  return month ? `${String(month).padStart(2, "0")}-${day.padStart(2, "0")}` : null
+  // 2000 is a leap year, so 29 February counts as a day
+  const daysInMonth = new Date(Date.UTC(2000, month, 0)).getUTCDate()
+  if (!month || Number(day) < 1 || Number(day) > daysInMonth) return null
+  return `${String(month).padStart(2, "0")}-${day.padStart(2, "0")}`
 }

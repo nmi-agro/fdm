@@ -165,6 +165,38 @@ describe("mapRestrictions", () => {
     expect(warnings).toHaveLength(1)
   })
 
+  it("leaves out a period with another end than the one in the sentence", () => {
+    const { restrictions, warnings } = map(
+      place(NETHERLANDS),
+      start("01/sep."),
+      end("01/dec."),
+      sentence(AUTUMN),
+    )
+    expect(restrictions[0]).toMatchObject({ type: "condition", start: null, end: null })
+    expect(warnings).toHaveLength(1)
+  })
+
+  it.each(["32/jan.", "00/jan.", "31/apr.", "30/feb."])("reports the day %s", (date) => {
+    const { restrictions, warnings } = map(
+      place(NETHERLANDS),
+      start(date),
+      end("31/dec."),
+      sentence("Niet spuiten."),
+    )
+    expect(restrictions[0]).toMatchObject({ start: null, end: null })
+    expect(warnings).toHaveLength(1)
+  })
+
+  it("reads 29 February", () => {
+    const { restrictions } = map(
+      place(NETHERLANDS),
+      start("01/jan."),
+      end("29/feb."),
+      sentence("Niet spuiten."),
+    )
+    expect(restrictions[0]).toMatchObject({ start: "01-01", end: "02-29" })
+  })
+
   it("reports a restriction without a sentence", () => {
     const { restrictions, warnings } = map(place(AREAS), start("01/jan."), end("31/dec."))
     expect(restrictions).toEqual([])

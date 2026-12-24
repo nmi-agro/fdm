@@ -145,7 +145,7 @@ export function getExclusionReason(
 
   const expiry = toDutchDate(product.authorisation.expirationDate)
   const lastDay = expiry && (getUseUpEnd(product) ?? expiry)
-  if (lastDay && lastDay < subtractMonths(date, MONTHS_KEPT_AFTER_LAST_USE)) return "expired"
+  if (lastDay && date > addMonths(lastDay, MONTHS_KEPT_AFTER_LAST_USE)) return "expired"
   return null
 }
 
@@ -267,21 +267,22 @@ async function mapUses(
       continue
     }
     const text = JSON.stringify([name, content])
-    if (uses.has(text)) warnings.push(`${name}: removed a copy`)
-    else uses.set(text, { name, summary: use.nameOfUse.usesSummaryNL?.trim() ?? "", content })
+    const summary = use.nameOfUse.usesSummaryNL?.trim() ?? ""
+    const copy = uses.get(text)
+    if (copy) warnings.push(`${name}: removed a copy`)
+    // The first summary in the alphabet, because Ctgb does not always give the uses in the same order
+    if (!copy || summary < copy.summary) uses.set(text, { name, summary, content })
   }
 
-  const all = [...uses.values()]
+  const all = [...uses.values()].map((use) => {
+    const isNameUnique = [...uses.values()].filter(({ name }) => name === use.name).length === 1
+    return { ...use, label: isNameUnique ? use.name : `${use.name} ${use.summary}` }
+  })
   const mapped = await Promise.all(
-    all.map(async ({ name, summary, content }) => {
-      const sameName = all.filter((other) => other.name === name)
-      let key = `${id}_${name}`
-      if (sameName.length > 1) {
-        // Not a number, because Ctgb does not always give the uses in the same order
-        const isSummaryUnique = sameName.filter((other) => other.summary === summary).length === 1
-        key += isSummaryUnique ? ` ${summary}` : ` ${await hashContent(content)}`
-      }
-      return { g_use_key: key, ...content, g_use_valid_from: validFrom }
+    all.map(async ({ name, label, content }) => {
+      const isLabelUnique = all.filter((other) => other.label === label).length === 1
+      const key = isLabelUnique ? label : `${name} ${await hashContent(content)}`
+      return { g_use_key: `${id}_${key}`, ...content, g_use_valid_from: validFrom }
     }),
   )
   return mapped.sort((a, b) => (a.g_use_key < b.g_use_key ? -1 : 1))
@@ -302,6 +303,14 @@ function mapUse(use: CtgbUse): { content: CtgbUseContent; warnings: string[] } {
     return { amount, unit: amount === null ? null : (value?.measure?.unitNL ?? null) }
   }
 
+  /** Growth stages (BBCH) are texts from "0" to "99". */
+  const growthStage = (value: string | undefined): number | null => {
+    if (value === undefined) return null
+    if (/^\d{1,2}$/.test(value.trim())) return Number(value)
+    warnings.push(`growth stage "${value}" is not a number from 0 to 99`)
+    return null
+  }
+
   const { from, to } = use.growthStage ?? {}
   const { fromMonth, toMonth } = use.applicationTiming ?? {}
   const { perUse, perCropSeason } = use.amountOfApplications ?? {}
@@ -318,8 +327,8 @@ function mapUse(use: CtgbUse): { content: CtgbUseContent; warnings: string[] } {
   const content: CtgbUseContent = {
     g_use_crops: sortUnique(getSelected(use.targetCrops).map(mapCrop)),
     g_use_targets: sortUnique(getSelected(use.targetOrganisms).map(mapTarget)),
-    g_use_bbch_min: from === undefined ? null : Number(from),
-    g_use_bbch_max: to === undefined ? null : Number(to),
+    g_use_bbch_min: growthStage(from),
+    g_use_bbch_max: growthStage(to),
     g_use_months: fromMonth && toMonth ? listMonths(fromMonth, toMonth) : null,
     g_use_dose_max: doseMax.amount,
     g_use_dose_unit: doseMax.unit,
@@ -374,11 +383,11 @@ function isProfessional(userType: CtgbUserType | undefined): boolean {
   return userType?.type !== "NonProfessional"
 }
 
-/** Goes back a number of months, to the last day of the month when the day does not exist. */
-function subtractMonths(date: string, months: number): string {
+/** Adds a number of months; gives the last day of the month when the day does not exist. */
+function addMonths(date: string, months: number): string {
   const [year, month, day] = date.split("-").map(Number)
-  const lastDayOfMonth = new Date(Date.UTC(year, month - months, 0)).getUTCDate()
-  return new Date(Date.UTC(year, month - 1 - months, Math.min(day, lastDayOfMonth)))
+  const lastDayOfMonth = new Date(Date.UTC(year, month + months, 0)).getUTCDate()
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDayOfMonth)))
     .toISOString()
     .slice(0, 10)
 }

@@ -132,9 +132,15 @@ describe("getExclusionReason", () => {
   })
 
   it("uses the last day of the month when the day does not exist", () => {
+    const product = makeProduct({ expirationDate: "2024-08-30T22:00:00Z" }) // 31 August
+    expect(getExclusionReason(product, "2026-02-28")).toBeNull()
+    expect(getExclusionReason(product, "2026-03-01")).toBe("expired")
+  })
+
+  it("does not keep a product longer when it expired on the last day of a short month", () => {
     const product = makeProduct({ expirationDate: "2025-02-27T23:00:00Z" }) // 28 February
-    expect(getExclusionReason(product, "2026-08-31")).toBeNull()
-    expect(getExclusionReason(product, "2026-09-01")).toBe("expired")
+    expect(getExclusionReason(product, "2026-08-28")).toBeNull()
+    expect(getExclusionReason(product, "2026-08-29")).toBe("expired")
   })
 })
 
@@ -420,6 +426,12 @@ describe("mapAuthorisation", () => {
       )
     })
 
+    it.each(["-", "", "100", "1.5"])("reports the growth stage %j", async (from) => {
+      const { uses, warnings } = await mapSyntheticUses({ growthStage: { from, to: "9" } })
+      expect(uses[0]).toMatchObject({ g_use_bbch_min: null, g_use_bbch_max: 9 })
+      expect(warnings).toEqual([expect.stringContaining("growth stage")])
+    })
+
     it("keeps zero where it is a real value", async () => {
       const { uses, warnings } = await mapSyntheticUses({
         growthStage: { from: "0", to: "9" },
@@ -552,6 +564,29 @@ describe("mapAuthorisation", () => {
         "ctgb_1_WG 01 Ui",
         "ctgb_1_WG 02",
       ])
+    })
+
+    it("gives copies with other crops in the name the same key in any order", async () => {
+      const first = { nameOfUse: { name: "WG 01", usesSummaryNL: "Ui" }, phiDays: 1 }
+      const copy = { nameOfUse: { name: "WG 01", usesSummaryNL: "Prei" }, phiDays: 1 }
+      const other = { nameOfUse: { name: "WG 01", usesSummaryNL: "Wortel" }, phiDays: 2 }
+      const keys = ["ctgb_1_WG 01 Prei", "ctgb_1_WG 01 Wortel"]
+      for (const uses of [
+        [first, copy, other],
+        [copy, first, other],
+      ]) {
+        const result = await mapSyntheticUses(...uses)
+        expect(result.uses.map((use) => use.g_use_key)).toEqual(keys)
+      }
+    })
+
+    it("stays unique when a name equals another name with its crops", async () => {
+      const { uses } = await mapSyntheticUses(
+        { nameOfUse: { name: "WG 01", usesSummaryNL: "Ui" }, phiDays: 1 },
+        { nameOfUse: { name: "WG 01", usesSummaryNL: "Prei" }, phiDays: 2 },
+        { nameOfUse: { name: "WG 01 Ui" }, phiDays: 3 },
+      )
+      expect(new Set(uses.map((use) => use.g_use_key)).size).toBe(3)
     })
 
     it("adds a hash when the crops are the same too", async () => {
