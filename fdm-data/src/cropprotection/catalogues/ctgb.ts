@@ -198,7 +198,7 @@ function reduceUse(use: CtgbUse): CtgbUse {
 function reduceCrops(nodes: CtgbCropNode[] | undefined): CtgbCropNode[] | undefined {
   return nodes?.flatMap((node) => {
     const items = reduceCrops(node.items)
-    if (!node.selected && !items?.length) return []
+    if (!node.selected && !node.complete && !items?.length) return []
     const { cropNL, groupNL, eppo, selected, complete } = node
     return [{ cropNL, groupNL, eppo, selected, complete, items: items?.length ? items : undefined }]
   })

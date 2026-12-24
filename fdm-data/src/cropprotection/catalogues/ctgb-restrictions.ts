@@ -6,6 +6,14 @@ const GROUNDWATER_PROTECTION_AREAS = "in grondwaterbeschermingsgebieden"
 
 const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"]
 
+const MONTH_NAME =
+  "(?:januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)"
+/** "1 september tot 1 maart" */
+const PERIOD = new RegExp(`(\\d{1,2} ${MONTH_NAME}) tot (?:en met )?(\\d{1,2} ${MONTH_NAME})`)
+/** "in september niet" */
+const MONTH_WITHOUT_USE = new RegExp(`in (${MONTH_NAME}) niet`)
+const ANY_MONTH = new RegExp(`\\b${MONTH_NAME}\\b`)
+
 /**
  * Sentences that forbid the use in groundwater protection areas without any exception, after
  * `simplify`. "In de onbedekte teelt" is no exception, because the catalogue has only open-field uses.
@@ -34,8 +42,8 @@ interface RestrictionParts {
  * Every restriction has a place, a period and a sentence. The sentence is the text on the label, so
  * it wins when the other parts do not agree with it:
  * - a sentence about groundwater protection areas gets that location;
- * - when Ctgb mixed up the parts of several restrictions, or when the sentence names another period,
- *   the period is left out and the case is reported.
+ * - when Ctgb mixed up the parts of several restrictions, or when the period is not the one in the
+ *   sentence, the period is left out and the case is reported.
  *
  * @param restrictions - Restrictions of one use from the Ctgb API
  * @returns The restrictions, and a warning for each one that needs a check
@@ -73,9 +81,8 @@ export function mapRestrictions(restrictions: CtgbRestriction[] = []): {
         end = null
       }
 
-      // Without a clear period the sentence decides: a ban sentence names no period
-      const wholeYear = start === null || (start === "01-01" && end === "12-31")
-      const type = wholeYear && BAN_SENTENCE.test(text) ? ("ban" as const) : ("condition" as const)
+      // A ban sentence names no period, so it applies all year
+      const type = BAN_SENTENCE.test(text) ? ("ban" as const) : ("condition" as const)
       return [{ category: restriction.category ?? "", location, type, start, end, sentence }]
     })
   })
@@ -124,16 +131,28 @@ function simplify(sentence: string): string {
     .replace(/[\s.]+$/, "")
 }
 
-/** Whether a sentence such as "in de periode van 1 september tot 1 maart" names another period. */
+/**
+ * Whether a period is not the one in the sentence. Without a month in the sentence, the restriction
+ * applies all year. Ctgb sometimes gives the period in which the product may be used instead.
+ */
 function hasOtherPeriod(text: string, start: string | null, end: string | null): boolean {
-  const period = /periode van (\d{1,2} [a-z]+) tot (?:en met )?(\d{1,2} [a-z]+)/.exec(text)
-  if (!period) return false
-  const [sentenceStart, sentenceEnd] = period.slice(1).map((date) => {
-    const [day, month] = date.split(" ")
-    // "maart" is the only month whose first three letters differ from the abbreviation
-    return toMonthDay(`${day}/${month === "maart" ? "mrt" : month.slice(0, 3)}`)
-  })
-  return sentenceStart !== start || sentenceEnd !== end
+  const [, first, last] = PERIOD.exec(text) ?? []
+  if (first && last) return toSentenceDay(first) !== start || toSentenceDay(last) !== end
+
+  const [, month] = MONTH_WITHOUT_USE.exec(text) ?? []
+  if (month) {
+    const firstDay = toSentenceDay(`1 ${month}`)
+    // The period has to stay within this month
+    return start !== firstDay || end?.slice(0, 2) !== firstDay?.slice(0, 2)
+  }
+  return !ANY_MONTH.test(text) && !(start === "01-01" && end === "12-31")
+}
+
+/** Converts "1 september" to "09-01". */
+function toSentenceDay(date: string): string | null {
+  const [day, month] = date.split(" ")
+  // "maart" is the only month whose first three letters differ from the abbreviation
+  return toMonthDay(`${day}/${month === "maart" ? "mrt" : month.slice(0, 3)}`)
 }
 
 /** Converts "01/sep." to "09-01"; `null` when it is not a day and a Dutch month. */

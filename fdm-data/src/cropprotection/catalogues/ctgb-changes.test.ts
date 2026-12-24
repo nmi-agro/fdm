@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { CtgbItem } from "./ctgb-map"
-import { assertNoLargeDecrease, describeChanges } from "./ctgb-changes"
+import { assertFewRemoved, describeChanges } from "./ctgb-changes"
 import { mapAuthorisation } from "./ctgb-map"
 import { loadFixture } from "./fixtures/load"
 
@@ -57,11 +57,16 @@ describe("describeChanges", () => {
   })
 })
 
-describe("assertNoLargeDecrease", () => {
-  const list = (length: number) => Array.from({ length }, () => dagonis)
+describe("assertFewRemoved", () => {
+  const products = Array.from({ length: 111 }, (_, i) => ({ ...dagonis, g_id_catalogue: `${i}` }))
+  const stored = products.slice(0, 100)
 
-  it("allows 10% fewer products, but not more", () => {
-    expect(() => assertNoLargeDecrease(list(100), list(90))).not.toThrow()
-    expect(() => assertNoLargeDecrease(list(100), list(89))).toThrow("Only 89 products")
+  it("allows that 10% of the products disappear, but not more", () => {
+    expect(() => assertFewRemoved(stored, products.slice(10, 100))).not.toThrow()
+    expect(() => assertFewRemoved(stored, products.slice(11, 100))).toThrow("11 of the 100")
+  })
+
+  it("does not count new products", () => {
+    expect(() => assertFewRemoved(stored, products.slice(11))).toThrow("11 of the 100")
   })
 })

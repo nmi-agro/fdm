@@ -1,7 +1,7 @@
 import type { CtgbItem, CtgbItemUse } from "./ctgb-map"
 
 /** An update stops when more than this part of the products would disappear */
-const MAX_DECREASE = 0.1
+const MAX_REMOVED = 0.1
 
 /**
  * Lists what changed between two downloads, for the person who checks the update.
@@ -51,9 +51,11 @@ export function describeChanges(before: CtgbItem[], after: CtgbItem[]): string[]
  *
  * @throws Error when more than 10% of the products would disappear
  */
-export function assertNoLargeDecrease(before: CtgbItem[], after: CtgbItem[]): void {
-  if (after.length < before.length * (1 - MAX_DECREASE)) {
-    throw new Error(`Only ${after.length} products, while ${before.length} are stored now`)
+export function assertFewRemoved(before: CtgbItem[], after: CtgbItem[]): void {
+  const ids = new Set(after.map((item) => item.g_id_catalogue))
+  const removed = before.filter((item) => !ids.has(item.g_id_catalogue)).length
+  if (removed > before.length * MAX_REMOVED) {
+    throw new Error(`${removed} of the ${before.length} stored products would disappear`)
   }
 }
 

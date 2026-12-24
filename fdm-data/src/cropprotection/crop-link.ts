@@ -20,8 +20,8 @@ type CropLinkTarget = Pick<
 
 /** Remarks for a crop grown for seed; "zaadproductie" is the normal product of flax and caraway */
 const SEED = /zaadteelt/i
-/** Remarks for young plants */
-const PROPAGATION = /vermeerder|opkweek|\(plantgoed\)/i
+/** Remarks for young plants; "preiplantgoed" does not count, because labels only name it to exclude it */
+const PROPAGATION = /vermeerder|opkweek|\(plantgoed\)|^toepassingsgebied:.*\bplantgoed\b/i
 /** Remarks for the normal product and young plants together, e.g. "productie en vermeerdering" */
 const PRODUCTION_AND_PROPAGATION = /(productie en|\bteelt,) (vermeerder|opkweek)/i
 

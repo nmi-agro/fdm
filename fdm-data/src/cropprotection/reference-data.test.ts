@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest"
+import type { CtgbFile } from "./catalogues/ctgb-file"
 import type { CtgbItem, CtgbItemSubstance } from "./catalogues/ctgb-map"
+import { unpackCatalogue } from "./catalogues/ctgb-file"
 import { mapAuthorisation } from "./catalogues/ctgb-map"
+import ctgb from "./catalogues/ctgb.json"
 import { loadFixture } from "./catalogues/fixtures/load"
+import labelCorrections from "./label-corrections.json"
 import organicSubstances from "./organic-substances.json"
 import prioritySubstances from "./priority-substances.json"
 import { addReferenceData } from "./reference-data"
@@ -123,6 +127,32 @@ describe("maximum amount of active substance", () => {
         .g_use_substance_max
     expect(max("ctgb_1")).toBe(0.07)
     expect(max("ctgb_25143")).toBeNull() // Acelepryn, for lawns
+  })
+})
+
+describe("corrections from the label", () => {
+  const products = unpackCatalogue(ctgb as unknown as CtgbFile)
+  const uses = new Map(products.flatMap((item) => item.uses.map((use) => [use.g_use_key, use])))
+
+  // When this fails, Ctgb changed the use: read the label again and remove or change the correction
+  it.each(labelCorrections.uses)("$product $g_use_key is still needed", (row) => {
+    expect(uses.get(row.g_use_key)).toMatchObject(row.ctgb)
+    const names = uses.get(row.g_use_key)?.g_use_crops.map(({ name }) => name)
+    expect(names).toEqual(expect.arrayContaining(row.crops_not_on_label ?? []))
+  })
+
+  it.each(labelCorrections.uses)("$product $g_use_key gets the values of the label", (row) => {
+    const use = uses.get(row.g_use_key)!
+    const [corrected] = addReferenceData(makeItem([], { uses: [use] })).uses
+    expect(corrected).toMatchObject(row.label)
+    const names = corrected.g_use_crops.map(({ name }) => name)
+    expect(names.length).toBeGreaterThan(0)
+    for (const crop of row.crops_not_on_label ?? []) expect(names).not.toContain(crop)
+  })
+
+  it("are not used when Ctgb gives another value", () => {
+    const use = { ...uses.get("ctgb_31045_WG02 en WG03")!, g_use_dose_max: 2.5 }
+    expect(addReferenceData(makeItem([], { uses: [use] })).uses[0].g_use_dose_max).toBe(2.5)
   })
 })
 

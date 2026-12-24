@@ -66,11 +66,13 @@ describe("getCropPurpose", () => {
     ["Toepassingsgebied: Aardbei, vermeerdering en wachtbed", "propagation"],
     ["Aardbei (selectie- en vermeerderingsteelt) m.u.v. de productie", "propagation"],
     ["Toepassingsgebied: Asperge (plantgoed)", "propagation"],
+    ["Toepassingsgebied: plantgoed van sluitkool- en bloemkoolachtigen", "propagation"],
     ["Toepassingsgebied: groenteteelt, opkweek", "propagation"],
     ["Toepassingsgebied: Aardbei productie en vermeerdering", null],
     ["Toepassingsgebied: asperge teelt, opkweek en vermeerdering", null],
     ["Toepassingsgebied: Karwij (voor zaadproductie)", null],
     ["Toepassingsgebied: Prei met uitzondering van preiplantgoed", null],
+    ["Dosering: 1 L/ha. Plantgoed vlak voor het planten dompelen", null],
     ["Dosering: 1 L/ha\nNiet gebruiken bij zaadteelt", null],
     [null, null],
   ])("%j: %s", (g_use_remarks, purpose) => {
@@ -203,6 +205,19 @@ describe("the stored crop links", () => {
       )
     expect(isAllowedOn("nl_1023")).toBe(false)
     expect(isAllowedOn("nl_1024")).toBe(true)
+  })
+
+  it("keep uses for young plants away from the normal crop", async () => {
+    const products = await getCropProtectionCatalogue("ctgb")
+    const use = products
+      .find((product) => product.g_name === "Verimark")
+      ?.uses.find((item) => item.g_use_key.endsWith("_WG 01,02"))
+    const isAllowedOn = (code: string) =>
+      links.some(
+        (link) => link.b_lu_catalogue === code && use !== undefined && isUseForCropLink(use, link),
+      )
+    expect(isAllowedOn("nl_2713")).toBe(false) // cauliflower
+    expect(isAllowedOn("nl_2714")).toBe(true) // cauliflower, seeds and young plants
   })
 
   it.each([

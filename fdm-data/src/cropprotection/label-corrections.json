@@ -1,0 +1,69 @@
+{
+  "source": "Labels of the products (wettelijk gebruiksvoorschrift), read with AI and not yet checked by a person",
+  "checked": "2026-12-24",
+  "uses": [
+    {
+      "g_use_key": "ctgb_24428_WYG01",
+      "product": "Hinode",
+      "ctgb": { "g_use_dose_max": 14 },
+      "label": { "g_use_dose_max": 0.14 }
+    },
+    {
+      "g_use_key": "ctgb_24428_WYG02",
+      "product": "Hinode",
+      "ctgb": { "g_use_dose_max": 14 },
+      "label": { "g_use_dose_max": 0.14 }
+    },
+    {
+      "g_use_key": "ctgb_24428_WYG03,04",
+      "product": "Hinode",
+      "ctgb": { "g_use_dose_max": 14 },
+      "label": { "g_use_dose_max": 0.14 }
+    },
+    {
+      "g_use_key": "ctgb_31045_WG02 en WG03",
+      "product": "Filon",
+      "ctgb": { "g_use_dose_max": 24 },
+      "label": { "g_use_dose_max": 3 }
+    },
+    {
+      "g_use_key": "ctgb_30087_WG01 BBCH32-37",
+      "product": "Zampro Extra",
+      "ctgb": { "g_use_applications_max_cultivation": 2 },
+      "label": { "g_use_applications_max_cultivation": 1 }
+    },
+    {
+      "g_use_key": "ctgb_30087_WG01 BBCH37-61",
+      "product": "Zampro Extra",
+      "ctgb": {
+        "g_use_applications_max_cultivation": 2,
+        "g_use_bbch_min": 32,
+        "g_use_bbch_max": 37
+      },
+      "label": {
+        "g_use_applications_max_cultivation": 1,
+        "g_use_bbch_min": 37,
+        "g_use_bbch_max": 61
+      }
+    },
+    {
+      "g_use_key": "ctgb_30087_WG01 BBCH61-79",
+      "product": "Zampro Extra",
+      "ctgb": { "g_use_bbch_min": 32, "g_use_bbch_max": 37 },
+      "label": { "g_use_bbch_min": 61, "g_use_bbch_max": 79 }
+    },
+    {
+      "g_use_key": "ctgb_30740_WG02-WG10 najaarstoepassing in granen",
+      "product": "Sankari",
+      "ctgb": { "g_use_bbch_min": 51, "g_use_bbch_max": 77, "g_use_months": [5, 6] },
+      "label": { "g_use_bbch_min": 10, "g_use_bbch_max": 29, "g_use_months": [9, 10, 11, 12] },
+      "crops_not_on_label": ["Zomergerst", "Zomerrogge", "Zomertarwe"]
+    },
+    {
+      "g_use_key": "ctgb_30740_WG12b hogere dosering",
+      "product": "Sankari",
+      "ctgb": { "g_use_water_max": 15000 },
+      "label": { "g_use_water_max": 1500 }
+    }
+  ]
+}

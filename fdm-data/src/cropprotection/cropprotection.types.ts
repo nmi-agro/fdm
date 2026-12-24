@@ -3,7 +3,8 @@
  *
  * "Ctgb" in the descriptions is the public API of the Dutch Board for the Authorisation of Plant
  * Protection Products and Biocides (https://public.mst.ctgb.nl/public-api/1.0). Texts and units are
- * kept in Dutch, exactly as Ctgb publishes them.
+ * kept in Dutch, exactly as Ctgb publishes them. A few values that differ from the label are
+ * corrected, see `label-corrections.json`.
  *
  * `null` means that the source gives no value, unless the field says otherwise, as for
  * `g_auth_expiry`, `g_organic` and `g_rule_substances`. It never means zero: 0 is a real value for the
@@ -48,12 +49,12 @@ export interface CatalogueCropProtectionUseRestriction {
   location: string
   /**
    * `ban`: the use is not allowed at that location at any time of the year. `condition`: any other
-   * restriction, to be read in `sentence`. Derived from the period and the sentence.
+   * restriction, to be read in `sentence`. Derived from the sentence.
    */
   type: "ban" | "condition"
   /**
-   * First day of the period in each year, as `MM-DD`; `null` when the period from Ctgb does not agree
-   * with the sentence, which then has to be read. A `ban` without a period applies all year.
+   * First day of the period in each year, as `MM-DD`; `null` when the period from Ctgb is not the one
+   * in the sentence, which then has to be read. A `ban` always applies all year.
    */
   start: string | null
   /** Last day of the period in each year, as `MM-DD`; before `start` when it runs over New Year. `null`: see `start` */
@@ -129,7 +130,10 @@ export interface CatalogueCropProtectionUse {
    * Source: `applicationTiming`.
    */
   g_use_months: number[] | null
-  /** Maximum dose per application, in `g_use_dose_unit`. Source: `maximumProductDose`. */
+  /**
+   * Maximum dose per application, in `g_use_dose_unit`; `null` also when Ctgb gives a dose above
+   * `g_use_dose_max_season`, which is then `null` too. Source: `maximumProductDose`.
+   */
   g_use_dose_max: number | null
   /** Unit of the dose, e.g. "L/ha", "kg/ha" or "%" */
   g_use_dose_unit: string | null
@@ -165,7 +169,7 @@ export interface CatalogueCropProtectionUse {
   g_use_restrictions: CatalogueCropProtectionUseRestriction[]
   /**
    * Maximum amount of active substance per 12 months (kg/ha), for all products with the same
-   * substance together. Read by hand from the labels; `null` when the label has no such maximum.
+   * substance together. Read from the labels; `null` when the label has no such maximum.
    * Only given for products with one active substance, so it is clear which substance it is about.
    */
   g_use_substance_max: number | null

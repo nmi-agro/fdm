@@ -146,7 +146,7 @@ describe("getExclusionReason", () => {
       previous: [label("2025-07-30T22:00:00Z")],
     })
     expect(getExclusionReason(product, "2026-12-24")).toBeNull()
-    expect(getEarliestExpiry("2026-12-24")).toBe("2023-12-24")
+    expect(getEarliestExpiry("2026-12-24")).toBe("2022-06-24")
   })
 
   it("does not keep a product longer when it expired on the last day of a short month", () => {
@@ -526,6 +526,29 @@ describe("mapAuthorisation", () => {
         expect.objectContaining({ g_use_water_min: null, g_use_water_max: null }),
       )
       expect(warnings).toContainEqual(expect.stringContaining("water volume from 1500 to 400"))
+    })
+
+    it("reports a dose above the maximum per season", async () => {
+      const product = loadFixture("dagonis")
+      const measure = { unitNL: "L/ha" }
+      const [use] = product.uses ?? []
+      const { item, warnings } = await mapAuthorisation({
+        ...product,
+        uses: [
+          {
+            ...use,
+            maximumProductDose: { ratio: 5, measure },
+            maximumProductDosePerCropSeason: { ratio: 3, measure },
+          },
+        ],
+      })
+      expect(item.uses[0]).toMatchObject({
+        g_use_dose_max: null,
+        g_use_dose_unit: null,
+        g_use_dose_max_season: null,
+        g_use_dose_max_season_unit: null,
+      })
+      expect(warnings).toContainEqual(expect.stringContaining("dose 5 is above"))
     })
 
     it("leaves out a use without a crop", async () => {

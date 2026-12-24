@@ -1,6 +1,7 @@
-import type { CtgbItem } from "./catalogues/ctgb-map"
+import type { CtgbItem, CtgbItemUse } from "./catalogues/ctgb-map"
 import type { CatalogueCropProtectionItem } from "./cropprotection.types"
 import { getCropPurpose } from "./crop-link"
+import labelCorrections from "./label-corrections.json"
 import organicSubstances from "./organic-substances.json"
 import prioritySubstances from "./priority-substances.json"
 import substanceCaps from "./substance-caps.json"
@@ -16,12 +17,13 @@ const CAS_NUMBER = /\d+-\d{2}-\d/g
 const organicById = new Map(
   organicSubstances.substances.flatMap((row) => row.g_id_substance.map((id) => [id, row] as const)),
 )
+const correctionByUse = new Map(labelCorrections.uses.map((row) => [row.g_use_key, row]))
 const priorityCas = new Set(prioritySubstances.substances.flatMap(({ cas }) => cas))
 
 /**
  * Adds the data that Ctgb does not give: whether the substances are allowed in organic farming,
  * whether they are priority hazardous substances, the maximum amount per 12 months, and whether a use
- * is only for a crop grown for seed or young plants.
+ * is only for a crop grown for seed or young plants. Also corrects the values that differ from the label.
  *
  * @param item - Product with only the data from Ctgb
  * @returns The product with all fields of the catalogue, except the hashes
@@ -43,11 +45,30 @@ export function addReferenceData(item: CtgbItem): CatalogueCropProtectionItem {
     ...item,
     g_organic: combineOrganic(substances.map((substance) => substance.g_substance_organic)),
     substances,
-    uses: item.uses.map((use) => ({
+    uses: item.uses.map(correctUse).map((use) => ({
       ...use,
       g_use_crop_purpose: getCropPurpose(use),
       g_use_substance_max: substanceMax,
     })),
+  }
+}
+
+/**
+ * Replaces the values of a use that Ctgb filled in differently from the label, such as 14 kg/ha for
+ * 0.14 kg/ha. A value is only replaced while Ctgb still gives the wrong one.
+ */
+function correctUse(use: CtgbItemUse): CtgbItemUse {
+  const row = correctionByUse.get(use.g_use_key)
+  if (!row) return use
+  const { ctgb, label, crops_not_on_label: otherCrops = [] } = row
+  const current = Object.fromEntries(
+    Object.keys(ctgb).map((key) => [key, use[key as keyof CtgbItemUse]]),
+  )
+  if (JSON.stringify(current) !== JSON.stringify(ctgb)) return use
+  return {
+    ...use,
+    ...label,
+    g_use_crops: use.g_use_crops.filter(({ name }) => !otherCrops.includes(name)),
   }
 }
 

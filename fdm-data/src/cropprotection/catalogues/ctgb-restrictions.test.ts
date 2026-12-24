@@ -57,15 +57,43 @@ describe("mapRestrictions", () => {
     expect(restrictions[0].type).toBe("condition")
   })
 
-  it("sees a ban for a part of the year as a condition", () => {
+  it("sees a ban for the whole year when only the period from Ctgb is shorter", () => {
     const { restrictions, warnings } = map(
       place(AREAS),
-      start("01/sep."),
-      end("01/mrt."),
+      start("01/dec."),
+      end("31/dec."),
       sentence(BAN),
     )
-    expect(restrictions[0]).toMatchObject({ type: "condition", start: "09-01", end: "03-01" })
-    expect(warnings).toEqual([])
+    expect(restrictions[0]).toMatchObject({ type: "ban", start: null, end: null })
+    expect(warnings).toHaveLength(1)
+  })
+
+  it.each([
+    [
+      "31/aug.",
+      "01/mei",
+      "Om het grondwater te beschermen mag dit middel op zijn vroegst in het 2e kalenderjaar na de laatste toepassing op hetzelfde perceel worden toegepast.",
+    ],
+    [
+      "31/aug.",
+      "01/okt.",
+      `Om het grondwater te beschermen mag dit product in september niet worden gebruikt ${AREAS}`,
+    ],
+    [
+      "01/sep.",
+      "31/mrt.",
+      `Om het grondwater te beschermen mag dit middel in de onbedekte teelt van aardappelen niet worden gebruikt ${AREAS} van 1 september tot 1 maart.`,
+    ],
+  ])("leaves out the period %s to %s that is not in: %s", (from, to, text) => {
+    const { restrictions, warnings } = map(place(AREAS), start(from), end(to), sentence(text))
+    expect(restrictions[0]).toMatchObject({ type: "condition", start: null, end: null })
+    expect(warnings.some((warning) => warning.includes("unclear period"))).toBe(true)
+  })
+
+  it("keeps the period of one month that the sentence names", () => {
+    const text = `Om het grondwater te beschermen mag dit product in september niet worden gebruikt ${AREAS}`
+    const { restrictions } = map(place(AREAS), start("01/sep."), end("30/sep."), sentence(text))
+    expect(restrictions[0]).toMatchObject({ type: "condition", start: "09-01", end: "09-30" })
   })
 
   it("reads a month without a full stop", () => {
@@ -73,7 +101,7 @@ describe("mapRestrictions", () => {
       place(NETHERLANDS),
       start("01/mei"),
       end("31/jul."),
-      sentence("Niet spuiten."),
+      sentence("Niet spuiten van mei tot en met juli."),
     )
     expect(restrictions[0]).toMatchObject({ start: "05-01", end: "07-31" })
   })
@@ -192,7 +220,7 @@ describe("mapRestrictions", () => {
       place(NETHERLANDS),
       start("01/jan."),
       end("29/feb."),
-      sentence("Niet spuiten."),
+      sentence("Niet spuiten in januari en februari."),
     )
     expect(restrictions[0]).toMatchObject({ start: "01-01", end: "02-29" })
   })

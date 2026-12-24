@@ -22,10 +22,11 @@ import { mapRestrictions } from "./ctgb-restrictions"
 const MONTHS_KEPT_AFTER_LAST_USE = 18
 
 /**
- * Longest period in which stocks may be used after the authorisation ended: 6 months for sale and 12
- * for use (article 46 of Regulation (EC) No 1107/2009)
+ * Longest period in which stocks may be used after the authorisation ended. Normally this is 18 months:
+ * 6 for sale and 12 for use (article 46 of Regulation (EC) No 1107/2009). Ctgb sometimes gives more,
+ * such as 21 months, so this has a wide margin.
  */
-const MAX_MONTHS_USE_UP = 18
+const MAX_MONTHS_USE_UP = 36
 
 /** Ctgb id of the location "Onbedekt", the open field */
 const OPEN_FIELD_LOCATION = 2
@@ -339,8 +340,17 @@ function mapUse(use: CtgbUse): { content: CtgbUseContent; warnings: string[] } {
   const { from, to } = use.growthStage ?? {}
   const { fromMonth, toMonth } = use.applicationTiming ?? {}
   const { perUse, perCropSeason } = use.amountOfApplications ?? {}
-  const doseMax = dose(use.maximumProductDose, "maximum dose")
-  const doseMaxSeason = dose(use.maximumProductDosePerCropSeason, "maximum dose per season")
+  let doseMax = dose(use.maximumProductDose, "maximum dose")
+  let doseMaxSeason = dose(use.maximumProductDosePerCropSeason, "maximum dose per season")
+  // One of the two is wrong, and only the label tells which one
+  if (
+    doseMax.unit === doseMaxSeason.unit &&
+    (doseMax.amount ?? 0) > (doseMaxSeason.amount ?? Infinity)
+  ) {
+    warnings.push(`dose ${doseMax.amount} is above the maximum per season ${doseMaxSeason.amount}`)
+    doseMax = { amount: null, unit: null }
+    doseMaxSeason = { amount: null, unit: null }
+  }
 
   let { min: waterMin = null, max: waterMax = null } = use.watervolumeScale ?? {}
   if (waterMin !== null && waterMax !== null && waterMin > waterMax) {

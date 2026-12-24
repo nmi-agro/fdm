@@ -20,7 +20,7 @@ import { addReferenceData } from "./reference-data"
  * Protection Products and Biocides; see {@link getCropProtectionCatalogueDate} for its date. The
  * label of the product (`g_label_url`) stays the binding text.
  *
- * Uses can share the same list of crops, targets or restrictions, so do not change these lists.
+ * Products and uses can share the same lists, such as crops or targets, so do not change these lists.
  *
  * @param catalogueName - Name of the catalogue. Currently supported: `"ctgb"`
  * @returns The products, sorted by id, with a hash for every product and every use
@@ -60,6 +60,8 @@ export async function getCropProtectionCatalogueDate(
  * Cultivations without a crop on the labels, such as a pond, have no link. Neither have those that
  * stand for many crops, such as "bos- en haagplanten". The links with `checked: false` are a draft
  * that nobody has checked yet.
+ *
+ * All callers get the same list, so do not change it.
  *
  * @returns The links, sorted by the code of the cultivation
  */

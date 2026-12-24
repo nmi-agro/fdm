@@ -18,7 +18,7 @@ import { parseArgs } from "node:util"
 import type { CtgbFile } from "./catalogues/ctgb-file"
 import type { CtgbItem } from "./catalogues/ctgb-map"
 import { fetchCtgbAuthorisation, fetchCtgbAuthorisations } from "./catalogues/ctgb"
-import { assertNoLargeDecrease, describeChanges } from "./catalogues/ctgb-changes"
+import { assertFewRemoved, describeChanges } from "./catalogues/ctgb-changes"
 import { packCatalogue, stringifyCatalogue, unpackCatalogue } from "./catalogues/ctgb-file"
 import {
   getEarliestExpiry,
@@ -55,7 +55,7 @@ async function updateCatalogue(): Promise<void> {
   for (const warning of warnings) console.log(`- ${warning}`)
   if (stored) {
     const before = unpackCatalogue(stored)
-    assertNoLargeDecrease(before, items)
+    assertFewRemoved(before, items)
     console.log(`\nChanges since ${stored.downloaded}:`)
     const changes = describeChanges(before, items)
     for (const change of changes.length ? changes : ["none"]) console.log(`- ${change}`)
