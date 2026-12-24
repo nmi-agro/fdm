@@ -28,6 +28,7 @@ import {
   formatLongTermRange,
   hasLongTermAverage,
   formatNumberNl,
+  formatPhosphateAmount,
   formatPAlLevel,
   formatPhosphateAim,
   formatYearsBand,
@@ -292,8 +293,8 @@ export function PhosphateStatusCard({
                 note={
                   projection
                     ? hasLongTermAverage(balance)
-                      ? `Gemiddelde balans ${formatNumberNl(balance.long_term.balance)} ${PHOSPHATE_UNIT} per jaar${range ? ` (${range})` : ""}; netto ${formatNumberNl(projection.balance_effective_per_year)} na vastlegging.`
-                      : `Balans ${range} ${formatNumberNl(balance.long_term.balance)} ${PHOSPHATE_UNIT} (geen gegevens van eerdere jaren); netto ${formatNumberNl(projection.balance_effective_per_year)} na vastlegging.`
+                      ? `Gemiddelde balans ${formatPhosphateAmount(balance.long_term.balance)} ${PHOSPHATE_UNIT} per jaar${range ? ` (${range})` : ""}; netto balans na vastlegging ${formatPhosphateAmount(projection.balance_effective_per_year)}.`
+                      : `Balans ${range} ${formatPhosphateAmount(balance.long_term.balance)} ${PHOSPHATE_UNIT} (geen gegevens van eerdere jaren); netto balans na vastlegging ${formatPhosphateAmount(projection.balance_effective_per_year)}.`
                     : undefined
                 }
               />

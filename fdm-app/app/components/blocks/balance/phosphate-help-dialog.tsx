@@ -71,9 +71,12 @@ export function PhosphateHelpDialog() {
               Fosfaat verdwijnt niet naar de lucht. Een klein deel spoelt met het grondwater uit
               naar sloot en greppel; wat niet met de oogst wordt afgevoerd of uitspoelt, blijft in
               de bodem. De balans van één jaar verandert de P-AL maar weinig; over meerdere jaren
-              bepaalt de balans de voorraad. Een deel van het fosfaat (ongeveer 20 kg P₂O₅ per ha
-              per jaar op minerale gronden) wordt vastgelegd. Ook bij een balans van nul daalt de
-              P-AL dus langzaam, en bij een kleine positieve balans kan de trend nog dalen.
+              bepaalt de balans de voorraad. Daarom telt de vastlegging alleen mee voor die lange
+              termijn: het overschot dat nodig is om de fosfaatvoorraad op peil te houden, omdat de
+              bodem een deel van het fosfaat vastlegt. Op minerale gronden is dat 20 kg P₂O₅ per ha
+              per jaar, afgeleid uit meerjarige proeven waarin de fosfaattoestand gelijk bleef; op
+              veen 0. Ook bij een balans van nul daalt de P-AL dus langzaam, en bij een kleine
+              positieve balans kan de trend nog dalen.
             </p>
           </div>
 
@@ -101,10 +104,11 @@ export function PhosphateHelpDialog() {
             <p className="text-foreground font-medium">Waar, welke kant, hoe lang</p>
             <p>
               Het oordeel gebruikt de gemiddelde balans van de afgelopen jaren (tot 5 jaar, zodat
-              een vruchtwisseling meetelt), na vastlegging. Alleen jaren met geregistreerde
-              bemesting of oogst tellen mee; zonder die gegevens gebruikt het oordeel de balans van
-              dit jaar. Precies op de grens komen is niet nodig: binnen {R.psd_margin} procentpunt
-              van de PSD-grens of {R.p_al_margin} eenheden P-AL telt als bereikt.
+              een vruchtwisseling meetelt), min de vastlegging: de netto balans na vastlegging.
+              Alleen jaren met geregistreerde bemesting of oogst tellen mee; zonder die gegevens
+              gebruikt het oordeel de balans van dit jaar. Precies op de grens komen is niet nodig:
+              binnen {R.psd_margin} procentpunt van de PSD-grens of {R.p_al_margin} eenheden P-AL
+              telt als bereikt.
             </p>
             <ul className="list-disc space-y-1 pl-5">
               {(["good", "attention", "adjust"] as const).map((verdict) => (

@@ -139,7 +139,7 @@ Zonder bruikbare fosfaatverzadiging is de streefzone P-AL 35 tot 45; boven 45 is
 
 Met de gemiddelde balans schat {{appName}} hoe P-AL en de fosfaatverzadiging veranderen als die balans elk jaar terugkomt. Dat is een illustratie, geen voorspelling.
 
-- Een deel van het fosfaat raakt elk jaar vastgelegd en is dan niet meer beschikbaar: 20 kg P₂O₅ per ha per jaar op minerale gronden, 0 op veen. Wat telt is de gemiddelde balans, met de uitspoeling erin, min deze vastlegging. Daardoor kan P-AL ook bij een kleine positieve balans nog dalen.
+- Een deel van het fosfaat raakt elk jaar vastgelegd en is dan niet meer beschikbaar: 20 kg P₂O₅ per ha per jaar op minerale gronden, 0 op veen. Wat telt is de gemiddelde balans, met de uitspoeling erin, min deze vastlegging: de netto balans na vastlegging. Daardoor kan P-AL ook bij een kleine positieve balans nog dalen.
 - P-AL verandert met die balans gedeeld door een buffer: de hoeveelheid fosfaat die nodig is om P-AL met 1 te veranderen in de laag van 0 tot 25 cm. Die is 65 kg P₂O₅ per ha op zand en dalgrond, 50 op klei, moerige klei en löss en 45 op veen, met een bandbreedte. De buffer wordt omgerekend naar de bemonsteringsdiepte.
 - De fosfaatverzadiging verandert met dezelfde balans, omgerekend via de dichtheid van de grond, de bemonsteringsdiepte en de bindingscapaciteit.
 

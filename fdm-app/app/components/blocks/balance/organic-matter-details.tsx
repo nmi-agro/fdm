@@ -89,7 +89,7 @@ const OrganicMatterBalanceDetails: React.FC<OrganicMatterBalanceDetailsProps> = 
           Bemesting (Totaal): {formatBalanceValue(fertilizers.total)} kg EOM / ha
         </AccordionTrigger>
         <AccordionContent>
-          <Accordion multiple className="ml-4">
+          <Accordion multiple className="pl-4">
             {renderFertilizerApplications(
               fertilizers.manure,
               fieldInput,
@@ -186,7 +186,7 @@ const OrganicMatterBalanceDetails: React.FC<OrganicMatterBalanceDetailsProps> = 
           Aanvoer (Totaal): {formatBalanceValue(supply.total)} kg EOM / ha
         </AccordionTrigger>
         <AccordionContent>
-          <Accordion multiple className="ml-4">
+          <Accordion multiple className="pl-4">
             {renderFertilizersSupply(supply.fertilizers, fieldInput)}
             {renderCultivationsSupply(supply.cultivations, fieldInput)}
             {renderResiduesSupply(supply.residues, fieldInput)}
