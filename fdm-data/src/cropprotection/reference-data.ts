@@ -48,6 +48,13 @@ export function addReferenceData(item: CtgbItem): CatalogueCropProtectionItem {
 /**
  * Whether Annex I of Regulation (EU) 2021/1165 allows a substance. A substance that is not in the
  * list is not allowed. Micro-organisms are allowed as a group (point 3 of the annex).
+ *
+ * The `condition` in the file is information for the person who maintains it. Ctgb does not give the
+ * origin of a substance, so a condition about the origin cannot be checked here.
+ *
+ * Basic substances may not be used as a herbicide either, but `except_herbicide` is `false` for
+ * them: one product covers all uses of the substance. Vinegar, for example, is allowed to treat seed
+ * and not against weeds, so this has to be checked for each use, with its targets.
  */
 function isOrganic(id: string, unit: string | null, isHerbicide: boolean): boolean | null {
   const row = organicById.get(id)

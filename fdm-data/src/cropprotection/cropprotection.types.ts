@@ -130,7 +130,10 @@ export interface CatalogueCropProtectionUse {
   g_use_water_min: number | null
   /** Highest water volume (L/ha). Source: `watervolumeScale.max`. */
   g_use_water_max: number | null
-  /** Minimum number of days between the last application and the harvest. Source: `phiDays`. */
+  /**
+   * Minimum number of days between the last application and the harvest. Ctgb leaves it out for some
+   * uses that have it on the label, so `null` does not mean that there is none. Source: `phiDays`.
+   */
   g_use_pre_harvest_interval: number | null
   /** Remarks on the label. Source: `remarks`. */
   g_use_remarks: string | null
@@ -182,7 +185,8 @@ export interface CatalogueCropProtectionItem {
   /**
    * Whether the product may be used in organic farming, derived from its active substances: `true`
    * when all are allowed, `false` when one is not, otherwise `null`: the regulation is not clear, so
-   * tell the user to check it before use.
+   * tell the user to check it before use. A basic substance (`g_auth_type` "Basisstof") that is
+   * allowed may still not be used against weeds.
    */
   g_organic: boolean | null
   /** Active substances in the product */

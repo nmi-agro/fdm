@@ -303,6 +303,10 @@ async function mapUses(
       return { g_use_key: `${id}_${key}`, ...content, g_use_valid_from: validFrom }
     }),
   )
+  // Ctgb can give a use a name that looks like a name with a hash
+  if (new Set(mapped.map((use) => use.g_use_key)).size < mapped.length) {
+    throw new Error(`${id} has two uses with the same key`)
+  }
   return mapped.sort((a, b) => (a.g_use_key < b.g_use_key ? -1 : 1))
 }
 

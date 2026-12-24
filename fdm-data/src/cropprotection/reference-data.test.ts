@@ -44,7 +44,7 @@ describe("organic status", () => {
   it.each([
     ["raptol", true], // both substances allowed
     ["dutchtrig", true], // micro-organism
-    ["natuurazijn", true], // basic substance
+    ["natuurazijn", true], // basic substance: the exclusion against weeds is checked per use
     ["vitorna", false], // one of two substances allowed
     ["dagonis", false], // no substance allowed
     ["beloukha", false], // pelargonic acid as herbicide

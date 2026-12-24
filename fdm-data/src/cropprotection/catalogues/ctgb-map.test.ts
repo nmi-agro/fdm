@@ -601,6 +601,14 @@ describe("mapAuthorisation", () => {
       expect(new Set(uses.map((use) => use.g_use_key)).size).toBe(3)
     })
 
+    it("throws when a name equals another name with a hash", async () => {
+      const { uses } = await mapSyntheticUses({ phiDays: 1 }, { phiDays: 2 })
+      const name = uses[0].g_use_key.replace("ctgb_1_", "")
+      await expect(
+        mapSyntheticUses({ phiDays: 1 }, { phiDays: 2 }, { nameOfUse: { name }, phiDays: 3 }),
+      ).rejects.toThrow("ctgb_1 has two uses with the same key")
+    })
+
     it("adds a hash when the crops are the same too", async () => {
       const { uses } = await mapSyntheticUses({ phiDays: 1 }, { phiDays: 2 })
       expect(new Set(uses.map((use) => use.g_use_key)).size).toBe(2)
