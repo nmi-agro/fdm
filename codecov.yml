@@ -27,3 +27,6 @@ coverage:
 ignore:
   # Declarative Drizzle schema and generated migrations: no logic to cover
   - "fdm-core/src/db/**"
+  # Scripts that a developer runs by hand; the code they use is tested
+  - "fdm-data/src/cropprotection/match-crops.ts"
+  - "fdm-data/src/cropprotection/update-ctgb.ts"

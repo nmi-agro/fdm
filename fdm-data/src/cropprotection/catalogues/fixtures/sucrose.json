@@ -1,0 +1,351 @@
+{
+  "id": "25018",
+  "name": "Sucrose",
+  "userType": { "type": "Both" },
+  "authorisationType": { "type": "Basisstof" },
+  "outcomeTypes": [{ "descriptionNL": "Elicitor" }],
+  "authorisation": {
+    "registrationNumber": { "authorisationStartDate": "2014-12-31T23:00:00Z" },
+    "expirationDate": "7777-07-06T22:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Both" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2020-11-22T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/f31ef30a72723ba564326dd636b13fb7_20192235_SUCROSE+NVWA+nov+2020+uitbreiding+wgga+BESL.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": []
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 10189, "nameNL": "sucrose", "casNumber": "57-50-1" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "100",
+        "concentrationUnit": { "unitNL": "%w/w" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG01", "usesSummaryNL": "Appel" },
+      "userType": { "type": "Both" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Appel", "eppo": ["MABSD"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Vlinders",
+              "groupScientific": "Lepidoptera",
+              "eppo": "1AGONF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Bladrollers",
+                  "groupScientific": "Tortricidae",
+                  "eppo": "1TORTF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Fruitmot, Appelbladroller",
+                      "organismScientific": "Cydia pomonella",
+                      "eppo": "CARPPO",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "51", "to": "69" },
+      "amountOfApplications": { "perCropSeason": 10 },
+      "maximumProductDose": { "ratio": 0.01, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 15,
+      "watervolumeScale": { "min": 600, "max": 1000 },
+      "remarks": "Toepassingsstadium: Voorjaar tot zomer. Vanaf knop-stadium tot volle bloei\nDosering: 6 tot 10 gr/ha\nBladbespuiting toepassen vroeg in de ochtend vóór 9 uur. Kort voor toepassen oplossen in koud water.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG02", "usesSummaryNL": "Suikermaïs" },
+      "userType": { "type": "Both" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Groenteteelt",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Overige groentegewassen",
+              "eppo": [],
+              "complete": true,
+              "items": [{ "cropNL": "Suikermaïs", "eppo": ["ZEAMS"], "selected": true }]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Vlinders",
+              "groupScientific": "Lepidoptera",
+              "eppo": "1AGONF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Snuitmotten",
+                  "groupScientific": "Pyralidae",
+                  "eppo": "1PYRAF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Maisboorder",
+                      "organismScientific": "Ostrinia nubilalis",
+                      "eppo": "PYRUNU",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "12", "to": "61" },
+      "amountOfApplications": { "perCropSeason": 4 },
+      "maximumProductDose": { "ratio": 0, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 15,
+      "watervolumeScale": { "min": 200, "max": 200 },
+      "remarks": "Toepassingsstadium: Vanaf het tweebladstadium tot pluim\nDosering: 2 g/ha\nBladbespuiting toepassen vroeg in de ochtend vóór 9 uur. Kort voor toepassen oplossen in koud water.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG03", "usesSummaryNL": "Maïs" },
+      "userType": { "type": "Both" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Maïs",
+              "eppo": [],
+              "complete": true,
+              "items": [
+                { "cropNL": "Corn cob mix", "eppo": ["ZEAMX"], "selected": true },
+                { "cropNL": "Korrelmaïs", "eppo": ["ZEAMX"], "selected": true },
+                { "cropNL": "Maiskolvensilage", "eppo": ["ZEAMX"], "selected": true },
+                { "cropNL": "Snijmaïs", "eppo": ["ZEAMX"], "selected": true }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Vlinders",
+              "groupScientific": "Lepidoptera",
+              "eppo": "1AGONF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Snuitmotten",
+                  "groupScientific": "Pyralidae",
+                  "eppo": "1PYRAF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Maisboorder",
+                      "organismScientific": "Ostrinia nubilalis",
+                      "eppo": "PYRUNU",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "12", "to": "61" },
+      "amountOfApplications": { "perCropSeason": 4 },
+      "maximumProductDose": { "ratio": 0, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 15,
+      "watervolumeScale": { "min": 200, "max": 200 },
+      "remarks": "Toepassingsstadium: Vanaf het tweebladstadium tot begin bloeiwijze\nDosering: 2 g/ha\nBladbespuiting toepassen vroeg in de ochtend vóór 9 uur. Kort voor toepassen oplossen in koud water.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG04", "usesSummaryNL": "Druif" },
+      "userType": { "type": "Both" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Kleinfruit (houtig kleinfruit is 3.2.2, 3.2.3 en 3.2.4 samen)",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Druif",
+                  "eppo": [],
+                  "complete": true,
+                  "items": [
+                    { "cropNL": "Tafeldruif", "eppo": ["VITVI"], "selected": true },
+                    { "cropNL": "Wijndruif", "eppo": ["VITVI"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Auchenorrhyncha",
+          "eppo": "1CERCF",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Cicaden",
+              "groupScientific": "Cercopidae",
+              "eppo": "1CERCF",
+              "selected": true,
+              "items": [
+                {
+                  "organismNL": "Spuugbeestje",
+                  "organismScientific": "Philaenus spumarius",
+                  "eppo": "PHILSU",
+                  "selected": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "17", "to": "69" },
+      "amountOfApplications": { "perCropSeason": 3 },
+      "maximumProductDose": { "ratio": 0, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 150, "max": 150 },
+      "remarks": "Toepassingsstadium: Vanaf het zevende bladstadium tot volledig ontwikkelde bloeiwijze\nDosering: 1,5 gr/ha\nBladbespuiting toepassen vroeg in de ochtend vóór 9 uur. Kort voor toepassen oplossen in koud water.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG05", "usesSummaryNL": "Druif" },
+      "userType": { "type": "Both" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Kleinfruit (houtig kleinfruit is 3.2.2, 3.2.3 en 3.2.4 samen)",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Druif",
+                  "eppo": [],
+                  "complete": true,
+                  "items": [
+                    { "cropNL": "Tafeldruif", "eppo": ["VITVI"], "selected": true },
+                    { "cropNL": "Wijndruif", "eppo": ["VITVI"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Oomycetes",
+              "eppo": "1PEROO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Peronosporales",
+                  "eppo": "1PEROO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Plasmopara viticola",
+                      "eppo": "PLASVI",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "17", "to": "69" },
+      "amountOfApplications": { "perCropSeason": 12 },
+      "maximumProductDose": { "ratio": 0, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 100, "max": 200 },
+      "remarks": "Toepassingsstadium: Vanaf het zevende bladstadium tot volledig ontwikkelde bloeiwijze\nDosering: 1-2 gr/ha\nBladbespuiting toepassen vroeg in de ochtend vóór 9 uur. Kort voor toepassen oplossen in koud water.",
+      "restrictions": []
+    }
+  ]
+}

@@ -1,0 +1,296 @@
+{
+  "source": "Labels of the products (wettelijk gebruiksvoorschrift), read with AI; a person has checked part of the values",
+  "checked": "2026-12-24",
+  "uses": [
+    {
+      "g_use_key": "ctgb_24428_20131146-06",
+      "product": "Hinode",
+      "ctgb": {
+        "g_use_bbch_min": 12,
+        "g_use_pre_harvest_interval": 60
+      },
+      "label": {
+        "g_use_bbch_min": 16,
+        "g_use_pre_harvest_interval": null
+      },
+      "crops_not_on_label": ["Koolzaad", "Raapzaad", "Zomerkoolzaad"]
+    },
+    {
+      "g_use_key": "ctgb_24428_20151338-01a",
+      "product": "Hinode",
+      "ctgb": {
+        "g_use_pre_harvest_interval": 39
+      },
+      "label": {
+        "g_use_pre_harvest_interval": null
+      }
+    },
+    {
+      "g_use_key": "ctgb_24428_20151338-02,03",
+      "product": "Hinode",
+      "ctgb": {
+        "g_use_pre_harvest_interval": 39
+      },
+      "label": {
+        "g_use_pre_harvest_interval": null
+      }
+    },
+    {
+      "g_use_key": "ctgb_24428_WG01",
+      "product": "Hinode",
+      "ctgb": {
+        "g_use_applications_max_cultivation": 2,
+        "g_use_bbch_max": 89,
+        "g_use_interval_min": 21,
+        "g_use_pre_harvest_interval": 14
+      },
+      "label": {
+        "g_use_applications_max_cultivation": 1,
+        "g_use_bbch_max": 15,
+        "g_use_interval_min": null,
+        "g_use_pre_harvest_interval": null
+      }
+    },
+    {
+      "g_use_key": "ctgb_24428_WG03b",
+      "product": "Hinode",
+      "ctgb": {
+        "g_use_applications_max_12_months": 3,
+        "g_use_interval_min": 14,
+        "g_use_pre_harvest_interval": 21
+      },
+      "label": {
+        "g_use_applications_max_12_months": 2,
+        "g_use_interval_min": 21,
+        "g_use_pre_harvest_interval": 14
+      }
+    },
+    {
+      "g_use_key": "ctgb_24428_WYG01",
+      "product": "Hinode",
+      "ctgb": {
+        "g_use_dose_max": 14
+      },
+      "label": {
+        "g_use_dose_max": 0.14
+      }
+    },
+    {
+      "g_use_key": "ctgb_24428_WYG02",
+      "product": "Hinode",
+      "ctgb": {
+        "g_use_dose_max": 14
+      },
+      "label": {
+        "g_use_dose_max": 0.14
+      }
+    },
+    {
+      "g_use_key": "ctgb_24428_WYG03,04",
+      "product": "Hinode",
+      "ctgb": {
+        "g_use_dose_max": 14
+      },
+      "label": {
+        "g_use_dose_max": 0.14
+      }
+    },
+    {
+      "g_use_key": "ctgb_31045_WG01",
+      "product": "Filon",
+      "ctgb": {
+        "g_use_water_max": 400
+      },
+      "label": {
+        "g_use_water_max": 300
+      }
+    },
+    {
+      "g_use_key": "ctgb_31045_WG02 en WG03",
+      "product": "Filon",
+      "ctgb": {
+        "g_use_dose_max": 24,
+        "g_use_dose_max_season": null,
+        "g_use_dose_max_season_unit": null,
+        "g_use_water_max": 400
+      },
+      "label": {
+        "g_use_dose_max": 3,
+        "g_use_dose_max_season": 3,
+        "g_use_dose_max_season_unit": "L/ha",
+        "g_use_water_max": 300
+      }
+    },
+    {
+      "g_use_key": "ctgb_31045_WG04",
+      "product": "Filon",
+      "ctgb": {
+        "g_use_water_max": 400
+      },
+      "label": {
+        "g_use_water_max": 300
+      }
+    },
+    {
+      "g_use_key": "ctgb_30087_WG01 BBCH32-37",
+      "product": "Zampro Extra",
+      "ctgb": {
+        "g_use_applications_max_cultivation": 2
+      },
+      "label": {
+        "g_use_applications_max_cultivation": 1
+      }
+    },
+    {
+      "g_use_key": "ctgb_30087_WG01 BBCH37-61",
+      "product": "Zampro Extra",
+      "ctgb": {
+        "g_use_applications_max_cultivation": 2,
+        "g_use_bbch_min": 32,
+        "g_use_bbch_max": 37
+      },
+      "label": {
+        "g_use_applications_max_cultivation": 1,
+        "g_use_bbch_min": 37,
+        "g_use_bbch_max": 61
+      }
+    },
+    {
+      "g_use_key": "ctgb_30087_WG01 BBCH61-79",
+      "product": "Zampro Extra",
+      "ctgb": {
+        "g_use_bbch_min": 32,
+        "g_use_bbch_max": 37
+      },
+      "label": {
+        "g_use_bbch_min": 61,
+        "g_use_bbch_max": 79
+      }
+    },
+    {
+      "g_use_key": "ctgb_30740_WG02-WG10 najaarstoepassing in granen",
+      "product": "Sankari",
+      "ctgb": {
+        "g_use_bbch_min": 51,
+        "g_use_bbch_max": 77,
+        "g_use_months": [5, 6]
+      },
+      "label": {
+        "g_use_bbch_min": 10,
+        "g_use_bbch_max": 29,
+        "g_use_months": [9, 10, 11, 12]
+      },
+      "crops_not_on_label": ["Zomergerst", "Zomerrogge", "Zomertarwe"]
+    },
+    {
+      "g_use_key": "ctgb_30740_WG11",
+      "product": "Sankari",
+      "ctgb": {
+        "g_use_interval_min": null
+      },
+      "label": {
+        "g_use_interval_min": 14
+      }
+    },
+    {
+      "g_use_key": "ctgb_30740_WG12b hogere dosering",
+      "product": "Sankari",
+      "ctgb": {
+        "g_use_water_max": 15000,
+        "g_use_dose_max_season": null,
+        "g_use_dose_max_season_unit": null
+      },
+      "label": {
+        "g_use_water_max": 1500,
+        "g_use_dose_max_season": 7.48,
+        "g_use_dose_max_season_unit": "L/ha"
+      }
+    },
+    {
+      "g_use_key": "ctgb_17099_WG 01",
+      "product": "Azbany",
+      "ctgb": {
+        "g_use_pre_harvest_interval": null
+      },
+      "label": {
+        "g_use_pre_harvest_interval": 36
+      }
+    },
+    {
+      "g_use_key": "ctgb_17099_WG 02",
+      "product": "Azbany",
+      "ctgb": {
+        "g_use_pre_harvest_interval": null
+      },
+      "label": {
+        "g_use_pre_harvest_interval": 35
+      }
+    },
+    {
+      "g_use_key": "ctgb_17099_WG 03",
+      "product": "Azbany",
+      "ctgb": {
+        "g_use_pre_harvest_interval": null
+      },
+      "label": {
+        "g_use_pre_harvest_interval": 36
+      }
+    },
+    {
+      "g_use_key": "ctgb_17099_WG 04",
+      "product": "Azbany",
+      "ctgb": {
+        "g_use_pre_harvest_interval": null
+      },
+      "label": {
+        "g_use_pre_harvest_interval": 35
+      }
+    },
+    {
+      "g_use_key": "ctgb_17099_WG 05",
+      "product": "Azbany",
+      "ctgb": {
+        "g_use_pre_harvest_interval": null
+      },
+      "label": {
+        "g_use_pre_harvest_interval": 36
+      }
+    },
+    {
+      "g_use_key": "ctgb_17099_WG 06",
+      "product": "Azbany",
+      "ctgb": {
+        "g_use_pre_harvest_interval": null
+      },
+      "label": {
+        "g_use_pre_harvest_interval": 36
+      }
+    },
+    {
+      "g_use_key": "ctgb_17099_WG 07",
+      "product": "Azbany",
+      "ctgb": {
+        "g_use_pre_harvest_interval": null
+      },
+      "label": {
+        "g_use_pre_harvest_interval": 35
+      }
+    },
+    {
+      "g_use_key": "ctgb_17099_WG 11b",
+      "product": "Azbany",
+      "ctgb": {
+        "g_use_dose_max": null,
+        "g_use_dose_unit": null,
+        "g_use_dose_max_season": null,
+        "g_use_dose_max_season_unit": null
+      },
+      "label": {
+        "g_use_dose_max": 0.5,
+        "g_use_dose_unit": "L/ha",
+        "g_use_dose_max_season": 3,
+        "g_use_dose_max_season_unit": "L/ha"
+      }
+    }
+  ]
+}

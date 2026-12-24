@@ -1,0 +1,103 @@
+{
+  "id": "30986",
+  "name": "Movento (Vrijstelling - witlof)",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Vrijstelling" },
+  "outcomeTypes": [{ "descriptionNL": "Insectenbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "authorisationStartDate": "2026-07-23T22:00:00Z" },
+    "expirationDate": "2026-09-27T22:00:00Z",
+    "actual": [],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2026-07-23T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/4_01ZBXWQBMWCSFMCB73AJB3Y3H5LEIYXR3D_stcrt-2026-26768+Movento+-+Witlof+%281%29.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 10549, "nameNL": "spirotetramat", "casNumber": "203313-25-1" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "150",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG01", "usesSummaryNL": "Witlof (pennenteelt)" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Overige akkerbouwgewassen",
+              "eppo": [],
+              "complete": false,
+              "items": [{ "cropNL": "Witlof (pennenteelt)", "eppo": ["CICIF"], "selected": true }]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Halfvleugeligen",
+              "groupScientific": "Hemiptera",
+              "eppo": "1ADLGF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Bladluizen",
+                  "groupScientific": "Aphididae",
+                  "eppo": "1APHIF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Groene perzikluis",
+                      "organismScientific": "Myzus persicae",
+                      "eppo": "MYZUPE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Wollige slawortelluis",
+                      "organismScientific": "Pemphigus bursarius",
+                      "eppo": "PEMPBU",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "30", "to": "49" },
+      "amountOfApplications": { "perCropSeason": 2 },
+      "maximumProductDose": { "ratio": 0.5, "measure": { "unitNL": "L/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 1, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 14,
+      "phiDays": 70,
+      "restrictions": []
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+{
+  "id": "1188",
+  "name": "Captosan 500 SC",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Schimmelbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "10104", "authorisationStartDate": "1998-09-04T22:00:00Z" },
+    "expirationDate": "2029-09-30T22:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2025-03-04T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/5_01K42OKJE3SWZALZBAABGLXVH2UH2WZZJE_Herstel+II+WG+van+het+middel+Captosan+500+SC+10104_PW17.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2019-10-31T23:00:00Z",
+            "graceUsageDate": "2025-12-30T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/64d765dc464a480e57efbaa43a54464b_20190883_10104+PW16+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2019-04-25T22:00:00Z",
+            "graceUsageDate": "2025-12-30T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/34d9a204308298791ea6c34e038d87ad_20190855_10104+PW15+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2019-04-25T22:00:00Z",
+            "graceUsageDate": "2020-10-25T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/fe6aeba718269602acc34a3d3e9cdc67_20182509_10104+PW14h+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2019-04-25T22:00:00Z",
+            "graceUsageDate": "2020-06-29T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/40af28a92ababa5a7e5642b68c5b149e_20180862_10104+PW13h+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2019-04-25T22:00:00Z",
+            "graceUsageDate": "2020-06-29T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/643a0a8eebd8a50901752a7bdd0960ab_20160794_10104+PW12h+WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 574, "nameNL": "captan", "casNumber": "133-06-2" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "500",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "# WG 05b, 7b, 9b", "usesSummaryNL": "Aalbes, Kruisbes, Blauwe bes" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Kleinfruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Bessen",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    {
+                      "groupNL": "Aalbes",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Rode en witte bes", "eppo": ["RIBRU"], "selected": true },
+                        { "cropNL": "Zwarte bes", "eppo": ["RIBNI"], "selected": true }
+                      ]
+                    },
+                    { "cropNL": "Kruisbes", "eppo": ["RIBUC"], "selected": true },
+                    {
+                      "groupNL": "Blauwe bes",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "(Blauwe) bosbes", "eppo": ["VACMY"], "selected": true },
+                        { "cropNL": "Rode bosbes (vossebes)", "eppo": ["VACVI"], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Hyphomycetes",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Hyphomycetales",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Botrytis cinerea",
+                      "organismScientific": "Botryotinia fuckeliana",
+                      "eppo": "BOTRCI",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "93", "to": "97" },
+      "applicationTiming": { "fromMonth": 10, "toMonth": 3 },
+      "amountOfApplications": { "perCropSeason": 2 },
+      "maximumProductDose": { "ratio": 3, "measure": { "unitNL": "L/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 18, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 1000, "max": 1200 },
+      "remarks": "Type toepassing: gewasbehandeling na de oogst.\n\nDosering (middel) per toepassing: 0,25 % (250ml per 100l water).",
+      "restrictions": []
+    }
+  ]
+}

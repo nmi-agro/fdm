@@ -1,0 +1,138 @@
+{
+  "id": "23960",
+  "name": "SURROUND® WP CROP PROTECTANT",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Insectenbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "16101", "authorisationStartDate": "2020-12-03T23:00:00Z" },
+    "expirationDate": "2027-03-30T22:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2026-10-06T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/7_01EAOKR2253PASQFYMWJGL4MMPWHZXF5RI_26001480+WG+SURROUND+WP+CROP+PROTECTANT+NLKUG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2026-07-07T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/5_01P7UYYEH3NRIFWIS24VHIVIIP6BAFB3MC_WG_Surround_W1.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2020-12-03T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/94d9ab66f32fddf975d99b8c47044414_20182540_16101+P+WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 10963, "nameNL": "kaolin", "casNumber": "1332-58-7" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "95",
+        "concentrationUnit": { "unitNL": "%w/w" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG-01", "usesSummaryNL": "Peer" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    {
+                      "groupNL": "Peer",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
+                        { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Halfvleugeligen",
+              "groupScientific": "Hemiptera",
+              "eppo": "1ADLGF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Bladvlooien",
+                  "groupScientific": "Psyllidae",
+                  "eppo": "1PSYLF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Perenbladvlo, Psylla pyri",
+                      "organismScientific": "Cacopsylla pyri",
+                      "eppo": "PSYLPI",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "89", "to": "51" },
+      "applicationTiming": { "fromMonth": 10, "toMonth": 4 },
+      "amountOfApplications": { "perCropSeason": 5 },
+      "maximumProductDose": { "ratio": 30, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 110, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 500, "max": 1000 },
+      "remarks": "Dosering: Eerste toepassing met 30 kg/ha, daarna 4 toepassingen met 20 kg/ha.\n\nVerlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken.\nWerkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.\n\nHet middel toepassen nadat het fruit geoogst is (> BBCH 89) tot einde bloei: alle kroonbladen afgevallen (BBCH 69) van het volgende groeiseizoen   ",
+      "restrictions": []
+    }
+  ]
+}

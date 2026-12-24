@@ -1,0 +1,158 @@
+{
+  "id": "30923",
+  "name": "SEGADOR",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Schimmelbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "17047", "authorisationStartDate": "2026-08-25T22:00:00Z" },
+    "expirationDate": "2028-03-30T22:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2026-08-25T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/6_01XXIMPC5RW5U6Z2CV7BEKPLYNEIDJT5AK_17047_P_WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": []
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 9902, "nameNL": "prothioconazool", "casNumber": "178928-70-6" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "250",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG01", "usesSummaryNL": "Wintertarwe" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Granen",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Wintergraan",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Wintertarwe", "eppo": ["TRZAW"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Coelomycetes",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Sphaeropsidales",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Zymoseptoria tritici, Septoria tritici",
+                      "organismScientific": "Mycosphaerella graminicola",
+                      "eppo": "SEPTTR",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Erysiphales",
+                  "eppo": "1ERYSO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Blumeria graminis, Erysiphe graminis",
+                      "eppo": "ERYSGR",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Teliomycetes",
+              "eppo": "UREDAA",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Uredinales",
+                  "eppo": "UREDAA",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Puccinia recondita",
+                      "eppo": "PUCCRE",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Puccinia striiformis",
+                      "eppo": "PUCCST",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "30", "to": "61" },
+      "applicationTiming": { "fromMonth": 3, "toMonth": 7 },
+      "amountOfApplications": { "perUse": 2, "perCropSeason": 2 },
+      "maximumProductDose": { "ratio": 0.8, "measure": { "unitNL": "L/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 1.6, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 14,
+      "watervolumeScale": { "min": 200, "max": 400 },
+      "remarks": "in totaal maximaal 1.6 L/ha voor de toepassingen in wintertarwe samen",
+      "restrictions": [
+        {
+          "category": "Grondwater",
+          "parameters": [
+            { "code": "{locatie}", "value": "in Nederland" },
+            { "code": "{start}", "value": "01/mrt." },
+            { "code": "{eind}", "value": "31/jul." },
+            {
+              "code": "{zin}",
+              "value": "Om in het water levende organismen te beschermen, is toepassing van dit middel op percelen die grenzen aan oppervlaktewater uit-sluitend toegestaan indien op het gehele perceel gebruik gemaakt wordt van een techniek uit tenminste de klasse DRT90."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

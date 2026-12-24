@@ -1,0 +1,4158 @@
+{
+  "id": "16449",
+  "name": "Roundup Dynamic",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Onkruidbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "16394", "authorisationStartDate": "2022-06-16T22:00:00Z" },
+    "expirationDate": "2027-12-31T23:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2024-11-12T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/9_01I6PNZIRO7ZRAETZXJRAZRYDCNHHOST5L_herstel+16394_PW2.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2024-01-09T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/ca96150f1c76765664278d0ac6d59b97_16394+PW1+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2022-06-16T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/38cdb7b53f1ccde23d335776bd38c50d_20161195_16394+P+WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 1953, "nameNL": "glyfosaat", "casNumber": "1071-83-6" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "500",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG06", "usesSummaryNL": "Groenbemesters" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groenbemesters",
+              "eppo": [],
+              "complete": true,
+              "items": [
+                {
+                  "groupNL": "Vlinderbloemige groenbemesters",
+                  "eppo": [],
+                  "complete": true,
+                  "items": [
+                    {
+                      "groupNL": "Klaver",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Alexandrijnse klaver", "eppo": ["TRFAL"], "selected": true },
+                        { "cropNL": "Bastaardklaver", "eppo": ["TRFHY"], "selected": true },
+                        { "cropNL": "Hopklaver", "eppo": ["MEDLU"], "selected": true },
+                        { "cropNL": "Inkarnaatklaver", "eppo": ["TRFIN"], "selected": true },
+                        { "cropNL": "Perzische klaver", "eppo": ["TRFRS"], "selected": true },
+                        { "cropNL": "Rode klaver", "eppo": ["TRFPR"], "selected": true },
+                        { "cropNL": "Rolklaver", "eppo": ["LOTCO"], "selected": true },
+                        { "cropNL": "Witte honingklaver", "eppo": ["MEUAL"], "selected": true },
+                        { "cropNL": "Witte klaver", "eppo": ["TRFRE"], "selected": true },
+                        { "cropNL": "Overige klaver soorten", "eppo": [], "selected": true }
+                      ]
+                    },
+                    { "cropNL": "Lupine", "eppo": ["LUPSS"], "selected": true },
+                    { "cropNL": "Voederwikke", "eppo": ["VICSA"], "selected": true },
+                    { "cropNL": "Hanekam", "eppo": ["CEOAR"], "selected": true },
+                    { "cropNL": "Esparcette", "eppo": ["ONBVI"], "selected": true },
+                    { "cropNL": "Veldboon", "eppo": ["VICFX"], "selected": true },
+                    {
+                      "cropNL": "Overige vlinderbloemige groenbemesters",
+                      "eppo": [],
+                      "selected": true
+                    },
+                    { "cropNL": "Serradella", "eppo": ["OROSA"], "selected": true }
+                  ]
+                },
+                {
+                  "groupNL": "Grasachtige groenbemesters",
+                  "eppo": [],
+                  "complete": true,
+                  "items": [
+                    { "cropNL": "Rogge", "eppo": ["SECCE"], "selected": true },
+                    {
+                      "groupNL": "Raaigras",
+                      "eppo": ["LOLSS"],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Engels raaigras", "eppo": ["LOLSS"], "selected": true },
+                        { "cropNL": "Italiaans raaigras", "eppo": ["LOLSS"], "selected": true },
+                        { "cropNL": "Westerwolds raaigras", "eppo": ["LOLSS"], "selected": true }
+                      ]
+                    },
+                    { "cropNL": "Japanse haver", "eppo": ["AVESG"], "selected": true }
+                  ]
+                },
+                {
+                  "groupNL": "Kruisbloemige groenbemesters",
+                  "eppo": [],
+                  "complete": true,
+                  "items": [
+                    { "cropNL": "Bladrammenas", "eppo": ["RAPSA"], "selected": true },
+                    {
+                      "groupNL": "Koolzaad",
+                      "eppo": ["BRSNN"],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Winterkoolzaad", "eppo": ["BRSNN"], "selected": true },
+                        { "cropNL": "Zomerkoolzaad", "eppo": ["BRSNN"], "selected": true }
+                      ]
+                    },
+                    { "cropNL": "Gele mosterd", "eppo": ["SINAL"], "selected": true },
+                    { "cropNL": "Blad- en mergkool", "eppo": ["BRSOM"], "selected": true }
+                  ]
+                },
+                {
+                  "groupNL": "Overige groenbemesters",
+                  "eppo": [],
+                  "complete": true,
+                  "items": [
+                    { "cropNL": "Facelia", "eppo": ["PHCTA"], "selected": true },
+                    { "cropNL": "Spurrie", "eppo": ["SPRAR"], "selected": true },
+                    { "cropNL": "Tagetes", "eppo": ["TAGER"], "selected": true },
+                    { "cropNL": "Raketblad", "eppo": ["SOLSI"], "selected": true },
+                    { "cropNL": "Sudangras", "eppo": ["SORSU"], "selected": true },
+                    { "cropNL": "Deder", "eppo": ["CMASA"], "selected": true },
+                    {
+                      "groupNL": "Bladraap",
+                      "eppo": ["BRSRR"],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Meiraap", "eppo": ["BRSRR"], "selected": true },
+                        { "cropNL": "Raapzaad", "eppo": ["BRSRR"], "selected": true },
+                        { "cropNL": "Stoppelknol", "eppo": ["BRSRR"], "selected": true }
+                      ]
+                    },
+                    { "cropNL": "Zwaardherik", "eppo": ["ERUVE"], "selected": true },
+                    { "cropNL": "Niger", "eppo": ["GUIAB"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Onkruiden",
+          "groupScientific": "Plantae",
+          "selected": true,
+          "items": [
+            {
+              "groupNL": "Overige gewassen",
+              "groupScientific": "Incertae sedis",
+              "selected": true,
+              "items": [
+                {
+                  "organismNL": "Dekvruchten",
+                  "organismScientific": "Incertae sedis dekvruchten",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Holle stengel onkruiden",
+                  "organismScientific": "Incertae sedis holle stengel onkruiden",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Doodspuiten",
+                  "organismScientific": "Incertae sedis doodspuiten",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewassen uit fytosanitaire overweging",
+                  "organismScientific": "Incertae sedis gewassen uit fytosanitaire overweging",
+                  "selected": true
+                },
+                {
+                  "organismNL": "(Nieuwe opkomende) scheuten van afgezaagde bomen en struiken",
+                  "organismScientific": "Incertae sedis (nieuwe opkomende) scheuten van afgezaagde bomen en struiken",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Graanopslag",
+                  "organismScientific": "Incertae sedis graanopslag",
+                  "eppo": "NNNGA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Bietopslag",
+                  "organismScientific": "Incertae sedis bietopslag",
+                  "eppo": "BEAVX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Aardappelopslag",
+                  "organismScientific": "Incertae sedis aardappelopslag",
+                  "eppo": "SOLTU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Opslag",
+                  "organismScientific": "Incertae sedis opslag",
+                  "eppo": "XXXXX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Uitlopers",
+                  "organismScientific": "Incertae sedis uitlopers",
+                  "eppo": "XXXXX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Wortelopslag",
+                  "organismScientific": "Incertae sedis wortelopslag",
+                  "eppo": "XXXXX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zijscheuten",
+                  "organismScientific": "Incertae sedis zijscheuten",
+                  "eppo": "XXXXX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Stobben",
+                  "organismScientific": "Incertae sedis stobben",
+                  "eppo": "XXXXX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Samengesteldbloemigen",
+                  "organismScientific": "Compositae",
+                  "eppo": "1COMF",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Veelknopigen",
+                  "organismScientific": "Polygonaceae",
+                  "eppo": "1POLF",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupNL": "Mossen",
+              "groupScientific": "Bryophyta",
+              "eppo": "1BRYP",
+              "selected": true,
+              "items": [
+                { "organismScientific": "Marchanthiophyta", "eppo": "MHTPO", "selected": true },
+                {
+                  "organismNL": "Bladmossen",
+                  "organismScientific": "Bryopsida",
+                  "eppo": "1BRYC",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupNL": "Groenwieren",
+              "groupScientific": "Chlorophyta",
+              "eppo": "1CHLP",
+              "selected": true,
+              "items": [
+                {
+                  "organismNL": "Algen",
+                  "organismScientific": "Pleurococcus",
+                  "eppo": "AAAAA",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupNL": "Eenjarige breedbladige onkruiden",
+              "groupScientific": "Dicotyledonae (1 year)",
+              "selected": true,
+              "items": [
+                {
+                  "organismNL": "Fluweelblad",
+                  "organismScientific": "Abutilon theophrasti",
+                  "eppo": "ABUTH",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Hondspeterselie",
+                  "organismScientific": "Aethusa cynapium",
+                  "eppo": "AETCY",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Nerfamarant",
+                  "organismScientific": "Amaranthus blitoides",
+                  "eppo": "AMABL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Papegaaienkruid",
+                  "organismScientific": "Amaranthus retroflexus",
+                  "eppo": "AMARE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Rood guichelheil",
+                  "organismScientific": "Anagallis arvensis",
+                  "eppo": "ANGAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Valse kamille",
+                  "organismScientific": "Anthemis arvensis",
+                  "eppo": "ANTAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kamille soorten",
+                  "organismScientific": "Anthemis",
+                  "eppo": "ANTSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote leeuwenklauw",
+                  "organismScientific": "Aphanes arvensis",
+                  "eppo": "APHAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine leeuwenklauw",
+                  "organismScientific": "Aphanes microcarpa",
+                  "eppo": "APHMI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zandraket",
+                  "organismScientific": "Arabidopsis thaliana",
+                  "eppo": "ARBTH",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Korensla",
+                  "organismScientific": "Arnoseris minima",
+                  "eppo": "ARZMI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerleeuwenbek",
+                  "organismScientific": "Antirrhinum orontium",
+                  "eppo": "ATHOR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Spiesmelde",
+                  "organismScientific": "Atriplex prostata",
+                  "eppo": "ATXHA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Uitstaande melde",
+                  "organismScientific": "Atriplex patula",
+                  "eppo": "ATXPA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Melde soorten",
+                  "organismScientific": "Atriplex",
+                  "eppo": "ATXSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Strandbiet",
+                  "organismScientific": "Beta vulgaris subsp. maritima",
+                  "eppo": "BEAVM",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Biet",
+                  "organismScientific": "Beta vulgaris",
+                  "eppo": "BEAVX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Veerdelig tandzaad",
+                  "organismScientific": "Bidens tripartita",
+                  "eppo": "BIDTR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Herderstasje",
+                  "organismScientific": "Capsella bursa-pastoris",
+                  "eppo": "CAPBP",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine veldkers",
+                  "organismScientific": "Cardamine hirsuta",
+                  "eppo": "CARHI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Muurleeuwenbek",
+                  "organismScientific": "Cymbalaria muralis",
+                  "eppo": "CBYMU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Korenbloem",
+                  "organismScientific": "Centaurea cyanus",
+                  "eppo": "CENCY",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kluwen hoornbloem",
+                  "organismScientific": "Cerastium glomeratum",
+                  "eppo": "CERGL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Melganzenvoet",
+                  "organismScientific": "Chenopodium album",
+                  "eppo": "CHEAL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Stippelganzenvoet",
+                  "organismScientific": "Chenopodium serotinum",
+                  "eppo": "CHEFI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zeegroene ganzenvoet",
+                  "organismScientific": "Chenopodium glaucum",
+                  "eppo": "CHEGL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Korrelganzenvoet",
+                  "organismScientific": "Chenopodium polyspermum",
+                  "eppo": "CHEPO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Rode ganzenvoet",
+                  "organismScientific": "Chenopodium rubrum",
+                  "eppo": "CHERU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ganzenvoet soorten",
+                  "organismScientific": "Chenopodium",
+                  "eppo": "CHESS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine leeuwenbek",
+                  "organismScientific": "Chaenorhinum minus",
+                  "eppo": "CHNMI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gele ganzebloem",
+                  "organismScientific": "Chrysanthemum segetum",
+                  "eppo": "CHYSE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Huttentut",
+                  "organismScientific": "Camelina microcarpa",
+                  "eppo": "CMAMI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Wilde ridderspoor",
+                  "organismScientific": "Consolida regalis",
+                  "eppo": "CNSRE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine varkenskers",
+                  "organismScientific": "Coronopus didymus",
+                  "eppo": "COPDI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote varkenskers",
+                  "organismScientific": "Coronopus squamatus",
+                  "eppo": "COPSQ",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Veldwarkruid",
+                  "organismScientific": "Cuscuta campestris",
+                  "eppo": "CVCCA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Warkruid soorten",
+                  "organismScientific": "Cuscuta",
+                  "eppo": "CVCSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Sofiekruid",
+                  "organismScientific": "Sisymbrium sophia",
+                  "eppo": "DESSO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine wolfsmelk",
+                  "organismScientific": "Euphorbia exigua",
+                  "eppo": "EPHEX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kroontjeskruid",
+                  "organismScientific": "Euphorbia helioscopia",
+                  "eppo": "EPHHE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Tuinwolfsmelk",
+                  "organismScientific": "Euphorbia peplus",
+                  "eppo": "EPHPE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Canadese fijnstraal",
+                  "organismScientific": "Conyza canadensis",
+                  "eppo": "ERICA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone reigersbek",
+                  "organismScientific": "Erodium cicutarium",
+                  "eppo": "EROCI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone steenraket",
+                  "organismScientific": "Erysimum cheiranthoides",
+                  "eppo": "ERYCH",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone duivekervel",
+                  "organismScientific": "Fumaria officinalis",
+                  "eppo": "FUMOF",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Smalle raai",
+                  "organismScientific": "Galeopsis angustifolia",
+                  "eppo": "GAEAN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Bleekgele hennepnetel",
+                  "organismScientific": "Galeopsis segetum",
+                  "eppo": "GAESE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone hennepnetel",
+                  "organismScientific": "Galeopsis tetrahit",
+                  "eppo": "GAETE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Dauwnetel",
+                  "organismScientific": "Galeopsis speciosa",
+                  "eppo": "GAESP",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleefkruid",
+                  "organismScientific": "Galium aparine",
+                  "eppo": "GALAP",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Driehoornig walstro",
+                  "organismScientific": "Galium tricornutum",
+                  "eppo": "GALTC",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Harig knopkruid",
+                  "organismScientific": "Galinsoga quadriradiata",
+                  "eppo": "GASCI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kaal knopkruid",
+                  "organismScientific": "Galinsoga parviflora",
+                  "eppo": "GASPA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zachte ooievaarsbek",
+                  "organismScientific": "Geranium molle",
+                  "eppo": "GERMO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine ooievaarsbek",
+                  "organismScientific": "Geranium pusillum",
+                  "eppo": "GERPU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Moerasdroogbloem",
+                  "organismScientific": "Gnaphalium uliginosum",
+                  "eppo": "GNAUL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Spiesleeuwenbek",
+                  "organismScientific": "Kickxia elatine",
+                  "eppo": "KICEL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Eironde leeuwenbek",
+                  "organismScientific": "Kickxia spuria",
+                  "eppo": "KICSP",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Hoenderbeet",
+                  "organismScientific": "Lamium amplexicaule",
+                  "eppo": "LAMAM",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ingesneden dovenetel",
+                  "organismScientific": "Lamium incisum",
+                  "eppo": "LAMIN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Paarse dovenetel",
+                  "organismScientific": "Lamium purpureum",
+                  "eppo": "LAMPU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerkool",
+                  "organismScientific": "Lapsana communis",
+                  "eppo": "LAPCO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Spiegelklokje",
+                  "organismScientific": "Legousia durandi",
+                  "eppo": "LEGSV",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ruw parelzaad",
+                  "organismScientific": "Buglossoides arvensis",
+                  "eppo": "LITAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kromhals",
+                  "organismScientific": "Anchusa arvensis",
+                  "eppo": "LYCAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Echte kamille, Matricaria chamomilla, Chamomilla vulgaris, Chamomilla recutita",
+                  "organismScientific": "Matricaria recutita",
+                  "eppo": "MATCH",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Reukloze kamille",
+                  "organismScientific": "Matricaria maritima",
+                  "eppo": "MATIN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Strandkamille",
+                  "organismScientific": "Tripleurospermum maritimum",
+                  "eppo": "MATMA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Schijfkamille",
+                  "organismScientific": "Matricaria discoidea",
+                  "eppo": "MATMT",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kamille soorten",
+                  "organismScientific": "Matricaria",
+                  "eppo": "MATSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Tuinbingelkruid",
+                  "organismScientific": "Mercurialis annua",
+                  "eppo": "MERAN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkervergeet-mij-nietje",
+                  "organismScientific": "Myosotis arvensis",
+                  "eppo": "MYOAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vergeet-mij-nietje soorten",
+                  "organismScientific": "Myosotis",
+                  "eppo": "MYOSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Muizenstaart",
+                  "organismScientific": "Myosurus minimus",
+                  "eppo": "MYSMI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klaproos soorten",
+                  "organismScientific": "Papaver",
+                  "eppo": "PAPSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Varkensgras",
+                  "organismScientific": "Polygonum aviculare",
+                  "eppo": "POLAV",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zwaluwtong",
+                  "organismScientific": "Polygonum convolvulus",
+                  "eppo": "POLCO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zachte duizendknoop",
+                  "organismScientific": "Polygonum mite",
+                  "eppo": "POLHP",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Waterpeper",
+                  "organismScientific": "Polygonum hydropyper",
+                  "eppo": "POLHY",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Knopige duizendknoop",
+                  "organismScientific": "Polygonum lapathifolium",
+                  "eppo": "POLLA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Perzikkruid",
+                  "organismScientific": "Polygonum persicaria",
+                  "eppo": "POLPE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Duizendknoop soorten",
+                  "organismScientific": "Polygonum",
+                  "eppo": "POLSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Viltige duizendknoop",
+                  "organismScientific": "Persicaria tomentosa",
+                  "eppo": "POLTO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Wilde postelein",
+                  "organismScientific": "Portulaca oleracea",
+                  "eppo": "POROL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerboterbloem",
+                  "organismScientific": "Ranunculus arvensis",
+                  "eppo": "RANAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vlottende waterranonkel",
+                  "organismScientific": "Batrachium fluitans",
+                  "eppo": "RANFL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Blaartrekkende boterbloem",
+                  "organismScientific": "Ranunculus sceleratus",
+                  "eppo": "RANSC",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Knopherik",
+                  "organismScientific": "Raphanus raphanistrum",
+                  "eppo": "RAPRA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Radijs",
+                  "organismScientific": "Raphanus sativus",
+                  "eppo": "RAPSR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote ratelaar",
+                  "organismScientific": "Rhinanthus angustifolius",
+                  "eppo": "RHIGR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Moeraskers",
+                  "organismScientific": "Rorippa palustris",
+                  "eppo": "RORIS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kruiskruid soorten",
+                  "organismScientific": "Senecio",
+                  "eppo": "SENSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klein kruiskruid",
+                  "organismScientific": "Senecio vulgaris",
+                  "eppo": "SENVU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Herik",
+                  "organismScientific": "Sinapis arvensis",
+                  "eppo": "SINAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zwarte nachtschade",
+                  "organismScientific": "Solanum nigrum",
+                  "eppo": "SOLNI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gekroesde melkdistel",
+                  "organismScientific": "Sonchus asper",
+                  "eppo": "SONAS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone melkdistel",
+                  "organismScientific": "Sonchus oleraceus",
+                  "eppo": "SONOL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Distel",
+                  "organismScientific": "Sonchus sp.",
+                  "eppo": "1SONG",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Rode schijnspurrie",
+                  "organismScientific": "Spergularia rubra",
+                  "eppo": "SPBRU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone spurrie",
+                  "organismScientific": "Spergula arvensis",
+                  "eppo": "SPRAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerandoorn",
+                  "organismScientific": "Stachys arvensis",
+                  "eppo": "STAAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vogelmuur",
+                  "organismScientific": "Stellaria media",
+                  "eppo": "STEME",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klein tasjeskruid",
+                  "organismScientific": "Teesdalia nudicaulis",
+                  "eppo": "TEENU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Witte krodde",
+                  "organismScientific": "Thlaspi arvense",
+                  "eppo": "THLAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Hazenpootje",
+                  "organismScientific": "Trifolium arvense",
+                  "eppo": "TRFAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vogelpootklaver",
+                  "organismScientific": "Trifolium ornithopodioides",
+                  "eppo": "TRKOR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine brandnetel",
+                  "organismScientific": "Urtica urens",
+                  "eppo": "URTUR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerereprijs",
+                  "organismScientific": "Veronica agrestis",
+                  "eppo": "VERAG",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klimopereprijs",
+                  "organismScientific": "Veronica hederifolia",
+                  "eppo": "VERHE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote ereprijs",
+                  "organismScientific": "Veronica persica",
+                  "eppo": "VERPE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ereprijs soorten",
+                  "organismScientific": "Veronica",
+                  "eppo": "VERSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ringelwikke",
+                  "organismScientific": "Vicia hirsuta",
+                  "eppo": "VICHI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Voederwikke",
+                  "organismScientific": "Vicia sativa",
+                  "eppo": "VICSA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Heggenwikke",
+                  "organismScientific": "Vicia sepium",
+                  "eppo": "VICSE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Wikke soorten",
+                  "organismScientific": "Vicia",
+                  "eppo": "VICSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vierzaadwikke",
+                  "organismScientific": "Vicia tetrasperma",
+                  "eppo": "VICTE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Bonte wikke",
+                  "organismScientific": "Vicia villosa",
+                  "eppo": "VICVV",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerviooltje",
+                  "organismScientific": "Viola arvensis",
+                  "eppo": "VIOAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Driekleurig viooltje",
+                  "organismScientific": "Viola tricolor",
+                  "eppo": "VIOTR",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupNL": "Tweejarige breedbladige onkruiden",
+              "groupScientific": "Dicotyledonae (2 year)",
+              "selected": true,
+              "items": [
+                {
+                  "organismNL": "Kleine klit",
+                  "organismScientific": "Arctium minus",
+                  "eppo": "ARFMI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Koolzaad",
+                  "organismScientific": "Brassica napus",
+                  "eppo": "BRSNN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Raapzaad",
+                  "organismScientific": "Brassica rapa subsp. oleifera",
+                  "eppo": "BRSRO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Distel",
+                  "organismScientific": "Cirsium sp",
+                  "eppo": "1CIRG",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kale jonker",
+                  "organismScientific": "Cirsium palustre",
+                  "eppo": "CIRPA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Speerdistel",
+                  "organismScientific": "Cirsium vulgare",
+                  "eppo": "CIRVU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gevlekte scheerling",
+                  "organismScientific": "Conium maculatum",
+                  "eppo": "COIMA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kruldistel",
+                  "organismScientific": "Carduus crispus",
+                  "eppo": "CRUCR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Distel",
+                  "organismScientific": "Carduus sp.",
+                  "eppo": "1CRUG",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Echte karwij",
+                  "organismScientific": "Carum carvi",
+                  "eppo": "CRYCA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Peen",
+                  "organismScientific": "Daucus carota",
+                  "eppo": "DAUCS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote teunisbloem",
+                  "organismScientific": "Oenothera erythrosepala",
+                  "eppo": "OEOER",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine teunisbloem",
+                  "organismScientific": "Oenothera parviflora",
+                  "eppo": "OEOPF",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Jacobskruiskruid",
+                  "organismScientific": "Jacobaea paludosa",
+                  "eppo": "SENJA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Stalkaars",
+                  "organismScientific": "Verbascum densiflorum",
+                  "eppo": "VESDE",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupNL": "Overblijvende breedbladige onkruiden",
+              "groupScientific": "Dicotyledonae (>1 year)",
+              "selected": true,
+              "items": [
+                {
+                  "organismNL": "Duizendblad",
+                  "organismScientific": "Achillea millefolium subsp. lanulosa",
+                  "eppo": "ACHLA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zevenblad",
+                  "organismScientific": "Aegopodium podagraria",
+                  "eppo": "AEOPO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Bijvoet",
+                  "organismScientific": "Artemisia vulgaris",
+                  "eppo": "ARTVU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Houtachtige planten",
+                  "organismScientific": "Woody plants",
+                  "eppo": "NNNVP",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kraailook",
+                  "organismScientific": "Allium vineale",
+                  "eppo": "ALLVI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zandambrosia",
+                  "organismScientific": "Ambrosia psilostachya",
+                  "eppo": "AMBPS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Fluitenkruid",
+                  "organismScientific": "Anthriscus sylvestris",
+                  "eppo": "ANRSY",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Madeliefje",
+                  "organismScientific": "Bellis perennis",
+                  "eppo": "BELPE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Haagwinde",
+                  "organismScientific": "Calystegia sepium",
+                  "eppo": "CAGSE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Pinksterbloem",
+                  "organismScientific": "Cardamine pratensis",
+                  "eppo": "CARPR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone hoornbloem",
+                  "organismScientific": "Cerastium fontanum",
+                  "eppo": "CERVU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Hoornblad soorten",
+                  "organismScientific": "Ceratophyllum",
+                  "eppo": "CEYSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Wilgenroosje",
+                  "organismScientific": "Chamaenerion angustifolium",
+                  "eppo": "CHAAN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerdistel",
+                  "organismScientific": "Cirsium arvense",
+                  "eppo": "CIRAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vederdistel soorten",
+                  "organismScientific": "Cirsium",
+                  "eppo": "CIRSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Bosrank",
+                  "organismScientific": "Clematis vitalba",
+                  "eppo": "CLVVT",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerwinde",
+                  "organismScientific": "Convolvulus arvensis",
+                  "eppo": "CONAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Winde soorten",
+                  "organismScientific": "Convolvulus",
+                  "eppo": "CONSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Heksenmelk",
+                  "organismScientific": "Euphorbia esula",
+                  "eppo": "EPHES",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Basterdwederik soorten",
+                  "organismScientific": "Epilobium",
+                  "eppo": "EPISS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Speenkruid",
+                  "organismScientific": "Ranunculus ficaria",
+                  "eppo": "FICVE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Hondsdraf",
+                  "organismScientific": "Glechoma hederacea",
+                  "eppo": "GLEHE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Reuze berenklauw",
+                  "organismScientific": "Heracleum mantegazzianum",
+                  "eppo": "HERMA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Muizenoor",
+                  "organismScientific": "Hieracium pilosella",
+                  "eppo": "HIEPI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Havikskruid soorten",
+                  "organismScientific": "Hieracium",
+                  "eppo": "HIESS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Witte dovenetel",
+                  "organismScientific": "Lamium album",
+                  "eppo": "LAMAL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Herfstleeuwentand",
+                  "organismScientific": "Leontodon autumnalis",
+                  "eppo": "LEBAU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ruige leeuwentand",
+                  "organismScientific": "Leontodon hispidus",
+                  "eppo": "LEBHI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Leeuwentand",
+                  "organismScientific": "Leontodon nudicaulis",
+                  "eppo": "LEBNT",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Smalle rolklaver",
+                  "organismScientific": "Lotus glaber",
+                  "eppo": "LOTTE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkermunt",
+                  "organismScientific": "Mentha arvensis",
+                  "eppo": "MENAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vederkruid soorten",
+                  "organismScientific": "Myriophyllum",
+                  "eppo": "MYPSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Witte waterkers",
+                  "organismScientific": "Rorippa nasturtium-aquaticum",
+                  "eppo": "NAAOF",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gele plomp",
+                  "organismScientific": "Nuphar lutea",
+                  "eppo": "NUPLU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Witte waterlelie",
+                  "organismScientific": "Nymphaea ampla",
+                  "eppo": "NYMAM",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Watergentiaan",
+                  "organismScientific": "Nymphoides peltata",
+                  "eppo": "NYPPE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Witte klaverzuring",
+                  "organismScientific": "Oxalis acetosella",
+                  "eppo": "OXAAC",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Stijve klaverzuring",
+                  "organismScientific": "Oxalis fontana",
+                  "eppo": "OXAEU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Groot hoefblad",
+                  "organismScientific": "Petasites hybridus",
+                  "eppo": "PEDHY",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Smalle weegbree",
+                  "organismScientific": "Plantago lanceolata",
+                  "eppo": "PLALA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote weegbree",
+                  "organismScientific": "Plantago major",
+                  "eppo": "PLAMA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Veenwortel",
+                  "organismScientific": "Polygonum amphibium",
+                  "eppo": "POLAM",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Japanse duizendknoop",
+                  "organismScientific": "Polygonum cuspidatum",
+                  "eppo": "POLCU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Amerikaanse vogelkers",
+                  "organismScientific": "Prunus serotina",
+                  "eppo": "PRNSO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone brunel",
+                  "organismScientific": "Prunella vulgaris",
+                  "eppo": "PRUVU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Viltganzerik",
+                  "organismScientific": "Potentilla argentea",
+                  "eppo": "PTLAG",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zilverschoon",
+                  "organismScientific": "Potentilla anserina",
+                  "eppo": "PTLAN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Tormentil",
+                  "organismScientific": "Potentilla erecta",
+                  "eppo": "PTLER",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Fonteinkruid soorten",
+                  "organismScientific": "Potamogeton",
+                  "eppo": "PTMSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Scherpe boterbloem",
+                  "organismScientific": "Ranunculus acris",
+                  "eppo": "RANAC",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gulden boterbloem",
+                  "organismScientific": "Ranunculus auricomus",
+                  "eppo": "RANAU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Egelboterbloem",
+                  "organismScientific": "Ranunculus flammula",
+                  "eppo": "RANFM",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote boterbloem",
+                  "organismScientific": "Ranunculus lingua",
+                  "eppo": "RANLI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kruipende boterbloem",
+                  "organismScientific": "Ranunculus repens",
+                  "eppo": "RANRE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Boterbloem soorten",
+                  "organismScientific": "Ranunculus",
+                  "eppo": "RANSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerkers",
+                  "organismScientific": "Rorippa sylvestris",
+                  "eppo": "RORSY",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Braam",
+                  "organismScientific": "Rubus fruticosus",
+                  "eppo": "RUBFR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Framboos",
+                  "organismScientific": "Rubus idaeus",
+                  "eppo": "RUBID",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Schapenzuring",
+                  "organismScientific": "Rumex acetosella",
+                  "eppo": "RUMAA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Veldzuring",
+                  "organismScientific": "Rumex acetosa",
+                  "eppo": "RUMAC",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ridderzuring",
+                  "organismScientific": "Rumex obtusifolius",
+                  "eppo": "RUMOB",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zuring soorten",
+                  "organismScientific": "Rumex",
+                  "eppo": "RUMSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote schorseneer",
+                  "organismScientific": "Scorzonera hispanica",
+                  "eppo": "SCVHI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Muurpeper",
+                  "organismScientific": "Sedum acre",
+                  "eppo": "SEDAC",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Waterkruiskruid",
+                  "organismScientific": "Senecio aquaticus",
+                  "eppo": "SENAQ",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Bezemkruiskruid",
+                  "organismScientific": "Senecio inaequidens",
+                  "eppo": "SENIQ",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Blauw walstro",
+                  "organismScientific": "Sherardia arvensis",
+                  "eppo": "SHRAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Aardappel",
+                  "organismScientific": "Solanum tuberosum",
+                  "eppo": "SOLTU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkermelkdistel",
+                  "organismScientific": "Sonchus arvensis",
+                  "eppo": "SONAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Moerasandoorn",
+                  "organismScientific": "Stachys palustris",
+                  "eppo": "STAPA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Smeerwortel",
+                  "organismScientific": "Symphytum officinale",
+                  "eppo": "SYMOF",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone paardebloem",
+                  "organismScientific": "Taraxacum officinale",
+                  "eppo": "TAROF",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Witte klaver",
+                  "organismScientific": "Trifolium repens",
+                  "eppo": "TRFRE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klaver soorten",
+                  "organismScientific": "Trifolium",
+                  "eppo": "TRFSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klein hoefblad",
+                  "organismScientific": "Tussilago farfara",
+                  "eppo": "TUSFA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote brandnetel",
+                  "organismScientific": "Urtica dioica",
+                  "eppo": "URTDI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Draadereprijs",
+                  "organismScientific": "Veronica filiformis",
+                  "eppo": "VERFI",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupScientific": "Gymnospermae",
+              "eppo": "1GYMC",
+              "selected": true,
+              "items": [
+                { "organismScientific": "Pinus sylvestris", "eppo": "PIUSI", "selected": true }
+              ]
+            },
+            {
+              "groupNL": "Eenzaadlobbigen",
+              "groupScientific": "Monocotyledonae",
+              "eppo": "1BRYP",
+              "selected": true,
+              "items": [
+                {
+                  "groupNL": "Overblijvende grassen",
+                  "groupScientific": "Overblijvende grassen",
+                  "selected": true,
+                  "items": [
+                    {
+                      "organismNL": "Kweek",
+                      "organismScientific": "Elymus repens",
+                      "eppo": "AGRRE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bamboe soorten",
+                      "organismScientific": "Bambusoideae",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Fioringras, Wit struisgras, bentpollen",
+                      "organismScientific": "Agrostis stolonifera",
+                      "eppo": "AGSST",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Johnsongras",
+                      "organismScientific": "Sorghum halepense",
+                      "eppo": "SORHA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gewoon struisgras, bentpollen, Agrostis capillaris",
+                      "organismScientific": "Agrostis tenuis",
+                      "eppo": "AGSTE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rosse vossenstaart",
+                      "organismScientific": "Alopecurus aequalis",
+                      "eppo": "ALOAE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Geknikte vossenstaart",
+                      "organismScientific": "Alopecurus geniculatus",
+                      "eppo": "ALOGE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grote vossenstaart",
+                      "organismScientific": "Alopecurus pratensis",
+                      "eppo": "ALOPR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Glanshaver",
+                      "organismScientific": "Arrhenatherum elatius",
+                      "eppo": "ARREB",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Handjesgras",
+                      "organismScientific": "Cynodon dactylon",
+                      "eppo": "CYNDA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Buntgras",
+                      "organismScientific": "Corynephorus canescens",
+                      "eppo": "CYYCA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Ruwe smele",
+                      "organismScientific": "Deschampsia cespitosa",
+                      "eppo": "DECCA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bochtige smele",
+                      "organismScientific": "Deschampsia flexuosa",
+                      "eppo": "DECFL",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rietzwenkgras",
+                      "organismScientific": "Festuca arundinacea",
+                      "eppo": "FESAR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Roodzwenkgras",
+                      "organismScientific": "Festuca rubra",
+                      "eppo": "FESRU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zwenkgras soorten",
+                      "organismScientific": "Festuca",
+                      "eppo": "FESSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Mannagras",
+                      "organismScientific": "Glyceria fluitans",
+                      "eppo": "GLYFL",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Liesgras",
+                      "organismScientific": "Glyceria aquatica",
+                      "eppo": "GLYMA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Witbol",
+                      "organismScientific": "Holcus lanatus",
+                      "eppo": "HOLLA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Engels raaigras",
+                      "organismScientific": "Lolium perenne",
+                      "eppo": "LOLPE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Pijpestrootje",
+                      "organismScientific": "Molinia caerulea",
+                      "eppo": "MOICO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Riet",
+                      "organismScientific": "Phragmites australis",
+                      "eppo": "PHRCO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Veldbeemdgras",
+                      "organismScientific": "Poa pratensis",
+                      "eppo": "POAPR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Ruw beemdgras",
+                      "organismScientific": "Poa trivialis",
+                      "eppo": "POATR",
+                      "selected": true
+                    }
+                  ]
+                },
+                {
+                  "groupNL": "Overblijvende overige eenzaadlobbigen",
+                  "groupScientific": "Overblijvende overige eenzaadlobbigen",
+                  "selected": true,
+                  "items": [
+                    {
+                      "organismNL": "Kalmoes",
+                      "organismScientific": "Acorus calamus",
+                      "eppo": "ACSCA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Slangenwortel",
+                      "organismScientific": "Calla palustris",
+                      "eppo": "CAFPA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Scherpe zegge",
+                      "organismScientific": "Carex acuta",
+                      "eppo": "CRXAF",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zegge soorten",
+                      "organismScientific": "Carex",
+                      "eppo": "CRXSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Knolcyperus",
+                      "organismScientific": "Cyperus esculentus",
+                      "eppo": "CYPES",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gele lis",
+                      "organismScientific": "Iris pseudacorus",
+                      "eppo": "IRIPS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Greppelrus",
+                      "organismScientific": "Juncus bufonius",
+                      "eppo": "IUNBU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Pitrus",
+                      "organismScientific": "Juncus effusus",
+                      "eppo": "IUNEF",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rus soorten",
+                      "organismScientific": "Juncus",
+                      "eppo": "IUNSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Eendekroos soorten",
+                      "organismScientific": "Lemna",
+                      "eppo": "LEMSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gewone veldbies",
+                      "organismScientific": "Luzula campestris",
+                      "eppo": "LUUCA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Veelbloemige veldbies",
+                      "organismScientific": "Luzula multiflora",
+                      "eppo": "LUUMU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Drijvend fonteinkruid",
+                      "organismScientific": "Potamogeton natans",
+                      "eppo": "PTMNA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Heen",
+                      "organismScientific": "Scirpus maritimus",
+                      "eppo": "SCPMA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Egelskop soorten",
+                      "organismScientific": "Sparganium",
+                      "eppo": "SPGSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kleine lisdodde",
+                      "organismScientific": "Typha angustifolia",
+                      "eppo": "TYHAN",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grote lisdodde",
+                      "organismScientific": "Typha latifolia",
+                      "eppo": "TYHLA",
+                      "selected": true
+                    }
+                  ]
+                },
+                {
+                  "groupNL": "Eenjarige grassen",
+                  "groupScientific": "Eenjarige grassen",
+                  "selected": true,
+                  "items": [
+                    {
+                      "organismNL": "Wilde haver",
+                      "organismScientific": "Avena sterilis",
+                      "eppo": "AVELU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Haver",
+                      "organismScientific": "Avena sativa",
+                      "eppo": "AVESA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Wilde haver soorten",
+                      "organismScientific": "Avena",
+                      "eppo": "1AVEG",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zomergerst",
+                      "organismScientific": "Hordeum vulgare 'zomergerst'",
+                      "eppo": "HORVS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Wintergerst",
+                      "organismScientific": "Hordeum vulgare 'wintergerst'",
+                      "eppo": "HORVW",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gerst",
+                      "organismScientific": "Hordeum vulgare",
+                      "eppo": "HORVX",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rogge",
+                      "organismScientific": "Secale cereale",
+                      "eppo": "SECCE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zomertarwe",
+                      "organismScientific": "Triticum aestivum 'zomertarwe'",
+                      "eppo": "TRZAS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Tarwe",
+                      "organismScientific": "Triticum aestivum",
+                      "eppo": "TRZAX",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Mais",
+                      "organismScientific": "Zea mays",
+                      "eppo": "ZEAMX",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Duist",
+                      "organismScientific": "Alopecurus myosuroides",
+                      "eppo": "ALOMY",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Windhalm",
+                      "organismScientific": "Apera spica-venti",
+                      "eppo": "APESV",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Slofhak",
+                      "organismScientific": "Anthoxanthum aristatum",
+                      "eppo": "AOXPU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Oot, wilde haver",
+                      "organismScientific": "Avena fatua",
+                      "eppo": "AVEFA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zachte dravik",
+                      "organismScientific": "Bromus mollis",
+                      "eppo": "BROMO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Raaigrassen",
+                      "organismScientific": "Lolium",
+                      "eppo": "1LOLG",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Glad vingergras",
+                      "organismScientific": "Digitaria ischaemum",
+                      "eppo": "DIGIS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Harig vingergras",
+                      "organismScientific": "Digitaria sanguinalis",
+                      "eppo": "DIGSA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Vingergras soorten",
+                      "organismScientific": "Digitaria",
+                      "eppo": "DIGSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Hanenpoot",
+                      "organismScientific": "Echinochloa crus-galli",
+                      "eppo": "ECHCG",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Straatliefdegras",
+                      "organismScientific": "Eragrostis pilosa",
+                      "eppo": "ERAPI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Klein liefdegras",
+                      "organismScientific": "Eragrostis minor",
+                      "eppo": "ERAPO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grassen",
+                      "organismScientific": "Poaceae",
+                      "eppo": "GGGGG",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kruipertje",
+                      "organismScientific": "Hordeum marinum",
+                      "eppo": "HORJU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "IJle dravik",
+                      "organismScientific": "Anisantha sterilis",
+                      "eppo": "BROST",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Italiaans raaigras",
+                      "organismScientific": "Lolium multiflorum",
+                      "eppo": "LOLMU",
+                      "selected": true
+                    },
+                    { "organismScientific": "Poa sp.", "eppo": "POASS", "selected": true },
+                    {
+                      "organismNL": "Straatgras",
+                      "organismScientific": "Poa annua",
+                      "eppo": "POAAN",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Naaldaar soorten",
+                      "organismScientific": "Setaria",
+                      "eppo": "SETSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kransnaaldaar",
+                      "organismScientific": "Setaria verticillata",
+                      "eppo": "SETVE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Groene naaldaar",
+                      "organismScientific": "Setaria viridis",
+                      "eppo": "SETVI",
+                      "selected": true
+                    }
+                  ]
+                },
+                {
+                  "groupNL": "Varens",
+                  "groupScientific": "Pteridophyta",
+                  "eppo": "1PTEP",
+                  "selected": true,
+                  "items": [
+                    {
+                      "groupNL": "Grote wolfsklauw",
+                      "groupScientific": "Lycopsida",
+                      "selected": true
+                    },
+                    {
+                      "groupNL": "Grote kroosvaren",
+                      "groupScientific": "Pteropsida",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Heermoes",
+                      "organismScientific": "Equisetum arvense",
+                      "eppo": "EQUAR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Lidrus",
+                      "organismScientific": "Equisetum palustre",
+                      "eppo": "EQUPA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Paardestaart soorten",
+                      "organismScientific": "Equisetum",
+                      "eppo": "EQUSS",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "organismNL": "Levermossen",
+              "organismScientific": "Marchantiophyta",
+              "eppo": "1MHTP",
+              "selected": true
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "89", "to": "89" },
+      "applicationTiming": { "fromMonth": 1, "toMonth": 12 },
+      "amountOfApplications": { "perCropSeason": 2 },
+      "maximumProductDose": { "ratio": 4.3, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 28,
+      "watervolumeScale": { "min": 100, "max": 400 },
+      "remarks": "Dosering middel per toepassing: 1,44-4,32 L/ha.\n\nVerlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG06", "usesSummaryNL": "Groenbemesters" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groenbemesters",
+              "eppo": [],
+              "complete": true,
+              "items": [
+                {
+                  "groupNL": "Vlinderbloemige groenbemesters",
+                  "eppo": [],
+                  "complete": true,
+                  "items": [
+                    {
+                      "groupNL": "Klaver",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Alexandrijnse klaver", "eppo": ["TRFAL"], "selected": true },
+                        { "cropNL": "Bastaardklaver", "eppo": ["TRFHY"], "selected": true },
+                        { "cropNL": "Hopklaver", "eppo": ["MEDLU"], "selected": true },
+                        { "cropNL": "Inkarnaatklaver", "eppo": ["TRFIN"], "selected": true },
+                        { "cropNL": "Perzische klaver", "eppo": ["TRFRS"], "selected": true },
+                        { "cropNL": "Rode klaver", "eppo": ["TRFPR"], "selected": true },
+                        { "cropNL": "Rolklaver", "eppo": ["LOTCO"], "selected": true },
+                        { "cropNL": "Witte honingklaver", "eppo": ["MEUAL"], "selected": true },
+                        { "cropNL": "Witte klaver", "eppo": ["TRFRE"], "selected": true },
+                        { "cropNL": "Overige klaver soorten", "eppo": [], "selected": true }
+                      ]
+                    },
+                    { "cropNL": "Lupine", "eppo": ["LUPSS"], "selected": true },
+                    { "cropNL": "Voederwikke", "eppo": ["VICSA"], "selected": true },
+                    { "cropNL": "Hanekam", "eppo": ["CEOAR"], "selected": true },
+                    { "cropNL": "Esparcette", "eppo": ["ONBVI"], "selected": true },
+                    { "cropNL": "Veldboon", "eppo": ["VICFX"], "selected": true },
+                    {
+                      "cropNL": "Overige vlinderbloemige groenbemesters",
+                      "eppo": [],
+                      "selected": true
+                    },
+                    { "cropNL": "Serradella", "eppo": ["OROSA"], "selected": true }
+                  ]
+                },
+                {
+                  "groupNL": "Grasachtige groenbemesters",
+                  "eppo": [],
+                  "complete": true,
+                  "items": [
+                    { "cropNL": "Rogge", "eppo": ["SECCE"], "selected": true },
+                    {
+                      "groupNL": "Raaigras",
+                      "eppo": ["LOLSS"],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Engels raaigras", "eppo": ["LOLSS"], "selected": true },
+                        { "cropNL": "Italiaans raaigras", "eppo": ["LOLSS"], "selected": true },
+                        { "cropNL": "Westerwolds raaigras", "eppo": ["LOLSS"], "selected": true }
+                      ]
+                    },
+                    { "cropNL": "Japanse haver", "eppo": ["AVESG"], "selected": true }
+                  ]
+                },
+                {
+                  "groupNL": "Kruisbloemige groenbemesters",
+                  "eppo": [],
+                  "complete": true,
+                  "items": [
+                    { "cropNL": "Bladrammenas", "eppo": ["RAPSA"], "selected": true },
+                    {
+                      "groupNL": "Koolzaad",
+                      "eppo": ["BRSNN"],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Winterkoolzaad", "eppo": ["BRSNN"], "selected": true },
+                        { "cropNL": "Zomerkoolzaad", "eppo": ["BRSNN"], "selected": true }
+                      ]
+                    },
+                    { "cropNL": "Gele mosterd", "eppo": ["SINAL"], "selected": true },
+                    { "cropNL": "Blad- en mergkool", "eppo": ["BRSOM"], "selected": true }
+                  ]
+                },
+                {
+                  "groupNL": "Overige groenbemesters",
+                  "eppo": [],
+                  "complete": true,
+                  "items": [
+                    { "cropNL": "Facelia", "eppo": ["PHCTA"], "selected": true },
+                    { "cropNL": "Spurrie", "eppo": ["SPRAR"], "selected": true },
+                    { "cropNL": "Tagetes", "eppo": ["TAGER"], "selected": true },
+                    { "cropNL": "Raketblad", "eppo": ["SOLSI"], "selected": true },
+                    { "cropNL": "Sudangras", "eppo": ["SORSU"], "selected": true },
+                    { "cropNL": "Deder", "eppo": ["CMASA"], "selected": true },
+                    {
+                      "groupNL": "Bladraap",
+                      "eppo": ["BRSRR"],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Meiraap", "eppo": ["BRSRR"], "selected": true },
+                        { "cropNL": "Raapzaad", "eppo": ["BRSRR"], "selected": true },
+                        { "cropNL": "Stoppelknol", "eppo": ["BRSRR"], "selected": true }
+                      ]
+                    },
+                    { "cropNL": "Zwaardherik", "eppo": ["ERUVE"], "selected": true },
+                    { "cropNL": "Niger", "eppo": ["GUIAB"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Onkruiden",
+          "groupScientific": "Plantae",
+          "selected": true,
+          "items": [
+            {
+              "groupNL": "Overige gewassen",
+              "groupScientific": "Incertae sedis",
+              "selected": true,
+              "items": [
+                {
+                  "organismNL": "Dekvruchten",
+                  "organismScientific": "Incertae sedis dekvruchten",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Holle stengel onkruiden",
+                  "organismScientific": "Incertae sedis holle stengel onkruiden",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Doodspuiten",
+                  "organismScientific": "Incertae sedis doodspuiten",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewassen uit fytosanitaire overweging",
+                  "organismScientific": "Incertae sedis gewassen uit fytosanitaire overweging",
+                  "selected": true
+                },
+                {
+                  "organismNL": "(Nieuwe opkomende) scheuten van afgezaagde bomen en struiken",
+                  "organismScientific": "Incertae sedis (nieuwe opkomende) scheuten van afgezaagde bomen en struiken",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Graanopslag",
+                  "organismScientific": "Incertae sedis graanopslag",
+                  "eppo": "NNNGA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Bietopslag",
+                  "organismScientific": "Incertae sedis bietopslag",
+                  "eppo": "BEAVX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Aardappelopslag",
+                  "organismScientific": "Incertae sedis aardappelopslag",
+                  "eppo": "SOLTU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Opslag",
+                  "organismScientific": "Incertae sedis opslag",
+                  "eppo": "XXXXX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Uitlopers",
+                  "organismScientific": "Incertae sedis uitlopers",
+                  "eppo": "XXXXX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Wortelopslag",
+                  "organismScientific": "Incertae sedis wortelopslag",
+                  "eppo": "XXXXX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zijscheuten",
+                  "organismScientific": "Incertae sedis zijscheuten",
+                  "eppo": "XXXXX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Stobben",
+                  "organismScientific": "Incertae sedis stobben",
+                  "eppo": "XXXXX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Samengesteldbloemigen",
+                  "organismScientific": "Compositae",
+                  "eppo": "1COMF",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Veelknopigen",
+                  "organismScientific": "Polygonaceae",
+                  "eppo": "1POLF",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupNL": "Mossen",
+              "groupScientific": "Bryophyta",
+              "eppo": "1BRYP",
+              "selected": true,
+              "items": [
+                { "organismScientific": "Marchanthiophyta", "eppo": "MHTPO", "selected": true },
+                {
+                  "organismNL": "Bladmossen",
+                  "organismScientific": "Bryopsida",
+                  "eppo": "1BRYC",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupNL": "Groenwieren",
+              "groupScientific": "Chlorophyta",
+              "eppo": "1CHLP",
+              "selected": true,
+              "items": [
+                {
+                  "organismNL": "Algen",
+                  "organismScientific": "Pleurococcus",
+                  "eppo": "AAAAA",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupNL": "Eenjarige breedbladige onkruiden",
+              "groupScientific": "Dicotyledonae (1 year)",
+              "selected": true,
+              "items": [
+                {
+                  "organismNL": "Fluweelblad",
+                  "organismScientific": "Abutilon theophrasti",
+                  "eppo": "ABUTH",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Hondspeterselie",
+                  "organismScientific": "Aethusa cynapium",
+                  "eppo": "AETCY",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Nerfamarant",
+                  "organismScientific": "Amaranthus blitoides",
+                  "eppo": "AMABL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Papegaaienkruid",
+                  "organismScientific": "Amaranthus retroflexus",
+                  "eppo": "AMARE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Rood guichelheil",
+                  "organismScientific": "Anagallis arvensis",
+                  "eppo": "ANGAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Valse kamille",
+                  "organismScientific": "Anthemis arvensis",
+                  "eppo": "ANTAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kamille soorten",
+                  "organismScientific": "Anthemis",
+                  "eppo": "ANTSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote leeuwenklauw",
+                  "organismScientific": "Aphanes arvensis",
+                  "eppo": "APHAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine leeuwenklauw",
+                  "organismScientific": "Aphanes microcarpa",
+                  "eppo": "APHMI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zandraket",
+                  "organismScientific": "Arabidopsis thaliana",
+                  "eppo": "ARBTH",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Korensla",
+                  "organismScientific": "Arnoseris minima",
+                  "eppo": "ARZMI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerleeuwenbek",
+                  "organismScientific": "Antirrhinum orontium",
+                  "eppo": "ATHOR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Spiesmelde",
+                  "organismScientific": "Atriplex prostata",
+                  "eppo": "ATXHA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Uitstaande melde",
+                  "organismScientific": "Atriplex patula",
+                  "eppo": "ATXPA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Melde soorten",
+                  "organismScientific": "Atriplex",
+                  "eppo": "ATXSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Strandbiet",
+                  "organismScientific": "Beta vulgaris subsp. maritima",
+                  "eppo": "BEAVM",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Biet",
+                  "organismScientific": "Beta vulgaris",
+                  "eppo": "BEAVX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Veerdelig tandzaad",
+                  "organismScientific": "Bidens tripartita",
+                  "eppo": "BIDTR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Herderstasje",
+                  "organismScientific": "Capsella bursa-pastoris",
+                  "eppo": "CAPBP",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine veldkers",
+                  "organismScientific": "Cardamine hirsuta",
+                  "eppo": "CARHI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Muurleeuwenbek",
+                  "organismScientific": "Cymbalaria muralis",
+                  "eppo": "CBYMU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Korenbloem",
+                  "organismScientific": "Centaurea cyanus",
+                  "eppo": "CENCY",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kluwen hoornbloem",
+                  "organismScientific": "Cerastium glomeratum",
+                  "eppo": "CERGL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Melganzenvoet",
+                  "organismScientific": "Chenopodium album",
+                  "eppo": "CHEAL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Stippelganzenvoet",
+                  "organismScientific": "Chenopodium serotinum",
+                  "eppo": "CHEFI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zeegroene ganzenvoet",
+                  "organismScientific": "Chenopodium glaucum",
+                  "eppo": "CHEGL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Korrelganzenvoet",
+                  "organismScientific": "Chenopodium polyspermum",
+                  "eppo": "CHEPO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Rode ganzenvoet",
+                  "organismScientific": "Chenopodium rubrum",
+                  "eppo": "CHERU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ganzenvoet soorten",
+                  "organismScientific": "Chenopodium",
+                  "eppo": "CHESS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine leeuwenbek",
+                  "organismScientific": "Chaenorhinum minus",
+                  "eppo": "CHNMI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gele ganzebloem",
+                  "organismScientific": "Chrysanthemum segetum",
+                  "eppo": "CHYSE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Huttentut",
+                  "organismScientific": "Camelina microcarpa",
+                  "eppo": "CMAMI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Wilde ridderspoor",
+                  "organismScientific": "Consolida regalis",
+                  "eppo": "CNSRE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine varkenskers",
+                  "organismScientific": "Coronopus didymus",
+                  "eppo": "COPDI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote varkenskers",
+                  "organismScientific": "Coronopus squamatus",
+                  "eppo": "COPSQ",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Veldwarkruid",
+                  "organismScientific": "Cuscuta campestris",
+                  "eppo": "CVCCA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Warkruid soorten",
+                  "organismScientific": "Cuscuta",
+                  "eppo": "CVCSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Sofiekruid",
+                  "organismScientific": "Sisymbrium sophia",
+                  "eppo": "DESSO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine wolfsmelk",
+                  "organismScientific": "Euphorbia exigua",
+                  "eppo": "EPHEX",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kroontjeskruid",
+                  "organismScientific": "Euphorbia helioscopia",
+                  "eppo": "EPHHE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Tuinwolfsmelk",
+                  "organismScientific": "Euphorbia peplus",
+                  "eppo": "EPHPE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Canadese fijnstraal",
+                  "organismScientific": "Conyza canadensis",
+                  "eppo": "ERICA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone reigersbek",
+                  "organismScientific": "Erodium cicutarium",
+                  "eppo": "EROCI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone steenraket",
+                  "organismScientific": "Erysimum cheiranthoides",
+                  "eppo": "ERYCH",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone duivekervel",
+                  "organismScientific": "Fumaria officinalis",
+                  "eppo": "FUMOF",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Smalle raai",
+                  "organismScientific": "Galeopsis angustifolia",
+                  "eppo": "GAEAN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Bleekgele hennepnetel",
+                  "organismScientific": "Galeopsis segetum",
+                  "eppo": "GAESE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone hennepnetel",
+                  "organismScientific": "Galeopsis tetrahit",
+                  "eppo": "GAETE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Dauwnetel",
+                  "organismScientific": "Galeopsis speciosa",
+                  "eppo": "GAESP",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleefkruid",
+                  "organismScientific": "Galium aparine",
+                  "eppo": "GALAP",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Driehoornig walstro",
+                  "organismScientific": "Galium tricornutum",
+                  "eppo": "GALTC",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Harig knopkruid",
+                  "organismScientific": "Galinsoga quadriradiata",
+                  "eppo": "GASCI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kaal knopkruid",
+                  "organismScientific": "Galinsoga parviflora",
+                  "eppo": "GASPA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zachte ooievaarsbek",
+                  "organismScientific": "Geranium molle",
+                  "eppo": "GERMO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine ooievaarsbek",
+                  "organismScientific": "Geranium pusillum",
+                  "eppo": "GERPU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Moerasdroogbloem",
+                  "organismScientific": "Gnaphalium uliginosum",
+                  "eppo": "GNAUL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Spiesleeuwenbek",
+                  "organismScientific": "Kickxia elatine",
+                  "eppo": "KICEL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Eironde leeuwenbek",
+                  "organismScientific": "Kickxia spuria",
+                  "eppo": "KICSP",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Hoenderbeet",
+                  "organismScientific": "Lamium amplexicaule",
+                  "eppo": "LAMAM",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ingesneden dovenetel",
+                  "organismScientific": "Lamium incisum",
+                  "eppo": "LAMIN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Paarse dovenetel",
+                  "organismScientific": "Lamium purpureum",
+                  "eppo": "LAMPU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerkool",
+                  "organismScientific": "Lapsana communis",
+                  "eppo": "LAPCO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Spiegelklokje",
+                  "organismScientific": "Legousia durandi",
+                  "eppo": "LEGSV",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ruw parelzaad",
+                  "organismScientific": "Buglossoides arvensis",
+                  "eppo": "LITAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kromhals",
+                  "organismScientific": "Anchusa arvensis",
+                  "eppo": "LYCAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Echte kamille, Matricaria chamomilla, Chamomilla vulgaris, Chamomilla recutita",
+                  "organismScientific": "Matricaria recutita",
+                  "eppo": "MATCH",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Reukloze kamille",
+                  "organismScientific": "Matricaria maritima",
+                  "eppo": "MATIN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Strandkamille",
+                  "organismScientific": "Tripleurospermum maritimum",
+                  "eppo": "MATMA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Schijfkamille",
+                  "organismScientific": "Matricaria discoidea",
+                  "eppo": "MATMT",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kamille soorten",
+                  "organismScientific": "Matricaria",
+                  "eppo": "MATSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Tuinbingelkruid",
+                  "organismScientific": "Mercurialis annua",
+                  "eppo": "MERAN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkervergeet-mij-nietje",
+                  "organismScientific": "Myosotis arvensis",
+                  "eppo": "MYOAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vergeet-mij-nietje soorten",
+                  "organismScientific": "Myosotis",
+                  "eppo": "MYOSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Muizenstaart",
+                  "organismScientific": "Myosurus minimus",
+                  "eppo": "MYSMI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klaproos soorten",
+                  "organismScientific": "Papaver",
+                  "eppo": "PAPSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Varkensgras",
+                  "organismScientific": "Polygonum aviculare",
+                  "eppo": "POLAV",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zwaluwtong",
+                  "organismScientific": "Polygonum convolvulus",
+                  "eppo": "POLCO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zachte duizendknoop",
+                  "organismScientific": "Polygonum mite",
+                  "eppo": "POLHP",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Waterpeper",
+                  "organismScientific": "Polygonum hydropyper",
+                  "eppo": "POLHY",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Knopige duizendknoop",
+                  "organismScientific": "Polygonum lapathifolium",
+                  "eppo": "POLLA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Perzikkruid",
+                  "organismScientific": "Polygonum persicaria",
+                  "eppo": "POLPE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Duizendknoop soorten",
+                  "organismScientific": "Polygonum",
+                  "eppo": "POLSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Viltige duizendknoop",
+                  "organismScientific": "Persicaria tomentosa",
+                  "eppo": "POLTO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Wilde postelein",
+                  "organismScientific": "Portulaca oleracea",
+                  "eppo": "POROL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerboterbloem",
+                  "organismScientific": "Ranunculus arvensis",
+                  "eppo": "RANAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vlottende waterranonkel",
+                  "organismScientific": "Batrachium fluitans",
+                  "eppo": "RANFL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Blaartrekkende boterbloem",
+                  "organismScientific": "Ranunculus sceleratus",
+                  "eppo": "RANSC",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Knopherik",
+                  "organismScientific": "Raphanus raphanistrum",
+                  "eppo": "RAPRA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Radijs",
+                  "organismScientific": "Raphanus sativus",
+                  "eppo": "RAPSR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote ratelaar",
+                  "organismScientific": "Rhinanthus angustifolius",
+                  "eppo": "RHIGR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Moeraskers",
+                  "organismScientific": "Rorippa palustris",
+                  "eppo": "RORIS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kruiskruid soorten",
+                  "organismScientific": "Senecio",
+                  "eppo": "SENSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klein kruiskruid",
+                  "organismScientific": "Senecio vulgaris",
+                  "eppo": "SENVU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Herik",
+                  "organismScientific": "Sinapis arvensis",
+                  "eppo": "SINAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zwarte nachtschade",
+                  "organismScientific": "Solanum nigrum",
+                  "eppo": "SOLNI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gekroesde melkdistel",
+                  "organismScientific": "Sonchus asper",
+                  "eppo": "SONAS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone melkdistel",
+                  "organismScientific": "Sonchus oleraceus",
+                  "eppo": "SONOL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Distel",
+                  "organismScientific": "Sonchus sp.",
+                  "eppo": "1SONG",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Rode schijnspurrie",
+                  "organismScientific": "Spergularia rubra",
+                  "eppo": "SPBRU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone spurrie",
+                  "organismScientific": "Spergula arvensis",
+                  "eppo": "SPRAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerandoorn",
+                  "organismScientific": "Stachys arvensis",
+                  "eppo": "STAAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vogelmuur",
+                  "organismScientific": "Stellaria media",
+                  "eppo": "STEME",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klein tasjeskruid",
+                  "organismScientific": "Teesdalia nudicaulis",
+                  "eppo": "TEENU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Witte krodde",
+                  "organismScientific": "Thlaspi arvense",
+                  "eppo": "THLAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Hazenpootje",
+                  "organismScientific": "Trifolium arvense",
+                  "eppo": "TRFAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vogelpootklaver",
+                  "organismScientific": "Trifolium ornithopodioides",
+                  "eppo": "TRKOR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine brandnetel",
+                  "organismScientific": "Urtica urens",
+                  "eppo": "URTUR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerereprijs",
+                  "organismScientific": "Veronica agrestis",
+                  "eppo": "VERAG",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klimopereprijs",
+                  "organismScientific": "Veronica hederifolia",
+                  "eppo": "VERHE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote ereprijs",
+                  "organismScientific": "Veronica persica",
+                  "eppo": "VERPE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ereprijs soorten",
+                  "organismScientific": "Veronica",
+                  "eppo": "VERSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ringelwikke",
+                  "organismScientific": "Vicia hirsuta",
+                  "eppo": "VICHI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Voederwikke",
+                  "organismScientific": "Vicia sativa",
+                  "eppo": "VICSA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Heggenwikke",
+                  "organismScientific": "Vicia sepium",
+                  "eppo": "VICSE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Wikke soorten",
+                  "organismScientific": "Vicia",
+                  "eppo": "VICSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vierzaadwikke",
+                  "organismScientific": "Vicia tetrasperma",
+                  "eppo": "VICTE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Bonte wikke",
+                  "organismScientific": "Vicia villosa",
+                  "eppo": "VICVV",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerviooltje",
+                  "organismScientific": "Viola arvensis",
+                  "eppo": "VIOAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Driekleurig viooltje",
+                  "organismScientific": "Viola tricolor",
+                  "eppo": "VIOTR",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupNL": "Tweejarige breedbladige onkruiden",
+              "groupScientific": "Dicotyledonae (2 year)",
+              "selected": true,
+              "items": [
+                {
+                  "organismNL": "Kleine klit",
+                  "organismScientific": "Arctium minus",
+                  "eppo": "ARFMI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Koolzaad",
+                  "organismScientific": "Brassica napus",
+                  "eppo": "BRSNN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Raapzaad",
+                  "organismScientific": "Brassica rapa subsp. oleifera",
+                  "eppo": "BRSRO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Distel",
+                  "organismScientific": "Cirsium sp",
+                  "eppo": "1CIRG",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kale jonker",
+                  "organismScientific": "Cirsium palustre",
+                  "eppo": "CIRPA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Speerdistel",
+                  "organismScientific": "Cirsium vulgare",
+                  "eppo": "CIRVU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gevlekte scheerling",
+                  "organismScientific": "Conium maculatum",
+                  "eppo": "COIMA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kruldistel",
+                  "organismScientific": "Carduus crispus",
+                  "eppo": "CRUCR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Distel",
+                  "organismScientific": "Carduus sp.",
+                  "eppo": "1CRUG",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Echte karwij",
+                  "organismScientific": "Carum carvi",
+                  "eppo": "CRYCA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Peen",
+                  "organismScientific": "Daucus carota",
+                  "eppo": "DAUCS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote teunisbloem",
+                  "organismScientific": "Oenothera erythrosepala",
+                  "eppo": "OEOER",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kleine teunisbloem",
+                  "organismScientific": "Oenothera parviflora",
+                  "eppo": "OEOPF",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Jacobskruiskruid",
+                  "organismScientific": "Jacobaea paludosa",
+                  "eppo": "SENJA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Stalkaars",
+                  "organismScientific": "Verbascum densiflorum",
+                  "eppo": "VESDE",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupNL": "Overblijvende breedbladige onkruiden",
+              "groupScientific": "Dicotyledonae (>1 year)",
+              "selected": true,
+              "items": [
+                {
+                  "organismNL": "Duizendblad",
+                  "organismScientific": "Achillea millefolium subsp. lanulosa",
+                  "eppo": "ACHLA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zevenblad",
+                  "organismScientific": "Aegopodium podagraria",
+                  "eppo": "AEOPO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Bijvoet",
+                  "organismScientific": "Artemisia vulgaris",
+                  "eppo": "ARTVU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Houtachtige planten",
+                  "organismScientific": "Woody plants",
+                  "eppo": "NNNVP",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kraailook",
+                  "organismScientific": "Allium vineale",
+                  "eppo": "ALLVI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zandambrosia",
+                  "organismScientific": "Ambrosia psilostachya",
+                  "eppo": "AMBPS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Fluitenkruid",
+                  "organismScientific": "Anthriscus sylvestris",
+                  "eppo": "ANRSY",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Madeliefje",
+                  "organismScientific": "Bellis perennis",
+                  "eppo": "BELPE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Haagwinde",
+                  "organismScientific": "Calystegia sepium",
+                  "eppo": "CAGSE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Pinksterbloem",
+                  "organismScientific": "Cardamine pratensis",
+                  "eppo": "CARPR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone hoornbloem",
+                  "organismScientific": "Cerastium fontanum",
+                  "eppo": "CERVU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Hoornblad soorten",
+                  "organismScientific": "Ceratophyllum",
+                  "eppo": "CEYSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Wilgenroosje",
+                  "organismScientific": "Chamaenerion angustifolium",
+                  "eppo": "CHAAN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerdistel",
+                  "organismScientific": "Cirsium arvense",
+                  "eppo": "CIRAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vederdistel soorten",
+                  "organismScientific": "Cirsium",
+                  "eppo": "CIRSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Bosrank",
+                  "organismScientific": "Clematis vitalba",
+                  "eppo": "CLVVT",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerwinde",
+                  "organismScientific": "Convolvulus arvensis",
+                  "eppo": "CONAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Winde soorten",
+                  "organismScientific": "Convolvulus",
+                  "eppo": "CONSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Heksenmelk",
+                  "organismScientific": "Euphorbia esula",
+                  "eppo": "EPHES",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Basterdwederik soorten",
+                  "organismScientific": "Epilobium",
+                  "eppo": "EPISS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Speenkruid",
+                  "organismScientific": "Ranunculus ficaria",
+                  "eppo": "FICVE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Hondsdraf",
+                  "organismScientific": "Glechoma hederacea",
+                  "eppo": "GLEHE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Reuze berenklauw",
+                  "organismScientific": "Heracleum mantegazzianum",
+                  "eppo": "HERMA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Muizenoor",
+                  "organismScientific": "Hieracium pilosella",
+                  "eppo": "HIEPI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Havikskruid soorten",
+                  "organismScientific": "Hieracium",
+                  "eppo": "HIESS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Witte dovenetel",
+                  "organismScientific": "Lamium album",
+                  "eppo": "LAMAL",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Herfstleeuwentand",
+                  "organismScientific": "Leontodon autumnalis",
+                  "eppo": "LEBAU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ruige leeuwentand",
+                  "organismScientific": "Leontodon hispidus",
+                  "eppo": "LEBHI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Leeuwentand",
+                  "organismScientific": "Leontodon nudicaulis",
+                  "eppo": "LEBNT",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Smalle rolklaver",
+                  "organismScientific": "Lotus glaber",
+                  "eppo": "LOTTE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkermunt",
+                  "organismScientific": "Mentha arvensis",
+                  "eppo": "MENAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Vederkruid soorten",
+                  "organismScientific": "Myriophyllum",
+                  "eppo": "MYPSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Witte waterkers",
+                  "organismScientific": "Rorippa nasturtium-aquaticum",
+                  "eppo": "NAAOF",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gele plomp",
+                  "organismScientific": "Nuphar lutea",
+                  "eppo": "NUPLU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Witte waterlelie",
+                  "organismScientific": "Nymphaea ampla",
+                  "eppo": "NYMAM",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Watergentiaan",
+                  "organismScientific": "Nymphoides peltata",
+                  "eppo": "NYPPE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Witte klaverzuring",
+                  "organismScientific": "Oxalis acetosella",
+                  "eppo": "OXAAC",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Stijve klaverzuring",
+                  "organismScientific": "Oxalis fontana",
+                  "eppo": "OXAEU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Groot hoefblad",
+                  "organismScientific": "Petasites hybridus",
+                  "eppo": "PEDHY",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Smalle weegbree",
+                  "organismScientific": "Plantago lanceolata",
+                  "eppo": "PLALA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote weegbree",
+                  "organismScientific": "Plantago major",
+                  "eppo": "PLAMA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Veenwortel",
+                  "organismScientific": "Polygonum amphibium",
+                  "eppo": "POLAM",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Japanse duizendknoop",
+                  "organismScientific": "Polygonum cuspidatum",
+                  "eppo": "POLCU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Amerikaanse vogelkers",
+                  "organismScientific": "Prunus serotina",
+                  "eppo": "PRNSO",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone brunel",
+                  "organismScientific": "Prunella vulgaris",
+                  "eppo": "PRUVU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Viltganzerik",
+                  "organismScientific": "Potentilla argentea",
+                  "eppo": "PTLAG",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zilverschoon",
+                  "organismScientific": "Potentilla anserina",
+                  "eppo": "PTLAN",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Tormentil",
+                  "organismScientific": "Potentilla erecta",
+                  "eppo": "PTLER",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Fonteinkruid soorten",
+                  "organismScientific": "Potamogeton",
+                  "eppo": "PTMSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Scherpe boterbloem",
+                  "organismScientific": "Ranunculus acris",
+                  "eppo": "RANAC",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gulden boterbloem",
+                  "organismScientific": "Ranunculus auricomus",
+                  "eppo": "RANAU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Egelboterbloem",
+                  "organismScientific": "Ranunculus flammula",
+                  "eppo": "RANFM",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote boterbloem",
+                  "organismScientific": "Ranunculus lingua",
+                  "eppo": "RANLI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Kruipende boterbloem",
+                  "organismScientific": "Ranunculus repens",
+                  "eppo": "RANRE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Boterbloem soorten",
+                  "organismScientific": "Ranunculus",
+                  "eppo": "RANSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkerkers",
+                  "organismScientific": "Rorippa sylvestris",
+                  "eppo": "RORSY",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Braam",
+                  "organismScientific": "Rubus fruticosus",
+                  "eppo": "RUBFR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Framboos",
+                  "organismScientific": "Rubus idaeus",
+                  "eppo": "RUBID",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Schapenzuring",
+                  "organismScientific": "Rumex acetosella",
+                  "eppo": "RUMAA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Veldzuring",
+                  "organismScientific": "Rumex acetosa",
+                  "eppo": "RUMAC",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Ridderzuring",
+                  "organismScientific": "Rumex obtusifolius",
+                  "eppo": "RUMOB",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Zuring soorten",
+                  "organismScientific": "Rumex",
+                  "eppo": "RUMSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote schorseneer",
+                  "organismScientific": "Scorzonera hispanica",
+                  "eppo": "SCVHI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Muurpeper",
+                  "organismScientific": "Sedum acre",
+                  "eppo": "SEDAC",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Waterkruiskruid",
+                  "organismScientific": "Senecio aquaticus",
+                  "eppo": "SENAQ",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Bezemkruiskruid",
+                  "organismScientific": "Senecio inaequidens",
+                  "eppo": "SENIQ",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Blauw walstro",
+                  "organismScientific": "Sherardia arvensis",
+                  "eppo": "SHRAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Aardappel",
+                  "organismScientific": "Solanum tuberosum",
+                  "eppo": "SOLTU",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Akkermelkdistel",
+                  "organismScientific": "Sonchus arvensis",
+                  "eppo": "SONAR",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Moerasandoorn",
+                  "organismScientific": "Stachys palustris",
+                  "eppo": "STAPA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Smeerwortel",
+                  "organismScientific": "Symphytum officinale",
+                  "eppo": "SYMOF",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Gewone paardebloem",
+                  "organismScientific": "Taraxacum officinale",
+                  "eppo": "TAROF",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Witte klaver",
+                  "organismScientific": "Trifolium repens",
+                  "eppo": "TRFRE",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klaver soorten",
+                  "organismScientific": "Trifolium",
+                  "eppo": "TRFSS",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klein hoefblad",
+                  "organismScientific": "Tussilago farfara",
+                  "eppo": "TUSFA",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Grote brandnetel",
+                  "organismScientific": "Urtica dioica",
+                  "eppo": "URTDI",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Draadereprijs",
+                  "organismScientific": "Veronica filiformis",
+                  "eppo": "VERFI",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupScientific": "Gymnospermae",
+              "eppo": "1GYMC",
+              "selected": true,
+              "items": [
+                { "organismScientific": "Pinus sylvestris", "eppo": "PIUSI", "selected": true }
+              ]
+            },
+            {
+              "groupNL": "Eenzaadlobbigen",
+              "groupScientific": "Monocotyledonae",
+              "eppo": "1BRYP",
+              "selected": true,
+              "items": [
+                {
+                  "groupNL": "Overblijvende grassen",
+                  "groupScientific": "Overblijvende grassen",
+                  "selected": true,
+                  "items": [
+                    {
+                      "organismNL": "Kweek",
+                      "organismScientific": "Elymus repens",
+                      "eppo": "AGRRE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bamboe soorten",
+                      "organismScientific": "Bambusoideae",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Fioringras, Wit struisgras, bentpollen",
+                      "organismScientific": "Agrostis stolonifera",
+                      "eppo": "AGSST",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Johnsongras",
+                      "organismScientific": "Sorghum halepense",
+                      "eppo": "SORHA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gewoon struisgras, bentpollen, Agrostis capillaris",
+                      "organismScientific": "Agrostis tenuis",
+                      "eppo": "AGSTE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rosse vossenstaart",
+                      "organismScientific": "Alopecurus aequalis",
+                      "eppo": "ALOAE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Geknikte vossenstaart",
+                      "organismScientific": "Alopecurus geniculatus",
+                      "eppo": "ALOGE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grote vossenstaart",
+                      "organismScientific": "Alopecurus pratensis",
+                      "eppo": "ALOPR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Glanshaver",
+                      "organismScientific": "Arrhenatherum elatius",
+                      "eppo": "ARREB",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Handjesgras",
+                      "organismScientific": "Cynodon dactylon",
+                      "eppo": "CYNDA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Buntgras",
+                      "organismScientific": "Corynephorus canescens",
+                      "eppo": "CYYCA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Ruwe smele",
+                      "organismScientific": "Deschampsia cespitosa",
+                      "eppo": "DECCA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bochtige smele",
+                      "organismScientific": "Deschampsia flexuosa",
+                      "eppo": "DECFL",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rietzwenkgras",
+                      "organismScientific": "Festuca arundinacea",
+                      "eppo": "FESAR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Roodzwenkgras",
+                      "organismScientific": "Festuca rubra",
+                      "eppo": "FESRU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zwenkgras soorten",
+                      "organismScientific": "Festuca",
+                      "eppo": "FESSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Mannagras",
+                      "organismScientific": "Glyceria fluitans",
+                      "eppo": "GLYFL",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Liesgras",
+                      "organismScientific": "Glyceria aquatica",
+                      "eppo": "GLYMA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Witbol",
+                      "organismScientific": "Holcus lanatus",
+                      "eppo": "HOLLA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Engels raaigras",
+                      "organismScientific": "Lolium perenne",
+                      "eppo": "LOLPE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Pijpestrootje",
+                      "organismScientific": "Molinia caerulea",
+                      "eppo": "MOICO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Riet",
+                      "organismScientific": "Phragmites australis",
+                      "eppo": "PHRCO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Veldbeemdgras",
+                      "organismScientific": "Poa pratensis",
+                      "eppo": "POAPR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Ruw beemdgras",
+                      "organismScientific": "Poa trivialis",
+                      "eppo": "POATR",
+                      "selected": true
+                    }
+                  ]
+                },
+                {
+                  "groupNL": "Overblijvende overige eenzaadlobbigen",
+                  "groupScientific": "Overblijvende overige eenzaadlobbigen",
+                  "selected": true,
+                  "items": [
+                    {
+                      "organismNL": "Kalmoes",
+                      "organismScientific": "Acorus calamus",
+                      "eppo": "ACSCA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Slangenwortel",
+                      "organismScientific": "Calla palustris",
+                      "eppo": "CAFPA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Scherpe zegge",
+                      "organismScientific": "Carex acuta",
+                      "eppo": "CRXAF",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zegge soorten",
+                      "organismScientific": "Carex",
+                      "eppo": "CRXSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Knolcyperus",
+                      "organismScientific": "Cyperus esculentus",
+                      "eppo": "CYPES",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gele lis",
+                      "organismScientific": "Iris pseudacorus",
+                      "eppo": "IRIPS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Greppelrus",
+                      "organismScientific": "Juncus bufonius",
+                      "eppo": "IUNBU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Pitrus",
+                      "organismScientific": "Juncus effusus",
+                      "eppo": "IUNEF",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rus soorten",
+                      "organismScientific": "Juncus",
+                      "eppo": "IUNSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Eendekroos soorten",
+                      "organismScientific": "Lemna",
+                      "eppo": "LEMSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gewone veldbies",
+                      "organismScientific": "Luzula campestris",
+                      "eppo": "LUUCA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Veelbloemige veldbies",
+                      "organismScientific": "Luzula multiflora",
+                      "eppo": "LUUMU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Drijvend fonteinkruid",
+                      "organismScientific": "Potamogeton natans",
+                      "eppo": "PTMNA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Heen",
+                      "organismScientific": "Scirpus maritimus",
+                      "eppo": "SCPMA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Egelskop soorten",
+                      "organismScientific": "Sparganium",
+                      "eppo": "SPGSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kleine lisdodde",
+                      "organismScientific": "Typha angustifolia",
+                      "eppo": "TYHAN",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grote lisdodde",
+                      "organismScientific": "Typha latifolia",
+                      "eppo": "TYHLA",
+                      "selected": true
+                    }
+                  ]
+                },
+                {
+                  "groupNL": "Eenjarige grassen",
+                  "groupScientific": "Eenjarige grassen",
+                  "selected": true,
+                  "items": [
+                    {
+                      "organismNL": "Wilde haver",
+                      "organismScientific": "Avena sterilis",
+                      "eppo": "AVELU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Haver",
+                      "organismScientific": "Avena sativa",
+                      "eppo": "AVESA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Wilde haver soorten",
+                      "organismScientific": "Avena",
+                      "eppo": "1AVEG",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zomergerst",
+                      "organismScientific": "Hordeum vulgare 'zomergerst'",
+                      "eppo": "HORVS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Wintergerst",
+                      "organismScientific": "Hordeum vulgare 'wintergerst'",
+                      "eppo": "HORVW",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gerst",
+                      "organismScientific": "Hordeum vulgare",
+                      "eppo": "HORVX",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rogge",
+                      "organismScientific": "Secale cereale",
+                      "eppo": "SECCE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zomertarwe",
+                      "organismScientific": "Triticum aestivum 'zomertarwe'",
+                      "eppo": "TRZAS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Tarwe",
+                      "organismScientific": "Triticum aestivum",
+                      "eppo": "TRZAX",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Mais",
+                      "organismScientific": "Zea mays",
+                      "eppo": "ZEAMX",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Duist",
+                      "organismScientific": "Alopecurus myosuroides",
+                      "eppo": "ALOMY",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Windhalm",
+                      "organismScientific": "Apera spica-venti",
+                      "eppo": "APESV",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Slofhak",
+                      "organismScientific": "Anthoxanthum aristatum",
+                      "eppo": "AOXPU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Oot, wilde haver",
+                      "organismScientific": "Avena fatua",
+                      "eppo": "AVEFA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zachte dravik",
+                      "organismScientific": "Bromus mollis",
+                      "eppo": "BROMO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Raaigrassen",
+                      "organismScientific": "Lolium",
+                      "eppo": "1LOLG",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Glad vingergras",
+                      "organismScientific": "Digitaria ischaemum",
+                      "eppo": "DIGIS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Harig vingergras",
+                      "organismScientific": "Digitaria sanguinalis",
+                      "eppo": "DIGSA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Vingergras soorten",
+                      "organismScientific": "Digitaria",
+                      "eppo": "DIGSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Hanenpoot",
+                      "organismScientific": "Echinochloa crus-galli",
+                      "eppo": "ECHCG",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Straatliefdegras",
+                      "organismScientific": "Eragrostis pilosa",
+                      "eppo": "ERAPI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Klein liefdegras",
+                      "organismScientific": "Eragrostis minor",
+                      "eppo": "ERAPO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grassen",
+                      "organismScientific": "Poaceae",
+                      "eppo": "GGGGG",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kruipertje",
+                      "organismScientific": "Hordeum marinum",
+                      "eppo": "HORJU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "IJle dravik",
+                      "organismScientific": "Anisantha sterilis",
+                      "eppo": "BROST",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Italiaans raaigras",
+                      "organismScientific": "Lolium multiflorum",
+                      "eppo": "LOLMU",
+                      "selected": true
+                    },
+                    { "organismScientific": "Poa sp.", "eppo": "POASS", "selected": true },
+                    {
+                      "organismNL": "Straatgras",
+                      "organismScientific": "Poa annua",
+                      "eppo": "POAAN",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Naaldaar soorten",
+                      "organismScientific": "Setaria",
+                      "eppo": "SETSS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kransnaaldaar",
+                      "organismScientific": "Setaria verticillata",
+                      "eppo": "SETVE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Groene naaldaar",
+                      "organismScientific": "Setaria viridis",
+                      "eppo": "SETVI",
+                      "selected": true
+                    }
+                  ]
+                },
+                {
+                  "groupNL": "Varens",
+                  "groupScientific": "Pteridophyta",
+                  "eppo": "1PTEP",
+                  "selected": true,
+                  "items": [
+                    {
+                      "groupNL": "Grote wolfsklauw",
+                      "groupScientific": "Lycopsida",
+                      "selected": true
+                    },
+                    {
+                      "groupNL": "Grote kroosvaren",
+                      "groupScientific": "Pteropsida",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Heermoes",
+                      "organismScientific": "Equisetum arvense",
+                      "eppo": "EQUAR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Lidrus",
+                      "organismScientific": "Equisetum palustre",
+                      "eppo": "EQUPA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Paardestaart soorten",
+                      "organismScientific": "Equisetum",
+                      "eppo": "EQUSS",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "organismNL": "Levermossen",
+              "organismScientific": "Marchantiophyta",
+              "eppo": "1MHTP",
+              "selected": true
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "89", "to": "89" },
+      "applicationTiming": { "fromMonth": 1, "toMonth": 12 },
+      "amountOfApplications": { "perCropSeason": 1 },
+      "maximumProductDose": { "ratio": 4.3, "measure": { "unitNL": "L/ha" } },
+      "watervolumeScale": { "min": 100, "max": 400 },
+      "remarks": "Dosering middel per toepassing: 1,44-4,32 L/ha.\n\nVerlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    }
+  ]
+}

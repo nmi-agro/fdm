@@ -1,0 +1,1112 @@
+{
+  "id": "176",
+  "name": "Pirimor",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Insectenbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "5794", "authorisationStartDate": "1992-06-28T22:00:00Z" },
+    "expirationDate": "2026-03-14T23:00:00Z",
+    "actual": [],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2024-10-29T23:00:00Z",
+            "graceUsageDate": "2026-12-30T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/4_01JFEMHSH5ESYCL4TEF5B2TZ3CPRO4XT7C_5794+PW12+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2019-08-01T22:00:00Z",
+            "graceUsageDate": "2022-12-30T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/72be5a35d5fade473b053ed72b19cee7_20190561_5794+PW11+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2018-03-22T23:00:00Z",
+            "graceUsageDate": "2019-12-30T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/04db1dc3df22c5bf6e863af408c5e6e4_20172279_5794_P_w10+WGGA.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2018-02-22T23:00:00Z",
+            "graceUsageDate": "2019-09-22T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/cd5f8b2f0090d81586df07171a53a60c_20172284_5794+P+w.9+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2017-05-22T22:00:00Z",
+            "graceUsageDate": "2019-08-22T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/f3f954592d618362cb45aef08a60216c_20170403_5794_P.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2025-06-24T22:00:00Z",
+            "graceUsageDate": "2019-08-22T22:00:00Z"
+          },
+          {
+            "authorisationStartDate": "2025-06-24T22:00:00Z",
+            "graceUsageDate": "2019-08-22T22:00:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 2917, "nameNL": "pirimicarb", "casNumber": "23103-98-2" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "50",
+        "concentrationUnit": { "unitNL": "%w/w" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": {
+        "name": "WG05-06-07-08",
+        "usesSummaryNL": "Wintertarwe, Wintergerst, Zomertarwe, Zomergerst"
+      },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Granen",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Wintergraan",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    { "cropNL": "Wintertarwe", "eppo": ["TRZAW"], "selected": true },
+                    { "cropNL": "Wintergerst", "eppo": ["HORVW"], "selected": true }
+                  ]
+                },
+                {
+                  "groupNL": "Zomergraan",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    { "cropNL": "Zomertarwe", "eppo": ["TRZAS"], "selected": true },
+                    { "cropNL": "Zomergerst", "eppo": ["HORVS"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Halfvleugeligen",
+              "groupScientific": "Hemiptera",
+              "eppo": "1ADLGF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Bladluizen",
+                  "groupScientific": "Aphididae",
+                  "eppo": "1APHIF",
+                  "selected": true,
+                  "items": [
+                    { "organismScientific": "Staticobium limonii", "selected": true },
+                    {
+                      "organismNL": "Erwtenbladluis",
+                      "organismScientific": "Acyrthosiphon pisum",
+                      "eppo": "ACYRON",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Acyrthosiphon scariolae",
+                      "organismScientific": "Acyrthosiphon scariolae",
+                      "eppo": "ACYRSC",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Amphorophora agathonica",
+                      "organismScientific": "Amphorophora agathonica",
+                      "eppo": "AMPHAG",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grote frambozenluis",
+                      "organismScientific": "Amphorophora idaei",
+                      "eppo": "AMPHID",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Amerikaanse rozenluis",
+                      "organismScientific": "Wahlgreniella nervata",
+                      "eppo": "AMPHNE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grote bramenluis",
+                      "organismScientific": "Amphorophora rubi",
+                      "eppo": "AMPHRU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Vouwgalluis",
+                      "organismScientific": "Anuraphis farfarae",
+                      "eppo": "ANURFA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Groene kortstaartluis",
+                      "organismScientific": "Brachycaudus helichrysi",
+                      "eppo": "ANURHE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zwarte kortstaartluis",
+                      "organismScientific": "Brachycaudus persicae",
+                      "eppo": "ANURPN",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kruisbessenluis",
+                      "organismScientific": "Aphis grossulariae",
+                      "eppo": "APHDGR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Aphis citricidus",
+                      "organismScientific": "Aphis citricidus",
+                      "eppo": "APHICI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zwarte wikkeluis",
+                      "organismScientific": "Aphis craccivora",
+                      "eppo": "APHICR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Goudenregenluis",
+                      "organismScientific": "Aphis cytisorum",
+                      "eppo": "APHICY",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bruine kardinaalsmutsluis",
+                      "organismScientific": "Aphis euonymi",
+                      "eppo": "APHIEU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zwarte bonenluis",
+                      "organismScientific": "Aphis fabae",
+                      "eppo": "APHIFA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Wegedoornluis",
+                      "organismScientific": "Aphis frangulae",
+                      "eppo": "APHIFG",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kleine aardbeiluis",
+                      "organismScientific": "Aphis forbesi",
+                      "eppo": "APHIFO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kleine wilgenluis",
+                      "organismScientific": "Aphis farinosa",
+                      "eppo": "APHIFR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Katoenluis",
+                      "organismScientific": "Aphis gossypii",
+                      "eppo": "APHIGO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zwarte klimopluis",
+                      "organismScientific": "Aphis hederae",
+                      "eppo": "APHIHE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Hulstluis",
+                      "organismScientific": "Aphis ilicis",
+                      "eppo": "APHIIC",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kleine frambozenluis",
+                      "organismScientific": "Aphis idaei",
+                      "eppo": "APHIID",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Aphis maidiradicis",
+                      "organismScientific": "Aphis maidiradicis",
+                      "eppo": "APHIMI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kleine bramenluis",
+                      "organismScientific": "Aphis ruborum",
+                      "eppo": "APHIRB",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Vuilboomluis",
+                      "organismScientific": "Aphis nasturtii",
+                      "eppo": "APHINA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zwartbruine irisluis",
+                      "organismScientific": "Aphis newtoni",
+                      "eppo": "APHINW",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Groene appeltakluis",
+                      "organismScientific": "Aphis pomi",
+                      "eppo": "APHIPO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Ridderzuringluis",
+                      "organismScientific": "Aphis rumicis",
+                      "eppo": "APHIRU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Vlierluis",
+                      "organismScientific": "Aphis sambuci",
+                      "eppo": "APHISA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kleine bessenluis",
+                      "organismScientific": "Aphis schneideri",
+                      "eppo": "APHISC",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Aphis spiraecola",
+                      "eppo": "APHISI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zwarte sneeuwballuis",
+                      "organismScientific": "Aphis viburni",
+                      "eppo": "APHIVB",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gevlekte kortstaartluis",
+                      "organismScientific": "Brachycaudus prunicola",
+                      "eppo": "APPEPR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rogers'luis",
+                      "organismScientific": "Acyrthosiphon malvae rogersii",
+                      "eppo": "ACYRMR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Boterbloemluis",
+                      "organismScientific": "Aulacorthum solani",
+                      "eppo": "AULASO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Distelkortstaartluis",
+                      "organismScientific": "Brachycaudus cardui",
+                      "eppo": "BRDSCA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Melige koolluis",
+                      "organismScientific": "Brevicoryne brassicae",
+                      "eppo": "BRVCBR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Groengestreepte takluis",
+                      "organismScientific": "Cinara pectinatae",
+                      "eppo": "BUCHPE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Iep-grasluis",
+                      "organismScientific": "Tetraneura ulmi",
+                      "eppo": "BYRSUL",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zevenbladluis",
+                      "organismScientific": "Cavariella aegopodii",
+                      "eppo": "CAVAAE",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Cavariella capreae",
+                      "eppo": "CAVACA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Groene pastinaakluis",
+                      "organismScientific": "Cavariella pastinacae",
+                      "eppo": "CAVAPA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Groene pastinaakluis",
+                      "organismScientific": "Cavariella theobaldi",
+                      "eppo": "CAVATH",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Witgerande orchideeluis",
+                      "organismScientific": "Cerataphis orchidearum",
+                      "eppo": "CEATOR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gele okkernootbladluis",
+                      "organismScientific": "Chromaphis juglandicola",
+                      "eppo": "CHRAJU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Aardbeiknotshaarluis",
+                      "organismScientific": "Chaetosiphon fragaefolii",
+                      "eppo": "CHTSFR",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Chaetosiphon jacobi",
+                      "eppo": "CHTSJA",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Chaetosiphon tetrarhodum",
+                      "eppo": "CHTSTE",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Chaetosiphon thomasi",
+                      "eppo": "CHTSTH",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Lotluis",
+                      "organismScientific": "Cinara pini",
+                      "eppo": "CINAPI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Dennentakluis soorten",
+                      "organismScientific": "Cinara",
+                      "eppo": "CINASP",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Fijnsparstamluis",
+                      "organismScientific": "Cinara piceae",
+                      "eppo": "CINOPC",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bonte okkernootbladluis",
+                      "organismScientific": "Callaphis juglandis",
+                      "eppo": "CLLAJU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kleine chrysantenluis",
+                      "organismScientific": "Coloradoa rufomaculata",
+                      "eppo": "COLDRU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Groene hazelaarbladluis",
+                      "organismScientific": "Corylobium avellanae",
+                      "eppo": "CRLOAV",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bloedblaarluis",
+                      "organismScientific": "Cryptomyzus ribis",
+                      "eppo": "CRYMRI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Thujatakluis",
+                      "organismScientific": "Cinara cupressi",
+                      "eppo": "CUPRCU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bonte takluis",
+                      "organismScientific": "Cinara juniperi",
+                      "eppo": "CUPRJN",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bruine slaluis",
+                      "organismScientific": "Uroleucon sonchi",
+                      "eppo": "DACTSN",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Lakrode luis",
+                      "organismScientific": "Uroleucon tanaceti",
+                      "eppo": "DACTTN",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Ridderspoorbladluis",
+                      "organismScientific": "Delphiniobium junackianum",
+                      "eppo": "DELPJU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grote esdoornluis",
+                      "organismScientific": "Drepanosiphum platanoidis",
+                      "eppo": "DRESPL",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Fluitekruidluis",
+                      "organismScientific": "Dysaphis anthrisci",
+                      "eppo": "DYSAAN",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Meidoorn-peenluis",
+                      "organismScientific": "Dysaphis crataegi",
+                      "eppo": "DYSACR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bloedvlekkenluis",
+                      "organismScientific": "Dysaphis devecta",
+                      "eppo": "DYSADE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Roze appelluis",
+                      "organismScientific": "Dysaphis plantaginea",
+                      "eppo": "DYSAPL",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Roze perenluis",
+                      "organismScientific": "Dysaphis pyri",
+                      "eppo": "DYSAPY",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grijze bollenluis",
+                      "organismScientific": "Dysaphis tulipae",
+                      "eppo": "DYSATU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gevlekte populierenluis",
+                      "organismScientific": "Chaitophorus leucomelas",
+                      "eppo": "EICHVE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Appelbloedluis",
+                      "organismScientific": "Eriosoma lanigerum",
+                      "eppo": "ERISLA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bonte lindenbladluis",
+                      "organismScientific": "Eucallipterus tiliae",
+                      "eppo": "EUCATI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Berkenbladluis",
+                      "organismScientific": "Euceraphis punctipennis",
+                      "eppo": "EUCEPU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Smalle naaldluis",
+                      "organismScientific": "Eulachnus agilis",
+                      "eppo": "EULAAG",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grijze kamperfoelieluis",
+                      "organismScientific": "Hyadaphis foeniculi",
+                      "eppo": "HYADFO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Melige perzikluis",
+                      "organismScientific": "Hyalopterus amygdali",
+                      "eppo": "HYALAM",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Melige pruimenluis",
+                      "organismScientific": "Hyalopterus pruni",
+                      "eppo": "HYALPR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Groene melkdistelluis",
+                      "organismScientific": "Hyperomyzus lactucae",
+                      "eppo": "HYPELA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zwarte varenluis",
+                      "organismScientific": "Idiopterus nephrelepidis",
+                      "eppo": "IDIPNE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rhododendronluis",
+                      "organismScientific": "Illinoia lambersi",
+                      "eppo": "ILLNLA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Eikenkankerluis",
+                      "organismScientific": "Lachnus iliciphilus",
+                      "eppo": "LACNIL",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Groene sparrenluis",
+                      "organismScientific": "Elatobium abietium",
+                      "eppo": "LIOAAB",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Loodkleurige bladluis",
+                      "organismScientific": "Lipaphis erysimi",
+                      "eppo": "LIPAER",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Roos-akeleiluis",
+                      "organismScientific": "Longicaudus trirhodus",
+                      "eppo": "LONDTR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bronzen chrysantenluis",
+                      "organismScientific": "Macrosiphoniella sanborni",
+                      "eppo": "MACRCH",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Boerenwormkruidluis",
+                      "organismScientific": "Macrosiphoniella tanacetaria",
+                      "eppo": "MACRTA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Drievlekluis",
+                      "organismScientific": "Macrosiphoniella subterranea",
+                      "eppo": "MACRTR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grote lupineluis",
+                      "organismScientific": "Macrosiphum albifrons",
+                      "eppo": "MACSAL",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grote graanluis",
+                      "organismScientific": "Sitobion avenae",
+                      "eppo": "MACSAV",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Aardappeltopluis",
+                      "organismScientific": "Macrosiphum euphorbiae",
+                      "eppo": "MACSEU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Braam-grasluis",
+                      "organismScientific": "Sitobion fragariae",
+                      "eppo": "MACSFR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Macrosiphum hellebori",
+                      "organismScientific": "Macrosiphum hellebori",
+                      "eppo": "MACSHE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gewone rozenluis",
+                      "organismScientific": "Macrosiphum rosae",
+                      "eppo": "MACSRO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rozenwortelluis",
+                      "organismScientific": "Maculolachnus submacula",
+                      "eppo": "MACUSU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Azalealuis",
+                      "organismScientific": "Illinoia azaleae",
+                      "eppo": "MASOAZ",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grote wikkeluis",
+                      "organismScientific": "Megoura viciae",
+                      "eppo": "MEGHVI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Roos-grasluis",
+                      "organismScientific": "Metopolophium dirhodum",
+                      "eppo": "METODR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Raaigrasluis",
+                      "organismScientific": "Metopolophium festucae",
+                      "eppo": "METOFE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gele rozenluis",
+                      "organismScientific": "Rhodobium porosum",
+                      "eppo": "METOPO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Penseelluis",
+                      "organismScientific": "Mindarus abietinus",
+                      "eppo": "MINDAB",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Eikenstamluis",
+                      "organismScientific": "Moritziella corticalis",
+                      "eppo": "MORZCO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gele hazelaarbladluis",
+                      "organismScientific": "Myzocallis coryli",
+                      "eppo": "MYZCCO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Hennepnetelluis",
+                      "organismScientific": "Cryptomyzus galeopsidis",
+                      "eppo": "MYZLGA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Sjalottenluis",
+                      "organismScientific": "Myzus ascalonicus",
+                      "eppo": "MYZUAS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zwarte kersenluis",
+                      "organismScientific": "Myzus cerasi",
+                      "eppo": "MYZUCE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Gevlekte bladluis",
+                      "organismScientific": "Aulacorthum circumflexum",
+                      "eppo": "MYZUCI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bruine violenluis",
+                      "organismScientific": "Myzus certus",
+                      "eppo": "MYZUCR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rode luis",
+                      "organismScientific": "Myzus nicotianae",
+                      "eppo": "MYZUNI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Groene perzikluis",
+                      "organismScientific": "Myzus persicae",
+                      "eppo": "MYZUPE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Myzus ornatus",
+                      "organismScientific": "Myzus ornatus",
+                      "eppo": "MYZUPO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Sigarettengalluis",
+                      "organismScientific": "Myzus varians",
+                      "eppo": "MYZUVA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Groene slaluis",
+                      "organismScientific": "Nasonovia ribisnigri",
+                      "eppo": "NASORN",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Klaverbloemluis",
+                      "organismScientific": "Nearctaphis bakeri",
+                      "eppo": "NEARBA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Sneeuwbal-zeggeluis",
+                      "organismScientific": "Ceruraphis eriophori",
+                      "eppo": "NEOCER",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zwartgroene violenluis",
+                      "organismScientific": "Aphis violae",
+                      "eppo": "NEOTVI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kruizemuntluis",
+                      "organismScientific": "Ovatus crataegarius",
+                      "eppo": "OVATCR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Wolfspootluis",
+                      "organismScientific": "Ovatus insitus",
+                      "eppo": "OVATIS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Wollige slawortelluis",
+                      "organismScientific": "Pemphigus bursarius",
+                      "eppo": "PEMPBU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Wollige peenluis",
+                      "organismScientific": "Pemphigus phenax",
+                      "eppo": "PEMPDA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Wollige karwijluis",
+                      "organismScientific": "Pemphigus passeki",
+                      "eppo": "PEMPPS",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Spiraalgalluis",
+                      "organismScientific": "Pemphigus spyrothecae",
+                      "eppo": "PEMPSI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Japanse esdoornluis",
+                      "organismScientific": "Periphyllus californiensis",
+                      "eppo": "PERPCA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Harige esdoornluis soorten",
+                      "organismScientific": "Periphyllus",
+                      "eppo": "PERPSP",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Schimmelluis",
+                      "organismScientific": "Phloeomyzus passerinii",
+                      "eppo": "PHLOPA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Hopluis",
+                      "organismScientific": "Phorodon humuli",
+                      "eppo": "PHODHU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Beukenbladluis",
+                      "organismScientific": "Phyllaphis fagi",
+                      "eppo": "PHYAFA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zwarte perenluis",
+                      "organismScientific": "Melanaphis pyraria",
+                      "eppo": "PIRAST",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grijze wilgentakluis",
+                      "organismScientific": "Plocamaphis amerinae",
+                      "eppo": "PLOAAM",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Essensparrenluis",
+                      "organismScientific": "Prociphilus fraxini",
+                      "eppo": "PROCFA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Neotrama",
+                      "organismScientific": "Neotrama caudata",
+                      "eppo": "PRORCA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Waterwilgbladluis",
+                      "organismScientific": "Chaitophorus capreae",
+                      "eppo": "PSEMSA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grote wilgentakluis",
+                      "organismScientific": "Pterocomma pilosum",
+                      "eppo": "PTEOPI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Populierentakluis",
+                      "organismScientific": "Pterocomma populeum",
+                      "eppo": "PTEOPO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bonte wilgentakluis",
+                      "organismScientific": "Pterocomma salicis",
+                      "eppo": "PTEOSA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rietgrasluis",
+                      "organismScientific": "Rhopalomyzus lonicerae",
+                      "eppo": "RHOMLO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Appel-grasluis",
+                      "organismScientific": "Rhopalosiphum insertum",
+                      "eppo": "RHOPIN",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Maisluis",
+                      "organismScientific": "Rhopalosiphum maidis",
+                      "eppo": "RHOPMA",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Rhopalosiphum melliferum",
+                      "eppo": "RHOPME",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Waterlelieluis",
+                      "organismScientific": "Rhopalosiphum nymphaeae",
+                      "eppo": "RHOPNY",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Vogelkersluis",
+                      "organismScientific": "Rhopalosiphum padi",
+                      "eppo": "RHOPPA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Rijstwortelluis",
+                      "organismScientific": "Rhopalosiphum rufiabdominale",
+                      "eppo": "RHOPRU",
+                      "selected": true
+                    },
+                    { "organismScientific": "Rhopalosiphum", "eppo": "RHOPSP", "selected": true },
+                    {
+                      "organismNL": "Aardappelkelderluis",
+                      "organismScientific": "Rhopalosiphoninus latisiphon",
+                      "eppo": "RHOSLA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bessentakluis",
+                      "organismScientific": "Rhopalosiphoninus ribesinus",
+                      "eppo": "RHOSRI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Roze elsbesluis",
+                      "organismScientific": "Dysaphis aucupariae",
+                      "eppo": "SAPPAU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Roze lijsterbesluis",
+                      "organismScientific": "Dysaphis sorbi",
+                      "eppo": "SAPPSO",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Beukenkankerluis",
+                      "organismScientific": "Lachnus pallipes",
+                      "eppo": "SCHDPA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Grijze naaldluis",
+                      "organismScientific": "Schizolachnus pineti",
+                      "eppo": "SCHLPI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Perenbloedluis",
+                      "organismScientific": "Eriosoma lanuginosum",
+                      "eppo": "SCHZLA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Iepenbloedluis",
+                      "organismScientific": "Eriosoma patchae",
+                      "eppo": "SCHZPA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bessenwortelluis",
+                      "organismScientific": "Eriosoma ulmi",
+                      "eppo": "SCHZUL",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kleine peenluis",
+                      "organismScientific": "Semiaphis dauci",
+                      "eppo": "SEMIDA",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Semiaphis heraclei",
+                      "eppo": "SEMIHE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Bonenwortelluis",
+                      "organismScientific": "Smynthurodes betae",
+                      "eppo": "SMYNBE",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Dennenwortelluis",
+                      "organismScientific": "Prociphilus pini",
+                      "eppo": "PROCPI",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Kamperfoeliebloedluis",
+                      "organismScientific": "Prociphilus xylostei",
+                      "eppo": "PROCXY",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Vouwbeursluis",
+                      "organismScientific": "Thecabius affinis",
+                      "eppo": "THEAAF",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Zilverspartakluis",
+                      "organismScientific": "Cinara confinis",
+                      "eppo": "TODOCO",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Toxoptera aurantii",
+                      "eppo": "TOXOAU",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Schizaphis graminum",
+                      "eppo": "TOXOGR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Trama",
+                      "organismScientific": "Trama troglodytes",
+                      "eppo": "TRAMTR",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Dromedarisluis",
+                      "organismScientific": "Tuberolachnus salignus",
+                      "eppo": "TUBRSA",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "30", "to": "85" },
+      "applicationTiming": { "fromMonth": 5, "toMonth": 7 },
+      "amountOfApplications": { "perUse": 2 },
+      "maximumProductDose": { "ratio": 0.25, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 0.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 14,
+      "watervolumeScale": { "min": 1500, "max": 400 },
+      "restrictions": []
+    }
+  ]
+}

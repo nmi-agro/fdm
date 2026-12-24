@@ -1,0 +1,162 @@
+{
+  "id": "12196",
+  "name": "Regulex 10SG",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Groeiregulator" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "14817", "authorisationStartDate": "2015-06-04T22:00:00Z" },
+    "expirationDate": "2027-10-30T22:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2022-07-21T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/9c0e0c0154083bd79f095b660cb7583b_20191754_14817+PW2+WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2018-01-01T06:00:52Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/96e8772538bba18e98c17994fed94282_20171962_14817+W.1+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2015-06-04T22:00:00Z",
+            "graceUsageDate": "2019-06-30T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/efa982df9f4edcc7b0f757d487cdb45d_20100815_14817_P.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": {
+          "id": 1937,
+          "nameNL": "gibberellinen",
+          "casNumber": "8030-53-3 (GA4: 468-44-0, GA7: 510-75-8)"
+        },
+        "function": { "isActiveSubstance": true },
+        "concentration": "100",
+        "concentrationUnit": { "unitNL": "G/KG" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "# WG 01", "usesSummaryNL": "Appel" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Appel", "eppo": ["MABSD"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupScientific": "Groeiregulatoren",
+          "selected": false,
+          "items": [
+            { "organismScientific": "Voorkomen van vruchtschilverruwing", "selected": true }
+          ]
+        }
+      ],
+      "growthStage": { "from": "65", "to": "73" },
+      "applicationTiming": { "fromMonth": 4, "toMonth": 5 },
+      "amountOfApplications": { "perCropSeason": 4 },
+      "maximumProductDose": { "ratio": 0.15, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 500, "max": 1500 },
+      "remarks": "Dosering middel per toepassing: 0,005-0,01% (5-10 gram per 100 liter water)\n\nVerlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "# WG 02", "usesSummaryNL": "Peer" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    {
+                      "groupNL": "Peer",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
+                        { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupScientific": "Groeiregulatoren",
+          "selected": false,
+          "items": [{ "organismScientific": "Bevordering van de vruchtzetting", "selected": true }]
+        }
+      ],
+      "growthStage": { "from": "57", "to": "67" },
+      "applicationTiming": { "fromMonth": 4, "toMonth": 5 },
+      "amountOfApplications": { "perCropSeason": 3 },
+      "maximumProductDose": { "ratio": 0.18, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 2,
+      "watervolumeScale": { "min": 500, "max": 1200 },
+      "remarks": "Dosering middel per toepassing: 0,015% (15 gram per 100 liter water)\n\nVerlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    }
+  ]
+}

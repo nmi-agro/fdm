@@ -1,0 +1,145 @@
+{
+  "id": "26145",
+  "name": "Homerun",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Schimmelbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "16413", "authorisationStartDate": "2022-06-23T22:00:00Z" },
+    "expirationDate": "2026-10-27T23:00:00Z",
+    "actual": [],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2022-06-23T22:00:00Z",
+            "graceUsageDate": "2027-04-30T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/4c7d3927700bc30a7e25c6cc59625d04_20220909_16143+WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 9229, "nameNL": "fludioxonil", "casNumber": "131341-86-1" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "60",
+        "concentrationUnit": { "unitNL": "G/L" }
+      },
+      {
+        "substance": { "id": 1791, "nameNL": "folpet", "casNumber": "133-07-3" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "450",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG 02", "usesSummaryNL": "" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Hyphomycetes",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Hyphomycetales",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Fusarium oxysporum",
+                      "eppo": "FUSAOX",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "00", "to": "00" },
+      "applicationTiming": { "fromMonth": 9, "toMonth": 11 },
+      "amountOfApplications": { "perUse": 1 },
+      "maximumProductDose": { "ratio": 1, "measure": { "unitNL": "%" } },
+      "watervolumeScale": { "min": 715, "max": 715 },
+      "remarks": "Dosering middel per toepassing: 1% (1L/100L water)\nVerlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 12", "usesSummaryNL": "Gladiool" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Sierteeltgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Bloembol- en bloemknolgewassen",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Bolbloemen en knolbloemen (bloementeelt / potplantenteelt)",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Gladiool", "eppo": ["GLASS"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Hyphomycetes",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Hyphomycetales",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Fusarium oxysporum",
+                      "eppo": "FUSAOX",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "00", "to": "00" },
+      "applicationTiming": { "fromMonth": 9, "toMonth": 5 },
+      "amountOfApplications": { "perCropSeason": 1 },
+      "maximumProductDose": { "ratio": 1, "measure": { "unitNL": "%" } },
+      "watervolumeScale": { "min": 360, "max": 360 },
+      "remarks": "Dosering middel per toepassing: 1% (1L/100L water)\nVerlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken.",
+      "restrictions": []
+    }
+  ]
+}

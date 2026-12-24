@@ -1,0 +1,106 @@
+{
+  "id": "14972",
+  "name": "DutchTrig",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Schimmelbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "14952", "authorisationStartDate": "2015-11-05T23:00:00Z" },
+    "expirationDate": "2035-10-30T23:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2021-07-22T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/b3848b760be84dcd9770fccdb3a27f06_20190287_14952+PW1+WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2015-11-05T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/dce82f49d92ddc37dabb692674280d79_20145691_14952_P.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 7897, "nameNL": "Verticillium albo-atrum stam WCS850" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "1x10^7",
+        "concentrationUnit": { "unitNL": "CFU/ML" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "# WG 01", "usesSummaryNL": "Overige houtige beplantingen" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Openbaar groen en particuliere tuinen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Houtige beplanting",
+              "eppo": [],
+              "complete": false,
+              "items": [{ "cropNL": "Overige houtige beplantingen", "eppo": [], "selected": true }]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Microascales",
+                  "eppo": "1MICRO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Iepziekte",
+                      "organismScientific": "Ophiostoma ulmi",
+                      "eppo": "CERAUL",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "applicationTiming": { "fromMonth": 5, "toMonth": 5 },
+      "amountOfApplications": { "perCropSeason": 1 },
+      "remarks": "Toepassingsgebied: Iep\nDosering (middel) per toepassing: 1 injectie (0,1 ml) per 10 cm stamomtrek.\n\nVerlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    }
+  ]
+}

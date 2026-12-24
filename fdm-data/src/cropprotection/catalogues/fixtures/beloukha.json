@@ -1,0 +1,170 @@
+{
+  "id": "15546",
+  "name": "BELOUKHA",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Onkruidbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "15316", "authorisationStartDate": "2017-03-02T23:00:00Z" },
+    "expirationDate": "2027-09-29T22:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2026-09-08T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/11_01APGV7BYFPFRXMEY64ZBLW7VJHXPJNFMO_15316+WG+W.2+P+BELOUKHA+25000736+26-08-26.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2021-07-01T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/917df4987fcc0801b5f46884bc483388_20191550_15316+P+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2017-03-02T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/34faba05cd867b3ce093321748e6790c_20151241_15316_P.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 9898, "nameNL": "Nonaanzuur, Pelargonzuur", "casNumber": "112-05-0" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "680",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG 01a", "usesSummaryNL": "Aardappelen" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Aardappelen",
+              "eppo": [],
+              "complete": true,
+              "items": [
+                { "cropNL": "Pootaardappel", "eppo": ["SOLTU"], "selected": true },
+                { "cropNL": "Consumptieaardappel", "eppo": ["SOLTU"], "selected": true },
+                { "cropNL": "Zetmeelaardappel", "eppo": ["SOLTU"], "selected": true }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Onkruiden",
+          "groupScientific": "Plantae",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Overige gewassen",
+              "groupScientific": "Incertae sedis",
+              "selected": false,
+              "items": [
+                {
+                  "organismNL": "Doodspuiten",
+                  "organismScientific": "Incertae sedis doodspuiten",
+                  "selected": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "93", "to": "99" },
+      "applicationTiming": { "fromMonth": 6, "toMonth": 2 },
+      "amountOfApplications": { "perUse": 2 },
+      "maximumProductDose": { "ratio": 16, "measure": { "unitNL": "L/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 32, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 5,
+      "watervolumeScale": { "min": 200, "max": 250 },
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 01b", "usesSummaryNL": "Aardappelen" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Aardappelen",
+              "eppo": [],
+              "complete": true,
+              "items": [
+                { "cropNL": "Pootaardappel", "eppo": ["SOLTU"], "selected": true },
+                { "cropNL": "Consumptieaardappel", "eppo": ["SOLTU"], "selected": true },
+                { "cropNL": "Zetmeelaardappel", "eppo": ["SOLTU"], "selected": true }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Onkruiden",
+          "groupScientific": "Plantae",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Eenjarige breedbladige onkruiden",
+              "groupScientific": "Dicotyledonae (1 year)",
+              "selected": false,
+              "items": [
+                {
+                  "organismNL": "Melganzenvoet",
+                  "organismScientific": "Chenopodium album",
+                  "eppo": "CHEAL",
+                  "selected": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "00", "to": "08" },
+      "applicationTiming": { "fromMonth": 1, "toMonth": 12 },
+      "amountOfApplications": { "perUse": 2 },
+      "maximumProductDose": { "ratio": 16, "measure": { "unitNL": "L/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 32, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 200, "max": 400 },
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    }
+  ]
+}

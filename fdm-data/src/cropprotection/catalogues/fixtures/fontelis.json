@@ -1,0 +1,352 @@
+{
+  "id": "14078",
+  "name": "FONTELIS",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Schimmelbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "14933", "authorisationStartDate": "2015-11-05T23:00:00Z" },
+    "expirationDate": "2025-10-30T23:00:00Z",
+    "actual": [],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2023-11-28T23:00:00Z",
+            "graceUsageDate": "2026-05-30T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/0f48e97fdd52ec11c88b45aab6b5b5d4_14933+d.d.22nov2023+w.2+p+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2019-05-16T22:00:00Z",
+            "graceUsageDate": "2024-10-28T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/c59398ad485c1312cfd506855df8230f_20190710_14933+WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 10751, "nameNL": "penthiopyrad", "casNumber": "183675-82-3" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "200",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "# WG 01", "usesSummaryNL": "Appel" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Appel", "eppo": ["MABSD"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Venturia inaequalis",
+                      "eppo": "VENTIN",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Erysiphales",
+                  "eppo": "1ERYSO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Podosphaera leucotricha",
+                      "eppo": "PODOLE",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "11", "to": "87" },
+      "applicationTiming": { "fromMonth": 4, "toMonth": 9 },
+      "amountOfApplications": { "perCropSeason": 2 },
+      "maximumProductDose": { "ratio": 1.13, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 200, "max": 1500 },
+      "phiDays": 21,
+      "remarks": "Dosering middel per toepassing: Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "# WG 02", "usesSummaryNL": "Peer" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    {
+                      "groupNL": "Peer",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
+                        { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Venturia pyrina",
+                      "organismScientific": "Venturia pirina",
+                      "eppo": "VENTPI",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Erysiphales",
+                  "eppo": "1ERYSO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Podosphaera leucotricha",
+                      "eppo": "PODOLE",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "11", "to": "87" },
+      "applicationTiming": { "fromMonth": 4, "toMonth": 9 },
+      "amountOfApplications": { "perCropSeason": 2 },
+      "maximumProductDose": { "ratio": 1.13, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 200, "max": 1500 },
+      "phiDays": 21,
+      "remarks": "Dosering middel per toepassing: Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "# WG 03", "usesSummaryNL": "Vruchtbomen en -struiken" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Sierteeltgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Boomkwekerijgewassen",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Vruchtbomen en -struiken",
+                  "eppo": [],
+                  "complete": true,
+                  "items": [
+                    { "cropNL": "Corylus avellana", "eppo": ["CYLAV"], "selected": true },
+                    {
+                      "cropNL": "Overige vruchtbomen en -struiken",
+                      "eppo": [
+                        "VACVI",
+                        "ATIAR",
+                        "PRNDU",
+                        "RUBPF",
+                        "HIORH",
+                        "VACCO",
+                        "PYUPY",
+                        "SAMSS",
+                        "VACMA",
+                        "ABOSS",
+                        "VACMY"
+                      ],
+                      "selected": true
+                    },
+                    { "cropNL": "Aalbes", "eppo": ["RIBRU"], "selected": true },
+                    { "cropNL": "Bosbes", "eppo": ["VACAN"], "selected": true },
+                    { "cropNL": "Mispel", "eppo": ["MSPSS"], "selected": true },
+                    { "cropNL": "Kiwi/Chinese kruisbes", "eppo": ["ATICH"], "selected": true },
+                    { "cropNL": "Abrikoos", "eppo": ["PRNAR"], "selected": true },
+                    { "cropNL": "Kweepeer/kweeappel", "eppo": ["CYDSS"], "selected": true },
+                    { "cropNL": "Druif", "eppo": ["VITSS"], "selected": true },
+                    { "cropNL": "Pruim", "eppo": ["PRNDO"], "selected": true },
+                    { "cropNL": "Wilde appel", "eppo": ["MABSY"], "selected": true },
+                    { "cropNL": "Framboos", "eppo": ["RUBID"], "selected": true },
+                    { "cropNL": "Braam", "eppo": ["RUBFR"], "selected": true },
+                    { "cropNL": "Zwarte bes", "eppo": ["RIBNI"], "selected": true },
+                    { "cropNL": "Perzik", "eppo": ["PRNPS"], "selected": true },
+                    { "cropNL": "Walnoot", "eppo": ["IUGRE"], "selected": true },
+                    { "cropNL": "Zoete kers", "eppo": ["PRNAV"], "selected": true },
+                    { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true },
+                    { "cropNL": "Zure kers", "eppo": ["PRNCE"], "selected": true },
+                    { "cropNL": "Kruisbes", "eppo": ["RIBUC"], "selected": true },
+                    { "cropNL": "Appel", "eppo": [], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Venturia inaequalis",
+                      "eppo": "VENTIN",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Venturia pyrina",
+                      "organismScientific": "Venturia pirina",
+                      "eppo": "VENTPI",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Erysiphales",
+                  "eppo": "1ERYSO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Podosphaera leucotricha",
+                      "eppo": "PODOLE",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "11", "to": "87" },
+      "applicationTiming": { "fromMonth": 4, "toMonth": 9 },
+      "amountOfApplications": { "perCropSeason": 2 },
+      "maximumProductDose": { "ratio": 0.75, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 200, "max": 1000 },
+      "remarks": "Dosering middel per toepassing: Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken.",
+      "restrictions": []
+    }
+  ]
+}

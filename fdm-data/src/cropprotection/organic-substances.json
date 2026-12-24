@@ -1,0 +1,393 @@
+{
+  "source": "Regulation (EU) 2021/1165, Annex I",
+  "version": "2026-01-01",
+  "url": "https://eur-lex.europa.eu/eli/reg_impl/2021/1165/2026-01-01",
+  "substances": [
+    {
+      "entry": "1C",
+      "name": "Equisetum arvense L.",
+      "g_id_substance": ["11767"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "2C",
+      "name": "chitosan hydrochloride",
+      "g_id_substance": ["9874"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "from Aspergillus, organic aquaculture or sustainable fisheries; not as a herbicide"
+    },
+    {
+      "entry": "3C",
+      "name": "sucrose",
+      "g_id_substance": ["10189"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "4C",
+      "name": "calcium hydroxide",
+      "g_id_substance": ["9972"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "5C",
+      "name": "vinegar",
+      "g_id_substance": ["11761"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "6C",
+      "name": "lecithins",
+      "g_id_substance": ["10081"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "7C",
+      "name": "Salix spp. cortex",
+      "g_id_substance": ["11763"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "8C",
+      "name": "fructose",
+      "g_id_substance": ["11753"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "9C, 24D",
+      "name": "sodium hydrogen carbonate",
+      "g_id_substance": ["10145"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "11C",
+      "name": "diammonium phosphate",
+      "g_id_substance": ["9991"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "only in traps; not as a herbicide"
+    },
+    {
+      "entry": "12C",
+      "name": "sunflower oil",
+      "g_id_substance": ["10309"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "14C",
+      "name": "Urtica spp.",
+      "g_id_substance": ["11762"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "16C",
+      "name": "sodium chloride",
+      "g_id_substance": ["10363"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "17C",
+      "name": "beer",
+      "g_id_substance": ["11769"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "18C",
+      "name": "mustard seeds powder",
+      "g_id_substance": ["11765"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "19C",
+      "name": "talc",
+      "g_id_substance": ["10200"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "20C",
+      "name": "onion oil",
+      "g_id_substance": ["11764"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "22C",
+      "name": "cow milk",
+      "g_id_substance": ["11841"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "23C",
+      "name": "Allium cepa L. bulb extract",
+      "g_id_substance": ["11948"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not as a herbicide"
+    },
+    {
+      "entry": "24C",
+      "name": "chitosan",
+      "g_id_substance": ["1005577"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "from Aspergillus, organic aquaculture or sustainable fisheries; not as a herbicide"
+    },
+    {
+      "entry": "2D",
+      "name": "COS-OGA",
+      "g_id_substance": ["11288"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "3D",
+      "name": "cerevisane",
+      "g_id_substance": ["11543"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not from GMO origin"
+    },
+    {
+      "entry": "5D",
+      "name": "ferric phosphate",
+      "g_id_substance": ["9768"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "12D",
+      "name": "laminarin",
+      "g_id_substance": ["10633"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "kelp from organic aquaculture or collected in a sustainable way"
+    },
+    {
+      "entry": "20D",
+      "name": "ferric pyrophosphate",
+      "g_id_substance": ["1005294"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "28D",
+      "name": "aqueous extract from the germinated seeds of sweet Lupinus albus",
+      "g_id_substance": ["11955"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "32D",
+      "name": "potassium hydrogen carbonate",
+      "g_id_substance": ["9876"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "38D, 153B",
+      "name": "pheromones and other semiochemicals",
+      "g_id_substance": [
+        "8923",
+        "9885",
+        "10521",
+        "10682",
+        "10687",
+        "11330",
+        "11331",
+        "11332",
+        "1029097"
+      ],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "44D",
+      "name": "quartz sand",
+      "g_id_substance": ["10076"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "point 3",
+      "name": "micro-organisms with a content in weight",
+      "g_id_substance": ["10888", "10588", "9837"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "not from GMO origin"
+    },
+    {
+      "entry": "139A",
+      "name": "spinosad",
+      "g_id_substance": ["9598"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "220A",
+      "name": "aluminium silicate (kaolin)",
+      "g_id_substance": ["10963"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "230A",
+      "name": "fatty acids, potassium salts",
+      "g_id_substance": ["11585"],
+      "status": "allowed",
+      "except_herbicide": true,
+      "condition": null
+    },
+    {
+      "entry": "231A",
+      "name": "garlic extract",
+      "g_id_substance": ["11383"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "242A",
+      "name": "rape seed oil",
+      "g_id_substance": ["8362"],
+      "status": "allowed",
+      "except_herbicide": true,
+      "condition": null
+    },
+    {
+      "entry": "246A",
+      "name": "pyrethrins",
+      "g_id_substance": ["3158"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "extracted from plants"
+    },
+    {
+      "entry": "292A",
+      "name": "sulphur",
+      "g_id_substance": ["3743"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "294A, 295A",
+      "name": "paraffin oils",
+      "g_id_substance": ["2526", "10711"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "343A",
+      "name": "azadirachtin",
+      "g_id_substance": ["9733"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": "extracted from neem tree seeds"
+    },
+    {
+      "entry": "345A",
+      "name": "lime sulphur",
+      "g_id_substance": ["9881"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "44B",
+      "name": "maltodextrin",
+      "g_id_substance": ["9864"],
+      "status": "allowed",
+      "except_herbicide": false,
+      "condition": null
+    },
+    {
+      "entry": "230A",
+      "name": "pelargonic acid",
+      "g_id_substance": ["9898", "11006"],
+      "status": "allowed",
+      "except_herbicide": true,
+      "condition": null
+    },
+    {
+      "entry": null,
+      "name": "gibberellins",
+      "g_id_substance": ["1929", "1937"],
+      "status": "not_clear",
+      "except_herbicide": true,
+      "condition": "not named; low-risk substance, but the origin from a plant or animal is not clear"
+    },
+    {
+      "entry": null,
+      "name": "charcoal with clay",
+      "g_id_substance": ["9961", "11455", "11768"],
+      "status": "not_clear",
+      "except_herbicide": false,
+      "condition": "basic substance that is not named; only allowed when of plant or animal origin and based on food"
+    },
+    {
+      "entry": null,
+      "name": "magnesium hydroxide",
+      "g_id_substance": ["1029154"],
+      "status": "not_clear",
+      "except_herbicide": false,
+      "condition": "basic substance that is not named; only allowed when of plant or animal origin and based on food"
+    },
+    {
+      "entry": null,
+      "name": "Onobrychis viciifolia",
+      "g_id_substance": ["1029886"],
+      "status": "not_clear",
+      "except_herbicide": false,
+      "condition": "basic substance that is not named; only allowed when of plant or animal origin and based on food"
+    },
+    {
+      "entry": null,
+      "name": "grape seed extract",
+      "g_id_substance": ["1040983"],
+      "status": "not_clear",
+      "except_herbicide": false,
+      "condition": "basic substance that is not named; only allowed when of plant or animal origin and based on food"
+    }
+  ]
+}

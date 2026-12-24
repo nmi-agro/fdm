@@ -1,0 +1,67 @@
+{
+  "source": "Directive 2008/105/EC, Annex I, Part A",
+  "version": "2026-05-10",
+  "url": "https://eur-lex.europa.eu/eli/dir/2008/105/2026-05-10",
+  "substances": [
+    {
+      "entry": "9",
+      "name": "chlorpyrifos",
+      "cas": ["2921-88-2"]
+    },
+    {
+      "entry": "9a",
+      "name": "cyclodiene pesticides: aldrin, dieldrin, endrin, isodrin",
+      "cas": ["309-00-2", "60-57-1", "72-20-8", "465-73-6"]
+    },
+    {
+      "entry": "9b",
+      "name": "DDT total",
+      "cas": ["50-29-3", "789-02-6", "72-55-9", "72-54-8"]
+    },
+    {
+      "entry": "14",
+      "name": "endosulfan",
+      "cas": ["115-29-7"]
+    },
+    {
+      "entry": "16",
+      "name": "hexachlorobenzene",
+      "cas": ["118-74-1"]
+    },
+    {
+      "entry": "18",
+      "name": "hexachlorocyclohexane",
+      "cas": ["608-73-1"]
+    },
+    {
+      "entry": "27",
+      "name": "pentachlorophenol",
+      "cas": ["87-86-5"]
+    },
+    {
+      "entry": "30",
+      "name": "tributyltin compounds",
+      "cas": ["36643-28-4"]
+    },
+    {
+      "entry": "33",
+      "name": "trifluralin",
+      "cas": ["1582-09-8"]
+    },
+    {
+      "entry": "34",
+      "name": "dicofol",
+      "cas": ["115-32-2"]
+    },
+    {
+      "entry": "36",
+      "name": "quinoxyfen",
+      "cas": ["124495-18-7"]
+    },
+    {
+      "entry": "44",
+      "name": "heptachlor and heptachlor epoxide",
+      "cas": ["76-44-8", "1024-57-3"]
+    }
+  ]
+}

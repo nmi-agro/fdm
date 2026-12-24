@@ -1,0 +1,874 @@
+{
+  "id": "25105",
+  "name": "Thiovit Jet",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Vrijstelling" },
+  "outcomeTypes": [{ "descriptionNL": "Schimmelbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "authorisationStartDate": "2020-04-30T22:00:00Z" },
+    "expirationDate": "2020-07-30T22:00:00Z",
+    "actual": [],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [{ "authorisationStartDate": "2020-03-31T22:00:00Z" }]
+      },
+      {
+        "userType": { "type": "NonProfessional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2020-03-31T22:00:00Z",
+            "graceUsageDate": "2020-04-30T22:00:00Z"
+          }
+        ]
+      },
+      {
+        "userType": { "type": "Both" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2020-04-30T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/a1b06a434421501f224dd08176bd4c67_20200030_Thiovit+Jet+WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 3743, "nameNL": "zwavel", "casNumber": "7704-34-9" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "80",
+        "concentrationUnit": { "unitNL": "%w/w" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG 01a", "usesSummaryNL": "Appel" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Appel", "eppo": ["MABSD"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Venturia inaequalis",
+                      "eppo": "VENTIN",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "60", "to": "99" },
+      "amountOfApplications": { "perCropSeason": 6 },
+      "maximumProductDose": { "ratio": 4, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 37.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 10,
+      "phiDays": 7,
+      "remarks": "Gewasbehandeling tijdens en na de bloei\nDosering: 0,4% (400 g/100L water)\nDRT90 + 450 cm teeltvrij",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 01b", "usesSummaryNL": "Appel" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Appel", "eppo": ["MABSD"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Venturia inaequalis",
+                      "eppo": "VENTIN",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "60", "to": "99" },
+      "amountOfApplications": { "perCropSeason": 6 },
+      "maximumProductDose": { "ratio": 2.5, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 37.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 10,
+      "phiDays": 7,
+      "remarks": "Gewasbehandeling tijdens en na de bloei\nDosering: 0,4% (400 g/100L water)\nDRT95",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 01c", "usesSummaryNL": "Appel" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Appel", "eppo": ["MABSD"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Venturia inaequalis",
+                      "eppo": "VENTIN",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "60", "to": "99" },
+      "amountOfApplications": { "perCropSeason": 6 },
+      "maximumProductDose": { "ratio": 4, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 37.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 10,
+      "phiDays": 7,
+      "remarks": "Gewasbehandeling tijdens en na de bloei\nDosering: 0,4% (400 g/100L water)\nDRT99",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 02a", "usesSummaryNL": "Appel" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Appel", "eppo": ["MABSD"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Venturia inaequalis",
+                      "eppo": "VENTIN",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "60", "to": "99" },
+      "amountOfApplications": { "perCropSeason": 10 },
+      "maximumProductDose": { "ratio": 3.5, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 37.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "phiDays": 7,
+      "remarks": "Gewasbehandeling tijdens en na de bloei\nDosering: 0,25% (250 g/100L water)\nDRT90 + 450 cm teeltvrij",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 02b", "usesSummaryNL": "Appel" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Appel", "eppo": ["MABSD"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Venturia inaequalis",
+                      "eppo": "VENTIN",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "60", "to": "99" },
+      "amountOfApplications": { "perCropSeason": 10 },
+      "maximumProductDose": { "ratio": 2.5, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 37.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "phiDays": 7,
+      "remarks": "Gewasbehandeling tijdens en na de bloei\nDosering: 0,25% (250 g/100L water)\nDRT95",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 02c", "usesSummaryNL": "Appel" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Appel", "eppo": ["MABSD"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Venturia inaequalis",
+                      "eppo": "VENTIN",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "60", "to": "99" },
+      "amountOfApplications": { "perCropSeason": 10 },
+      "maximumProductDose": { "ratio": 3.75, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 37.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "phiDays": 7,
+      "remarks": "Gewasbehandeling tijdens en na de bloei\nDosering: 0,25% (250 g/100L water)\nDRT99",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 03a", "usesSummaryNL": "Peer" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    {
+                      "groupNL": "Peer",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
+                        { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Venturia pyrina",
+                      "organismScientific": "Venturia pirina",
+                      "eppo": "VENTPI",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "60", "to": "99" },
+      "amountOfApplications": { "perCropSeason": 6 },
+      "maximumProductDose": { "ratio": 4, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 37.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 10,
+      "phiDays": 7,
+      "remarks": "Gewasbehandeling tijdens en na de bloei\nDosering: 0,4% (400 g/100L water)\nDRT90 + 450 cm teeltvrij",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 03b", "usesSummaryNL": "Peer" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    {
+                      "groupNL": "Peer",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
+                        { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Venturia pyrina",
+                      "organismScientific": "Venturia pirina",
+                      "eppo": "VENTPI",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "60", "to": "99" },
+      "amountOfApplications": { "perCropSeason": 6 },
+      "maximumProductDose": { "ratio": 2.5, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 37.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 10,
+      "phiDays": 7,
+      "remarks": "Gewasbehandeling tijdens en na de bloei\nDosering: 0,4% (400 g/100L water)\nDRT95",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 03c", "usesSummaryNL": "Peer" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    {
+                      "groupNL": "Peer",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
+                        { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Venturia pyrina",
+                      "organismScientific": "Venturia pirina",
+                      "eppo": "VENTPI",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "60", "to": "99" },
+      "amountOfApplications": { "perCropSeason": 6 },
+      "maximumProductDose": { "ratio": 4, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 37.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 10,
+      "phiDays": 7,
+      "remarks": "Gewasbehandeling tijdens en na de bloei\nDosering: 0,4% (400 g/100L water)\nDRT99",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 04a", "usesSummaryNL": "Peer" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    {
+                      "groupNL": "Peer",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
+                        { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Venturia pyrina",
+                      "organismScientific": "Venturia pirina",
+                      "eppo": "VENTPI",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "60", "to": "99" },
+      "amountOfApplications": { "perCropSeason": 10 },
+      "maximumProductDose": { "ratio": 3.5, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 37.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "phiDays": 7,
+      "remarks": "Gewasbehandeling tijdens en na de bloei\nDosering: 0,25% (250 g/100L water)\nDRT90 + 450 cm teeltvrij",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 04b", "usesSummaryNL": "Peer" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    {
+                      "groupNL": "Peer",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
+                        { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Venturia pyrina",
+                      "organismScientific": "Venturia pirina",
+                      "eppo": "VENTPI",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "60", "to": "99" },
+      "amountOfApplications": { "perCropSeason": 10 },
+      "maximumProductDose": { "ratio": 2.5, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 37.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "phiDays": 7,
+      "remarks": "Gewasbehandeling tijdens en na de bloei\nDosering: 0,25% (250 g/100L water)\nDRT95",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 04c", "usesSummaryNL": "Peer" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    {
+                      "groupNL": "Peer",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
+                        { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Venturia pyrina",
+                      "organismScientific": "Venturia pirina",
+                      "eppo": "VENTPI",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "60", "to": "99" },
+      "amountOfApplications": { "perCropSeason": 10 },
+      "maximumProductDose": { "ratio": 3.75, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 37.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "phiDays": 7,
+      "remarks": "Gewasbehandeling tijdens en na de bloei\nDosering: 0,25% (250 g/100L water)\nDRT99",
+      "restrictions": []
+    }
+  ]
+}
