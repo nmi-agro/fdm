@@ -1,14 +1,13 @@
-import { readdirSync, readFileSync } from "node:fs"
+import { readdirSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { CtgbAuthorisation, CtgbUse } from "../ctgb-api.types"
+import { loadFixture } from "./load"
 import { fixtureProducts, fixturesDate } from "./products"
 
 // These tests check the test data itself: after a refresh, every product must still show the case
 // it is in the list for. They read the Ctgb data directly, so they don't depend on the translation.
 
 const folder = new URL("./", import.meta.url)
-const load = (file: string): CtgbAuthorisation =>
-  JSON.parse(readFileSync(new URL(`${file}.json`, folder), "utf8"))
 
 const isProfessional = (userType?: { type: string }) => userType?.type !== "NonProfessional"
 const isOpenField = (use: CtgbUse) => !!use.targetLocations?.some(({ id }) => id === 2)
@@ -97,7 +96,7 @@ describe("Ctgb test data", () => {
   })
 
   it.each(fixtureProducts)("$file: $reason", ({ id, file, uses }) => {
-    const product = load(file)
+    const product = loadFixture(file)
     expect(product.id).toBe(id)
     if (uses) {
       expect(new Set(product.uses?.map((use) => use.nameOfUse.name))).toEqual(new Set(uses))
