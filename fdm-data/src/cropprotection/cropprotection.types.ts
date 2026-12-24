@@ -110,6 +110,9 @@ export interface CatalogueCropProtectionSubstance {
  */
 export type CropProtectionCropPurpose = "seed" | "propagation"
 
+/** Purpose of a use: one purpose, or the normal crop and its young plants together */
+export type CropProtectionUsePurpose = CropProtectionCropPurpose | "production_and_propagation"
+
 /** One legal use of a product: on which crops, against what, how much and when. */
 export interface CatalogueCropProtectionUse {
   /** Unique key of the use, e.g. "ctgb_14709_WG 01" */
@@ -118,11 +121,12 @@ export interface CatalogueCropProtectionUse {
   g_use_crops: CatalogueCropProtectionUseCrop[]
   /**
    * Set when the remarks limit the use to the crop grown for seed or for young plants, e.g.
-   * "pastinaak voor zaadteelt". The use is then not allowed on the normal crop. `null` when there is
-   * no such limit, or when the names in `g_use_crops` already show it, e.g. "Groentenzaadteelt".
+   * "pastinaak voor zaadteelt". The use is then not allowed on the normal crop, except with
+   * `production_and_propagation`: that is for both. `null` when the remarks do not name a purpose, so
+   * the use is for the normal crop only, or when the names in `g_use_crops` already show it, e.g. "Groentenzaadteelt".
    * Derived from `remarks`, because Ctgb has no field for it.
    */
-  g_use_crop_purpose: CropProtectionCropPurpose | null
+  g_use_crop_purpose: CropProtectionUsePurpose | null
   /** Targets the product may be used against. Source: selected `targetOrganisms`. */
   g_use_targets: CatalogueCropProtectionUseTarget[]
   /** First growth stage of the crop (BBCH, 0-99). Source: `growthStage.from`. */

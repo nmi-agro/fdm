@@ -27,7 +27,10 @@ describe("describeChanges", () => {
       `Other end date (1): ${name}: ${dagonis.g_auth_expiry} -> no end date`,
     ])
     const useUp = { ...dagonis, g_auth_use_up_end: "2040-01-01" }
-    expect(describeChanges([dagonis], [useUp])[0]).toContain("-> 2040-01-01")
+    expect(describeChanges([dagonis], [useUp])[0]).toContain("(use up until 2040-01-01)")
+    // The last day of use stays the same, but the end date does not
+    const both = { ...useUp, g_auth_expiry: "2039-01-01" }
+    expect(describeChanges([useUp], [both])[0]).toContain("-> 2039-01-01 (use up until 2040-01-01)")
   })
 
   it("lists other product data", () => {

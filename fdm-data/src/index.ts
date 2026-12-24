@@ -51,6 +51,7 @@ export type {
   CropProtectionAreaType,
   CropProtectionCropLinkItem,
   CropProtectionCropPurpose,
+  CropProtectionUsePurpose,
 } from "./cropprotection/cropprotection.types"
 export { getCultivationCatalogue, getLastCultivationAvailabilityYear } from "./cultivations"
 export type {

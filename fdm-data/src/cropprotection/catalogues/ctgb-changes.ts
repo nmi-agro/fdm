@@ -25,9 +25,9 @@ export function describeChanges(before: CtgbItem[], after: CtgbItem[]): string[]
       .filter((item) => !ids.has(item.g_id_catalogue))
       .map(getName),
     "Other end date": kept.flatMap(({ item, previous }) =>
-      getLastDay(item) === getLastDay(previous)
+      getEndDates(item) === getEndDates(previous)
         ? []
-        : [`${getName(item)}: ${getLastDay(previous)} -> ${getLastDay(item)}`],
+        : [`${getName(item)}: ${getEndDates(previous)} -> ${getEndDates(item)}`],
     ),
     "Other product data": kept.flatMap(({ item, previous }) =>
       isSameProduct(item, previous) ? [] : [getName(item)],
@@ -63,8 +63,9 @@ function getName({ g_name, g_auth_number }: CtgbItem): string {
   return g_auth_number ? `${g_name} (${g_auth_number})` : g_name
 }
 
-function getLastDay({ g_auth_expiry, g_auth_use_up_end }: CtgbItem): string {
-  return g_auth_use_up_end ?? g_auth_expiry ?? "no end date"
+function getEndDates({ g_auth_expiry, g_auth_use_up_end }: CtgbItem): string {
+  const expiry = g_auth_expiry ?? "no end date"
+  return g_auth_use_up_end ? `${expiry} (use up until ${g_auth_use_up_end})` : expiry
 }
 
 function getSubstances(items: CtgbItem[]): Map<string, string> {

@@ -13,6 +13,7 @@ describe("matchCrop", () => {
     crop("Peul", ["Groenteteelt", "Peulgroenten", "Erwt met peul"], "PIBSX"),
     crop("Rode klaver", ["Akkerbouwgewassen", "Voedergewassen", "Klaver"], "TRFPR"),
     crop("Rode klaver", ["Akkerbouwgewassen", "Groenbemesters", "Klaver"], "TRFPR"),
+    crop("Bruine boon", ["Akkerbouwgewassen", "Droog te oogsten bonen"], "PHSVX"),
     crop("Bieslook", ["Kruidenteelt", "Aromatische kruidgewassen"], "ALLSC"),
     crop("Bieslook", ["Kruidenteelt", "Aromatische kruidgewassen", "Bieslook"], "ALLSC"),
   ]
@@ -23,6 +24,7 @@ describe("matchCrop", () => {
     ["mais, snij-", "Snijmaïs", "Maïs", "ZEAMX"],
     ["peulen, productie", "Peul", "Erwt met peul", "PIBSX"],
     ["klaver, rode, groenbemesting, vanggewas", "Rode klaver", "Groenbemesters", "TRFPR"],
+    ["bonen, bruine-", "Bruine boon", "Droog te oogsten bonen", "PHSVX"],
     ["bieslook (vers)", "Bieslook", "Aromatische kruidgewassen", "ALLSC"],
   ])("links %s to %s", (name, g_crop_label_term, g_crop_label_group, g_crop_eppo) => {
     expect(matchCrop(name, labelCrops)).toEqual({
@@ -68,7 +70,7 @@ describe("getCropPurpose", () => {
     ["Toepassingsgebied: Asperge (plantgoed)", "propagation"],
     ["Toepassingsgebied: plantgoed van sluitkool- en bloemkoolachtigen", "propagation"],
     ["Toepassingsgebied: groenteteelt, opkweek", "propagation"],
-    ["Toepassingsgebied: Aardbei productie en vermeerdering", null],
+    ["Toepassingsgebied: Aardbei productie en vermeerdering", "production_and_propagation"],
     ["Toepassingsgebied: asperge teelt, opkweek en vermeerdering", null],
     ["Toepassingsgebied: Karwij (voor zaadproductie)", null],
     ["Toepassingsgebied: Prei met uitzondering van preiplantgoed", null],
@@ -104,6 +106,13 @@ describe("isUseForCropLink", () => {
     expect(isUseForCropLink(use, { ...link, g_crop_label_group: "Openbaar groen" })).toBe(false)
     expect(isUseForCropLink(use, { ...link, g_crop_label_purpose: "seed" })).toBe(false)
     expect(isUseForCropLink({ ...use, g_use_crop_purpose: "propagation" }, link)).toBe(false)
+  })
+
+  it("accepts the normal crop and young plants when the use is for both", () => {
+    const both = { ...use, g_use_crop_purpose: "production_and_propagation" as const }
+    expect(isUseForCropLink(both, link)).toBe(true)
+    expect(isUseForCropLink(both, { ...link, g_crop_label_purpose: "propagation" })).toBe(true)
+    expect(isUseForCropLink(both, { ...link, g_crop_label_purpose: "seed" })).toBe(false)
   })
 
   it("is never true for a crop that is not on a label", () => {
