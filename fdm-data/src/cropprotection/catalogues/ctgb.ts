@@ -6,9 +6,69 @@ import type {
   CtgbOrganismNode,
   CtgbUse,
 } from "./ctgb-api.types"
+import { toDutchDate } from "./ctgb-map"
 
 const API_URL = "https://public.mst.ctgb.nl/public-api/1.0"
 const FETCH_TIMEOUT_MS = 30_000
+/** Waiting times before the second and the third attempt */
+const RETRY_WAITS_MS = [1_000, 5_000]
+const PAGE_SIZE = 500
+const PARALLEL_REQUESTS = 6
+
+interface CtgbListItem {
+  id: string
+  expirationDate?: string
+}
+
+/**
+ * Fetches the plant protection products from the Ctgb API, reduced to the fields that FDM reads.
+ *
+ * @param earliestExpiry - Products that expired before this day (`YYYY-MM-DD`) are left out
+ * @returns The products, in the order of the Ctgb list
+ * @throws Error when one product cannot be fetched, so a part never looks like the whole catalogue
+ */
+export async function fetchCtgbAuthorisations(
+  earliestExpiry: string,
+): Promise<CtgbAuthorisation[]> {
+  const list = (await fetchCtgbList()).filter(({ expirationDate }) => {
+    const expiry = toDutchDate(expirationDate)
+    return !expiry || expiry >= earliestExpiry
+  })
+
+  const products: CtgbAuthorisation[] = []
+  let next = 0
+  const fetchRemaining = async () => {
+    while (next < list.length) {
+      const index = next++
+      products[index] = await fetchCtgbAuthorisation(list[index].id)
+    }
+  }
+  await Promise.all(Array.from({ length: PARALLEL_REQUESTS }, fetchRemaining))
+  return products
+}
+
+/** Fetches the id and expiry date of all plant protection products, also the expired ones. */
+async function fetchCtgbList(): Promise<CtgbListItem[]> {
+  const list = new Map<string, CtgbListItem>()
+  let total = 1
+  for (let offset = 0; offset < total; offset += PAGE_SIZE) {
+    const query = new URLSearchParams({
+      "filter[categoryType]": "PPP",
+      "page[offset]": String(offset),
+      "page[limit]": String(PAGE_SIZE),
+    })
+    const page = await fetchJson(`/authorisations?${query}`, "Ctgb product list")
+    if (!Array.isArray(page?.data) || !page.meta?.total) {
+      throw new Error("Unexpected response for Ctgb product list")
+    }
+    total = page.meta.total
+    for (const item of page.data) list.set(item.id, item)
+  }
+  if (list.size !== total) {
+    throw new Error(`Ctgb product list has ${list.size} products instead of ${total}`)
+  }
+  return [...list.values()]
+}
 
 /**
  * Fetches one product from the Ctgb API, reduced to the fields that FDM reads.
@@ -17,25 +77,29 @@ const FETCH_TIMEOUT_MS = 30_000
  * @returns The product, see {@link reduceAuthorisation}
  */
 export async function fetchCtgbAuthorisation(id: string): Promise<CtgbAuthorisation> {
-  let res: Response
-  try {
-    res = await fetch(`${API_URL}/authorisations/${id}`, {
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    })
-  } catch (err) {
-    if (err instanceof DOMException && err.name === "TimeoutError") {
-      throw new Error(`Fetching Ctgb product ${id} timed out after ${FETCH_TIMEOUT_MS}ms`)
-    }
-    throw err
-  }
-  if (!res.ok) {
-    throw new Error(`Failed to fetch Ctgb product ${id}: ${res.status} ${res.statusText}`)
-  }
-  const product = (await res.json())?.data
+  const product = (await fetchJson(`/authorisations/${id}`, `Ctgb product ${id}`))?.data
   if (product?.id !== id || !product.authorisation || !Array.isArray(product.uses)) {
     throw new Error(`Unexpected response for Ctgb product ${id}`)
   }
   return reduceAuthorisation(product)
+}
+
+/** Fetches JSON from the Ctgb API, and tries again when the error may be temporary. */
+async function fetchJson(path: string, name: string) {
+  for (let attempt = 0; ; attempt++) {
+    let error: unknown
+    try {
+      const res = await fetch(API_URL + path, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
+      if (res.ok) return await res.json()
+      error = new Error(`Failed to fetch ${name}: ${res.status} ${res.statusText}`)
+      if (res.status < 500 && res.status !== 429) attempt = RETRY_WAITS_MS.length
+    } catch (err) {
+      const isTimeout = err instanceof DOMException && err.name === "TimeoutError"
+      error = isTimeout ? new Error(`Fetching ${name} timed out after ${FETCH_TIMEOUT_MS}ms`) : err
+    }
+    if (attempt >= RETRY_WAITS_MS.length) throw error
+    await new Promise((resolve) => setTimeout(resolve, RETRY_WAITS_MS[attempt]))
+  }
 }
 
 /**

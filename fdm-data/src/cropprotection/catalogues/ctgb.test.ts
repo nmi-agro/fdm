@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { CtgbAuthorisation } from "./ctgb-api.types"
-import { fetchCtgbAuthorisation, reduceAuthorisation } from "./ctgb"
+import { fetchCtgbAuthorisation, fetchCtgbAuthorisations, reduceAuthorisation } from "./ctgb"
 
 // Synthetic product in the shape of the Ctgb API, with some of the fields that FDM does not read
 const apiProduct = {
@@ -84,6 +84,16 @@ function mockResponse(body: unknown, init?: ResponseInit) {
   return fetchMock
 }
 
+/** Skips the waiting time before another attempt. */
+function skipWaits() {
+  const waits: number[] = []
+  vi.stubGlobal("setTimeout", (callback: () => void, wait: number) => {
+    waits.push(wait)
+    queueMicrotask(callback)
+  })
+  return waits
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
 })
@@ -150,9 +160,29 @@ describe("fetchCtgbAuthorisation", () => {
     expect(product).toEqual(reduceAuthorisation(apiProduct as CtgbAuthorisation))
   })
 
-  it("throws on an error status", async () => {
-    mockResponse({}, { status: 500, statusText: "Server Error" })
+  it("throws when the server still gives an error at the third attempt", async () => {
+    const waits = skipWaits()
+    const fetchMock = mockResponse({}, { status: 500, statusText: "Server Error" })
     await expect(fetchCtgbAuthorisation("1")).rejects.toThrow("product 1: 500 Server Error")
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(waits).toEqual([1000, 5000])
+  })
+
+  it("tries again after a temporary error", async () => {
+    skipWaits()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 429 }))
+      .mockRejectedValueOnce(new TypeError("no network"))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: apiProduct })))
+    vi.stubGlobal("fetch", fetchMock)
+    expect((await fetchCtgbAuthorisation("1")).id).toBe("1")
+  })
+
+  it("does not try again when the product does not exist", async () => {
+    const fetchMock = mockResponse({}, { status: 404, statusText: "Not Found" })
+    await expect(fetchCtgbAuthorisation("1")).rejects.toThrow("product 1: 404 Not Found")
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it.each([{}, { data: { ...apiProduct, id: "2" } }, { data: { ...apiProduct, uses: undefined } }])(
@@ -164,9 +194,63 @@ describe("fetchCtgbAuthorisation", () => {
   )
 
   it("gives a clear error on a timeout and passes other errors on", async () => {
+    skipWaits()
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new DOMException("late", "TimeoutError")))
     await expect(fetchCtgbAuthorisation("1")).rejects.toThrow("timed out after 30000ms")
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("no network")))
     await expect(fetchCtgbAuthorisation("1")).rejects.toThrow("no network")
+  })
+})
+
+describe("fetchCtgbAuthorisations", () => {
+  /** Mocks an API with these products; `total` is the number of products it says it has. */
+  function mockApi(list: { id: string; expirationDate?: string }[], total = list.length) {
+    const urls: URL[] = []
+    vi.stubGlobal("fetch", async (address: string) => {
+      const url = new URL(address)
+      urls.push(url)
+      const id = url.pathname.split("/authorisations/")[1]
+      if (id === "broken") return new Response("", { status: 404 })
+      if (id) return new Response(JSON.stringify({ data: { ...apiProduct, id } }))
+      const offset = Number(url.searchParams.get("page[offset]"))
+      const data = list.slice(offset, offset + Number(url.searchParams.get("page[limit]")))
+      return new Response(JSON.stringify({ meta: { total }, data }))
+    })
+    return urls
+  }
+
+  it("fetches the products on all pages, in the order of the list", async () => {
+    const list = Array.from({ length: 1001 }, (_, index) => ({ id: String(index) }))
+    const urls = mockApi(list)
+    const products = await fetchCtgbAuthorisations("2024-01-01")
+    expect(products.map(({ id }) => id)).toEqual(list.map(({ id }) => id))
+    expect(urls.filter(({ search }) => search)).toHaveLength(3)
+    expect(urls[0].searchParams.get("filter[categoryType]")).toBe("PPP")
+  })
+
+  it("leaves out products that expired too long ago", async () => {
+    mockApi([
+      { id: "too-old", expirationDate: "2023-12-30T23:00:00Z" }, // 31 December
+      { id: "first-day", expirationDate: "2023-12-31T23:00:00Z" }, // 1 January
+      { id: "no-end", expirationDate: "7777-07-06T22:00:00Z" },
+      { id: "no-date" },
+    ])
+    const products = await fetchCtgbAuthorisations("2024-01-01")
+    expect(products.map(({ id }) => id)).toEqual(["first-day", "no-end", "no-date"])
+  })
+
+  it("throws when one product cannot be fetched", async () => {
+    mockApi([{ id: "1" }, { id: "broken" }, { id: "3" }])
+    await expect(fetchCtgbAuthorisations("2024-01-01")).rejects.toThrow("product broken: 404")
+  })
+
+  it("throws when the list is not complete", async () => {
+    mockApi([{ id: "1" }, { id: "1" }])
+    await expect(fetchCtgbAuthorisations("2024-01-01")).rejects.toThrow("1 products instead of 2")
+  })
+
+  it("throws on an unexpected list", async () => {
+    mockResponse({ data: [] })
+    await expect(fetchCtgbAuthorisations("2024-01-01")).rejects.toThrow("Unexpected response")
   })
 })

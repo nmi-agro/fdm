@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { CtgbAuthorisation, CtgbLabelGroup, CtgbUse } from "./ctgb-api.types"
 import {
+  getEarliestExpiry,
   getExclusionReason,
   getUseUpEnd,
   mapAuthorisation,
@@ -135,6 +136,17 @@ describe("getExclusionReason", () => {
     const product = makeProduct({ expirationDate: "2024-08-30T22:00:00Z" }) // 31 August
     expect(getExclusionReason(product, "2026-02-28")).toBeNull()
     expect(getExclusionReason(product, "2026-03-01")).toBe("expired")
+  })
+
+  it("looks far enough back for a product with the longest use-up period", () => {
+    // CropGuard PDN33: expired on 31 January 2024, stocks could be used for another 18 months
+    const product = makeProduct({
+      expirationDate: "2024-01-30T23:00:00Z",
+      actual: [],
+      previous: [label("2025-07-30T22:00:00Z")],
+    })
+    expect(getExclusionReason(product, "2026-12-24")).toBeNull()
+    expect(getEarliestExpiry("2026-12-24")).toBe("2023-12-24")
   })
 
   it("does not keep a product longer when it expired on the last day of a short month", () => {

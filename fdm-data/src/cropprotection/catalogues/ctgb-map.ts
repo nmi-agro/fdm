@@ -21,6 +21,12 @@ import { mapRestrictions } from "./ctgb-restrictions"
 /** How long a product stays in the catalogue after the last day it could be used */
 const MONTHS_KEPT_AFTER_LAST_USE = 18
 
+/**
+ * Longest period in which stocks may be used after the authorisation ended: 6 months for sale and 12
+ * for use (article 46 of Regulation (EC) No 1107/2009)
+ */
+const MAX_MONTHS_USE_UP = 18
+
 /** Ctgb id of the location "Onbedekt", the open field */
 const OPEN_FIELD_LOCATION = 2
 
@@ -124,6 +130,18 @@ export function selectUses(product: CtgbAuthorisation): CtgbUse[] {
     ({ userType, targetLocations }) =>
       isProfessional(userType) && targetLocations?.some(({ id }) => id === OPEN_FIELD_LOCATION),
   )
+}
+
+/**
+ * Gives the earliest day a product can have expired while it still belongs in the catalogue.
+ *
+ * Before the details of a product are downloaded, only its expiry date is known and not whether
+ * stocks could be used after it. So this takes the longest use-up period.
+ *
+ * @param date - Day the data is downloaded, as `YYYY-MM-DD`
+ */
+export function getEarliestExpiry(date: string): string {
+  return addMonths(date, -MAX_MONTHS_USE_UP - MONTHS_KEPT_AFTER_LAST_USE)
 }
 
 /**
