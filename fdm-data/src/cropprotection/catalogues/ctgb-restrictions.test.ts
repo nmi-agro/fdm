@@ -106,6 +106,23 @@ describe("mapRestrictions", () => {
     expect(restrictions[0]).toMatchObject({ start: "05-01", end: "07-31" })
   })
 
+  it.each([
+    ["1 september tot 1 maart", "01/mrt.", "02-29"],
+    ["1 september tot en met 1 maart", "01/mrt.", "03-01"],
+    ["1 maart tot 1 september", "01/sep.", "08-31"],
+    ["1 maart tot 15 september", "15/sep.", "09-14"],
+  ])("stores the last day of the period %s", (period, to, last) => {
+    const from = period.startsWith("1 maart") ? "01/mrt." : "01/sep."
+    const { restrictions, warnings } = map(
+      place(NETHERLANDS),
+      start(from),
+      end(to),
+      sentence(`Niet gebruiken van ${period}.`),
+    )
+    expect(restrictions[0].end).toBe(last)
+    expect(warnings).toEqual([])
+  })
+
   it("splits several restrictions in one item", () => {
     const { restrictions, warnings } = map(
       place(NETHERLANDS),
@@ -118,7 +135,7 @@ describe("mapRestrictions", () => {
       sentence(BAN),
     )
     expect(restrictions).toMatchObject([
-      { location: NETHERLANDS, type: "condition", start: "09-01", end: "03-01", sentence: AUTUMN },
+      { location: NETHERLANDS, type: "condition", start: "09-01", end: "02-29", sentence: AUTUMN },
       { location: AREAS, type: "ban", start: "01-01", end: "12-31", sentence: BAN },
     ])
     expect(warnings).toEqual([])

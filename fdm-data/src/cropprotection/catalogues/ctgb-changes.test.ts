@@ -55,6 +55,12 @@ describe("describeChanges", () => {
       "New substances, check organic-substances.json (1): nieuw (0)",
     )
   })
+
+  it("tells when a new substance has no CAS number", () => {
+    const substance = { ...dagonis.substances[0], g_id_substance: "0", g_substance_cas: null }
+    const changes = describeChanges([dagonis], [dagonis, { ...other, substances: [substance] }])
+    expect(changes.join()).toContain("no CAS number (0)")
+  })
 })
 
 describe("assertFewRemoved", () => {

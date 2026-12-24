@@ -8,7 +8,7 @@ import { loadFixture } from "./catalogues/fixtures/load"
 import labelCorrections from "./label-corrections.json"
 import organicSubstances from "./organic-substances.json"
 import prioritySubstances from "./priority-substances.json"
-import { addReferenceData } from "./reference-data"
+import { addReferenceData, findUnreadSubstanceMax } from "./reference-data"
 import substanceCaps from "./substance-caps.json"
 
 const loadItem = async (file: string) =>
@@ -100,10 +100,16 @@ describe("priority hazardous substances", () => {
     ["124495-18-7", true], // quinoxyfen
     ["1-00-0 (A: 1582-09-8, B: 2-00-0)", true], // trifluralin in a mixture
     ["52918-63-5", false], // deltamethrin is a priority substance, but not a hazardous one
-    [null, false],
+    [null, null], // cannot be compared
+    ["onbekend", null],
   ])("%s: %s", (cas, hazardous) => {
     const { substances } = addReferenceData(makeItem([{ g_substance_cas: cas }]))
     expect(substances[0].g_substance_priority_hazardous).toBe(hazardous)
+  })
+
+  it("does not contain a micro-organism, which has no CAS number", () => {
+    const { substances } = addReferenceData(makeItem([{ g_substance_content_unit: "CFU/G" }]))
+    expect(substances[0].g_substance_priority_hazardous).toBe(false)
   })
 })
 
@@ -119,14 +125,21 @@ describe("maximum amount of active substance", () => {
     expect(uses.every((use) => use.g_use_substance_max === null)).toBe(true)
   })
 
-  it("gives null for a product whose label has no such maximum", async () => {
+  it("only gives the maximum to products whose label was read, and reports the others", async () => {
     const { uses } = (await mapAuthorisation(loadFixture("dagonis"))).item
-    const substances = [{ g_id_substance: "10550" }]
-    const max = (id: string) =>
-      addReferenceData(makeItem(substances, { g_id_catalogue: id, uses })).uses[0]
-        .g_use_substance_max
-    expect(max("ctgb_1")).toBe(0.07)
-    expect(max("ctgb_25143")).toBeNull() // Acelepryn, for lawns
+    const make = (id: string, number: string) =>
+      makeItem([{ g_id_substance: "10550" }], { g_id_catalogue: id, g_auth_number: number, uses })
+    const read = make("ctgb_1", "13555")
+    const unread = make("ctgb_2", "0")
+    const withoutMax = make("ctgb_25143", "0") // Acelepryn, for lawns
+    const max = (item: CtgbItem) => addReferenceData(item).uses[0].g_use_substance_max
+    expect([read, unread, withoutMax].map(max)).toEqual([0.07, null, null])
+    expect(findUnreadSubstanceMax([read, unread, withoutMax])).toEqual([unread])
+  })
+
+  it("does not report a product with several substances", () => {
+    const item = makeItem([{ g_id_substance: "10550" }, { g_id_substance: "5177" }])
+    expect(findUnreadSubstanceMax([item])).toEqual([])
   })
 })
 

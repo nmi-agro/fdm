@@ -8,8 +8,8 @@ const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "
 
 const MONTH_NAME =
   "(?:januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)"
-/** "1 september tot 1 maart" */
-const PERIOD = new RegExp(`(\\d{1,2} ${MONTH_NAME}) tot (?:en met )?(\\d{1,2} ${MONTH_NAME})`)
+/** "1 september tot 1 maart"; the last day is only in the period with "tot en met" */
+const PERIOD = new RegExp(`(\\d{1,2} ${MONTH_NAME}) tot (en met )?(\\d{1,2} ${MONTH_NAME})`)
 /** "in september niet" */
 const MONTH_WITHOUT_USE = new RegExp(`in (${MONTH_NAME}) niet`)
 const ANY_MONTH = new RegExp(`\\b${MONTH_NAME}\\b`)
@@ -79,6 +79,8 @@ export function mapRestrictions(restrictions: CtgbRestriction[] = []): {
         warnings.push(`restriction with an unclear period: ${sentence}`)
         start = null
         end = null
+      } else if (isEndExcluded(text)) {
+        end = getDayBefore(end)
       }
 
       // A ban sentence names no period, so it applies all year
@@ -136,7 +138,7 @@ function simplify(sentence: string): string {
  * applies all year. Ctgb sometimes gives the period in which the product may be used instead.
  */
 function hasOtherPeriod(text: string, start: string | null, end: string | null): boolean {
-  const [, first, last] = PERIOD.exec(text) ?? []
+  const [, first, , last] = PERIOD.exec(text) ?? []
   if (first && last) return toSentenceDay(first) !== start || toSentenceDay(last) !== end
 
   const [, month] = MONTH_WITHOUT_USE.exec(text) ?? []
@@ -146,6 +148,18 @@ function hasOtherPeriod(text: string, start: string | null, end: string | null):
     return start !== firstDay || end?.slice(0, 2) !== firstDay?.slice(0, 2)
   }
   return !ANY_MONTH.test(text) && !(start === "01-01" && end === "12-31")
+}
+
+/** Whether the sentence has "tot" without "en met": the day it names is then not in the period. */
+function isEndExcluded(text: string): boolean {
+  const period = PERIOD.exec(text)
+  return period !== null && !period[2]
+}
+
+/** Gives the day before, in a leap year: "03-01" becomes "02-29". */
+function getDayBefore(monthDay: string): string {
+  const [month, day] = monthDay.split("-").map(Number)
+  return new Date(Date.UTC(2000, month - 1, day - 1)).toISOString().slice(5, 10)
 }
 
 /** Converts "1 september" to "09-01". */

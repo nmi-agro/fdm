@@ -225,6 +225,20 @@ function selectLabel(product: CtgbAuthorisation): CtgbLabel | undefined {
   )
 }
 
+/**
+ * Reports a product without a current label whose end date has not passed. Its uses and its link then
+ * come from an earlier label, or it has no label at all, so a person has to check it at Ctgb.
+ *
+ * @param product - Product from the Ctgb API
+ * @param date - Day the data was downloaded, as `YYYY-MM-DD`
+ * @returns The warning, or `null` when nothing has to be checked
+ */
+export function getLabelWarning(product: CtgbAuthorisation, date: string): string | null {
+  const expiry = toDutchDate(product.authorisation.expirationDate)
+  if ((expiry && expiry < date) || getProfessionalLabels(product, "actual").length) return null
+  return "no current label, while the end date has not passed"
+}
+
 function mapSubstances(product: CtgbAuthorisation, warnings: string[]): CtgbItemSubstance[] {
   const active = (product.compositions?.substances ?? []).filter(
     (substance) => substance.function?.isActiveSubstance,
@@ -358,6 +372,9 @@ function mapUse(use: CtgbUse): { content: CtgbUseContent; warnings: string[] } {
     waterMin = null
     waterMax = null
   }
+
+  // Kept, because only the label tells whether 0 is a real value here
+  if (use.minimumIntervalBetweenApplications === 0) warnings.push("minimum interval is 0 days")
 
   const content: CtgbUseContent = {
     g_use_crops: sortUnique(mapCrops(use.targetCrops)),

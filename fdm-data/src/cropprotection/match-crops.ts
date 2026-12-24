@@ -6,8 +6,9 @@ import { readFile, writeFile } from "node:fs/promises"
  *   pnpm exec tsx src/cropprotection/match-crops.ts
  *
  * The script only adds crops for which it finds a name on the labels, with `checked: false`. It
- * never changes a row that is already there. It prints the crops without a link and the rows that no
- * longer fit the labels. Fill in and check those by hand in `crops.json`.
+ * never changes a row that is already there. It prints the crops without a link, the rows with only an
+ * EPPO code whose crop is on a label now, and the rows that no longer fit the labels. Fill in and
+ * check those by hand in `crops.json`.
  */
 import type { CropProtectionCropLinkItem } from "./cropprotection.types"
 import { getCropProtectionCatalogue } from "."
@@ -37,6 +38,14 @@ for (const { b_lu_catalogue, b_lu_name } of missing) {
   else unmatched.push(`${b_lu_catalogue} ${b_lu_name}`)
 }
 
+const names = new Map(brp.map((crop) => [crop.b_lu_catalogue, crop.b_lu_name]))
+const nowOnLabel = links.flatMap(({ b_lu_catalogue, g_crop_label_term }) => {
+  if (g_crop_label_term !== null) return []
+  const name = names.get(b_lu_catalogue) ?? ""
+  const target = matchCrop(name, labelCrops)
+  return target ? [`${b_lu_catalogue} ${name}: ${JSON.stringify(target)}`] : []
+})
+
 const outdated = links.filter(
   (link) => link.g_crop_label_term !== null && !uses.some((use) => isUseForCropLink(use, link)),
 )
@@ -48,6 +57,8 @@ await writeFile(url, `[\n${rows.map((row) => `  ${JSON.stringify(row)}`).join(",
 
 console.log(`Without a link (${unmatched.length}):`)
 for (const crop of unmatched) console.log(`- ${crop}`)
+console.log(`\nOnly an EPPO code, but on a label now (${nowOnLabel.length}):`)
+for (const crop of nowOnLabel) console.log(`- ${crop}`)
 console.log(`\nNo longer on a label (${outdated.length}):`)
 for (const row of outdated) console.log(`- ${JSON.stringify(row)}`)
 console.log(`\nAdded ${added.length} crops`)

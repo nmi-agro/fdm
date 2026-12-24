@@ -57,7 +57,11 @@ export interface CatalogueCropProtectionUseRestriction {
    * in the sentence, which then has to be read. A `ban` always applies all year.
    */
   start: string | null
-  /** Last day of the period in each year, as `MM-DD`; before `start` when it runs over New Year. `null`: see `start` */
+  /**
+   * Last day of the period in each year, as `MM-DD`; before `start` when it runs over New Year. "Tot
+   * 1 maart" on the label ends the day before: "02-29", also in years without that day. `null`: see
+   * `start`.
+   */
   end: string | null
   /** The full sentence on the label */
   sentence: string
@@ -87,8 +91,11 @@ export interface CatalogueCropProtectionSubstance {
    * e.g. "CFU/G", which cannot be converted to kg. Source: `concentrationUnit.unitNL`.
    */
   g_substance_content_unit: string | null
-  /** Whether it is a priority hazardous substance under Directive 2008/105/EC, Annex I, Part A */
-  g_substance_priority_hazardous: boolean
+  /**
+   * Whether it is a priority hazardous substance under Directive 2008/105/EC, Annex I, Part A.
+   * `null`: not known, because Ctgb gives no CAS number to compare. So do not read it as "no".
+   */
+  g_substance_priority_hazardous: boolean | null
   /**
    * Whether Annex I of Regulation (EU) 2021/1165 allows the substance in organic farming, for the
    * function of this product. `null`: the regulation is not clear about it, so tell the user to
@@ -152,7 +159,11 @@ export interface CatalogueCropProtectionUse {
   g_use_dose_max_season: number | null
   /** Unit of the maximum total dose, e.g. "L/ha" */
   g_use_dose_max_season_unit: string | null
-  /** Minimum number of days between applications. Source: `minimumIntervalBetweenApplications`. */
+  /**
+   * Minimum number of days between applications. A few uses have 0, as Ctgb gives it. That can also
+   * mean that the value is missing, so read the label then. Source:
+   * `minimumIntervalBetweenApplications`.
+   */
   g_use_interval_min: number | null
   /** Lowest water volume (L/ha). Source: `watervolumeScale.min`. */
   g_use_water_min: number | null
@@ -169,8 +180,9 @@ export interface CatalogueCropProtectionUse {
   g_use_restrictions: CatalogueCropProtectionUseRestriction[]
   /**
    * Maximum amount of active substance per 12 months (kg/ha), for all products with the same
-   * substance together. Read from the labels; `null` when the label has no such maximum.
-   * Only given for products with one active substance, so it is clear which substance it is about.
+   * substance together. Read from the labels; `null` when the label has no such maximum or when nobody
+   * has read it for this. Only given for products with one active substance, so it is clear which
+   * substance it is about.
    */
   g_use_substance_max: number | null
   /** Start date of the label the use comes from, as `YYYY-MM-DD` */
@@ -208,7 +220,10 @@ export interface CatalogueCropProtectionItem {
    * `null` when the product is still authorised or has no such period. Source: `graceUsageDate`.
    */
   g_auth_use_up_end: string | null
-  /** Link to the PDF of the label, which is the binding text */
+  /**
+   * Link to the PDF of the label, which is the binding text. When Ctgb gives no current label, this is
+   * an earlier one, also for some products whose end date has not passed: check those at Ctgb.
+   */
   g_label_url: string | null
   /**
    * Whether the product may be used in organic farming, derived from its active substances: `true`

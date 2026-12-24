@@ -32,7 +32,10 @@ export function addReferenceData(item: CtgbItem): CatalogueCropProtectionItem {
   const isHerbicide = item.g_outcome_types.some((type) => HERBICIDE_FUNCTIONS.includes(type))
   const substances = item.substances.map((substance) => ({
     ...substance,
-    g_substance_priority_hazardous: isPriorityHazardous(substance.g_substance_cas),
+    g_substance_priority_hazardous: isPriorityHazardous(
+      substance.g_substance_cas,
+      substance.g_substance_content_unit,
+    ),
     g_substance_organic: isOrganic(
       substance.g_id_substance,
       substance.g_substance_content_unit,
@@ -97,20 +100,45 @@ function combineOrganic(substances: (boolean | null)[]): boolean | null {
   return substances.includes(null) ? null : true
 }
 
-/** A Ctgb text can hold several CAS numbers, for example for a mixture. */
-function isPriorityHazardous(cas: string | null): boolean {
-  return (cas?.match(CAS_NUMBER) ?? []).some((number) => priorityCas.has(number))
+/**
+ * Whether a substance is in the list of priority hazardous substances. A Ctgb text can hold several
+ * CAS numbers, for example for a mixture.
+ *
+ * @returns `null` without a CAS number, because the substance cannot be compared then. The list has
+ * no micro-organisms, so these are always `false`.
+ */
+function isPriorityHazardous(cas: string | null, unit: string | null): boolean | null {
+  if (MICRO_ORGANISM_UNIT.test(unit ?? "")) return false
+  const numbers = cas?.match(CAS_NUMBER)
+  return numbers ? numbers.some((number) => priorityCas.has(number)) : null
 }
 
 /**
- * Maximum for all products with the same substance together. Only for a product with one active
- * substance: otherwise it is not clear which substance the maximum is about.
+ * Maximum for all products with the same substance together. Only for a product whose label was read
+ * and gives this maximum.
  */
-function getSubstanceMax({ g_id_catalogue, substances }: CtgbItem): number | null {
-  if (substances.length !== 1) return null
-  const cap = substanceCaps.substances.find(
-    (row) => row.g_id_substance === substances[0].g_id_substance,
-  )
-  if (!cap || cap.except_products.some((id) => id === g_id_catalogue)) return null
-  return cap.g_use_substance_max
+function getSubstanceMax(item: CtgbItem): number | null {
+  const cap = findCap(item)
+  return cap?.labels.some((number) => number === item.g_auth_number)
+    ? cap.g_use_substance_max
+    : null
+}
+
+/** Only for a product with one active substance: otherwise it is not clear which one it is about. */
+function findCap({ substances }: CtgbItem) {
+  if (substances.length !== 1) return undefined
+  return substanceCaps.substances.find((row) => row.g_id_substance === substances[0].g_id_substance)
+}
+
+/**
+ * Gives the products that may have a maximum amount of active substance on their label, because other
+ * products with the same substance have one, while nobody has read the label yet. Read it and add the
+ * product to `labels` or `except_products` in `substance-caps.json`.
+ */
+export function findUnreadSubstanceMax(items: CtgbItem[]): CtgbItem[] {
+  return items.filter((item) => {
+    const cap = findCap(item)
+    if (!cap || cap.labels.some((number) => number === item.g_auth_number)) return false
+    return !cap.except_products.some((id) => id === item.g_id_catalogue)
+  })
 }

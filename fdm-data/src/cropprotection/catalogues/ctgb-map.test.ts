@@ -3,6 +3,7 @@ import type { CtgbAuthorisation, CtgbLabelGroup, CtgbUse } from "./ctgb-api.type
 import {
   getEarliestExpiry,
   getExclusionReason,
+  getLabelWarning,
   getUseUpEnd,
   mapAuthorisation,
   selectUses,
@@ -50,6 +51,21 @@ describe("toDutchDate", () => {
 
   it("throws on a text that is not a date", () => {
     expect(() => toDutchDate("onbekend")).toThrow(RangeError)
+  })
+})
+
+describe("getLabelWarning", () => {
+  it.each([
+    ["rosan", true], // the end date is in 2028, but Ctgb only has earlier labels
+    ["tachigaren-ls", true], // no label at all
+    ["dagonis", false],
+    ["luna-sensation", false], // expired, so it has no current label
+  ])("%s: %s", (file, reported) => {
+    expect(getLabelWarning(loadFixture(file), fixturesDate) !== null).toBe(reported)
+  })
+
+  it("reports a product without an end date and without a label", () => {
+    expect(getLabelWarning(makeProduct({}), "2026-12-24")).not.toBeNull()
   })
 })
 
@@ -451,17 +467,21 @@ describe("mapAuthorisation", () => {
       const { uses, warnings } = await mapSyntheticUses({
         growthStage: { from: "0", to: "9" },
         phiDays: 0,
-        minimumIntervalBetweenApplications: 0,
         watervolumeScale: { min: 0, max: 0 },
       })
       expect(uses[0]).toMatchObject({
         g_use_bbch_min: 0,
         g_use_pre_harvest_interval: 0,
-        g_use_interval_min: 0,
         g_use_water_min: 0,
         g_use_water_max: 0,
       })
       expect(warnings).toEqual([])
+    })
+
+    it("keeps and reports an interval of zero", async () => {
+      const { uses, warnings } = await mapSyntheticUses({ minimumIntervalBetweenApplications: 0 })
+      expect(uses[0].g_use_interval_min).toBe(0)
+      expect(warnings).toEqual([expect.stringContaining("interval")])
     })
 
     it("uses the other number of applications when one is zero", async () => {

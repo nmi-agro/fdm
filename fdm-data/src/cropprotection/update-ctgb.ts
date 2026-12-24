@@ -23,10 +23,12 @@ import { packCatalogue, stringifyCatalogue, unpackCatalogue } from "./catalogues
 import {
   getEarliestExpiry,
   getExclusionReason,
+  getLabelWarning,
   mapAuthorisation,
   toDutchDate,
 } from "./catalogues/ctgb-map"
 import { fixtureProducts } from "./catalogues/fixtures/products"
+import { findUnreadSubstanceMax } from "./reference-data"
 
 const { values } = parseArgs({ options: { fixtures: { type: "boolean" } } })
 await (values.fixtures ? updateFixtures() : updateCatalogue())
@@ -48,7 +50,12 @@ async function updateCatalogue(): Promise<void> {
     }
     const result = await mapAuthorisation(product)
     items.push(result.item)
+    const labelWarning = getLabelWarning(product, today)
+    if (labelWarning) result.warnings.push(labelWarning)
     warnings.push(...result.warnings.map((text) => `${result.item.g_name}: ${text}`))
+  }
+  for (const { g_name, g_auth_number } of findUnreadSubstanceMax(items)) {
+    warnings.push(`${g_name} (${g_auth_number}): read the label, see substance-caps.json`)
   }
 
   console.log(`Values to check (${warnings.length}):`)

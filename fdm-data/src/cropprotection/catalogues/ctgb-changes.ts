@@ -70,7 +70,10 @@ function getLastDay({ g_auth_expiry, g_auth_use_up_end }: CtgbItem): string {
 function getSubstances(items: CtgbItem[]): Map<string, string> {
   return new Map(
     items.flatMap(({ substances }) =>
-      substances.map((substance) => [substance.g_id_substance, substance.g_substance_name]),
+      substances.map(({ g_id_substance, g_substance_name, g_substance_cas }) => [
+        g_id_substance,
+        g_substance_cas ? g_substance_name : `${g_substance_name}, no CAS number`,
+      ]),
     ),
   )
 }
