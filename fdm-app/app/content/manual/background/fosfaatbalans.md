@@ -84,7 +84,7 @@ Uitspoeling is fosfaat dat opgelost met het grondwater naar sloot en greppel str
 uitspoeling = waterafvoer × fosfaatconcentratie in het bodemvocht
 
 - Waterafvoer: het neerslagoverschot van het hoofdgewas van het jaar (neerslag min verdamping, landelijke maandgemiddelden). De gemiddeld hoogste en laagste grondwaterstand (GHG en GLG) bepalen op welke diepte het water naar sloot en greppel stroomt: bij een hoge grondwaterstand gaat meer water door de bovenlaag. In de natste weken van het jaar stroomt het water door de bovenste 20 cm.
-- Fosfaatconcentratie: in de bovenste 20 cm volgt die uit de P-CaCl₂ en de fosfaatverzadiging van je bodemanalyse. Dieper neemt de concentratie af, tot een achtergrondwaarde van 0,05 mg P per liter op 1 m onder de GLG. Is er een bodemanalyse van 20 tot 50 cm, dan gebruikt {{appName}} die voor de afname.
+- Fosfaatconcentratie: in de bovenste 20 cm volgt die uit de P-CaCl₂ en de fosfaatverzadiging van je bodemanalyse. Dieper gaat de concentratie geleidelijk naar een achtergrondwaarde van 0,05 mg P per liter op 1 m onder de GLG. Is er een bodemanalyse van 20 tot 50 cm, dan gebruikt {{appName}} die voor die laag. Anders rekent {{appName}} op 20 tot 50 cm met 0,28 keer de concentratie van de bovenste 20 cm, een gemiddelde verhouding uit metingen op Nederlandse percelen.
 
 De uitspoeling komt uit de voorraad in de bodem en treedt daarom ook op bij een tekort. Bij de posten zie je onder de afvoer met welk neerslagoverschot en welke gemiddelde concentratie de uitspoeling is berekend. Zonder P-CaCl₂, fosfaatverzadiging of grondwaterstand berekent {{appName}} geen uitspoeling; dat staat er dan bij.
 

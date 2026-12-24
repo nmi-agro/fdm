@@ -6,7 +6,7 @@ sidebar_label: Phosphate Balance
 This document explains how the phosphate (P₂O₅) balance is calculated within the FDM Calculator, and how the balance is linked to the phosphorus status of the soil. The balance gives the phosphate inputs and outputs per field, aggregated to the farm and the organisation. Because phosphate is stored in the soil rather than lost, the balance is shown together with its effect on the soil phosphate stock (P-AL) and on the phosphorus saturation degree (PSD).
 
 :::caution Prototype
-The phosphate balance is experimental (`@alpha`). The parameters marked as _draft_ below are provisional and still have to be reviewed. Results are indicative and are meant to show the direction and the order of magnitude, not exact values.
+The phosphate balance is experimental (`@alpha`). Where FDM departs from a published method, the text says so as a choice for FDM, with its reason. Results are indicative and are meant to show the direction and the order of magnitude, not exact values.
 :::
 
 ## 1. Overview
@@ -88,7 +88,7 @@ Two tracks are used:
   P mineralisation (kg P / ha / year) = 12 t OM × f_GWL × 0.774 × 1.7 kg P / t OM × 0.65
   ```
 
-  converted to P₂O₅ (× 2.2914). 12 t OM / ha / year is the reference peat oxidation at groundwater class V, 0.774 the temperature factor at 9.3 °C, 1.7 kg P / t OM the P content of fertilised peat grassland. `f_GWL` depends on the groundwater class: I and II 0.3, III 0.75, IV 0.9, V 1.0, VI 1.2, VII and VIII 1.4 (classes such as `IIIb` or `sVb` are matched on their Roman numeral; unknown class: 1.0 with a note). This gives about 23 kg P₂O₅ / ha / year at Gt V. _Draft:_ `f_GWL` is derived from CO₂ and subsidence emission factors (± 30%).
+  converted to P₂O₅ (× 2.2914). 12 t OM / ha / year is the reference peat oxidation at groundwater class V, 0.774 the temperature factor at 9.3 °C, 1.7 kg P / t OM the P content of fertilised peat grassland. `f_GWL` depends on the groundwater class: I and II 0.3, III 0.75, IV 0.9, V 1.0, VI 1.2, VII and VIII 1.4 (classes such as `IIIb` or `sVb` are matched on their Roman numeral; unknown class: 1.0 with a note). This gives about 23 kg P₂O₅ / ha / year at Gt V. Choice for FDM: no table of P release per groundwater class is published, so `f_GWL` is derived from CO₂ and subsidence emission factors per class (± 30%).
 
   When the groundwater class of a peat field differs between its soil analyses, a warning is shown that iron-bound phosphate can be released on rewetting. This release is not calculated.
 
@@ -147,11 +147,14 @@ with _H_ the recorded hours on pasture per day. Dairy cows eat grass as the Krin
 Leaching is the dissolved phosphate that the precipitation surplus carries through the groundwater to ditches and trenches. It is estimated per field with the PLEASE model (Schoumans et al., 2013) and is a removal term of the balance, like the harvest. It follows from the P status of the soil and the water flux, not from the balance, so it also occurs when the balance is negative.
 
 ```text
-P leaching (kg P / ha / year) = Σ over 5 cm slices of q (mm / year) × TP (mg P / L) ÷ 100
+# Schoumans et al. (2013), Eq. 1
+P leaching (kg P / ha / year) = Σ_z J(z) × TP(z) ÷ 100
 P leaching (kg P₂O₅ / ha / year) = − P leaching (kg P / ha / year) × 2.2914
 ```
 
-**Water flux (q).** The amount of water is the precipitation surplus (`d_psp`, mm / year) of the main cultivation of the year:
+with J(z) the lateral water flux of a 5 cm slice (mm / year) and TP(z) the total dissolved P in it (mg P / L); 1 mm over 1 ha is 10 000 L, and 10 000 mg is 0.01 kg, hence ÷ 100. Eq. 1 is an integral over depth; it is summed over 5 cm slices, as in the worked example of Schoumans et al. (2013, Fig. 2).
+
+**Water flux J(z).** The amount of water is the precipitation surplus (`d_psp`, mm / year) of the main cultivation of the year:
 
 ```text
 d_psp = Σ_month (P_month − ET_ref,month × f_month)
@@ -159,21 +162,71 @@ d_psp = Σ_month (P_month − ET_ref,month × f_month)
 
 with P and ET_ref the national monthly means 1990–2020 of precipitation and Makkink reference evapotranspiration, and f the Makkink crop factor of the main cultivation (at least 0.6 from October to March when a catch crop follows it). This is the method of the Open Bodem Index (`calc_psp`); regional weather is not taken into account. Without a main cultivation the surplus is unknown and the leaching of that year is 0, with a warning.
 
-The groundwater levels (`b_gwl_ghg`, `b_gwl_glg`, cm below surface, from the NMI estimate of the field) only set the depth at which the water flows:
+The groundwater levels (`b_gwl_ghg`, `b_gwl_glg`, cm below surface, from the NMI estimate of the field) set the depth at which the water flows:
 
-- The year is sampled at the groundwater levels of the duration line between 0.5 and 11.5 months (van der Sluijs, 1982, in the form of Schoumans et al., 2013, Eq. 13).
-- At each level h, the drainage rate is its height above the ditches plus its height above the trenches ÷ 0.35 (Eq. 11). Without recorded ditch and trench depths, GLG and GHG stand in for them (_assumption_).
-- The water of each level spreads evenly from h to the bottom of the profile, 1 m below GLG (Eq. 10). The rates are scaled so that the discharge sums to the precipitation surplus.
-- The wettest half month, 5 + 45 × e^(−0.015 × GHG) mm (Eq. 14, at most the surplus), flows through the topsoil (0–20 cm) (_assumption_: PLEASE gives the amount, not the depth).
+```text
+# Schoumans et al. (2013), Eq. 13
+h(D)   = β₀ + β₁ × GHG + β₂ × GLG
+β₀     = 8.9 + 1.025 D − 1.189 D² + 0.08882 D³
+β₁     = 0.97 + 0.01333 D − 0.01583 D² + 0.00059 D³
+β₂     = −0.23 + 0.1228 D
+# Schoumans et al. (2013), Eq. 11
+q_dr(h) = max(0, h_d1 − h) / r₁ + max(0, h_d2 − h) / r₂
+# Schoumans et al. (2013), Eq. 12
+r₂ / r₁ = 1.4 × L₂ / L₁
+# Schoumans et al. (2013), Eq. 10
+J(z)   = Σ_h q_dr(h) / (z_L − h) × D(h),   for h ≤ z < z_L
+# Schoumans et al. (2013), Eq. 9
+Σ_z J(z) = d_psp
+# Schoumans et al. (2013), Eq. 14
+J_0.5  = 5 + 45 × e^(−0.015 × GHG)  (mm / year)
+```
 
-Tile drains and seepage are not used: all of the precipitation surplus discharges laterally. PLEASE needs the place of the drains among the ditches and trenches, which is not recorded; on test fields a drain depth changed the leaching by at most 2%.
+- h(D) is the groundwater depth (cm) that the groundwater stands above during D months (van der Sluijs, 1982), valid for D from 0.5 to 11.5 months. The year is sampled every 0.06 months (0.5 % of the year) over that range.
+- h_d1 and h_d2 are the depths of the ditches and the trenches, r₁ and r₂ their drainage resistances and L₁ and L₂ their spacings. z_L, the bottom of the profile, is 1 m below the deepest drainage level (Schoumans et al., 2013, p. 140).
+- The resistances are set by one factor that PLEASE fits so that the flux sums to the annual discharge (Schoumans et al., 2013, Eq. 9 and 12). Because J is proportional to 1 / r₁, the rates are scaled to the precipitation surplus instead.
+- J_0.5 is the discharge in the wettest half month, at most the surplus. In the driest half month the lateral flux is negligible (Schoumans et al., 2013, p. 142).
 
-**Concentration (TP).** The soil is divided into the PLEASE layers 0–20 cm, 20–50 cm and from 50 cm to the bottom of the profile, in 5 cm slices; the water of a slice carries the P of that slice.
+Choices for FDM:
 
-- **0–20 cm:** the ortho-P in the soil solution is 0.26 × P-CaCl₂ (Koopmans et al., 2006). The Langmuir affinity K_L is the one that puts the topsoil PSD in equilibrium with that concentration (van Doorn et al., 2025).
-- **20–50 cm:** the sorbed P starts at that of the topsoil and declines exponentially, so that its mean equals the oxalate analysis of a 20–50 cm sample, or 0.28 × the topsoil without one (_draft_).
-- **Below 50 cm:** the sorbed P declines exponentially from its value at 50 cm to the background of 0.05 mg ortho-P / L at the bottom of the profile (Schoumans et al., 2013, Eq. 7). Where the concentration at 50 cm is already below the background, it stays at that value (_assumption_: a rise with depth would let the deep water leach more P than the layer above holds).
-- Total dissolved P = 1.1 × ortho-P + 0.1 × 0.37^ortho-P (mg P / L; Chardon et al., 2007).
+- The depths of ditches and trenches are not recorded, so GLG stands in for h_d1 and GHG for h_d2, and z_L = GLG + 1 m.
+- The trench spacing is 25 % of the ditch spacing, so r₂ / r₁ = 1.4 × 0.25 = 0.35. A ratio of 1.2–1.6 in place of 1.4 changes the load by 0 % (Schoumans et al., 2013, Table 2).
+- J_0.5 flows through 0–20 cm. Schoumans et al. (2013, p. 142) give its amount, not its depth; in very wet periods overland flow and lateral flow through the P-rich layers occur.
+- Tile drains and seepage are not used: all of the precipitation surplus discharges laterally. PLEASE needs the place of the drains among the ditches and trenches, which is not recorded; on test fields a drain depth changed the leaching by at most 2 %.
+
+**Concentration TP(z).** The soil is divided into the PLEASE layers 0–20 cm, 20–50 cm and from 50 cm to z_L (Schoumans et al., 2013, p. 139), in 5 cm slices; the water of a slice carries the P of that slice. The concentration and the sorbed P are linked by the Langmuir isotherm:
+
+```text
+# Schoumans et al. (2013), Eq. 2 and 4
+Q   = Q_m × K_L × c / (1 + K_L × c),   c = C / 31
+# Schoumans & Chardon (2015), Eq. 16
+Q_m = β_max × (Fe-ox + Al-ox)
+```
+
+with Q the sorbed P and Q_m the sorption maximum (mmol / kg), C the ortho-P concentration (mg P / L), c the same in mol / m³ (31 g / mol, the molar mass of P), K_L the Langmuir affinity (m³ / mol) and β_max = 0.167 (0.125 for peat).
+
+- **0–20 cm:** constant (tilled). C₁ = 0.26 × P-CaCl₂ (Koopmans et al., 2006). K_L is the one that puts the topsoil PSD in equilibrium with C₁: K_L = β_max × PSD / ((C₁ / 31) × α_max × (100 − PSD)) (van Doorn et al., 2025, Eq. 6).
+- **20–50 cm:** the sorbed P at 20 cm is in equilibrium with C₁ (Schoumans et al., 2013, Eq. 4) and changes exponentially with depth so that its mean equals the mean of the layer:
+
+  ```text
+  # Schoumans et al. (2013), Eq. 5
+  Q(z) = Q_T × e^(−k × (z − z_T))
+  # Schoumans et al. (2013), Eq. 6
+  Q̄   = Q_T × (1 − e^(−k × d)) / (k × d)
+  ```
+
+  with Q_T the sorbed P at the top of the layer, z_T = 0.2 m, d = 0.3 m and k (1 / m) solved from Eq. 6. Q̄ follows from the oxalate analysis of a 20–50 cm sample, with its own Fe-ox + Al-ox.
+
+- **Below 50 cm:** the sorbed P changes exponentially from its value at 50 cm to the value in equilibrium with the background concentration of 0.05 mg ortho-P / L at z_L: k₃ = ln(Q(0.5) / Q(z_L)) / (z_L − 0.5) (Schoumans et al., 2013, Eq. 7; background from Table 1). Where the concentration at 50 cm is below the background, k₃ is negative and the concentration rises towards it.
+- **Total dissolved P:** TP = 1.1 × ortho-P + 0.1 × e^(−ortho-P) (mg P / L; Schoumans et al., 2013, Eq. 8, after Chardon et al., 2007).
+
+Choices for FDM:
+
+- PLEASE derives C from the P-water value of each layer (Schoumans et al., 2013, Eq. 3), with one K_L of 35 m³ / mol (Table 1). FDM uses P-CaCl₂ and a K_L per field from the formula of van Doorn et al. (2025, Eq. 6), because P-CaCl₂ and the PSD are in the soil analyses and P-water often is not. For the leaching, C is the soil-solution concentration, 0.26 × P-CaCl₂; the PSD threshold (Section 3.4.2) uses the concentration in the CaCl₂ extract, 0.1 × P-CaCl₂, as van Doorn et al. (2025) do. The two K_L values of a field therefore differ.
+- Without a 20–50 cm analysis, the mean concentration of that layer is 0.28 × C₁, applied to the concentration as if P-water were proportional to it. 0.28 is the median Pw(20–50) / Pw(0–20) of the 28 paired profiles used as PLEASE input in Dupas & van der Salm (2010, Tables 11, 16 and 18) and Schoumans et al. (2013, Table 1), with a range of 0.03–0.96. One value is used for all fields: with fewer than 30 profiles, a split by land use or soil type cannot be extended to all of the Netherlands. In Table 16 the 0–20 cm values of Beltrum come from 0–30 cm samples, and the Pw of Vlietpolder was calculated from oxalate P, not measured (Dupas & van der Salm, 2010, §4.2.1).
+- A 20–50 cm layer richer than its top (Q̄ ≥ Q_T) is taken as constant at its mean. Eq. 5 with a negative k would let Q approach the sorption maximum at 50 cm, where the Langmuir concentration grows without bound (on a test field 44 instead of 1.3 kg P / ha / year).
+- The background of 0.05 mg P / L is the value of the worked example (Schoumans et al., 2013, Table 1) and is used for every soil type. On sand, 0.023 (Schuitenbeek) or the 25–75 % range of 0.006–0.046 mg P / L changes the load by ±4 % (Schoumans et al., 2013, Table 2).
+- Eq. 8 is applied to the soil solution of every layer. Chardon et al. (2007) found a much higher organic share in the topsoil solution of grassland, so the dissolved organic P of that route is probably underestimated.
 
 The leaching is not calculated, with a warning, without P-CaCl₂ or a PSD, or without the groundwater levels.
 
@@ -202,12 +255,12 @@ There are no soil-type defaults for Fe-ox and Al-ox. A delivered PSD (`a_p_sg`) 
 The threshold is the environmental PSD threshold of the topsoil (van Doorn, 2026, Eq. 5.5):
 
 ```text
-K_L     = β_max × PSD / (C_P × α_max × (100 − PSD))
-PSD_env = 100 × α_max × K_L × C_env / (β_max + α_max × K_L × C_env)
+K_L     = β_max × PSD / ((C_P / 31) × α_max × (100 − PSD))
+PSD_env = 100 × α_max × K_L × (C_env / 31) / (β_max + α_max × K_L × (C_env / 31))
 ```
 
-- `C_P` (mol / m³) = P-CaCl₂ (mg P / kg) × 0.1 / 31 (1:10 extraction).
-- `C_env` from the groundwater class: 0.1 mg P / L at a mean highest groundwater level ≤ 25 cm, rising linearly to 0.3 mg P / L at ≥ 100 cm (converted to mol / m³). The groundwater class is translated to a mean highest groundwater level with the GHG ranges of the Dutch groundwater class definitions: the middle of a closed range (e.g. Gt VI, 40–80 cm: 60 cm), and the lower bound of an open-ended range (e.g. Gt IVc, > 80 cm: 80 cm; Gt VIII, > 140 cm: 140 cm), so the strictest value of the class. An unknown class uses the strictest value.
+- `C_P` (mg P / L) = P-CaCl₂ (mg P / kg) × 0.1 (1:10 extraction); divided by 31, the molar mass of P, it is in mol / m³, the unit of the Langmuir isotherm (Schoumans & Chardon, 2015).
+- `C_env` from the groundwater class: 0.1 mg P / L at a mean highest groundwater level ≤ 25 cm, rising linearly to 0.3 mg P / L at ≥ 100 cm. The groundwater class is translated to a mean highest groundwater level with the GHG ranges of the Dutch groundwater class definitions: the middle of a closed range (e.g. Gt VI, 40–80 cm: 60 cm), and the lower bound of an open-ended range (e.g. Gt IVc, > 80 cm: 80 cm; Gt VIII, > 140 cm: 140 cm), so the strictest value of the class. An unknown class uses the strictest value.
 - `β_max` = 0.167, 0.125 for peat.
 
 Without P-CaCl₂ or PSD, a threshold of 25% is used.
@@ -229,16 +282,16 @@ The projection shows what happens to the soil if the long-term average balance i
 effective balance (kg P₂O₅ / ha / year) = long-term balance − fixation
 ```
 
-`fixation` is 20 kg P₂O₅ / ha / year on mineral soils and 0 on peat (_draft_).
+`fixation` is 20 kg P₂O₅ / ha / year on mineral soils and 0 on peat. Choice for FDM: one net value from long-term trials, the surplus that kept the P status level (20 kg P₂O₅ / ha / year on the grassland trials of Soerendonk and Zegveld; Ehlert et al., 2018) and the value of the Handboek Bodem en Bemesting. It also contains leaching, so it overlaps with the PLEASE leaching (Section 6).
 
-- **P-AL:** `ΔP-AL per year = effective balance / buffer`. The buffer (kg P₂O₅ / ha per P-AL unit, _draft_: 65 for sandy soils and dalgrond, 50 for clay, moerige klei and loess, 45 for peat, with ranges) refers to 0–25 cm and is scaled to the sampling depth. The app shows P-AL as low (< 35), medium (35–45, class Goed of the Handboek Bodem en Bemesting, all soil types) or high (> 45).
+- **P-AL:** `ΔP-AL per year = effective balance / buffer`. The buffer (kg P₂O₅ / ha per P-AL unit: 65 for sandy soils and dalgrond, 50 for clay, moerige klei and loess, 45 for peat, with ranges; choice for FDM, as no published buffer per soil type exists: on sand these values reproduce the P-AL decline of a long-term trial, −0.95 predicted against −1.0 measured per year) refers to 0–25 cm and is scaled to the sampling depth. The app shows P-AL as low (< 35), medium (35–45, class Goed of the Handboek Bodem en Bemesting, all soil types) or high (> 45).
 - **PSD** (van Doorn, 2026, Eq. 5.7): `ΔP-ox (mmol / kg) = effective balance / 2.2914 / (ρ × 1000 × d × 0.31)` and `ΔPSD = ΔP-ox / PSC × 100`, with ρ the bulk density (g / cm³; soil-type default when missing) and d the sampling depth (m; from the most recent analysis with a phosphorus value — P-AL, P-ox or PSD — otherwise 0.10 on grassland and 0.25 on arable land). The same depth scales the P-AL buffer.
 
 The time until the PSD crosses the field threshold (back below it, or above it) is reported as a class: `reached`, `< 5`, `5–10`, `10–20`, `> 20` years, or `not_reached` at this balance.
 
 #### 3.4.4. Status and Advice
 
-`assessPhosphateStatus(balance)` judges a field from its long-term average balance: where the soil phosphorus is relative to a target zone, which way it goes and how long it takes. It is a pure function of the field result (also exported from `@nmi-agro/fdm-calculator/browser`), so the rules can be tuned without recalculating cached balances. The rules are in `PHOSPHATE_STATUS_RULES` (_draft_).
+`assessPhosphateStatus(balance)` judges a field from its long-term average balance: where the soil phosphorus is relative to a target zone, which way it goes and how long it takes. It is a pure function of the field result (also exported from `@nmi-agro/fdm-calculator/browser`), so the rules can be tuned without recalculating cached balances. The rules are in `PHOSPHATE_STATUS_RULES`. The P-AL bounds (`p_al_min`, `p_al_high`) follow the class "Goed" of the Handboek Bodem en Bemesting. The margins (`p_al_margin` 3, `psd_margin` 2), the time horizons (`reach_horizon` 10 years, `stay_horizon` 20 years, `leave_soon` 5 years) and the stable-balance limit (`stable_balance` 1 kg P₂O₅ / ha / year) are choices for FDM, not taken from literature.
 
 **Target zone.** The lower bound is agronomic: P-AL ≥ 35, the lower bound of class Goed and the target value (streefgetal) of the Handboek Bodem en Bemesting, for all soil types. The upper bound is environmental: the PSD at or below the field threshold (Section 3.4.2). When the PSD is missing or not reliable for the soil type (`psd_valid` is false, e.g. calcareous sand), P-AL 35–45 is the zone.
 
@@ -298,8 +351,8 @@ Values are not rounded by the calculator.
 ## 6. Limitations
 
 - **Surface runoff and erosion are not included.** Only leaching of dissolved phosphate is estimated. Phosphate that is carried over the surface with water and soil particles (particulate P) is not. In the Netherlands this is usually a small loss because most agricultural land is flat, but it can matter locally: on the sloping loess soils of South Limburg, and on fields where overland flow reaches open ditches and trenches (on sandy soils, part of the trench losses in van Doorn et al. (2026) were particulate, assumed 10% of total P on grassland and 50% on arable land). In regions with more relief or higher erosion, runoff and erosion can be a major P loss and need their own estimate (for example with a soil-erosion model and the P content of the eroded soil).
-- **Leaching from a static soil profile.** The leaching uses the current P status and groundwater levels for every year; the P status does not change with the leaching over time. The depths of ditches and trenches are not recorded, so GLG and GHG stand in for them, and tile drains, seepage and regional weather are not used. The background concentration of 0.05 mg P / L applies to every soil type. The dissolved organic P in the topsoil solution of grassland is probably underestimated (Chardon et al., 2007). Losses measured via open trenches on P-saturated sandy soils (0.8–2.1 kg P / ha / year, van Doorn et al., 2026) can be higher than this estimate.
-- **Draft parameters.** The 20–50 cm ratio of 0.28, the peat mineralisation factors, the P-AL buffers and the fixation of 20 kg P₂O₅ / ha / year are provisional and have to be reviewed.
+- **Leaching from a static soil profile.** The leaching uses the current P status and groundwater levels for every year; the P status does not change with the leaching over time. The choices for FDM in Section 3.3 (ditch and trench depths from GLG and GHG, no tile drains or seepage, one background concentration, one 20–50 cm ratio for all fields, Eq. 8 in every layer) and the absence of regional weather limit the estimate for a single field. Losses measured via open trenches on P-saturated sandy soils (0.8–2.1 kg P / ha / year, van Doorn et al., 2026) can be higher than this estimate.
+- **Parameters without a published source.** The 20–50 cm ratio of 0.28, the peat factor `f_GWL`, the P-AL buffers and the fixation of 20 kg P₂O₅ / ha / year are choices for FDM (see their sections). The fixation partly contains leaching, which the balance also subtracts with PLEASE; this overlap is not corrected.
 - **Estimated soil data.** Where no soil analysis is available, the NMI estimates of P-ox, Fe-ox and Al-ox are used. Their uncertainty is not shown, and the PSD may be less reliable on peat, dalgrond, moerige klei and calcareous soils.
 - **Grazing with fixed values.** Excretion and grass intake per hour on pasture are the fixed values of the KringloopWijzer per animal category, and national averages for dairy cows and their young stock, not the values of the farm. The P content of the grass is the default of fresh grass of the KringloopWijzer, also when a grass silage analysis of the farm is known.
 - **Not modelled:** the release of iron-bound phosphate when peat is rewetted (only flagged).
@@ -314,6 +367,9 @@ Values are not rounded by the calculator.
 - van Doorn, M., et al. (2026). Phosphorus leaching and runoff risks from non-calcareous sandy soils with a low sorption capacity and high hydrological connectivity. _Journal of Environmental Quality_ 55, e70180. https://doi.org/10.1002/jeq2.70180
 - van der Salm, C., van Middelkoop, J.C. & Ehlert, P.A.I. (2017). Changes in soil phosphorus pools of grasslands following 17 yrs of balanced application of manure and fertilizer. _Soil Use and Management_ 33(1), 2–12. https://doi.org/10.1111/sum.12333
 - Schoumans, O.F., van der Salm, C. & Groenendijk, P. (2013). PLEASE: a simple model to determine P losses by leaching. _Soil Use and Management_ 29(S1), 138–146. https://doi.org/10.1111/sum.12008
+- Ehlert, P., van Middelkoop, J., Regelink, I., de Haan, J. & van Geel, W. (2018). _Veeljarige fosfaatveldproeven op gras- en bouwland; Syntheserapport._ Wageningen Environmental Research, Rapport 2906.
+- Dupas, R. & van der Salm, C. (2010). _Validation of the model PLEASE at site scale._ Alterra-rapport 1968.2, Wageningen.
+- van der Sluijs, P. (1982). De relatie tussen grondwatertrappen en de duur van grondwaterstanden op een bepaalde diepte. _H2O_ 15, 42–46.
 - Koopmans, G.F., Chardon, W.J., Dekker, P.H.M., Römkens, P.F.A.M. & Schoumans, O.F. (2006). Comparing different extraction methods for estimating phosphorus solubility in various soil types. _Soil Science_ 171(2), 103–116. https://doi.org/10.1097/01.ss.0000187361.00600.d6
 - Chardon, W.J., Mol, G., van der Salm, C. & Sival, F.P. (2007). _De sorptie van orthofosfaat in veengronden en kalkrijke zandgronden en het belang van organisch gebonden fosfaat._ Alterra-rapport 1480, Wageningen.
 - Schoumans, O.F. & Chardon, W.J. (2015). Phosphate saturation degree and accumulation of phosphate in various soil types in The Netherlands. _Geoderma_ 237–238, 325–335. https://doi.org/10.1016/j.geoderma.2014.08.015
