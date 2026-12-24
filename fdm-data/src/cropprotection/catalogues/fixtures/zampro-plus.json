@@ -1,0 +1,123 @@
+{
+  "id": "25324",
+  "name": "Zampro Plus",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Schimmelbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "16771", "authorisationStartDate": "2025-01-14T23:00:00Z" },
+    "expirationDate": "2029-05-30T22:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [{ "authorisationStartDate": "2026-12-01T23:00:00Z" }]
+      }
+    ],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2025-01-14T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/6_01SODLUEC5AQ47V6IRGRBKWRI2YB5RBHOV_16771_P.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 11326, "nameNL": "kaliumfosfonaten" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "453",
+        "concentrationUnit": { "unitNL": "G/L" }
+      },
+      {
+        "substance": { "id": 10622, "nameNL": "ametoctradin", "casNumber": "865318-97-4" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "75",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG01", "usesSummaryNL": "Aardappelen" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Aardappelen",
+              "eppo": [],
+              "items": [
+                { "cropNL": "Pootaardappel", "eppo": ["SOLTU"], "selected": true },
+                { "cropNL": "Consumptieaardappel", "eppo": ["SOLTU"], "selected": true },
+                { "cropNL": "Zetmeelaardappel", "eppo": ["SOLTU"], "selected": true }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Oomycetes",
+              "eppo": "1PEROO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Peronosporales",
+                  "eppo": "1PEROO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Phytophthora infestans",
+                      "eppo": "PHYTIN",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "21", "to": "89" },
+      "applicationTiming": { "fromMonth": 5, "toMonth": 8 },
+      "amountOfApplications": { "perUse": 3 },
+      "maximumProductDose": { "ratio": 3.2, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 9.6, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 5,
+      "watervolumeScale": { "min": 100, "max": 500 },
+      "phiDays": 7,
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": [
+        {
+          "category": "Grondwater",
+          "parameters": [
+            { "code": "{locatie}", "value": "in Nederland" },
+            { "code": "{start}", "value": "31/aug." },
+            { "code": "{eind}", "value": "01/mei" },
+            {
+              "code": "{zin}",
+              "value": "Om het grondwater te beschermen mag dit middel in de teelt van aardappel op zijn vroegst in het 2e kalenderjaar na de laatste toepassing op hetzelfde perceel worden toegepast, waarbij in de tussenliggende periode geen andere middelen op basis van ametoctradin mogen worden toegepast"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

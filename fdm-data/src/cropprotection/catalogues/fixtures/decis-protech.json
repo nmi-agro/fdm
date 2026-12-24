@@ -1,0 +1,164 @@
+{
+  "id": "14288",
+  "name": "Decis Protech",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Insectenbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "15889", "authorisationStartDate": "2019-08-29T22:00:00Z" },
+    "expirationDate": "2027-08-14T22:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2025-02-11T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/4_01M7EDZAZV6XVBKJAALFBJ3KOBRVEZVGK3_15889_PW4.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2022-11-03T23:00:00Z",
+            "graceUsageDate": "2025-12-30T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/87ed26bc88326b00a79f7a82dd6cabdc_15889+PW3+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2021-08-05T22:00:00Z",
+            "graceUsageDate": "2025-12-30T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/bbbb181681a9bd23c40aac9a7970a2b6_20210929_15889+PW2+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2021-06-03T22:00:00Z",
+            "graceUsageDate": "2021-08-05T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/0d653e51e8b4435f604baaa8e0295552_20191546_15889+PW1+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2019-08-29T22:00:00Z",
+            "graceUsageDate": "2021-08-05T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/54a368d84560d3dcd688dcbd382e8b9e_20130956_15889+P+WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 5177, "nameNL": "deltamethrin", "casNumber": "52918-63-5" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "15",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG 03", "usesSummaryNL": "Bieten" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Bieten",
+              "eppo": [],
+              "items": [
+                { "cropNL": "Suikerbiet", "eppo": ["BEAVA"], "selected": true },
+                { "cropNL": "Voederbiet", "eppo": ["BEAVC"], "selected": true }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Vlinders",
+              "groupScientific": "Lepidoptera",
+              "eppo": "1AGONF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Uilen (vlinder)",
+                  "groupScientific": "Noctuidae",
+                  "eppo": "1NOCTF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Gamma-uil",
+                      "organismScientific": "Autographa gamma",
+                      "eppo": "PYTOGA",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupNL": "Tripsen",
+              "groupScientific": "Thysanoptera",
+              "eppo": "1PHLAF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Tripsen",
+                  "groupScientific": "Thripidae",
+                  "eppo": "1THRIF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Vroege akkertrips",
+                      "organismScientific": "Thrips angusticeps",
+                      "eppo": "THRIAN",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "11", "to": "39" },
+      "applicationTiming": { "fromMonth": 3, "toMonth": 9 },
+      "amountOfApplications": { "perUse": 1 },
+      "maximumProductDose": { "ratio": 0.5, "measure": { "unitNL": "L/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 0.5, "measure": { "unitNL": "L/ha" } },
+      "watervolumeScale": { "min": 200, "max": 400 },
+      "phiDays": 30,
+      "remarks": "Geclaimd organisme: rupsen van de gamma uil.",
+      "restrictions": []
+    }
+  ]
+}

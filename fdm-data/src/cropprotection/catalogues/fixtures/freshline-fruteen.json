@@ -1,0 +1,63 @@
+{
+  "id": "16993",
+  "name": "Freshline Fruteen 4%",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Groeiregulator" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "15516", "authorisationStartDate": "2017-11-30T23:00:00Z" },
+    "expirationDate": "2027-11-29T23:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2017-11-30T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/2a85436bb889a3d725534b77e1087b32_20170964_15516+P+BESL.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": []
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 10569, "nameNL": "Ethyleen", "casNumber": "74-85-1" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "4",
+        "concentrationUnit": { "unitNL": "%w/w" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG 1", "usesSummaryNL": "Eetbare producten in opslag" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 3, "descriptionNL": "Binnen" }],
+      "targetCrops": [
+        {
+          "groupNL": "Voorraadbescherming opgeslagen producten",
+          "eppo": [],
+          "items": [{ "groupNL": "Eetbare producten in opslag", "eppo": [], "selected": true }]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupScientific": "Groeiregulatoren",
+          "selected": false,
+          "items": [{ "organismScientific": "Rijpen", "selected": true }]
+        }
+      ],
+      "applicationTiming": { "fromMonth": 1, "toMonth": 12 },
+      "amountOfApplications": { "perUse": 1 },
+      "maximumProductDose": { "ratio": 2.5, "measure": { "unitNL": "%" } },
+      "remarks": "Toepassingsgebied: banaan in opslag\n\nVerlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    }
+  ]
+}

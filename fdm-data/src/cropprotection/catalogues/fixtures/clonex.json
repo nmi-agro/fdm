@@ -1,0 +1,72 @@
+{
+  "id": "16361",
+  "name": "CLONEX",
+  "userType": { "type": "NonProfessional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Groeiregulator" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "15308", "authorisationStartDate": "2017-03-02T23:00:00Z" },
+    "expirationDate": "2029-01-30T23:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "NonProfessional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2017-03-02T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/f6e0b66d81dc1b353f6f1f54b32fe243_20160938_15308_NP.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": []
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 345, "nameNL": "indolylboterzuur", "casNumber": "133-32-4" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "3,28",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "# 01", "usesSummaryNL": "Sierbeplanting (planten in de vollegrond)" },
+      "userType": { "type": "NonProfessional" },
+      "targetLocations": [
+        { "id": 3, "descriptionNL": "Binnen" },
+        { "id": 1, "descriptionNL": "Bedekt" }
+      ],
+      "targetCrops": [
+        {
+          "groupNL": "In en om het huis binnen de prive-sfeer (amateur)",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Sierbeplanting (planten in de vollegrond)",
+              "eppo": [],
+              "selected": true
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupScientific": "Groeiregulatoren",
+          "selected": false,
+          "items": [
+            { "organismScientific": "Bevordering wortelvorming bij stekken", "selected": true }
+          ]
+        }
+      ],
+      "amountOfApplications": { "perUse": 1 },
+      "remarks": "Dosering middel per toepassing: De stekken met de onderste 1 - 2 cm in de vloeistof dippen. \nVerlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is bij lagere dosering niet aangetoond.",
+      "restrictions": []
+    }
+  ]
+}

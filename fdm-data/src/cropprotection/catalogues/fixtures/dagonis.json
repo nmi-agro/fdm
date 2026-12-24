@@ -1,0 +1,611 @@
+{
+  "id": "14709",
+  "name": "Dagonis",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Schimmelbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "15862", "authorisationStartDate": "2019-05-02T22:00:00Z" },
+    "expirationDate": "2028-10-30T23:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2024-07-16T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/7_01TARLYG4OG2Q6JSF2HJB2ZB43AHBCBZQL_15862_PW9.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2023-06-15T22:00:00Z",
+            "graceUsageDate": "2027-07-09T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/8e32921a7beecff231f9ff5d758d58cb_20230616_P+W.8+15862+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2023-06-15T22:00:00Z",
+            "graceUsageDate": "2027-07-09T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/c1b418e28788cd2eb62a024954e4795e_20230616+P+W.7+.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2023-05-11T22:00:00Z",
+            "graceUsageDate": "2027-07-09T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/ee34a0b53a9e1406dc93ed16a73c0126_15862+PW6+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2022-12-29T23:00:00Z",
+            "graceUsageDate": "2027-07-09T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/8691a47dd9d5899fc0e531c4a72aca96_15862+PW5+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2022-06-29T22:00:00Z",
+            "graceUsageDate": "2024-06-29T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/cd8403843d35009a6ca57110e5c45e9c_20210380_herstel+15862+pw4+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2022-03-03T23:00:00Z",
+            "graceUsageDate": "2023-12-29T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/8701cc3b4662d4315667b0ce3ed615f1_20210262_15862+PW3+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2021-03-04T23:00:00Z",
+            "graceUsageDate": "2023-12-29T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/6235574dfebc73434e2ade8cd415c22f_20210107_15862+PW2+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2021-02-04T23:00:00Z",
+            "graceUsageDate": "2023-12-29T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/5933c828a7fca32bcfe122ef7b089a12_20200319_15862+PW1+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2019-05-02T22:00:00Z",
+            "graceUsageDate": "2023-12-29T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/a390ef9b72a05ac49cef0ad08cce2cf2_20140196_15862+P+WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 8435, "nameNL": "difenoconazool", "casNumber": "119446-68-3" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "50",
+        "concentrationUnit": { "unitNL": "G/L" }
+      },
+      {
+        "substance": { "id": 10676, "nameNL": "fluxapyroxad", "casNumber": "907204-31-3" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "75",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG 01", "usesSummaryNL": "Aardappelen" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Aardappelen",
+              "eppo": [],
+              "items": [
+                { "cropNL": "Pootaardappel", "eppo": ["SOLTU"], "selected": true },
+                { "cropNL": "Consumptieaardappel", "eppo": ["SOLTU"], "selected": true },
+                { "cropNL": "Zetmeelaardappel", "eppo": ["SOLTU"], "selected": true }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Hyphomycetes",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Hyphomycetales",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Alternaria alternata",
+                      "eppo": "ALTEAL",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Alternaria solani",
+                      "eppo": "ALTESO",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "38", "to": "89" },
+      "applicationTiming": { "fromMonth": 5, "toMonth": 8 },
+      "amountOfApplications": { "perUse": 4 },
+      "maximumProductDose": { "ratio": 0.75, "measure": { "unitNL": "L/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 3, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 150, "max": 400 },
+      "phiDays": 3,
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": [
+        {
+          "category": "Grondwater",
+          "parameters": [
+            { "code": "{locatie}", "value": "in grondwaterbeschermingsgebieden" },
+            { "code": "{start}", "value": "01/jan." },
+            { "code": "{eind}", "value": "31/dec." },
+            {
+              "code": "{zin}",
+              "value": "Om het grondwater te beschermen mag dit middel niet worden toegepast in grondwaterbeschermingsgebieden"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nameOfUse": { "name": "WG 02a", "usesSummaryNL": "Witlof (trekteelt)" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 3, "descriptionNL": "Binnen" }],
+      "targetCrops": [
+        {
+          "groupNL": "Groenteteelt",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Bladgroenten",
+              "eppo": [],
+              "items": [
+                {
+                  "groupNL": "Overige bladgroenten",
+                  "eppo": [],
+                  "items": [
+                    {
+                      "groupNL": "Witlof (trekteelt)",
+                      "eppo": ["CICIF"],
+                      "items": [
+                        { "cropNL": "Witlof (trekteelt)", "eppo": ["CICIF"], "selected": true },
+                        { "cropNL": "Roodlof", "eppo": ["CICIF"], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Discomycetes",
+              "eppo": "1HELOO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Helotiales",
+                  "eppo": "1HELOO",
+                  "selected": false,
+                  "items": [
+                    { "organismScientific": "Sclerotinia", "eppo": "SCLESP", "selected": true }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Microascales",
+                  "eppo": "1MICRO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Thielaviopsis sp.",
+                      "eppo": "THIESP",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "49", "to": "49" },
+      "applicationTiming": { "fromMonth": 1, "toMonth": 12 },
+      "amountOfApplications": { "perCropSeason": 1 },
+      "maximumProductDose": { "ratio": 2.5, "measure": { "unitNL": "%" } },
+      "maximumProductDosePerCropSeason": { "ratio": 0.1, "measure": { "unitNL": "L/ton" } },
+      "phiDays": 21,
+      "remarks": "Toepassingstijdstip: na de oogst, voor de opslag\n\nVerlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken.",
+      "restrictions": [
+        {
+          "category": "Grondwater",
+          "parameters": [
+            { "code": "{locatie}", "value": "in grondwaterbeschermingsgebieden" },
+            { "code": "{start}", "value": "01/jan." },
+            { "code": "{eind}", "value": "31/dec." },
+            {
+              "code": "{zin}",
+              "value": "Om het grondwater te beschermen mag dit middel niet worden toegepast in grondwaterbeschermingsgebieden"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nameOfUse": { "name": "WG 03", "usesSummaryNL": "Aardbei" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [
+        { "id": 1, "descriptionNL": "Bedekt" },
+        { "id": 2, "descriptionNL": "Onbedekt" }
+      ],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Kleinfruit",
+              "eppo": [],
+              "items": [{ "groupNL": "Aardbei", "eppo": ["FRAAN"], "selected": true }]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Erysiphales",
+                  "eppo": "1ERYSO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Podosphaera macularis, Sphaerotheca macularis",
+                      "organismScientific": "Sphaerotheca aphanis",
+                      "eppo": "SPHRMA",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Podosphaera aphanis",
+                      "eppo": "PODOAP",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "60", "to": "89" },
+      "applicationTiming": { "fromMonth": 1, "toMonth": 12 },
+      "amountOfApplications": { "perCropSeason": 3 },
+      "maximumProductDose": { "ratio": 0.6, "measure": { "unitNL": "L/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 1.8, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 200, "max": 1200 },
+      "phiDays": 1,
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is bij lagere dosering niet beoordeeld.",
+      "restrictions": [
+        {
+          "category": "Grondwater",
+          "parameters": [
+            { "code": "{locatie}", "value": "in grondwaterbeschermingsgebieden" },
+            { "code": "{start}", "value": "01/jan." },
+            { "code": "{eind}", "value": "31/dec." },
+            {
+              "code": "{zin}",
+              "value": "Om het grondwater te beschermen mag dit middel niet worden toegepast in grondwaterbeschermingsgebieden"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nameOfUse": {
+        "name": "WG 08a",
+        "usesSummaryNL": "Vruchtgroenten van Cucurbitaceae niet-eetbare schil"
+      },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 1, "descriptionNL": "Bedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Groenteteelt",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Vruchtgroenten",
+              "eppo": [],
+              "items": [
+                {
+                  "groupNL": "Vruchtgroenten van Cucurbitaceae niet-eetbare schil",
+                  "eppo": [],
+                  "items": [
+                    { "groupNL": "Pompoen-achtigen", "eppo": ["CUUPE"], "selected": true },
+                    { "groupNL": "Meloen", "eppo": ["CUMME"], "selected": true },
+                    { "cropNL": "Watermeloen", "eppo": ["CITLA"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Dothideales",
+                  "eppo": "1DOTHO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Didymella bryoniae, Mycosphaerella melonis",
+                      "organismScientific": "Stagonosporopsis cucurbitacearum",
+                      "eppo": "DIDYBR",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Erysiphales",
+                  "eppo": "1ERYSO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Golovinomyces cichoracearum",
+                      "organismScientific": "Erysiphe cichoracearum",
+                      "eppo": "ERYSCI",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Leveillula taurica",
+                      "eppo": "LEVETA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Sphaerotheca fuliginea",
+                      "organismScientific": "Alphitomorpha fuliginea",
+                      "eppo": "SPHRFU",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "14", "to": "89" },
+      "applicationTiming": { "fromMonth": 1, "toMonth": 12 },
+      "amountOfApplications": { "perUse": 3 },
+      "maximumProductDose": { "ratio": 0.6, "measure": { "unitNL": "L/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 1.8, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 200, "max": 1500 },
+      "phiDays": 3,
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is bij lagere dosering niet beoordeeld.",
+      "restrictions": [
+        {
+          "category": "Grondwater",
+          "parameters": [
+            { "code": "{locatie}", "value": "in grondwaterbeschermingsgebieden" },
+            { "code": "{start}", "value": "01/jan." },
+            { "code": "{eind}", "value": "31/dec." },
+            {
+              "code": "{zin}",
+              "value": "Om het grondwater te beschermen mag dit middel niet worden toegepast in grondwaterbeschermingsgebieden"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nameOfUse": {
+        "name": "WG 08b",
+        "usesSummaryNL": "Vruchtgroenten van Cucurbitaceae niet-eetbare schil"
+      },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Groenteteelt",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Vruchtgroenten",
+              "eppo": [],
+              "items": [
+                {
+                  "groupNL": "Vruchtgroenten van Cucurbitaceae niet-eetbare schil",
+                  "eppo": [],
+                  "items": [
+                    { "groupNL": "Pompoen-achtigen", "eppo": ["CUUPE"], "selected": true },
+                    { "groupNL": "Meloen", "eppo": ["CUMME"], "selected": true },
+                    { "cropNL": "Watermeloen", "eppo": ["CITLA"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Dothideales",
+                  "eppo": "1DOTHO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Didymella bryoniae, Mycosphaerella melonis",
+                      "organismScientific": "Stagonosporopsis cucurbitacearum",
+                      "eppo": "DIDYBR",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Erysiphales",
+                  "eppo": "1ERYSO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Golovinomyces cichoracearum",
+                      "organismScientific": "Erysiphe cichoracearum",
+                      "eppo": "ERYSCI",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Leveillula taurica",
+                      "eppo": "LEVETA",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Sphaerotheca fuliginea",
+                      "organismScientific": "Alphitomorpha fuliginea",
+                      "eppo": "SPHRFU",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "14", "to": "89" },
+      "applicationTiming": { "fromMonth": 1, "toMonth": 12 },
+      "amountOfApplications": { "perUse": 3 },
+      "maximumProductDose": { "ratio": 0.6, "measure": { "unitNL": "L/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 1.8, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 21,
+      "watervolumeScale": { "min": 200, "max": 1500 },
+      "phiDays": 3,
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is bij lagere dosering niet beoordeeld.",
+      "restrictions": [
+        {
+          "category": "Grondwater",
+          "parameters": [
+            { "code": "{locatie}", "value": "in grondwaterbeschermingsgebieden" },
+            { "code": "{start}", "value": "01/jan." },
+            { "code": "{eind}", "value": "31/dec." },
+            {
+              "code": "{zin}",
+              "value": "Om het grondwater te beschermen mag dit middel niet worden toegepast in grondwaterbeschermingsgebieden"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

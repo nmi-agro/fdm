@@ -1,0 +1,165 @@
+{
+  "id": "9631",
+  "name": "Kerb Flo",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Onkruidbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "13152", "authorisationStartDate": "2009-02-05T23:00:00Z" },
+    "expirationDate": "2028-11-29T23:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2026-09-29T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/34_01YV5NWIADLE3KBI6F6ZDITTALHEWDD7W3_Actueel+WG+van+het+middel+Kerb+Flo+W5+september+2026.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2015-05-12T22:00:00Z",
+            "graceUsageDate": "2027-07-14T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/e03517fed22866ea4a9b01d955f0f558_13152_P+W4.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2026-09-29T22:00:00Z",
+            "graceUsageDate": "2027-07-14T22:00:00Z"
+          },
+          {
+            "authorisationStartDate": "2026-09-29T22:00:00Z",
+            "graceUsageDate": "2027-07-14T22:00:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 3093, "nameNL": "propyzamide", "casNumber": "23950-58-5" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "400",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG 07", "usesSummaryNL": "Sla; lactuca spp" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Groenteteelt",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Bladgroenten",
+              "eppo": [],
+              "items": [
+                {
+                  "groupNL": "Sla; lactuca spp",
+                  "eppo": [],
+                  "items": [
+                    { "cropNL": "Batavia", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Bindsla", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Eikenbladsla", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Ijsbergsla", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Kropsla", "eppo": ["LACSC"], "selected": true },
+                    { "cropNL": "Krulsla", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Lolla bionda", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Lollo rosso", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Pluksla (= babyleaf)", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Snijsla (= babyleaf)", "eppo": ["LACSS"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Onkruiden",
+          "groupScientific": "Plantae",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Eenjarige breedbladige onkruiden",
+              "groupScientific": "Dicotyledonae (1 year)",
+              "selected": false,
+              "items": [
+                {
+                  "organismNL": "Zwarte nachtschade",
+                  "organismScientific": "Solanum nigrum",
+                  "eppo": "SOLNI",
+                  "selected": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "00", "to": "08" },
+      "applicationTiming": { "fromMonth": 3, "toMonth": 8 },
+      "amountOfApplications": { "perUse": 1 },
+      "maximumProductDose": { "ratio": 1.75, "measure": { "unitNL": "L/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 1.75, "measure": { "unitNL": "L/ha" } },
+      "watervolumeScale": { "min": 150, "max": 600 },
+      "phiDays": 30,
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": [
+        {
+          "category": "Grondwater",
+          "parameters": [
+            { "code": "{start}", "value": "01/jan." },
+            { "code": "{eind}", "value": "31/dec." },
+            {
+              "code": "{zin}",
+              "value": "Om het grondwater te beschermen mag dit middel niet worden gebruikt in grondwaterbeschermingsgebieden."
+            },
+            { "code": "{locatie}", "value": "in grondwaterbeschermingsgebieden" }
+          ]
+        },
+        {
+          "category": "Grondwater",
+          "parameters": [
+            { "code": "{locatie}", "value": "in Nederland" },
+            { "code": "{start}", "value": "01/jan." },
+            { "code": "{eind}", "value": "31/dec." },
+            {
+              "code": "{zin}",
+              "value": "Om het grondwater te beschermen mag dit middel op zijn vroegst in het 3e kalenderjaar na de laatste toepassing op hetzelfde perceel worden toegepast, waarbij in de tussenliggende periode ook geen andere middelen op basis van propyzamide mogen worden toegepast."
+            }
+          ]
+        },
+        {
+          "category": "Grondwater",
+          "parameters": [
+            { "code": "{locatie}", "value": "in Nederland" },
+            { "code": "{start}", "value": "01/sep." },
+            { "code": "{eind}", "value": "01/mrt." },
+            {
+              "code": "{zin}",
+              "value": "Om het grondwater te beschermen mag dit middel niet worden gebruikt in de periode van 1 september tot 1 maart in de onbedekte teelt van: -sla -\tandijvie -\twitlof (pennenteelt) -\tcichorei"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

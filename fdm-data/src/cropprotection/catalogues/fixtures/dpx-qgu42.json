@@ -1,0 +1,363 @@
+{
+  "id": "15995",
+  "name": "DPX-QGU42",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Schimmelbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "15630", "authorisationStartDate": "2018-08-09T22:00:00Z" },
+    "expirationDate": "2028-03-02T23:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2025-05-06T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/4_01GTT7QPOK7LMRY4PBVBA3HOSASWUTRTSR_15630_PW1.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2019-12-05T23:00:00Z",
+            "graceUsageDate": "2026-11-06T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/bdbfe69e46fa467ee79dbe8ebc0818c5_20192014_15630+P+WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 11430, "nameNL": "oxathiapiproline", "casNumber": "1003318-67-9" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "100",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG 1", "usesSummaryNL": "Aardappelen" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Aardappelen",
+              "eppo": [],
+              "items": [
+                { "cropNL": "Pootaardappel", "eppo": ["SOLTU"], "selected": true },
+                { "cropNL": "Consumptieaardappel", "eppo": ["SOLTU"], "selected": true },
+                { "cropNL": "Zetmeelaardappel", "eppo": ["SOLTU"], "selected": true }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Oomycetes",
+              "eppo": "1PEROO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Peronosporales",
+                  "eppo": "1PEROO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Phytophthora infestans",
+                      "eppo": "PHYTIN",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "10", "to": "89" },
+      "applicationTiming": { "fromMonth": 4, "toMonth": 8 },
+      "amountOfApplications": { "perUse": 4 },
+      "maximumProductDose": { "ratio": 0.15, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 150, "max": 400 },
+      "phiDays": 7,
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 2", "usesSummaryNL": "Sla; Lactuca spp" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Groenteteelt",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Bladgroenten",
+              "eppo": [],
+              "items": [
+                {
+                  "groupNL": "Sla; Lactuca spp",
+                  "eppo": [],
+                  "items": [
+                    { "cropNL": "Batavia", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Bindsla", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Eikenbladsla", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Ijsbergsla", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Kropsla", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Krulsla", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Lolla bionda", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Lollo rosso", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Pluksla (= babyleaf)", "eppo": ["LACSS"], "selected": true },
+                    { "cropNL": "Snijsla (= babyleaf)", "eppo": ["LACSS"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Oomycetes",
+              "eppo": "1PEROO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Peronosporales",
+                  "eppo": "1PEROO",
+                  "selected": false,
+                  "items": [
+                    { "organismScientific": "Bremia lactucae", "eppo": "BREMLA", "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "15", "to": "49" },
+      "applicationTiming": { "fromMonth": 4, "toMonth": 8 },
+      "amountOfApplications": { "perUse": 2, "perCropSeason": 4 },
+      "maximumProductDose": { "ratio": 0.15, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 200, "max": 800 },
+      "phiDays": 7,
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 3", "usesSummaryNL": "Uien" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Groenteteelt",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Ui-achtigen",
+              "eppo": [],
+              "items": [
+                {
+                  "groupNL": "Uien",
+                  "eppo": [],
+                  "items": [
+                    { "cropNL": "Zaaiui", "eppo": ["ALLCE"], "selected": true },
+                    { "cropNL": "Eerstejaars plantui", "eppo": ["ALLCE"], "selected": true },
+                    { "cropNL": "Tweedejaars plantui", "eppo": ["ALLCE"], "selected": true },
+                    { "cropNL": "Zilverui", "eppo": ["ALLCE"], "selected": true },
+                    { "cropNL": "Picklers", "eppo": ["ALLCE"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Oomycetes",
+              "eppo": "1PEROO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Peronosporales",
+                  "eppo": "1PEROO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Peronospora destructor",
+                      "eppo": "PERODE",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "13", "to": "89" },
+      "applicationTiming": { "fromMonth": 4, "toMonth": 8 },
+      "amountOfApplications": { "perUse": 3 },
+      "maximumProductDose": { "ratio": 0.2, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 200, "max": 800 },
+      "phiDays": 7,
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 4", "usesSummaryNL": "Sjalotten" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Groenteteelt",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Ui-achtigen",
+              "eppo": [],
+              "items": [
+                {
+                  "groupNL": "Sjalotten",
+                  "eppo": [],
+                  "items": [
+                    { "cropNL": "Zaaisjalot", "eppo": ["ALLAS"], "selected": true },
+                    { "cropNL": "Plantsjalot", "eppo": ["ALLAS"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Oomycetes",
+              "eppo": "1PEROO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Peronosporales",
+                  "eppo": "1PEROO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Peronospora destructor",
+                      "eppo": "PERODE",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "13", "to": "89" },
+      "applicationTiming": { "fromMonth": 4, "toMonth": 8 },
+      "amountOfApplications": { "perUse": 3 },
+      "maximumProductDose": { "ratio": 0.2, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 200, "max": 800 },
+      "phiDays": 7,
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG 5", "usesSummaryNL": "Knoflook" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Groenteteelt",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Ui-achtigen",
+              "eppo": [],
+              "items": [{ "groupNL": "Knoflook", "eppo": [], "selected": true }]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Oomycetes",
+              "eppo": "1PEROO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Peronosporales",
+                  "eppo": "1PEROO",
+                  "selected": false,
+                  "items": [
+                    { "organismScientific": "Bremia lactucae", "eppo": "BREMLA", "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "13", "to": "89" },
+      "applicationTiming": { "fromMonth": 4, "toMonth": 8 },
+      "amountOfApplications": { "perUse": 3 },
+      "maximumProductDose": { "ratio": 0.2, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 7,
+      "watervolumeScale": { "min": 200, "max": 800 },
+      "phiDays": 7,
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    }
+  ]
+}

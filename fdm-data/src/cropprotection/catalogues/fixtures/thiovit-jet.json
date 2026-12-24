@@ -1,0 +1,301 @@
+{
+  "id": "139",
+  "name": "Thiovit Jet",
+  "userType": { "type": "Both" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Schimmelbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "5395", "authorisationStartDate": "1990-07-13T22:00:00Z" },
+    "expirationDate": "2027-07-30T22:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2020-12-23T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/0f1ce58b87e0049ae75b9457e9cb66bc_20201036_Herstel+5395+pw8+WG.pdf"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "userType": { "type": "NonProfessional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2017-02-02T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/79e71096367fbc3741b2be236671dbcf_20171620_5395+NP.DOCX+WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2018-12-06T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/484129e5a537acab02d7ac5b96108299_20181571_5395+PW7+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2017-04-13T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/6143a9fbe55a04b16f164404a5c5ba9b_20120906_5395_P.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2026-12-01T23:00:00Z",
+            "graceUsageDate": "2017-12-31T23:00:00Z"
+          }
+        ]
+      },
+      {
+        "userType": { "type": "NonProfessional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2026-12-01T23:00:00Z",
+            "graceUsageDate": "2017-12-31T23:00:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 3743, "nameNL": "zwavel", "casNumber": "7704-34-9" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "800",
+        "concentrationUnit": { "unitNL": "G/KG" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "# WG 01", "usesSummaryNL": "Wintertarwe" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Granen",
+              "eppo": [],
+              "items": [
+                {
+                  "groupNL": "Wintergraan",
+                  "eppo": [],
+                  "items": [{ "cropNL": "Wintertarwe", "eppo": ["TRZAW"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Erysiphales",
+                  "eppo": "1ERYSO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Blumeria graminis, Erysiphe graminis",
+                      "eppo": "ERYSGR",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "41", "to": "59" },
+      "applicationTiming": { "fromMonth": 5, "toMonth": 6 },
+      "amountOfApplications": { "perUse": 2 },
+      "maximumProductDose": { "ratio": 5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 10,
+      "watervolumeScale": { "min": 200, "max": 400 },
+      "remarks": "0,1 l/ha uitvloeier toevoegen\nVerlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "# WG 07a", "usesSummaryNL": "Perzik" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 1, "descriptionNL": "Bedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "items": [
+                {
+                  "groupNL": "Steenvruchten",
+                  "eppo": [],
+                  "items": [{ "cropNL": "Perzik", "eppo": ["PRNPS"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Hyphomycetes",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Hyphomycetales",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Stigmina carpophila",
+                      "eppo": "STIGCA",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Erysiphales",
+                  "eppo": "1ERYSO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Sphaerotheca pannosa",
+                      "organismScientific": "Podosphaera pannosa",
+                      "eppo": "SPHRPA",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "0", "to": "59" },
+      "applicationTiming": { "fromMonth": 4, "toMonth": 5 },
+      "amountOfApplications": { "perCropSeason": 1 },
+      "maximumProductDose": { "ratio": 7.5, "measure": { "unitNL": "kg/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 13.5, "measure": { "unitNL": "kg/ha" } },
+      "minimumIntervalBetweenApplications": 14,
+      "watervolumeScale": { "min": 1000, "max": 1500 },
+      "remarks": "Dosering: 0,5% (500 g/100L water)\nVerlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": {
+        "name": "# WG np 01a",
+        "usesSummaryNL": "Moestuin (eetbare gewassen in open lucht en/of kas)"
+      },
+      "userType": { "type": "NonProfessional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "In en om het huis binnen de prive-sfeer (amateur)",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Moestuin (eetbare gewassen in open lucht en/of kas)",
+              "eppo": [],
+              "selected": true
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Pleosporales",
+                  "eppo": "1PLEOO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Venturia inaequalis",
+                      "eppo": "VENTIN",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Erysiphales",
+                  "eppo": "1ERYSO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Podosphaera leucotricha",
+                      "eppo": "PODOLE",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "0", "to": "59" },
+      "applicationTiming": { "fromMonth": 3, "toMonth": 5 },
+      "amountOfApplications": { "perCropSeason": 2 },
+      "maximumProductDose": { "ratio": 100, "measure": { "unitNL": "ml/m²" } },
+      "minimumIntervalBetweenApplications": 10,
+      "watervolumeScale": { "min": 1000, "max": 1500 },
+      "restrictions": []
+    }
+  ]
+}

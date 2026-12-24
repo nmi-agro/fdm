@@ -1,0 +1,337 @@
+{
+  "id": "30070",
+  "name": "Vitorna",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Schimmelbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "16905", "authorisationStartDate": "2025-12-09T23:00:00Z" },
+    "expirationDate": "2027-07-30T22:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2025-12-09T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/4_01BSNZ7W5LVHELLJ6X35AZBO7HUFD7BER7_16905+P.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": []
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 11650, "nameNL": "mefentrifluconazool", "casNumber": "1417782-03-6" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "25",
+        "concentrationUnit": { "unitNL": "G/L" }
+      },
+      {
+        "substance": { "id": 3743, "nameNL": "zwavel", "casNumber": "7704-34-9" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "600",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG01,04,06", "usesSummaryNL": "Spelt, Wintertarwe, Zomertarwe" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Granen",
+              "eppo": [],
+              "items": [
+                {
+                  "groupNL": "Wintergraan",
+                  "eppo": [],
+                  "items": [
+                    { "cropNL": "Spelt", "eppo": ["TRZSP"], "selected": true },
+                    { "cropNL": "Wintertarwe", "eppo": ["TRZAW"], "selected": true }
+                  ]
+                },
+                {
+                  "groupNL": "Zomergraan",
+                  "eppo": [],
+                  "items": [{ "cropNL": "Zomertarwe", "eppo": ["TRZAS"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Coelomycetes",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Sphaeropsidales",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Zymoseptoria tritici, Septoria tritici",
+                      "organismScientific": "Mycosphaerella graminicola",
+                      "eppo": "SEPTTR",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Erysiphales",
+                  "eppo": "1ERYSO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Blumeria graminis, Erysiphe graminis",
+                      "eppo": "ERYSGR",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Teliomycetes",
+              "eppo": "UREDAA",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Uredinales",
+                  "eppo": "UREDAA",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Puccinia recondita f. sp. tritici",
+                      "organismScientific": "Puccinia triticina",
+                      "eppo": "PUCCRT",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Puccinia striiformis",
+                      "eppo": "PUCCST",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "30", "to": "59" },
+      "applicationTiming": { "fromMonth": 3, "toMonth": 6 },
+      "amountOfApplications": { "perUse": 2 },
+      "maximumProductDose": { "ratio": 4, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 14,
+      "watervolumeScale": { "min": 100, "max": 300 },
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG02,05", "usesSummaryNL": "Wintergerst, Zomergerst" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Granen",
+              "eppo": [],
+              "items": [
+                {
+                  "groupNL": "Wintergraan",
+                  "eppo": [],
+                  "items": [{ "cropNL": "Wintergerst", "eppo": ["HORVW"], "selected": true }]
+                },
+                {
+                  "groupNL": "Zomergraan",
+                  "eppo": [],
+                  "items": [{ "cropNL": "Zomergerst", "eppo": ["HORVS"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Hyphomycetes",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Hyphomycetales",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Drechslera teres",
+                      "organismScientific": "Pyrenophora teres",
+                      "eppo": "PYRNTE",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Loculoascomycetes",
+              "eppo": "1CAPDO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Capnodiales",
+                  "eppo": "1CAPDO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Ramularia collo-cygni",
+                      "eppo": "RAMUCC",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "30", "to": "59" },
+      "applicationTiming": { "fromMonth": 3, "toMonth": 6 },
+      "amountOfApplications": { "perUse": 2 },
+      "maximumProductDose": { "ratio": 4, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 14,
+      "watervolumeScale": { "min": 100, "max": 300 },
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG03", "usesSummaryNL": "Triticale" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Granen",
+              "eppo": [],
+              "items": [
+                {
+                  "groupNL": "Wintergraan",
+                  "eppo": [],
+                  "items": [{ "cropNL": "Triticale", "eppo": ["TTLWI"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Coelomycetes",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Sphaeropsidales",
+                  "selected": false,
+                  "items": [
+                    { "organismScientific": "Septoria", "eppo": "1SEPTG", "selected": true }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Plectomycetes",
+              "eppo": "1ERYSO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Erysiphales",
+                  "eppo": "1ERYSO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Blumeria graminis, Erysiphe graminis",
+                      "eppo": "ERYSGR",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Teliomycetes",
+              "eppo": "UREDAA",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Uredinales",
+                  "eppo": "UREDAA",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Puccinia recondita f. sp. tritici",
+                      "organismScientific": "Puccinia triticina",
+                      "eppo": "PUCCRT",
+                      "selected": true
+                    },
+                    {
+                      "organismScientific": "Puccinia striiformis",
+                      "eppo": "PUCCST",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "30", "to": "59" },
+      "applicationTiming": { "fromMonth": 3, "toMonth": 6 },
+      "amountOfApplications": { "perUse": 2 },
+      "maximumProductDose": { "ratio": 4, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 14,
+      "watervolumeScale": { "min": 100, "max": 300 },
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    }
+  ]
+}

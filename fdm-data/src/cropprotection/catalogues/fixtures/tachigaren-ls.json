@@ -1,0 +1,82 @@
+{
+  "id": "25775",
+  "name": "Tachigaren LS",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Schimmelbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "16458", "authorisationStartDate": "2022-12-01T23:00:00Z" },
+    "expirationDate": "2027-08-30T22:00:00Z",
+    "actual": [],
+    "previous": []
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 6041, "nameNL": "hymexazool", "casNumber": "10004-44-1" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "440",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG01", "usesSummaryNL": "Suikerbiet" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "items": [
+            {
+              "groupNL": "Bieten",
+              "eppo": [],
+              "items": [{ "cropNL": "Suikerbiet", "eppo": ["BEAVA"], "selected": true }]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Oomycetes",
+              "eppo": "1PEROO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Peronosporales",
+                  "eppo": "1PEROO",
+                  "selected": false,
+                  "items": [{ "organismScientific": "Pythium", "eppo": "PYTHSP", "selected": true }]
+                },
+                {
+                  "groupScientific": "Saprolegniales",
+                  "eppo": "1SAPRO",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Aphanomyces cochliodes",
+                      "eppo": "APHACO",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "00", "to": "00" },
+      "amountOfApplications": { "perCropSeason": 1 },
+      "maximumProductDose": { "ratio": 64, "measure": { "unitNL": "ml/100.000 zaden" } },
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    }
+  ]
+}
