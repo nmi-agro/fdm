@@ -79,7 +79,8 @@ export interface CatalogueCropProtectionSubstance {
   g_substance_priority_hazardous: boolean
   /**
    * Whether Annex I of Regulation (EU) 2021/1165 allows the substance in organic farming, for the
-   * function of this product. `null`: not clear from the regulation.
+   * function of this product. `null`: the regulation is not clear about it, so tell the user to
+   * check it before use.
    */
   g_substance_organic: boolean | null
 }
@@ -180,7 +181,8 @@ export interface CatalogueCropProtectionItem {
   g_label_url: string | null
   /**
    * Whether the product may be used in organic farming, derived from its active substances: `true`
-   * when all are allowed, `false` when one is not, otherwise `null` (not clear).
+   * when all are allowed, `false` when one is not, otherwise `null`: the regulation is not clear, so
+   * tell the user to check it before use.
    */
   g_organic: boolean | null
   /** Active substances in the product */

@@ -1,0 +1,82 @@
+import type { CtgbItem } from "./catalogues/ctgb-map"
+import type { CatalogueCropProtectionItem } from "./cropprotection.types"
+import organicSubstances from "./organic-substances.json"
+import prioritySubstances from "./priority-substances.json"
+import substanceCaps from "./substance-caps.json"
+
+/** Functions of a product, as in `g_outcome_types`, for which a substance counts as a herbicide */
+const HERBICIDE_FUNCTIONS = ["Onkruidbestrijdingsmiddel", "Doodspuitmiddel"]
+
+/** Units of a content that counts living units or activity, which only micro-organisms have */
+const MICRO_ORGANISM_UNIT = /^(CFU|SP|GV|IU|PIB)\//
+
+const CAS_NUMBER = /\d+-\d{2}-\d/g
+
+const organicById = new Map(
+  organicSubstances.substances.flatMap((row) => row.g_id_substance.map((id) => [id, row] as const)),
+)
+const priorityCas = new Set(prioritySubstances.substances.flatMap(({ cas }) => cas))
+
+/**
+ * Adds the data that Ctgb does not give: whether the substances are allowed in organic farming,
+ * whether they are priority hazardous substances, and the maximum amount per 12 months.
+ *
+ * @param item - Product with only the data from Ctgb
+ * @returns The product with all fields of the catalogue, except the hashes
+ */
+export function addReferenceData(item: CtgbItem): CatalogueCropProtectionItem {
+  const isHerbicide = item.g_outcome_types.some((type) => HERBICIDE_FUNCTIONS.includes(type))
+  const substances = item.substances.map((substance) => ({
+    ...substance,
+    g_substance_priority_hazardous: isPriorityHazardous(substance.g_substance_cas),
+    g_substance_organic: isOrganic(
+      substance.g_id_substance,
+      substance.g_substance_content_unit,
+      isHerbicide,
+    ),
+  }))
+
+  const substanceMax = getSubstanceMax(item)
+  return {
+    ...item,
+    g_organic: combineOrganic(substances.map((substance) => substance.g_substance_organic)),
+    substances,
+    uses: item.uses.map((use) => ({ ...use, g_use_substance_max: substanceMax })),
+  }
+}
+
+/**
+ * Whether Annex I of Regulation (EU) 2021/1165 allows a substance. A substance that is not in the
+ * list is not allowed. Micro-organisms are allowed as a group (point 3 of the annex).
+ */
+function isOrganic(id: string, unit: string | null, isHerbicide: boolean): boolean | null {
+  const row = organicById.get(id)
+  if (!row) return MICRO_ORGANISM_UNIT.test(unit ?? "")
+  if (row.except_herbicide && isHerbicide) return false
+  return row.status === "allowed" ? true : null
+}
+
+/** One substance that is not allowed is enough to exclude the product. */
+function combineOrganic(substances: (boolean | null)[]): boolean | null {
+  if (!substances.length) return null
+  if (substances.includes(false)) return false
+  return substances.includes(null) ? null : true
+}
+
+/** A Ctgb text can hold several CAS numbers, for example for a mixture. */
+function isPriorityHazardous(cas: string | null): boolean {
+  return (cas?.match(CAS_NUMBER) ?? []).some((number) => priorityCas.has(number))
+}
+
+/**
+ * Maximum for all products with the same substance together. Only for a product with one active
+ * substance: otherwise it is not clear which substance the maximum is about.
+ */
+function getSubstanceMax({ g_id_catalogue, substances }: CtgbItem): number | null {
+  if (substances.length !== 1) return null
+  const cap = substanceCaps.substances.find(
+    (row) => row.g_id_substance === substances[0].g_id_substance,
+  )
+  if (!cap || cap.except_products.some((id) => id === g_id_catalogue)) return null
+  return cap.g_use_substance_max
+}

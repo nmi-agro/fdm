@@ -1,0 +1,27 @@
+{
+  "source": "Labels (wettelijk gebruiksvoorschrift) published by Ctgb",
+  "version": "2026-12-24",
+  "substances": [
+    {
+      "g_id_substance": "10550",
+      "name": "chlorantraniliprole",
+      "g_use_substance_max": 0.07,
+      "labels": ["13555", "16257", "16617", "16730", "16800", "16920"],
+      "except_products": ["ctgb_25143"]
+    },
+    {
+      "g_id_substance": "5177",
+      "name": "deltamethrin",
+      "g_use_substance_max": 0.0375,
+      "labels": ["7774", "15889", "16347", "16606"],
+      "except_products": []
+    },
+    {
+      "g_id_substance": "7250",
+      "name": "esfenvalerate",
+      "g_use_substance_max": 0.015,
+      "labels": ["10211", "14880"],
+      "except_products": []
+    }
+  ]
+}
