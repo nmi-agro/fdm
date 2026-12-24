@@ -61,8 +61,8 @@ describe("toPrecipitationSurplusYear", () => {
     b_lu_name: "Snijmaïs",
     b_lu_croprotation: "maize" as const,
     m_cropresidue: false,
-    b_lu_start: new Date("2025-04-15"),
-    b_lu_end: new Date("2025-09-30"),
+    b_lu_start: new Date(2025, 3, 15),
+    b_lu_end: new Date(2025, 8, 30),
   }
 
   it("takes the main cultivation without a catch crop", () => {
@@ -78,7 +78,7 @@ describe("toPrecipitationSurplusYear", () => {
     b_lu: "c2",
     b_lu_catalogue: "nl_3504",
     b_lu_croprotation: "catchcrop" as const,
-    b_lu_start: new Date("2025-10-01"),
+    b_lu_start: new Date(2025, 9, 1),
     b_lu_end: null,
   }
 
@@ -96,8 +96,8 @@ describe("toPrecipitationSurplusYear", () => {
   it("leaves a catch crop of the autumn before to the previous year", () => {
     const winter = {
       ...catchCrop,
-      b_lu_start: new Date("2024-10-01"),
-      b_lu_end: new Date("2025-03-15"),
+      b_lu_start: new Date(2024, 9, 1),
+      b_lu_end: new Date(2025, 2, 15),
     }
     const year = toPrecipitationSurplusYear(
       { cultivations: [winter, cultivation] },

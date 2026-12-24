@@ -13,7 +13,6 @@ import { getPhosphateSoilTypeParameters } from "./alpha-max"
 import { DZ, LAYER_1, LAYER_2, calculateDischargeShape, scaleDischarge } from "./hydrology"
 import { P_TO_P2O5 } from "./projection"
 import {
-  MOLAR_MASS_P,
   calculateLangmuirAffinity,
   latestSoilValue,
   sortSoilAnalyses,
@@ -28,8 +27,19 @@ import {
 } from "./sorption"
 
 /**
- * Mean labile sorbed P of 20–50 cm relative to 0–20 cm, when no 20–50 cm analysis is recorded: the
- * median ratio of the P-water of both layers (Schoumans et al. 2013, Alterra-rapport 1968.2).
+ * P status of 20–50 cm relative to 0–20 cm, Pw(20–50) / Pw(0–20) (-), used when no 20–50 cm
+ * analysis is recorded. PLEASE itself has no default: it takes the P-water of the 20–50 cm layer as
+ * input (Schoumans et al. 2013; van der Salm et al. 2014, Alterra-rapport 2565, §2).
+ *
+ * Choice for FDM: the median of the 28 paired 0–20 and 20–50 cm Pw values used as PLEASE input in
+ * Dupas & van der Salm (2010, Alterra-rapport 1968.2, Tables 11, 16 and 18) and Schoumans et al.
+ * (2013, Table 1); range 0.03–0.96. One value for all fields: the sample is
+ * too small to split it by land use or soil type. In Table 16 the 0–20 cm values of Beltrum come
+ * from 0–30 cm samples, and the Pw of Vlietpolder was calculated from oxalate P, not measured
+ * (Dupas & van der Salm 2010, §4.2.1).
+ *
+ * The ratio is applied to the ortho-P concentration (assumption: Pw in proportion to the
+ * concentration), so the sorbed P of the layer follows from its own Langmuir isotherm.
  */
 const LAYER_2_RATIO = new Decimal(0.28)
 
@@ -42,8 +52,14 @@ const LAYER_2_RATIO = new Decimal(0.28)
  */
 const BACKGROUND_CONCENTRATION = new Decimal(0.05)
 
-/** Upper limit of the labile sorbed P, relative to the sorption maximum of the layer. */
+/**
+ * Upper limit of the labile sorbed P, relative to the sorption maximum of the layer (-).
+ * Implementation only: keeps the concentration of a saturated layer finite (`concentrationAt`).
+ */
 const SORBED_CAP = new Decimal(0.999)
+
+/** Lowest ratio Q̄ / Q_T that `fitDecline` solves for (-); implementation only. */
+const MIN_DECLINE_RATIO = new Decimal(1e-6)
 
 /** The phosphate leaching while it is calculated: `Decimal` values, rounded once in `field.ts`. */
 export type PhosphateLeachingDecimal = PhosphateLeachingValues<Decimal> &
@@ -183,102 +199,108 @@ function buildLeachingSoil(args: LeachingSoilArgs): {
 }
 
 /**
- * Decline rate k (1 / m) such that the mean of min(top · e^(−k · x), upper) over x from 0 to d
- * equals `mean` (bisection; negative when the sorbed P increases with depth). With `upper` at
- * least `top`, a rising profile stops at `upper` instead of overshooting it.
+ * Decline rate k (1 / m) of the sorbed P in PLEASE layer 2 (Schoumans et al. 2013, Eq. 5 and 6):
+ *
+ * Q(z) = Q_T · e^(−k · (z − z_T))                       (Eq. 5)
+ * Q̄ = Q_T · (1 − e^(−k · d)) / (k · d)                  (Eq. 6, integrated over the layer)
+ *
+ * - Q_T: sorbed P at the top of the layer, z_T (mmol / kg)
+ * - Q̄: mean sorbed P of the layer (mmol / kg)
+ * - d: thickness of the layer (m)
+ *
+ * Implementation: Eq. 6 has no closed-form solution for k, so k is solved by bisection. The ratio
+ * r = Q̄ / Q_T = (1 − e^(−k · d)) / (k · d) falls from 1 at k = 0 towards 0, and is smaller than
+ * 1 / (k · d), so the root lies between 0 and 1 / (r · d). Sixty steps narrow that interval to about
+ * 10⁻¹⁸ of its width. A ratio below 10⁻⁶ (a layer without P-ox) is raised to 10⁻⁶, so the bound
+ * stays finite.
+ *
+ * @param top - Q_T (mmol / kg).
+ * @param mean - Q̄ (mmol / kg), less than `top`.
+ * @param d - Thickness of the layer (m).
+ * @returns k (1 / m), positive.
  */
-function fitDecline(top: Decimal, mean: Decimal, d: Decimal, upper: Decimal): Decimal {
+function fitDecline(top: Decimal, mean: Decimal, d: Decimal): Decimal {
   const one = new Decimal(1)
-  const meanAt = (k: Decimal) => {
-    if (k.isZero()) return top
-    // Depth at which a rising profile reaches `upper`; beyond the layer when it never does
-    const x_c = k.isNegative()
-      ? Decimal.min(upper.dividedBy(top).ln().dividedBy(k.negated()), d)
-      : d
-    const below = top.times(one.sub(k.times(x_c).negated().exp())).dividedBy(k)
-    return below.add(upper.times(d.sub(x_c))).dividedBy(d)
-  }
-  let lo = new Decimal(-200)
-  let hi = new Decimal(200)
+  const ratio = Decimal.max(mean.dividedBy(top), MIN_DECLINE_RATIO)
+  const ratioAt = (k: Decimal) => one.sub(k.times(d).negated().exp()).dividedBy(k.times(d))
+  let lo = new Decimal(0)
+  let hi = one.dividedBy(ratio.times(d))
   for (let i = 0; i < 60; i++) {
     const mid = lo.add(hi).dividedBy(2)
-    if (meanAt(mid).gt(mean)) lo = mid
+    if (ratioAt(mid).gt(ratio)) lo = mid
     else hi = mid
   }
   return lo.add(hi).dividedBy(2)
 }
 
 /**
- * Labile sorbed P over depth (PLEASE step 5, Schoumans et al. 2013):
+ * Labile sorbed P over depth (PLEASE step 5, Schoumans et al. 2013, Eq. 2–7), in mmol / kg:
  *
- * - 0–20 cm: constant, in equilibrium with the topsoil DRP (0.26 × P-CaCl2). The Langmuir affinity
- *   K_L is the one that puts the topsoil PSD in equilibrium with that DRP (`calculateLangmuirAffinity`).
- * - 20–50 cm: starts at the topsoil concentration, so the concentration is continuous at 20 cm
- *   (PLEASE Eq. 4), and declines exponentially so that its mean equals the 20–50 cm analysis, or
- *   0.28 × the topsoil. A layer richer than the topsoil rises instead, up to the sorbed P of its
- *   own analysis and no higher.
- * - Below 50 cm: starts at the sorbed P at 50 cm, the end of the decline in layer 2, and declines
- *   exponentially to the background concentration at the bottom of the profile (Schoumans et al.
- *   2013, Eq. 7; Dupas & van der Salm 2010, Alterra-rapport 1968.2). Where the concentration at
- *   50 cm is already below the background, it stays at that value down to the bottom. PLEASE assumes
- *   a decline and does not describe this case; a rise with depth would let the deep water, which
- *   carries most of the discharge, leach more P than the layer above it holds.
+ * - 0–20 cm, layer 1: constant (tilled), Q_1 = Langmuir(Q_m,1, K_L, C_1) (`sorbedAt`), with
+ *   C_1 = 0.26 · P-CaCl2 (`P_CACL2_TO_SOIL_SOLUTION`) and K_L from the topsoil PSD and C_1
+ *   (`calculateLangmuirAffinity`).
+ * - 20–50 cm, layer 2: the top is in equilibrium with the concentration of layer 1,
+ *   Q_2,T = Langmuir(Q_m,2, K_L, C_1) (Eq. 4), and the sorbed P changes exponentially from there
+ *   (Eq. 5) so that its mean equals Q̄_2 (Eq. 6, `fitDecline`). Q̄_2 comes from the 20–50 cm
+ *   analysis (`concentrationFromOxalate`), or else Q̄_2 = Langmuir(Q_m,2, K_L, r · C_1), with r =
+ *   `LAYER_2_RATIO`.
+ * - Below 50 cm, layer 3: Q(z) = Q(50) · e^(−k_3 · (z − 0.5)), with
+ *   k_3 = ln(Q(50) / Q(z_L)) / (z_L − 0.5) (Eq. 7). Q(z_L) is in equilibrium with the background
+ *   concentration at the bottom of the profile, z_L (m).
  *
- * The sorption maximum is β_max · (Fe-ox + Al-ox), with Fe-ox + Al-ox of the topsoil from its PSC
- * (PSC = α_max · (Fe-ox + Al-ox)), and below 20 cm that of the 20–50 cm analysis when recorded.
+ * As in PLEASE, k_3 may be negative: below a poor layer 2 the sorbed P rises towards the background.
+ *
+ * Choice for FDM: a layer 2 richer than its top (Q̄_2 ≥ Q_2,T) is taken as constant at its mean
+ * Q̄_2. Eq. 5 with a negative k would let Q approach the sorption maximum at 50 cm, where the
+ * Langmuir concentration grows without bound (on a test field 44 instead of 1.3 kg P / ha / year).
+ *
+ * Q_m = β_max · (Fe-ox + Al-ox) (Schoumans & Chardon 2015, Eq. 16). For the topsoil, Fe-ox + Al-ox
+ * comes from its PSC (PSC = α_max · (Fe-ox + Al-ox), Eq. 15). Below 20 cm it is that of the
+ * 20–50 cm analysis when one is recorded.
+ *
+ * Implementation: every Q is kept at or below `SORBED_CAP` · Q_m of its layer.
  */
 function buildSorbedProfile(input: LeachingSoil, z_bottom: number) {
   const { alpha_max, beta_max } = getPhosphateSoilTypeParameters(input.b_soiltype_agr)
   const alpha = new Decimal(alpha_max)
   const beta = new Decimal(beta_max)
+
+  // Layer 1 (0–20 cm)
   const fe_al_1 = new Decimal(input.psc).dividedBy(alpha)
+  const qm_1 = beta.times(fe_al_1)
   const concentration_1 = P_CACL2_TO_SOIL_SOLUTION.times(input.a_p_cc)
   const k_l = new Decimal(
-    calculateLangmuirAffinity(
-      input.psd,
-      concentration_1.dividedBy(MOLAR_MASS_P).toNumber(),
-      alpha_max,
-      beta_max,
-    ),
+    calculateLangmuirAffinity(input.psd, concentration_1.toNumber(), alpha_max, beta_max),
   )
-  const qm_1 = beta.times(fe_al_1)
   const q_1 = sorbedAt(qm_1, k_l, concentration_1)
 
-  const l2 = input.layer_2
-  const fe_al_2 = l2 ? new Decimal(l2.a_fe_ox).add(l2.a_al_ox) : fe_al_1
+  // Layer 2 (20–50 cm)
+  const layer2Analysis = input.layer_2
+  const fe_al_2 = layer2Analysis
+    ? new Decimal(layer2Analysis.a_fe_ox).add(layer2Analysis.a_al_ox)
+    : fe_al_1
   const qm_2 = beta.times(fe_al_2)
-  const cap = qm_2.times(SORBED_CAP)
-  const q_2_top = Decimal.min(sorbedAt(qm_2, k_l, concentration_1), cap)
-  const q_2_mean = l2
-    ? sorbedAt(
-        qm_2,
-        k_l,
-        concentrationFromOxalate(new Decimal(l2.a_p_ox), fe_al_2, k_l, alpha, beta),
-      )
-    : LAYER_2_RATIO.times(q_1)
-  // Layer 2 stays between its two anchors, the top (in equilibrium with the topsoil) and the mean,
-  // so a subsoil richer than the topsoil rises to its own concentration and no further: near the
-  // sorption maximum the isotherm is so steep that an overshoot gives no meaningful concentration
-  const upper = Decimal.min(Decimal.max(q_2_top, q_2_mean), cap)
-  const k_2 = fitDecline(
-    q_2_top,
-    Decimal.min(q_2_mean, upper),
-    new Decimal(LAYER_2 - LAYER_1).dividedBy(100),
-    upper,
+  const cap_2 = qm_2.times(SORBED_CAP)
+  const q_2_top = Decimal.min(sorbedAt(qm_2, k_l, concentration_1), cap_2) // Eq. 4
+  const q_2_mean = Decimal.min(
+    layer2Analysis
+      ? sorbedAt(
+          qm_2,
+          k_l,
+          concentrationFromOxalate(new Decimal(layer2Analysis.a_p_ox), fe_al_2, k_l, alpha, beta),
+        )
+      : sorbedAt(qm_2, k_l, LAYER_2_RATIO.times(concentration_1)),
+    cap_2,
   )
-  // Layer 3 starts at the sorbed P at 50 cm, the end of the decline in layer 2 (Eq. 7)
-  const q_50 = Decimal.min(
-    q_2_top.times(
-      k_2
-        .times((LAYER_2 - LAYER_1) / 100)
-        .negated()
-        .exp(),
-    ),
-    upper,
-  )
-  // PLEASE assumes a decline to the background; where 50 cm is already below it, the profile stays
-  // at its 50 cm value instead of rising (an assumption: PLEASE does not describe this case)
-  const q_bottom = Decimal.min(sorbedAt(qm_2, k_l, BACKGROUND_CONCENTRATION), q_50)
+  const thickness_2 = new Decimal(LAYER_2 - LAYER_1).dividedBy(100)
+  // Eq. 5 and 6; null for a layer richer than its top, which is constant at its mean (see above)
+  const k_2 = q_2_mean.lt(q_2_top) ? fitDecline(q_2_top, q_2_mean, thickness_2) : null
+  const sorbed_2 = (x: Decimal) =>
+    k_2 === null ? q_2_mean : q_2_top.times(k_2.times(x).negated().exp())
+
+  // Layer 3 (below 50 cm), from Q(50) at its top to the background at z_bottom (Eq. 7)
+  const q_50 = sorbed_2(thickness_2)
+  const q_bottom = sorbedAt(qm_2, k_l, BACKGROUND_CONCENTRATION)
   const k_3 = q_50
     .dividedBy(q_bottom)
     .ln()
@@ -290,13 +312,11 @@ function buildSorbedProfile(input: LeachingSoil, z_bottom: number) {
     /** Sorbed P and sorption maximum (mmol / kg) at a depth (cm below surface). */
     at: (z: number): { q: Decimal; qm: Decimal } => {
       if (z < LAYER_1) return { q: q_1, qm: qm_1 }
-      const inLayer2 = z < LAYER_2
-      const x = new Decimal(z - (inLayer2 ? LAYER_1 : LAYER_2)).dividedBy(100)
-      const start = inLayer2 ? q_2_top : q_50
-      const k = inLayer2 ? k_2 : k_3
-      // Below 50 cm the profile runs from q_50 down to the background, never above q_50
-      const limit = inLayer2 ? upper : q_50
-      return { q: Decimal.min(start.times(k.times(x).negated().exp()), limit), qm: qm_2 }
+      if (z < LAYER_2) {
+        return { q: sorbed_2(new Decimal(z - LAYER_1).dividedBy(100)), qm: qm_2 }
+      }
+      const x = new Decimal(z - LAYER_2).dividedBy(100)
+      return { q: Decimal.min(q_50.times(k_3.times(x).negated().exp()), cap_2), qm: qm_2 }
     },
   }
 }
@@ -326,7 +346,17 @@ export function prepareProfile(input: LeachingSoil) {
   return { shape, slices, k_l: sorbed.k_l, concentration_1: sorbed.concentration_1 }
 }
 
-/** PLEASE step 6 for every 5 cm slice: the water flux and the load for the surplus of the input. */
+/**
+ * PLEASE step 6 for every 5 cm slice: the water flux and the load for the surplus of the input
+ * (Schoumans et al. 2013, Eq. 1, summed over the slices):
+ *
+ * P_loss = Σ_z J(z) · TP(z) / 100
+ *
+ * - P_loss: total P leached (kg P / ha / year)
+ * - J(z): lateral water flux of the slice (mm / year, `scaleDischarge`)
+ * - TP(z): total dissolved P of the slice (mg P / L, `calculateTotalDissolvedP`)
+ * - 100: unit conversion, 1 mm over 1 ha is 10 000 L, and 10 000 mg is 0.01 kg
+ */
 function computeProfile(input: PhosphateLeachingInput, prepared: PreparedProfile) {
   const { flux, onlyWettest } = scaleDischarge(prepared.shape, new Decimal(input.d_psp))
   const rows = prepared.slices.map((slice, i) => {

@@ -4,29 +4,29 @@ import {
   DZ,
   LAYER_1,
   calculateDischargeShape,
-  groundwaterDepthAtPercentile,
+  groundwaterDepthAtDuration,
   scaleDischarge,
 } from "./hydrology"
 
 const d = (x: number) => new Decimal(x)
 const sum = (values: Decimal[]) => values.reduce((a, v) => a.add(v), d(0)).toNumber()
 
-describe("groundwaterDepthAtPercentile", () => {
-  it("should equal the form of the duration line in months", () => {
+describe("groundwaterDepthAtDuration", () => {
+  it("should follow the duration line of Schoumans et al. (2013, Eq. 13)", () => {
     // Coefficients per month of duration D (Schoumans et al. 2013, Eq. 13)
     for (const months of [1, 3, 6, 9, 11]) {
       const b0 = 8.9 + 1.025 * months - 1.189 * months ** 2 + 0.08882 * months ** 3
       const b1 = 0.97 + 0.01333 * months - 0.01583 * months ** 2 + 0.00059 * months ** 3
       const b2 = -0.23 + 0.1228 * months
       const expected = b0 + b1 * 40 + b2 * 130
-      const depth = groundwaterDepthAtPercentile(d((months / 12) * 100), d(40), d(130))
-      expect(Math.abs(depth.toNumber() - expected)).toBeLessThan(0.5)
+      const depth = groundwaterDepthAtDuration(d(months), d(40), d(130))
+      expect(depth.toNumber()).toBeCloseTo(expected, 10)
     }
   })
 
   it("should run from about GHG in the wettest part of the year to about GLG in the driest", () => {
-    const wet = groundwaterDepthAtPercentile(d(5), d(40), d(130)).toNumber()
-    const dry = groundwaterDepthAtPercentile(d(95), d(40), d(130)).toNumber()
+    const wet = groundwaterDepthAtDuration(d(0.6), d(40), d(130)).toNumber()
+    const dry = groundwaterDepthAtDuration(d(11.4), d(40), d(130)).toNumber()
     expect(wet).toBeLessThan(45)
     expect(dry).toBeGreaterThan(125)
   })

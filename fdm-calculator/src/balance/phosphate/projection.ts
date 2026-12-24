@@ -73,7 +73,7 @@ export function kgP2O5PerPsdPoint(psc: number, a_density_sa: number, depth: numb
 /**
  * Projects the soil P status at the current balance.
  *
- * DRAFT for discussion. Two tracks, both with the balance minus fixation:
+ * Two tracks, both with the balance minus fixation:
  * - P-AL: ΔP-AL = (balance − fixation) / buffer, with the soil-type buffer
  *   scaled from 0–25 cm to the sampling depth. Years until P-AL declines to 45 (afbouwen) or 35
  *   (onderhouden), the bounds of the class "Goed".

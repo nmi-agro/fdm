@@ -43,7 +43,7 @@ export function latestSoilValue<K extends keyof SoilInput>(soilAnalyses: SoilInp
 /**
  * Determines the phosphorus saturation of the topsoil, using the data that is already available.
  *
- * DRAFT for discussion. `alpha_max` is fixed at 0.5. Order of preference:
+ * `alpha_max` is fixed at 0.5. Order of preference:
  * 1. `a_p_ox`, `a_fe_ox` and `a_al_ox` of the most recent soil analysis that has all three (measured,
  *    or NMI map values): `PSC = 0.5 · (Fe-ox + Al-ox)`, `PSD = P-ox / PSC · 100`. No range: the map
  *    values come without uncertainty.
@@ -146,17 +146,22 @@ function criticalConcentration(ghg: number): number {
  */
 export const P_CACL2_EXTRACT_RATIO = 0.1
 
-/** Molar mass of P (g / mol): mg P / L → mol / m³. */
+/**
+ * Molar mass of P (g / mol): C (mol / m³) = C (mg P / L) / 31 (Schoumans & Chardon 2015, Table 2
+ * note and Appendix A).
+ */
 export const MOLAR_MASS_P = 31
 
 /**
  * Langmuir affinity of the soil for ortho-P, in m³ / mol, from the PSD and the ortho-P concentration
  * in equilibrium with it (van Doorn et al. 2025, Eq. 6):
  *
- * K_L = β_max · PSD / (C · α_max · (100 − PSD))
+ * K_L = β_max · PSD / ((C / 31) · α_max · (100 − PSD))
+ *
+ * with C in mg P / L, so C / 31 is in mol / m³ (`MOLAR_MASS_P`).
  *
  * @param psd - Phosphate saturation degree (%), between 0 and 100.
- * @param c_p - Ortho-P concentration in equilibrium with the soil (mol / m³).
+ * @param c_p - Ortho-P concentration in equilibrium with the soil (mg P / L).
  * @param alpha_max - Maximum saturation factor (-).
  * @param beta_max - Scaling factor of the Langmuir sorption maximum (-).
  * @returns K_L in m³ / mol.
@@ -168,16 +173,15 @@ export function calculateLangmuirAffinity(
   alpha_max: number,
   beta_max: number,
 ): number {
-  return (beta_max * psd) / (c_p * alpha_max * (100 - psd))
+  return (beta_max * psd) / ((c_p / MOLAR_MASS_P) * alpha_max * (100 - psd))
 }
 
 /**
  * Calculates the PSD threshold of the topsoil for a field: the environmental threshold of
  * van Doorn (2026, Eq. 5.5).
  *
- * DRAFT for discussion.
- * - Langmuir affinity: `KL = beta_max · PSD / (C_P · alpha_max · (100 − PSD))`, with C_P (mol / m³) from
- *   P-CaCl2 (mg / kg) · 0.1 / 31 (1:10 extraction), see `calculateLangmuirAffinity`.
+ * - Langmuir affinity: `KL = beta_max · PSD / ((C_P / 31) · alpha_max · (100 − PSD))`, with C_P
+ *   (mg P / L) = P-CaCl2 (mg / kg) · 0.1 (1:10 extraction), see `calculateLangmuirAffinity`.
  * - Environmental threshold: `PSD_env = 100 · alpha_max · KL · C_env / (beta_max + alpha_max · KL · C_env)`,
  *   with C_env from the mean highest groundwater level (GHG) of the field from the NMI estimate,
  *   else from the groundwater class (see `ghgPerGroundwaterClass`), so the threshold and the
@@ -229,7 +233,7 @@ export function calculatePhosphateSaturationThreshold(
     }
   }
 
-  const c_p = (p_cc.value * P_CACL2_EXTRACT_RATIO) / MOLAR_MASS_P // mol / m³
+  const c_p = p_cc.value * P_CACL2_EXTRACT_RATIO // mg P / L
   const k_l = calculateLangmuirAffinity(psd, c_p, alpha_max, beta_max)
   const x = alpha_max * k_l * (c_p_env / MOLAR_MASS_P)
   const psd_env = (100 * x) / (beta_max + x)

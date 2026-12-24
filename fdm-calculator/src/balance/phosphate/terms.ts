@@ -99,7 +99,14 @@ function calculatePhosphateLeachingOfYear(
 /**
  * The leaching of a field over a timeframe (kg P2O5 / ha, negative): the PLEASE leaching of each
  * calendar year that the timeframe covers (`calculatePhosphateLeachingOfYear`), times the part of
- * that year in the timeframe, in years. For one calendar year this is its leaching per year times
+ * that year in the timeframe, in years:
+ *
+ * L_timeframe = Σ_y L_y · t_y
+ *
+ * - L_y: PLEASE leaching of calendar year y with its main cultivation (kg P2O5 / ha / year)
+ * - t_y: the part of year y in the timeframe (years, `yearsInTimeframe`), in local time
+ *
+ * Implementation, not from PLEASE, which gives a leaching per year. For one calendar year this is its leaching per year times
  * 365 or 366 / 365, as the deposition. Returns the warnings of the other years, with their year, so a
  * year whose leaching is not calculated stays visible next to the leaching of the timeframe.
  */

@@ -12,7 +12,7 @@ describe("calculatePhosphateSaturation sources", () => {
       {
         a_p_al: 37,
         a_source: "nl-rva-l122",
-        b_sampling_date: new Date("2025-03-01"),
+        b_sampling_date: new Date(2025, 2, 1),
         b_soiltype_agr: "dekzand",
       },
       {
@@ -20,7 +20,7 @@ describe("calculatePhosphateSaturation sources", () => {
         a_fe_ox: 29,
         a_al_ox: 36,
         a_source: "nl-other-nmi",
-        b_sampling_date: new Date("2024-01-01"),
+        b_sampling_date: new Date(2024, 0, 1),
       },
     ])
     expect(result.analysis_sources).toEqual(["nl-other-nmi"])
@@ -33,7 +33,7 @@ describe("calculatePhosphateSaturation", () => {
     const result = calculatePhosphateSaturation([
       {
         a_source: "nl-other-nmi",
-        b_sampling_date: new Date("2025-03-01"),
+        b_sampling_date: new Date(2025, 2, 1),
         a_p_ox: 12,
         a_fe_ox: 29,
         a_al_ox: 36,
@@ -52,9 +52,9 @@ describe("calculatePhosphateSaturation", () => {
 
   it("should prefer the most recent analysis with the complete oxalate triplet", () => {
     const result = calculatePhosphateSaturation([
-      { b_sampling_date: new Date("2020-01-01"), a_p_ox: 5, a_fe_ox: 50, a_al_ox: 50 },
-      { b_sampling_date: new Date("2024-01-01"), a_p_ox: 10, a_fe_ox: 50, a_al_ox: 50 },
-      { b_sampling_date: new Date("2025-01-01"), a_p_ox: 99 },
+      { b_sampling_date: new Date(2020, 0, 1), a_p_ox: 5, a_fe_ox: 50, a_al_ox: 50 },
+      { b_sampling_date: new Date(2024, 0, 1), a_p_ox: 10, a_fe_ox: 50, a_al_ox: 50 },
+      { b_sampling_date: new Date(2025, 0, 1), a_p_ox: 99 },
     ])
     expect(result.a_p_ox).toBe(10)
   })
@@ -62,7 +62,7 @@ describe("calculatePhosphateSaturation", () => {
   it("should not take the topsoil P status from a more recent 20–50 cm sample", () => {
     const soilAnalyses = [
       {
-        b_sampling_date: new Date("2022-01-01"),
+        b_sampling_date: new Date(2022, 0, 1),
         a_depth_upper: 0,
         a_depth_lower: 25,
         a_p_ox: 10,
@@ -71,7 +71,7 @@ describe("calculatePhosphateSaturation", () => {
         a_p_cc: 2,
       },
       {
-        b_sampling_date: new Date("2024-01-01"),
+        b_sampling_date: new Date(2024, 0, 1),
         a_depth_upper: 20,
         a_depth_lower: 50,
         a_p_ox: 4,
@@ -85,7 +85,7 @@ describe("calculatePhosphateSaturation", () => {
     const threshold = calculatePhosphateSaturationThreshold(saturation, soilAnalyses, 40)
     // K_L from the P-CaCl2 of the topsoil (2), not that of the 20–50 cm sample
     expect(threshold.k_l).toBeCloseTo(
-      calculateLangmuirAffinity(20, (2 * P_CACL2_EXTRACT_RATIO) / 31, 0.5, 0.167),
+      calculateLangmuirAffinity(20, 2 * P_CACL2_EXTRACT_RATIO, 0.5, 0.167),
       8,
     )
   })
@@ -227,17 +227,17 @@ describe("calculatePhosphateSaturationThreshold", () => {
 
 describe("calculateLangmuirAffinity", () => {
   it("gives the affinity of van Doorn et al. (2025, Eq. 6)", () => {
-    // PSD 37 %, P-CaCl2 3 mg / kg in the 1:10 extract: C = 0.3 / 31 mol / m³
-    const c_p = (3 * P_CACL2_EXTRACT_RATIO) / 31
+    // PSD 37 %, P-CaCl2 3 mg / kg in the 1:10 extract: C = 0.3 mg P / L = 0.3 / 31 mol / m³
+    const c_p = 3 * P_CACL2_EXTRACT_RATIO
     expect(calculateLangmuirAffinity(37, c_p, 0.5, 0.167)).toBeCloseTo(
-      (0.167 * 37) / (c_p * 0.5 * 63),
+      (0.167 * 37) / ((c_p / 31) * 0.5 * 63),
       10,
     )
   })
 
   it("is inversely proportional to the concentration", () => {
-    const a = calculateLangmuirAffinity(30, 0.01, 0.5, 0.167)
-    const b = calculateLangmuirAffinity(30, 0.026, 0.5, 0.167)
+    const a = calculateLangmuirAffinity(30, 0.31, 0.5, 0.167)
+    const b = calculateLangmuirAffinity(30, 0.806, 0.5, 0.167)
     expect(a / b).toBeCloseTo(2.6, 10)
   })
 })

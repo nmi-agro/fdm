@@ -16,7 +16,7 @@ import {
 /**
  * Rules of the phosphate status assessment.
  *
- * DRAFT: the margins and horizons are to be reviewed with the researchers.
+ * Choice for FDM: the margins and horizons have no published source.
  */
 export const PHOSPHATE_STATUS_RULES = {
   /**
@@ -85,7 +85,7 @@ function yearsRange(track: Track, to: number): ValueWithRange | null {
  * The needed balance is a long-term balance like the one of the field, so it includes the leaching:
  * needed balance = (edge − current) / horizon × kg per unit + fixation.
  *
- * DRAFT for discussion: rules and parameters in `PHOSPHATE_STATUS_RULES`.
+ * The rules and parameters are in `PHOSPHATE_STATUS_RULES`.
  *
  * @param balance - The phosphate balance of the field.
  * @returns The status.

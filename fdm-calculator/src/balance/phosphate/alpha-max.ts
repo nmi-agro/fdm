@@ -3,7 +3,6 @@ import type { SoilAnalysis } from "@nmi-agro/fdm-core"
 /**
  * Soil-type parameters of the phosphate balance prototype, per agronomic soil type.
  *
- * DRAFT for discussion.
  * - `alpha_max`: maximum saturation factor in `PSC = alpha_max · (Fe-ox + Al-ox)`. Fixed at 0.5 for all
  *   soils, the Dutch calibration (Breeuwsma & da Silva, 1992; Schoumans & Chardon, 2015) that the PSD
  *   thresholds were derived with. Soil-specific ranges are still to be decided.
@@ -70,7 +69,8 @@ const CLAY: SoilUnitDefaults = { a_density_sa_default: 1.3 }
 const MINERAL = { alpha_max: 0.5, beta_max: 0.167, fixation: 20, psd_valid: true }
 
 /**
- * DRAFT table of the soil-type parameters per `b_soiltype_agr`. To be reviewed before use beyond a prototype.
+ * Table of the soil-type parameters per `b_soiltype_agr`; see `PhosphateSoilTypeParameters` for the
+ * source or the reason of each value.
  */
 export const phosphateSoilTypeParameters: Record<SoilType, PhosphateSoilTypeParameters> = {
   dekzand: {

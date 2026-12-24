@@ -16,9 +16,7 @@ const fe_al = new Decimal(76.2)
 const a_p_ox = new Decimal(16.58)
 const psd = a_p_ox.dividedBy(alpha.times(fe_al)).times(100)
 const c = P_CACL2_TO_SOIL_SOLUTION.times(1.65)
-const k_l = new Decimal(
-  calculateLangmuirAffinity(psd.toNumber(), c.dividedBy(31).toNumber(), 0.5, 0.167),
-)
+const k_l = new Decimal(calculateLangmuirAffinity(psd.toNumber(), c.toNumber(), 0.5, 0.167))
 
 describe("sorbedAt and concentrationAt", () => {
   it("should return the concentration it started from", () => {
@@ -44,7 +42,7 @@ describe("concentrationFromOxalate", () => {
   })
 
   it("should give a K_L of 0.1 / 0.26 times the K_L on the 1:10 extract basis", () => {
-    const k_l_extract = calculateLangmuirAffinity(psd.toNumber(), (1.65 * 0.1) / 31, 0.5, 0.167)
+    const k_l_extract = calculateLangmuirAffinity(psd.toNumber(), 1.65 * 0.1, 0.5, 0.167)
     expect(k_l.toNumber()).toBeCloseTo((k_l_extract * 0.1) / 0.26, 10)
   })
 })
@@ -55,7 +53,7 @@ describe("calculateTotalDissolvedP", () => {
   })
 
   it("should be 1.1 × ortho-P plus the organic part", () => {
-    // 1.1 × 1.15 + 0.1 × 0.37^1.15 = 1.265 + 0.0319
-    expect(calculateTotalDissolvedP(new Decimal(1.15)).toNumber()).toBeCloseTo(1.2969, 4)
+    // 1.1 × 1.15 + 0.1 × e^(−1.15) = 1.265 + 0.0317 (Schoumans et al. 2013, Eq. 8)
+    expect(calculateTotalDissolvedP(new Decimal(1.15)).toNumber()).toBeCloseTo(1.2967, 4)
   })
 })

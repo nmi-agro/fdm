@@ -65,7 +65,7 @@ const forFarms =
 
 const fdm = { transaction: async (fn: (tx: FdmType) => unknown) => fn(fdm) } as unknown as FdmType
 const principal = "user" as PrincipalId
-const timeframe = { start: new Date("2025-01-01"), end: new Date("2025-12-31") }
+const timeframe = { start: new Date(2025, 0, 1), end: new Date(2025, 11, 31, 23, 59, 59, 999) }
 const fields = [
   { b_id: "f1", b_area: 2, b_bufferstrip: false },
   { b_id: "f2", b_area: 3, b_bufferstrip: false },
@@ -120,7 +120,7 @@ describe("collectInputForPhosphateBalance", () => {
       {
         l_id_herd: "herd1",
         l_id_animal: "a1",
-        l_assigning_start: new Date("2020-01-01"),
+        l_assigning_start: new Date(2020, 0, 1),
         l_assigning_end: null,
       },
     ] as never)
@@ -131,8 +131,8 @@ describe("collectInputForPhosphateBalance", () => {
     // A day more on each side, to include the whole first and last day of the timeframe in the
     // Netherlands, for all three queries
     const window = {
-      start: new Date("2020-12-31T00:00:00Z"),
-      end: new Date("2026-01-01T00:00:00Z"),
+      start: new Date(2020, 11, 31),
+      end: new Date(2026, 0, 1, 23, 59, 59, 999),
     }
     expect(vi.mocked(fdmCore.getGrazingForFarm).mock.calls[0][3]).toEqual(window)
     expect(vi.mocked(fdmCore.getHerdsForFarmInPeriod).mock.calls[0][3]).toEqual(window)
@@ -173,8 +173,8 @@ describe("collectInputForPhosphateBalance", () => {
             [
               "f1",
               [
-                { p_app_id: "old1", p_id_catalogue: "x", p_app_date: new Date("2024-04-01") },
-                { p_app_id: "old2", p_id_catalogue: "x", p_app_date: new Date("2022-04-01") },
+                { p_app_id: "old1", p_id_catalogue: "x", p_app_date: new Date(2024, 3, 1) },
+                { p_app_id: "old2", p_id_catalogue: "x", p_app_date: new Date(2022, 3, 1) },
               ],
             ],
           ])

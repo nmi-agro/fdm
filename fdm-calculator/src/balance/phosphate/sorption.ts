@@ -27,9 +27,14 @@ export const P_CACL2_TO_SOIL_SOLUTION = new Decimal(0.26)
 
 /**
  * Labile sorbed P (mmol / kg) in equilibrium with an ortho-P concentration, by the Langmuir
- * isotherm:
+ * isotherm (Schoumans & Chardon 2015, Appendix A, Eq. 2; Schoumans et al. 2013, Eq. 4):
  *
- * q = q_max · K_L · C / (1 + K_L · C)
+ * Q = Q_m · K_L · c / (1 + K_L · c),   c = C / 31
+ *
+ * - Q: labile (reversibly) sorbed P (mmol / kg)
+ * - Q_m: sorption maximum, β_max · (Fe-ox + Al-ox) (mmol / kg; Schoumans & Chardon 2015, Eq. 16)
+ * - K_L: Langmuir affinity (m³ / mol)
+ * - c: ortho-P in mol / m³; C: the same in mg P / L, divided by the molar mass of P (31 g / mol)
  *
  * @param qm - Sorption maximum q_max (mmol / kg): β_max · (Fe-ox + Al-ox).
  * @param k_l - Langmuir affinity (m³ / mol).
@@ -42,15 +47,21 @@ export function sorbedAt(qm: Decimal, k_l: Decimal, c: Decimal): Decimal {
 }
 
 /**
- * Ortho-P (mg P / L) in equilibrium with labile sorbed P, the inverse of `sorbedAt`:
+ * Ortho-P (mg P / L) in equilibrium with labile sorbed P (Schoumans et al. 2013, Eq. 2):
  *
- * C = q / (K_L · (q_max − q)) · 31
+ * c = Q / (K_L · (Q_m − Q)),   C = 31 · c
  *
- * The free sorption capacity q_max − q is kept at 10⁻⁶ · q_max or more, so a saturated layer gives
- * a high but finite concentration.
+ * - c: ortho-P in mol / m³, as PLEASE gives it; C: the same in mg P / L
+ * - Q, Q_m, K_L: as in `sorbedAt`
  *
- * @param q - Labile sorbed P (mmol / kg).
- * @param qm - Sorption maximum q_max (mmol / kg).
+ * It is the Langmuir isotherm of `sorbedAt` solved for c: Q · (1 + K_L · c) = Q_m · K_L · c, so
+ * Q = K_L · c · (Q_m − Q).
+ *
+ * Implementation only: the free sorption capacity Q_m − Q is kept at 10⁻⁶ · Q_m or more, so a
+ * saturated layer gives a high but finite concentration instead of a division by zero.
+ *
+ * @param q - Labile sorbed P Q (mmol / kg).
+ * @param qm - Sorption maximum Q_m (mmol / kg).
  * @param k_l - Langmuir affinity (m³ / mol).
  * @returns Ortho-P in the soil solution (mg P / L).
  */
@@ -60,10 +71,15 @@ export function concentrationAt(q: Decimal, qm: Decimal, k_l: Decimal): Decimal 
 
 /**
  * Ortho-P (mg P / L) of a soil layer from its oxalate analysis and the Langmuir affinity of the
- * field: `calculateLangmuirAffinity` (van Doorn et al. 2025, Eq. 6) solved for C, with
- * PSD = P-ox / (α_max · (Fe-ox + Al-ox)) · 100:
+ * field:
  *
  * C = 31 · β_max · P-ox / (α_max · K_L · (α_max · (Fe-ox + Al-ox) − P-ox))
+ *
+ * Derived for this implementation, not taken from a source: `calculateLangmuirAffinity`
+ * (van Doorn et al. 2025, Eq. 6), K_L = β_max · PSD / ((C / 31) · α_max · (100 − PSD)), solved for
+ * C, with the PSD of the layer from its oxalate analysis, PSD = P-ox / (α_max · (Fe-ox + Al-ox)) · 100
+ * (Schoumans & Chardon 2015, Eq. 14 and 15). PLEASE derives this concentration from the P-water of
+ * the layer instead (Schoumans et al. 2013, Eq. 3), which FDM does not record.
  *
  * A layer at or above its sorption capacity gives a high but finite concentration.
  *
@@ -89,13 +105,14 @@ export function concentrationFromOxalate(
 const TOTAL_P_PER_ORTHO_P = new Decimal(1.1)
 /** Total P (mg P / L) at an ortho-P of 0 (Chardon et al. 2007, Fig. 3). */
 const TOTAL_P_AT_ZERO_ORTHO_P = new Decimal(0.1)
-/** Base of the exponential decline of the organic part with ortho-P (Chardon et al. 2007, Fig. 3). */
-const ORGANIC_P_DECLINE = new Decimal(0.37)
 
 /**
  * Total dissolved P (mg P / L): ortho-P plus dissolved organic P.
  *
- * TP = 1.1 · MRP + 0.1 · 0.37^MRP   (MRP = molybdate-reactive P ≈ ortho-P, both in mg P / L)
+ * TP = 1.1 · ortho-P + 0.1 · e^(−ortho-P)   (Schoumans et al. 2013, Eq. 8; both in mg P / L)
+ *
+ * PLEASE takes this relation from Chardon et al. (2007), who give it for the molybdate-reactive P
+ * (MRP ≈ ortho-P) as 1.1 · MRP + 0.1 · 0.37^MRP; 0.37 is e^(−1) rounded.
  *
  * Chardon, W.J., Mol, G., van der Salm, C. & Sival, F.P. (2007). De sorptie van orthofosfaat in
  * veengronden en kalkrijke zandgronden en het belang van organisch gebonden fosfaat. Alterra-rapport
@@ -114,5 +131,5 @@ const ORGANIC_P_DECLINE = new Decimal(0.37)
 export function calculateTotalDissolvedP(ortho_p: Decimal): Decimal {
   return ortho_p
     .times(TOTAL_P_PER_ORTHO_P)
-    .add(TOTAL_P_AT_ZERO_ORTHO_P.times(ORGANIC_P_DECLINE.pow(ortho_p)))
+    .add(TOTAL_P_AT_ZERO_ORTHO_P.times(ortho_p.negated().exp()))
 }
