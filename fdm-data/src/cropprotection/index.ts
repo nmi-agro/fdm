@@ -1,5 +1,4 @@
 import type { CtgbFile } from "./catalogues/ctgb-file"
-import type { CtgbItem } from "./catalogues/ctgb-map"
 import type {
   CatalogueCropProtection,
   CatalogueCropProtectionItem,
@@ -11,7 +10,6 @@ import areaRules from "./area-rules.json"
 import { unpackCatalogue } from "./catalogues/ctgb-file"
 import cropLinks from "./crops.json"
 import { hashContent } from "./hash"
-import { addReferenceData } from "./reference-data"
 
 /**
  * Gives the products of a crop protection catalogue, with their active substances and legal uses.
@@ -38,7 +36,9 @@ export async function getCropProtectionCatalogue(
   catalogueName: CatalogueCropProtectionName,
 ): Promise<CatalogueCropProtection> {
   const file = await loadCatalogue(catalogueName)
-  return await Promise.all(unpackCatalogue(file).map(completeItem))
+  // Loaded here, so that the reference files are not in a browser bundle that uses other functions
+  const { addReferenceData } = await import("./reference-data")
+  return await Promise.all(unpackCatalogue(file).map(addReferenceData).map(addHashes))
 }
 
 /**
@@ -62,6 +62,8 @@ export async function getCropProtectionCatalogueDate(
  * Cultivations without a crop on the labels, such as a pond, have no link. Neither have those that
  * stand for many crops, such as "bos- en haagplanten". The links with `checked: false` are a draft
  * that nobody has checked yet.
+ *
+ * EPPO codes: EPPO (https://gd.eppo.int), last download on 24 December 2026.
  *
  * All callers get the same list, so do not change it.
  *
@@ -100,9 +102,11 @@ async function loadCatalogue(catalogueName: CatalogueCropProtectionName): Promis
   return (await import("./catalogues/ctgb.json")).default as unknown as CtgbFile
 }
 
-/** Adds the reference data and the hashes to a product. */
-async function completeItem(ctgbItem: CtgbItem): Promise<CatalogueCropProtectionItem> {
-  const { uses, ...product } = addReferenceData(ctgbItem)
+/** Adds a hash to a product and to each of its uses. */
+async function addHashes({
+  uses,
+  ...product
+}: CatalogueCropProtectionItem): Promise<CatalogueCropProtectionItem> {
   return {
     ...product,
     uses: await Promise.all(
