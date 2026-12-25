@@ -25,8 +25,9 @@ export async function getFieldByCentroid(
     const iter = deserializeFgb(availableFieldsUrl, bbox)
     for await (const feature of iter) {
       // Verify the centroid is actually inside the polygon
-      if (feature.geometry && booleanPointInPolygon(pt, feature as any)) {
-        return feature
+      const { geometry } = feature
+      if (geometry && booleanPointInPolygon(pt, feature as any)) {
+        return { ...feature, geometry }
       }
     }
   } catch (error) {

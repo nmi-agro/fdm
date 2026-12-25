@@ -237,9 +237,13 @@ export function FieldsSourceAvailable({
                 // Do NOT check signal.aborted here. FlatGeobuf does not
                 // support AbortController, so its HTTP Range requests
                 // continue regardless.
+                const { geometry } = feature
+                // A feature without geometry can't be drawn on the map
+                if (!geometry) continue
                 const catalogueKey = feature.properties?.b_lu_catalogue
                 featureClass.features.push({
                   ...feature,
+                  geometry,
                   id: i,
                   properties: {
                     ...feature.properties,
