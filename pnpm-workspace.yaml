@@ -15,20 +15,20 @@ packages:
   - fdm-otel
 
 catalog:
-  "@better-auth/api-key": 1.7.30
-  "@better-auth/core": 1.7.30
+  "@better-auth/api-key": 1.7.32
+  "@better-auth/core": 1.7.32
   "@types/node": ^26.6.12
   "@dotenvx/dotenvx": ^2.38.2
   jose: ^6.3.1
   "@vitest/coverage-v8": 5.1.2
-  better-auth: 1.7.30
+  better-auth: 1.7.32
   drizzle-kit: ^0.31.11
   drizzle-orm: ^0.45.4
   nanoid: ^6.0.2
-  tsdown: 0.23.10
+  tsdown: 0.23.12
   typedoc: ^0.28.20
   typedoc-plugin-missing-exports: ^4.1.4
-  typescript: ^7.0.2
+  typescript: ^7.1.2
   vite-tsconfig-paths: ^5.1.4
   vitest: ^5.1.2
   zod: ^4.6.7
