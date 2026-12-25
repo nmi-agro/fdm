@@ -615,8 +615,8 @@ importers:
         specifier: ^22.4.0
         version: 22.4.0(supports-color@8.1.1)
       flatgeobuf:
-        specifier: 4.7.0
-        version: 4.7.0
+        specifier: 4.8.0
+        version: 4.8.0
       framer-motion:
         specifier: ^15.0.3
         version: 15.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8482,8 +8482,8 @@ packages:
   flatbush@4.10.0:
     resolution: {integrity: sha512-YO9i4RB4mkB+zVtuywtfFtfN192bgllytr0ioHk0b9CrFvBzCF8lA6+VeqtSHnNwNRqq+7Fzi4sCheLVHKeMsQ==}
 
-  flatgeobuf@4.7.0:
-    resolution: {integrity: sha512-Dy8RpnO0cnFoz4HWFsGCbDYoMG3K588kJr6/Btw35d2BtDD8/sbk5eu0ti0AB3tVB2gV7omamzf+5vDgSLjvqg==}
+  flatgeobuf@4.8.0:
+    resolution: {integrity: sha512-JvsaOUCwgoVjr0HgBx0gmu9YbBruczQnl7uZHeK/x8SNm6lIK37A16jdDzyEpop5cTeNMrD46xRmag/q6NahpA==}
 
   follow-redirects@1.16.3:
     resolution: {integrity: sha512-toOSoqN6d51Wjf1aOFJYcoVv1aND9rj/CwjLU0Vz40oDuSpWDayCeKe4JpL5NL0WdFvoOOCI3BRo69HahjbR1A==}
@@ -20566,7 +20566,7 @@ snapshots:
 
   flatbush@4.10.0: {}
 
-  flatgeobuf@4.7.0:
+  flatgeobuf@4.8.0:
     dependencies:
       '@bokuweb/zstd-wasm': 0.0.27
       '@repeaterjs/repeater': 3.1.0
