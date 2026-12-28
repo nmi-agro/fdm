@@ -24,7 +24,7 @@ related:
   - account
   - samenwerken
   - ai-assistenten
-updated: 2026-12-21
+updated: 2026-12-28
 ---
 
 Met de API van {{appName}} koppel je je eigen software aan je bedrijfsgegevens: een eigen dashboard, een adviessysteem of een koppeling met een ander pakket. Dit hoofdstuk is bedoeld voor technische gebruikers en ontwikkelaars. Gebruik je alleen de app, dan heb je de API niet nodig.
@@ -39,7 +39,7 @@ De API geeft je dezelfde gegevens en berekeningen als de app:
 - bodemanalyses, ook het uploaden en uitlezen van PDF-rapporten;
 - bedrijfsinstellingen zoals biologische certificering, derogatie en beweiding;
 - berekeningen zoals de stikstofbalans, de organische-stofbalans, de gebruiksruimte en het bemestingsadvies;
-- het bemestingsplan als PDF.
+- het bemestingsplan en het BedrijfsBodemWaterPlan (BBWP), als PDF en JSON.
 
 ## Een API-sleutel maken {#api-sleutels}
 
@@ -76,7 +76,7 @@ Kom je boven een limiet, dan krijg je een foutmelding en probeer je het even lat
 
 Om misbruik te voorkomen gelden via de API ook deze grenzen:
 
-- Een bedrijf kan via de API maximaal 500 percelen hebben. Bij een groter bedrijf werken overzichten en berekeningen van het hele bedrijf en het importeren van percelen niet via de API. Gegevens van een los perceel kun je wel opvragen.
+- Een bedrijf kan via de API maximaal 500 percelen hebben. Bij een groter bedrijf werken overzichten en berekeningen van het hele bedrijf, het maken van rapporten en het importeren van percelen niet via de API. Gegevens van een los perceel kun je wel opvragen.
 - Je kunt via de API maximaal 10 nieuwe bedrijven per 24 uur aanmaken, met al je sleutels samen.
 
 In {{appName}} zelf gelden deze grenzen niet.
