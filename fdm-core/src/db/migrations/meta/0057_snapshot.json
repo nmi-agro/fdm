@@ -1,5 +1,5 @@
 {
-  "id": "aebd4b80-3499-4364-b92a-87a51e8f9d22",
+  "id": "5dc11859-f82a-43f6-baff-a5a89344ffd4",
   "prevId": "6d6eb450-8b40-4aa8-9a5b-be2a6be4b837",
   "version": "7",
   "dialect": "postgresql",
@@ -1475,7 +1475,23 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "g_source_idx": {
+          "name": "g_source_idx",
+          "columns": [
+            {
+              "expression": "g_source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

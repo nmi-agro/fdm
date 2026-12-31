@@ -179,6 +179,7 @@ CREATE UNIQUE INDEX "g_id_rule_idx" ON "fdm"."cropprotection_area_rules" USING b
 CREATE UNIQUE INDEX "g_id_catalogue_idx" ON "fdm"."cropprotection_catalogue" USING btree ("g_id_catalogue");--> statement-breakpoint
 CREATE UNIQUE INDEX "g_id_product_substance_idx" ON "fdm"."cropprotection_catalogue_substances" USING btree ("g_id_product_substance");--> statement-breakpoint
 CREATE INDEX "cropprotection_catalogue_substances_g_id_catalogue_idx" ON "fdm"."cropprotection_catalogue_substances" USING btree ("g_id_catalogue");--> statement-breakpoint
+CREATE UNIQUE INDEX "g_source_idx" ON "fdm"."cropprotection_catalogue_syncing" USING btree ("g_source");--> statement-breakpoint
 CREATE UNIQUE INDEX "g_id_use_crops_idx" ON "fdm"."cropprotection_catalogue_use_crops" USING btree ("g_id_use_crops");--> statement-breakpoint
 CREATE UNIQUE INDEX "g_id_use_restriction_idx" ON "fdm"."cropprotection_catalogue_use_restrictions" USING btree ("g_id_use_restriction");--> statement-breakpoint
 CREATE INDEX "cropprotection_catalogue_use_restrictions_g_id_use_idx" ON "fdm"."cropprotection_catalogue_use_restrictions" USING btree ("g_id_use");--> statement-breakpoint

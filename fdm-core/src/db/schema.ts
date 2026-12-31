@@ -2779,12 +2779,16 @@ export type cropProtectionCatalogueUseRestrictionsTypeInsert =
   typeof cropProtectionCatalogueUseRestrictions.$inferInsert
 
 /** The date of the source data that is in the catalogue tables. */
-export const cropProtectionCatalogueSyncing = fdmSchema.table("cropprotection_catalogue_syncing", {
-  g_source: text().$type<CatalogueCropProtectionName>().primaryKey(),
-  g_source_date: date({ mode: "string" }).notNull(), // Day on which the source was downloaded
-  created: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  updated: timestamp({ withTimezone: true }),
-})
+export const cropProtectionCatalogueSyncing = fdmSchema.table(
+  "cropprotection_catalogue_syncing",
+  {
+    g_source: text().$type<CatalogueCropProtectionName>().primaryKey(),
+    g_source_date: date({ mode: "string" }).notNull(), // Day on which the source was downloaded
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [uniqueIndex("g_source_idx").on(table.g_source)],
+)
 
 export type cropProtectionCatalogueSyncingTypeSelect =
   typeof cropProtectionCatalogueSyncing.$inferSelect
