@@ -26,6 +26,7 @@
   "ignorePatterns": [
     ".claude/skills/**",
     "fdm-data/src/cropprotection/catalogues/ctgb.json",
-    "fdm-data/src/cropprotection/crops.json"
+    "fdm-data/src/cropprotection/crops.json",
+    "fdm-data/src/cropprotection/label-corrections.json"
   ]
 }

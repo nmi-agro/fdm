@@ -17,13 +17,17 @@ const CAS_NUMBER = /\d+-\d{2}-\d/g
 const organicById = new Map(
   organicSubstances.substances.flatMap((row) => row.g_id_substance.map((id) => [id, row] as const)),
 )
-const correctionByUse = new Map(labelCorrections.uses.map((row) => [row.g_use_key, row]))
+const correctionsByUse = new Map<string, LabelCorrection[]>()
+for (const row of labelCorrections.uses as LabelCorrection[]) {
+  correctionsByUse.set(row.g_use_key, [...(correctionsByUse.get(row.g_use_key) ?? []), row])
+}
 const priorityCas = new Set(prioritySubstances.substances.flatMap(({ cas }) => cas))
 
 /**
  * Adds the data that Ctgb does not give: whether the substances are allowed in organic farming,
  * whether they are priority hazardous substances, the maximum amount per 12 months, and whether a use
- * is only for a crop grown for seed or young plants. Also corrects the values that differ from the label.
+ * is only for a crop grown for seed or young plants. Also corrects the values and crops that differ from
+ * the label.
  *
  * @param item - Product with only the data from Ctgb
  * @returns The product with all fields of the catalogue, except the hashes
@@ -48,7 +52,7 @@ export function addReferenceData(item: CtgbItem): CatalogueCropProtectionItem {
     ...item,
     g_organic: combineOrganic(substances.map((substance) => substance.g_substance_organic)),
     substances,
-    uses: item.uses.map(correctUse).map((use) => ({
+    uses: item.uses.flatMap(correctUse).map((use) => ({
       ...use,
       g_use_crop_purpose: getCropPurpose(use),
       g_use_substance_max: substanceMax,
@@ -56,23 +60,64 @@ export function addReferenceData(item: CtgbItem): CatalogueCropProtectionItem {
   }
 }
 
+/** Values and crops of a use that Ctgb filled in differently from the label */
+interface LabelCorrection {
+  g_use_key: string
+  product: string
+  /** The wrong values. The correction is only used while Ctgb still gives these. */
+  ctgb: Partial<CtgbItemUse>
+  /** The values of the label */
+  label: Partial<CtgbItemUse>
+  /** Crops that Ctgb gives for this use, but that are not on the label for the open field */
+  crops_not_on_label?: string[]
+  /** For a use in which the crops have different values on the label: the crops of this correction */
+  crops?: string[]
+  /** Added to the key of the use for these crops, because every use needs its own key */
+  part?: string
+}
+
 /**
  * Replaces the values of a use that Ctgb filled in differently from the label, such as 14 kg/ha for
- * 0.14 kg/ha. A value is only replaced while Ctgb still gives the wrong one.
+ * 0.14 kg/ha.
+ *
+ * @returns The use. More than one when its crops have different values on the label, and none when no
+ * crop of the use is on the label.
  */
-function correctUse(use: CtgbItemUse): CtgbItemUse {
-  const row = correctionByUse.get(use.g_use_key)
-  if (!row) return use
-  const { ctgb, label, crops_not_on_label: otherCrops = [] } = row
-  const current = Object.fromEntries(
-    Object.keys(ctgb).map((key) => [key, use[key as keyof CtgbItemUse]]),
+function correctUse(use: CtgbItemUse): CtgbItemUse[] {
+  const rows = (correctionsByUse.get(use.g_use_key) ?? []).filter(({ ctgb }) =>
+    hasValues(use, ctgb),
   )
-  if (JSON.stringify(current) !== JSON.stringify(ctgb)) return use
-  return {
-    ...use,
-    ...label,
-    g_use_crops: use.g_use_crops.filter(({ name }) => !otherCrops.includes(name)),
+  if (!rows.length) return [use]
+  const removed = new Set(rows.flatMap((row) => row.crops_not_on_label ?? []))
+  const separate = new Set(rows.flatMap((row) => row.crops ?? []))
+  const onLabel = use.g_use_crops.filter(({ name }) => !removed.has(name))
+
+  const main = rows.find((row) => !row.crops)
+  const corrected = [
+    {
+      ...use,
+      ...main?.label,
+      g_use_crops: onLabel.filter(({ name }) => !separate.has(name)),
+    },
+  ]
+  for (const { crops, label, part } of rows) {
+    if (!crops) continue
+    corrected.push({
+      ...use,
+      ...label,
+      g_use_key: `${use.g_use_key}_${part}`,
+      g_use_crops: onLabel.filter(({ name }) => crops.includes(name)),
+    })
   }
+  return corrected.filter(({ g_use_crops: crops }) => crops.length > 0)
+}
+
+/** Whether a use has these values. */
+function hasValues(use: CtgbItemUse, values: Partial<CtgbItemUse>): boolean {
+  // As text, because some values are lists
+  return Object.entries(values).every(
+    ([key, value]) => JSON.stringify(use[key as keyof CtgbItemUse]) === JSON.stringify(value),
+  )
 }
 
 /**

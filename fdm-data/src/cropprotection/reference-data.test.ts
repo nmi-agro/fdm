@@ -147,20 +147,51 @@ describe("corrections from the label", () => {
   const products = unpackCatalogue(ctgb as unknown as CtgbFile)
   const uses = new Map(products.flatMap((item) => item.uses.map((use) => [use.g_use_key, use])))
 
+  const rows: {
+    g_use_key: string
+    product: string
+    ctgb: object
+    label: object
+    crops_not_on_label?: string[]
+    crops?: string[]
+    part?: string
+  }[] = labelCorrections.uses
+  const cropNames = (use?: { g_use_crops: { name: string }[] }) =>
+    use?.g_use_crops.map(({ name }) => name) ?? []
+
   // When this fails, Ctgb changed the use: read the label again and remove or change the correction
-  it.each(labelCorrections.uses)("$product $g_use_key is still needed", (row) => {
-    expect(uses.get(row.g_use_key)).toMatchObject(row.ctgb)
-    const names = uses.get(row.g_use_key)?.g_use_crops.map(({ name }) => name)
-    expect(names).toEqual(expect.arrayContaining(row.crops_not_on_label ?? []))
+  it.each(rows)("$product $g_use_key $part is still needed", (row) => {
+    const use = uses.get(row.g_use_key)
+    expect(use).toMatchObject(row.ctgb)
+    expect(Object.keys(row.ctgb).sort()).toEqual(Object.keys(row.label).sort())
+    for (const [key, value] of Object.entries(row.label)) {
+      expect(use![key as keyof typeof use]).not.toEqual(value)
+    }
+    expect(cropNames(use)).toEqual(
+      expect.arrayContaining([...(row.crops_not_on_label ?? []), ...(row.crops ?? [])]),
+    )
   })
 
-  it.each(labelCorrections.uses)("$product $g_use_key gets the values of the label", (row) => {
+  it.each(rows)("$product $g_use_key $part gets the values of the label", (row) => {
     const use = uses.get(row.g_use_key)!
-    const [corrected] = addReferenceData(makeItem([], { uses: [use] })).uses
-    expect(corrected).toMatchObject(row.label)
-    const names = corrected.g_use_crops.map(({ name }) => name)
-    expect(names.length).toBeGreaterThan(0)
-    for (const crop of row.crops_not_on_label ?? []) expect(names).not.toContain(crop)
+    const corrected = addReferenceData(makeItem([], { uses: [use] })).uses
+    const key = row.crops ? `${row.g_use_key}_${row.part}` : row.g_use_key
+    const found = corrected.find((item) => item.g_use_key === key)
+    if (found) expect(found).toMatchObject(row.label)
+    if (row.crops) expect(new Set(cropNames(found))).toEqual(new Set(row.crops))
+    const kept = corrected.flatMap(cropNames)
+    for (const crop of row.crops_not_on_label ?? []) expect(kept).not.toContain(crop)
+    // No other crop gets lost
+    const removed = new Set(row.crops ? [] : row.crops_not_on_label)
+    if (!row.crops) {
+      expect(new Set(kept)).toEqual(new Set(cropNames(use).filter((name) => !removed.has(name))))
+    }
+  })
+
+  it("name every use and part once", () => {
+    const keys = rows.map((row) => `${row.g_use_key} ${row.part ?? ""}`)
+    expect(new Set(keys).size).toBe(keys.length)
+    for (const row of rows) expect(row.part === undefined).toBe(row.crops === undefined)
   })
 
   it("are not used when Ctgb gives another value", () => {

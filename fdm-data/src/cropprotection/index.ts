@@ -38,7 +38,11 @@ export async function getCropProtectionCatalogue(
   const file = await loadCatalogue(catalogueName)
   // Loaded here, so that the reference files are not in a browser bundle that uses other functions
   const { addReferenceData } = await import("./reference-data")
-  return await Promise.all(unpackCatalogue(file).map(addReferenceData).map(addHashes))
+  const items = unpackCatalogue(file)
+    .map(addReferenceData)
+    // Ctgb gives a few products uses in the open field that are not on the label
+    .filter(({ uses }) => uses.length > 0)
+  return await Promise.all(items.map(addHashes))
 }
 
 /**

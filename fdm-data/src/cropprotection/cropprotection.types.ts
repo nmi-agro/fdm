@@ -143,16 +143,22 @@ export interface CatalogueCropProtectionUse {
   g_use_months: number[] | null
   /**
    * Maximum dose per application, in `g_use_dose_unit`; `null` also when Ctgb gives a dose above
-   * `g_use_dose_max_season`, which is then `null` too. Source: `maximumProductDose`.
+   * `g_use_dose_max_season`, which is then `null` too. For a treatment of spots, strips or paths it
+   * is the maximum per hectare of the whole field; the label can give a higher dose for the treated
+   * area only. Source: `maximumProductDose`.
    */
   g_use_dose_max: number | null
   /** Unit of the dose, e.g. "L/ha", "kg/ha" or "%" */
   g_use_dose_unit: string | null
-  /** Maximum number of applications per crop cycle. Source: `amountOfApplications.perUse`. */
+  /**
+   * Maximum number of applications per crop cycle; `null` when the label does not give it, which
+   * does not mean zero. Source: `amountOfApplications.perUse`.
+   */
   g_use_applications_max_cultivation: number | null
   /**
-   * Maximum number of applications per 12 months. Source: `amountOfApplications.perCropSeason`,
-   * which holds the number per 12 months on the label, despite its name.
+   * Maximum number of applications per 12 months; `null` when the label does not give it, which does
+   * not mean zero. Source: `amountOfApplications.perCropSeason`, which holds the number per 12 months
+   * on the label, despite its name.
    */
   g_use_applications_max_12_months: number | null
   /**
@@ -174,8 +180,9 @@ export interface CatalogueCropProtectionUse {
   /** Highest water volume (L/ha). Source: `watervolumeScale.max`. */
   g_use_water_max: number | null
   /**
-   * Minimum number of days between the last application and the harvest. Ctgb leaves it out for some
-   * uses that have it on the label, so `null` does not mean that there is none. Source: `phiDays`.
+   * Minimum number of days between the last application and the harvest. `null` does not mean that
+   * there is no limit: the label can give a last growth stage instead of days, see
+   * `g_use_bbch_max`, and Ctgb leaves out some values. Source: `phiDays`.
    */
   g_use_pre_harvest_interval: number | null
   /** Remarks on the label. Source: `remarks`. */
