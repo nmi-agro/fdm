@@ -33,7 +33,8 @@ beforeAll(async () => {
   fdm = createTestFdm()
   await seedCatalogues(fdm)
   principal_id = (await createTestUser(fdm)).principal_id
-})
+  // The first sync of the crop protection catalogue takes a few seconds
+}, 60_000)
 
 type Name = ImportFarmStep["functionName"]
 type StepOf<N extends Name> = Extract<ImportFarmStep, { functionName: N }>

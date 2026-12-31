@@ -9,6 +9,7 @@ export type Resource =
   | "soil_analysis"
   | "soil_image"
   | "fertilizer_application"
+  | "cropprotection_application"
   | "report"
   | "harvesting"
   | "farm_group"

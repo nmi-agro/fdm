@@ -28,6 +28,7 @@ export const resources: Resource[] = [
   "field",
   "cultivation",
   "fertilizer_application",
+  "cropprotection_application",
   "report",
   "soil_analysis",
   "soil_image",
@@ -161,6 +162,21 @@ export const permissions: Permission[] = [
   },
   {
     resource: "fertilizer_application",
+    role: "researcher",
+    action: ["read"],
+  },
+  {
+    resource: "cropprotection_application",
+    role: "owner",
+    action: ["read", "write", "list", "share"],
+  },
+  {
+    resource: "cropprotection_application",
+    role: "advisor",
+    action: ["read", "write", "list"],
+  },
+  {
+    resource: "cropprotection_application",
     role: "researcher",
     action: ["read"],
   },
@@ -1110,9 +1126,9 @@ function buildBeadsFromRow(
 /**
  *
  * This function retrieves and assembles linked resource information from the database based on the resource type.
- * For supported resource types ("farm", "field", "cultivation", "soil_analysis", "harvesting", "fertilizer_application"),
+ * For supported resource types ("farm", "field", "cultivation", "soil_analysis", "harvesting", "fertilizer_application", "cropprotection_application"),
  * it gathers associated resource identifiers and orders them following the sequence:
- * "farm", "field", "cultivation", "harvesting", "fertilizer_application", "soil_analysis". If the resource is not found,
+ * "farm", "field", "cultivation", "harvesting", "fertilizer_application", "cropprotection_application", "soil_analysis". If the resource is not found,
  * an empty array is returned.
  *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
@@ -1134,6 +1150,7 @@ async function getResourceChain(
       "cultivation",
       "harvesting",
       "fertilizer_application",
+      "cropprotection_application",
       "report",
       "soil_analysis",
       "soil_image",
@@ -1223,6 +1240,25 @@ async function getResourceChain(
         .leftJoin(schema.fields, eq(schema.fertilizerApplication.b_id, schema.fields.b_id))
         .leftJoin(schema.fieldAcquiring, eq(schema.fields.b_id, schema.fieldAcquiring.b_id))
         .where(eq(schema.fertilizerApplication.p_app_id, resource_id))
+        .limit(1)
+      if (result.length === 0) {
+        // Resource not found, return empty chain
+        return []
+      }
+      chain.push(...buildBeadsFromRow(result[0]))
+    } else if (resource === "cropprotection_application") {
+      const result = await fdm
+        .select({
+          farm: schema.fieldAcquiring.b_id_farm,
+          field: schema.cropProtectionApplying.b_id,
+          cropprotection_application: schema.cropProtectionApplying.g_app_id,
+        })
+        .from(schema.cropProtectionApplying)
+        .leftJoin(
+          schema.fieldAcquiring,
+          eq(schema.cropProtectionApplying.b_id, schema.fieldAcquiring.b_id),
+        )
+        .where(eq(schema.cropProtectionApplying.g_app_id, resource_id))
         .limit(1)
       if (result.length === 0) {
         // Resource not found, return empty chain

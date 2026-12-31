@@ -8,6 +8,7 @@ import type {
 } from "./cropprotection.types"
 import areaRules from "./area-rules.json"
 import { unpackCatalogue } from "./catalogues/ctgb-file"
+import contentVersions from "./content-versions.json"
 import cropLinks from "./crops.json"
 import { hashContent } from "./hash"
 
@@ -57,6 +58,18 @@ export async function getCropProtectionCatalogueDate(
   catalogueName: CatalogueCropProtectionName,
 ): Promise<string> {
   return (await loadCatalogue(catalogueName)).downloaded
+}
+
+/**
+ * Gives the version of the crop protection data: the catalogue, the crop links and the area rules
+ * together. It goes up with every change of the content, also when the download date stays the same,
+ * as with a correction. A database can use it to refuse older data.
+ *
+ * @returns Version number, starting at 1
+ */
+export function getCropProtectionVersion(): number {
+  // One hash per version; a test fails when the content is not the same as the last one
+  return contentVersions.length
 }
 
 /**

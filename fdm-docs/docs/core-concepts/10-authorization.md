@@ -8,7 +8,7 @@ Authorization is the process of determining what actions a user is allowed to pe
 
 FDM's permission model is based on a combination of **resources**, **roles**, and **actions**.
 
-- **Resources:** The main entities in FDM — `farm`, `field`, `cultivation`, `fertilizer_application`, `soil_analysis`, `harvesting`, `organization`, and `user`.
+- **Resources:** The main entities in FDM — `farm`, `field`, `cultivation`, `fertilizer_application`, `cropprotection_application`, `soil_analysis`, `harvesting`, `organization`, and `user`.
 - **Roles:** Collections of permissions assigned to a principal for a specific resource:
   - `owner` — Full control (read, write, list, share).
   - `advisor` — Can view and edit (read, write, list), but cannot share.
@@ -18,15 +18,16 @@ FDM's permission model is based on a combination of **resources**, **roles**, an
 
 ### Role–Action Matrix
 
-| Resource               | owner                        | advisor           | researcher |
-| ---------------------- | ---------------------------- | ----------------- | ---------- |
-| farm                   | read, write, list, **share** | read, write, list | read       |
-| field                  | read, write, list, **share** | read, write, list | read       |
-| cultivation            | read, write, list, **share** | read, write, list | read       |
-| harvesting             | read, write, list, **share** | read, write, list | read       |
-| soil_analysis          | read, write, list, **share** | read, write, list | read       |
-| fertilizer_application | read, write, list, **share** | read, write, list | read       |
-| report                 | read, write, list, **share** | read, write, list | read       |
+| Resource                   | owner                        | advisor           | researcher |
+| -------------------------- | ---------------------------- | ----------------- | ---------- |
+| farm                       | read, write, list, **share** | read, write, list | read       |
+| field                      | read, write, list, **share** | read, write, list | read       |
+| cultivation                | read, write, list, **share** | read, write, list | read       |
+| harvesting                 | read, write, list, **share** | read, write, list | read       |
+| soil_analysis              | read, write, list, **share** | read, write, list | read       |
+| fertilizer_application     | read, write, list, **share** | read, write, list | read       |
+| cropprotection_application | read, write, list, **share** | read, write, list | read       |
+| report                     | read, write, list, **share** | read, write, list | read       |
 
 The `recipient` role only exists on a report and only allows `read`.
 
@@ -48,6 +49,7 @@ farm
       ├── cultivation
       ├── harvesting
       ├── fertilizer_application
+      ├── cropprotection_application
       └── soil_analysis
 ```
 

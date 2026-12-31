@@ -1,5 +1,6 @@
 import type { TestProject } from "vitest/node"
 import postgres from "postgres"
+import { syncCatalogues } from "./catalogues"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
 import { createFdmServer } from "./fdm-server"
@@ -50,6 +51,10 @@ export async function setup(project: TestProject) {
 
   if (!migrationsRun) {
     await runMigration(client, migrationsFolderPath)
+    // The first sync of the crop protection catalogue takes too long for a single test
+    const fdm = createFdmServer(host, port, user, password, database)
+    await syncCatalogues(fdm)
+    await (fdm as unknown as { $client: { end: () => Promise<void> } }).$client.end()
     migrationsRun = true
   }
 

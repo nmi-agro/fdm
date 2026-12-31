@@ -956,6 +956,166 @@ Unknown properties are `null`. The rules that the database cannot express, such 
 - **Name**: `m_stage_applicability`
 - **Possible values**: `farm`, `field`
 
+### Crop protection
+
+The catalogue tables hold the crop protection products authorised by Ctgb and their legal uses, and are filled from `fdm-data` only. Every table also has the columns `created` and `updated`. Dates are calendar dates without a time zone, except `g_app_date`. An empty value means that the source gives no value; it never means zero or "no".
+
+#### **`cropProtectionCatalogue`**
+
+**Purpose**: Crop protection products and basic substances (`cropprotection_catalogue`). A product that leaves the source keeps its row.
+
+| Column                | Type      | Constraints | Description                                                                   |
+| --------------------- | --------- | ----------- | ----------------------------------------------------------------------------- |
+| **g_id_catalogue**    | `text`    | Primary Key | The catalogue and the Ctgb id, e.g. 'ctgb_14709'.                             |
+| **g_source**          | `text`    | Not Null    | The catalogue the product comes from ('ctgb').                                |
+| **g_name**            | `text`    | Not Null    | Name of the product.                                                          |
+| **g_auth_number**     | `text`    |             | Authorisation number. Not unique; empty for basic substances.                 |
+| **g_auth_type**       | `text`    | Not Null    | Type of authorisation, e.g. 'Regulier', 'Vrijstelling' or 'Basisstof'.        |
+| **g_outcome_types**   | `text[]`  | Not Null    | What the product does, e.g. 'Schimmelbestrijdingsmiddel'.                     |
+| **g_auth_start**      | `date`    |             | First day of the authorisation.                                               |
+| **g_auth_expiry**     | `date`    |             | Last day of the authorisation. Null: no end.                                  |
+| **g_auth_use_up_end** | `date`    |             | Last day on which stocks may be used after the authorisation ended.           |
+| **g_organic**         | `boolean` |             | Whether organic farms may use the product. Null: the regulation is not clear. |
+| **g_label_url**       | `text`    |             | Link to the label, which is the binding text.                                 |
+| **g_label_start**     | `date`    |             | Start date of the current label.                                              |
+| **hash**              | `text`    |             | Hash of the product and its substances, for change tracking.                  |
+
+#### **`cropProtectionCatalogueSubstances`**
+
+**Purpose**: Active substances of a product (`cropprotection_catalogue_substances`). A product can have the same substance twice.
+
+| Column                             | Type               | Constraints                                                                 | Description                                                                                |
+| ---------------------------------- | ------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **g_id_product_substance**         | `text`             | Primary Key                                                                 | Unique identifier of the row.                                                              |
+| **g_id_catalogue**                 | `text`             | Not Null, Foreign Key (references `cropProtectionCatalogue.g_id_catalogue`) | The product.                                                                               |
+| **g_id_substance**                 | `text`             | Not Null                                                                    | Ctgb id of the substance, the same in every product.                                       |
+| **g_substance_name**               | `text`             | Not Null                                                                    | Name of the substance.                                                                     |
+| **g_substance_cas**                | `text`             |                                                                             | CAS number.                                                                                |
+| **g_substance_content**            | `numeric` (custom) |                                                                             | Content, in `g_substance_content_unit`.                                                    |
+| **g_substance_content_text**       | `text`             |                                                                             | Content when it is not one number, such as a range.                                        |
+| **g_substance_content_unit**       | `text`             |                                                                             | Unit of the content, e.g. 'G/L'.                                                           |
+| **g_substance_priority_hazardous** | `boolean`          |                                                                             | Whether it is a priority hazardous substance under Directive 2008/105/EC. Null: not known. |
+| **g_substance_organic**            | `boolean`          |                                                                             | Whether it is allowed in organic farming. Null: the regulation is not clear.               |
+
+#### **`cropProtectionCatalogueUses`**
+
+**Purpose**: The legal uses of a product, one row per version (`cropprotection_catalogue_uses`). When a use changes, the old version is closed and a new one is added, so an application keeps pointing to the use as it was on its date.
+
+| Column                                 | Type               | Constraints                                                                             | Description                                                                                |
+| -------------------------------------- | ------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **g_id_use**                           | `text`             | Primary Key                                                                             | Unique identifier of this version of the use.                                              |
+| **g_id_catalogue**                     | `text`             | Not Null, Foreign Key (references `cropProtectionCatalogue.g_id_catalogue`)             | The product.                                                                               |
+| **g_use_key**                          | `text`             | Not Null                                                                                | Key of the use, the same for all its versions. At most one version has no end date.        |
+| **g_id_use_crops**                     | `text`             | Not Null, Foreign Key (references `cropProtectionCatalogueUseCrops.g_id_use_crops`)     | List of crops the product may be used on.                                                  |
+| **g_id_use_targets**                   | `text`             | Not Null, Foreign Key (references `cropProtectionCatalogueUseTargets.g_id_use_targets`) | List of targets the product may be used against.                                           |
+| **g_use_crop_purpose**                 | `text`             |                                                                                         | 'seed', 'propagation' or 'production_and_propagation'. Null: the normal crop.              |
+| **g_use_bbch_min**                     | `integer`          |                                                                                         | First growth stage (BBCH, 0-99).                                                           |
+| **g_use_bbch_max**                     | `integer`          |                                                                                         | Last growth stage (BBCH, 0-99). Lower than the first when the period runs over the winter. |
+| **g_use_months**                       | `integer[]`        |                                                                                         | Months in which the use is allowed (1-12).                                                 |
+| **g_use_dose_max**                     | `numeric` (custom) |                                                                                         | Maximum dose per application, in `g_use_dose_unit`.                                        |
+| **g_use_dose_unit**                    | `text`             |                                                                                         | Unit of the dose, e.g. 'L/ha'.                                                             |
+| **g_use_applications_max_cultivation** | `integer`          |                                                                                         | Maximum number of applications per crop cycle.                                             |
+| **g_use_applications_max_12_months**   | `integer`          |                                                                                         | Maximum number of applications per 12 months.                                              |
+| **g_use_dose_max_season**              | `numeric` (custom) |                                                                                         | Maximum total dose, in `g_use_dose_max_season_unit`.                                       |
+| **g_use_dose_max_season_unit**         | `text`             |                                                                                         | Unit of the maximum total dose.                                                            |
+| **g_use_interval_min**                 | `integer`          |                                                                                         | Minimum number of days between applications.                                               |
+| **g_use_water_min**                    | `numeric` (custom) |                                                                                         | Lowest water volume (L/ha).                                                                |
+| **g_use_water_max**                    | `numeric` (custom) |                                                                                         | Highest water volume (L/ha).                                                               |
+| **g_use_pre_harvest_interval**         | `integer`          |                                                                                         | Minimum number of days between the last application and the harvest.                       |
+| **g_use_remarks**                      | `text`             |                                                                                         | Remarks on the label.                                                                      |
+| **g_use_substance_max**                | `numeric` (custom) |                                                                                         | Maximum amount of active substance (kg/ha per 12 months).                                  |
+| **g_use_valid_from**                   | `date`             | Not Null                                                                                | First day of this version.                                                                 |
+| **g_use_valid_to**                     | `date`             |                                                                                         | Last day of this version. Null: the current version.                                       |
+| **hash**                               | `text`             |                                                                                         | Hash of the content of the use, for change tracking.                                       |
+
+#### Lists of crops and targets
+
+Many uses have the same crops or targets. Each name and each list is therefore stored once, and a use refers to its lists. The identifiers are hashes of the content, so a list never changes: other content gets another identifier.
+
+- **`cropProtectionLabelCrops`** (`cropprotection_label_crops`): each crop on the labels, with `g_id_label_crop` (Primary Key), `g_label_crop_name` and `g_label_crop_groups` (`text[]`, from large to small).
+- **`cropProtectionLabelTargets`** (`cropprotection_label_targets`): each target on the labels, with `g_id_label_target` (Primary Key), `g_label_target_name` and `g_label_target_eppo`.
+- **`cropProtectionCatalogueUseCrops`** (`cropprotection_catalogue_use_crops`): the lists of crops, with `g_id_use_crops` (Primary Key) and `g_id_label_crops` (`text[]`).
+- **`cropProtectionCatalogueUseTargets`** (`cropprotection_catalogue_use_targets`): the lists of targets, with `g_id_use_targets` (Primary Key) and `g_id_label_targets` (`text[]`).
+
+#### **`cropProtectionCatalogueUseRestrictions`**
+
+**Purpose**: Restrictions on the label of a use (`cropprotection_catalogue_use_restrictions`).
+
+| Column                         | Type   | Constraints                                                               | Description                                                                        |
+| ------------------------------ | ------ | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| **g_id_use_restriction**       | `text` | Primary Key                                                               | Unique identifier of the restriction.                                              |
+| **g_id_use**                   | `text` | Not Null, Foreign Key (references `cropProtectionCatalogueUses.g_id_use`) | The version of the use.                                                            |
+| **g_use_restriction_category** | `text` | Not Null                                                                  | Category given by Ctgb, e.g. 'Grondwater'.                                         |
+| **g_use_restriction_location** | `text` | Not Null                                                                  | Where the restriction applies.                                                     |
+| **g_use_restriction_type**     | `text` | Not Null                                                                  | 'ban' (not allowed at that location, all year) or 'condition' (read the sentence). |
+| **g_use_restriction_start**    | `text` |                                                                           | First day of the period in each year (MM-DD).                                      |
+| **g_use_restriction_end**      | `text` |                                                                           | Last day of the period in each year (MM-DD).                                       |
+| **g_use_restriction_sentence** | `text` | Not Null                                                                  | The full sentence on the label.                                                    |
+
+#### **`cropProtectionCatalogueSyncing`**
+
+**Purpose**: The date and version of the source data in the catalogue tables (`cropprotection_catalogue_syncing`).
+
+| Column               | Type      | Constraints | Description                                                                          |
+| -------------------- | --------- | ----------- | ------------------------------------------------------------------------------------ |
+| **g_source**         | `text`    | Primary Key | The catalogue ('ctgb').                                                              |
+| **g_source_date**    | `date`    | Not Null    | Day on which the source data was downloaded.                                         |
+| **g_source_version** | `integer` | Not Null    | Version of the content in `fdm-data`. Data with a lower version is not synchronised. |
+
+#### **`cropProtectionCrops`**
+
+**Purpose**: Links the cultivations of FDM to the crops on the labels (`cropprotection_crops`). A cultivation can have several links; the combination of cultivation, term, group and purpose is unique.
+
+| Column                   | Type      | Constraints                                                               | Description                                                  |
+| ------------------------ | --------- | ------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| **g_id_crop_link**       | `text`    | Primary Key                                                               | Unique identifier of the link.                               |
+| **b_lu_catalogue**       | `text`    | Not Null, Foreign Key (references `cultivationsCatalogue.b_lu_catalogue`) | The cultivation in FDM.                                      |
+| **g_crop_label_term**    | `text`    |                                                                           | Name of the crop on the labels. Null: no label has the crop. |
+| **g_crop_label_group**   | `text`    |                                                                           | Group on the labels in which the name has the right meaning. |
+| **g_crop_label_purpose** | `text`    |                                                                           | 'seed' or 'propagation'. Null: the normal crop.              |
+| **g_crop_eppo**          | `text`    |                                                                           | EPPO code of the crop.                                       |
+| **g_crop_checked**       | `boolean` | Not Null                                                                  | Whether a person has checked the link.                       |
+
+#### **`cropProtectionAreaRules`**
+
+**Purpose**: Public rules on crop protection in the zones around drinking water wells (`cropprotection_area_rules`).
+
+| Column                | Type     | Constraints | Description                                                                             |
+| --------------------- | -------- | ----------- | --------------------------------------------------------------------------------------- |
+| **g_id_rule**         | `text`   | Primary Key | Unique identifier of the rule.                                                          |
+| **g_rule_source**     | `text`   | Not Null    | 'national' or the code of the province.                                                 |
+| **g_area_type**       | `text`   | Not Null    | 'water_extraction_area', 'groundwater_protection_area' or 'borehole_free_zone'.         |
+| **g_rule_type**       | `text`   | Not Null    | 'ban_all', 'ban_substances', 'allow_only' or 'notice'.                                  |
+| **g_rule_substances** | `text[]` |             | `g_id_substance` values. Null with 'ban_substances': all priority hazardous substances. |
+| **g_rule_url**        | `text`   | Not Null    | Link to the text of the rule or an explanation.                                         |
+| **g_rule_valid_from** | `date`   | Not Null    | First day of the rule.                                                                  |
+| **g_rule_valid_to**   | `date`   |             | Last day of the rule. Null: it still applies.                                           |
+
+#### **`cropProtectionApplying`**
+
+**Purpose**: Applications of crop protection products (`cropprotection_applying`), one row per field and product. A treatment of several fields, or a tank mix of several products, has several rows with the same `g_app_pass`.
+
+| Column                  | Type                                 | Constraints                                                                 | Description                                                                                    |
+| ----------------------- | ------------------------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **g_app_id**            | `text`                               | Primary Key                                                                 | Unique identifier of the application.                                                          |
+| **g_app_pass**          | `text`                               | Not Null                                                                    | The same for all applications of one pass.                                                     |
+| **b_id**                | `text`                               | Not Null, Foreign Key (references `fields.b_id`)                            | The treated field.                                                                             |
+| **b_lu**                | `text`                               | Not Null, Foreign Key (references `cultivations.b_lu`)                      | The current cultivation, or the next one for a treatment before sowing or planting.            |
+| **g_id_catalogue**      | `text`                               | Not Null, Foreign Key (references `cropProtectionCatalogue.g_id_catalogue`) | The product.                                                                                   |
+| **g_id_use**            | `text`                               | Foreign Key (references `cropProtectionCatalogueUses.g_id_use`)             | Version of the use on the label. Null: the use is not on the label in FDM.                     |
+| **g_app_date**          | `timestamp with time zone`           | Not Null                                                                    | Date of the application.                                                                       |
+| **g_app_start**         | `time`                               |                                                                             | Local start time, for labels that limit the time of the day.                                   |
+| **g_app_dose**          | `numeric` (custom)                   |                                                                             | Dose, in `g_app_dose_unit`.                                                                    |
+| **g_app_dose_unit**     | `text`                               |                                                                             | Unit of the dose.                                                                              |
+| **g_app_water**         | `numeric` (custom)                   |                                                                             | Water volume (L/ha).                                                                           |
+| **g_app_area**          | `numeric` (custom)                   |                                                                             | Treated part of the field (ha) when its location is not known. Never set together with a zone. |
+| **g_app_geometry_zone** | `geometry` (MultiPolygon, SRID 4326) | GiST index                                                                  | Treated part of the field as a zone, for example where a disease, insect or weed was found.    |
+| **g_app_bbch**          | `integer`                            |                                                                             | Growth stage of the crop (BBCH, 0-99).                                                         |
+| **g_app_target**        | `text[]`                             |                                                                             | Names of the targets, as on the label.                                                         |
+| **g_app_target_note**   | `text`                               |                                                                             | Targets that are not on the label.                                                             |
+
+Without `g_app_area` and `g_app_geometry_zone`, the whole field was treated. A field, cultivation, product or use that has applications cannot be deleted.
+
 ---
 
 ## `fdm-authn` Schema (Authentication)

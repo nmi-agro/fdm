@@ -16,6 +16,7 @@ Every domain column in the `fdm` schema begins with a prefix identifying its dom
 | `b_`    | Farm, field and business-level data (Dutch _bedrijf_, farm business)                                          | `b_id_farm`, `b_name_farm`, `b_id`, `b_geometry`, `b_soiltype_agr`, `b_gwl_class` |
 | `b_lu_` | Cultivation data (Dutch _landgebruik_, land use); a sub-namespace of `b_` used for anything describing a crop | `b_lu`, `b_lu_catalogue`, `b_lu_start`, `b_lu_end`, `b_lu_yield`, `b_lu_variety`  |
 | `p_`    | Fertilizer products and their application (Dutch _product_)                                                   | `p_id`, `p_id_catalogue`, `p_app_id`, `p_app_amount`, `p_app_method`, `p_n_rt`    |
+| `g_`    | Crop protection products, their uses and application (Dutch _gewasbescherming_) (in development)              | `g_id_catalogue`, `g_auth_number`, `g_use_dose_max`, `g_app_id`, `g_app_date`     |
 | `a_`    | Soil analysis parameters and soil imagery (_analysis_)                                                        | `a_id`, `a_date`, `a_source`, `a_p_al`, `a_som_loi`, `a_image_type`               |
 | `m_`    | Measures, meaning agronomic practices a farm can adopt                                                        | `m_id`, `m_name`, `m_start`, `m_end`, `m_stage_applicability`                     |
 | `l_`    | Livestock: animals, herds, categories and housing (in development). Includes species and sex options.         | `l_id_animal`, `l_id_herd`, `l_specie`, `l_sex_options`, `l_birth_date`           |

@@ -31,22 +31,13 @@ import { setGrazingIntention } from "./grazing_intention"
 import { createId } from "./id"
 import { assertIntervalEndNotBeforeStart, dayNumber, sharesCalendarDay } from "./interval"
 import { withPeriodTimeframe } from "./timeframe"
-import { clippedZone, geographyArea, normalizeZone } from "./zone"
-
-/** SQL expression for the area (ha) of a geometry, rounded to 2 decimals. */
-function areaHa(geometry: SQL | typeof schema.fields.b_geometry): SQL {
-  return sql`ROUND((${geographyArea(geometry)}/10000)::NUMERIC, 2)`
-}
+import { areaHa, clippedZone, normalizeZone, treatedAreaHa } from "./zone"
 
 /**
  * Columns returned for a grazing record. The queries using them must left-join `fields` on
  * `herd_grazing.b_id`, because the grazed area is derived from the field geometry.
  */
 function grazingColumns() {
-  const fieldArea = areaHa(schema.fields.b_geometry)
-  const zoneArea = areaHa(
-    clippedZone(schema.herdGrazing.l_grazing_geometry_zone, schema.fields.b_geometry),
-  )
   return {
     l_id_grazing: schema.herdGrazing.l_id_grazing,
     b_id: schema.herdGrazing.b_id,
@@ -56,11 +47,11 @@ function grazingColumns() {
     l_grazing_hours: schema.herdGrazing.l_grazing_hours,
     l_grazing_area: schema.herdGrazing.l_grazing_area,
     l_grazing_geometry_zone: schema.herdGrazing.l_grazing_geometry_zone,
-    l_grazing_area_grazed: sql<number | null>`(CASE
-      WHEN ${schema.herdGrazing.l_grazing_geometry_zone} IS NOT NULL THEN ${zoneArea}
-      WHEN ${schema.fields.b_geometry} IS NULL THEN ${schema.herdGrazing.l_grazing_area}
-      WHEN ${schema.herdGrazing.l_grazing_area} IS NOT NULL THEN LEAST(${schema.herdGrazing.l_grazing_area}, ${fieldArea})
-      ELSE ${fieldArea} END)::FLOAT`,
+    l_grazing_area_grazed: treatedAreaHa(
+      schema.herdGrazing.l_grazing_geometry_zone,
+      schema.herdGrazing.l_grazing_area,
+      schema.fields.b_geometry,
+    ),
     created: schema.herdGrazing.created,
     updated: schema.herdGrazing.updated,
   }

@@ -7,7 +7,8 @@ import { parseArgs } from "node:util"
  *   pnpm exec tsx src/cropprotection/update-ctgb.ts
  *
  * This downloads all products, writes `catalogues/ctgb.json` and prints what changed and which
- * values could not be read. Check that list before you commit the file.
+ * values could not be read. Check that list before you commit the file. Then run the tests and add the
+ * new hash to `content-versions.json`: databases only take over data with a higher version.
  *
  * With `--fixtures` it downloads the products in `catalogues/fixtures/products.ts` again instead.
  * Afterwards, set `fixturesDate` and run the tests: they check that every product still shows the

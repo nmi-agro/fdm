@@ -84,3 +84,33 @@ export function clippedZone(zone: AnyColumn | SQL, fieldGeometry: AnyColumn): SQ
 export function geographyArea(geometry: SQL | AnyColumn): SQL<number> {
   return sql<number>`ST_Area((${geometry})::geography)`.mapWith(Number)
 }
+
+/**
+ * SQL expression for the area (ha) of a geometry, rounded to 2 decimals.
+ *
+ * @param geometry - The geometry expression.
+ */
+export function areaHa(geometry: SQL | AnyColumn): SQL {
+  return sql`ROUND((${geographyArea(geometry)}/10000)::NUMERIC, 2)`
+}
+
+/**
+ * SQL expression for the area (ha) of the part of a field that was grazed or treated: the zone within
+ * the field, else the given area but at most the area of the field, else the area of the field.
+ *
+ * @param zone - The zone column.
+ * @param area - The column with the area (ha) of a part without a known location.
+ * @param fieldGeometry - The field geometry column of the same field.
+ */
+export function treatedAreaHa(
+  zone: AnyColumn,
+  area: AnyColumn,
+  fieldGeometry: AnyColumn,
+): SQL<number | null> {
+  const fieldArea = areaHa(fieldGeometry)
+  return sql<number | null>`(CASE
+    WHEN ${zone} IS NOT NULL THEN ${areaHa(clippedZone(zone, fieldGeometry))}
+    WHEN ${fieldGeometry} IS NULL THEN ${area}
+    WHEN ${area} IS NOT NULL THEN LEAST(${area}, ${fieldArea})
+    ELSE ${fieldArea} END)::FLOAT`
+}
