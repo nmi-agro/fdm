@@ -86,6 +86,15 @@ describe("getCropPurpose", () => {
     const g_use_remarks = "Toepassingsgebied: groentenzaadteelt"
     expect(getCropPurpose({ g_use_crops: seed, g_use_remarks })).toBeNull()
   })
+
+  it.each([
+    ["Veredeling en zaadteelt m.u.v. aardappel", "seed"],
+    ["Toepassingsgebied: Veredeling en zaadteelt van akkerbouwgewassen", "seed"],
+    ["Toepassingsgebied: Vaste plantenteelt, Bloemenzaadteelt", null],
+  ])("with names of normal crops and crops for seed, %j: %s", (g_use_remarks, purpose) => {
+    const g_use_crops = [crop("Pioenroos", ["Vaste planten"]), crop("Bloemenzaadteelt", [])]
+    expect(getCropPurpose({ g_use_crops, g_use_remarks })).toBe(purpose)
+  })
 })
 
 describe("isUseForCropLink", () => {
@@ -113,6 +122,21 @@ describe("isUseForCropLink", () => {
     expect(isUseForCropLink(both, link)).toBe(true)
     expect(isUseForCropLink(both, { ...link, g_crop_label_purpose: "propagation" })).toBe(true)
     expect(isUseForCropLink(both, { ...link, g_crop_label_purpose: "seed" })).toBe(false)
+  })
+
+  it("keeps the normal crop out of a use for seed that also names crops for seed", () => {
+    const seed = {
+      g_use_crops: [...use.g_use_crops, crop("Bloemenzaadteelt", ["Veredeling en zaadteelt"])],
+      g_use_crop_purpose: "seed" as const,
+    }
+    const seedCrop = {
+      ...link,
+      g_crop_label_term: "Bloemenzaadteelt",
+      g_crop_label_group: "Veredeling en zaadteelt",
+    }
+    expect(isUseForCropLink(seed, link)).toBe(false)
+    expect(isUseForCropLink(seed, { ...link, g_crop_label_purpose: "seed" })).toBe(true)
+    expect(isUseForCropLink(seed, seedCrop)).toBe(true)
   })
 
   it("is never true for a crop that is not on a label", () => {

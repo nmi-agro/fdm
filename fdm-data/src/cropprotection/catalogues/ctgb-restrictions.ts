@@ -55,6 +55,7 @@ export function mapRestrictions(restrictions: CtgbRestriction[] = []): {
   const warnings: string[] = []
   const mapped = restrictions.flatMap((restriction) => {
     const { sets, mixed } = splitParameters(restriction)
+    if (!sets.length) warnings.push("restriction without parameters")
     return sets.flatMap((parts) => {
       const sentence = parts["{zin}"]?.replace(/\s+/g, " ").trim()
       if (!sentence) {
@@ -143,9 +144,9 @@ function hasOtherPeriod(text: string, start: string | null, end: string | null):
 
   const [, month] = MONTH_WITHOUT_USE.exec(text) ?? []
   if (month) {
+    // The sentence is about the whole month
     const firstDay = toSentenceDay(`1 ${month}`)
-    // The period has to stay within this month
-    return start !== firstDay || end?.slice(0, 2) !== firstDay?.slice(0, 2)
+    return !firstDay || start !== firstDay || end !== getLastDayOfMonth(firstDay)
   }
   return !ANY_MONTH.test(text) && !(start === "01-01" && end === "12-31")
 }
@@ -160,6 +161,11 @@ function isEndExcluded(text: string): boolean {
 function getDayBefore(monthDay: string): string {
   const [month, day] = monthDay.split("-").map(Number)
   return new Date(Date.UTC(2000, month - 1, day - 1)).toISOString().slice(5, 10)
+}
+
+/** Gives the last day of the month, in a leap year: "02-01" becomes "02-29". */
+function getLastDayOfMonth(monthDay: string): string {
+  return new Date(Date.UTC(2000, Number(monthDay.slice(0, 2)), 0)).toISOString().slice(5, 10)
 }
 
 /** Converts "1 september" to "09-01". */

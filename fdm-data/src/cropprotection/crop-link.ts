@@ -20,6 +20,8 @@ type CropLinkTarget = Pick<
 
 /** Remarks for a crop grown for seed; "zaadproductie" is the normal product of flax and caraway */
 const SEED = /zaadteelt/i
+/** Remarks for breeding and seed only, also when Ctgb gives the names of normal crops with them */
+const ONLY_SEED = /^(toepassingsgebied:\s*)?veredeling en\b/i
 /** Remarks for young plants; "preiplantgoed" does not count, because labels only name it to exclude it */
 const PROPAGATION = /vermeerder|opkweek|\(plantgoed\)|^toepassingsgebied:.*\bplantgoed\b/i
 /** Remarks for the normal product and young plants together, e.g. "productie en vermeerdering" */
@@ -36,6 +38,10 @@ const UNCLEAR_PROPAGATION = /\bteelt, opkweek/i
  * Most labels show this in the name of the crop, e.g. "Groentenzaadteelt". Some give the normal crop
  * and name the purpose at the start of the remarks: "Toepassingsgebied: pastinaak voor zaadteelt".
  *
+ * When only some names show that the crop is grown for seed, the purpose is "seed" if the remarks
+ * start with "Veredeling en": the use is then for seed only. Other remarks can name normal crops too,
+ * such as "Vaste plantenteelt, Bloemenzaadteelt", so these give null.
+ *
  * @returns The purpose in the remarks; null when there is none or when the crop names show it
  */
 export function getCropPurpose({
@@ -47,28 +53,42 @@ export function getCropPurpose({
 >): CropProtectionUsePurpose | null {
   // The first line says what the use is for; other crops can be named further on
   const [firstLine] = (g_use_remarks ?? "").split("\n")
-  const isInCropName = (text: RegExp) =>
-    g_use_crops.some(({ name, groups }) => [name, ...groups].some((item) => text.test(item)))
 
-  if (SEED.test(firstLine)) return isInCropName(SEED) ? null : "seed"
+  if (SEED.test(firstLine)) {
+    const seedCrops = g_use_crops.filter((crop) => isInCropName(crop, SEED))
+    if (!seedCrops.length) return "seed"
+    return seedCrops.length < g_use_crops.length && ONLY_SEED.test(firstLine) ? "seed" : null
+  }
   if (!PROPAGATION.test(firstLine) || UNCLEAR_PROPAGATION.test(firstLine)) return null
-  if (isInCropName(PROPAGATION)) return null
+  if (g_use_crops.some((crop) => isInCropName(crop, PROPAGATION))) return null
   return PRODUCTION_AND_PROPAGATION.test(firstLine) ? "production_and_propagation" : "propagation"
 }
 
-/** Tells whether a use applies to the cultivation of a link. */
+/** Whether the name or a group of a crop on the label has this text. */
+function isInCropName({ name, groups }: CatalogueCropProtectionUseCrop, text: RegExp): boolean {
+  return [name, ...groups].some((item) => text.test(item))
+}
+
+/**
+ * Tells whether a use applies to the cultivation of a link.
+ *
+ * In a use for seed, a crop such as "Groentenzaadteelt" already shows the purpose in its name. The
+ * link to such a crop has no purpose.
+ */
 export function isUseForCropLink(
   use: Pick<CatalogueCropProtectionUse, "g_use_crops" | "g_use_crop_purpose">,
   link: CropLinkTarget,
 ): boolean {
   const { g_crop_label_term: term, g_crop_label_group: group } = link
   if (term === null || group === null) return false
-  const isPurpose =
-    use.g_use_crop_purpose === "production_and_propagation"
-      ? link.g_crop_label_purpose !== "seed"
-      : use.g_use_crop_purpose === link.g_crop_label_purpose
-  if (!isPurpose) return false
-  return use.g_use_crops.some(({ name, groups }) => name === term && groups.includes(group))
+  return use.g_use_crops.some((crop) => {
+    if (crop.name !== term || !crop.groups.includes(group)) return false
+    if (use.g_use_crop_purpose === "production_and_propagation") {
+      return link.g_crop_label_purpose !== "seed"
+    }
+    const isShownInName = use.g_use_crop_purpose === "seed" && isInCropName(crop, SEED)
+    return link.g_crop_label_purpose === (isShownInName ? null : use.g_use_crop_purpose)
+  })
 }
 
 /**

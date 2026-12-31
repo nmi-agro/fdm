@@ -81,6 +81,11 @@ describe("mapRestrictions", () => {
     ],
     [
       "01/sep.",
+      "15/sep.",
+      `Om het grondwater te beschermen mag dit product in september niet worden gebruikt ${AREAS}`,
+    ],
+    [
+      "01/sep.",
       "31/mrt.",
       `Om het grondwater te beschermen mag dit middel in de onbedekte teelt van aardappelen niet worden gebruikt ${AREAS} van 1 september tot 1 maart.`,
     ],
@@ -240,6 +245,12 @@ describe("mapRestrictions", () => {
       sentence("Niet spuiten in januari en februari."),
     )
     expect(restrictions[0]).toMatchObject({ start: "01-01", end: "02-29" })
+  })
+
+  it("reports a restriction without parameters", () => {
+    const expected = { restrictions: [], warnings: ["restriction without parameters"] }
+    expect(map()).toEqual(expected)
+    expect(mapRestrictions([{ category: "Grondwater" }])).toEqual(expected)
   })
 
   it("reports a restriction without a sentence", () => {

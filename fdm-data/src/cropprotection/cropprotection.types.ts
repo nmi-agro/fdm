@@ -252,8 +252,13 @@ export type CatalogueCropProtection = CatalogueCropProtectionItem[]
  *
  * A use applies to the cultivation when one of its `g_use_crops` has the name `g_crop_label_term`
  * and has `g_crop_label_group` in its `groups`, and when `g_use_crop_purpose` is the same as
- * `g_crop_label_purpose`. A cultivation can have several links: "Asperges" is both "Groene
- * asperge" and "Witte asperge" on the labels.
+ * `g_crop_label_purpose`, with two exceptions:
+ * - a use for `production_and_propagation` applies to links with the purpose `null` or `propagation`;
+ * - in a use for `seed`, a crop whose name or groups already show it, such as "Groentenzaadteelt",
+ *   applies to links with the purpose `null`.
+ *
+ * A cultivation can have several links: "Asperges" is both "Groene asperge" and "Witte asperge" on
+ * the labels.
  *
  * A cultivation that stands for many crops, such as "bos- en haagplanten", has no link: a label can
  * exclude some of those crops, so the user has to read the label. Exceptions are other pome and stone
