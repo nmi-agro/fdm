@@ -1,0 +1,20 @@
+[
+  {
+    "g_rule_source": "national",
+    "g_area_type": "groundwater_protection_area",
+    "g_rule_type": "ban_substances",
+    "g_rule_substances": null,
+    "g_rule_url": "https://wetten.overheid.nl/BWBR0022530/2024-01-01",
+    "g_rule_valid_from": "2024-01-01",
+    "g_rule_valid_to": null
+  },
+  {
+    "g_rule_source": "national",
+    "g_area_type": "water_extraction_area",
+    "g_rule_type": "notice",
+    "g_rule_substances": null,
+    "g_rule_url": "https://iplo.nl/thema/water/grondwater/grondwater-omgevingsverordening/",
+    "g_rule_valid_from": "2024-01-01",
+    "g_rule_valid_to": null
+  }
+]

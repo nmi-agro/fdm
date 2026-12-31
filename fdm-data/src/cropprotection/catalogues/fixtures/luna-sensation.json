@@ -1,0 +1,232 @@
+{
+  "id": "12760",
+  "name": "Luna Sensation",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Schimmelbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "14437", "authorisationStartDate": "2014-05-01T22:00:00Z" },
+    "expirationDate": "2025-07-29T22:00:00Z",
+    "actual": [],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2018-08-02T22:00:00Z",
+            "graceUsageDate": "2027-01-29T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/2f1e159069390c7744e5dc049343c99c_20146203_14437+PW3+WG.pdf"
+              }
+            }
+          },
+          {
+            "authorisationStartDate": "2017-03-09T23:00:00Z",
+            "graceUsageDate": "2027-01-29T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/2d8a62f75fb464460a32aa5b6888b682_20161251_14437_P.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 9466, "nameNL": "trifloxystrobin", "casNumber": "141517-21-7" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "250",
+        "concentrationUnit": { "unitNL": "G/L" }
+      },
+      {
+        "substance": { "id": 10698, "nameNL": "fluopyram", "casNumber": "658066-35-4" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "250",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "# 06", "usesSummaryNL": "Knolselderij" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Groenteteelt",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Wortel- en knolgewassen",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Overige wortel- en knolgewassen",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Knolselderij", "eppo": ["APUGR"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Coelomycetes",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Sphaeropsidales",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismScientific": "Septoria apiicola",
+                      "eppo": "SEPTAP",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Discomycetes",
+              "eppo": "1HELOO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Helotiales",
+                  "eppo": "1HELOO",
+                  "selected": false,
+                  "items": [
+                    { "organismScientific": "Sclerotinia", "eppo": "SCLESP", "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "40", "to": "49" },
+      "applicationTiming": { "fromMonth": 6, "toMonth": 11 },
+      "amountOfApplications": { "perCropSeason": 2 },
+      "maximumProductDose": { "ratio": 0.5, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 14,
+      "watervolumeScale": { "min": 200, "max": 800 },
+      "phiDays": 14,
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken.",
+      "restrictions": [
+        {
+          "category": "Grondwater",
+          "parameters": [
+            { "code": "{locatie}", "value": "in grondwaterbeschermingsgebieden" },
+            { "code": "{start}", "value": "01/jan." },
+            { "code": "{eind}", "value": "31/dec." },
+            {
+              "code": "{zin}",
+              "value": "Om het grondwater te beschermen mag dit product niet worden gebruikt in grondwaterbeschermingsgebieden in de volgende teelten:  • de onbedekte teelt van knolselderij  • de onbedekte teelt van asperge  • de onbedekte teelt van bloemisterijgewassen  • de onbedekte teelt van bloembol- en bloemknolgewassen m.u.v. lelie*  • de onbedekte bloemenzaadteelt  • de bedekte teelt van sla  • de bedekte teelt van boomkwekerijgewassen m.u.v. de opkweek van druif  • de bedekte teelt van bolbloemen  • de bedekte teelt van pioen  • de bedekte en onbedekte teelt van vaste planten  • de bedekte en onbedekte veredelingsteelt en basiszaadproductie van kruiden m.u.v. kruidenzaadgewassen  • de bedekte en onbedekte veredelingsteelt en basiszaadproductie van sierteeltgewassen m.u.v. boomkwekerijgewassen"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nameOfUse": { "name": "# 07", "usesSummaryNL": "Asperge" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Groenteteelt",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Stengelgroenten",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Asperge",
+                  "eppo": ["ASPOF"],
+                  "complete": true,
+                  "items": [
+                    { "cropNL": "Groene asperge", "eppo": ["ASPOF"], "selected": true },
+                    { "cropNL": "Witte asperge", "eppo": ["ASPOF"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Schimmels",
+          "groupScientific": "Fungi",
+          "selected": false,
+          "items": [
+            {
+              "groupScientific": "Discomycetes",
+              "eppo": "1HELOO",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Helotiales",
+                  "eppo": "1HELOO",
+                  "selected": false,
+                  "items": [
+                    { "organismScientific": "Sclerotinia", "eppo": "SCLESP", "selected": true }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupScientific": "Hyphomycetes",
+              "selected": false,
+              "items": [
+                {
+                  "groupScientific": "Hyphomycetales",
+                  "selected": false,
+                  "items": [
+                    { "organismScientific": "Botrytis", "eppo": "BOTRSP", "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "50", "to": "95" },
+      "applicationTiming": { "fromMonth": 6, "toMonth": 11 },
+      "amountOfApplications": { "perCropSeason": 1 },
+      "maximumProductDose": { "ratio": 0.8, "measure": { "unitNL": "L/ha" } },
+      "watervolumeScale": { "min": 500, "max": 800 },
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken.",
+      "restrictions": [
+        {
+          "category": "Grondwater",
+          "parameters": [
+            { "code": "{locatie}", "value": "in grondwaterbeschermingsgebieden" },
+            { "code": "{start}", "value": "01/jan." },
+            { "code": "{eind}", "value": "31/dec." },
+            {
+              "code": "{zin}",
+              "value": "Om het grondwater te beschermen mag dit product niet worden gebruikt in grondwaterbeschermingsgebieden in de volgende teelten:  • de onbedekte teelt van knolselderij  • de onbedekte teelt van asperge  • de onbedekte teelt van bloemisterijgewassen  • de onbedekte teelt van bloembol- en bloemknolgewassen m.u.v. lelie*  • de onbedekte bloemenzaadteelt  • de bedekte teelt van sla  • de bedekte teelt van boomkwekerijgewassen m.u.v. de opkweek van druif  • de bedekte teelt van bolbloemen  • de bedekte teelt van pioen  • de bedekte en onbedekte teelt van vaste planten  • de bedekte en onbedekte veredelingsteelt en basiszaadproductie van kruiden m.u.v. kruidenzaadgewassen  • de bedekte en onbedekte veredelingsteelt en basiszaadproductie van sierteeltgewassen m.u.v. boomkwekerijgewassen"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

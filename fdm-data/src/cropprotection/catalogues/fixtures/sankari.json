@@ -1,0 +1,607 @@
+{
+  "id": "30740",
+  "name": "Sankari",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Insectenbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "17028", "authorisationStartDate": "2026-09-08T22:00:00Z" },
+    "expirationDate": "2027-09-29T22:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2026-12-08T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/8_01K5ZBFWKGPZQLQRCUIRB2ILXKHEYP6PKG_Actueel+WG+van+het+middel+Sankari+17028++N+25-11-2026.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": []
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 9898, "nameNL": "Nonaanzuur, Pelargonzuur", "casNumber": "112-05-0" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "650",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "KT-01", "usesSummaryNL": "Maïs" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Maïs",
+              "eppo": [],
+              "complete": true,
+              "items": [
+                { "cropNL": "Corn cob mix", "eppo": ["ZEAMX"], "selected": true },
+                { "cropNL": "Korrelmaïs", "eppo": ["ZEAMX"], "selected": true },
+                { "cropNL": "Maiskolvensilage", "eppo": ["ZEAMX"], "selected": true },
+                { "cropNL": "Snijmaïs", "eppo": ["ZEAMX"], "selected": true }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Vlinders",
+              "groupScientific": "Lepidoptera",
+              "eppo": "1AGONF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Snuitmotten",
+                  "groupScientific": "Pyralidae",
+                  "eppo": "1PYRAF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Maisboorder",
+                      "organismScientific": "Ostrinia nubilalis",
+                      "eppo": "PYRUNU",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "51", "to": "71" },
+      "applicationTiming": { "fromMonth": 6, "toMonth": 7 },
+      "amountOfApplications": { "perCropSeason": 2 },
+      "maximumProductDose": { "ratio": 3, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 14,
+      "watervolumeScale": { "min": 200, "max": 600 },
+      "remarks": "* Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. \nIn de teelt van mais het middel toepassen van BBCH 51 (Begin van uitkomen pluim: pluim waarneembaar bovenaan stengel) tot BBCH 71 (Begin van korrelontwikkeling korrels waterrijp, ongeveer 16% droge stof)\n",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG01", "usesSummaryNL": "Aardappelen" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Aardappelen",
+              "eppo": [],
+              "complete": true,
+              "items": [
+                { "cropNL": "Pootaardappel", "eppo": ["SOLTU"], "selected": true },
+                { "cropNL": "Consumptieaardappel", "eppo": ["SOLTU"], "selected": true },
+                { "cropNL": "Zetmeelaardappel", "eppo": ["SOLTU"], "selected": true }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Kevers",
+              "groupScientific": "Coleoptera",
+              "eppo": "1APIOF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Bladhaantjes",
+                  "groupScientific": "Chrysomelidae",
+                  "eppo": "1CHRYF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Coloradokever",
+                      "organismScientific": "Leptinotarsa decemlineata",
+                      "eppo": "LPTNDE",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "35", "to": "85" },
+      "applicationTiming": { "fromMonth": 5, "toMonth": 8 },
+      "amountOfApplications": { "perUse": 2 },
+      "maximumProductDose": { "ratio": 1.5, "measure": { "unitNL": "L/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 3, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 14,
+      "watervolumeScale": { "min": 200, "max": 400 },
+      "remarks": "* Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.\n\n",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": {
+        "name": "WG02-WG10 najaarstoepassing in granen",
+        "usesSummaryNL": "Spelt, Triticale, Wintergerst, Winterrogge, Wintertarwe, Zomergerst, Zomerrogge, Zomertarwe"
+      },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Granen",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Wintergraan",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    { "cropNL": "Spelt", "eppo": ["TRZSP"], "selected": true },
+                    { "cropNL": "Triticale", "eppo": ["TTLWI"], "selected": true },
+                    { "cropNL": "Wintergerst", "eppo": ["HORVW"], "selected": true },
+                    { "cropNL": "Winterrogge", "eppo": ["SECCW"], "selected": true },
+                    { "cropNL": "Wintertarwe", "eppo": ["TRZAW"], "selected": true }
+                  ]
+                },
+                {
+                  "groupNL": "Zomergraan",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    { "cropNL": "Zomergerst", "eppo": ["HORVS"], "selected": true },
+                    { "cropNL": "Zomerrogge", "eppo": ["SECCS"], "selected": true },
+                    { "cropNL": "Zomertarwe", "eppo": ["TRZAS"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Halfvleugeligen",
+              "groupScientific": "Hemiptera",
+              "eppo": "1ADLGF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Bladluizen",
+                  "groupScientific": "Aphididae",
+                  "eppo": "1APHIF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Grote graanluis",
+                      "organismScientific": "Sitobion avenae",
+                      "eppo": "MACSAV",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Vogelkersluis",
+                      "organismScientific": "Rhopalosiphum padi",
+                      "eppo": "RHOPPA",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "51", "to": "77" },
+      "applicationTiming": { "fromMonth": 5, "toMonth": 6 },
+      "amountOfApplications": { "perUse": 2 },
+      "maximumProductDose": { "ratio": 1.85, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 14,
+      "watervolumeScale": { "min": 200, "max": 400 },
+      "remarks": "* Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": {
+        "name": "WG02-WG10 voorjaarstoepassing in granen",
+        "usesSummaryNL": "Spelt, Triticale, Wintergerst, Winterrogge, Wintertarwe, Zomergerst, Zomerrogge, Zomertarwe"
+      },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Granen",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Wintergraan",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    { "cropNL": "Spelt", "eppo": ["TRZSP"], "selected": true },
+                    { "cropNL": "Triticale", "eppo": ["TTLWI"], "selected": true },
+                    { "cropNL": "Wintergerst", "eppo": ["HORVW"], "selected": true },
+                    { "cropNL": "Winterrogge", "eppo": ["SECCW"], "selected": true },
+                    { "cropNL": "Wintertarwe", "eppo": ["TRZAW"], "selected": true }
+                  ]
+                },
+                {
+                  "groupNL": "Zomergraan",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    { "cropNL": "Zomergerst", "eppo": ["HORVS"], "selected": true },
+                    { "cropNL": "Zomerrogge", "eppo": ["SECCS"], "selected": true },
+                    { "cropNL": "Zomertarwe", "eppo": ["TRZAS"], "selected": true }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Halfvleugeligen",
+              "groupScientific": "Hemiptera",
+              "eppo": "1ADLGF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Bladluizen",
+                  "groupScientific": "Aphididae",
+                  "eppo": "1APHIF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Grote graanluis",
+                      "organismScientific": "Sitobion avenae",
+                      "eppo": "MACSAV",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Vogelkersluis",
+                      "organismScientific": "Rhopalosiphum padi",
+                      "eppo": "RHOPPA",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "51", "to": "77" },
+      "applicationTiming": { "fromMonth": 5, "toMonth": 6 },
+      "amountOfApplications": { "perUse": 2 },
+      "maximumProductDose": { "ratio": 2, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 14,
+      "watervolumeScale": { "min": 200, "max": 400 },
+      "remarks": "* Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG11", "usesSummaryNL": "Koolzaad, Koolzaad" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Oliehoudende zaden",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Koolzaad",
+                  "eppo": ["BRSNN"],
+                  "complete": true,
+                  "items": [
+                    { "cropNL": "Raapzaad", "eppo": ["BRSRO"], "selected": true },
+                    { "cropNL": "Winterkoolzaad", "eppo": ["BRSNW"], "selected": true },
+                    { "cropNL": "Zomerkoolzaad", "eppo": ["BSRNS"], "selected": true }
+                  ]
+                }
+              ]
+            },
+            {
+              "groupNL": "Groenbemesters",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Kruisbloemige groenbemesters",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    {
+                      "groupNL": "Koolzaad",
+                      "eppo": ["BRSNN"],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Winterkoolzaad", "eppo": [], "selected": true },
+                        { "cropNL": "Zomerkoolzaad", "eppo": [], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Kevers",
+              "groupScientific": "Coleoptera",
+              "eppo": "1APIOF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Snuitkevers",
+                  "groupScientific": "Curculionidae",
+                  "eppo": "1CURCF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Koolzaadsnuitkever",
+                      "organismScientific": "Ceutorhynchus assimilis",
+                      "eppo": "CEUTAS",
+                      "selected": true
+                    }
+                  ]
+                },
+                {
+                  "groupNL": "Glanskevers",
+                  "groupScientific": "Nitidulidae",
+                  "eppo": "1NITIF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Koolzaadglanskever",
+                      "organismScientific": "Meligethes aeneus",
+                      "eppo": "MELIAE",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "50", "to": "65" },
+      "applicationTiming": { "fromMonth": 4, "toMonth": 7 },
+      "amountOfApplications": { "perUse": 2 },
+      "maximumProductDose": { "ratio": 1.5, "measure": { "unitNL": "L/ha" } },
+      "watervolumeScale": { "min": 200, "max": 400 },
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG12a lagere dosering", "usesSummaryNL": "Peer" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    {
+                      "groupNL": "Peer",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
+                        { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Halfvleugeligen",
+              "groupScientific": "Hemiptera",
+              "eppo": "1ADLGF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Bladvlooien",
+                  "groupScientific": "Psyllidae",
+                  "eppo": "1PSYLF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Perenbladvlo, Psylla pyri",
+                      "organismScientific": "Cacopsylla pyri",
+                      "eppo": "PSYLPI",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "71", "to": "79" },
+      "applicationTiming": { "fromMonth": 6, "toMonth": 8 },
+      "amountOfApplications": { "perCropSeason": 4 },
+      "maximumProductDose": { "ratio": 2.5, "measure": { "unitNL": "L/ha" } },
+      "maximumProductDosePerCropSeason": { "ratio": 10, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 10,
+      "watervolumeScale": { "min": 1000, "max": 1500 },
+      "remarks": "\n*Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.\n** Bij toepassing van een dosering van 2,5 L/ha mag het middel maximaal 4 maal per teeltcyclus worden toegepast. Bij toepassing van een dosering van 3,74 L/ha mag het middel maximaal 2 maal per teeltcyclus worden toegepast. Combinatie van beide doseringsregimes binnen één teeltcyclus is niet toegestaan.\nIn de teelt van peer het middel toepassen in de lente tot zomer van BBCH 71 (vruchtontwikkeling: vruchtgrootte tot ca. 10 mm; eerste junirui / na-bloei vruchtval) tot BBCH 79 (vruchtontwikkeling: vrucht ca. 90% van de uiteindelijke grootte) (juni tot augustus).\n",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG12b hogere dosering", "usesSummaryNL": "Peer" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Fruitgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Groot fruit",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Pitvruchten",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [
+                    {
+                      "groupNL": "Peer",
+                      "eppo": [],
+                      "complete": true,
+                      "items": [
+                        { "cropNL": "Japanse peer", "eppo": ["PYUPC"], "selected": true },
+                        { "cropNL": "Peer", "eppo": ["PYUCO"], "selected": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Insecten",
+          "groupScientific": "Insecta",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Halfvleugeligen",
+              "groupScientific": "Hemiptera",
+              "eppo": "1ADLGF",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Bladvlooien",
+                  "groupScientific": "Psyllidae",
+                  "eppo": "1PSYLF",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Perenbladvlo, Psylla pyri",
+                      "organismScientific": "Cacopsylla pyri",
+                      "eppo": "PSYLPI",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "71", "to": "79" },
+      "applicationTiming": { "fromMonth": 6, "toMonth": 8 },
+      "amountOfApplications": { "perCropSeason": 2 },
+      "maximumProductDose": { "ratio": 3.74, "measure": { "unitNL": "L/ha" } },
+      "minimumIntervalBetweenApplications": 10,
+      "watervolumeScale": { "min": 1000, "max": 15000 },
+      "remarks": "*Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen.\n** Bij toepassing van een dosering van 2,5 L/ha mag het middel maximaal 4 maal per teeltcyclus worden toegepast. Bij toepassing van een dosering van 3,74 L/ha mag het middel maximaal 2 maal per teeltcyclus worden toegepast. Combinatie van beide doseringsregimes binnen één teeltcyclus is niet toegestaan.\n\n",
+      "restrictions": []
+    }
+  ]
+}

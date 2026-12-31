@@ -1,0 +1,256 @@
+{
+  "id": "15538",
+  "name": "Daiko",
+  "userType": { "type": "Professional" },
+  "authorisationType": { "type": "Regulier" },
+  "outcomeTypes": [{ "descriptionNL": "Onkruidbestrijdingsmiddel" }],
+  "authorisation": {
+    "registrationNumber": { "nl": "15095", "authorisationStartDate": "2016-04-28T22:00:00Z" },
+    "expirationDate": "2028-01-30T23:00:00Z",
+    "actual": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2018-12-06T23:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/572ae000d2259ffd692a3dbd652bec2c_20181509_15095+PW2+WG.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "previous": [
+      {
+        "userType": { "type": "Professional" },
+        "wCodings": [
+          {
+            "authorisationStartDate": "2017-03-30T22:00:00Z",
+            "graceUsageDate": "2020-06-06T22:00:00Z",
+            "instructionOfUse": {
+              "document": {
+                "link": "https://ctgb-documents-prd-eu-central-1-129851440513.s3.eu-central-1.amazonaws.com/48997a6d31c0c3607da89bce3f0f29cf_20161199_15095_P.pdf"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "compositions": {
+    "substances": [
+      {
+        "substance": { "id": 7595, "nameNL": "prosulfocarb", "casNumber": "52888-80-9" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "800",
+        "concentrationUnit": { "unitNL": "G/L" }
+      },
+      {
+        "substance": { "id": 8486, "nameNL": "clodinafop-propargyl", "casNumber": "105512-06-9" },
+        "function": { "isActiveSubstance": true },
+        "concentration": "10",
+        "concentrationUnit": { "unitNL": "G/L" }
+      },
+      {
+        "substance": { "id": 8494, "nameNL": "cloquintocet-mexyl", "casNumber": "99607-70-2" },
+        "function": { "isActiveSubstance": false },
+        "concentration": "2,5",
+        "concentrationUnit": { "unitNL": "G/L" }
+      }
+    ]
+  },
+  "uses": [
+    {
+      "nameOfUse": { "name": "WG01a", "usesSummaryNL": "Wintertarwe" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Granen",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Wintergraan",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Wintertarwe", "eppo": ["TRZAW"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Onkruiden",
+          "groupScientific": "Plantae",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Eenjarige breedbladige onkruiden",
+              "groupScientific": "Dicotyledonae (1 year)",
+              "selected": false,
+              "items": [
+                {
+                  "organismNL": "Vogelmuur",
+                  "organismScientific": "Stellaria media",
+                  "eppo": "STEME",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klimopereprijs",
+                  "organismScientific": "Veronica hederifolia",
+                  "eppo": "VERHE",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupNL": "Eenzaadlobbigen",
+              "groupScientific": "Monocotyledonae",
+              "eppo": "1BRYP",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Eenjarige grassen",
+                  "groupScientific": "Eenjarige grassen",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Wilde haver",
+                      "organismScientific": "Avena sterilis",
+                      "eppo": "AVELU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Duist",
+                      "organismScientific": "Alopecurus myosuroides",
+                      "eppo": "ALOMY",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Italiaans raaigras",
+                      "organismScientific": "Lolium multiflorum",
+                      "eppo": "LOLMU",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "09", "to": "25" },
+      "applicationTiming": { "fromMonth": 3, "toMonth": 4 },
+      "amountOfApplications": { "perUse": 1 },
+      "maximumProductDose": { "ratio": 3, "measure": { "unitNL": "L/ha" } },
+      "watervolumeScale": { "min": 150, "max": 400 },
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen. \nDient altijd in combinatie met een gemethyleerde plantaardige olie, een minerale olie of met een niet-ionische uitvloeier te worden toegepast.",
+      "restrictions": []
+    },
+    {
+      "nameOfUse": { "name": "WG01b", "usesSummaryNL": "Wintertarwe" },
+      "userType": { "type": "Professional" },
+      "targetLocations": [{ "id": 2, "descriptionNL": "Onbedekt" }],
+      "targetCrops": [
+        {
+          "groupNL": "Akkerbouwgewassen",
+          "eppo": [],
+          "complete": false,
+          "items": [
+            {
+              "groupNL": "Granen",
+              "eppo": [],
+              "complete": false,
+              "items": [
+                {
+                  "groupNL": "Wintergraan",
+                  "eppo": [],
+                  "complete": false,
+                  "items": [{ "cropNL": "Wintertarwe", "eppo": ["TRZAW"], "selected": true }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "targetOrganisms": [
+        {
+          "groupNL": "Onkruiden",
+          "groupScientific": "Plantae",
+          "selected": false,
+          "items": [
+            {
+              "groupNL": "Eenjarige breedbladige onkruiden",
+              "groupScientific": "Dicotyledonae (1 year)",
+              "selected": false,
+              "items": [
+                {
+                  "organismNL": "Vogelmuur",
+                  "organismScientific": "Stellaria media",
+                  "eppo": "STEME",
+                  "selected": true
+                },
+                {
+                  "organismNL": "Klimopereprijs",
+                  "organismScientific": "Veronica hederifolia",
+                  "eppo": "VERHE",
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "groupNL": "Eenzaadlobbigen",
+              "groupScientific": "Monocotyledonae",
+              "eppo": "1BRYP",
+              "selected": false,
+              "items": [
+                {
+                  "groupNL": "Eenjarige grassen",
+                  "groupScientific": "Eenjarige grassen",
+                  "selected": false,
+                  "items": [
+                    {
+                      "organismNL": "Wilde haver",
+                      "organismScientific": "Avena sterilis",
+                      "eppo": "AVELU",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Duist",
+                      "organismScientific": "Alopecurus myosuroides",
+                      "eppo": "ALOMY",
+                      "selected": true
+                    },
+                    {
+                      "organismNL": "Italiaans raaigras",
+                      "organismScientific": "Lolium multiflorum",
+                      "eppo": "LOLMU",
+                      "selected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "growthStage": { "from": "9", "to": "25" },
+      "applicationTiming": { "fromMonth": 9, "toMonth": 12 },
+      "amountOfApplications": { "perUse": 1 },
+      "maximumProductDose": { "ratio": 3, "measure": { "unitNL": "L/ha" } },
+      "watervolumeScale": { "min": 150, "max": 400 },
+      "remarks": "Verlaging van de dosering is toegestaan, maar van het maximaal aantal toepassingen en de andere toepassingsvoorwaarden mag niet worden afgeweken. Werkzaamheid is vastgesteld voor de genoemde dosering per toepassing en niet voor verlaagde doseringen. \nDient altijd in combinatie met een gemethyleerde plantaardige olie, een minerale olie of met een niet-ionische uitvloeier te worden toegepast.",
+      "restrictions": []
+    }
+  ]
+}

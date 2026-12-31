@@ -52,6 +52,7 @@
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "tsdown": "catalog:",
+    "tsx": "^4.23.16",
     "typedoc": "catalog:",
     "typedoc-plugin-missing-exports": "catalog:",
     "typescript": "catalog:",
