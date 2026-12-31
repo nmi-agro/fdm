@@ -1,7 +1,13 @@
 import type {
   ApplicationMethods,
+  CatalogueCropProtectionName,
+  CatalogueCropProtectionUseRestriction,
   CatalogueMeasureCondition,
   CatalogueMeasureEffectSize,
+  CropProtectionAreaRuleItem,
+  CropProtectionAreaType,
+  CropProtectionCropPurpose,
+  CropProtectionUsePurpose,
 } from "@nmi-agro/fdm-data"
 import { sql } from "drizzle-orm"
 import {
@@ -14,7 +20,9 @@ import {
   pgSchema,
   primaryKey,
   text,
+  time,
   timestamp,
+  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core"
 import { APP_AMOUNT_UNITS } from "../fertilizer-application-unit-conversion"
@@ -2549,3 +2557,354 @@ export const herdGrazing = fdmSchema.table(
 
 export type herdGrazingTypeSelect = typeof herdGrazing.$inferSelect
 export type herdGrazingTypeInsert = typeof herdGrazing.$inferInsert
+
+// ─── Crop protection ──────────────────────────────────────────────────────────
+//
+// The catalogue tables are filled from fdm-data only; its types describe the source, unit and
+// meaning of each value. Calendar dates are stored without a time zone.
+
+/**
+ * Crop protection products and basic substances. A product that leaves the source keeps its row, so
+ * the applications that use it stay complete.
+ */
+export const cropProtectionCatalogue = fdmSchema.table(
+  "cropprotection_catalogue",
+  {
+    g_id_catalogue: text().primaryKey(), // e.g. "ctgb_14709"
+    g_source: text().$type<CatalogueCropProtectionName>().notNull(),
+    g_name: text().notNull(),
+    g_auth_number: text(), // Not unique; null for basic substances
+    g_auth_type: text().notNull(), // e.g. "Regulier", "Vrijstelling", "Basisstof"
+    g_outcome_types: text().array().notNull(),
+    g_auth_start: date({ mode: "string" }), // First day of the authorisation
+    g_auth_expiry: date({ mode: "string" }), // Last day of the authorisation; null = no end
+    g_auth_use_up_end: date({ mode: "string" }), // Last day on which stocks may be used
+    g_organic: boolean(), // null = not clear in the regulation, not "no"
+    g_label_url: text(),
+    g_label_start: date({ mode: "string" }), // Start of the current label
+    hash: text(),
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [uniqueIndex("g_id_catalogue_idx").on(table.g_id_catalogue)],
+)
+
+export type cropProtectionCatalogueTypeSelect = typeof cropProtectionCatalogue.$inferSelect
+export type cropProtectionCatalogueTypeInsert = typeof cropProtectionCatalogue.$inferInsert
+
+/**
+ * Active substances of a product. A product can have the same substance twice, so product and
+ * substance together are not unique.
+ */
+export const cropProtectionCatalogueSubstances = fdmSchema.table(
+  "cropprotection_catalogue_substances",
+  {
+    g_id_product_substance: text().primaryKey(),
+    g_id_catalogue: text()
+      .notNull()
+      .references(() => cropProtectionCatalogue.g_id_catalogue, { onDelete: "restrict" }),
+    g_id_substance: text().notNull(),
+    g_substance_name: text().notNull(),
+    g_substance_cas: text(),
+    g_substance_content: numericCasted(), // in g_substance_content_unit
+    g_substance_content_text: text(), // The content when it is not one number, such as a range
+    g_substance_content_unit: text(),
+    g_substance_priority_hazardous: boolean(), // null = not known, not "no"
+    g_substance_organic: boolean(), // null = not clear in the regulation, not "no"
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("g_id_product_substance_idx").on(table.g_id_product_substance),
+    index("cropprotection_catalogue_substances_g_id_catalogue_idx").on(table.g_id_catalogue),
+  ],
+)
+
+export type cropProtectionCatalogueSubstancesTypeSelect =
+  typeof cropProtectionCatalogueSubstances.$inferSelect
+export type cropProtectionCatalogueSubstancesTypeInsert =
+  typeof cropProtectionCatalogueSubstances.$inferInsert
+
+/**
+ * Each crop on the labels once. The name alone is not unique: "Appel" is a fruit crop and also a tree
+ * in a nursery.
+ */
+export const cropProtectionLabelCrops = fdmSchema.table(
+  "cropprotection_label_crops",
+  {
+    g_id_label_crop: text().primaryKey(), // Hash of the name and the groups
+    g_label_crop_name: text().notNull(),
+    g_label_crop_groups: text().array().notNull(), // From large to small
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [uniqueIndex("g_id_label_crop_idx").on(table.g_id_label_crop)],
+)
+
+export type cropProtectionLabelCropsTypeSelect = typeof cropProtectionLabelCrops.$inferSelect
+export type cropProtectionLabelCropsTypeInsert = typeof cropProtectionLabelCrops.$inferInsert
+
+/** Each pest, disease, weed or other target on the labels once. */
+export const cropProtectionLabelTargets = fdmSchema.table(
+  "cropprotection_label_targets",
+  {
+    g_id_label_target: text().primaryKey(), // Hash of the name and the EPPO code
+    g_label_target_name: text().notNull(),
+    g_label_target_eppo: text(),
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [uniqueIndex("g_id_label_target_idx").on(table.g_id_label_target)],
+)
+
+export type cropProtectionLabelTargetsTypeSelect = typeof cropProtectionLabelTargets.$inferSelect
+export type cropProtectionLabelTargetsTypeInsert = typeof cropProtectionLabelTargets.$inferInsert
+
+/** The lists of crops of the uses. Uses with the same crops share one list, which never changes. */
+export const cropProtectionCatalogueUseCrops = fdmSchema.table(
+  "cropprotection_catalogue_use_crops",
+  {
+    g_id_use_crops: text().primaryKey(), // Hash of the list
+    g_id_label_crops: text().array().notNull(), // g_id_label_crop values
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [uniqueIndex("g_id_use_crops_idx").on(table.g_id_use_crops)],
+)
+
+export type cropProtectionCatalogueUseCropsTypeSelect =
+  typeof cropProtectionCatalogueUseCrops.$inferSelect
+export type cropProtectionCatalogueUseCropsTypeInsert =
+  typeof cropProtectionCatalogueUseCrops.$inferInsert
+
+/** The lists of targets of the uses. Uses with the same targets share one list, which never changes. */
+export const cropProtectionCatalogueUseTargets = fdmSchema.table(
+  "cropprotection_catalogue_use_targets",
+  {
+    g_id_use_targets: text().primaryKey(), // Hash of the list
+    g_id_label_targets: text().array().notNull(), // g_id_label_target values
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [uniqueIndex("g_id_use_targets_idx").on(table.g_id_use_targets)],
+)
+
+export type cropProtectionCatalogueUseTargetsTypeSelect =
+  typeof cropProtectionCatalogueUseTargets.$inferSelect
+export type cropProtectionCatalogueUseTargetsTypeInsert =
+  typeof cropProtectionCatalogueUseTargets.$inferInsert
+
+/**
+ * The legal uses of a product, one row per version. When a use changes, the old version is closed and
+ * a new one is added, so an application keeps pointing to the use as it was on its date.
+ */
+export const cropProtectionCatalogueUses = fdmSchema.table(
+  "cropprotection_catalogue_uses",
+  {
+    g_id_use: text().primaryKey(),
+    g_id_catalogue: text()
+      .notNull()
+      .references(() => cropProtectionCatalogue.g_id_catalogue, { onDelete: "restrict" }),
+    g_use_key: text().notNull(), // The same for all versions of a use
+    g_id_use_crops: text()
+      .notNull()
+      .references(() => cropProtectionCatalogueUseCrops.g_id_use_crops, { onDelete: "restrict" }),
+    g_id_use_targets: text()
+      .notNull()
+      .references(() => cropProtectionCatalogueUseTargets.g_id_use_targets, {
+        onDelete: "restrict",
+      }),
+    g_use_crop_purpose: text().$type<CropProtectionUsePurpose>(), // null = the normal crop
+    g_use_bbch_min: integer(), // BBCH growth stage, 0-99
+    g_use_bbch_max: integer(), // BBCH growth stage, 0-99; can be lower than the minimum
+    g_use_months: integer().array(), // 1-12, in order of the season
+    g_use_dose_max: numericCasted(), // in g_use_dose_unit, per application
+    g_use_dose_unit: text(),
+    g_use_applications_max_cultivation: integer(), // per crop cycle
+    g_use_applications_max_12_months: integer(), // per 12 months
+    g_use_dose_max_season: numericCasted(), // in g_use_dose_max_season_unit
+    g_use_dose_max_season_unit: text(),
+    g_use_interval_min: integer(), // days
+    g_use_water_min: numericCasted(), // L / ha
+    g_use_water_max: numericCasted(), // L / ha
+    g_use_pre_harvest_interval: integer(), // days
+    g_use_remarks: text(),
+    g_use_substance_max: numericCasted(), // kg active substance / ha per 12 months
+    g_use_valid_from: date({ mode: "string" }).notNull(), // First day of this version
+    g_use_valid_to: date({ mode: "string" }), // Last day of this version; null = current version
+    hash: text(),
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("g_id_use_idx").on(table.g_id_use),
+    // At most one current version per use
+    uniqueIndex("cropprotection_catalogue_uses_current_idx")
+      .on(table.g_use_key)
+      .where(sql`${table.g_use_valid_to} IS NULL`),
+    index("cropprotection_catalogue_uses_g_id_catalogue_idx").on(table.g_id_catalogue),
+    index("cropprotection_catalogue_uses_g_id_use_crops_idx").on(table.g_id_use_crops),
+  ],
+)
+
+export type cropProtectionCatalogueUsesTypeSelect = typeof cropProtectionCatalogueUses.$inferSelect
+export type cropProtectionCatalogueUsesTypeInsert = typeof cropProtectionCatalogueUses.$inferInsert
+
+/** Restrictions on the label of a use, such as a ban in groundwater protection areas. */
+export const cropProtectionCatalogueUseRestrictions = fdmSchema.table(
+  "cropprotection_catalogue_use_restrictions",
+  {
+    g_id_use_restriction: text().primaryKey(),
+    g_id_use: text()
+      .notNull()
+      .references(() => cropProtectionCatalogueUses.g_id_use, { onDelete: "restrict" }),
+    g_use_restriction_category: text().notNull(),
+    g_use_restriction_location: text().notNull(),
+    g_use_restriction_type: text().$type<CatalogueCropProtectionUseRestriction["type"]>().notNull(), // "ban" (always all year) | "condition"
+    g_use_restriction_start: text(), // First day in each year (MM-DD)
+    g_use_restriction_end: text(), // Last day in each year (MM-DD), also "02-29"
+    g_use_restriction_sentence: text().notNull(),
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("g_id_use_restriction_idx").on(table.g_id_use_restriction),
+    index("cropprotection_catalogue_use_restrictions_g_id_use_idx").on(table.g_id_use),
+  ],
+)
+
+export type cropProtectionCatalogueUseRestrictionsTypeSelect =
+  typeof cropProtectionCatalogueUseRestrictions.$inferSelect
+export type cropProtectionCatalogueUseRestrictionsTypeInsert =
+  typeof cropProtectionCatalogueUseRestrictions.$inferInsert
+
+/** The date of the source data that is in the catalogue tables. */
+export const cropProtectionCatalogueSyncing = fdmSchema.table("cropprotection_catalogue_syncing", {
+  g_source: text().$type<CatalogueCropProtectionName>().primaryKey(),
+  g_source_date: date({ mode: "string" }).notNull(), // Day on which the source was downloaded
+  created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updated: timestamp({ withTimezone: true }),
+})
+
+export type cropProtectionCatalogueSyncingTypeSelect =
+  typeof cropProtectionCatalogueSyncing.$inferSelect
+export type cropProtectionCatalogueSyncingTypeInsert =
+  typeof cropProtectionCatalogueSyncing.$inferInsert
+
+/**
+ * Links between the cultivations of FDM and the crops on the labels. A cultivation can have several
+ * links.
+ */
+export const cropProtectionCrops = fdmSchema.table(
+  "cropprotection_crops",
+  {
+    g_id_crop_link: text().primaryKey(),
+    b_lu_catalogue: text()
+      .notNull()
+      .references(() => cultivationsCatalogue.b_lu_catalogue, { onDelete: "restrict" }),
+    g_crop_label_term: text(), // null = no label has the crop
+    g_crop_label_group: text(), // Group in which the term has the right meaning
+    g_crop_label_purpose: text().$type<CropProtectionCropPurpose>(), // null = the normal crop
+    g_crop_eppo: text(),
+    g_crop_checked: boolean().notNull(), // Whether a person has checked the link
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("g_id_crop_link_idx").on(table.g_id_crop_link),
+    unique("cropprotection_crops_link_unique")
+      .on(
+        table.b_lu_catalogue,
+        table.g_crop_label_term,
+        table.g_crop_label_group,
+        table.g_crop_label_purpose,
+      )
+      .nullsNotDistinct(),
+  ],
+)
+
+export type cropProtectionCropsTypeSelect = typeof cropProtectionCrops.$inferSelect
+export type cropProtectionCropsTypeInsert = typeof cropProtectionCrops.$inferInsert
+
+/** Public rules on crop protection in the zones around drinking water wells. */
+export const cropProtectionAreaRules = fdmSchema.table(
+  "cropprotection_area_rules",
+  {
+    g_id_rule: text().primaryKey(),
+    g_rule_source: text().notNull(), // "national" or the code of the province
+    g_area_type: text().$type<CropProtectionAreaType>().notNull(),
+    g_rule_type: text().$type<CropProtectionAreaRuleItem["g_rule_type"]>().notNull(),
+    // g_id_substance values; null with "ban_substances" = all priority hazardous substances
+    g_rule_substances: text().array(),
+    g_rule_url: text().notNull(),
+    g_rule_valid_from: date({ mode: "string" }).notNull(),
+    g_rule_valid_to: date({ mode: "string" }), // null = still applies
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [uniqueIndex("g_id_rule_idx").on(table.g_id_rule)],
+)
+
+export type cropProtectionAreaRulesTypeSelect = typeof cropProtectionAreaRules.$inferSelect
+export type cropProtectionAreaRulesTypeInsert = typeof cropProtectionAreaRules.$inferInsert
+
+/**
+ * Applications of crop protection products: one row per field and product. The rows of one pass have
+ * the same `g_app_pass`, for a treatment of several fields and for a tank mix. Without an area and a
+ * zone, the whole field was treated.
+ *
+ * The contents follow the Annex of Implementing Regulation (EU) 2023/564 on the records of
+ * professional users.
+ */
+export const cropProtectionApplying = fdmSchema.table(
+  "cropprotection_applying",
+  {
+    g_app_id: text().primaryKey(),
+    g_app_pass: text().notNull(),
+    b_id: text()
+      .notNull()
+      .references(() => fields.b_id, { onDelete: "restrict" }),
+    // The current crop on the field, or the next one for a treatment before sowing or planting
+    b_lu: text()
+      .notNull()
+      .references(() => cultivations.b_lu, { onDelete: "restrict" }),
+    g_id_catalogue: text()
+      .notNull()
+      .references(() => cropProtectionCatalogue.g_id_catalogue, { onDelete: "restrict" }),
+    // Version of the use on the label; null = the use is not on the label in FDM
+    g_id_use: text().references(() => cropProtectionCatalogueUses.g_id_use, {
+      onDelete: "restrict",
+    }),
+    g_app_date: timestamp({ withTimezone: true }).notNull(),
+    g_app_start: time({ precision: 0 }), // Local start time, for labels that limit the time of day
+    g_app_dose: numericCasted(), // in g_app_dose_unit
+    g_app_dose_unit: text(),
+    g_app_water: numericCasted(), // L / ha
+    // Treated part of the field without a known location; only set when there is no zone
+    g_app_area: numericCasted(), // ha
+    // Treated part of the field as a geometry within the field. Stored as MultiPolygon; null means
+    // the whole field, or the part given by g_app_area
+    g_app_geometry_zone: geometry("g_app_geometry_zone", { type: "MultiPolygon" }),
+    g_app_bbch: integer(), // BBCH growth stage of the crop, 0-99
+    g_app_target: text().array(), // Names of the targets, as on the label
+    g_app_target_note: text(), // Targets that are not on the label
+    created: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updated: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("g_app_id_idx").on(table.g_app_id),
+    index("cropprotection_applying_b_id_date_idx").on(table.b_id, table.g_app_date),
+    index("cropprotection_applying_b_lu_idx").on(table.b_lu),
+    index("cropprotection_applying_g_id_catalogue_idx").on(table.g_id_catalogue),
+    index("cropprotection_applying_g_id_use_idx").on(table.g_id_use),
+    index("cropprotection_applying_g_app_pass_idx").on(table.g_app_pass),
+    index("cropprotection_applying_zone_idx").using("gist", table.g_app_geometry_zone),
+    check(
+      "cropprotection_applying_area_or_zone",
+      sql`${table.g_app_area} IS NULL OR ${table.g_app_geometry_zone} IS NULL`,
+    ),
+  ],
+)
+
+export type cropProtectionApplyingTypeSelect = typeof cropProtectionApplying.$inferSelect
+export type cropProtectionApplyingTypeInsert = typeof cropProtectionApplying.$inferInsert
