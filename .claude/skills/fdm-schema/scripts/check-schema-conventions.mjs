@@ -34,7 +34,7 @@ const SCHEMA_FILES = [
 const DOMAIN_SCHEMA = "fdm"
 
 /** Domain prefixes from the SKILL.md glossary. l_ and f_ are reserved for livestock and feed. */
-const DOMAIN_COLUMN_NAME = /^(?:[bpamlf]_[a-z0-9_]+|created|updated)$/
+const DOMAIN_COLUMN_NAME = /^(?:[bpgamlf]_[a-z0-9_]+|created|updated)$/
 const INFRA_COLUMN_NAME = /^[a-z][a-z0-9_]*$/
 
 /**
@@ -191,7 +191,7 @@ function checkFile(relPath) {
           relPath,
           column.line,
           isDomain
-            ? `${key} — expected a b_/p_/a_/m_/l_/f_ prefixed snake_case name, or created/updated`
+            ? `${key} — expected a b_/p_/g_/a_/m_/l_/f_ prefixed snake_case name, or created/updated`
             : `${key} — expected a lowercase snake_case name`,
         )
       }

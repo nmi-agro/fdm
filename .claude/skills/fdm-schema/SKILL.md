@@ -1,7 +1,7 @@
 ---
 name: fdm-schema
-description: Use when working on the FDM database schema or data model — adding or changing tables and columns in fdm-core/src/db/schema.ts, generating or reviewing Drizzle migrations, naming columns and parameters, modelling a new farm asset or farm event, registering a new authorization resource, or reviewing a schema diff for convention drift. Covers the Asset–Action model, the b_/p_/a_/m_/l_/f_ column prefix vocabulary, table naming, enum and custom-type patterns, the schema-change workflow, and schema anti-patterns. Not for fdm-app UI work, agronomic calculation logic in fdm-calculator, agent prompts in fdm-agents, or REST endpoint design in fdm-api.
-version: 1.2.0
+description: Use when working on the FDM database schema or data model — adding or changing tables and columns in fdm-core/src/db/schema.ts, generating or reviewing Drizzle migrations, naming columns and parameters, modelling a new farm asset or farm event, registering a new authorization resource, or reviewing a schema diff for convention drift. Covers the Asset–Action model, the b_/p_/g_/a_/m_/l_/f_ column prefix vocabulary, table naming, enum and custom-type patterns, the schema-change workflow, and schema anti-patterns. Not for fdm-app UI work, agronomic calculation logic in fdm-calculator, agent prompts in fdm-agents, or REST endpoint design in fdm-api.
+version: 1.3.0
 user-invocable: true
 argument-hint: "[explain|add-table|add-column|review|check] [target]"
 license: MIT
@@ -100,6 +100,7 @@ Column names are **not** camelCase and are **not** English sentences. They are p
 | `b_` | Farm, field and business assets (Dutch *bedrijf*) | `b_id_farm`, `b_name_farm`, `b_id`, `b_geometry`, `b_soiltype_agr`, `b_gwl_class` |
 | `b_lu_` | Cultivation attributes (Dutch *landgebruik*) — a sub-namespace of `b_`, always used for anything describing a crop | `b_lu`, `b_lu_catalogue`, `b_lu_start`, `b_lu_end`, `b_lu_yield`, `b_lu_variety`, `b_lu_n_harvestable` |
 | `p_` | Fertilizer products and their application | `p_id`, `p_id_catalogue`, `p_app_id`, `p_app_amount`, `p_app_method`, `p_n_rt`, `p_dm` |
+| `g_` | Crop protection products, their uses on the label and their application (Dutch *gewasbescherming*) (in development); names after the prefix stay close to the Ctgb field names, in English | `g_id_catalogue`, `g_auth_number`, `g_use_dose_max`, `g_app_id`, `g_app_date` |
 | `a_` | Soil analysis parameters and soil imagery | `a_id`, `a_date`, `a_source`, `a_p_al`, `a_som_loi`, `a_image_type` |
 | `m_` | Measures (agronomic practices) | `m_id`, `m_name`, `m_start`, `m_end`, `m_stage_applicability` |
 | `l_` | Livestock: animals, herds, milking, grazing (in development); barns and manure pits are `b_` assets | `l_id_animal`, `l_id_herd`, `l_specie`, `l_birth_date`, `l_grazing_start` |

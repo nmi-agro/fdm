@@ -55,7 +55,7 @@ The remains of a cultivation that are left on the field after it ends.
 The overview of which crops a farm grows on which fields.
 
 **Catalogue**:
-A standard reference list of crops, fertilizers or measures with their properties, that farms choose from.
+A standard reference list of crops, fertilizers, crop protection products or measures with their properties, that farms choose from.
 
 **Drainage** (_Drainage_):
 The system of drains of a field, or the recorded fact that it has none. A field has one drainage at any date.
@@ -92,6 +92,43 @@ How a fertilizer is applied to a field, such as broadcasting or injection.
 
 **Working coefficient** (_N-werking_):
 The share of the nitrogen in a fertilizer that becomes available to the crop.
+
+### Crop protection
+
+**Crop protection product** (_Gewasbeschermingsmiddel_):
+A product that protects crops against pests, diseases or weeds, or regulates their growth, as authorised by the Ctgb. Basic substances (_Basisstof_), which need no authorisation, are included.
+_Avoid_: pesticide, plant protection product, PPP
+
+**Active substance** (_Werkzame stof_):
+The substance in a crop protection product that gives it its effect. A product can have several.
+
+**Label** (_Wettelijk gebruiksvoorschrift_, _WG_):
+The legal instructions for use of a crop protection product; its text is binding.
+
+**Use** (_Toepassing_):
+One permitted way to use a crop protection product according to its label: on which crops, against which target organisms, and with which dose, timing and number of applications.
+
+**Target organism** (_Doelorganisme_):
+The pest, disease or weed that a crop protection product is used against.
+
+**Crop protection application** (_Gewasbescherming_):
+One application of a crop protection product to a field on a date. It always belongs to a cultivation: the current one, or the next one for a treatment before sowing or planting.
+_Avoid_: spraying, treatment
+
+**Tank mix** (_Tankmix_):
+Several crop protection products applied together in one pass.
+
+**Treated area** (_Behandelde oppervlakte_):
+The part of a field that a crop protection application covers, in hectares; without an area or a zone, it is the whole field.
+
+**Pre-harvest interval** (_Veiligheidstermijn_):
+The minimum number of days between the last application of a crop protection product and the harvest.
+
+**Use-up period** (_Opgebruiktermijn_):
+The period after the end of an authorisation in which a crop protection product may still be used.
+
+**Drinking water protection area** (_Grondwaterbeschermingsgebied_):
+An area around a drinking water extraction where extra rules apply, for example to the use of crop protection products.
 
 ### Soil
 
