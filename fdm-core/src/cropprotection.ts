@@ -18,6 +18,7 @@ import type { PrincipalId } from "./authorization.types"
 import type {
   CropProtectionAreaRule,
   CropProtectionProduct,
+  CropProtectionSubstance,
   CropProtectionUse,
   CropProtectionUseWithTargets,
 } from "./cropprotection.types"
@@ -116,31 +117,18 @@ export async function getCropProtectionProductsFromCatalogue(
       updated: _updated,
       ...columns
     } = getTableColumns(products)
-    const [productRows, substanceRows] = await Promise.all([
+    const [productRows, substances] = await Promise.all([
       fdm
         .select(columns)
         .from(products)
         .where(inArray(products.g_id_catalogue, ids))
         .orderBy(asc(products.g_name), asc(products.g_id_catalogue)),
-      fdm
-        .select()
-        .from(schema.cropProtectionCatalogueSubstances)
-        .where(inArray(schema.cropProtectionCatalogueSubstances.g_id_catalogue, ids))
-        .orderBy(asc(schema.cropProtectionCatalogueSubstances.g_substance_name)),
+      selectSubstances(fdm, ids),
     ])
-    const substancesByProduct = groupBy(substanceRows, (row) => row.g_id_catalogue)
 
     return productRows.map((product) => ({
       ...product,
-      substances: (substancesByProduct.get(product.g_id_catalogue) ?? []).map(
-        ({
-          g_id_product_substance: _id,
-          g_id_catalogue: _product,
-          created: _substanceCreated,
-          updated: _substanceUpdated,
-          ...substance
-        }) => substance,
-      ),
+      substances: substances.get(product.g_id_catalogue) ?? [],
       uses: (usesByProduct.get(product.g_id_catalogue) ?? []).map(({ use }) => use),
     }))
   } catch (err) {
@@ -297,6 +285,34 @@ export async function getCropProtectionCatalogueSyncDate(
   }
 }
 
+/** Reads the active substances of products, by product. The callers check the permission. */
+export async function selectSubstances(
+  fdm: FdmType,
+  ids: string[],
+): Promise<Map<string, CropProtectionSubstance[]>> {
+  const table = schema.cropProtectionCatalogueSubstances
+  const rows = await fdm
+    .select()
+    .from(table)
+    .where(inArray(table.g_id_catalogue, ids))
+    .orderBy(asc(table.g_substance_name), asc(table.g_id_product_substance))
+  const substances = rows.map(
+    ({
+      g_id_product_substance: _id,
+      created: _created,
+      updated: _updated,
+      g_id_catalogue,
+      ...substance
+    }) => ({ g_id_catalogue, substance }),
+  )
+  return new Map(
+    [...groupBy(substances, (row) => row.g_id_catalogue)].map(([id, items]) => [
+      id,
+      items.map(({ substance }) => substance),
+    ]),
+  )
+}
+
 /** Reads the uses for a cultivation on a date. The callers check the permission. */
 async function selectUses(
   fdm: FdmType,
@@ -396,12 +412,16 @@ async function selectUses(
  * the next one. An application always belongs to a current or future cultivation.
  *
  * @param day - Calendar day as `YYYY-MM-DD`
+ * @param b_lu - The given cultivation; it may start later than the next one
+ * @param existing - Cultivation and day of an existing record. It keeps a cultivation that is on the
+ *   field on the new day. It also keeps the next one, if that was a later one on the old day too
  */
-async function selectCultivation(
+export async function selectCultivation(
   fdm: FdmType,
   b_id: string,
   day: string,
   b_lu?: string,
+  existing?: { b_lu: string; day: string },
 ): Promise<{ b_lu: string; b_lu_catalogue: string; firstDay: string }> {
   const rows = await fdm
     .select({
@@ -439,10 +459,15 @@ async function selectCultivation(
   }
 
   const current = candidates.filter(({ firstDay }) => firstDay <= day)
-  const nextDay = candidates.map(({ firstDay }) => firstDay).sort()[0]
-  const chosen = current.length
-    ? current
-    : candidates.filter(({ firstDay }) => firstDay === nextDay)
+  const later = candidates.filter(({ firstDay }) => firstDay > day)
+  const nextDay = later.map(({ firstDay }) => firstDay).sort()[0]
+  const next = later.filter(({ firstDay }) => firstDay === nextDay)
+  const kept = [
+    ...current,
+    ...next.filter(({ firstDay }) => existing && firstDay > existing.day),
+  ].find((cultivation) => cultivation.b_lu === existing?.b_lu)
+  if (kept) return kept
+  const chosen = current.length ? current : next
   if (chosen.length > 1) throw new CropProtectionCultivationError("several")
   return chosen[0]
 }

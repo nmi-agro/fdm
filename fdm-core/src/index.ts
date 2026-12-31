@@ -587,7 +587,19 @@ export {
   getCropProtectionUses,
 } from "./cropprotection"
 export type { CropProtectionCultivationProblem } from "./cropprotection"
+export {
+  addCropProtectionApplications,
+  getCropProtectionApplication,
+  getCropProtectionApplications,
+  getCropProtectionApplicationsForFarm,
+  getCropProtectionZonesForField,
+  removeCropProtectionApplication,
+  updateCropProtectionApplication,
+} from "./cropprotection-application"
 export type {
+  CropProtectionApplication,
+  CropProtectionApplicationChanges,
+  CropProtectionApplicationInput,
   CropProtectionAreaRule,
   CropProtectionProduct,
   CropProtectionSubstance,
@@ -595,5 +607,7 @@ export type {
   CropProtectionUse,
   CropProtectionUseRestriction,
   CropProtectionUseWithTargets,
+  CropProtectionZone,
+  CropProtectionZoneInput,
 } from "./cropprotection.types"
 export { fdmSchema }

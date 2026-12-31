@@ -16,11 +16,15 @@ import {
   getCropProtectionUses,
 } from "./cropprotection"
 import { syncCropProtectionData } from "./cropprotection-catalogue"
-import { createTestProduct, createTestUse, runUndone } from "./cropprotection.test-helpers"
+import {
+  addSquareField,
+  createTestProduct,
+  createTestUse,
+  runUndone,
+} from "./cropprotection.test-helpers"
 import { addCultivation } from "./cultivation"
 import { addFarm } from "./farm"
 import { createFdmServer } from "./fdm-server"
-import { addField } from "./field"
 import { createId } from "./id"
 
 const POTATO = "nl_2014"
@@ -35,30 +39,7 @@ let b_id_farm: string
 let source: CatalogueCropProtectionName
 let id: string
 
-async function addTestField(on: FdmType): Promise<string> {
-  const [x, y] = [5.3, 52]
-  return await addField(
-    on,
-    principal_id,
-    b_id_farm,
-    "Field",
-    createId(),
-    {
-      type: "Polygon",
-      coordinates: [
-        [
-          [x, y],
-          [x + 0.002, y],
-          [x + 0.002, y + 0.002],
-          [x, y + 0.002],
-          [x, y],
-        ],
-      ],
-    },
-    new Date("2020-01-01"),
-    "nl_01",
-  )
-}
+const addTestField = (on: FdmType) => addSquareField(on, principal_id, b_id_farm)
 
 beforeAll(async () => {
   fdm = createFdmServer(

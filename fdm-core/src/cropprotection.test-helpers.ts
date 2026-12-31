@@ -3,7 +3,10 @@ import type {
   CatalogueCropProtectionName,
   CatalogueCropProtectionUse,
 } from "@nmi-agro/fdm-data"
+import type { Polygon } from "geojson"
 import type { FdmType } from "./fdm.types"
+import { addField } from "./field"
+import { createId } from "./id"
 
 const withHash = <T extends object>(content: T) => ({ ...content, hash: JSON.stringify(content) })
 
@@ -90,4 +93,39 @@ export async function runUndone(fdm: FdmType, test: (tx: FdmType) => Promise<voi
     .catch((error: unknown) => {
       if (error !== undo) throw error
     })
+}
+
+/** Adds a square field of about 3 ha at 5.3° E, 52° N. */
+export async function addSquareField(
+  fdm: FdmType,
+  principal_id: string,
+  b_id_farm: string,
+): Promise<string> {
+  return await addField(
+    fdm,
+    principal_id,
+    b_id_farm,
+    "Field",
+    createId(),
+    createSquare(5.3, 0.002),
+    new Date("2020-01-01"),
+    "nl_01",
+  )
+}
+
+/** A square from this longitude to the east, in degrees. */
+export function createSquare(x: number, size: number): Polygon {
+  const y = 52
+  return {
+    type: "Polygon",
+    coordinates: [
+      [
+        [x, y],
+        [x + size, y],
+        [x + size, y + size],
+        [x, y + size],
+        [x, y],
+      ],
+    ],
+  }
 }
