@@ -1054,12 +1054,13 @@ Many uses have the same crops or targets. Each name and each list is therefore s
 
 #### **`cropProtectionCatalogueSyncing`**
 
-**Purpose**: The date of the source data in the catalogue tables (`cropprotection_catalogue_syncing`).
+**Purpose**: The date and version of the source data in the catalogue tables (`cropprotection_catalogue_syncing`).
 
-| Column            | Type   | Constraints | Description                                  |
-| ----------------- | ------ | ----------- | -------------------------------------------- |
-| **g_source**      | `text` | Primary Key | The catalogue ('ctgb').                      |
-| **g_source_date** | `date` | Not Null    | Day on which the source data was downloaded. |
+| Column               | Type      | Constraints | Description                                                                          |
+| -------------------- | --------- | ----------- | ------------------------------------------------------------------------------------ |
+| **g_source**         | `text`    | Primary Key | The catalogue ('ctgb').                                                              |
+| **g_source_date**    | `date`    | Not Null    | Day on which the source data was downloaded.                                         |
+| **g_source_version** | `integer` | Not Null    | Version of the content in `fdm-data`. Data with a lower version is not synchronised. |
 
 #### **`cropProtectionCrops`**
 

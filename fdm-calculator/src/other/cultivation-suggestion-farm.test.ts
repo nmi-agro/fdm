@@ -163,7 +163,8 @@ describe("getCultivationSuggestionResultsForFarm", () => {
     fetchStub.mockClear()
     inFlight = 0
     maxInFlight = 0
-  })
+    // The first sync of the crop protection catalogue takes a few seconds
+  }, 60_000)
 
   afterAll(() => {
     vi.unstubAllGlobals()

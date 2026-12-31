@@ -69,6 +69,7 @@ CREATE TABLE "fdm"."cropprotection_catalogue_substances" (
 CREATE TABLE "fdm"."cropprotection_catalogue_syncing" (
 	"g_source" text PRIMARY KEY NOT NULL,
 	"g_source_date" date NOT NULL,
+	"g_source_version" integer NOT NULL,
 	"created" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated" timestamp with time zone
 );

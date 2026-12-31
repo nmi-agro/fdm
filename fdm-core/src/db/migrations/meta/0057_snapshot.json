@@ -1,5 +1,5 @@
 {
-  "id": "5dc11859-f82a-43f6-baff-a5a89344ffd4",
+  "id": "da748e15-f6c5-40a9-9a9b-03fbcb1e68e7",
   "prevId": "6d6eb450-8b40-4aa8-9a5b-be2a6be4b837",
   "version": "7",
   "dialect": "postgresql",
@@ -1458,6 +1458,12 @@
         "g_source_date": {
           "name": "g_source_date",
           "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "g_source_version": {
+          "name": "g_source_version",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },

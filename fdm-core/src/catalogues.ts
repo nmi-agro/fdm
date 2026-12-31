@@ -23,6 +23,7 @@ import type { PrincipalId } from "./authorization.types"
 import type { FdmType } from "./fdm.types"
 import type { AppAmountUnit } from "./fertilizer-application-unit-conversion"
 import { checkPermission } from "./authorization"
+import { syncCropProtectionCatalogue } from "./cropprotection-catalogue"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
 import { createId } from "./id"
@@ -848,7 +849,7 @@ export async function isMeasureCatalogueEnabled(
 }
 
 /**
- * Synchronizes the animal-category, fertilizer, cultivation, and optionally
+ * Synchronizes the animal-category, fertilizer, feed, cultivation, crop protection, and optionally
  * measures catalogues in the FDM database.
  *
  * @param fdm The FDM instance providing the connection to the database. The instance can be created with {@link createFdmServer}.
@@ -866,6 +867,8 @@ export async function syncCatalogues(
   await syncFertilizerCatalogue(fdm)
   await syncFeedCatalogue(fdm)
   await syncCultivationCatalogue(fdm)
+  // After the cultivations, because the crop links refer to them
+  await syncCropProtectionCatalogue(fdm)
   if (options?.nmiApiKey) {
     await syncMeasuresCatalogue(fdm, options.nmiApiKey)
   }

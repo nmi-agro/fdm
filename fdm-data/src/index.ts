@@ -37,6 +37,7 @@ export {
   getCropProtectionCatalogue,
   getCropProtectionCatalogueDate,
   getCropProtectionCropLinks,
+  getCropProtectionVersion,
 } from "./cropprotection"
 export type {
   CatalogueCropProtection,

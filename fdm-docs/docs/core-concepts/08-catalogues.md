@@ -23,6 +23,8 @@ The `fdm-data` package includes the following catalogues, which are stored in th
 
 It also includes a catalogue of crop protection products (pesticides), with its own tables, such as `cropprotection_catalogue` and `cropprotection_catalogue_uses`. `getCropProtectionCatalogue` gives the products authorised by Ctgb for professional use in the open field, with their active substances and legal uses. Each product has a `g_id_catalogue` as its key. The label of the product (`g_label_url`) is the legally binding text.
 
+The legal uses have versions, because an application must keep pointing to the use as it was on its date. When a new label changes a use, `syncCatalogues` closes the old version on the day before the new label starts, and adds a new one. A use that did not change keeps its version. A correction without a new label replaces the version from its first day: the old one ends before it starts, so it applies on no date. Nothing is removed. `getCropProtectionVersion` gives the version of the data, and `syncCatalogues` ignores data that is older than the database.
+
 ## Farm-Specific Catalogue Selection
 
 FDM provides a flexible system for managing which catalogues a farm uses. The `cultivationCatalogueSelecting`, `fertilizerCatalogueEnabling`, `feedCatalogueEnabling` and `animalCategoryCatalogueSelecting` tables allow each farm to specify which catalogue sources (`b_lu_source`, `p_source`, `f_source` and `l_category_source`) they want to use. Farms can add custom feed entries with their farm ID as `f_source`.
