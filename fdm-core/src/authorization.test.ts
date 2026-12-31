@@ -1,7 +1,7 @@
 import type { Polygon } from "geojson"
 import { getAnimalCategoriesCatalogue, getFeedCatalogue } from "@nmi-agro/fdm-data"
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm"
-import { beforeAll, beforeEach, describe, expect, inject, it } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, inject, it } from "vitest"
 import type { FdmServerType } from "./fdm-server.types"
 import { addAnimal } from "./animal"
 import { type BetterAuth, createFdmAuth } from "./authentication"
@@ -22,9 +22,11 @@ import {
 import { addBarn } from "./barn"
 import {
   enableAnimalCategoryCatalogue,
+  enableCultivationCatalogue,
   syncAnimalCategoryCatalogueArray,
   syncFeedCatalogueArray,
 } from "./catalogues"
+import { addCultivation } from "./cultivation"
 import * as schema from "./db/schema"
 import * as authNSchema from "./db/schema-authn"
 import * as authZSchema from "./db/schema-authz"
@@ -438,6 +440,117 @@ describe("Authorization Functions", () => {
         .where(eq(authZSchema.audit.principal_id, principal_id_new))
         .orderBy(desc(authZSchema.audit.audit_timestamp))
       expect(auditLogs).toHaveLength(0)
+    })
+  })
+
+  describe("checkPermission for a crop protection application", () => {
+    let b_id_farm: string
+    let g_app_id: string
+
+    beforeEach(async () => {
+      b_id_farm = await addFarm(fdm, principal_id, "Farm", createId(), "Street", "1234AB")
+      await enableCultivationCatalogue(fdm, principal_id, b_id_farm, "brp")
+      const b_id = await addField(
+        fdm,
+        principal_id,
+        b_id_farm,
+        "Field",
+        createId(),
+        {
+          type: "Polygon",
+          coordinates: [
+            [
+              [5.2, 52],
+              [5.202, 52],
+              [5.202, 52.002],
+              [5.2, 52.002],
+              [5.2, 52],
+            ],
+          ],
+        },
+        new Date("2026-01-01"),
+        "nl_01",
+      )
+      const b_lu = await addCultivation(fdm, principal_id, "nl_2014", b_id, new Date("2026-04-15"))
+      const [product] = await fdm
+        .select({ g_id_catalogue: schema.cropProtectionCatalogue.g_id_catalogue })
+        .from(schema.cropProtectionCatalogue)
+        .limit(1)
+
+      g_app_id = createId()
+      await fdm.insert(schema.cropProtectionApplying).values({
+        g_app_id,
+        g_app_pass: createId(),
+        b_id,
+        b_lu,
+        g_id_catalogue: product.g_id_catalogue,
+        g_app_date: new Date("2026-06-15"),
+      })
+    })
+
+    afterEach(async () => {
+      await fdm
+        .delete(schema.cropProtectionApplying)
+        .where(eq(schema.cropProtectionApplying.g_app_id, g_app_id))
+    })
+
+    it.each([
+      { role: "owner", allowed: ["read", "write", "list", "share"] },
+      { role: "advisor", allowed: ["read", "write", "list"] },
+      { role: "researcher", allowed: ["read"] },
+      { role: null, allowed: [] },
+    ] as const)("should allow $allowed for role $role on the farm", async ({ role, allowed }) => {
+      const user_id = createId()
+      if (role) {
+        await grantRole(fdm, "farm", role, b_id_farm, user_id)
+      }
+
+      const granted = []
+      for (const action of actions) {
+        if (
+          await checkPermission(
+            fdm,
+            "cropprotection_application",
+            action,
+            g_app_id,
+            user_id,
+            "test",
+            false,
+          )
+        ) {
+          granted.push(action)
+        }
+      }
+      expect(granted).toEqual(allowed)
+    })
+
+    it("should not allow the owner of another farm", async () => {
+      const other_owner_id = createId()
+      await addFarm(fdm, other_owner_id, "Other farm", createId(), "Street", "1234AB")
+
+      await expect(
+        checkPermission(
+          fdm,
+          "cropprotection_application",
+          "read",
+          g_app_id,
+          other_owner_id,
+          "test",
+        ),
+      ).rejects.toThrow("Principal does not have permission to perform this action")
+    })
+
+    it("should not allow an application that does not exist", async () => {
+      await expect(
+        checkPermission(
+          fdm,
+          "cropprotection_application",
+          "read",
+          createId(),
+          principal_id,
+          "test",
+        ),
+      ).rejects.toThrow("Principal does not have permission to perform this action")
     })
   })
 
@@ -1256,6 +1369,7 @@ describe("Authorization Functions", () => {
         "field",
         "cultivation",
         "fertilizer_application",
+        "cropprotection_application",
         "report",
         "soil_analysis",
         "soil_image",
