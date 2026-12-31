@@ -25,6 +25,7 @@ import { createHash } from "node:crypto"
 import type { FdmType } from "./fdm.types"
 import * as schema from "./db/schema"
 import { handleError } from "./error"
+import { groupBy } from "./group-by"
 import { createId } from "./id"
 
 /** PostgreSQL allows 65,535 values per statement, and a use has almost 30 */
@@ -513,17 +514,6 @@ function getBatches<T>(rows: T[]): T[][] {
   return Array.from({ length: Math.ceil(rows.length / BATCH_SIZE) }, (_, index) =>
     rows.slice(index * BATCH_SIZE, (index + 1) * BATCH_SIZE),
   )
-}
-
-function groupBy<T, K>(items: T[], getKey: (item: T) => K): Map<K, T[]> {
-  const groups = new Map<K, T[]>()
-  for (const item of items) {
-    const key = getKey(item)
-    const group = groups.get(key)
-    if (group) group.push(item)
-    else groups.set(key, [item])
-  }
-  return groups
 }
 
 /** The short hashes of fdm-data could give two lists the same id, so this one is long. */

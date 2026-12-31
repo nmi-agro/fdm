@@ -579,4 +579,21 @@ export type {
   GrazingZone,
   GrazingZoneInput,
 } from "./grazing.types"
+export {
+  CropProtectionCultivationError,
+  getCropProtectionAreaRulesForField,
+  getCropProtectionCatalogueSyncDate,
+  getCropProtectionProductsFromCatalogue,
+  getCropProtectionUses,
+} from "./cropprotection"
+export type { CropProtectionCultivationProblem } from "./cropprotection"
+export type {
+  CropProtectionAreaRule,
+  CropProtectionProduct,
+  CropProtectionSubstance,
+  CropProtectionTarget,
+  CropProtectionUse,
+  CropProtectionUseRestriction,
+  CropProtectionUseWithTargets,
+} from "./cropprotection.types"
 export { fdmSchema }

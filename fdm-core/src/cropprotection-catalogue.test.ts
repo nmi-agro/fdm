@@ -10,6 +10,7 @@ import type { CropProtectionData } from "./cropprotection-catalogue"
 import type { FdmType } from "./fdm.types"
 import { syncCatalogues } from "./catalogues"
 import { syncCropProtectionCatalogue, syncCropProtectionData } from "./cropprotection-catalogue"
+import { createTestProduct, createTestUse, runUndone } from "./cropprotection.test-helpers"
 import * as schema from "./db/schema"
 import { createFdmServer } from "./fdm-server"
 import { createId } from "./id"
@@ -38,89 +39,18 @@ beforeEach(() => {
   id = `${source}_1`
 })
 
-const withHash = <T extends object>(content: T) => ({ ...content, hash: JSON.stringify(content) })
-
-/** A use on a label; the hash leaves out the key and the start of the label, as in fdm-data. */
-function use(
+const use = (
   key: string,
   g_use_valid_from: string | null,
-  changes: Partial<CatalogueCropProtectionUse> = {},
-): CatalogueCropProtectionUse {
-  return {
-    ...withHash({
-      g_use_crops: [{ name: "Testgewas", groups: ["Testgroep"], eppo: ["TESTX"] }],
-      g_use_crop_purpose: null,
-      g_use_targets: [{ name: "Testschimmel", eppo: null }],
-      g_use_bbch_min: 0,
-      g_use_bbch_max: 89,
-      g_use_months: [11, 12, 1],
-      g_use_dose_max: 0.75,
-      g_use_dose_unit: "L/ha",
-      g_use_applications_max_cultivation: 4,
-      g_use_applications_max_12_months: null,
-      g_use_dose_max_season: null,
-      g_use_dose_max_season_unit: null,
-      g_use_interval_min: 7,
-      g_use_water_min: 187.5,
-      g_use_water_max: 500,
-      g_use_pre_harvest_interval: 3,
-      g_use_remarks: null,
-      g_use_restrictions: [],
-      g_use_substance_max: null,
-      ...changes,
-    }),
-    g_use_key: `${id}_${key}`,
-    g_use_valid_from,
-  }
-}
+  changes?: Partial<CatalogueCropProtectionUse>,
+) => createTestUse(`${id}_${key}`, g_use_valid_from, changes)
 
-function product(
+const product = (
   productUses: CatalogueCropProtectionUse[],
-  changes: Partial<CatalogueCropProtectionItem> = {},
-): CatalogueCropProtectionItem {
-  return {
-    ...withHash({
-      g_id_catalogue: id,
-      g_source: source,
-      g_name: "Testmiddel",
-      g_auth_number: "1",
-      g_auth_type: "Regulier",
-      g_outcome_types: ["Schimmelbestrijdingsmiddel"],
-      g_auth_start: "2020-01-01",
-      g_auth_expiry: "2030-12-31",
-      g_auth_use_up_end: null,
-      g_label_url: null,
-      g_organic: null,
-      substances: [
-        {
-          g_id_substance: "1",
-          g_substance_name: "Teststof",
-          g_substance_cas: null,
-          g_substance_content: 75,
-          g_substance_content_text: null,
-          g_substance_content_unit: "G/L",
-          g_substance_priority_hazardous: null,
-          g_substance_organic: null,
-        },
-      ],
-      ...changes,
-    }),
-    uses: productUses,
-  }
-}
+  changes?: Partial<CatalogueCropProtectionItem>,
+) => createTestProduct(id, source, productUses, changes)
 
-/** Runs a test in a transaction that is undone, so the real catalogue in the database stays. */
-async function undone(test: (tx: FdmType) => Promise<void>): Promise<void> {
-  const undo = new Error("undo")
-  await fdm
-    .transaction(async (tx) => {
-      await test(tx)
-      throw undo
-    })
-    .catch((error: unknown) => {
-      if (error !== undo) throw error
-    })
-}
+const undone = (test: (tx: FdmType) => Promise<void>) => runUndone(fdm, test)
 
 const sync = async (
   tx: FdmType,
