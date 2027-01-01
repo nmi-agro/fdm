@@ -47,7 +47,9 @@ beforeAll(async () => {
     fdm as unknown as Parameters<typeof seedOrganization>[0],
     owner.user.id,
     owner.ids.farm,
-    owner.ids.year,
+    // The farm joins the group on 1 January of this year; use last year so that it is already a
+    // member when the test runs early on 1 January
+    owner.ids.year - 1,
     { name: ownSlug, slug: ownSlug },
   )
   ownOrganization = own.id
