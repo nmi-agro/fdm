@@ -39,9 +39,9 @@
     "@nmi-agro/fdm-calculator": "workspace:^",
     "@nmi-agro/fdm-core": "workspace:^",
     "@nmi-agro/fdm-data": "workspace:^",
-    "@posthog/ai": "^8.26.0",
-    "langchain": "^1.6.14",
-    "posthog-node": "^6.13.5",
+    "@posthog/ai": "^8.26.3",
+    "langchain": "^1.6.16",
+    "posthog-node": "^6.15.0",
     "zod": "catalog:"
   },
   "devDependencies": {

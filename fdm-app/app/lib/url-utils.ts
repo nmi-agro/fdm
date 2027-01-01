@@ -70,15 +70,13 @@ function isOpaqueToken(segment: string): boolean {
  * @returns The text with secrets replaced.
  */
 export function maskUrlSecrets(text: string): string {
-  return (
-    text
-      // A segment ends at anything but a word character, `-` or a file extension;
-      // React Router's `.data` suffix is not a file extension
-      .replace(/(?<=\/)[\w-]{20,}(?![\w-]|\.(?!data\b))/g, (segment) =>
-        isOpaqueToken(segment) ? ":token" : segment,
-      )
-      .replace(/(?<=(?:^|[?&])(?:code|token|secret|message)=)[^&#\s"'`]+/gi, ":token")
-  )
+  return text
+    // A segment ends at anything but a word character, `-` or a file extension;
+    // React Router's `.data` suffix is not a file extension
+    .replace(/(?<=\/)[\w-]{20,}(?![\w-]|\.(?!data\b))/g, (segment) =>
+      isOpaqueToken(segment) ? ":token" : segment,
+    )
+    .replace(/(?<=(?:^|[?&])(?:code|token|secret|message)=)[^&#\s"'`]+/gi, ":token")
 }
 
 /**

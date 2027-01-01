@@ -40,9 +40,9 @@
     "watch": "vitest"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.13",
+    "@hono/node-server": "^2.2.0",
     "@hono/otel": "^1.4.1",
-    "@hono/zod-openapi": "^1.6.5",
+    "@hono/zod-openapi": "^1.7.3",
     "@nmi-agro/fdm-calculator": "workspace:*",
     "@nmi-agro/fdm-core": "workspace:*",
     "@nmi-agro/fdm-data": "workspace:*",
@@ -51,12 +51,12 @@
     "@nmi-agro/fdm-rvo": "workspace:*",
     "@nmi-agro/fdm-storage": "workspace:*",
     "@scalar/hono-api-reference": "^0.12.34",
-    "@sentry/node": "^11.29.0",
-    "@sentry/profiling-node": "^11.29.0",
+    "@sentry/node": "^11.30.0",
+    "@sentry/profiling-node": "^11.30.0",
     "drizzle-orm": "catalog:",
     "hono": "^4.13.28",
     "nanoid": "catalog:",
-    "postgres": "^4.3.0",
+    "postgres": "^4.4.0",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -67,7 +67,7 @@
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "tsdown": "catalog:",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typedoc": "catalog:",
     "typedoc-plugin-missing-exports": "catalog:",
     "typescript": "catalog:",
