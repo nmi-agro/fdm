@@ -23,6 +23,7 @@ related:
   - bodem
   - bodemkwaliteit
   - background/bln3-bodemkwaliteit
+updated: 2026-12-28
 ---
 
 Met de BodemConditieScore (BCS) beoordeel je een bodemkuil of profiel in het veld visueel. Je kijkt naar negen kenmerken, zoals beworteling, regenwormen en verdichting. {{appName}} vult pH en organische stof aan uit je laatste bodemanalyse en rekent alles om naar één score. Die score telt ook mee in de [bodemindicatoren](/manual/bodemkwaliteit).
@@ -81,7 +82,7 @@ Elk kenmerk krijgt 0, 1 of 2 punten. {{appName}} vermenigvuldigt die punten met 
 | Plasvorming                                                                             | − 2 per punt |
 | Scheuren en spoorvorming                                                                | − 1 per punt |
 
-pH en organische stof vul je niet zelf in. {{appName}} leidt ze af uit je laatste bodemanalyse: de pH ten opzichte van de gewenste pH voor je grondsoort en bouwplan, de organische stof ten opzichte van wat gebruikelijk is voor je grondsoort en gewastype. Op klei- en lössgrond is voor de pH ook het lutumgehalte nodig. Ontbreekt er iets, dan staat het onderdeel op **Onbekend** en telt het als 0.
+pH en organische stof vul je niet zelf in. {{appName}} leidt ze af uit je laatste bodemanalyse: de pH ten opzichte van de gewenste pH voor je grondsoort en bouwplan, de organische stof ten opzichte van wat gebruikelijk is voor je grondsoort en gewastype. Voor het bouwplan telt de hoofdteelt van het jaar van de meting en van de vier jaar daarvoor; het gewastype volgt uit de hoofdteelt in het jaar van de meting. Op klei- en lössgrond is voor de pH ook het lutumgehalte nodig. Ontbreekt er iets, dan staat het onderdeel op **Onbekend** en telt het als 0.
 
 De totaalscore is nooit lager dan 0. Bij 40 punten of meer zit je op de maximale score. Het oordeel hangt af van het totaal:
 
