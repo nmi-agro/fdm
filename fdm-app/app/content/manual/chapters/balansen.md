@@ -74,11 +74,11 @@ De balans zet de aanvoer af tegen de afvoer, in kg P₂O₅ per hectare:
 | Post    | Wat valt eronder?                                                                                                    |
 | ------- | -------------------------------------------------------------------------------------------------------------------- |
 | Aanvoer | Kunstmest, dierlijke mest, compost, overige meststoffen, mest bij beweiding, mineralisatie uit de bodem en depositie |
-| Afvoer  | Wat je oogst, wat je aan gewasresten afvoert en de grasopname bij beweiding                                          |
+| Afvoer  | Wat je oogst, wat je aan gewasresten afvoert, de grasopname bij beweiding en de uitspoeling                          |
 
 Is een perceel beweid, dan staat in de grafiek een extra kleur voor **Beweiding**: bij de aanvoer de mest die de dieren tijdens het weiden op het land laten vallen, bij de afvoer het gras dat ze eten. Per beweiding zie je de periode.
 
-Daarnaast schat {{appName}} de uitspoeling van fosfaat uit het overschot. Die telt, net als de nitraatuitspoeling bij stikstof, niet mee in de balans. De berekening van fosfaatverliezen is een eerste benadering en wordt nog verder ontwikkeld.
+De uitspoeling is het fosfaat dat met het grondwater naar sloot en greppel stroomt. {{appName}} schat die uit de fosfaattoestand van de bodem en het neerslagoverschot. Anders dan de nitraatuitspoeling bij stikstof telt ze mee in de balans, ook bij een tekort. De berekening van fosfaatverliezen is een eerste benadering en wordt nog verder ontwikkeld.
 
 Eén jaar zegt weinig over de bodem: in het ene jaar bemest je meer, in het andere minder. Daarom kijkt {{appName}} voor de trend naar de gemiddelde balans over het gekozen jaar en de vier jaren ervoor. Een eerder jaar zonder geregistreerde bemesting, oogst of beweiding telt niet mee. Telt geen enkel eerder jaar mee, dan gebruikt de trend alleen de balans van het gekozen jaar. Staat er voor een eerder jaar geen gewas in {{appName}}, dan wordt het gewas uit het BRP gebruikt, en als dat er ook niet is het hoofdgewas van het gekozen jaar. Ontbreken voor eerdere jaren de gewassen of de bemesting, dan is de balans op lange termijn alleen indicatief; de app zegt dat erbij. Vul de bemesting en oogsten van eerdere jaren aan voor een betrouwbaardere trend.
 
@@ -94,7 +94,7 @@ Ligt P-AL onder 35 terwijl de PSD boven de milieugrens zit, dan vragen opbrengst
 
 Bij **Fosfaattoestand** zie je welke kant het perceel op gaat bij de gemiddelde balans en hoe lang het duurt voordat het doel bereikt is. Het oordeel is **Goed**, **Aandacht**, **Bijsturen** of **Onbekend**. Onder **Mogelijke aanpak** staat welke balans nodig is om bij te sturen. Zijn de bodemgegevens geschat of is de fosfaatverzadiging voor jouw grondsoort minder betrouwbaar, dan staat er bij het oordeel dat het indicatief is.
 
-Op de bedrijfspagina zie je bij **Fosfaattoestand van de percelen** hoeveel hectare elk oordeel heeft, en onder **Percelen** de percelen met hun doel en oordeel. Je kunt de percelen filteren op oordeel en sorteren, bijvoorbeeld op oppervlakte; open je een perceel en ga je terug, dan blijft die keuze staan. Bufferstroken, natuur en landschapselementen tellen niet mee; die staan apart onder "Niet meegenomen".
+Op de bedrijfspagina zie je bij **Fosfaattoestand van de percelen** hoeveel hectare elk oordeel heeft, en onder **Percelen** de percelen met hun doel en oordeel. Je kunt de percelen filteren op oordeel en sorteren, bijvoorbeeld op oppervlakte; open je een perceel en ga je terug, dan blijft die keuze staan. Bufferstroken, natuur en landschapselementen tellen, net als bij de andere balansen, niet mee.
 
 Hoe de balans, de fosfaattoestand en het oordeel worden bepaald, lees je in [Fosfaatbalans](/manual/background/fosfaatbalans).
 

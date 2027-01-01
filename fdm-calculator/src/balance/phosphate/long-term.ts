@@ -5,12 +5,14 @@ import type {
   PhosphateFertilizerDetail,
   PhosphateFieldInput,
   PhosphateLongTermBalance,
-  PhosphateSaturation,
-  PhosphateSaturationThreshold,
 } from "./types"
-import { calculatePhosphateLeaching } from "./leaching"
 import { yearsInTimeframe } from "./supply/deposition"
-import { calculatePhosphateFieldTerms, getMainCultivationOfField, yearOfTimeFrame } from "./terms"
+import {
+  type PhosphateLeachingContext,
+  calculatePhosphateFieldTerms,
+  getMainCultivationOfField,
+  yearOfTimeFrame,
+} from "./terms"
 
 /** Number of earlier years in the long-term average balance (so up to 5 years with this year). */
 export const PHOSPHATE_HISTORY_YEARS = 4
@@ -165,17 +167,16 @@ function formatYears(years: number[]): string {
  * @param current - The terms of the selected year (from `calculatePhosphateFieldTerms`).
  * @param fertilizerDetails - The fertilizer details by `p_id_catalogue`.
  * @param cultivationDetails - The cultivation details by `b_lu_catalogue`.
- * @param saturation - The phosphorus saturation of the field.
- * @param threshold - The PSD threshold of the field.
- * @returns The long-term average balance, its leaching and what the user can add.
+ * @param leachingContext - The leaching of the field for a precipitation surplus, for each year.
+ * @returns The long-term average balance, its average leaching (part of the balance) and what the
+ *   user can add.
  */
 export function calculatePhosphateLongTermBalance(
   input: PhosphateBalanceFieldInput,
   current: ReturnType<typeof calculatePhosphateFieldTerms>,
   fertilizerDetails: Map<string, PhosphateFertilizerDetail>,
   cultivationDetails: Map<string, PhosphateCultivationDetail>,
-  saturation: PhosphateSaturation,
-  threshold: PhosphateSaturationThreshold,
+  leachingContext: PhosphateLeachingContext,
 ): PhosphateLongTermBalance {
   const { timeFrame } = input
   const perYear = (value: Decimal, frame: { start: Date; end: Date }) =>
@@ -188,9 +189,11 @@ export function calculatePhosphateLongTermBalance(
         current.removal.total
           .add(current.supply.mineralization.total)
           .add(current.supply.deposition.total)
-          .add(current.supply.grazing.total),
+          .add(current.supply.grazing.total)
+          .add(current.leachingInTimeframe),
         timeFrame,
       ),
+      leaching: perYear(current.leachingInTimeframe, timeFrame),
       fertilizers: perYear(current.supply.fertilizers.total, timeFrame),
       hasFertilizers: true,
     },
@@ -231,8 +234,7 @@ export function calculatePhosphateLongTermBalance(
       fertilizerDetails,
       cultivationDetails,
       past.timeFrame,
-      saturation,
-      threshold,
+      leachingContext,
       [],
     )
     // A grazing counts as data only when it gets terms: one of a herd without defaults, without
@@ -265,9 +267,11 @@ export function calculatePhosphateLongTermBalance(
           .add(defaultRemoval.total)
           .add(pastTerms.supply.mineralization.total)
           .add(pastTerms.supply.deposition.total)
-          .add(pastTerms.supply.grazing.total),
+          .add(pastTerms.supply.grazing.total)
+          .add(pastTerms.leachingInTimeframe),
         past.timeFrame,
       ),
+      leaching: perYear(pastTerms.leachingInTimeframe, past.timeFrame),
       fertilizers: perYear(pastTerms.supply.fertilizers.total, past.timeFrame),
       hasFertilizers: past.fieldInput.fertilizerApplications.length > 0,
     })
@@ -304,7 +308,7 @@ export function calculatePhosphateLongTermBalance(
   return {
     balance: longTermBalance.toNumber(),
     fertilizers: longTermFertilizers.toNumber(),
-    leaching: calculatePhosphateLeaching(longTermBalance, saturation, threshold).total,
+    leaching: mean(years.map((y) => y.leaching)).toNumber(),
     years: years.map((y) => y.year).sort((a, b) => a - b),
     fertilizer_years: fertilizedYears.map((y) => y.year).sort((a, b) => a - b),
     estimated_removal_years: estimatedRemovalYears.sort((a, b) => a - b),

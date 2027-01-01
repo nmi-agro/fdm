@@ -26,8 +26,8 @@ const PEAT_F_T = 2 ** ((9.3 - 13) / 10)
 const PEAT_F_P = 1.7
 
 /**
- * DRAFT factor for the oxidation of peat per groundwater class, relative to Gt V. Extrapolated from
- * CO₂ / subsidence emission factors: there is no P-specific table, so treat as ±30%.
+ * Factor for the oxidation of peat per groundwater class, relative to Gt V. Choice for FDM: there is
+ * no P-specific table, so it is extrapolated from CO₂ / subsidence emission factors (±30%).
  * Classes are matched on their Roman numeral (e.g. `IIIb` → III, `sVb` → V).
  */
 const PEAT_F_GWL: Record<string, number> = {
@@ -71,7 +71,6 @@ export function getPeatGroundwaterFactor(
  * organic P is not extracted, so mineralisation moves P into the modelled pool. If the stock is ever
  * tracked as total soil P, this term must be removed.
  *
- * DRAFT for discussion: the parameters are first estimates and still need review.
  *
  * @param fieldInput - The field input (cultivations and soil analyses).
  * @param cultivationDetails - The cultivation catalogue details (crop rotation, for grassland).

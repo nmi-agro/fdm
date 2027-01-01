@@ -16,7 +16,7 @@ import {
 /**
  * Rules of the phosphate status assessment.
  *
- * DRAFT: the margins and horizons are to be reviewed with the researchers.
+ * Choice for FDM: the margins and horizons have no published source.
  */
 export const PHOSPHATE_STATUS_RULES = {
   /**
@@ -82,7 +82,10 @@ function yearsRange(track: Track, to: number): ValueWithRange | null {
  * the lower bound keeps the verdict `good` (P-AL in the zone is "Goed" for the crop); its years are
  * still reported.
  *
- * DRAFT for discussion: rules and parameters in `PHOSPHATE_STATUS_RULES`.
+ * The needed balance is a long-term balance like the one of the field, so it includes the leaching:
+ * needed balance = (edge − current) / horizon × kg per unit + fixation.
+ *
+ * The rules and parameters are in `PHOSPHATE_STATUS_RULES`.
  *
  * @param balance - The phosphate balance of the field.
  * @returns The status.
@@ -156,8 +159,8 @@ export function assessPhosphateStatus(balance: PhosphateBalanceField): Phosphate
   /** Long-term average balance at which `track` reaches `edge` in `horizon` years. */
   const needed = (track: Track, edge: number, horizon: number, limit: "max" | "min") => {
     const effectiveNeeded = ((edge - track.current) / horizon) * track.kgPerUnit
-    // balance = effective − leaching + fixation (leaching is negative)
-    const value = effectiveNeeded - long_term.leaching + projection.fixation
+    // balance = effective + fixation (the balance already includes the leaching)
+    const value = effectiveNeeded + projection.fixation
     const withoutFertilizers = long_term.balance - fertilizers
     return { value, limit, fertilizers: Math.max(0, value - withoutFertilizers) }
   }

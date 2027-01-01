@@ -44,6 +44,7 @@ import {
 } from "../shared/grazing/input"
 import { tryCollectPerFarm } from "../shared/per-farm"
 import { PHOSPHATE_HISTORY_YEARS } from "./long-term"
+import { topsoilAnalyses } from "./saturation"
 
 /** Maximum number of simultaneous requests to the NMI API for the soil estimates. */
 const NMI_ESTIMATES_CONCURRENCY = 10
@@ -66,7 +67,10 @@ export type PhosphateInputOptions = {
  * - the crop history of the earlier years (BRP), so the long-term average also covers years without
  *   registered cultivations;
  * - for a field without a soil analysis that has P-ox, Fe-ox and Al-ox, the estimated oxalate
- *   values, P-CaCl₂ and PSD, as an undated analysis, so measured analyses still come first.
+ *   values, P-CaCl₂ and PSD, and for a field with oxalate data but without P-CaCl₂ the estimated
+ *   P-CaCl₂, as an undated analysis, so measured analyses still come first;
+ * - the mean highest and lowest groundwater level of the field (`groundwater`), for the
+ *   environmental PSD threshold and the leaching.
  *
  * Buffer strips and fields without a centroid are left as they are, and so is a field whose
  * estimates cannot be retrieved.
@@ -102,24 +106,37 @@ async function addSoilEstimates(
     const cultivation_history = estimate.cultivations
       .filter((c) => c.year < year && c.year >= year - historyYears)
       .map((c) => ({ year: c.year, b_lu_catalogue: `nl_${c.b_lu_brp}` }))
-    const hasOxalate = fieldInput.soilAnalyses.some(
+    // Only topsoil samples count: a 20–50 cm sample does not give the topsoil P status
+    const topsoil = topsoilAnalyses(fieldInput.soilAnalyses)
+    const hasOxalate = topsoil.some(
       (a) => a.a_p_ox != null && a.a_fe_ox != null && a.a_al_ox != null,
     )
+    const hasPcc = topsoil.some((a) => a.a_p_cc != null)
+    // Only the values the field lacks: estimated oxalate data without measured oxalate data, and
+    // the estimated P-CaCl2 also when only the P-CaCl2 is missing
+    const estimateAnalysis = {
+      a_source: estimate.a_source,
+      ...(hasOxalate
+        ? {}
+        : {
+            a_p_ox: estimate.a_p_ox,
+            a_fe_ox: estimate.a_fe_ox,
+            a_al_ox: estimate.a_al_ox,
+            a_p_sg: estimate.a_p_sg,
+          }),
+      ...(hasOxalate && hasPcc ? {} : { a_p_cc: estimate.a_p_cc }),
+    }
+    const addsValues = Object.keys(estimateAnalysis).length > 1
     input.fields[index] = {
       ...fieldInput,
-      soilAnalyses: hasOxalate
-        ? fieldInput.soilAnalyses
-        : [
-            ...fieldInput.soilAnalyses,
-            {
-              a_source: estimate.a_source,
-              a_p_ox: estimate.a_p_ox,
-              a_fe_ox: estimate.a_fe_ox,
-              a_al_ox: estimate.a_al_ox,
-              a_p_cc: estimate.a_p_cc,
-              a_p_sg: estimate.a_p_sg,
-            },
-          ],
+      soilAnalyses: addsValues
+        ? [...fieldInput.soilAnalyses, estimateAnalysis]
+        : fieldInput.soilAnalyses,
+      groundwater: {
+        b_gwl_ghg: estimate.b_gwl_ghg,
+        b_gwl_glg: estimate.b_gwl_glg,
+        a_source: estimate.a_source,
+      },
       ...(cultivation_history.length > 0 ? { cultivation_history } : {}),
     }
   })

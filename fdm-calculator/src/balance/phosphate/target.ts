@@ -7,7 +7,7 @@ import { P_AL_GOOD_MAX, P_AL_GOOD_MIN } from "./projection"
  * balance is the fixation (offtake + fixation) when building up or maintaining; when reducing, a
  * deficit is acceptable.
  *
- * DRAFT: the same P-AL bands are used for grassland and arable land.
+ * Choice for FDM: the same P-AL bands are used for grassland and arable land.
  *
  * @param a_p_al - P-AL (mg P2O5 / 100 g), or `null`.
  * @param fixation - Fixation (kg P2O5 / ha / year).

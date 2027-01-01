@@ -1,4 +1,5 @@
 import type { PhosphateBalanceField, PhosphateFieldInput } from "@nmi-agro/fdm-calculator"
+import { P_TO_P2O5 } from "@nmi-agro/fdm-calculator/browser"
 import { format } from "date-fns"
 import { nl } from "date-fns/locale/nl"
 import { NavLink, useParams } from "react-router"
@@ -10,22 +11,15 @@ import {
 } from "~/components/ui/accordion"
 import { useCalendarStore } from "~/store/calendar"
 import { GrazingTermDetails } from "./grazing-term-details"
-import { formatNumberNl, PHOSPHATE_UNIT } from "./phosphate-format"
+import { formatNumberNl, formatPhosphateAmount, PHOSPHATE_UNIT } from "./phosphate-format"
 
 type Item = { id: string; value: number }
 
-/** Dutch label of the leaching risk class (PSD relative to the field threshold). */
-const LEACHING_RISK_LABELS = {
-  low: "verzadiging onder de grens",
-  medium: "verzadiging boven de grens",
-  high: "verzadiging ruim boven de grens",
-  unknown: "verzadiging onbekend",
-} as const
-
 /**
  * Accordion with the terms of the phosphate balance of a field: supply per fertilizer type and
- * application, mineralisation, deposition and grazing, removal per harvest, per cultivation whose
- * crop residues are removed and per grazing, and the leaching (not part of the balance).
+ * application, mineralisation, deposition and grazing; removal per harvest, per cultivation whose
+ * crop residues are removed, per grazing and by leaching. The removal total includes the leaching,
+ * as the balance does.
  *
  * @param balanceData - The phosphate balance of the field.
  * @param fieldInput - The input of the field (for names and dates).
@@ -46,8 +40,6 @@ export function PhosphateBalanceDetails({
     `/farm/${b_id_farm}/${calendar}/field/${b_id}/cultivation/${b_lu}`
   const grazingHref = `/farm/${b_id_farm}/${calendar}/field/${b_id}/grazing`
   const grazings = fieldInput.grazing?.grazings ?? []
-  // Small values with one decimal, like the chart
-  const formatGrazingValue = (value: number) => formatNumberNl(value, Math.abs(value) < 10 ? 1 : 0)
 
   const renderApplications = (items: Item[]) => (
     <ul className="ml-6 list-outside list-disc space-y-1">
@@ -112,6 +104,18 @@ export function PhosphateBalanceDetails({
   const { harvests, residues } = balanceData.removal
   const { mineralization, deposition } = balanceData.supply
   const { leaching } = balanceData
+  // The leaching is a removal term of the balance, like the harvest
+  const removalTotal = balanceData.removal.total + balanceData.leaching_in_balance
+  // Mean concentration in the discharged water, as P2O5 like the other figures (mg P2O5 / L)
+  const concentration = leaching.concentration_total_p * P_TO_P2O5
+  const leachingMessage =
+    leaching.inputs === null
+      ? (leaching.warnings[0] ?? "Uitspoeling niet berekend.")
+      : // With the assumptions the calculation made, so the figures keep their reason
+        [
+          `Berekend met een neerslagoverschot van ${formatNumberNl(leaching.water_discharge, 0)} mm en gemiddeld ${formatNumberNl(concentration, 2)} mg P₂O₅ per liter in het uitspoelende water.`,
+          ...leaching.warnings,
+        ].join(" ")
   const typeTotals = (
     [
       ["mineral", "Kunstmest"],
@@ -126,10 +130,10 @@ export function PhosphateBalanceDetails({
     <Accordion multiple className="w-full">
       <AccordionItem value="supply">
         <AccordionTrigger>
-          Aanvoer (Totaal): {formatNumberNl(balanceData.supply.total)} {PHOSPHATE_UNIT}
+          Aanvoer (Totaal): {formatPhosphateAmount(balanceData.supply.total)} {PHOSPHATE_UNIT}
         </AccordionTrigger>
         <AccordionContent>
-          <Accordion multiple className="ml-4">
+          <Accordion multiple className="pl-4">
             {typeTotals.length > 0 ? (
               typeTotals.map(([type, label]) => (
                 <AccordionItem key={type} value={`supply.fertilizers.${type}`}>
@@ -147,7 +151,7 @@ export function PhosphateBalanceDetails({
             <p className={rowClass}>
               Mineralisatie
               {mineralization.track === "peat" ? " (veen)" : " (organische stof)"}:{" "}
-              {formatNumberNl(mineralization.total)} {PHOSPHATE_UNIT}
+              {formatPhosphateAmount(mineralization.total)} {PHOSPHATE_UNIT}
             </p>
             <p className={rowClass}>
               Depositie: {formatNumberNl(deposition.total, 1)} {PHOSPHATE_UNIT}
@@ -159,17 +163,17 @@ export function PhosphateBalanceDetails({
               unit={PHOSPHATE_UNIT}
               grazings={grazings}
               href={grazingHref}
-              formatValue={formatGrazingValue}
+              formatValue={formatPhosphateAmount}
             />
           </Accordion>
         </AccordionContent>
       </AccordionItem>
       <AccordionItem value="removal">
         <AccordionTrigger>
-          Afvoer (Totaal): {formatNumberNl(balanceData.removal.total)} {PHOSPHATE_UNIT}
+          Afvoer (Totaal): {formatPhosphateAmount(removalTotal)} {PHOSPHATE_UNIT}
         </AccordionTrigger>
         <AccordionContent>
-          <Accordion multiple className="ml-4">
+          <Accordion multiple className="pl-4">
             <AccordionItem value="removal.harvests">
               <AccordionTrigger>
                 Oogst: {formatNumberNl(harvests.total)} {PHOSPHATE_UNIT}
@@ -197,22 +201,21 @@ export function PhosphateBalanceDetails({
               unit={PHOSPHATE_UNIT}
               grazings={grazings}
               href={grazingHref}
-              formatValue={formatGrazingValue}
+              formatValue={formatPhosphateAmount}
             />
+            <AccordionItem value="removal.leaching">
+              <AccordionTrigger>
+                Uitspoeling: {formatPhosphateAmount(balanceData.leaching_in_balance)}{" "}
+                {PHOSPHATE_UNIT}
+              </AccordionTrigger>
+              <AccordionContent>
+                {/* Keyed by the message, so React replaces a translated node when the text changes */}
+                <p key={leachingMessage} className="text-muted-foreground text-sm">
+                  {leachingMessage}
+                </p>
+              </AccordionContent>
+            </AccordionItem>
           </Accordion>
-        </AccordionContent>
-      </AccordionItem>
-      <AccordionItem value="leaching">
-        <AccordionTrigger>
-          Uitspoeling (eerste schatting, niet in de balans): {formatNumberNl(leaching.total, 1)}{" "}
-          {PHOSPHATE_UNIT}
-        </AccordionTrigger>
-        <AccordionContent>
-          <p className="text-muted-foreground ml-4 text-sm">
-            {leaching.total === 0
-              ? "Geen overschot, dus geen extra uitspoeling geschat."
-              : `Overschot × ${formatNumberNl(leaching.factor, 3)} (${LEACHING_RISK_LABELS[leaching.risk]}: ${formatNumberNl(leaching.fraction, 2)}; grondwater: × ${formatNumberNl(leaching.groundwater_factor, 2)}).`}
-          </p>
         </AccordionContent>
       </AccordionItem>
     </Accordion>

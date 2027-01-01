@@ -1,15 +1,8 @@
-import type { FieldExclusionReason, PhosphateBalance } from "@nmi-agro/fdm-calculator"
+import type { PhosphateBalance } from "@nmi-agro/fdm-calculator"
 import { PHOSPHATE_VERDICT_ORDER } from "@nmi-agro/fdm-calculator/browser"
-import { ChevronDown, OctagonAlert } from "lucide-react"
+import { OctagonAlert } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader } from "~/components/ui/card"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible"
-import { BufferStripInfo } from "./buffer-strip-info"
-import {
-  formatAreaHa,
-  PHOSPHATE_EXCLUSION_GROUP,
-  PHOSPHATE_VERDICT_STYLE,
-  PHOSPHATE_VERDICT_TEXT,
-} from "./phosphate-format"
+import { formatAreaHa, PHOSPHATE_VERDICT_STYLE, PHOSPHATE_VERDICT_TEXT } from "./phosphate-format"
 import { PhosphateCardHeading, PhosphateStatusIcon } from "./phosphate-soil"
 
 /**
@@ -72,58 +65,6 @@ export function PhosphateStatusDistributionCard({
               : `${failedCount} percelen konden niet worden berekend.`}
           </p>
         ) : null}
-      </CardContent>
-    </Card>
-  )
-}
-
-/**
- * Fields left out of the phosphate balance, grouped by reason and collapsed per group, so a farm
- * with many landscape elements does not bury the fields that count.
- *
- * @param excluded - Name and reason of each excluded field.
- */
-export function PhosphateExcludedFieldsCard({
-  excluded,
-}: {
-  excluded: { name: string; reason: FieldExclusionReason }[]
-}) {
-  const groups = (["nature", "landscape_element", "bufferstrip"] as const)
-    .map((reason) => ({
-      reason,
-      names: excluded
-        .filter((e) => e.reason === reason)
-        .map((e) => e.name)
-        .sort((a, b) => a.localeCompare(b, "nl")),
-    }))
-    .filter((group) => group.names.length > 0)
-  return (
-    <Card>
-      <CardHeader className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <PhosphateCardHeading>Niet meegenomen ({excluded.length})</PhosphateCardHeading>
-          <BufferStripInfo />
-        </div>
-        <CardDescription>
-          Natuur, landschapselementen en bufferstroken worden niet voor productie bemest of geoogst.
-          Ze tellen niet mee in de balans en het bedrijfsgemiddelde.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-1">
-        {groups.map((group) => (
-          <Collapsible key={group.reason}>
-            <CollapsibleTrigger className="hover:bg-muted focus-visible:ring-ring/50 group flex w-full items-center justify-between rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-[3px] pointer-coarse:py-3">
-              <span>
-                {PHOSPHATE_EXCLUSION_GROUP[group.reason]}{" "}
-                <span className="text-muted-foreground tabular-nums">({group.names.length})</span>
-              </span>
-              <ChevronDown className="size-4 transition-transform group-data-panel-open:rotate-180 motion-reduce:transition-none" />
-            </CollapsibleTrigger>
-            <CollapsibleContent className="text-muted-foreground px-2 pb-2 text-sm">
-              {group.names.join(", ")}
-            </CollapsibleContent>
-          </Collapsible>
-        ))}
       </CardContent>
     </Card>
   )

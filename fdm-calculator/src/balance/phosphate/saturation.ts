@@ -4,11 +4,22 @@ import type {
   PhosphateSoilAnalysis,
 } from "./types"
 import { getPhosphateSoilTypeParameters, ghgPerGroundwaterClass } from "./alpha-max"
+// The topsoil is PLEASE layer 1, so the P status and the leaching describe the same layer
+import { LAYER_1 } from "./hydrology"
 
 /** Threshold used when the field-specific threshold cannot be calculated (%). */
 const PSD_THRESHOLD_DEFAULT = 25
 
 type SoilInput = Partial<PhosphateSoilAnalysis>
+
+/**
+ * The analyses of the topsoil: samples that start above 20 cm, or without a recorded depth (such
+ * as the NMI estimate). A deeper sample, such as 20–50 cm, describes the subsoil and is not used
+ * for the topsoil P status, its threshold or its projection.
+ */
+export function topsoilAnalyses(soilAnalyses: SoilInput[]): SoilInput[] {
+  return soilAnalyses.filter((a) => a.a_depth_upper == null || a.a_depth_upper < LAYER_1)
+}
 
 /** Sorts soil analyses with the most recent first. */
 export function sortSoilAnalyses(soilAnalyses: SoilInput[]): SoilInput[] {
@@ -17,7 +28,14 @@ export function sortSoilAnalyses(soilAnalyses: SoilInput[]): SoilInput[] {
   )
 }
 
-function latest<K extends keyof SoilInput>(soilAnalyses: SoilInput[], key: K) {
+/**
+ * The most recent value of a soil parameter, with the analysis it comes from.
+ *
+ * @param soilAnalyses - The soil analyses, most recent first (see `sortSoilAnalyses`).
+ * @param key - The soil parameter.
+ * @returns The value and its analysis, or `null` when no analysis has the parameter.
+ */
+export function latestSoilValue<K extends keyof SoilInput>(soilAnalyses: SoilInput[], key: K) {
   const analysis = soilAnalyses.find((a) => a[key] !== null && a[key] !== undefined)
   return analysis ? { value: analysis[key] as NonNullable<SoilInput[K]>, analysis } : null
 }
@@ -25,7 +43,7 @@ function latest<K extends keyof SoilInput>(soilAnalyses: SoilInput[], key: K) {
 /**
  * Determines the phosphorus saturation of the topsoil, using the data that is already available.
  *
- * DRAFT for discussion. `alpha_max` is fixed at 0.5. Order of preference:
+ * `alpha_max` is fixed at 0.5. Order of preference:
  * 1. `a_p_ox`, `a_fe_ox` and `a_al_ox` of the most recent soil analysis that has all three (measured,
  *    or NMI map values): `PSC = 0.5 · (Fe-ox + Al-ox)`, `PSD = P-ox / PSC · 100`. No range: the map
  *    values come without uncertainty.
@@ -35,15 +53,16 @@ function latest<K extends keyof SoilInput>(soilAnalyses: SoilInput[], key: K) {
  * Without either, the PSD is missing: it is not estimated from P-AL, and there are no soil-type
  * defaults for Fe-ox and Al-ox (NMI BodemSchat supplies them for every location).
  *
- * @param soilAnalyses - The soil analyses of the field.
+ * @param soilAnalyses - The soil analyses of the field; only those of the topsoil are used (see
+ *   `topsoilAnalyses`).
  * @returns The phosphorus saturation with its source.
  * @alpha
  */
 export function calculatePhosphateSaturation(soilAnalyses: SoilInput[]): PhosphateSaturation {
-  const sorted = sortSoilAnalyses(soilAnalyses)
-  const soiltype = latest(sorted, "b_soiltype_agr")
+  const sorted = sortSoilAnalyses(topsoilAnalyses(soilAnalyses))
+  const soiltype = latestSoilValue(sorted, "b_soiltype_agr")
   const params = getPhosphateSoilTypeParameters(soiltype?.value)
-  const p_al = latest(sorted, "a_p_al")
+  const p_al = latestSoilValue(sorted, "a_p_al")
   const warnings: string[] = params.note ? [params.note] : []
 
   const result = (
@@ -87,7 +106,7 @@ export function calculatePhosphateSaturation(soilAnalyses: SoilInput[]): Phospha
 
   // 2. PSD as delivered: kept also without Fe-ox and Al-ox (then no PSC, so no projection). The
   // source of the PSD comes first in `analysis_sources`, the source of Fe-ox and Al-ox after it.
-  const p_sg = latest(sorted, "a_p_sg")
+  const p_sg = latestSoilValue(sorted, "a_p_sg")
   if (p_sg) {
     const value = p_sg.value
     if (psc === null) {
@@ -122,40 +141,82 @@ function criticalConcentration(ghg: number): number {
 }
 
 /**
+ * P-CaCl2 (mg P / kg) → P in the 1:10 CaCl2 extract (mg P / L): 1 kg of soil in 10 L, so
+ * × 0.1 kg / L (van Doorn et al. 2025, Eq. 6).
+ */
+export const P_CACL2_EXTRACT_RATIO = 0.1
+
+/**
+ * Molar mass of P (g / mol): C (mol / m³) = C (mg P / L) / 31 (Schoumans & Chardon 2015, Table 2
+ * note and Appendix A).
+ */
+export const MOLAR_MASS_P = 31
+
+/**
+ * Langmuir affinity of the soil for ortho-P, in m³ / mol, from the PSD and the ortho-P concentration
+ * in equilibrium with it (van Doorn et al. 2025, Eq. 6):
+ *
+ * K_L = β_max · PSD / ((C / 31) · α_max · (100 − PSD))
+ *
+ * with C in mg P / L, so C / 31 is in mol / m³ (`MOLAR_MASS_P`).
+ *
+ * @param psd - Phosphate saturation degree (%), between 0 and 100.
+ * @param c_p - Ortho-P concentration in equilibrium with the soil (mg P / L).
+ * @param alpha_max - Maximum saturation factor (-).
+ * @param beta_max - Scaling factor of the Langmuir sorption maximum (-).
+ * @returns K_L in m³ / mol.
+ * @alpha
+ */
+export function calculateLangmuirAffinity(
+  psd: number,
+  c_p: number,
+  alpha_max: number,
+  beta_max: number,
+): number {
+  return (beta_max * psd) / ((c_p / MOLAR_MASS_P) * alpha_max * (100 - psd))
+}
+
+/**
  * Calculates the PSD threshold of the topsoil for a field: the environmental threshold of
  * van Doorn (2026, Eq. 5.5).
  *
- * DRAFT for discussion.
- * - Langmuir affinity: `KL = beta_max · PSD / (C_P · alpha_max · (100 − PSD))`, with C_P (mol / m³) from
- *   P-CaCl2 (mg / kg) · 0.1 / 31 (1:10 extraction).
+ * - Langmuir affinity: `KL = beta_max · PSD / ((C_P / 31) · alpha_max · (100 − PSD))`, with C_P
+ *   (mg P / L) = P-CaCl2 (mg / kg) · 0.1 (1:10 extraction), see `calculateLangmuirAffinity`.
  * - Environmental threshold: `PSD_env = 100 · alpha_max · KL · C_env / (beta_max + alpha_max · KL · C_env)`,
- *   with C_env from the groundwater class (see `ghgPerGroundwaterClass`).
+ *   with C_env from the mean highest groundwater level (GHG) of the field from the NMI estimate,
+ *   else from the groundwater class (see `ghgPerGroundwaterClass`), so the threshold and the
+ *   leaching use one groundwater level.
  * When P-CaCl2 or the PSD is missing, 25% is used (protocol for phosphate-saturated soils).
  *
  * @param saturation - The phosphorus saturation of the field.
- * @param soilAnalyses - The soil analyses (for P-CaCl2 and the groundwater class).
+ * @param soilAnalyses - The soil analyses (for P-CaCl2 of the topsoil and the groundwater class).
+ * @param b_gwl_ghg - Optional mean highest groundwater level of the field (cm below surface), from
+ *   the NMI estimate; it is used before the groundwater class.
  * @returns The threshold and its components.
  * @alpha
  */
 export function calculatePhosphateSaturationThreshold(
   saturation: PhosphateSaturation,
   soilAnalyses: SoilInput[],
+  b_gwl_ghg?: number,
 ): PhosphateSaturationThreshold {
   const sorted = sortSoilAnalyses(soilAnalyses)
   const params = getPhosphateSoilTypeParameters(saturation.b_soiltype_agr)
   const warnings: string[] = []
   const { alpha_max, beta_max } = params
 
-  const gwl = latest(sorted, "b_gwl_class")
-  const ghg = gwl ? (ghgPerGroundwaterClass[gwl.value] ?? null) : null
+  // The GHG of the field first, so the threshold and the leaching use one groundwater level
+  const gwl = latestSoilValue(sorted, "b_gwl_class")
+  const ghg = b_gwl_ghg ?? (gwl ? (ghgPerGroundwaterClass[gwl.value] ?? null) : null)
   if (ghg === null) {
     warnings.push(
-      "Grondwatertrap onbekend; de strengste kritische concentratie (0,1 mg P/l) is gebruikt.",
+      "Grondwaterstand en grondwatertrap onbekend; de strengste kritische concentratie (0,1 mg P/l) is gebruikt.",
     )
   }
   const c_p_env = criticalConcentration(ghg ?? 0)
 
-  const p_cc = latest(sorted, "a_p_cc")
+  // P-CaCl2 of the topsoil, the layer the PSD describes
+  const p_cc = latestSoilValue(sortSoilAnalyses(topsoilAnalyses(soilAnalyses)), "a_p_cc")
   const psd = saturation.psd?.value
   if (!p_cc || p_cc.value <= 0 || psd === undefined || psd <= 0 || psd >= 100) {
     warnings.push(
@@ -172,9 +233,9 @@ export function calculatePhosphateSaturationThreshold(
     }
   }
 
-  const c_p = (p_cc.value * 0.1) / 31 // mol / m³
-  const k_l = (beta_max * psd) / (c_p * alpha_max * (100 - psd))
-  const x = alpha_max * k_l * (c_p_env / 31)
+  const c_p = p_cc.value * P_CACL2_EXTRACT_RATIO // mg P / L
+  const k_l = calculateLangmuirAffinity(psd, c_p, alpha_max, beta_max)
+  const x = alpha_max * k_l * (c_p_env / MOLAR_MASS_P)
   const psd_env = (100 * x) / (beta_max + x)
   return {
     value: psd_env,

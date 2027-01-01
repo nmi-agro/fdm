@@ -67,6 +67,13 @@ export type PhosphateFieldInput = {
    * `collectGrazingInputForFarm`). Without it, the grazing terms are 0.
    */
   grazing?: FieldGrazingInput
+  /**
+   * Optional mean highest (`b_gwl_ghg`) and lowest (`b_gwl_glg`) groundwater level of the field, in
+   * cm below the surface, from the NMI soil estimate (`a_source`). Soil analyses only record the
+   * groundwater class (`b_gwl_class`), so these levels come from the estimate. Absent without an
+   * estimate.
+   */
+  groundwater?: { b_gwl_ghg: number; b_gwl_glg: number; a_source: string }
 }
 
 /** Cultivation catalogue properties used by the phosphate balance. */
@@ -142,7 +149,10 @@ export type PhosphateLongTermBalance = {
   balance: number
   /** Average fertilizer supply per year, over the years with registered fertilizer applications */
   fertilizers: number
-  /** Leaching of the average balance (negative) */
+  /**
+   * Average leaching per year (PLEASE, kg P2O5 / ha / year, negative) over the same years, each with
+   * the precipitation surplus of its own crop. Already included in `balance`.
+   */
   leaching: number
   /** Calendar years included in the average, oldest first (only this year without earlier data) */
   years: number[]
@@ -203,7 +213,10 @@ export type PhosphateSaturationThreshold = {
   source: "field" | "default_25"
   /** Environmental PSD threshold (%) */
   psd_env: number | null
-  /** Mean highest groundwater level (cm below surface) derived from b_gwl_class */
+  /**
+   * Mean highest groundwater level (cm below surface): of the field from the NMI estimate, else
+   * derived from b_gwl_class
+   */
   ghg: number | null
   /** Critical ortho-P concentration (mg P / L) */
   c_p_env: number | null
@@ -225,7 +238,7 @@ export type PhosphateFrame = {
 
 /** Projection of the soil P status at the current balance. */
 export type PhosphateProjection = {
-  /** Balance per year plus leaching (negative) minus fixation (kg P2O5 / ha / year) */
+  /** Long-term balance per year (leaching included) minus fixation (kg P2O5 / ha / year) */
   balance_effective_per_year: number
   fixation: number
   /** Sampling depth used (m) and where it comes from */
@@ -300,10 +313,11 @@ export type PhosphateStatus = {
    * Long-term average balance (kg P2O5 / ha / year) that reaches the zone within the reach horizon
    * (outside the zone), or keeps the status in the zone for the stay horizon (inside the zone, when
    * it would leave it sooner); `null` when the current balance is fine. `limit` says whether the
-   * balance should be at most (`max`) or at least (`min`) this value. `fertilizers` is the average
-   * fertilizer supply per year that gives this balance at the current removal, mineralisation and
-   * deposition (0 when even no fertilizer gives a higher balance); compare it with the phosphate
-   * application standard before using it as advice.
+   * balance should be at most (`max`) or at least (`min`) this value; like the long-term balance it
+   * includes the leaching. `fertilizers` is the average fertilizer supply per year that gives this
+   * balance at the current removal, mineralisation, deposition and leaching (0 when even no
+   * fertilizer gives a higher balance); compare it with the phosphate application standard before
+   * using it as advice.
    */
   balance_needed: { value: number; limit: "max" | "min"; fertilizers: number } | null
   /** Whether fertilizers supply phosphate in the long-term average (there is something to lower) */
@@ -334,25 +348,80 @@ export type PhosphateSupplyMineralization = {
 export type PhosphateSupplyDeposition = { total: number }
 
 /**
- * Phosphate leaching (kg P2O5 / ha for the timeframe, negative; runoff and erosion not included): estimated from the
- * surplus and not part of the balance.
+ * Source of an input of the phosphate leaching: a soil analysis (`measured`), the NMI BodemSchat
+ * estimate (`nmi-estimate`) or a default value (`default`).
  */
-export type PhosphateLeaching = {
-  total: number
-  /** Saturation class: PSD relative to the field threshold */
-  risk: "low" | "medium" | "high" | "unknown"
-  /** Fraction of the surplus for the saturation class */
-  fraction: number
-  /** Groundwater factor (shallow groundwater > 1) */
-  groundwater_factor: number
-  /** fraction × groundwater_factor */
-  factor: number
+export type PhosphateLeachingSource = "measured" | "nmi-estimate" | "default"
+
+/**
+ * Inputs of the PLEASE profile of a field (Schoumans et al. 2013), returned with the result so the
+ * leaching can be explained and calculated again.
+ */
+export type PhosphateLeachingInput = {
+  /** P-CaCl2 of the topsoil (mg P / kg), from the soil analysis the threshold also uses */
+  a_p_cc: number
+  /** Phosphate saturation degree of the topsoil (%), as `calculatePhosphateSaturation` returns it */
+  psd: number
+  /** Phosphate sorption capacity of the topsoil (mmol / kg), as `calculatePhosphateSaturation` returns it */
+  psc: number
+  /** Oxalate analysis (mmol / kg) of a sample from 20 to 50 cm, or `null` to use the default ratio */
+  layer_2: { a_p_ox: number; a_fe_ox: number; a_al_ox: number } | null
+  b_soiltype_agr: SoilAnalysis["b_soiltype_agr"] | null
+  /** Mean highest groundwater level (cm below surface) */
+  b_gwl_ghg: number
+  /** Mean lowest groundwater level (cm below surface) */
+  b_gwl_glg: number
+  /** Precipitation surplus (mm / year) */
+  d_psp: number
+  /** Where each input comes from */
+  sources: Record<"a_p_cc" | "saturation" | "layer_2" | "groundwater", PhosphateLeachingSource>
+}
+
+/**
+ * The calculated values of the phosphate leaching, with `N` as the number type (`Decimal` inside
+ * the calculation, `number` in the result).
+ */
+export type PhosphateLeachingValues<N> = {
+  /** Leaching as P2O5 (kg P2O5 / ha / year, negative) */
+  total: N
+  /** Total dissolved P that leaches (kg P / ha / year) */
+  total_p: N
+  /** The ortho-P part of `total_p` (kg P / ha / year) */
+  ortho_p: N
+  /**
+   * Total dissolved P per soil layer the water leaves (kg P / ha / year): 0–20 cm (the sampled
+   * topsoil), 20–50 cm and deeper than 50 cm
+   */
+  routes: { layer_1: N; layer_2: N; deeper: N }
+  /** Total dissolved P in the discharged water, weighted by the water flux (mg P / L) */
+  concentration_total_p: N
+  /** Ortho-P in the discharged water, weighted by the water flux (mg P / L) */
+  concentration_ortho_p: N
+  /** Langmuir affinity of the topsoil on the soil-solution basis (m³ / mol) */
+  k_l: N
+  /** Ortho-P in the soil solution of the topsoil: 0.26 × P-CaCl2 (mg P / L) */
+  concentration_ortho_p_topsoil: N
+  /** Lateral water discharge to ditches and trenches (mm / year) */
+  water_discharge: N
+}
+
+/**
+ * Phosphate leaching of a field with PLEASE (Schoumans et al. 2013): dissolved P carried by the
+ * lateral water discharge to ditches and trenches in a year. Surface runoff and erosion are
+ * not included.
+ */
+export type PhosphateLeaching = PhosphateLeachingValues<number> & {
+  /** The inputs of the profile, or `null` when the leaching could not be calculated */
+  inputs: PhosphateLeachingInput | null
+  /** Missing data and assumptions of the result (Dutch, for display) */
+  warnings: string[]
 }
 
 /** Phosphate balance of one field (kg P2O5 / ha for the timeframe). */
 export type PhosphateBalanceField = {
   b_id: string
   b_area: number
+  /** Supply + removal + leaching (removal and leaching negative) */
   balance: number
   supply: {
     total: number
@@ -376,8 +445,17 @@ export type PhosphateBalanceField = {
     /** P₂O₅ removed with the grass eaten by grazing animals (negative), with the part per grazing */
     grazing: GrazingBalanceTermNumeric
   }
-  /** Leaching from the surplus; not included in `balance` */
+  /**
+   * Leaching per year (PLEASE) with the main cultivation of the year of the timeframe (its middle),
+   * with its routes, concentrations and inputs
+   */
   leaching: PhosphateLeaching
+  /**
+   * Leaching over the timeframe (kg P2O5 / ha, negative): the leaching of each calendar year of the
+   * timeframe times its part of the year, the amount that `balance` includes. Equal to
+   * `leaching.total` for one calendar year (× 366 / 365 in a leap year)
+   */
+  leaching_in_balance: number
   /** Average balance over the last years with data; the projection is based on it */
   long_term: PhosphateLongTermBalance
   frame: PhosphateFrame
@@ -404,11 +482,14 @@ export type PhosphateBalanceFieldResult = {
 
 /** Phosphate balance of a farm: area-weighted averages per ha, plus the field results. */
 export type PhosphateBalance = {
+  /** Supply + removal + leaching (removal and leaching negative) */
   balance: number
   supply: number
   removal: number
-  /** Leaching (not included in `balance`) */
+  /** Leaching per year (PLEASE, kg P2O5 / ha / year, negative) */
   leaching: number
+  /** Leaching over the timeframe (kg P2O5 / ha, negative), the amount that `balance` includes */
+  leaching_in_balance: number
   /** Long-term average balance per year (area-weighted over the fields) */
   long_term_balance: number
   /** Area (ha) and number of fields per verdict (see `assessPhosphateStatus`), without buffer strips */

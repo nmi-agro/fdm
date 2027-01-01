@@ -70,6 +70,18 @@ export {
 } from "./balance/phosphate/input"
 export type { PhosphateInputOptions } from "./balance/phosphate/input"
 export {
+  buildPhosphateLeachingInput,
+  calculatePhosphateLeaching,
+} from "./balance/phosphate/leaching"
+export type {
+  PhosphateLeachingDecimal,
+  PhosphateLeachingInputResult,
+} from "./balance/phosphate/leaching"
+export { calculatePrecipitationSurplus } from "./balance/phosphate/precipitation-surplus"
+export type { PrecipitationSurplusYear } from "./balance/phosphate/precipitation-surplus"
+export { P_TO_P2O5 } from "./balance/phosphate/projection"
+export { calculateLangmuirAffinity } from "./balance/phosphate/saturation"
+export {
   assessPhosphateStatus,
   PHOSPHATE_STATUS_RULES,
   PHOSPHATE_VERDICT_ORDER,
@@ -84,6 +96,8 @@ export type {
   PhosphateFieldInput,
   PhosphateFrame,
   PhosphateLeaching,
+  PhosphateLeachingInput,
+  PhosphateLeachingSource,
   PhosphateLongTermBalance,
   PhosphateProjection,
   PhosphateSaturation,

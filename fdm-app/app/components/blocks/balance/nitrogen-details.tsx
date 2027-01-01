@@ -69,7 +69,7 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
           Aanvoer (Totaal): {formatBalanceValue(supply.total)} kg N / ha
         </AccordionTrigger>
         <AccordionContent>
-          <Accordion multiple className="ml-4">
+          <Accordion multiple className="pl-4">
             {/* Render Fertilizers */}
             {renderFertilizersSupply(supply.fertilizers, fieldInput)}
 
@@ -101,7 +101,7 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
           Bemesting (Totaal): {formatBalanceValue(fertilizers.total)} kg N / ha
         </AccordionTrigger>
         <AccordionContent>
-          <Accordion multiple className="ml-4">
+          <Accordion multiple className="pl-4">
             {/* Render Mineral Fertilizers */}
             {renderFertilizerApplications(
               fertilizers.mineral,
@@ -237,7 +237,7 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
           Afvoer (Totaal): {formatBalanceValue(removal.total)} kg N / ha
         </AccordionTrigger>
         <AccordionContent>
-          <Accordion multiple className="ml-4">
+          <Accordion multiple className="pl-4">
             {/* Render Harvests */}
             {renderHarvestsRemoval(removal.harvests, fieldInput)}
 
@@ -354,7 +354,7 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
           Ammoniak (Totaal): {formatBalanceValue(ammonia.total)} kg N / ha
         </AccordionTrigger>
         <AccordionContent>
-          <Accordion multiple className="ml-4">
+          <Accordion multiple className="pl-4">
             {/* Render Fertilizers */}
             {renderFertilizersEmission(ammonia.fertilizers, fieldInput)}
 
@@ -384,7 +384,7 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
           Bemesting (Totaal): {formatBalanceValue(fertilizers.total)} kg N / ha
         </AccordionTrigger>
         <AccordionContent>
-          <Accordion multiple className="ml-4">
+          <Accordion multiple className="pl-4">
             {/* Render Mineral Fertilizers */}
             {renderFertilizerEmissions(
               fertilizers.mineral,
@@ -518,13 +518,13 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
           <p className="text-muted-foreground ml-4 text-sm">
             <span>{`CO₂-equivalent: ${formatBalanceValue(nitrousOxide.co2eq)} kg CO₂-eq / ha`}</span>
           </p>
-          <Accordion multiple className="ml-4">
+          <Accordion multiple className="pl-4">
             <AccordionItem value="nitrous_oxide.fertilizers">
               <AccordionTrigger>
                 Bemesting (Totaal): {formatBalanceValue(fertilizers.total)} kg N / ha
               </AccordionTrigger>
               <AccordionContent>
-                <Accordion multiple className="ml-4">
+                <Accordion multiple className="pl-4">
                   {renderFertilizerEmissions(
                     fertilizers.mineral,
                     fieldInput,
@@ -577,13 +577,13 @@ const NitrogenBalanceDetails: React.FC<NitrogenBalanceDetailsProps> = ({
           Emissie (Totaal): {formatBalanceValue(emission.total)} kg N / ha
         </AccordionTrigger>
         <AccordionContent>
-          <Accordion multiple className="ml-4">
+          <Accordion multiple className="pl-4">
             {renderAmmoniaEmissions(emission.ammonia, fieldInput)}
           </Accordion>
-          <Accordion multiple className="ml-4">
+          <Accordion multiple className="pl-4">
             {renderNitrateEmissions(emission.nitrate)}
           </Accordion>
-          <Accordion multiple className="ml-4">
+          <Accordion multiple className="pl-4">
             {renderNitrousOxide(emission.nitrous_oxide, fieldInput)}
           </Accordion>
         </AccordionContent>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { getPhosphateFieldExclusion } from "./field"
 
-const timeFrame = { start: new Date("2026-01-01"), end: new Date("2026-12-31") }
+const timeFrame = { start: new Date(2026, 0, 1), end: new Date(2026, 11, 31, 23, 59, 59, 999) }
 
 function input(
   cultivations: { b_lu_catalogue: string; b_lu_croprotation: string }[],
@@ -13,7 +13,7 @@ function input(
       b_lu: `lu${i}`,
       b_lu_name: c.b_lu_catalogue,
       m_cropresidue: null,
-      b_lu_start: new Date("2025-01-01"),
+      b_lu_start: new Date(2025, 0, 1),
       b_lu_end: null,
       ...c,
     })),

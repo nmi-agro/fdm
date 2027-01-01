@@ -106,11 +106,11 @@ describe("calculatePhosphateProjection", () => {
         a_p_al: 40,
         a_depth_upper: 0,
         a_depth_lower: 25,
-        b_sampling_date: new Date("2024-03-01"),
+        b_sampling_date: new Date(2024, 2, 1),
         b_soiltype_agr: "zeeklei",
       },
       // Newer organic-matter-only sample of 0–5 cm
-      { a_som_loi: 3, a_depth_upper: 0, a_depth_lower: 5, b_sampling_date: new Date("2025-03-01") },
+      { a_som_loi: 3, a_depth_upper: 0, a_depth_lower: 5, b_sampling_date: new Date(2025, 2, 1) },
     ])
     expect(projection.depth).toEqual({ value: 0.25, source: "soil_analysis" })
   })
