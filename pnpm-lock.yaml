@@ -717,8 +717,8 @@ importers:
         specifier: ^4.0.0
         version: 4.0.0(react-router@8.5.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       remix-utils:
-        specifier: ^11.0.0
-        version: 11.0.0(@standard-schema/spec@1.1.0)(react-router@8.5.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: ^11.1.0
+        version: 11.1.0(@standard-schema/spec@1.1.0)(react-router@8.5.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       sonner:
         specifier: ^2.0.8
         version: 2.0.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -11374,8 +11374,8 @@ packages:
     peerDependencies:
       react-router: '>=7.9.0'
 
-  remix-utils@11.0.0:
-    resolution: {integrity: sha512-EqNjfAn4TIqIaeUmOFo6wwi77N0x5LH2AQNbjNYyDJhbXUwwsz6AdiaKWUGl8iCaUJme2Q26Nsw6h+P9jrb1cg==}
+  remix-utils@11.1.0:
+    resolution: {integrity: sha512-unhV5HGN1wTfEyfwWGvQSoZHyRzhgF+zqt7VLaQvu9qr7WfuBSaRWUooTJ0Y7px+RcSVrBPpfblsCyGdcSw/Jg==}
     engines: {node: '>=22.22.0'}
     peerDependencies:
       '@edgefirst-dev/batcher': ^1.0.0
@@ -24001,7 +24001,7 @@ snapshots:
       react-router: 8.5.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       zod: 4.6.7
 
-  remix-utils@11.0.0(@standard-schema/spec@1.1.0)(react-router@8.5.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
+  remix-utils@11.1.0(@standard-schema/spec@1.1.0)(react-router@8.5.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
     optionalDependencies:
       '@standard-schema/spec': 1.1.0
       react: 19.3.1
