@@ -315,13 +315,13 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: ^2.2.0
-        version: 2.2.0(hono@4.13.27)
+        version: 2.2.0(hono@4.13.28)
       '@hono/otel':
         specifier: ^1.4.1
-        version: 1.4.1(hono@4.13.27)
+        version: 1.4.1(hono@4.13.28)
       '@hono/zod-openapi':
         specifier: ^1.7.3
-        version: 1.7.3(hono@4.13.27)(zod@4.6.7)
+        version: 1.7.3(hono@4.13.28)(zod@4.6.7)
       '@nmi-agro/fdm-calculator':
         specifier: workspace:*
         version: link:../fdm-calculator
@@ -345,7 +345,7 @@ importers:
         version: link:../fdm-storage
       '@scalar/hono-api-reference':
         specifier: ^0.12.34
-        version: 0.12.34(hono@4.13.27)
+        version: 0.12.34(hono@4.13.28)
       '@sentry/node':
         specifier: ^11.30.0
         version: 11.30.0(webpack@5.113.0(@swc/core@1.16.31(@swc/helpers@0.5.24))(@swc/html@1.16.31)(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.35))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(lightningcss@1.33.0)(postcss@8.5.35)(sharp@0.35.6(@types/node@26.6.12))(svgo@3.3.5))
@@ -356,8 +356,8 @@ importers:
         specifier: 'catalog:'
         version: 0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.10)(postgres@4.4.0)
       hono:
-        specifier: ^4.13.27
-        version: 4.13.27
+        specifier: ^4.13.28
+        version: 4.13.28
       nanoid:
         specifier: 'catalog:'
         version: 6.0.2
@@ -1168,10 +1168,10 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: ^2.2.0
-        version: 2.2.0(hono@4.13.27)
+        version: 2.2.0(hono@4.13.28)
       '@modelcontextprotocol/hono':
         specifier: ^2.0.2
-        version: 2.0.2(@modelcontextprotocol/server@2.6.0)(hono@4.13.27)
+        version: 2.0.2(@modelcontextprotocol/server@2.6.0)(hono@4.13.28)
       '@modelcontextprotocol/server':
         specifier: ^2.6.0
         version: 2.6.0
@@ -1194,8 +1194,8 @@ importers:
         specifier: ^11.30.0
         version: 11.30.0(webpack@5.113.0(@swc/core@1.16.31(@swc/helpers@0.5.24))(@swc/html@1.16.31)(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.35))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(lightningcss@1.33.0)(postcss@8.5.35)(sharp@0.35.6(@types/node@26.6.12))(svgo@3.3.5))
       hono:
-        specifier: ^4.13.27
-        version: 4.13.27
+        specifier: ^4.13.28
+        version: 4.13.28
       posthog-node:
         specifier: ^6.15.0
         version: 6.15.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
@@ -8874,8 +8874,8 @@ packages:
   hoist-non-react-statics@3.3.2:
     resolution: {integrity: sha512-/gGivxi8JPKWNm/W0jSmzcMPpfpPLc3dY/6GxhX2hQ9iGj3aDfklV4ET7NjKpSinLpJ5vafa9iiGIEZg10SfBw==}
 
-  hono@4.13.27:
-    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.1.2:
@@ -15786,27 +15786,27 @@ snapshots:
     dependencies:
       '@hapi/hoek': 9.3.0
 
-  '@hono/node-server@2.2.0(hono@4.13.27)':
+  '@hono/node-server@2.2.0(hono@4.13.28)':
     dependencies:
-      hono: 4.13.27
+      hono: 4.13.28
 
-  '@hono/otel@1.4.1(hono@4.13.27)':
+  '@hono/otel@1.4.1(hono@4.13.28)':
     dependencies:
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/semantic-conventions': 1.45.0
-      hono: 4.13.27
+      hono: 4.13.28
 
-  '@hono/zod-openapi@1.7.3(hono@4.13.27)(zod@4.6.7)':
+  '@hono/zod-openapi@1.7.3(hono@4.13.28)(zod@4.6.7)':
     dependencies:
       '@asteasolutions/zod-to-openapi': 9.3.0(zod@4.6.7)
-      '@hono/zod-validator': 0.9.3(hono@4.13.27)(zod@4.6.7)
-      hono: 4.13.27
+      '@hono/zod-validator': 0.9.3(hono@4.13.28)(zod@4.6.7)
+      hono: 4.13.28
       openapi3-ts: 4.7.0
       zod: 4.6.7
 
-  '@hono/zod-validator@0.9.3(hono@4.13.27)(zod@4.6.7)':
+  '@hono/zod-validator@0.9.3(hono@4.13.28)(zod@4.6.7)':
     dependencies:
-      hono: 4.13.27
+      hono: 4.13.28
       zod: 4.6.7
 
   '@hookform/resolvers@7.1.2(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.21.0))(ajv@8.21.0)(joi@17.13.9)(react-hook-form@7.92.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)':
@@ -16644,10 +16644,10 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/hono@2.0.2(@modelcontextprotocol/server@2.6.0)(hono@4.13.27)':
+  '@modelcontextprotocol/hono@2.0.2(@modelcontextprotocol/server@2.6.0)(hono@4.13.28)':
     dependencies:
       '@modelcontextprotocol/server': 2.6.0
-      hono: 4.13.27
+      hono: 4.13.28
 
   '@modelcontextprotocol/server@2.6.0':
     dependencies:
@@ -17791,10 +17791,10 @@ snapshots:
 
   '@scalar/helpers@0.21.5': {}
 
-  '@scalar/hono-api-reference@0.12.34(hono@4.13.27)':
+  '@scalar/hono-api-reference@0.12.34(hono@4.13.28)':
     dependencies:
       '@scalar/client-side-rendering': 0.4.33
-      hono: 4.13.27
+      hono: 4.13.28
 
   '@scalar/json-magic@0.24.7':
     dependencies:
@@ -21135,7 +21135,7 @@ snapshots:
     dependencies:
       react-is: 16.13.1
 
-  hono@4.13.27: {}
+  hono@4.13.28: {}
 
   hookable@6.1.2: {}
 

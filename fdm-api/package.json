@@ -54,7 +54,7 @@
     "@sentry/node": "^11.30.0",
     "@sentry/profiling-node": "^11.30.0",
     "drizzle-orm": "catalog:",
-    "hono": "^4.13.27",
+    "hono": "^4.13.28",
     "nanoid": "catalog:",
     "postgres": "^4.4.0",
     "zod": "catalog:"

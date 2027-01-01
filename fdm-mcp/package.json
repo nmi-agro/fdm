@@ -43,7 +43,7 @@
     "@posthog/mcp": "^1.17.1",
     "@sentry/node": "^11.30.0",
     "@sentry/profiling-node": "^11.30.0",
-    "hono": "^4.13.27",
+    "hono": "^4.13.28",
     "posthog-node": "^6.15.0",
     "zod": "catalog:"
   },
